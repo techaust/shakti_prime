@@ -47,6 +47,7 @@ describe('the duplicate card', () => {
         holds: { leads: 2, quotes: 1, orders: 0 },
       }),
       second: side(2, {}),
+      mergeByManager: false,
     });
     const html = renderToStaticMarkup(
       <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">

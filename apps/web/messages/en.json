@@ -432,6 +432,7 @@
     "merge_leads_has_sale": "The lead you are merging away has an open quote or an order. Keep that lead instead, or first withdraw its quote or cancel its order.",
     "call_logged_too_late": "A call that started before 9 PM can be logged until 9:15 PM. Log each call as soon as it ends.",
     "merge_dealer_mismatch": "One of these customers is a dealer and the other is not. Ask an Executive to make them the same kind of customer first.",
+    "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "call_start_invalid": "This call started too long ago to be logged now. Log each call as soon as it ends.",
     "customer_anonymised": "This customer's details were removed because there was no contact for a long time. Add them again as a new customer.",
     "gst_split_mismatch": "The quote’s tax is split in a way its supply does not allow, so it was left as it was. Ask for its tax to be corrected.",

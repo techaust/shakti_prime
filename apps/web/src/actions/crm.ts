@@ -55,8 +55,8 @@ import {
   completeTask as completeTaskCommand,
   createTag as createTagCommand,
   createTask as createTaskCommand,
-  listCustomers as listCustomersQuery,
-  listMyTasks as listMyTasksQuery,
+  listCustomersAcross,
+  listMyTasksAcross,
   listTimeline as listTimelineQuery,
   loadAccount360 as loadAccount360Query,
   recordConsent as recordConsentCommand,
@@ -88,7 +88,14 @@ import {
   type LeadPage,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  type Schema,
+} from './support';
 
 /**
  * Thin wrapper (docs/06-api.md §4): parse → request context → command → DTO. The request is
@@ -364,15 +371,20 @@ async function companyAction<T>(
   });
 }
 
-/** The customers the caller reads in the companies being viewed, by name, a page at a time. */
+/**
+ * The customers the caller reads in the companies being viewed, by name, a page at a time. A team
+ * lead's list of several companies holds their teams' of each (`listCustomersAcross()`).
+ */
 export async function listCustomers(rawInput: unknown): Promise<ActionResult<CustomerPageDto>> {
   return toResult('listCustomers', async () => {
     const principal = await signedIn();
     const input = parseInput(ListCustomersInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listCustomersQuery(context, input), {
-      name: 'listCustomers',
-    });
+    return listCustomersAcross(
+      principal,
+      companyRead(principal, requestId, 'listCustomers'),
+      input,
+    );
   });
 }
 
@@ -418,9 +430,7 @@ export async function listMyTasks(rawInput: unknown): Promise<ActionResult<MyTas
     const principal = await signedIn();
     const input = parseInput(ListMyTasksInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listMyTasksQuery(context, input), {
-      name: 'listMyTasks',
-    });
+    return listMyTasksAcross(principal, companyRead(principal, requestId, 'listMyTasks'), input);
   });
 }
 

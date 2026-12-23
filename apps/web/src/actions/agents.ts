@@ -25,12 +25,12 @@ import {
 import {
   approveInboxItem as approveCommand,
   completeInboxItem as completeCommand,
-  countInbox as countInboxQuery,
+  countInboxAcross,
   dismissInboxItem as dismissCommand,
   editInboxItem as editCommand,
   executeCommand,
   executeQuery,
-  listInbox as listInboxQuery,
+  listInboxAcross,
   loadAgentSettings as loadAgentSettingsQuery,
   loadQuoteSuggestion as loadQuoteSuggestionQuery,
   rejectInboxItem as rejectCommand,
@@ -42,7 +42,14 @@ import {
 } from '@shakti/domain';
 import { inboxCountKey, inboxCounts } from './inbox-count-cache';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  type Schema,
+} from './support';
 
 /** The caller's open inbox items in the companies being viewed, newest first, a page at a time. */
 export async function listInbox(rawInput: unknown): Promise<ActionResult<InboxPageDto>> {
@@ -50,9 +57,7 @@ export async function listInbox(rawInput: unknown): Promise<ActionResult<InboxPa
     const principal = await signedIn();
     const input = parseInput(ListInboxInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listInboxQuery(context, input), {
-      name: 'listInbox',
-    });
+    return listInboxAcross(principal, companyRead(principal, requestId, 'listInbox'), input);
   });
 }
 
@@ -87,11 +92,9 @@ export async function inboxCount(): Promise<ActionResult<InboxCountDto>> {
     const kept = inboxCounts.get(key, Date.now());
     if (kept !== undefined) return { open: kept };
     const { requestId } = await requestMeta();
-    const count = await executeQuery(
+    const count = await countInboxAcross(
       principal,
-      { requestId },
-      (context) => countInboxQuery(context),
-      { name: 'inboxCount' },
+      companyRead(principal, requestId, 'inboxCount'),
     );
     inboxCounts.set(key, count.open, Date.now());
     return count;

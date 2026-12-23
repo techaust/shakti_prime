@@ -7,10 +7,14 @@ import {
   NoticePayloadSchema,
   type NoticeCountDto,
   type NoticePageDto,
+  type PermissionKey,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -101,6 +105,54 @@ const toIso = (v: Date | string): string => (v instanceof Date ? v : new Date(v)
  */
 export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePageDto> {
   const input = parseQueryInput(ListNoticesInput, rawInput, 'notifications.list');
+  return noticePage(input, [await readNotices(ctx, input)]);
+}
+
+/**
+ * The notices of a whole request: the notices are the person's own, but a teammate's customer,
+ * quote or order is read with their team, so a team reader's are read company by company
+ * (`readAcrossCompanies()`) and name what each company would show them.
+ */
+export async function listNoticesAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<NoticePageDto> {
+  const input = parseQueryInput(ListNoticesInput, rawInput, 'notifications.list');
+  return noticePage(
+    input,
+    await readAcrossCompanies(principal, NAMES_READ, undefined, read, (ctx) =>
+      readNotices(ctx, input),
+    ),
+  );
+}
+
+/** What the names on a notice are read under. */
+const NAMES_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
+
+const NOTICE_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'desc',
+};
+
+type NoticesInput = z.output<typeof ListNoticesInput>;
+
+interface ListedNotices {
+  rows: { place: RowPlace; item: NoticeDto }[];
+  more: boolean;
+}
+
+function noticePage(input: NoticesInput, parts: readonly ListedNotices[]): NoticePageDto {
+  const { rows, more } = mergeParts(NOTICE_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of the caller's notices after the cursor, in order. */
+async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices> {
   const after = input.cursor === undefined ? undefined : decodeCursor(NoticeCursor, input.cursor);
   if (after !== undefined && !PG_TIME.test(after.t)) {
     throw new DomainError('validation_failed', 'cursor is not valid', { cursor: input.cursor });
@@ -108,12 +160,10 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
   const rows = (await ctx.tx.execute(
     noticeListSql(ctx, input.limit + 1, after),
   )) as unknown as NoticeRow[];
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
   return {
-    items: page.map((r) => {
+    rows: rows.slice(0, input.limit).map((r) => {
       const payload = NoticePayloadSchema.catch({}).parse(r.payload_json);
-      return NoticeDto.parse({
+      const item = NoticeDto.parse({
         id: r.id,
         entityId: r.entity_id,
         type: r.type,
@@ -138,11 +188,9 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });
+      return { place: { value: r.created_text, id: r.id }, item };
     }),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.created_text, id: last.id })
-        : null,
+    more: rows.length > input.limit,
   };
 }
 
