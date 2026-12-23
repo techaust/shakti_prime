@@ -13209,7 +13209,7 @@
       "attendance": "Attendance records",
       "expenses": "Expense claims",
       "incentives": "Incentive records",
-      "shared_customer": "The customer this person was on, with its sites and leads"
+      "shared_customer": "The customer this person was on, with its sites, leads, papers and notes"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
