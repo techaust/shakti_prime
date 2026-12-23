@@ -263,6 +263,7 @@
     "import_template_name_taken": "A saved column layout already has this name. Choose a different name.",
     "import_nothing_to_commit": "None of the rows can be added. Correct the file and add it again.",
     "import_rollback_blocked": "Some records from this import are no longer yours to change, so nothing was undone. Ask an Executive to undo it.",
+    "import_opening_stock_moved": "Some of this stock has moved or been set aside for an order since it was added, so nothing was taken back. Correct the quantities with a stock count instead.",
     "import_store_failed": "We couldn't save this file. Nothing was added. Please try again in a minute.",
     "saved_view_name_taken": "You already have a view with this name on this screen. Choose a different name.",
     "saved_view_limit": "You have saved as many views as this screen can hold. Delete one you no longer use, then save again.",
@@ -1364,6 +1365,7 @@
       "heading": "Dealer credit",
       "open": "Open dealer credit",
       "held": "Orders held for credit",
+      "openHeld": "{count} held for credit, open the list",
       "overLimit": "Dealers over their limit",
       "overdue": "Dealers with an overdue invoice"
     },
@@ -1782,6 +1784,7 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",
@@ -2032,6 +2035,10 @@
     "approveDialog": {
       "title": "Approve {list}",
       "intro": "From {from}, quotes use this list's prices. The list in use before it prices up to the day before.",
+      "counting": "Counting what has no price yet.",
+      "allPriced": "Every item and kit has a price on this list.",
+      "unpricedItems": "{count, plural, one {# item has no price on this list, so it can't be quoted from it.} other {# items have no price on this list, so they can't be quoted from it.}}",
+      "unpricedKits": "{count, plural, one {# kit has no price on this list, so it can't be quoted from it.} other {# kits have no price on this list, so they can't be quoted from it.}}",
       "submit": "Approve list",
       "done": "{list} is approved."
     },
@@ -4644,10 +4651,10 @@
   },
   "imports": {
     "title": "Imports",
-    "intro": "Add many leads or customers at once from a spreadsheet, and see the files added before.",
+    "intro": "Add many records at once from a spreadsheet, such as leads, customers, vendors or stock, and see the files added before.",
     "add": "New import",
     "caption": "Imports",
-    "empty": "No imports yet. Add a spreadsheet of leads or customers to start.",
+    "empty": "No imports yet. Add a spreadsheet to start.",
     "columns": {
       "file": "File",
       "status": "Status",
@@ -4686,7 +4693,7 @@
     },
     "upload": {
       "title": "New import",
-      "intro": "Choose a spreadsheet of leads or customers. You match its columns and check every row before anything is added.",
+      "intro": "Choose a spreadsheet and say what it holds. You match its columns and check every row before anything is added.",
       "noCompany": "You can't add imports in the companies you are viewing. Switch company or ask your manager.",
       "company": "Company",
       "companyHelper": "The rows are added to this company.",
@@ -4726,7 +4733,7 @@
     },
     "map": {
       "title": "Match the columns",
-      "intro": "{kind, select, leads {Tell us which column of your file holds each detail. The customer name and mobile number must come from the file.} accounts {Tell us which column of your file holds each detail. The customer name and mobile number must come from the file. A Company column, if your file has one, names each customer's company.} installed_base {Tell us which column of your file holds each detail. The stock code, serial number, the customer's mobile number and the delivery date must come from the file.} items {Tell us which column of your file holds each detail. The item code must come from the file: a code already in the catalogue changes that item, and a new code adds one.} other {Tell us which column of your file holds each detail. The PIN code, post office and district must come from the file.}}",
+      "intro": "{kind, select, leads {Tell us which column of your file holds each detail. The customer name and mobile number must come from the file.} accounts {Tell us which column of your file holds each detail. The customer name and mobile number must come from the file. A Company column, if your file has one, names each customer's company.} vendors {Tell us which column of your file holds each detail. The vendor name must come from the file. Match the GSTIN too if your file has one: it updates a vendor already on the list instead of adding it again.} opening_stock {Tell us which column of your file holds each detail. The hub code, bin code, item code, quantity and cost per unit must come from the file.} installed_base {Tell us which column of your file holds each detail. The item code, serial number, the customer's mobile number and the delivery date must come from the file.} items {Tell us which column of your file holds each detail. The item code must come from the file: a code already in the catalogue changes that item, and a new code adds one.} pin_codes {Tell us which column of your file holds each detail. The PIN code, post office and district must come from the file.} other {Tell us which column of your file holds each detail.}}",
       "template": "Saved column layout",
       "templateNone": "Match the columns myself",
       "templateHelper": "Use a layout you saved from an earlier file.",
@@ -4763,6 +4770,7 @@
       "view": "Show",
       "views": {
         "attention": "Rows that need correcting",
+        "suggested": "Rows that may already be on your list",
         "valid": "Rows ready to add",
         "skipped": "Rows repeated in the file",
         "committed": "Rows added",
@@ -4780,7 +4788,9 @@
         "vendor": "Vendor",
         "gstin": "GSTIN",
         "item": "Item",
-        "sku": "Item code"
+        "sku": "Item code",
+        "serial": "Serial number",
+        "quantity": "Quantity"
       },
       "rowState": {
         "pending": "Not checked yet",
@@ -4792,19 +4802,28 @@
       },
       "finding": {
         "field": "{field}: {sentence}",
-        "sameAsRow": "{kind, select, accounts {{site, select, added {Same mobile number as row {row}. Its company and its site are added to that customer.} same {Same mobile number as row {row}. Its company is added to that customer, who already has this site.} too_many {Same mobile number as row {row}. Its company is added to that customer, but not its site: one customer takes at most {most} sites from a file.} kept {Same mobile number as row {row}. Its company is added to that customer. The customer's sites stay as they are.} other {Same mobile number as row {row}. Its company is added to that customer.}}} pin_codes {Same post office as row {row}. Only the first of them is added.} items {Same item code as row {row}. Only the first of them is used.} vendors {Same GSTIN as row {row}. Only the first of them is added.} other {Same mobile number as row {row}. Only the first of them is added.}}",
+        "sameAsRow": "{kind, select, accounts {{site, select, added {Same mobile number as row {row}. Its company and its site are added to that customer.} same {Same mobile number as row {row}. Its company is added to that customer, who already has this site.} too_many {Same mobile number as row {row}. Its company is added to that customer, but not its site: one customer takes at most {most} sites from a file.} kept {Same mobile number as row {row}. Its company is added to that customer. The customer's sites stay as they are.} other {Same mobile number as row {row}. Its company is added to that customer.}}} pin_codes {Same post office as row {row}. Only the first of them is added.} items {Same item code as row {row}. Only the first of them is used.} vendors {Same GSTIN as row {row}. Only the first of them is added.} leads {Same mobile number as row {row}. Only the first of them is added.} opening_stock {Same stock as row {row}. Only the first of them is added.} installed_base {Same serial number as row {row}. Only the first of them is added.} other {Same as row {row}. Only the first of them is added.}}",
         "customerByPhone": "Same mobile number as a customer: {name}. Check this before adding, so nobody is entered twice.",
         "linked": "{site, select, kept {Same mobile number as {name}, already in your customer list. This row adds its company to that customer instead of making a new one. The customer's sites stay as they are.} other {Same mobile number as {name}, already in your customer list. This row adds its company to that customer instead of making a new one.}}",
         "linkedUnnamed": "{site, select, kept {Same mobile number as a customer already in your list. This row adds its company to that customer instead of making a new one. The customer's sites stay as they are.} other {Same mobile number as a customer already in your list. This row adds its company to that customer instead of making a new one.}}",
         "customerByNameVillage": "Same name and village as a customer: {name}. Check this before adding, so nobody is entered twice.",
         "customerHiddenByPhone": "Same mobile number as a customer you can't see. Ask your manager before adding.",
-        "customerHiddenByNameVillage": "Same name and village as a customer you can't see. Ask your manager before adding."
+        "customerHiddenByNameVillage": "Same name and village as a customer you can't see. Ask your manager before adding.",
+        "vendor": "Same name as a vendor on your list: {vendor}. If it is the same vendor, take this row out of your file and start the import again, so the vendor is not entered twice.",
+        "vendorHidden": "Same name as a vendor you can't see. Ask your manager before adding.",
+        "sameNameRow": "Same name as row {row}, and no GSTIN here. This row adds a vendor of its own. If both rows are the same vendor, take one out of your file and start the import again.",
+        "vendorGstin": "GSTIN {gstin}"
       },
       "empty": "No rows to show here.",
       "notRecorded": "Not in the file",
       "remap": "Change the columns",
-      "commit": "{kind, select, leads {{count, plural, one {Add {shown} lead} other {Add {shown} leads}}} accounts {{count, plural, one {Add {shown} customer} other {Add {shown} customers}}} installed_base {{count, plural, one {Add {shown} serial} other {Add {shown} serials}}} items {{count, plural, one {Add {shown} item} other {Add {shown} items}}} other {{count, plural, one {Add {shown} office} other {Add {shown} offices}}}}",
-      "commitHelper": "{count, plural, one {{shown} row that needs correcting or is repeated is left out.} other {{shown} rows that need correcting or are repeated are left out.}}"
+      "commit": "{kind, select, leads {{count, plural, one {Add {shown} lead} other {Add {shown} leads}}} accounts {{count, plural, one {Add {shown} customer} other {Add {shown} customers}}} vendors {{count, plural, one {Add {shown} vendor} other {Add {shown} vendors}}} opening_stock {{count, plural, one {Add {shown} stock row} other {Add {shown} stock rows}}} installed_base {{count, plural, one {Add {shown} serial} other {Add {shown} serials}}} items {{count, plural, one {Add {shown} item} other {Add {shown} items}}} pin_codes {{count, plural, one {Add {shown} office} other {Add {shown} offices}}} other {{count, plural, one {Add {shown} row} other {Add {shown} rows}}}}",
+      "commitHelper": "{count, plural, one {{shown} row that needs correcting or is repeated is left out.} other {{shown} rows that need correcting or are repeated are left out.}}",
+      "suggestedHelper": "{count, plural, one {{shown} row ready to add may already be on your list. Under Show, choose “Rows that may already be on your list” to look at it first.} other {{shown} rows ready to add may already be on your list. Under Show, choose “Rows that may already be on your list” to look at them first.}}",
+      "openingHelper": "Correct every row in your own file and start the import again before you add any. Once some of the stock is added, the rest can't be added from a file.",
+      "correctRows": "Download rows to correct",
+      "correctFileName": "{file} rows to correct.csv",
+      "correctColumn": "What to correct"
     },
     "progress": {
       "title": "Adding the rows",
@@ -4820,19 +4839,19 @@
       "next": "Undo the import, correct the marked row in your file and add the file again."
     },
     "done": {
-      "title": "{kind, select, leads {Leads added} accounts {Customers added} installed_base {Installed base added} items {Items added or changed} other {PIN codes added}}",
-      "intro": "{kind, select, leads {{count, plural, one {{shown} lead was added from this file.} other {{shown} leads were added from this file.}}} accounts {{count, plural, one {{shown} customer was added from this file, or matched to a customer already in your list.} other {{shown} customers were added from this file, or matched to customers already in your list.}}} installed_base {{count, plural, one {{shown} serial was added to its customer from this file.} other {{shown} serials were added to their customers from this file.}}} items {{count, plural, one {{shown} item was added or changed from this file.} other {{shown} items were added or changed from this file.}}} other {{count, plural, one {{shown} post office was added or corrected from this file.} other {{shown} post offices were added or corrected from this file.}}}}",
+      "title": "{kind, select, leads {Leads added} accounts {Customers added} vendors {Vendors added or updated} opening_stock {Opening stock added} installed_base {Installed base added} items {Items added or changed} pin_codes {PIN codes added} other {Rows added}}",
+      "intro": "{kind, select, leads {{count, plural, one {{shown} lead was added from this file.} other {{shown} leads were added from this file.}}} accounts {{count, plural, one {{shown} customer was added from this file, or matched to a customer already in your list.} other {{shown} customers were added from this file, or matched to customers already in your list.}}} installed_base {{count, plural, one {{shown} serial was added to its customer from this file.} other {{shown} serials were added to their customers from this file.}}} items {{count, plural, one {{shown} item was added or changed from this file.} other {{shown} items were added or changed from this file.}}} pin_codes {{count, plural, one {{shown} post office was added or corrected from this file.} other {{shown} post offices were added or corrected from this file.}}} vendors {{count, plural, one {{shown} vendor was added or updated from this file.} other {{shown} vendors were added or updated from this file.}}} opening_stock {{count, plural, one {Stock was added from {shown} row of this file.} other {Stock was added from {shown} rows of this file.}}} other {{count, plural, one {{shown} row was added from this file.} other {{shown} rows were added from this file.}}}}",
       "rolledBackTitle": "Import undone",
-      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay.} other {The post offices this file added were taken out of the PIN code list. The corrections it made stay.}}",
+      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay. The vendors it updated have their earlier details back, except any changed or archived since.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
       "another": "Start another import",
       "rollback": "Undo this import",
-      "viewAdded": "{kind, select, accounts {See the customers} items {See the catalogue} other {See the leads}}"
+      "viewAdded": "{kind, select, leads {See the leads} accounts {See the customers} vendors {See the vendors} opening_stock {See the stock} installed_base {See the customers} items {See the catalogue} pin_codes {See the PIN codes} other {See what was added}}"
     },
     "rollbackDialog": {
       "title": "Undo this import?",
-      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added.} other {This takes back the {shown} leads this file added.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. You can't reverse this.} other {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.}}",
+      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added.} other {This takes back the {shown} leads this file added.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. You can't reverse this.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
       "submit": "Undo import",
-      "done": "{kind, select, leads {The leads from {file} were taken back.} accounts {The customers from {file} were taken back.} installed_base {The serials from {file} were taken back.} items {The items from {file} were taken out of sale.} other {The post offices from {file} were taken out.}}"
+      "done": "{kind, select, leads {The leads from {file} were taken back.} accounts {The customers from {file} were taken back.} installed_base {The serials from {file} were taken back.} items {The items from {file} were taken out of sale.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
     },
     "fields": {
       "contactName": "Customer name",
@@ -4901,13 +4920,13 @@
       "vendor_archived": "This GSTIN belongs to a vendor that was archived. An import does not change an archived vendor.",
       "hub_unknown": "No hub has this code. Check the code on the Hubs and bins page.",
       "bin_unknown": "This hub has no bin with this code. Check the code on the Hubs and bins page.",
-      "sku_unknown": "No item has this stock code. Check the code in the catalogue.",
+      "sku_unknown": "No item has this item code. Check the code in the catalogue.",
       "item_not_stockable": "This item is no longer sold or is a service, so it can't have stock.",
       "serial_not_tracked": "This item has no serial numbers. Leave the serial number empty.",
       "serial_required": "This item is tracked by serial number. Put each serial number on its own row.",
       "serial_qty": "A row with a serial number is one piece. Set the quantity to 1.",
-      "serial_taken": "This serial number is already in stock or appears twice in the file.",
-      "company_mismatch": "This row names another company. Import each company's stock separately.",
+      "serial_taken": "This serial number is already recorded, or appears twice in the file.",
+      "company_mismatch": "This row names another company. Import each company's rows separately.",
       "opening_stock_posted": "Opening stock has already been entered for this company. Undo the earlier import first if it was wrong.",
       "category_unknown": "We don't recognise this category. Use one of the catalogue's categories, such as Pump, Cable or Other.",
       "hsn_invalid": "This HSN code is not right. Enter a code of 4, 6 or 8 digits.",
@@ -4922,6 +4941,11 @@
       "site_unknown": "None of this customer's sites is in this village. Check the village, or leave it empty.",
       "date_invalid": "This date can't be read, or it is later than today. Write it as DD-MM-YYYY.",
       "warranty_unknown": "This item has no warranty months in the catalogue. Add a Warranty until column, or set the item's warranty first."
+    },
+    "fileErrors": {
+      "required": "This is missing. Add it in your file.",
+      "invalid": "This value is not right. Check it and correct it in your file.",
+      "yesNo": "We don't recognise this value. Write Yes or No in your file."
     },
     "reconcile": {
       "title": "What happened to each row",
@@ -4952,12 +4976,12 @@
         "vendor_archived": "The GSTIN was an archived vendor’s",
         "hub_unknown": "The hub code was not found",
         "bin_unknown": "The bin code was not found",
-        "sku_unknown": "The stock code was not found",
+        "sku_unknown": "The item code was not found",
         "item_not_stockable": "The item cannot have stock",
         "serial_not_tracked": "A serial number was given for an item without them",
         "serial_required": "A serial number was missing",
         "serial_qty": "A serial number row had a quantity other than 1",
-        "serial_taken": "The serial number was already in stock",
+        "serial_taken": "The serial number was already recorded, or appeared twice",
         "company_mismatch": "The row named another company",
         "opening_stock_posted": "Opening stock was already entered",
         "category_unknown": "The category was not recognised",
@@ -5049,6 +5073,7 @@
     "caption": "Customers",
     "searchLabel": "Find a customer",
     "searchHelper": "At least 3 letters of a name or village, or the last 4 digits of a phone number",
+    "searchTooShort": "Type at least 3 letters of a name or village, or the last 4 digits of a phone number.",
     "search": "Search",
     "clearSearch": "Show all",
     "empty": "No customers yet. A customer appears here when a lead is added for them.",
@@ -5837,6 +5862,7 @@
       "saved": "{name} is saved."
     },
     "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first.",
+    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them.",
     "quantities": {
       "nos": "{count, plural, one {# piece} other {# pieces}}",
       "set": "{count, plural, one {# set} other {# sets}}",
@@ -6617,6 +6643,9 @@
     "noPhone": "No phone recorded",
     "noVillage": "No village recorded",
     "withCompanies": "With {companies}",
+    "added": "Added on {when}",
+    "addedBy": "Added on {when} by {name}",
+    "holds": "You can see: {leads, plural, =0 {no leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}",
     "lead": "{pipeline}, {stage}",
     "owner": "Looked after by {name}",
     "noOwner": "Not handed to anyone yet",
@@ -6643,6 +6672,7 @@
         "sites": "Sites",
         "relationships": "Companies",
         "leads": "Leads",
+        "archivedLeads": "Archived leads",
         "tasks": "Tasks",
         "tags": "Tags",
         "consents": "Consents",
@@ -7868,6 +7898,7 @@
       "confirmed": "Order confirmed.",
       "release": "Release the hold",
       "releaseIntro": "As an Executive you may release the hold with a reason. The order can then be confirmed once.",
+      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel the order",
       "cancelled": "Order cancelled."
@@ -8813,7 +8844,10 @@
         "supplier": "Supplier of goods",
         "contractor": "Contractor for labour or installation"
       },
-      "kindHelper": "A contractor's charges are recorded on a project's Costs tab."
+      "kindHelper": "A contractor's charges are recorded on a project's Costs tab.",
+      "namesakes": "{count, plural, one {A vendor of this name is already on the list. Check that it is not the same one before adding.} other {Vendors of this name are already on the list. Check that none is the same one before adding.}}",
+      "addAnyway": "Add anyway",
+      "namesakeGstin": "GSTIN {gstin}"
     },
     "sheet": {
       "loading": "Opening the vendor",
@@ -12118,7 +12152,7 @@
       },
       "quote_to_order": {
         "title": "Quotes to orders",
-        "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
+        "line": "Quotes sent to customers in the period (replaced quotes left out), those accepted, and the orders confirmed from them."
       },
       "fulfilment": {
         "title": "Time to deliver orders",
@@ -12171,6 +12205,7 @@
     "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
     "empty": "Nothing to show for this period.",
     "projectsStarted": "Projects started in the period: {count}",
+    "quotesWithoutSentTime": "{count, plural, one {At least {shown} quote made in the period was sent before sending dates were kept, so it is not counted here.} other {At least {shown} quotes made in the period were sent before sending dates were kept, so they are not counted here.}} Quotes from that time that have since expired or been withdrawn may have been sent too, and are not in this number.",
     "totals": "All",
     "totalOf": "{column}, all",
     "caption": {
@@ -12617,6 +12652,19 @@
     },
     "gates": {
       "title": "Checks before it leaves",
+      "orderTitle": "What the next dispatch waits for",
+      "ewayLabel": "E-way bill",
+      "eway": {
+        "eway_bill_required": "Waits for the e-way bill number",
+        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
+        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
+        "eway_bill_expired": "Waits: the e-way bill has lapsed"
+      },
+      "paymentLabel": "Payment",
+      "payment": {
+        "waiting": "Waits for a payment due before dispatch",
+        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
+      },
       "loanLabel": "Customer's loan",
       "loan": {
         "waiting": "Waits for the customer's loan",

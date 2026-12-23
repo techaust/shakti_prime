@@ -649,6 +649,14 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /not visible to the printer/ },
     },
   },
+  'app.import_vendors_undo(smallint,uuid,uuid[])': {
+    of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
+    people: true,
+    control: {
+      by: 'owner:executive',
+      refused: { code: '42501', message: /no vendors import of the company/ },
+    },
+  },
   'app.job_dispatches(uuid[])': { of: 'F3' },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',

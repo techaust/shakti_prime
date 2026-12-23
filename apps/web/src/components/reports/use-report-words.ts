@@ -5,7 +5,7 @@ import { isOneOf } from '../../screens/customers';
 import { REPORT_SEGMENTS, type ReportWords } from '../../screens/reports';
 import { CUSTOMER_LOAN_STATES } from '../../screens/contract-values';
 import { useStepName } from '../projects/use-step-name';
-import { wordsOf } from '../../screens/audit';
+import { wordsOf } from '../../screens/words';
 
 /**
  * The words a report's table and file use, from the catalogue (`reports`, `loans`, `projects`,

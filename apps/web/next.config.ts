@@ -3,7 +3,44 @@ import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { API_CONTENT_SECURITY_POLICY } from './src/csp';
 
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+/**
+ * The message catalogue is compiled in the build: every `messages/en.json` import gets each sentence
+ * with its values already found, so the browser is sent a small formatter instead of the parser of
+ * sentence patterns (9 kB off every page). next-intl still marks `precompile` experimental;
+ * `src/i18n/precompile.test.ts` formats every message both ways and fails when an update changes or
+ * drops it. To turn it off, take `experimental` out: nothing else depends on it, and the pages gain
+ * the parser back. While it is on, a sentence with a value in it is not a string, so code formats
+ * it with a translator, never with `replace` (the same test checks). The small formatter is
+ * stricter than the parser about the values it is given; `readEveryValue` below makes up for it.
+ */
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: './src/i18n/request.ts',
+  experimental: {
+    messages: { path: './messages', format: 'json', locales: ['en'], precompile: true },
+  },
+});
+
+/**
+ * Puts `src/i18n/format-message.ts` where next-intl set its small formatter, so a count given as text
+ * and an empty value read as they do with parsed messages. Without `precompile` there is no small
+ * formatter, and nothing changes.
+ */
+function readEveryValue(next: NextConfig): NextConfig {
+  const aliases = next.turbopack?.resolveAlias;
+  const small = aliases?.['use-intl/format-message'];
+  if (small === undefined) return next;
+  return {
+    ...next,
+    turbopack: {
+      ...next.turbopack,
+      resolveAlias: {
+        ...aliases,
+        'next-intl-compiled-format': small,
+        'use-intl/format-message': './src/i18n/format-message.ts',
+      },
+    },
+  };
+}
 
 /**
  * Response headers for every route (docs/07-security.md §2). A page's Content-Security-Policy carries
@@ -128,4 +165,4 @@ function withSentry(next: NextConfig): NextConfig {
   });
 }
 
-export default withSentry(withNextIntl(config));
+export default withSentry(readEveryValue(withNextIntl(config)));

@@ -3,18 +3,13 @@
 
 import type { EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
-import { istDay } from './ist';
+import { istToday } from './ist';
 import { wordsOf } from './words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The longest window the audit reader accepts, in days (`AuditQueryInput`). */
 const MAX_WINDOW_DAYS = 93;
-
-/** Today's calendar date in India, as `YYYY-MM-DD`. */
-export function istToday(now: Date): string {
-  return istDay(now);
-}
 
 function addDays(isoDate: string, days: number): string {
   return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
@@ -990,11 +985,6 @@ export const SIGN_IN_DETAILS = ['locked', 'inactive', 'code_required', 'complete
 /** What confirmed a sign-in: the authenticator app or a backup code. */
 export const CONFIRM_METHODS = ['totp', 'backup_code'] as const;
 
-/** Whether `value` is one of `list`, narrowing it for a typed catalogue key. */
-export function oneOf<T extends string>(list: readonly T[], value: string): value is T {
-  return (list as readonly string[]).includes(value);
-}
-
 /**
  * The fields with a name on screen, in the order they are listed, and how their values read:
  * every field a command or a sign-in event writes to the audit trail other than ids, which is
@@ -1744,10 +1734,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isReference(key: string): boolean {
   return !KIND_OF.has(key) && (key === 'id' || /Ids?$/.test(key));
 }
-
-// `wordsOf` lives in its own module, so a screen that needs only it loads none of the catalogue
-// above (J4: the serial page's budget).
-export { wordsOf };
 
 function plain(value: unknown): ChangeValue {
   if (value === null || value === undefined || value === '') return EMPTY;

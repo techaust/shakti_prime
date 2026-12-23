@@ -20,6 +20,7 @@ import {
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import { leadSoldSql } from '../../src/queries/crm/lead-sold';
 import { dealerCreditQuery } from '../../src/queries/sales/dealer-credit';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
 
@@ -107,6 +108,7 @@ async function main(): Promise<void> {
   const exec = await createTestPrincipal('executive');
   const gm = await createTestPrincipal('general_manager', [ENTITY]);
   const accounts = await createTestPrincipal('accounts', [ENTITY]);
+  const lead = await createTestPrincipal('sales_team_lead', [ENTITY], { teamId: team });
   const list = newId();
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -170,6 +172,10 @@ async function main(): Promise<void> {
                       1000, 90, 90, 0, 180, 0, 1180, now() - (g || ' minutes')::interval, ${exec.id}
                  from generate_series(1, ${DEALER_ORDERS}::int) g
                  join d on d.rn = 1 + (g % ${DEALERS})`;
+      // One draft in a hundred is held for credit.
+      await tx`update sales_orders set credit_held_at = created_at, credit_hold_reason = 'credit_limit_missing',
+                      credit_hold_json = '{}'::jsonb
+                where so_no like 'EXPLO/D/%00' and state = 'draft'`;
       await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
                select app.uuid_v7(), ${ENTITY}, a.id, 100000, 30, ${exec.id}
                  from accounts a, generate_series(1, 3) g where a.name like 'EXPLO dealer %'`;
@@ -193,6 +199,12 @@ async function main(): Promise<void> {
   );
   await explain('/orders, General Manager, company 2, confirmed', gm, (ctx) =>
     salesOrderListQuery(ctx, { ...firstPage, entityId: ENTITY, state: 'confirmed' }),
+  );
+  await explain('/orders, Accounts, company 2, held for credit', accounts, (ctx) =>
+    salesOrderListQuery(ctx, { ...firstPage, entityId: ENTITY, heldForCredit: true }),
+  );
+  await explain("/orders, Sales Team Lead, one company's read of All companies", lead, (ctx) =>
+    salesOrderListQuery(ctx, firstPage),
   );
   await explain('/orders, Lead Converter (own leads and dealers), company 2', lc, (ctx) =>
     salesOrderListQuery(ctx, { ...firstPage, entityId: ENTITY }),
@@ -222,6 +234,19 @@ async function main(): Promise<void> {
     `select so.id, so.so_no from sales_orders so join accounts a on a.id = so.account_id
       where so.account_id = '${dealer?.id ?? ''}' and so.entity_id = ${String(ENTITY)}
       order by so.created_at desc, so.id desc limit 20`,
+  );
+  await explainSql(
+    "the board's leads that can be won, 200 cards, General Manager",
+    gm,
+    () => sql`select o.id from opportunities o
+               where o.id in (select id from opportunities where entity_id = ${ENTITY} limit 200)
+                 and ${leadSoldSql(sql`o.id`)}`,
+  );
+  await explainText(
+    "a duplicates page's order counts, 100 customers, General Manager",
+    gm,
+    `select account_id, count(*) from sales_orders where account_id in
+       (select id from accounts where name like 'EXPLO dealer 00%' limit 100) group by account_id`,
   );
   await explainSql('/dealer-credit, Accounts, company 2', accounts, (ctx) =>
     dealerCreditQuery(ctx, { entityId: ENTITY, limit: 50 }),
