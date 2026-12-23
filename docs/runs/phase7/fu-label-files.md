@@ -279,3 +279,43 @@ The seat made the slot's database again before each. Both ran on `cbec94d89`, wh
 The entry above stands as it was written before these runs. The two tests that take any price list (`dcr-loan-gates.test.ts`, `duplicates.test.ts`) are not changed, so a whole run can still fail by chance until they are.
 
 ## Review
+
+### 23-12-2026, seat 9 (lane 717, cloud, Opus 5.6 at high): review of `58363153f`
+**In progress; the findings so far. Nothing found blocks the merge: no high finding.** No path of a command, a person or the worker made the sweep delete anything but a package label's own file past 30 days.
+
+| # | Severity | Where | What is wrong, and what happens | How shown | Fix |
+|---|---|---|---|---|---|
+| 1 | Medium, confirmed | `apps/web/src/workers/pdf/render-job.ts` (`renderPdfJob()`, `store.put` before `files.document.record`) | A sheet whose bytes are stored and whose record fails on every try stays in the store for ever, with the customer's name and place, since no row names it. SECURITY (Labels), DATABASE §7 and FIN-2 say every sheet goes after 30 days. The brief knows it (question 5) and leaves it | A render cut after the store took the bytes: no row, the bytes there; a sweep with its clock 60 days ahead deletes 0 and the bytes stay | A follow-up: sweep keys under `<company>/package_label_sheet/` that no row names, as W2 does for media. Until then SECURITY says so in a sentence |
+| 2 | Low, confirmed; the lead decides | `apps/web/src/actions/files.ts` (`openFile`), `errors.file_missing` in `en.json` | The lane's note asks that an old link says the sheet can be printed again. It does not. The words are below. They suggest a company the person does not work in, and stand under "The label is ready to print." The reach is small: only a dialog left open past the 30 days shows them | In the browser, at 1280 and 400 wide | A reason of its own when a `package_label_sheet` has `deletedAt`, such as "This sheet was removed 30 days after it was printed. Close this and print the labels again." |
+| 3 | Low, confirmed | `packages/db/migrations/0440_fu_label_files_rls.sql`; `app.retired_files_due()` in `0420` | Two claims are wider than the database. The brief says `created_at` is written by the database's clock alone, but the worker's role may insert a row with any `created_at` or `deleted_at` (the insert grant is on the whole table); only the update is closed. And a 5-day sheet set to `rejected` with `file_replaced` is offered by `app.retired_files_due()`, so the 30-day floor does not cover that door. No command does either, and both reach the row's own bytes only | Raw SQL as `system:workers`: both accepted | A follow-up: leave `package_label_sheet` out of the two retired-file definers. No change needed before the merge |
+| 4 | Low, read in the code | `apps/web/src/workers/files/sweep-retired.ts` (`sweepSource()`, `source.record`) | One company's record that fails throws out of the whole run: the companies after it, then the uploads, imports, calls, exports and selfies of that hour wait. A failure that lasts would hold them every hour, until the third hour tells the owner. The replaced files did so before; the labels are a second such step in front of the rest | Read; the slice's own test shows the 500 | Catch it per company, log it by ids, count it, go on, and still answer the failure at the end |
+| 5 | Low, confirmed | `files.package_labels_run` in the log | The line has companies, deleted and failures, and nothing about sheets still waiting past their days, so a backlog cannot be told from a quiet hour | The log lines of my runs | Log when a company answered the full 100, or how many are left |
+| 6 | Low, confirmed | `docs/11-decisions.md` | DATABASE §7, SECURITY, FIN-2 and `workshop-defaults.ts` call the 30 days "the owner's decision of 23-12-2026". No row records it on `main` at `1d9eade01` | Read | The lead's row (question 1) |
+
+**The two readings of "all three kinds of label".** The code meets the second: the package sheets of a delivery, a collection and a transfer all go; the serial and bin sheets, 400 days old, stay. If the lead meant that serial and bin sheets go too, the slice does not do it.
+
+**What a person reads from an old link today,** the same on a computer and a phone:
+- The dialog, still open: "We could not find this file. It may have been removed, or it belongs to a company you do not work in." It does not say what to do. The buttons are "Close" and "Open the labels"; the page behind has "Print the label again", which worked.
+- The kept address itself, opened in a tab: an empty white page (404, no words) on this development store. On S3 I expect Amazon's own error page in XML, from how signed addresses work; not tried, as no S3 exists. The address lasts 15 minutes, long before the sweep, and every paper is the same.
+
+**By data, on real Postgres under `app_user`, with the local disk store's folder listed before and after**
+- **Every purpose, status, company and age:** 1,793 files (32 purposes, 7 statuses, 4 companies, 400 days and 29 days 23:59, one file no row names). The sweep removed 28, exactly the 400-day package sheets; another bucket's sheet and the file without a row stayed.
+- **Rows made wrong:** a challan's key, a `../` key, a challan's id, another company: refused by the key's check, the primary key or row security. An Executive, a General Manager, an Inventory Manager and a Store Manager cannot insert one. A challan's row cannot be pointed at a sheet's key.
+- **The second definer** given 500 other ids and a cut-off a year ahead marks none; the command given a challan, a serial sheet and another company's sheet records 0.
+- **Clocks:** a year behind deletes nothing; a day behind waits a day more; a day or a year ahead deletes nothing under 30 days. Two sessions at both definers with a file of 29 days 23 hours: nothing.
+- **Three sweeps at once** over 40 sheets: 40 deleted, 40 audit rows, one each.
+- **The store failing:** down from the start, 0 recorded; down after two, 2 gone and 2 recorded; bytes gone but the answer lost, not recorded. The next hour recorded all six.
+- **6,000 old sheets in two companies, 5 seconds a run:** 200 an hour with an instant store (100 a company), 99 at 50 ms a deletion, 25 at 200 ms. So 3,000 sheets of one company take 30 hours at best. Later steps lose about 5 seconds and have their own time. A hosted first run starts at none: only sheets printed under the new purpose count.
+- **Printing beside it:** two people in one second make two files; a sheet printed in the middle of a sweep stays; three late jobs, and one between the bytes going and the record, print nothing and bring nothing back.
+- **Who may print again:** the Executive and the Inventory Manager. The other nine roles, company 2's Inventory Manager and a cancelled dispatch are refused.
+- **The job's rights:** `files.process` for the request's companies; the first definer answers an id, a company, a bucket and a key, never a name. The log line has ids only.
+- **`EXPLAIN (ANALYZE)`,** 200,000 more files, 100 due: `files_package_label_kept_idx`, 0.13 ms.
+
+**In the browser** (a throwaway script on the production build, light, at 1280 and 400 wide): the Inventory Manager and the Executive print at once, the sheets are aged and swept (every package sheet gone, the 34 other files untouched), the dialog and address above, printed again and opened, and the Activity log's "Package label file removed from storage" with the time, "Event workers" and the company.
+
+**Tests run here** (none from a cache): db 706 passed (`files`, `grants`, `role-entity-matrix`, `privacy-coverage`, `phase5-isolation`); domain 28 (`package-label-files`, `labels`, `privacy-coverage`) and 9 unit (`purposes`, `workshop-defaults`); web 65 (`files-sweep`, `files`, `label-render`). `pnpm build` passed.
+
+**What the prep must join with `main` at `1d9eade01`**
+- Migrations 0439 and 0440 clash with `fu-voice-fallbacks`; `main`'s last is 0441, so these move to 0442 and 0443, with the snapshots and the journal. Conflicts also in `docs/05-database.md`, and `docs/data` is generated again.
+- `app.file_purpose_grant()` and `files_purpose_check` are `main`'s latest text (0393, 0392) plus this purpose, compared line by line. No branch on GitHub redefines either. The privacy register merges without a conflict (`main` changed `provider_calls` only).
+- `fu-test-suites` gave `phase4-sweep.test.ts` an entry and a control for `app.retired_files_due()` and `app.retired_files_gone()`. The two new definers deserve the same beside them; I found no guard that would demand it.
