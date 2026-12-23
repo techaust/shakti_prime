@@ -1,4 +1,12 @@
 seat: 5
 max_agents: 2
-updated: 23-12-2026 10:53 UTC
-note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane. Your first lane is being written; keep waiting.
+updated: 23-12-2026 10:58 UTC
+note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 627
+role: prep
+branch: feat/vs-kit
+run_file: docs/runs/phase7/vs-kit.md
+wait_for: report: vs-kit fixes
+done_when: report: vs-kit prepped
+note: The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (it holds main, fu-projects-truth, fu-files-guides and the lighter pages; pull request 453). deferred-menu.tsx, Button, cn() and the grid's Columns menu are in both: one way of loading a menu, theirs, with the kit's needs; new classes go into cn()'s table. /design has a lower limit there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
