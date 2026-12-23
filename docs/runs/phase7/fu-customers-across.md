@@ -283,4 +283,13 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 
 **Unfinished:** the screens lane (row j's company in `calling-screen.tsx`, Merge left off where `mergeByManager`, the journeys, the picture run) and taking `main` in.
 
+### 23-12-2026, seat 16 (lane 721): done
+
+**What was built**
+- **Row j, a member's queue read again.** The page, Refresh and Load more now read with one input, `queueInput(member, cursor)` in `apps/web/src/screens/calling.ts`, so the company of the address goes with every read. `CallingScreen` takes `member` (the person and the company) in place of `callerId`. A caller's own queue is read as before.
+- **Point 3.4 on the cards.** `components/duplicates/duplicate-card.tsx` leaves Merge off when `mergeByManager` is true and shows `errors.merge_ask_manager` under the row that holds "Not the same". Both places that show cards use this one part: `/duplicates` and the customer's own page. Someone without the merge right sees neither, as before.
+- **The journey,** `apps/web/e2e/team-lead-across.spec.ts`, three tests with All companies chosen: the customers of both teams, Load more, one opened; the team's queues, a member's queue, Load more, Refresh; the pairs, with Merge on one and the sentence on the other, and the same on the customer's page.
+
+**The person in the journey.** The seed's team lead (`teamLead`) works in two companies but has a team in only one. The app has no screen that makes a team or puts a person in one, and a journey never writes to the database, so the person could not be made inside the journey. Following the other journeys' pattern, a module of its own (`e2e/setup/team-lead-across.ts`, run by the seed) adds a new team lead, a new caller in each company, a team in each and 60 customers. None of the seed's existing people is changed. The customers are dated before every other lead and sort last by name, so other journeys' lists keep their first page. The journey changes nothing, so its three projects share them.
+
 ## Review
