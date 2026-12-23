@@ -248,4 +248,5 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
 - **Typecheck after the merge:** the first try stopped before it read any code (`Exec format error`: pnpm's switch to 12.10.1 was cut short). `repair_pnpm_self_install` of `lib.sh` mended it, and it then passed, 12 of 12.
 - **`integrate.sh`, in parts, through the lock, without e2e:**
   - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: every step rc=0; typecheck 12 of 12, none cached.
-  - `=== INTEGRATION PARTIAL (unit)`: rc=0, none cached. tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, domain 4,270, web 1,909 and 1 skipped.
+  - `=== INTEGRATION PARTIAL (unit)`: rc=0, none cached. tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, field 249, domain 4,270, web 1,909 and 1 skipped.
+  - `=== INTEGRATION PARTIAL (security dbverify)`: both rc=0. db 3,586 (111 files), domain 2,765 (181 files), web 782 and 3 skipped (70 files). This is the first unbroken run with `app.import_vendors_undo` in the Phase 4 sweep.
