@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
-| State | early check: points 1 to 3 built with their tests; no screen yet |
-| Next step | the lead recreates the slot database for one whole security run, reads the diff and answers the question on people's principals; then a lane for point 4 (screens) |
+| State | all four points built; the whole security suite and the journeys on the final code wait for a fresh slot database |
+| Next step | the seat session recreates the slot database; the builder then runs the whole security suite, the seed and the journeys, and reports done |
 
 ## Brief
 fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
@@ -43,6 +43,24 @@ fu-test-suites found that a request for one company could change the group's Tal
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Screens, 23-12-2026, seat 1 (cloud, Opus 5.6 at high): waiting for a fresh database
+
+Point 4 is built. **Not run yet on this code:** any suite on Postgres, and any journey. The migration gained a function after it was applied to the slot database, and the suites refuse a database whose applied migration differs from its file.
+
+**The security suite on the early check's code** (`cf71b6e87`), run by the seat session on a fresh database, passed whole in one run, 23 min 41 s, nothing cached: db 3672, domain 2768, web 750 with 3 skipped. The two files that ran out of time passed: `queries/reader-parity.test.ts` 8 cases in 12.2 s, `queries/inventory.test.ts` 8 cases in 0.3 s. The time-outs therefore do not happen on a fresh database. That fits the explanation below (rows left by repeated runs) but does not prove it.
+
+**Built**
+- **Hubs and bins:** adding, changing and archiving are offered only while the Executive acts for every company. From one company a note says to choose All companies, as on the catalogue; labels are still printed from any company.
+- **Integration health, messages that failed:** Process again stands only on a message this request may put back, with a note when some are left out. The page had no way to know, so `app.webhook_health()` now answers `canProcessAgain` per message, by the rule of `app.webhook_replay()`. It is in the same migration, and the list of messages is the same as before.
+- **Phones: no change was needed**, against what the early check says. Team members lists only people with a role in a company of the request, so each phone it opens can be signed out from there. The journey now holds this.
+- Help for the two screens, and the DATABASE and API lines on the health answer.
+
+**Tests, written and not run:** the health answer in `packages/db` `webhooks.test.ts`, for one, three and every company; and three journeys: hubs (`inventory.spec.ts`), Process again (`integrations.spec.ts`) and phones (`field-phones.spec.ts`), each from one company and from the right one. The function itself gave the expected answers in a transaction on the slot database that was rolled back.
+
+**Checks that need no database:** `pnpm typecheck`, eslint on `packages/db`, `packages/domain`, `packages/contracts` and `apps/web`, `format:check` and `copy-lint` clean; unit tests contracts 377, db 208, domain 4252, web 1747 with 1 skipped; `pnpm build` and `js-budget` passed; `db:docs` and `machines:docs` left no change. `check-doc-links.py` still names only this run file as linked by no document.
+
+**For the prep:** the `integration-health` baselines change in all three projects, since the picture is taken from one company: the note appears and the buttons go. The Linux image needs docker, which a builder does not run.
 
 ### Early check, 23-12-2026, seat 1 (cloud, Opus 5.6 at high)
 
