@@ -24,7 +24,7 @@ export function CompanyTriggerButton({
     <Button
       variant="ghost"
       aria-label={shell('companyMenu', { company: current?.label ?? t('allCompanies') })}
-      className="max-w-64 min-w-0 shrink justify-start px-2.5 max-md:px-1.5 [&>span]:min-w-0"
+      className="max-w-64 min-w-10 shrink-99 justify-start overflow-hidden px-2.5 max-md:px-1.5 [&>span]:min-w-0 [&>span]:justify-start"
       {...props}
     >
       <CompanyIcon aria-hidden />

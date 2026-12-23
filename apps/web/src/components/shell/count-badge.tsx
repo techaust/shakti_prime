@@ -9,7 +9,7 @@ export function CountBadge({ children, testId }: { children: string; testId?: st
       aria-hidden
       data-dynamic
       data-testid={testId}
-      className="bg-accent text-accent-fg text-caption absolute -top-0.5 left-5.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 leading-none font-semibold tabular-nums max-md:top-1 max-md:left-6.5"
+      className="bg-accent text-accent-fg text-caption absolute -top-0.5 left-5.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 leading-none font-semibold tabular-nums max-md:top-0.5 max-md:left-5"
     >
       {children}
     </span>

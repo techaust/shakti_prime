@@ -102,7 +102,7 @@ export function DeferredCompanySwitcher({
       items={{ companies, current, switchTo }}
       pending={pending}
       align="start"
-      className="w-68 max-w-(--radix-dropdown-menu-content-available-width)"
+      className="w-68 min-w-0 max-w-(--radix-dropdown-menu-content-available-width)"
     />
   );
 }
@@ -152,7 +152,7 @@ export function DeferredProfileMenu({
       pending={signingOut}
       align="start"
       // On a short screen the menu scrolls inside itself.
-      className="max-h-(--radix-dropdown-menu-content-available-height) w-76 max-w-(--radix-dropdown-menu-content-available-width) overflow-y-auto"
+      className="max-h-(--radix-dropdown-menu-content-available-height) w-76 min-w-0 max-w-(--radix-dropdown-menu-content-available-width) overflow-y-auto"
     />
   );
 }

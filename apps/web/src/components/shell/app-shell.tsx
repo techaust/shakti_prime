@@ -255,7 +255,7 @@ export function AppShell({
             onClick={togglePalette}
             onPointerEnter={preloadPalette}
             onFocus={preloadPalette}
-            className="text-text-muted border-border max-md:size-control-phone h-8.5 max-w-110 min-w-0 flex-1 justify-start px-2.5 font-normal max-md:ml-auto max-md:flex-none max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
+            className="text-text-muted border-border max-md:size-control-phone h-8.5 max-w-110 min-w-0 flex-1 justify-start overflow-hidden px-2.5 font-normal max-md:ml-auto max-md:flex-initial max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
           >
             <SearchIcon aria-hidden />
             {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone. */}
@@ -269,7 +269,7 @@ export function AppShell({
             </kbd>
           </Button>
 
-          <div className="flex items-center gap-2 max-md:gap-0.5 md:ml-auto [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
+          <div className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto max-md:[&_a]:min-w-0 max-md:[&_a]:shrink max-md:[&_button]:min-w-0 max-md:[&_button]:shrink [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
             {talk === undefined ? null : <TalkLink href={talk} />}
             {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
             <NotificationBell initial={noticeCount} pushKey={pushKey} />

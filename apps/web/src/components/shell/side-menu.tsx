@@ -53,14 +53,14 @@ export function SideMenu({
   // A pinned screen marks its pin; the area that holds it as well is left alone.
   const pinned = menu.lines.some((line) => line.key === marked);
   const [open, setOpen] = useState<MenuAreaKey | undefined>(() => areaToOpen(marked, menu));
-  const nav = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
   // Once, when the menu is first drawn: its own scroll moves until the open page's line shows.
   useEffect(() => {
-    const line = nav.current?.querySelector('[aria-current="page"]');
-    if (!line || nav.current === null) return;
-    const [box, at] = [nav.current.getBoundingClientRect(), line.getBoundingClientRect()];
-    if (at.bottom > box.bottom) nav.current.scrollTop += at.bottom - box.bottom + at.height;
+    const line = list.current?.querySelector('[aria-current="page"]');
+    if (!line || list.current === null) return;
+    const [box, at] = [list.current.getBoundingClientRect(), line.getBoundingClientRect()];
+    if (at.bottom > box.bottom) list.current.scrollTop += at.bottom - box.bottom + at.height;
   }, []);
 
   const entry = (item: StaffMenuEntry, icon = true) => (
@@ -85,80 +85,82 @@ export function SideMenu({
   );
 
   return (
-    <nav
-      ref={nav}
-      aria-label={t('mainMenu')}
-      className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 [scrollbar-width:thin] max-md:flex-none max-md:overflow-visible"
-    >
-      <ul className="flex flex-col gap-0.5">
-        <li>{entry(menu.home)}</li>
-        {menu.lines.map((line) => (
-          <li key={line.key}>{entry(line)}</li>
-        ))}
-        {menu.areas.length > 0 || menu.reports === undefined ? null : (
-          <li>{entry(menu.reports)}</li>
-        )}
-      </ul>
-      {menu.areas.length === 0 ? null : (
-        <>
-          {heading}
-          <ul className="flex flex-col gap-0.5">
-            {menu.areas.map((area) => {
-              const shown = !collapsed && open === area.key;
-              const here = !pinned && area.entries.some((item) => item.key === marked);
-              const list = `${ids}-${area.key}`;
-              return (
-                <li key={area.key}>
-                  <button
-                    type="button"
-                    aria-expanded={shown}
-                    aria-controls={shown ? list : undefined}
-                    // The open page is in here, while the area is shut.
-                    aria-current={here && !shown ? 'true' : undefined}
-                    data-name={collapsed ? areas(area.key) : undefined}
-                    onClick={() => {
-                      setOpen(shown ? undefined : area.key);
-                      if (collapsed) onExpand?.();
-                    }}
-                    className={cn(
-                      row,
-                      'aria-[current=true]:text-text aria-[current=true]:[&_svg]:text-accent-text',
-                      collapsed && 'justify-center px-0',
-                    )}
-                  >
-                    <MenuIcon sprite={iconSprite} id={areaIconId(area.key)} />
-                    <span className={cn('flex-1 truncate', collapsed && 'sr-only')}>
-                      {areas(area.key)}
-                    </span>
-                    {collapsed ? null : (
-                      <OpenIcon
-                        aria-hidden
-                        className={cn(
-                          'size-4! transition-transform duration-(--motion-fast) ease-out',
-                          shown && 'rotate-90',
-                        )}
-                      />
-                    )}
-                  </button>
-                  {shown ? (
-                    <ul
-                      id={list}
-                      className="border-border mt-0.5 mb-1 ml-4 flex flex-col gap-0.5 border-l pl-2"
+    <nav aria-label={t('mainMenu')} className="flex min-h-0 flex-1 flex-col max-md:flex-none">
+      <div
+        ref={list}
+        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-1 [scrollbar-width:thin] max-md:overflow-visible"
+      >
+        <ul className="flex flex-col gap-0.5">
+          <li>{entry(menu.home)}</li>
+          {menu.lines.map((line) => (
+            <li key={line.key}>{entry(line)}</li>
+          ))}
+          {menu.areas.length > 0 || menu.reports === undefined ? null : (
+            <li>{entry(menu.reports)}</li>
+          )}
+        </ul>
+        {menu.areas.length === 0 ? null : (
+          <>
+            {heading}
+            <ul className="flex flex-col gap-0.5">
+              {menu.areas.map((area) => {
+                const shown = !collapsed && open === area.key;
+                const here = !pinned && area.entries.some((item) => item.key === marked);
+                const listId = `${ids}-${area.key}`;
+                return (
+                  <li key={area.key}>
+                    <button
+                      type="button"
+                      aria-expanded={shown}
+                      aria-controls={shown ? listId : undefined}
+                      // The open page is in here, while the area is shut.
+                      aria-current={here && !shown ? 'true' : undefined}
+                      data-name={collapsed ? areas(area.key) : undefined}
+                      onClick={() => {
+                        setOpen(shown ? undefined : area.key);
+                        if (collapsed) onExpand?.();
+                      }}
+                      className={cn(
+                        row,
+                        'aria-[current=true]:text-text aria-[current=true]:[&_svg]:text-accent-text',
+                        collapsed && 'justify-center px-0',
+                      )}
                     >
-                      {area.entries.map((item) => (
-                        <li key={item.key}>{entry(item, false)}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              );
-            })}
-            {menu.reports === undefined ? null : <li>{entry(menu.reports)}</li>}
-          </ul>
-        </>
-      )}
+                      <MenuIcon sprite={iconSprite} id={areaIconId(area.key)} />
+                      <span className={cn('flex-1 truncate', collapsed && 'sr-only')}>
+                        {areas(area.key)}
+                      </span>
+                      {collapsed ? null : (
+                        <OpenIcon
+                          aria-hidden
+                          className={cn(
+                            'size-4! transition-transform duration-(--motion-fast) ease-out',
+                            shown && 'rotate-90',
+                          )}
+                        />
+                      )}
+                    </button>
+                    {shown ? (
+                      <ul
+                        id={listId}
+                        className="border-border mt-0.5 mb-1 ml-4 flex flex-col gap-0.5 border-l pl-2"
+                      >
+                        {area.entries.map((item) => (
+                          <li key={item.key}>{entry(item, false)}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+              {menu.reports === undefined ? null : <li>{entry(menu.reports)}</li>}
+            </ul>
+          </>
+        )}
+      </div>
+      {/* Beside the scroll, so that it is in sight on a low screen too. */}
       {menu.settings === undefined ? null : (
-        <ul className="mt-auto pt-2.5">
+        <ul className="px-2.5 pt-1 max-md:pt-2">
           <li>{entry(menu.settings)}</li>
         </ul>
       )}

@@ -93,7 +93,7 @@ export function Page({
           {hasBar ? (
             <div
               data-action-bar
-              className="max-md:bg-surface max-md:border-border flex shrink-0 items-center gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-phone-bar max-md:z-20 max-md:border-t max-md:px-4 max-md:py-2.5"
+              className="max-md:bg-surface max-md:border-border flex shrink-0 items-center gap-2 max-md:fixed max-md:items-stretch max-md:inset-x-0 max-md:bottom-phone-bar max-md:z-20 max-md:border-t max-md:px-4 max-md:py-2.5"
             >
               {secondary === undefined ? null : <ActionPlace>{secondary}</ActionPlace>}
               {primary === undefined ? null : <ActionPlace>{primary}</ActionPlace>}
@@ -110,10 +110,10 @@ export function Page({
   );
 }
 
-/** One button's place: as wide as its words, and on a phone an equal part of the bar. */
+/** One button's place: as wide as its words, and on a phone sharing the whole bar. */
 function ActionPlace({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 max-md:flex-1 max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:px-3">
+    <div className="flex min-w-0 max-md:flex-auto max-md:[&>*]:h-auto max-md:[&>*]:min-h-control-phone max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:px-2 max-md:[&>*]:py-1 max-md:[&>*]:text-center max-md:[&>*]:whitespace-normal">
       {children}
     </div>
   );
