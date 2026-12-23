@@ -701,6 +701,8 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'privacyRequestKind':
       case 'privacySubjectKind':
       case 'privacyRequestState':
+      case 'privacyItemKind':
+      case 'privacyItemChoice':
       case 'slaDismissReason': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
