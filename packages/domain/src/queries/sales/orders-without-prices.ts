@@ -1,5 +1,6 @@
 import {
   DomainError,
+  hasGrant,
   IdSchema,
   ListSalesOrdersInput,
   OrderSearchHitDto,
@@ -17,7 +18,7 @@ import { z } from 'zod';
 import { checkPermission, checkPerson } from '../../command/run-command';
 import { CursorTimeSchema, cursorTime, microsecondText } from '../cursor-time';
 import { dispatchPaymentGate, loanGateOf } from '../inventory/dispatch-gates';
-import { addressLinesOf, placeOf, type SiteFacts } from '../inventory/dispatch';
+import { addressLinesOf, type SiteFacts } from '../inventory/dispatch';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 /**
@@ -43,6 +44,21 @@ function requireCompany(ctx: Ctx, entityId: number | undefined): void {
   }
 }
 
+/**
+ * Whether `/orders` and the search show the caller the orders without their prices: they dispatch
+ * for the company and do not read every order of it in full, with its lead or its dealer. A page of
+ * one order opens in full wherever the caller may read it so.
+ */
+export function seesOrdersWithoutPrices(principal: Principal): boolean {
+  const holds = (key: 'inventory.dispatch.write' | 'crm.lead.read' | 'crm.account.read') =>
+    hasGrant(principal.permissions, key, 'entity');
+  return (
+    principal.kind === 'user' &&
+    holds('inventory.dispatch.write') &&
+    !(holds('crm.lead.read') && holds('crm.account.read'))
+  );
+}
+
 interface OrderFacts extends SiteFacts {
   id: string;
   entityId: number;
@@ -66,7 +82,6 @@ function rowOf(f: OrderFacts): OrderWithoutPricesRowDto {
     entityId: f.entityId,
     soNo: f.soNo,
     customerName: f.customerName,
-    place: placeOf(f),
     state: f.state,
     creditHeld: f.creditHeld,
     createdAt: new Date(f.createdAt).toISOString(),
@@ -122,6 +137,15 @@ export function orderPageQuery(input: z.output<typeof ListSalesOrdersInput>) {
      order by f.created_at desc, f.order_id desc`;
 }
 
+/** The statement `searchOrdersWithoutPrices` runs, its columns named as `orderSearchQuery()` names them. */
+export function orderSearchWithoutPricesQuery(input: { q: string; limit: number }) {
+  return sql`
+    select f.order_id as id, f.entity_id, f.so_no, f.customer_name as name, f.state
+      from app.orders_without_prices(array(
+             select app.order_search_without_prices(${input.q}, ${input.limit}::integer))) f
+     order by lower(f.so_no) = lower(${input.q}) desc, f.created_at desc, f.order_id desc`;
+}
+
 /** The ⌘K search for orders by number, for a dispatcher: the number typed whole first. */
 export async function searchOrdersWithoutPrices(
   ctx: Ctx,
@@ -130,17 +154,19 @@ export async function searchOrdersWithoutPrices(
   const query = 'sales.order.search_without_prices';
   const input = parseQueryInput(SearchInput, rawInput, query);
   checkDispatcher(ctx.principal, query);
-  const rows = (await ctx.tx.execute(sql`
-    select ${FACT_COLUMNS}
-      from app.orders_without_prices(array(
-             select app.order_search_without_prices(${input.q}, ${input.limit}::integer))) f
-     order by lower(f.so_no) = lower(${input.q}) desc, f.created_at desc, f.order_id desc`)) as unknown as OrderFacts[];
+  const rows = (await ctx.tx.execute(orderSearchWithoutPricesQuery(input))) as unknown as {
+    id: string;
+    entity_id: number;
+    so_no: string;
+    name: string;
+    state: string;
+  }[];
   return rows.map((f) =>
     OrderSearchHitDto.parse({
       id: f.id,
-      entityId: f.entityId,
-      soNo: f.soNo,
-      customerName: f.customerName,
+      entityId: f.entity_id,
+      soNo: f.so_no,
+      customerName: f.name,
       state: f.state,
     }),
   );
@@ -196,4 +222,39 @@ async function waitsOf(ctx: Ctx, order: OrderFacts): Promise<OrderWait[]> {
   }
   if (order.shortOfStock) waits.push('stock');
   return waits;
+}
+
+/** An order's number and the place of each of its lines, by the line's id. */
+export interface OrderNames {
+  soNo: string;
+  positions: ReadonlyMap<string, number>;
+}
+
+/**
+ * The numbers and line places of orders the caller sends without reading them in full, for the holds
+ * and the backorders beside them (`listReservations()`, `listItemBackorders()`). None for a caller
+ * whose own read of the orders answers, or who sends none.
+ */
+export async function orderNamesForDispatcher(
+  ctx: Ctx,
+  orderIds: readonly string[],
+): Promise<ReadonlyMap<string, OrderNames>> {
+  const names = new Map<string, { soNo: string; positions: Map<string, number> }>();
+  if (orderIds.length === 0 || !seesOrdersWithoutPrices(ctx.principal)) return names;
+  const rows = (await ctx.tx.execute(sql`
+    select f.order_id as "orderId", f.so_no as "soNo", l.line_id as "lineId",
+           l.line_position as position
+      from app.orders_without_prices(${`{${[...new Set(orderIds)].join(',')}}`}::uuid[]) f
+      left join lateral app.order_lines_without_prices(f.order_id) l on true`)) as unknown as {
+    orderId: string;
+    soNo: string;
+    lineId: string | null;
+    position: number | null;
+  }[];
+  for (const row of rows) {
+    const order = names.get(row.orderId) ?? { soNo: row.soNo, positions: new Map() };
+    if (row.lineId !== null && row.position !== null) order.positions.set(row.lineId, row.position);
+    names.set(row.orderId, order);
+  }
+  return names;
 }

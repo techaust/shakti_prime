@@ -666,7 +666,9 @@ export {
   getOrderWithoutPrices,
   listOrdersWithoutPrices,
   orderPageQuery,
+  orderSearchWithoutPricesQuery,
   searchOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
 } from './queries/sales/orders-without-prices';
 export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
 export {

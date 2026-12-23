@@ -3,11 +3,13 @@
 import { hasGrant, PaletteSearchInput, type PaletteSearchDto } from '@shakti/contracts';
 import {
   executeQuery,
+  searchOrdersWithoutPrices,
   searchLeads,
   searchPeople,
   searchQuotes,
   searchSalesOrders,
   searchSerials,
+  seesOrdersWithoutPrices,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedIn } from './support';
@@ -38,9 +40,11 @@ export async function searchPalette(rawInput: unknown): Promise<ActionResult<Pal
         quotes: hasGrant(grants, 'crm.lead.read', 'own')
           ? await searchQuotes(context, { q, limit: HITS_PER_KIND })
           : [],
-        // Orders by number (RPT-03), read with their leads or, for a dealer's, the dealer.
-        orders:
-          hasGrant(grants, 'crm.lead.read', 'own') || hasGrant(grants, 'crm.account.read', 'own')
+        // Orders by number (RPT-03), read with their leads or, for a dealer's, the dealer; whoever
+        // sends the goods and reads no lead finds every one, without its prices.
+        orders: seesOrdersWithoutPrices(principal)
+          ? await searchOrdersWithoutPrices(context, { q, limit: HITS_PER_KIND })
+          : hasGrant(grants, 'crm.lead.read', 'own') || hasGrant(grants, 'crm.account.read', 'own')
             ? await searchSalesOrders(context, { q, limit: HITS_PER_KIND })
             : [],
         // H4: serials by their last characters (RPT-03), for whoever opens the serial page.

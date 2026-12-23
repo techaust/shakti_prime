@@ -34,8 +34,6 @@ export const OrderWithoutPricesRowDto = z
     entityId: EntityIdSchema,
     soNo: z.string(),
     customerName: z.string(),
-    /** The site's village and district, as a dispatch shows them. */
-    place: z.string().nullable(),
     state: SalesOrderStateSchema,
     creditHeld: z.boolean(),
     createdAt: z.iso.datetime(),

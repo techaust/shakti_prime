@@ -110,7 +110,7 @@ function readsDispatches(ctx: Ctx): boolean {
 }
 
 /** The site's village and district, for a row. */
-export function placeOf(f: SiteFacts | undefined): string | null {
+function place(f: SiteFacts | undefined): string | null {
   if (f === undefined) return null;
   const parts = [f.village, f.district].filter((p): p is string => p !== null && p !== '');
   return parts.length === 0 ? null : parts.join(', ');
@@ -136,7 +136,7 @@ function rowOf(r: RowFacts, f: OrderFacts | undefined): DispatchRowDto {
     salesOrderId: r.salesOrderId,
     soNo: f?.so_no ?? null,
     customerName: f?.customer_name ?? null,
-    place: placeOf(f),
+    place: place(f),
     fromHubName: r.fromHubName,
     toHubName: r.toHubName,
     challanNo: r.challanNo,

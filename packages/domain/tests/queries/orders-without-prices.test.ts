@@ -1,6 +1,7 @@
 import {
   AGENT_ROLE_KEYS,
   newId,
+  ROLE_KEYS,
   STAFF_ROLE_KEYS,
   type Principal,
   type StaffRoleKey,
@@ -14,6 +15,7 @@ import {
   createTestPrincipal,
   forbiddenFields,
   isPersonOwn,
+  principalFor,
   sweepPrincipals,
   SWEEP_POOLS,
   tierId,
@@ -25,13 +27,14 @@ import { rejectCustomerLoan } from '../../src/commands/crm/loans-reject';
 import { createReturn } from '../../src/commands/inventory/returns';
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 import { listOrderDispatches } from '../../src/queries/inventory/dispatch';
-import { listReservations } from '../../src/queries/inventory/reservations';
+import { listItemBackorders, listReservations } from '../../src/queries/inventory/reservations';
 import { listReturns, readReturnSheet } from '../../src/queries/inventory/returns';
 import { getSalesOrder, listSalesOrders } from '../../src/queries/sales/list-orders';
 import {
   getOrderWithoutPrices,
   listOrdersWithoutPrices,
   searchOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
 } from '../../src/queries/sales/orders-without-prices';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
@@ -91,6 +94,8 @@ const ids: Record<
   loan: '',
 };
 let dispatchId: string;
+/** The main order's item still to come. */
+let shortItem: string;
 let returnId: string;
 
 const on = (who: Principal, pool: (typeof SWEEP_POOLS)[number], statement: SQL) =>
@@ -191,6 +196,7 @@ beforeAll(async () => {
   // of another. What the hub holds is sent and one unit comes back.
   const pump = await freshItem(w);
   const cable = await freshItem(w);
+  shortItem = pump;
   await gain(w, s.binA, pump, '2', '10');
   await gain(w, s.otherBin, pump, '1', '10');
   await gain(w, s.binA, cable, '1', '10');
@@ -272,6 +278,16 @@ async function outcomes(who: Principal, orderId: string, entityId: number): Prom
     ),
   );
 }
+
+describe('who is shown the orders without their prices', () => {
+  it('only a person who sends goods and does not read every order in full', () => {
+    const shown = (role: Parameters<typeof principalFor>[0]) =>
+      seesOrdersWithoutPrices(principalFor(role, [E]));
+    expect(ROLE_KEYS.filter(shown)).toEqual(['inventory_manager']);
+    const manager = principalFor('inventory_manager', [E]);
+    expect(seesOrdersWithoutPrices({ ...manager, kind: 'voice_session' })).toBe(false);
+  });
+});
 
 describe('who reads the orders without their prices, and which', () => {
   it.each([...STAFF_ROLE_KEYS])('%s, in one company, the other and both', async (role) => {
@@ -473,7 +489,7 @@ describe('what the answers hold', () => {
       entityId: E,
       soNo: expect.stringMatching(new RegExp(`^R${tag}/`)) as string,
       customerName: `Reservation farm ${tag}`,
-      place: 'Rampura, Jaipur',
+
       addressLines: ['Plot 7, canal road', 'Rampura, Chomu', 'Jaipur 302061'],
       state: 'partially_dispatched',
       creditHeld: false,
@@ -528,6 +544,28 @@ describe('what the answers hold', () => {
     );
     expect(refusals).not.toContain('answered');
     expect(moneyIn(refusals)).toEqual([]);
+  });
+
+  it('the holds and the backorders name the order and its line to whoever sends it, and to nobody new', async () => {
+    const names = (who: Principal) =>
+      asPrincipal(who, async (ctx) => ({
+        holds: (await listReservations(ctx, { entityId: E, itemId: shortItem })).items.map((h) => [
+          h.soNo,
+          h.linePosition,
+        ]),
+        waiting: (await listItemBackorders(ctx, { entityId: E, itemId: shortItem })).items.map(
+          (b) => [b.soNo, b.linePosition],
+        ),
+      }));
+    const { soNo } = await read(w.manager, ids.main);
+    const named = { holds: [[soNo, 1]], waiting: [[soNo, 1]] };
+    expect(await names(w.manager)).toEqual(named);
+    expect(await names(w.exec)).toEqual(named);
+    // The Store Manager reads stock and sends nothing: the order stays hidden, as before.
+    expect(await names(await createTestPrincipal('store_manager', [E]))).toEqual({
+      holds: [[null, null]],
+      waiting: [[null, null]],
+    });
   });
 
   it('the walk finds money where the full read holds it, so it can see it', async () => {
