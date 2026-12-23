@@ -1002,13 +1002,12 @@ describe('privacy.request.erase', () => {
       erasePrivacyRequest,
       { entityId: 1, requestId, confirm: true },
     );
-    // The claim is the kept customer's now and was the claimed one's: the law keeps both names.
-    expect(await accountsOf([asks.account, claimed.account, plain.account])).toEqual([
-      KEPT,
-      KEPT,
-      GONE,
-    ]);
-    expect(done.erasure.kept.find((k) => k.record === 'customer')?.count).toBe(2);
+    // The claim was the claimed one's, whichever merge moved it since: the law keeps that name and
+    // no other. The customer that asked goes on holding the claim, with no name of its own.
+    const [asked, ...others] = await accountsOf([asks.account, claimed.account, plain.account]);
+    expect(asked).toMatchObject({ name: '', gstin: null });
+    expect(others).toEqual([KEPT, GONE]);
+    expect(done.erasure.kept.find((k) => k.record === 'customer')?.count).toBe(1);
   });
 
   it('erases one person of a joined customer with others, with the rows that made the customer joined into it', async () => {
@@ -1034,8 +1033,8 @@ describe('privacy.request.erase', () => {
       (m) => m<{ raw: unknown }[]>`select raw_json as raw from import_rows where job_id = ${job}`,
     );
     expect(imported?.raw).toEqual({});
-    // The customer has another person, so it is kept, and so is the customer it was joined from.
-    expect(await accountsOf([stays.account, theirs.account])).toEqual([KEPT, KEPT]);
+    // The customer has another person, so it is kept; the one joined into it had only this one.
+    expect(await accountsOf([stays.account, theirs.account])).toEqual([KEPT, GONE]);
   });
 
   it('waits for a join of the customer it erases, and erases what it brought', async () => {

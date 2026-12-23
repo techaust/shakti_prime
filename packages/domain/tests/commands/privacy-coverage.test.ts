@@ -127,6 +127,18 @@ interface Answer {
 }
 
 /**
+ * A kept row without what an erasure writes on a customer it keeps: the mark that no merge touches
+ * it again, and who wrote it when.
+ */
+function unmarked(name: string, row: Record<string, unknown> | undefined) {
+  if (name !== 'accounts' || row === undefined) return row;
+  const left = { ...row };
+  for (const key of ['erasure_reached_at', 'updated_at', 'updated_by'])
+    Reflect.deleteProperty(left, key);
+  return left;
+}
+
+/**
  * The problems of one side of one entry, on the fixture's rows before and after the erasure:
  * an empty list when the entry is proved.
  */
@@ -185,8 +197,11 @@ function check(
         }
         break;
       case 'kept':
-        if (JSON.stringify(old) !== JSON.stringify(row)) {
+        if (JSON.stringify(unmarked(name, old)) !== JSON.stringify(unmarked(name, row))) {
           problems.push(`${name}: kept row ${key} changed`);
+        }
+        if (name === 'accounts' && row?.erasure_reached_at == null) {
+          problems.push(`${name}: kept row ${key} does not say an erasure reached it`);
         }
         if (
           !answer.kept.some(

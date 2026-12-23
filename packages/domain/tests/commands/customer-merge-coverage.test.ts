@@ -1121,13 +1121,17 @@ describe('a merge during another write', () => {
       credit_limit: '900000.00',
       credit_days: 45,
     });
+    // The fixture's figures are dated far ahead; these are of yesterday, and the new one of today.
     const other = await dealers();
-    const owedBefore = await newest(other.kept.accountId);
-    // The fixture's figure is dated far ahead; the new one says the same day.
-    await asMigrator(
-      (m) => m`update dealer_outstanding set as_of = current_date - 1
-                where account_id in (${other.kept.accountId}, ${other.merged.accountId})`,
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`alter table dealer_outstanding disable trigger dealer_outstanding_append_only`;
+        await tx`update dealer_outstanding set as_of = current_date - 1
+                  where account_id in (${other.kept.accountId}, ${other.merged.accountId})`;
+        await tx`alter table dealer_outstanding enable trigger dealer_outstanding_append_only`;
+      }),
     );
+    const owedBefore = await newest(other.kept.accountId);
     await crossing(
       () => ({ command: mergeCustomers, input: mergeOf(other) }),
       () =>
@@ -1140,9 +1144,7 @@ describe('a merge during another write', () => {
           asOf: istCalendarDate(new Date()),
         }),
     );
-    expect((await newest(other.kept.accountId)).owed).toMatchObject({
-      outstanding: owedBefore.owed?.outstanding,
-    });
+    expect(await newest(other.kept.accountId)).toEqual(owedBefore);
     expect((await newest(other.merged.accountId)).owed).toMatchObject({ outstanding: '7.00' });
   });
 
@@ -1175,13 +1177,25 @@ describe('a merge during another write', () => {
     expect(terms.map((t) => t.limit)).toEqual(['1.00', '900000.00']);
   });
 
-  it('gives an enquiry passed to a colleague just after it to the kept customer', async () => {
+  it('gives an enquiry passed on just after it to whoever looks after the kept customer', async () => {
     const pair = await seedCustomerPair();
-    const colleague = await createTestPrincipal('tele_caller_cc', [1]);
-    const caller = await createTestPrincipal('tele_caller_lc', [1]);
-    await asMigrator(
-      (m) => m`update account_entities set owner_id = ${colleague.id}
-                where account_id = ${pair.merged.accountId} and entity_id = 1`,
+    const [ofKept, ofMerged, caller] = [
+      await createTestPrincipal('tele_caller_cc', [1]),
+      await createTestPrincipal('tele_caller_cc', [1]),
+      await createTestPrincipal('tele_caller_lc', [1]),
+    ];
+    const [phone] = await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const [who, side] of [
+          [ofKept, pair.kept],
+          [ofMerged, pair.merged],
+        ] as const) {
+          await tx`update account_entities set owner_id = ${who.id}
+                    where account_id = ${side.accountId} and entity_id = 1`;
+        }
+        return tx<{ e164: string }[]>`
+          select e164 from contact_phones where id = ${pair.merged.phoneId}`;
+      }),
     );
     const { second } = await crossing(
       () => ({ command: mergeCustomers, input: mergeOf(pair) }),
@@ -1189,12 +1203,41 @@ describe('a merge during another write', () => {
         run<{ itemId: string }>(caller, routeEnquiry, {
           entityId: 1,
           pipelineKey: 'farmer_pumps',
-          existingAccountId: pair.merged.accountId,
+          phone: phone?.e164,
         }),
     );
     const [item] = await asMigrator(
+      (m) => m<{ customer: string; colleague: string }[]>`
+        select subject_id as customer, assignee_id as colleague
+          from inbox_items where id = ${second.itemId}`,
+    );
+    expect(item).toEqual({ customer: pair.kept.accountId, colleague: ofKept.id });
+  });
+
+  it('puts no work on the closed customer, whoever writes it', async () => {
+    const pair = await seedCustomerPair();
+    const caller = await createTestPrincipal('tele_caller_lc', [1]);
+    // A customer picked from the list and merged away meanwhile is not found any more.
+    const { second } = await crossing(
+      () => ({ command: mergeCustomers, input: mergeOf(pair) }),
+      () =>
+        run(caller, routeEnquiry, {
+          entityId: 1,
+          pipelineKey: 'farmer_pumps',
+          existingAccountId: pair.merged.accountId,
+        }).then(
+          () => 'passed on',
+          (e: unknown) => (e as { details?: { reason?: string } }).details?.reason,
+        ),
+    );
+    expect(second).toBe('enquiry_holder_missing');
+    const [item] = await asMigrator(
       (m) => m<{ customer: string }[]>`
-        select subject_id as customer from inbox_items where id = ${second.itemId}`,
+        insert into inbox_items (id, entity_id, kind, assignee_id, subject_type, subject_id, segment,
+                                 note, created_by)
+        values (${newId()}, 1, 'routed_work', ${pair.owner}, 'account', ${pair.merged.accountId},
+                'farmer_pumps', 'merge test', ${pair.owner})
+        returning subject_id as customer`,
     );
     expect(item?.customer).toBe(pair.kept.accountId);
   });
