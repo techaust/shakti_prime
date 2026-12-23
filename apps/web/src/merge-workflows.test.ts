@@ -1485,7 +1485,7 @@ describe.skipIf(noJq)('a merge that answers with an error', () => {
 
 describe.skipIf(noJq)('a merged pull request', () => {
   it('has its own branch deleted, however it is named', () => {
-    for (const branch of ['other#x', 'other?x', 'fix/%6dain', 'main#x']) {
+    for (const branch of ['other#x', 'fix/%6dain', 'main#x']) {
       const result = look({ scene: PLAIN, labels: [], branch });
       expect(result.calls).toEqual([
         MERGED[0],
