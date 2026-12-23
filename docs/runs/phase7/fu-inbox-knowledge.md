@@ -112,4 +112,36 @@ Points 1 and 2 are built with their tests. Points 3 to 7 are not started. No mig
 - The button is an existing part, placed in "About this file". It is hidden for an upload its checks refused, and for an archived file unless the person may add files.
 - Files changed outside the owned list, because the shared signing lives there: `actions/files.ts`, `actions/knowledge.ts`, `files/uploads.ts`, `components/files/use-open-file.ts`, `screens/audit.ts`, `queries/agents/concierge.ts`, `commands/agents/inbox.ts`.
 
+### Done, 23-12-2026, seat 16, cloud (DRAFT: checks still running, see "Not finished")
+
+The lead's two answers and points 3 to 7 are built with their tests. **No point 8 was found**: this brief lists seven, and no branch holds an eighth, so nothing was built or guessed for it.
+
+**The two answers**
+- A file for the whole group opens in every company: a new definer, `app.knowledge_group_upload(knowledge_file_id)` (one new migration, after 0413), answers where a published group file's upload is kept, only to a person whose role reads its sensitivity. The policies on `files` are unchanged and no existing function is redefined.
+- An archived recording follows the rule of other archived files: its player and its transcript go only to a holder of `knowledge.vault.write`. `openFile` now signs no vault upload at all; the player has its own action, `playKnowledgeRecording`.
+
+**Points 3 to 7**
+- **3:** A, R and D on the inbox and A in the Playbook open a question with Cancel focused; only its button decides. The cards' own buttons decide at once, as before.
+- **4:** a drafted reply's card and its Edit dialog show the customer's message it answers, read under the viewer's own row security and shown as text. The reply is edited in a text box with help about a reply.
+- **5:** `/ask?conversation=<id>` keeps the open conversation through Back and refresh.
+- **6:** the staff search leaves out passages farther than `KNOWLEDGE_FARTHEST_MATCH` (0.95) and then says nothing matches. Ask's own lookup is unchanged.
+- **7:** the three class names are repaired in the six places used, and a rule in `packages/ui/src/class-rules.ts` fails on a colour or type class no token makes, in `apps/web` and `packages/ui`.
+
+**The search limit must be set again with the real model.** Measured with the stand-in embedding (`packages/domain/tests/spike/knowledge-floor.ts`): real questions 0.436 to 0.875, off-topic 0.707 to 1.000, nonsense 0.846 to 1.000. The ranges overlap, so 0.95 stops only questions that share nothing with a file; 3 of 4 off-topic and 1 of 4 nonsense questions still get an answer.
+
+**Not finished**
+- The full `pnpm test:security` has not been run on this code, only the files named below. It needs a fresh database: the db suite stops at its set-up on one the journeys have used (they make the quote series of company 1 that its fixture inserts).
+- The last journeys run is in progress; the unit tests of every package and `pnpm format:check` are still to run.
+
+**Checks so far**
+- `pnpm typecheck`: 12 of 12 tasks. `pnpm build` and `js-budget`: passed (`/inbox` 210.5 of 211 kB, `/knowledge/playbook` 209.9 of 211).
+- eslint: clean on `packages/contracts`, `ui`, `db`, `domain/src`, `domain/tests`, `apps/web/src`, `tests` and `e2e`; `e2e/ask.spec.ts` changed since and is being linted again.
+- `pnpm copy-lint`, `db:docs`, `machines:docs`: passed. `check-doc-links.py`: `bad 1`, this run file, linked from no document (the lead's to add).
+- Suite files run alone: db `knowledge` and `grants` 497 of 497 (with the journeys' quote series set aside for the run); domain `inbox-rights` 16 of 16, `knowledge` and `knowledge-audio` passed before the last test was added to the second; web `knowledge-files` 8 of 8. Web component and screen unit tests: 537 of 537.
+
+**Journeys**
+- On the freshly made database, with the early check's build: `handover.spec.ts` **passes** in all three projects. `triage.spec.ts` **fails in all three, only at its `triage-proposals` picture**; the name it failed on in the early check is found, so an aged database was that cause.
+- With this code and pictures not compared, all 11 specs passed: 167 passed, 2 skipped. That was before the last journey was added to `ask.spec.ts`.
+- With pictures compared: 48 failed, 113 passed, 2 skipped, 9 did not run. 42 are pictures. 3 are my own new Ask journey, which waited for a reply a full page load had cancelled; it is rewritten. 3 are `handover.spec.ts`: the "lead given" event is written inside a worker and locally leaves only when another request nudges the publisher, and my waiting journey held the second browser. I read that from the event times and have not yet shown it by a passing rerun.
+
 ## Review
