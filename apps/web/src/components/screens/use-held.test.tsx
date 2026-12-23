@@ -1,20 +1,13 @@
 import type { FocusEvent, PointerEvent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { browserPage, pausePropsOf, useHeld } from './use-held';
+import type { ActionResult } from '../../actions/result';
+import { mountHook, stubBrowser } from './mount-hook';
+import { browserPage, pausePropsOf, useHeld, type HeldAction, type HoldOptions } from './use-held';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-/** The browser's window and document as far as the hold reads them. */
-function stubBrowser() {
-  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
-  const window = new EventTarget();
-  vi.stubGlobal('document', document);
-  vi.stubGlobal('window', window);
-  return { document, window };
-}
 
 describe('the browser’s page, as the hold watches it', () => {
   it('tells of a hidden tab and of a page put away, and not of one that comes back', () => {
@@ -85,5 +78,69 @@ describe('useHeld', () => {
     expect(renderToStaticMarkup(<Screen />)).toBe(
       '<p>{&quot;held&quot;:null,&quot;sending&quot;:[],&quot;endsAt&quot;:null}</p>',
     );
+  });
+});
+
+describe('useHeld on a page', () => {
+  /** Callbacks as one render of a screen writes them, telling of each call by the render's name. */
+  function screen(name: string, result: ActionResult<string> = { ok: true, data: 'call-1' }) {
+    const calls: string[] = [];
+    const sent: HeldAction<string>[] = [];
+    const options: HoldOptions<string, string> = {
+      send: (press) => {
+        sent.push(press);
+        calls.push(`${name} sends ${press.input}`);
+        return Promise.resolve(result);
+      },
+      onSent: (press) => calls.push(`${name} is told of ${press.input}`),
+      onRefused: (press, { error }, { gone }) =>
+        calls.push(`${name} is told ${error} for ${press.input}, ${gone ? 'gone' : 'there'}`),
+    };
+    return { options, calls, sent };
+  }
+
+  it('holds a press after React’s double mount, and draws it', async () => {
+    const { options, calls } = screen('first');
+    const page = await mountHook(useHeld<string, string>, options);
+    await page.act(() => {
+      page.current().hold('no answer');
+    });
+    expect(page.current().held).toMatchObject({ input: 'no answer' });
+    expect(page.current().endsAt).not.toBeNull();
+    expect(calls).toEqual([]);
+    await page.act(() => {
+      page.current().undo();
+    });
+    expect(page.current().held).toBeNull();
+    await page.leave();
+    expect(calls).toEqual([]);
+  });
+
+  it('sends what it holds once when the page is left, and tells that it was', async () => {
+    const { options, calls, sent } = screen('first', { ok: false, error: 'forbidden' });
+    const page = await mountHook(useHeld<string, string>, options);
+    await page.act(() => {
+      page.current().hold('no answer');
+    });
+    const { held } = page.current();
+    await page.leave();
+    expect(calls).toEqual([
+      'first sends no answer',
+      'first is told forbidden for no answer, gone',
+    ]);
+    expect(sent).toEqual([held]);
+  });
+
+  it('calls the callbacks of the last render, not of the one it was pressed in', async () => {
+    const before = screen('first');
+    const page = await mountHook(useHeld<string, string>, before.options);
+    await page.act(() => {
+      page.current().hold('no answer');
+    });
+    const after = screen('second');
+    await page.render(after.options);
+    await page.leave();
+    expect(before.calls).toEqual([]);
+    expect(after.calls).toEqual(['second sends no answer', 'second is told of no answer']);
   });
 });
