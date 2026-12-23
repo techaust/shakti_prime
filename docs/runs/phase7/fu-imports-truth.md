@@ -272,3 +272,7 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
   - `main` was still `fcae5097c` when the last journey ended.
   - `check-doc-links.py` finds this run file linked from no document: its line in `docs/runs/phase7/readme.md` is the lead's.
   - The prep ran `docker images` by hand, once, against its rule never to run docker. It only lists images; nothing was changed by it.
+
+### 23-12-2026 (UTC), seat 15, lane 657, on the queue (`fix/fu-sales-truth`, pull request 454), Opus 5.6 at high: in progress
+- **The joined tree:** the lead's merge `17d712372`, its migration 0424, the SQL byte for byte the slice's; nothing the queue added names the function or adds a foreign key to `vendors`.
+- **Picture:** `uat.spec.ts` scrolls to the page's top before `imports-row-counts`, as `projects.spec.ts` does before its hold question.
