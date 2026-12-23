@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
-| State | both reviews fixed by seat 4, 23-12-2026 (lane 704); the whole `pnpm test:security` passed from an empty database; the journeys are not proven on a fresh one |
-| Next step | a fresh database, then the journeys; the lead confirms the four decisions of the last report |
+| State | built, reviewed twice, corrected; on the merge line (its migrations are 0447 to 0450 there) |
+| Next step | the check of the fixes by seat 20, the pictures from GitHub's run, then the owner's `checks-ok` (`js-budget.json`, `playwright.config.ts`) |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.

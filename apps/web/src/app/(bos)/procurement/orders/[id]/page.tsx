@@ -7,13 +7,13 @@ import { notFound } from 'next/navigation';
 import { getVendor } from '../../../../../actions/procurement';
 import { getPurchaseOrder, listGoodsReceipts } from '../../../../../actions/purchase-orders';
 import { OrderActionsBar } from '../../../../../components/procurement/order-actions';
-import { OrderSheet } from '../../../../../components/procurement/order-sheet';
+import { hasRates, OrderSheet } from '../../../../../components/procurement/order-sheet';
 import { ReceiptsList } from '../../../../../components/procurement/receipts-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
-import { orderActions } from '../../../../../screens/purchase-orders';
+import { approvalNotes, orderActions } from '../../../../../screens/purchase-orders';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -50,18 +50,17 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   // The company's own grants decide what the sheet offers in it.
   const grants =
     access.entities.find((e) => e.entityId === order.entityId)?.grants ?? principal.permissions;
-  const allowed = orderActions(
-    order.state,
-    {
-      canWrite: hasGrant(grants, 'procurement.po.write', 'entity'),
-      canApprove:
-        hasGrant(grants, 'procurement.po.approve', 'entity') &&
-        hasGrant(grants, 'procurement.rate.read', 'entity'),
-      canReceive: hasGrant(grants, 'procurement.grn.write', 'entity'),
-      readsRates: hasGrant(grants, 'procurement.rate.read', 'entity'),
-    },
-    order.approvedAt,
-  );
+  const powers = {
+    canWrite: hasGrant(grants, 'procurement.po.write', 'entity'),
+    canApprove:
+      hasGrant(grants, 'procurement.po.approve', 'entity') &&
+      hasGrant(grants, 'procurement.rate.read', 'entity'),
+    canReceive: hasGrant(grants, 'procurement.grn.write', 'entity'),
+    readsRates: hasGrant(grants, 'procurement.rate.read', 'entity'),
+  };
+  // What keeps the person from approving arrives only for a reader of rates.
+  const holds = hasRates(order) ? order.approvalHolds : undefined;
+  const allowed = orderActions(order.state, powers, order.approvedAt, holds);
   // The vendor's people with an email address, for Send by email.
   const vendor = allowed.send ? await getVendor({ vendorId: order.vendorId }) : undefined;
   const emailContacts = vendor?.ok
@@ -93,7 +92,10 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       <OrderActionsBar
         orderId={order.id}
         poNo={order.poNo}
+        vendorName={order.vendorName}
+        updatedAt={order.updatedAt}
         allowed={allowed}
+        notes={approvalNotes(order.state, powers, holds)}
         emailContacts={emailContacts}
       />
       <OrderSheet order={order} />

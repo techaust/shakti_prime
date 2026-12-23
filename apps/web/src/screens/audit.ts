@@ -255,6 +255,7 @@ const ACTIONS = {
   'knowledge.file.add': 'knowledgeFileAdd',
   'knowledge.file.reindex': 'knowledgeFileReindex',
   'knowledge.file.archive': 'knowledgeFileArchive',
+  'knowledge.file.view': 'knowledgeFileView',
   'knowledge.file.record_index': 'knowledgeFileIndexed',
   'knowledge.file.record_transcript': 'knowledgeTranscriptKept',
   'knowledge.transcript.correct': 'knowledgeTranscriptCorrect',

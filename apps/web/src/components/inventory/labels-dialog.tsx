@@ -140,7 +140,7 @@ export function LabelsDialog({
           <FailureMessage failure={openFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {stage.kind === 'ask' ? common('cancel') : common('close')}
+              {stage.kind === 'ask' ? common('notNow') : common('close')}
             </Button>
             {stage.kind === 'ask' ? (
               <Button type="submit" pending={pending}>
