@@ -178,3 +178,57 @@ begin
   return query select v_row.entity_id, v_row.type, v_row.attempts, v_row.dead_lettered_at;
 end
 $$;
+--> statement-breakpoint
+-- Integration Health lists every failed delivery as before, and says of each whether this request
+-- may put it back, by the rule of `app.webhook_replay()`, so the page offers Process again only
+-- where it can be finished.
+create or replace function app.webhook_health(p_limit integer)
+  returns jsonb
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_since timestamptz := pg_catalog.now() - interval '24 hours';
+  v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 50);
+  v_providers jsonb;
+  v_total integer;
+  v_items jsonb;
+  v_group boolean;
+begin
+  if app.user_id() is null or not app.has_perm('admin.integrations.write:all') then
+    raise exception 'admin.integrations.write:all is required' using errcode = '42501';
+  end if;
+  v_group := app.request_covers_group();
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'provider', p.provider,
+           'received24h', (select count(*)::integer from public.webhook_inbox w
+                            where w.provider = p.provider and w.received_at >= v_since),
+           'processed24h', (select count(*)::integer from public.webhook_inbox w
+                             where w.provider = p.provider and w.processed_at >= v_since),
+           'failed24h', (select count(*)::integer from public.webhook_inbox w
+                          where w.provider = p.provider and w.failed_at >= v_since),
+           'waiting', q.waiting,
+           'oldestWaitingAt', q.oldest) order by p.ord), '[]'::jsonb)
+    into v_providers
+    from unnest(array['meta_whatsapp', 'meta_leadgen', 'google_leadform', 'exotel_status',
+                      'exotel_incoming', 'livekit']) with ordinality as p(provider, ord)
+    cross join lateral (
+      select count(*)::integer as waiting, pg_catalog.min(w.received_at) as oldest
+        from public.webhook_inbox w
+       where w.provider = p.provider and w.processed_at is null and w.failed_at is null) q;
+  select count(*)::integer into v_total from public.webhook_inbox w where w.failed_at is not null;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'inboxId', f.id, 'provider', f.provider, 'errorCode', f.error_code,
+           'attempts', f.attempts, 'receivedAt', f.received_at, 'failedAt', f.failed_at,
+           'canProcessAgain', v_group or coalesce(
+             f.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])), false))
+           order by f.failed_at desc, f.id desc), '[]'::jsonb)
+    into v_items
+    from (select w.id, w.provider, w.error_code, w.attempts, w.received_at, w.failed_at,
+                 w.entity_id
+            from public.webhook_inbox w
+           where w.failed_at is not null
+           order by w.failed_at desc, w.id desc
+           limit v_limit) f;
+  return jsonb_build_object('providers', v_providers,
+                            'failed', jsonb_build_object('total', v_total, 'items', v_items));
+end
+$$;

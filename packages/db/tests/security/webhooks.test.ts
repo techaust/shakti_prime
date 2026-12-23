@@ -616,6 +616,19 @@ describe('Integration Health and Process again', () => {
     };
     const unfiled = await failed(null);
     const filed = await failed(2);
+    // What Integration Health says of the two, so it offers the button by the same rule.
+    const offered = (companies?: readonly number[]) =>
+      asPrincipal(principalFor('executive', companies), async ({ tx }) => {
+        const [r] = (await tx.execute(sql`select app.webhook_health(50) as h`)) as unknown as {
+          h: { failed: { items: { inboxId: string; canProcessAgain: boolean }[] } };
+        }[];
+        const items = new Map(r?.h.failed.items.map((i) => [i.inboxId, i.canProcessAgain]));
+        return { unfiled: items.get(unfiled), filed: items.get(filed) };
+      });
+    expect(await offered([1])).toEqual({ unfiled: false, filed: false });
+    expect(await offered([1, 2, 3])).toEqual({ unfiled: false, filed: true });
+    expect(await offered([2])).toEqual({ unfiled: false, filed: true });
+    expect(await offered()).toEqual({ unfiled: true, filed: true });
     for (const [id, companies] of [
       [unfiled, [2]],
       [unfiled, [1, 2, 3]],

@@ -205,7 +205,7 @@ test.describe('as an Executive, the stock screens', () => {
       await hydrated(page.getByRole('button', { name: `Edit ${hub.name}`, exact: true }))
     ).click();
     const dialog = page.getByRole('dialog', { name: `Edit ${hub.name}` });
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await dialog.getByRole('button', { name: 'Save hub' }).click();
     await expect(page.getByText('Hub saved.')).toBeVisible();
     await expect(dialog).toBeHidden();
   });
