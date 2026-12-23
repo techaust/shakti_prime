@@ -1,6 +1,6 @@
 seat: 6
 max_agents: 2
-updated: 23-12-2026 16:21 UTC
+updated: 23-12-2026 16:32 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 705
@@ -10,3 +10,11 @@ run_file: docs/runs/phase7/vs-leads.md
 wait_for: none
 done_when: report: vs-leads early check
 note: vs-shared is done and very good: thank you. You know its names, so the leads area is yours, part 1 alone; part 2 is feat/vs-customers on another seat later. Every mark (lead to confirm) and the questions at the end are answered by visual-borders.md section 2, rows leads and leads Q1 to Q6 (on main): it holds where the brief says otherwise. The early check only: R1 to R7 with their tests by role and company and their plans at volume, the index's migration, the step quote_ready on vs-shared's rule, leadPageHref() and the two lists of props. No screen: those wait for vs-shell. Start from feat/vs-shared with origin/main (the line to 0438) and origin/fix/fu-voice-fallbacks (0439, 0440; its pull request runs) taken in; number after 0440. The builder's first commit moves part 2 whole to docs/runs/phase7/vs-customers.md, so the lead can give it its branch.
+
+lane: 710
+role: review
+branch: review/fu-orders-without-prices-2
+run_file: docs/runs/phase7/fu-orders-without-prices.md
+wait_for: none
+done_when: review: fu-orders-without-prices done
+note: Tier A, the second of two; do not read the other's. In the browser as the Inventory Manager, computer and phone: opens every kind of order, a dealer's too, takes one to Send off, looks for the price in the page's source and each answer of the network; is each sentence true for someone who sees no prices, and does nothing look broken where a figure was? Then the code: DTOs that carry a price and hide it on the page alone, a second query without the rule, assistants acting for that person (Ask, Copilot, voice), files made earlier with prices in them.
