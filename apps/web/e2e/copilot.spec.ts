@@ -68,6 +68,7 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
   test('shows the brief and the call summary, marks the outcome, and A and R decide', async ({
     page,
   }) => {
+    const sends = await heldSends(page, '/calling');
     await openInWorkspace(page, COPILOT_LEADS[projectName()]);
     const copilot = panel(page);
     await expect(copilot.getByText(COPILOT_JOURNEY.brief)).toBeVisible();
@@ -108,7 +109,6 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
     // Another lead is on its way: neither key decides on the lead being left, and the buttons are
     // off. It does not load, so the panel takes its keys back.
     const buttons = copilot.getByRole('button', { name: /^(Approve|Reject|Ask for a brief)/ });
-    const sends = await heldSends(page, '/calling');
     const toOther = await searchFor(page, COPILOT_LEADS[OTHER_PROJECT[projectName()]]);
     await expect(copilot.locator('button:enabled')).toHaveCount(5);
     sends.holdOtherLeads();

@@ -36,6 +36,7 @@ export async function heldSends(page: Page, path: '/calling' | '/converting') {
     /** Holds what is sent for any lead but the open one. */
     holdOtherLeads: () => {
       const open = latest;
+      if (open === '') throw new Error('no lead has opened since the sends are watched');
       matches = (body) => body.includes('"opportunityId"') && !body.includes(open);
     },
     /** Waits until a send is held. */
