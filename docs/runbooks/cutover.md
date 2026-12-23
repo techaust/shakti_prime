@@ -64,7 +64,7 @@ Times are IST. The old system is frozen from Friday 18:00 (§1).
 | Fri 19:00 | Cutover lead | Production backup taken and the restore point noted; Integration health clean. | Backup recorded. |
 | Sat 09:00 | Importer of each company | Import the **customers** files, company by company. | Each file's counts add up (§4). |
 | Sat 12:00 | Accounts | Check 20 customers per company against the old records: name, mobile, village, company. | No more than 1 difference per 20; every difference logged. |
-| Sat 12:30 | An Executive | Open Admin › **Teams** with **All companies** chosen: every caller and team lead is in a team. **Move all leads** writes the caller's team on each lead, and Sunday's targets need it. | The page lists nobody who needs a team, but for the importers. |
+| Sat 12:30 | An Executive | Open Admin › **Teams** with **All companies** chosen: every caller and team lead is in a team. **Move all leads** writes the caller's team on each lead, and Sunday's targets need it. | The page lists nobody who needs a team. |
 | Sat 13:00 | Importer of each company | Import the **leads** files, one caller's file at a time; after each, Team members › the importer › **Move all leads** to that caller, repeated until no lead is left with the importer. | Each file's counts add up; the caller's lead count on Leads grew by the rows added. |
 | Sat 16:00 | Sales head | Check 20 leads per company: owner, pipeline and customer (every imported lead starts at the first stage). | No more than 1 difference per 20. |
 | Sat 17:00 | Accounts | Enter **dealer credit** (limits and outstanding) on Dealer credit, from the old system's ledger. | Total outstanding equals the old ledger's total per company. |

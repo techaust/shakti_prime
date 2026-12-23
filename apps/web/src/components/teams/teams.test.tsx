@@ -9,9 +9,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { RoleChoices } from '../../screens/user-roles';
+import { TeamQueues } from '../calling/team-queues';
+import { TargetsScreen } from '../targets/targets-screen';
 import { RolesField } from '../users/roles-field';
 import { TeamsScreen } from './teams-screen';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('../../actions/targets', () => ({ setTarget: vi.fn() }));
 // The page's actions reach the server; nothing here presses a button.
 vi.mock('../../actions/teams', () => ({
   archiveTeam: vi.fn(),
@@ -96,6 +100,38 @@ describe('Admin › Teams', () => {
     expect(html).toContain('3 people in North');
     expect(html).toContain('No team lead');
     expect(html).toContain('Archived');
+  });
+});
+
+describe('an empty screen that needs a team', () => {
+  const queues = (inTeam: boolean) =>
+    render(<TeamQueues rows={[]} companies={NAMES} showCompany={false} inTeam={inTeam} />);
+
+  it('tells a team lead on Calling that they are in no team, when that is why', () => {
+    expect(queues(false)).toContain('You are not in a team yet.');
+    expect(queues(true)).not.toContain('You are not in a team yet.');
+  });
+
+  it('says on Targets what the viewer can do about it', () => {
+    const starts = { day: '2026-12-23', week: '2026-12-21', month: '2026-12-01' };
+    const targets = (nobody: 'make_team' | 'ask_executive' | 'not_in_team') =>
+      render(
+        <TargetsScreen
+          data={{
+            entityId: 1,
+            subjects: [],
+            current: [],
+            history: [],
+            periodStarts: starts,
+            nextStarts: starts,
+          }}
+          nobody={nobody}
+        />,
+      );
+    expect(targets('make_team')).toContain('href="/admin/teams"');
+    expect(targets('ask_executive')).toContain('Ask an Executive to make a team');
+    expect(targets('ask_executive')).not.toContain('/admin/teams');
+    expect(targets('not_in_team')).toContain('You are not in a team yet.');
   });
 });
 

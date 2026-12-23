@@ -8,7 +8,8 @@ import { ConvertingScreen } from '../../../components/converting/converting-scre
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
-import { companyNames, isInTeam, screenAccess, screenTitle } from '../../../screens/access';
+import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { isInTeam } from '../../../screens/in-team';
 import { boardInput, converterHref } from '../../../screens/converting';
 import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';

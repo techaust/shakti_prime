@@ -8,7 +8,8 @@ import { TeamQueues } from '../../../components/calling/team-queues';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
-import { companyNames, isInTeam, screenAccess, screenTitle } from '../../../screens/access';
+import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { isInTeam } from '../../../screens/in-team';
 import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
 
