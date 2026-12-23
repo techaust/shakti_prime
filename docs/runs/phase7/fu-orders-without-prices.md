@@ -122,3 +122,65 @@ After `172ba2a9e` only this file and this journey's spec, seed and fixtures chan
 **Unfinished:** nothing of the lane. Skills loaded: none, as no table or command was added.
 
 ## Review
+
+### Review 1 (seat 15, lane 709)
+
+Reviewed at `4d7f3ea08`, 23-12-2026, Opus 5.6 at high. "Before" is `90e2b00dc`, the branch's merge base with `main` (it holds `fu-sales-truth`), with migrations up to `0414`. The policy and `app.order_search_ids()` were compared with `origin/main` at `1d9eade01`.
+
+**Verdict: no critical or high finding in what this slice changes. Findings 1 and 2 are medium with small fixes, best made before the merge.** By data, the slice's own reads give the Inventory Manager no price, total or payment of an order, and no other seeded role reads anything different. The owner's rule is still broken in four places that were so on `main` (finding 3).
+
+| # | Severity | Where | What is wrong, and for whom | Smallest fix |
+|---|---|---|---|---|
+| 1 | medium, confirmed, added by this slice | `packages/domain/src/queries/sales/orders-without-prices.ts:257-267`, called from `queries/inventory/reports.ts:566` | `orderNamesForDispatcher()` passes every order id at once to `app.orders_without_prices()`, which refuses more than 500. The download of orders waiting for stock asks for up to 10,001 rows, so once more than 500 orders of a company wait, the Inventory Manager's download fails. It worked before. | Ask in groups of 500 inside `orderNamesForDispatcher()`, with a test of 501 orders through `readInventoryReportWhole()` |
+| 2 | medium, confirmed, added by this slice; no seeded role is affected | `packages/domain/src/queries/crm/customers.ts:583-587`; `0416_dealer_orders_without_prices_rls.sql`, `app.account_orders_without_prices()` | The customer's page swaps the full list for the one without prices for anyone `seesOrdersWithoutPrices()` picks, and that definer asks only for `crm.account.read` over the relationship. A customer is also readable through a live lead. A role customised in Admin, such as a Store Manager given `inventory.dispatch.write`, loses the orders of their own leads' customers from the page. | Drop the `scope_ok` line (this person already lists every order of the company with the customer's name), or repeat the lead rule of `account_entities_read` |
+| 3 | against the owner's rule of 23-12-2026; confirmed; **already so on `main`**, so not this slice's to block | see "Where the rule is still broken" | The Inventory Manager reads loan amounts, order and quote totals and payments due in WhatsApp chats, each delivery line's value, and the price list | A slice of its own; the lead decides whether it goes before this merge |
+| 4 | low, confirmed, added by this slice | `packages/domain/src/queries/crm/loans.ts:265-268` | The customer's page now names a quote's order beside its loan's amount for the Inventory Manager. Before, the number was empty. It ties an amount to an order. | Goes with the loan amount in finding 3; until then, leave the number out for this role |
+| 5 | low, confirmed, added by this slice | `0416`, `sales_orders_read`, with `seesOrdersWithoutPrices()` | A person who is Accounts in company 1 and Inventory Manager in company 2 finds Orders empty under "All companies" (50 on the first page before). Each company alone still answers. The view keeps only the permissions held in both, which leaves customers without leads or dispatching. | Say so in SECURITY §3.2, or have the empty list tell them to pick one company |
+| 6 | low, confirmed | this file | `14192ffca` cut the report: "the four of the entry above" points at text no longer here (it is in `51e4f49b1`, 174 lines). The prep notes compare with `main` at `0bbcc1b48`; `main` now ends at `0441`, so the two migrations go after that. DECISIONS on `main` has no row for the owner's answer of 23-12-2026. | The prep restores the entry and renumbers; the lead adds the row |
+
+**Reproductions** (calls as the principal, slice code then "before" code, same rows)
+- **1.** 500 orders waiting: 500 rows on both. 501 waiting: slice, `22023 orders_without_prices: at most 500 orders`; before, 501 rows. Accounts gets 501 rows on both.
+- **2.** `loadAccount360()` for a customer whose lead the Store Manager owns, one order of 54,321.00. Store Manager as seeded: the order on both. With `inventory.dispatch.write` for the company: slice, `orders: [], ordersWithoutPrices: []`; before, the order with its total.
+- **4.** `listAccountLoans()` as the Inventory Manager: slice, `["VOX/f69118","234567.89"]`; before, `[null,"234567.89"]`.
+- **5.** `loadUserGrants()` and `resolvePrincipalFromGrants()`, then the list the page picks: company 1, 40 orders with totals; company 2, 40 without; all companies, 0 (before, 50). General Manager or Project Manager with Inventory Manager: 50 without totals under all companies.
+
+**Where the rule is still broken** (all on `main` before this slice)
+
+| Place | Evidence, as the Inventory Manager |
+|---|---|
+| Loan amounts on the customer's page (`components/loans/account-loans.tsx:50`) | `listAccountLoans()` answered `2100100.88` |
+| WhatsApp chats on the customer's page (`account-screen.tsx:285`) | `readWhatsAppThread()` returned a payment reminder with `"Advance","77,123.45"`. By reading only: the order confirmation (`workers/messaging/milestones.ts:39`) and the status answer (`workers/messaging/answers.ts`) write totals into the same chats |
+| Each line's value on the dispatch and the printed challan (`dispatch-sheet.tsx:177`, `print/challan-template.ts:201`) | `readDispatchSheet()` gave 8,935.41 for 3 of 4 units; divided by 3 and times 4 that is 11,913.88, the order line's exact total. Only the delivery's total is within the rule, and for a delivery of one item that total gives the same |
+| The price list (`pricing.read`, a seeded grant), with the dealer's tier named on the customer's page | `listPrices()` answered an item at `1717.17` on the Dealer price list. Tier price times quantity is the order's price before tax |
+| By database select only, on no page found | `dealer_terms.credit_limit` and `dealer_outstanding.outstanding` answer on both pools. `listDealerCredit()`, `dealerCreditHistory()` and `homeCredit()` refuse the role |
+
+The order's page also says in words that a payment, a loan or the customer's credit is awaited, with no figure, as the brief asks.
+
+**Checked and sound**
+- **Every role, by data.** 19 roles (staff, agents, system), companies 1, 2, both and none, both pools, 204 tables and the order search: 31,008 reads each side. Only `inventory_manager` differs, and only in `sales_orders`, `sales_order_lines` and `app.order_search_ids()`, which now answer nothing. 12,274 answers of the domain's reads each side: again only that role differs. `ordersWithoutPrices: null` is the one new field for others.
+- **What the Inventory Manager can select.** Each order had its own planted total, unit price, proforma, milestone and payment. None was found in any table on either pool. 415 definers called with real order ids answered none of them.
+- **The definers.** Permission checked in the body, people only, empty `search_path`, executable by `app_user` and `app_reader` only; the shared check is no request role's.
+- **Against `main`'s latest text.** Only `0117` and `0135` define the policy and the function there. Each gains the one lead condition and nothing else. Over 25 pairs of lead and customer scopes, only "every customer, no lead" changes (40 orders to 0). Policy and function agree for people; for an agent with customers at own or team scope they differ in 40 of 300 cases, the same 40 before.
+- **Other ways in.** The ten library reports, sales, credit and cash on Home, order payments, reminders, ageing, projects, quotes and proformas refuse the role. Notices carry no amount.
+- **Tests.** The changed assertions in `dcr-loan-gates`, `sales-lists-across` and the role matrix follow the new rule; none is weakened. DATABASE and SECURITY match the code.
+
+**Plans at volume** (80,091 orders, 60,087 of them dealers', 160,090 lines, 26,093 relationships, 20,048 leads; `explain (analyze, buffers)`, two runs on each pool; 40 s with the seeding). Range in ms:
+
+| Read, company 2 | Before | After |
+|---|---|---|
+| `/orders`, Executive | 15.6 to 19.2 | 12.5 to 20.9 |
+| `/orders`, General Manager | 12.6 to 32.0 | 12.3 to 17.2 |
+| `/orders`, Accounts | 12.3 to 13.8 | 12.4 to 27.1 |
+| `/orders`, Sales Team Lead | 15.0 to 21.5 | 14.4 to 21.1 |
+| `/orders`, Lead Converter | 17.4 to 23.7 | 17.9 to 25.2 |
+| Search by number, those five roles | 7.4 to 20.2 | 7.6 to 14.3 |
+
+Once the first run had warmed the cache, the pages read are the same before and after for each of these roles, so the spread is noise. The new reads for the Inventory Manager: the list 0.9 to 3.3 ms, by part of a number 1.8 to 4.0, the search 6.8 to 10.1, a customer's orders 0.6 to 1.5.
+
+**Suites run here,** through the lock: domain 97 passed (5 files), the two database files 425, the role matrix 98 (after my probe rows were cleared; it could not start with them there), web 3, web unit 9. The full suite was not repeated: after `172ba2a9e`, where the builder reports it passing on an empty database, only this file and the journey's spec, seed and fixtures changed.
+
+**Not checked**
+- No journey was run: `orders-without-prices.spec.ts` and `dispatch-gates.spec.ts` were read only. No picture was looked at, and the branch has none for the new screen, so layout, dark and phone width wait for the prep.
+- The merged tree was not built or tested. A trial merge with `main` at `1d9eade01` conflicts in the journal, the `0415` and `0416` snapshots, `data-dictionary.md` and `erd.md` only.
+- `readInventoryHome()` was not compared (my call's input was refused). Three definers could not be called by the sweep: `playbook_check_candidates`, `copilot_brief_started_at`, `tally_cursor_move`.
+- Lint, typecheck, build and the JavaScript budget are the builder's results, not run again.
