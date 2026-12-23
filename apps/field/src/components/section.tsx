@@ -15,7 +15,7 @@ export function Section({
   return (
     <View className="gap-3 pt-2">
       <View className="flex-row flex-wrap items-baseline justify-between gap-2">
-        <Text accessibilityRole="header" className="text-h3 font-semibold text-text">
+        <Text accessibilityRole="header" className="shrink text-h3 font-semibold text-text">
           {title}
         </Text>
         {note === undefined ? null : (

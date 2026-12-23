@@ -219,7 +219,7 @@ function FullCamera({
                   {placeWords(place)}
                 </Text>
               </View>
-              <View className="flex-row items-center">
+              <View className="flex-row items-center gap-3">
                 <View className="flex-1 items-start">
                   {/* Off while a photo is being kept: it is there to be looked at once it is. */}
                   <Button

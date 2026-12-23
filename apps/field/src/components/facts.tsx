@@ -18,7 +18,7 @@ export function Fact({
   long?: boolean;
   children: string;
 }) {
-  const large = useTextSize().stacked;
+  const { stacked: large, lines } = useTextSize();
   const stacked = long || large;
   return (
     <View accessible className={stacked ? '' : 'flex-row items-start justify-between gap-4'}>
@@ -26,7 +26,7 @@ export function Fact({
       <Text
         className={`shrink text-body-phone font-medium text-text ${stacked ? '' : 'text-right'}`}
       >
-        {children}
+        {lines(children)}
       </Text>
     </View>
   );

@@ -107,7 +107,7 @@ export function Page({
   scroll?: PageScroll;
   children: ReactNode;
 }) {
-  const { footInPage } = useTextSize();
+  const { footInPage, lines } = useTextSize();
   return (
     <Frame
       scroll={scroll}
@@ -142,7 +142,7 @@ export function Page({
           {badge}
         </View>
         {sub === undefined ? null : (
-          <Text className="pt-1 text-body-phone text-text-muted">{sub}</Text>
+          <Text className="pt-1 text-body-phone text-text-muted">{lines(sub)}</Text>
         )}
       </View>
       {footInPage ? actions : null}

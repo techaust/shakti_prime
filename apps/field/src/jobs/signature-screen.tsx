@@ -17,11 +17,12 @@ import {
   StateLabel,
   Wrong,
 } from '../components/ui';
+import { useTextSize } from '../components/text-size';
 import { whenOf, whole } from '../dates';
 import { t } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
 import { Picture, usePhoto } from '../uploads/photo-state';
-import { recordSignature } from './job-actions';
+import { recordSignature, SIGNATURE_SIZE } from './job-actions';
 import { stepsOf, useJobRecords, type JobRecords } from './job-records';
 import { signedOnPhone } from './next-work';
 import { devicePhotoFiles, type PhotoFiles } from './photo-files';
@@ -61,6 +62,7 @@ function JobSignature({
   files = devicePhotoFiles,
 }: SignatureProps) {
   const engine = useSyncEngine();
+  const { lines } = useTextSize();
   const [version, setVersion] = useState(0);
   const records = useJobRecords(engine, version);
   const project = records.projects.find((p) => p.id === projectId);
@@ -221,7 +223,7 @@ function JobSignature({
           }`}
         >
           <Text className="px-4 pt-4 text-body-phone font-medium text-text">
-            {project === undefined ? '' : acceptance(project, records)}
+            {project === undefined ? '' : lines(acceptance(project, records))}
           </Text>
           <SignaturePad strokes={strokes} onChange={draw} onSize={setPad} />
         </View>
@@ -282,7 +284,7 @@ function Signed({ signed, now }: { signed: JobRecords['signatures'][number]; now
       ) : (
         <View
           className="overflow-hidden rounded-xl border border-border"
-          style={{ height: PAD_HEIGHT }}
+          style={{ aspectRatio: SIGNATURE_SIZE.width / SIGNATURE_SIZE.height }}
         >
           <Picture photo={photo} label={t('signature.picture')} fit="contain" />
         </View>

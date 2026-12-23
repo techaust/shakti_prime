@@ -26,11 +26,18 @@ export const hourOf = (at: Date | string | number): string => inIndia(at).slice(
 /** Unseen and unheard: where it stands, a line does not break. */
 const JOINER = '\u2060';
 
+/** A document's number, `SMP/PRJ/2026-27/0142`, never cut in two at the end of a line. */
+export const whole = (number: string): string => number.replace(/[-/]/g, `$&${JOINER}`);
+
+/** Unseen too: a line may break there. */
+const BREAK = '\u200B';
+const LAST_SLASH = new RegExp(`/${JOINER}?(?=[^/\\s]*(?:\\s|$))`, 'g');
+
 /**
- * A document's number, `SMP/PRJ/2026-27/0142`: at the end of a line it goes over whole, and one
- * longer than the line, in very large text, is cut before its last part only.
+ * Text with a document's number in it, for very large text, where the number is longer than the
+ * line: it is cut before its last part, never in the middle of one.
  */
-export const whole = (number: string): string => number.replace(/-|\/(?=.*\/)/g, `$&${JOINER}`);
+export const cutAtLastPart = (text: string): string => text.replace(LAST_SLASH, `/${BREAK}`);
 
 /** The day, `23-12-2026`, never cut in two at the end of a line. */
 export const dayOf = (at: Date | string | number): string =>
