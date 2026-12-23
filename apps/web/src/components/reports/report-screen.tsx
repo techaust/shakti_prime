@@ -180,6 +180,14 @@ export function ReportScreen({
           {t('projectsStarted', { count: formatCount(report.projects) })}
         </p>
       ) : null}
+      {report.report === 'quote_to_order' && report.withoutSentTime > 0 ? (
+        <p className="text-text-muted text-sm">
+          {t('quotesWithoutSentTime', {
+            count: report.withoutSentTime,
+            shown: formatCount(report.withoutSentTime),
+          })}
+        </p>
+      ) : null}
       {report.truncated ? (
         <p role="status" className="text-text-muted text-sm">
           {t('truncated', { count: formatCount(report.rows.length) })}

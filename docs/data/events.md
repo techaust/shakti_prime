@@ -64,7 +64,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`org.entity.updated`](#orgentityupdated) | A company's brand name, UPI id, GSTIN, state, registered address or bank account changed; `fields` names which. | `org.entity.update` | none |
+| [`org.entity.updated`](#orgentityupdated) | A company's brand name, UPI id, GSTIN, state, registered address, phone, email, website or bank account changed; `fields` names which. | `org.entity.update` | none |
 
 ### CRM
 
@@ -185,7 +185,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `finance.order.settle_cancelled`, `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve`, `projects.handover.kit.prepare`, `help.guide.request`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
-| [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
+| [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials, bins or packages, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
 
 ### knowledge
 
@@ -325,7 +325,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Field | Type |
 |---|---|
-| `fields` | list of values from `brandName`, `upiId`, `gstin`, `stateCode`, `addressLine1`, `addressLine2`, `city`, `pin`, `bankDetails`, at least 1 |
+| `fields` | list of values from `brandName`, `upiId`, `gstin`, `stateCode`, `addressLine1`, `addressLine2`, `city`, `pin`, `phone`, `email`, `website`, `bankDetails`, at least 1 |
 
 ### crm.lead.created
 
@@ -738,7 +738,7 @@ No fields apart from `v`.
 | Field | Type |
 |---|---|
 | `sheetId` | id |
-| `labelKind` | one of `serial`, `bin` |
+| `labelKind` | one of `serial`, `bin`, `package` |
 | `size` | one of `50x25`, `100x50` |
 | `ids` | list of ids, at least 1 |
 
