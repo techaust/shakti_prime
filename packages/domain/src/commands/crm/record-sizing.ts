@@ -221,11 +221,11 @@ async function store(ctx: CommandContext, lead: Lead, sizing: Computed) {
   };
 }
 
-/** What `app.open_sizing_review()` answers when the lead's team has a lead. */
+/** What `app.open_sizing_review()` answers when there is somebody to review the sizing. */
 interface ReviewRow {
   task_id: string;
   assignee_id: string;
-  team_id: string;
+  team_id: string | null;
   opened: boolean;
 }
 
@@ -235,9 +235,10 @@ interface ReviewRow {
  * lead's team, never the recorder. The recorder may not write a task for someone else, so the
  * definer `app.open_sizing_review()` writes this one task after checking the sizing is the
  * caller's own, out of bounds, on a lead the caller may write; the task machine's `create` is
- * checked first, as `crm.task.create` does. Nothing is opened for a lead with no team or a team
- * with no other lead, and an open review of the lead for that person stands for the new sizing
- * too. A task opened here is audited and put on the timeline as `crm.task.create` does.
+ * checked first, as `crm.task.create` does. For a lead with no team, or a team with no other lead,
+ * the review goes to a General Manager of the company, and to an Executive where there is none, and
+ * the task says so (`routedReason`). An open review of the lead for that person stands for the new
+ * sizing too. A task opened here is audited and put on the timeline as `crm.task.create` does.
  */
 async function openReview(ctx: CommandContext, lead: Lead, sizingId: string): Promise<void> {
   const dueAt = ctx.now;

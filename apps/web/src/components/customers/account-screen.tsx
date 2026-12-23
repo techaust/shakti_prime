@@ -846,6 +846,11 @@ function Tasks({
                   ? null
                   : ` · ${t('tasks.forPerson', { name: task.assigneeName })}`}
               </span>
+              {task.routedReason === null ? null : (
+                <span className="text-text-muted text-sm">
+                  {t(`tasks.routed.${task.routedReason}`)}
+                </span>
+              )}
               {view.canWorkLeads ? (
                 <div className="flex flex-wrap gap-2">
                   <Button

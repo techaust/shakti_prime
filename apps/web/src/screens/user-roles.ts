@@ -15,9 +15,9 @@ export function roleChoicesOf(
 
 /**
  * The `entityRoles` of `admin.user.invite` and `admin.user.role.set` from the form: one row per
- * company given a role, in the order the companies are offered. A company whose role is kept
- * keeps its team too, because setting the roles replaces every row and the form has no team
- * choice yet.
+ * company given a role, in the order the companies are offered. A company whose role is kept names
+ * its team; one whose role is new names none, and the command then keeps the team the person is in
+ * there, since the form has no choice of team.
  */
 export function entityRolesFrom(
   choices: RoleChoices,

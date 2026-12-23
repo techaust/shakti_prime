@@ -15,6 +15,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { checkPermission } from '../../command/run-command';
 import { holdLeadCustomer } from '../../crm/hold-customer';
+import { holdPersonsTeam } from '../../crm/hold-team';
 import { transition } from '../../state-machines/define-machine';
 import {
   taskMachine,
@@ -40,6 +41,7 @@ function toTaskDto(row: TaskRow): TaskDto {
     teamId: row.teamId,
     kind: row.kind,
     title: row.title,
+    routedReason: row.routedReason,
     dueAt: row.dueAt.toISOString(),
     state: row.state,
     doneAt: row.doneAt?.toISOString() ?? null,
@@ -72,6 +74,7 @@ async function colleague(
   entityId: number,
 ): Promise<{ teamId: string | null }> {
   checkPermission(ctx.principal, 'crm.lead.assign', 'own');
+  await holdPersonsTeam(ctx, entityId, assigneeId);
   const uer = schema.userEntityRoles;
   const rp = schema.rolePermissions;
   const p = schema.principals;

@@ -151,6 +151,9 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     userId: newId(),
     entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc' }],
   },
+  'admin.team.create': { entityId: 1, name: 'Refused team' },
+  'admin.team.rename': { teamId: newId(), name: 'Refused team' },
+  'admin.team.archive': { teamId: newId() },
   'admin.user.suspend': { userId: newId() },
   'admin.user.two_factor.reset': { userId: newId() },
   'crm.commission_rule.set': {

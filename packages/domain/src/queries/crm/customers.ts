@@ -652,6 +652,7 @@ function taskDto(row: typeof schema.tasks.$inferSelect): TaskDto {
     teamId: row.teamId,
     kind: row.kind,
     title: row.title,
+    routedReason: row.routedReason,
     dueAt: row.dueAt.toISOString(),
     state: row.state,
     doneAt: row.doneAt?.toISOString() ?? null,

@@ -9,6 +9,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import type { CommandContext } from '../../command/context';
+import { holdPersonsTeam } from '../../crm/hold-team';
 import { pickConverter, qualifiesAsConverter, type ConverterCandidate } from '../../crm/handover';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from './opportunity-shared';
@@ -152,6 +153,8 @@ export const handOverLead = defineCommand({
       ownerId = teamLead.user_id;
     }
 
+    // `app.handover_assign()` reads the new owner's team as it writes it on the lead.
+    await holdPersonsTeam(ctx, input.entityId, ownerId);
     const [assigned] = (await ctx.tx.execute(
       sql`select status, previous_owner, previous_team, team_id, locked_until, lock_hours, moved
             from app.handover_assign(${input.entityId}::smallint, ${input.opportunityId}::uuid,
