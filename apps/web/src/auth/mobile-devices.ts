@@ -93,6 +93,12 @@ export type DevicePresentation = Pick<
   'deviceId' | 'presentedHash' | 'newHash' | 'now'
 >;
 
+/** What a sign-out with the phone's refresh token came to. */
+export type TokenSignOutOutcome =
+  | { kind: 'signedOut'; userId: string; deviceId: string }
+  /** Not the phone's own, or its sign-in had ended: nothing changed. */
+  | Exclude<NotLive, { kind: 'retried' }>;
+
 /**
  * G4: what a sync call's answer says of the phone's sync, and what the phone reported waiting on it
  * (`x-field-status`), when it did:
@@ -126,6 +132,13 @@ export interface DeviceStore {
     reason: MobileDeviceRevokeReason,
     now: Date,
   ): Promise<boolean>;
+  /**
+   * Signs the phone out with its own refresh token, for one that holds no access token: the live
+   * one, or the one the last rotation replaced within the retry's time, which the refresh takes as
+   * the phone's own too. Any other token is named as `rotate` names it and, unlike there, ends
+   * nothing: a sign-out reaches the phone that sent its own token and no other.
+   */
+  signOutByToken(input: DevicePresentation): Promise<TokenSignOutOutcome>;
   standing(userId: string, deviceId: string): Promise<DeviceStanding>;
   /**
    * F5: the live phone's FCM token now, or none; a token is held by one phone at a time, so it is
@@ -166,11 +179,13 @@ interface LiveRow {
 /**
  * Where a presented token stands: the installation's live token (its row, locked), or the
  * outcome `rotate` answers for any other. A token that is not the installation's own (one already
- * rotated away, or a live one sent with another installation's id) ends its family here.
+ * rotated away, or a live one sent with another installation's id) ends its family here, unless
+ * the caller only asks to sign out (`leave`).
  */
 async function classify(
   tx: Tx,
   input: DevicePresentation,
+  reused: 'end' | 'leave' = 'end',
 ): Promise<{ kind: 'live'; live: LiveRow } | { kind: 'other'; outcome: NotLive }> {
   const u = authSchema.users;
   // The installation's live row, locked (not its person's): a second refresh with the same token
@@ -224,10 +239,12 @@ async function classify(
   // someone else may hold it, so the family it belongs to ends.
   const target = holder ?? live;
   if (target !== undefined) {
-    await tx
-      .update(d)
-      .set({ revokedAt: input.now, revokedReason: 'refresh_reused' })
-      .where(and(eq(d.id, target.id), isNull(d.revokedAt)));
+    if (reused === 'end') {
+      await tx
+        .update(d)
+        .set({ revokedAt: input.now, revokedReason: 'refresh_reused' })
+        .where(and(eq(d.id, target.id), isNull(d.revokedAt)));
+    }
     return { kind: 'other', outcome: { kind: 'reused', userId: target.userId } };
   }
   const [signedOut] = await tx
@@ -335,6 +352,26 @@ export const authDeviceStore: DeviceStore = {
       .where(and(eq(d.userId, userId), eq(d.deviceId, deviceId), isNull(d.revokedAt)))
       .returning({ id: d.id });
     return rows.length > 0;
+  },
+
+  async signOutByToken(input) {
+    return authDb().transaction(async (tx) => {
+      const found = await classify(tx, input, 'leave');
+      let userId: string;
+      if (found.kind === 'live') {
+        if (found.live.expiresAt.getTime() <= input.now.getTime()) return { kind: 'expired' };
+        userId = found.live.userId;
+      } else {
+        if (found.outcome.kind !== 'retried') return found.outcome;
+        userId = found.outcome.userId;
+      }
+      // The row `classify` locked: the installation has one live row at most.
+      await tx
+        .update(d)
+        .set({ revokedAt: input.now, revokedReason: 'signed_out' })
+        .where(and(eq(d.userId, userId), eq(d.deviceId, input.deviceId), isNull(d.revokedAt)));
+      return { kind: 'signedOut', userId, deviceId: input.deviceId };
+    });
   },
 
   async signOutEverywhere(userId, reason, now) {

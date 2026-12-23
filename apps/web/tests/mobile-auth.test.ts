@@ -291,6 +291,18 @@ const secondFactor = (
   );
 };
 
+/** Sign out on a phone with no access token to send: its refresh token, and no bearer. */
+const signOutByToken = (
+  refreshToken: string,
+  deviceId: string,
+  headers: Record<string, string> = {},
+  at: Partial<MobileRouteDeps> = {},
+) =>
+  mobileRevokeRoute(
+    post('/auth/mobile/revoke', { refreshToken, deviceId, appVersion: APP }, headers),
+    deps(at),
+  );
+
 const bearer = (accessToken: string, headers: Record<string, string> = {}) => ({
   authorization: `Bearer ${accessToken}`,
   ...headers,
@@ -458,6 +470,15 @@ describe('a body that does not say it is JSON (SR1-L9)', () => {
       post('/auth/mobile/revoke', {}, bearer(tokens.accessToken, { 'content-type': 'text/plain' })),
       deps(),
     );
+    expect(await notJson(refused)).toEqual(NOT_JSON);
+    expect((await me(tokens.accessToken)).status).toBe(200);
+  });
+
+  it('POST /auth/mobile/revoke with the refresh token answers 415 and leaves the phone signed in', async () => {
+    const { phone, tokens } = await engineerOnPhone();
+    const refused = await signOutByToken(tokens.refreshToken, phone.deviceId, {
+      'content-type': 'text/plain',
+    });
     expect(await notJson(refused)).toEqual(NOT_JSON);
     expect((await me(tokens.accessToken)).status).toBe(200);
   });
@@ -761,6 +782,225 @@ describe('a phone signed out', () => {
       code: 'forbidden',
       reason: 'account_suspended',
     });
+  });
+});
+
+describe('a phone signed out by its own refresh token', () => {
+  const REUSED = { status: 401, code: 'unauthorized', reason: 'refresh_reused' };
+  const signOutRows = (userId: string) =>
+    asMigrator(
+      (m) => m<{ outcome: string; error_code: string | null; input_json: unknown }[]>`
+        select outcome, error_code, input_json from audit_logs
+         where actor_principal_id = ${userId} and command = 'auth.mobile.sign_out'
+         order by created_at, id`,
+    );
+  /** The phone is as it was: signed in, with the same live token. */
+  async function stillSignedIn(at: Awaited<ReturnType<typeof engineerOnPhone>>, live?: string) {
+    expect(await phoneRow(at.user.id, at.phone.deviceId)).toMatchObject({
+      revoked_at: null,
+      hash: refreshTokenHash(live ?? at.tokens.refreshToken),
+    });
+  }
+
+  it('from the code screen, with no code, ending that phone alone', async () => {
+    const { user, phone, tokens, secret } = await executiveOnPhone();
+    // The same Executive on a second phone, and their website session count, stay as they are.
+    const code = totpCode(secret, new Date(Date.now() + 30_000));
+    codesSent.push(code);
+    const second = device();
+    await pair(
+      await mobileTokenRoute(
+        post('/auth/mobile/token', {
+          email: user.email,
+          password: PASSWORD,
+          totpCode: code,
+          device: second,
+        }),
+        deps(),
+      ),
+    );
+    await codeDue(user.id, phone.deviceId);
+    const checks = await codeRowsSoFar(user.id);
+    expect(await reasonOf(await refresh(tokens.refreshToken, phone.deviceId))).toMatchObject({
+      reason: 'second_factor_due',
+    });
+    const out = await signOutByToken(tokens.refreshToken, phone.deviceId);
+    expect(out.status).toBe(200);
+    expect(out.headers.get('cache-control')).toBe('no-store');
+    expect(MobileRevokeResponse.parse(await out.json())).toEqual({
+      revoked: true,
+      deviceId: phone.deviceId,
+    });
+    expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({ revoked_reason: 'signed_out' });
+    expect(await phoneRow(user.id, second.deviceId)).toMatchObject({ revoked_at: null });
+    expect(await codeRows(user.id, checks)).toEqual([]);
+    expect(await signOutRows(user.id)).toEqual([
+      { outcome: 'ok', error_code: null, input_json: {} },
+    ]);
+    // Nothing of that sign-in works again, and signing out twice changes nothing.
+    const ended = { status: 401, code: 'unauthorized', reason: 'device_revoked' };
+    expect(await reasonOf(await me(tokens.accessToken))).toEqual(ended);
+    expect(await reasonOf(await refresh(tokens.refreshToken, phone.deviceId))).toEqual(ended);
+    expect(await reasonOf(await signOutByToken(tokens.refreshToken, phone.deviceId))).toEqual(
+      ended,
+    );
+    expect(await signOutRows(user.id)).toHaveLength(1);
+  });
+
+  it('gives a token that is not the phone’s own the refresh’s answer, and ends nothing', async () => {
+    const mine = await engineerOnPhone();
+    const other = await engineerOnPhone();
+    // Another phone's live token under this phone's id, and this phone's under the other's.
+    expect(
+      await reasonOf(await signOutByToken(other.tokens.refreshToken, mine.phone.deviceId)),
+    ).toEqual(REUSED);
+    expect(
+      await reasonOf(await signOutByToken(mine.tokens.refreshToken, other.phone.deviceId)),
+    ).toEqual(REUSED);
+    // This phone's token under an id nobody has, and a token nobody was given.
+    expect(await reasonOf(await signOutByToken(mine.tokens.refreshToken, newId()))).toEqual(REUSED);
+    expect(await reasonOf(await signOutByToken('A'.repeat(43), mine.phone.deviceId))).toEqual(
+      REUSED,
+    );
+    expect(await reasonOf(await signOutByToken('A'.repeat(43), newId()))).toEqual({
+      status: 401,
+      code: 'unauthorized',
+      reason: 'refresh_expired',
+    });
+    await stillSignedIn(mine);
+    await stillSignedIn(other);
+    expect((await signOutRows(mine.user.id)).map((r) => [r.outcome, r.error_code])).toEqual([
+      ['denied', 'refresh_reused'],
+      ['denied', 'refresh_reused'],
+      ['denied', 'refresh_reused'],
+    ]);
+
+    // A token rotated away two minutes ago or more, and one two rotations back.
+    const start = clock;
+    try {
+      const next = await pair(await refresh(mine.tokens.refreshToken, mine.phone.deviceId));
+      clock = new Date(start.getTime() + 121_000);
+      expect(
+        await reasonOf(await signOutByToken(mine.tokens.refreshToken, mine.phone.deviceId)),
+      ).toEqual(REUSED);
+      await stillSignedIn(mine, next.refreshToken);
+      const last = await pair(await refresh(next.refreshToken, mine.phone.deviceId));
+      expect(
+        await reasonOf(await signOutByToken(mine.tokens.refreshToken, mine.phone.deviceId)),
+      ).toEqual(REUSED);
+      await stillSignedIn(mine, last.refreshToken);
+
+      // The live token past its 30 days: the phone's sign-in has ended by itself.
+      clock = new Date(start.getTime() + 31 * 24 * 60 * 60 * 1000);
+      expect(
+        await reasonOf(await signOutByToken(last.refreshToken, mine.phone.deviceId)),
+      ).toMatchObject({ status: 401, reason: 'refresh_expired' });
+      await stillSignedIn(mine, last.refreshToken);
+    } finally {
+      clock = start;
+    }
+  });
+
+  it('leaves the next person on a shared phone signed in', async () => {
+    const first = await engineerOnPhone();
+    const next = await person([{ entityId: 1, roleKey: 'field_engineer' }]);
+    const theirs = await pair(
+      await mobileTokenRoute(
+        post('/auth/mobile/token', { email: next.email, password: PASSWORD, device: first.phone }),
+        deps(),
+      ),
+    );
+    expect(
+      await reasonOf(await signOutByToken(first.tokens.refreshToken, first.phone.deviceId)),
+    ).toMatchObject({ reason: 'device_revoked' });
+    await stillSignedIn({ user: next, phone: first.phone, tokens: theirs });
+  });
+
+  it('takes the token a rotation replaced while its answer was lost, as the refresh does', async () => {
+    const { user, phone, tokens } = await engineerOnPhone();
+    const start = clock;
+    try {
+      // The phone never heard this answer, so it holds the replaced token.
+      const lost = await pair(await refresh(tokens.refreshToken, phone.deviceId));
+      clock = new Date(start.getTime() + 100_000);
+      expect((await signOutByToken(tokens.refreshToken, phone.deviceId)).status).toBe(200);
+      expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({
+        revoked_reason: 'signed_out',
+      });
+      expect(await reasonOf(await refresh(lost.refreshToken, phone.deviceId))).toMatchObject({
+        reason: 'device_revoked',
+      });
+    } finally {
+      clock = start;
+    }
+  });
+
+  it('ends the phone whichever comes first, a refresh or the sign-out sent with it', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      const { user, phone, tokens } = await engineerOnPhone();
+      const [out, refreshed] = await Promise.all([
+        signOutByToken(tokens.refreshToken, phone.deviceId),
+        refresh(tokens.refreshToken, phone.deviceId),
+      ]);
+      expect(out.status).toBe(200);
+      expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({
+        revoked_reason: 'signed_out',
+      });
+      const held =
+        refreshed.status === 200 ? (await pair(refreshed)).refreshToken : tokens.refreshToken;
+      expect(await reasonOf(await refresh(held, phone.deviceId))).toMatchObject({
+        reason: 'device_revoked',
+      });
+    }
+  });
+
+  it('lets a person who may no longer act sign their phone out', async () => {
+    const { user, phone, tokens } = await engineerOnPhone();
+    await asMigrator((m) => m`update users set status = 'suspended' where id = ${user.id}`);
+    await invalidatePrincipal(keyValue, user.id);
+    expect((await signOutByToken(tokens.refreshToken, phone.deviceId)).status).toBe(200);
+    expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({ revoked_reason: 'signed_out' });
+  });
+
+  it('refuses an old app, a call naming nobody, both ways at once and a body of another shape', async () => {
+    const at = await engineerOnPhone();
+    const { phone, tokens } = at;
+    const body = { refreshToken: tokens.refreshToken, deviceId: phone.deviceId, appVersion: APP };
+    const send = (sent: unknown, headers: Record<string, string> = {}) =>
+      mobileRevokeRoute(post('/auth/mobile/revoke', sent, headers), deps());
+    const tooOld = { status: 403, code: 'forbidden', reason: 'app_update_required' };
+    expect(await reasonOf(await send(body, { 'x-app-version': '0.9.0' }))).toEqual(tooOld);
+    expect(await reasonOf(await send({ ...body, appVersion: '0.9.0' }))).toEqual(tooOld);
+    expect(await reasonOf(await send({}))).toEqual({
+      status: 401,
+      code: 'unauthorized',
+      reason: undefined,
+    });
+    for (const [sent, headers] of [
+      [body, bearer(tokens.accessToken)],
+      [{ ...body, userId: at.user.id }, {}],
+      [{ refreshToken: tokens.refreshToken }, {}],
+      [{ ...body, refreshToken: 'short' }, {}],
+    ] as const) {
+      expect(await reasonOf(await send(sent, headers))).toMatchObject({
+        status: 400,
+        code: 'validation_failed',
+      });
+    }
+    await stillSignedIn(at);
+  });
+
+  it('is capped per phone, and answers unavailable with no key pair here', async () => {
+    const { phone, tokens } = await engineerOnPhone();
+    expect(
+      await reasonOf(await signOutByToken(tokens.refreshToken, phone.deviceId, {}, { env: {} })),
+    ).toMatchObject({ code: 'integration_unavailable' });
+    let last: Response | undefined;
+    for (let i = 0; i < MOBILE_AUTH_CAPS.revokePerDevice.max; i += 1) {
+      last = await signOutByToken('A'.repeat(43), phone.deviceId);
+    }
+    expect(last?.status).toBe(429);
+    expect(last?.headers.get('retry-after')).not.toBeNull();
   });
 });
 
