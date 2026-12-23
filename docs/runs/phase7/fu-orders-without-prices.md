@@ -121,6 +121,17 @@ After `172ba2a9e` only this file and this journey's spec, seed and fixtures chan
 
 **Unfinished:** nothing of the lane. Skills loaded: none, as no table or command was added.
 
+### 23-12-2026, the lead's answers to the first review (seat 15)
+
+- **1, 2, 4 and 5:** fix here (5: the empty list says to pick one company, and SECURITY says why).
+- **3, here, since the owner's rule is about what this person sees and not about which slice made it:**
+  - the loan's amounts on the customer's page: the loan's state stays, its amounts do not reach the browser for whoever reads no order's amounts;
+  - WhatsApp messages sent by itself: every money field of every template (order, quote, reminder, status answer) reads "an amount" for them, from the server, as in the answer to seat 6's finding 2. What a person typed is not changed, and SECURITY says so;
+  - Mark ready and the dispatch show the delivery's total alone; the printed challan keeps its values, which the law asks for;
+  - `dealer_terms.credit_limit` and `dealer_outstanding.outstanding`: refuse the role by policy if no page of theirs needs it; else name the page.
+- **The price list** (`pricing.read`, a seeded grant) waits for the owner, who is asked today. Leave the grant as it is, and write the test so that one line changes if it goes.
+- **6:** the owner's row is on `docs/status-23-12` and reaches `main` tonight.
+
 ## Review
 
 ### Review 1 (seat 15, lane 709)
