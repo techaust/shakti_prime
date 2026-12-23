@@ -979,6 +979,9 @@ test.describe('changes nobody has saved, as an Executive', () => {
 
     const search = await hydrated(page.getByRole('button', { name: /^Search or go to/ }));
     await search.click();
+    await page.keyboard.press('Escape');
+    await expect(search).toBeFocused();
+    await search.click();
     await page.getByRole('combobox').fill('payments due');
     await page.getByRole('option', { name: 'Payments due' }).click();
     await keep(search);

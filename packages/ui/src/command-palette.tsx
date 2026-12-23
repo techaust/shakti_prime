@@ -6,6 +6,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { cn } from './cn';
 import { DialogOverlay } from './dialog';
+import { returnFocusHandler } from './return-focus';
 
 export interface PaletteItem {
   id: string;
@@ -114,6 +115,8 @@ export function CommandPalette({
    */
   notice?: ReactNode;
 }) {
+  /** Where the person was when it opened. */
+  const cameFrom = useRef<HTMLElement | null>(null);
   // Every group the caller's own match: no filter and no order of the palette's.
   const ranked = groups.length > 0 && groups.every((g) => g.prefiltered === true);
   const filled = groups.filter((g) => g.items.length > 0);
@@ -197,6 +200,13 @@ export function CommandPalette({
         <DialogOverlay />
         <DialogPrimitive.Content
           aria-describedby={undefined}
+          // It opens from its button and from any place by key, and Radix gives the focus back
+          // only to a trigger of its own.
+          onOpenAutoFocus={() => {
+            const { activeElement } = document;
+            cameFrom.current = activeElement instanceof HTMLElement ? activeElement : null;
+          }}
+          onCloseAutoFocus={returnFocusHandler(() => [cameFrom.current], undefined)}
           className={cn(
             'bg-surface text-text border-border-strong shadow-2 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border',
             'data-[state=open]:animate-dialog-in focus:outline-none max-md:top-4',

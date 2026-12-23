@@ -14,15 +14,14 @@ export function keepMessages(
   keep: KeptMessages,
   under = '',
 ): AbstractIntlMessages {
-  const kept: AbstractIntlMessages = Object.fromEntries(
-    Object.entries(messages).map(([key, value]) => {
-      const place = `${under}${key}`;
-      if (typeof value === 'string') return [key, value];
-      const names = keep[place];
-      if (names === undefined) return [key, keepMessages(value, keep, `${place}.`)];
-      return [key, Object.fromEntries(Object.entries(value).filter(([n]) => names.includes(n)))];
-    }),
-  );
+  const kept: AbstractIntlMessages = {};
+  for (const [key, value] of Object.entries(messages)) {
+    const place = `${under}${key}`;
+    const names = keep[place];
+    if (typeof value === 'string') kept[key] = value;
+    else if (names === undefined) kept[key] = keepMessages(value, keep, `${place}.`);
+    else kept[key] = Object.fromEntries(names.flatMap((n) => (n in value ? [[n, value[n]]] : [])));
+  }
   return kept;
 }
 
