@@ -144,8 +144,9 @@ const LEAD_WRITE = [
  * both commit). The customers and vendors its rows may be are looked up again first: when one has
  * come since the check, the whole check runs again and the job is answered still `previewed`, with
  * the new match on its row, for the person to see before they add it. A job its batches sent back
- * part way starts again the same way, with the rows that wait. The rows go in batch by batch through `imports.job.commit_batch`, run by the import worker; asking again
- * while the job commits changes nothing, so the screen can ask the worker to carry on.
+ * part way starts again the same way, with the rows that wait. The rows go in batch by batch
+ * through `imports.job.commit_batch`, run by the import worker; asking again while the job commits
+ * changes nothing, so the screen can ask the worker to carry on.
  */
 export const commitImportJob = defineCommand({
   name: 'imports.job.commit',
@@ -280,9 +281,9 @@ async function refuseDealerRows(
  * job at a time add in the company (`lockAdding`), kept until the batch commits, so of two files
  * with one new name the second sees what the first has added. When only rows held back are left,
  * they are checked again and the job goes back to `previewed` with their matches shown, for the
- * person to add or leave (`handBack`). Any other row that fails rolls the whole batch back, and the job stops there as
- * `failed` with the batch and the row recorded; the rows committed by earlier batches stay until
- * the job is rolled back.
+ * person to add or leave (`handBack`). Any other row that fails rolls the whole batch back, and the
+ * job stops there as `failed` with the batch and the row recorded; the rows committed by earlier
+ * batches stay until the job is rolled back.
  *
  * The batch keeps to the time of `importBatchSettings`: the set-based try has one deadline across
  * all its statements, each cut off at the time left until it (`statement_timeout`), and is not
