@@ -377,10 +377,10 @@ describe.each(screens)('$name, one lead after another', ({ start }) => {
     await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
     await open('b');
     await open('a');
-    expect(text()).not.toContain(en.calling.lead.numberLabel);
     await press('3');
     expect(last('logCall').input.opportunityId).toBe(leadId('a'));
     expect(last('logCall').input).not.toHaveProperty('startedAt');
+    expect(text()).not.toContain(en.calling.lead.numberLabel);
   });
 
   it('drops a number that comes after another lead opened', async () => {

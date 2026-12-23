@@ -173,7 +173,7 @@ export function UnsavedCalls({
   return calls.map((call) => (
     <div
       key={call.opportunityId}
-      className="border-danger bg-danger-soft flex min-w-0 flex-col gap-2 rounded-md border p-3 text-sm"
+      className="border-danger bg-surface flex min-w-0 flex-col gap-2 rounded-md border p-3 text-sm"
     >
       <p role="alert" className="break-words">
         {t(call.failure.error === 'internal' ? 'unsure' : 'refused', { name: call.customerName })}
