@@ -1201,7 +1201,7 @@ describe('a call transcription that failed', () => {
     );
     const shown = async () => {
       const page = await asPrincipal(l.owner, (ctx) =>
-        listTimeline(ctx, { accountId: l.accountId }),
+        listTimeline(ctx, { entityId: ENTITY, accountId: l.accountId }),
       );
       const row = page.items.find((i) => i.payload.providerCallId === call);
       expect(row).toBeDefined();
