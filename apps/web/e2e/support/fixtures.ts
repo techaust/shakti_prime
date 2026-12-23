@@ -106,7 +106,7 @@ export async function openPhoneMenu(page: Page): Promise<Locator> {
 
 /**
  * The person's button: at the foot of the menu, which a phone shows only once it is opened. Its
- * name says whose account it is: "Your account: Neha Saini, Tele-Caller (Cold Calling)".
+ * name says whose account it is: "Your account: Neha Saini Tele-Caller (Cold Calling)".
  */
 export async function accountButton(page: Page): Promise<Locator> {
   if (projectName() === 'phone') await openPhoneMenu(page);

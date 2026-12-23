@@ -46,26 +46,32 @@ export function PersonTriggerButton({
 }: { name: string; role: string; collapsed?: boolean } & ButtonProps) {
   const t = useTranslations('shell');
   return (
-    <Button
-      variant="ghost"
-      data-name={collapsed ? name : undefined}
-      className={cn(
-        'h-11.5 w-full justify-start px-2 text-left max-md:h-13 [&>span]:min-w-0 [&>span]:gap-2.5',
-        collapsed && 'justify-center px-0',
-      )}
-      {...props}
-    >
-      <span className="sr-only">{t('profileMenu', { name, role })}</span>
-      {/* For the eye: the line above says it all in one breath. */}
-      <span aria-hidden className="flex">
-        <Avatar name={name} className="size-7" />
-      </span>
-      {collapsed ? null : (
-        <span aria-hidden className="flex min-w-0 flex-col">
+    <span className="relative flex">
+      <Button
+        variant="ghost"
+        data-name={collapsed ? name : undefined}
+        className={cn(
+          'h-11.5 w-full justify-start pr-2 pl-11.5 text-left max-md:h-13 [&>span]:min-w-0',
+          collapsed && 'px-0',
+        )}
+        {...props}
+      >
+        <span className={cn('flex min-w-0 flex-col', collapsed && 'sr-only')}>
+          <span className="sr-only">{t('profileMenu')}</span>
           <span className="truncate">{name}</span>
           <span className="text-text-muted text-caption truncate">{role}</span>
         </span>
-      )}
-    </Button>
+      </Button>
+      {/* Beside the button's words, not in them: it would read the name out a second time. */}
+      <span
+        aria-hidden
+        className={cn(
+          'pointer-events-none absolute inset-y-0 left-2 flex items-center',
+          collapsed && 'inset-x-0 justify-center',
+        )}
+      >
+        <Avatar name={name} className="size-7" />
+      </span>
+    </span>
   );
 }

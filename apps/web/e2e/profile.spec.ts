@@ -69,6 +69,9 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await account.click();
   await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  // On a phone the menu opened from the sheet, which closes with one more press.
+  if (projectName() === 'phone') await page.keyboard.press('Escape');
 
   // Back to the defaults, so the next run starts from the same screen.
   await contrast.click();

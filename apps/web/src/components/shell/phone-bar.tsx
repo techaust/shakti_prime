@@ -4,6 +4,7 @@ import { MenuIcon as OpenMenuIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { Ref } from 'react';
 import type en from '../../../messages/en.json';
 import { entryIconId, MenuIcon } from './menu-icon';
 import { markedEntry, type StaffMenu, type StaffMenuEntry } from './staff-menu';
@@ -25,11 +26,14 @@ export function PhoneBar({
   menu,
   iconSprite,
   menuOpen,
+  menuButton,
   onMenu,
 }: {
   menu: StaffMenu;
   iconSprite: string;
   menuOpen: boolean;
+  /** The Menu button, where the focus goes back to when the menu closes. */
+  menuButton: Ref<HTMLButtonElement>;
   onMenu: () => void;
 }) {
   const t = useTranslations('shell');
@@ -56,6 +60,7 @@ export function PhoneBar({
       <div className="flex h-(--phone-bar-height) min-w-0 flex-1">
         {[menu.home, ...menu.bar].map(screen)}
         <button
+          ref={menuButton}
           type="button"
           aria-haspopup="dialog"
           aria-expanded={menuOpen}

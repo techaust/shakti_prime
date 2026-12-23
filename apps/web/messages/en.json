@@ -1187,7 +1187,7 @@
       "invite": "Invite a person"
     },
     "companyMenu": "Showing {company}. Choose a company",
-    "profileMenu": "Your account: {name}, {role}",
+    "profileMenu": "Your account:",
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",

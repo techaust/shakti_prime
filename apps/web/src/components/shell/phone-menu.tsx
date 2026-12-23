@@ -1,6 +1,6 @@
 'use client';
 
-import { Sheet, SheetContent, SheetTitle } from '@shakti/ui';
+import { Sheet, SheetContent, SheetTitle, type ReturnFocusTo } from '@shakti/ui';
 import type { ReactNode } from 'react';
 
 /**
@@ -13,6 +13,7 @@ export function PhoneMenu({
   onOpenChange,
   title,
   closeLabel,
+  returnFocusTo,
   children,
 }: {
   open: boolean;
@@ -20,6 +21,8 @@ export function PhoneMenu({
   /** The sheet's name, and its heading. */
   title: string;
   closeLabel: string;
+  /** The button that opened it. */
+  returnFocusTo: ReturnFocusTo;
   children: ReactNode;
 }) {
   return (
@@ -27,6 +30,7 @@ export function PhoneMenu({
       <SheetContent
         side="left"
         closeLabel={closeLabel}
+        returnFocusTo={returnFocusTo}
         // A message over the sheet ("Your account menu didn't open. Try again") is answered from
         // the sheet, which stays as it is.
         onInteractOutside={(event) => {

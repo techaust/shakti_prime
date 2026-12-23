@@ -286,9 +286,13 @@ test.describe('the menus of the shell', () => {
       isMobile,
     }) => {
       await page.goto('/leads/new');
-      const opener = await find(page);
       if (isMobile && inSheet) {
-        // On a phone the person's button is in the menu's sheet, and elsewhere is a line of it.
+        // On a phone the person's button is in the menu's sheet, and elsewhere is a line of it. The
+        // sheet is opened by key: a pointer would rest where the button then is, and fetch early.
+        await (
+          await hydrated(page.getByRole('button', { name: 'Menu', exact: true }))
+        ).press('Enter');
+        const opener = await hydrated(page.getByRole('button', { name: /^Your account: / }));
         const area = page.getByRole('button', { name: 'Stock', exact: true });
         const arrive = await holdDownloads(page);
         await opener.click();
@@ -302,6 +306,7 @@ test.describe('the menus of the shell', () => {
         await expect(first(page)).toBeVisible();
         return;
       }
+      const opener = await find(page);
       const field = await hydrated(page.getByLabel('Customer name'));
       const arrive = await holdDownloads(page);
       await opener.click();

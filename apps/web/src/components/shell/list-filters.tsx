@@ -97,7 +97,7 @@ export function ListFilters({
     search !== undefined && typed.trim() !== '' && searchToKeep(typed, search.least) === '';
 
   return (
-    <div role="search" aria-label={label} className="flex min-w-0 flex-col gap-1.5">
+    <div role="search" aria-label={label} className="flex min-w-0 flex-col">
       <div className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0">
         {search === undefined ? null : (
           <span className="relative flex w-60 max-md:w-52">
@@ -164,9 +164,10 @@ export function ListFilters({
           </Button>
         ) : null}
       </div>
-      <p id={note} role="status" className="text-text-muted text-body-dense empty:hidden">
-        {short ? t('tooShort', { least: search.least }) : null}
-      </p>
+      {/* Always here, so that a screen reader hears the words arrive. */}
+      <div id={note} role="status" className="text-text-muted text-body-dense">
+        {short ? <p className="pt-1.5">{t('tooShort', { least: search.least })}</p> : null}
+      </div>
     </div>
   );
 }

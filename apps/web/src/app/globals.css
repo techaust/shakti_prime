@@ -29,6 +29,12 @@ h3 {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* A message can be answered while a sheet or a dialog is open under it, which takes the presses off
+   the rest of the page. */
+[data-sonner-toaster] {
+  pointer-events: auto;
+}
+
 /* The shell's bars stay in place while the page moves under them: whatever the keyboard or a link
    brings into sight stops clear of them (WCAG 2.4.11). */
 html:has([data-shell]) {
