@@ -34,6 +34,9 @@ while :; do
     for other in $(awk '{gsub(/\r/,"")} /^branch:/{print $2}' "seats/seat-$seat.md"); do
       t=$(git log -1 --format=%ct "origin/$other" 2>/dev/null || echo 0); [ "${t:-0}" -gt "$newest" ] && newest=$t
     done
+    # What the seat pushed on a lane it has since finished counts too.
+    kept="$seen-seat-$seat"; before=$(cat "$kept" 2>/dev/null || echo 0)
+    [ "$before" -gt "$newest" ] && newest=$before || echo "$newest" >"$kept"
     now=$(date +%s)
     { [ $((now - newest)) -gt 3600 ] || [ $((now - at)) -gt 10800 ]; } && ! git log --format=%s "origin/main..$ref" | grep -qxF -- "$done_when" &&
       [[ "$last" != report:* ]] &&
