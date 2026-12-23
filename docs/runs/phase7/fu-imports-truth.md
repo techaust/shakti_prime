@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, fixed by seat 15, both Opus 5.6 at high |
-| State | fixes done: findings 1 to 6, 10 and 11 fixed with their tests; 7, 8 and 9 reported |
-| Next step | the prep, which renumbers the migration, runs the whole suite on the merged tree and remakes three screens' Linux baselines |
+| State | built, reviewed and fixed; `main` taken in (the migration is 0417); the prep is running |
+| Next step | the rest of the prep: the suites, the build and the Linux baselines |
 
 ## Brief
 Seven kinds of file go through screens written for three, and the counts of four are wrong. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -236,3 +236,10 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
 **Run here:** `pnpm test:security` in full on the empty database, exit 0 (db 3,554, domain 2,753, web 751 and 3 skipped); then my probes, all removed; `pnpm typecheck` 12 of 12; web unit tests 1,778 (1 skipped), contracts 377; `copy-lint`; Prettier on the changed code files. The probes left vendors, customers and archived leads behind, so the slot needs a fresh database before journeys.
 
 **Not run:** every journey, since this session cannot sign in. Read only: the new steps of `imports.spec.ts` (a vendor list from upload to undo) and `procurement.spec.ts` (the form's warning); both assert the right things, and neither sends a download back. Also not run: ESLint, the build, the JavaScript budget and the builder's `EXPLAIN` figures, taken as given. No picture was looked at, as the branch changes none: the check step now has up to three buttons in a row, so the prep should look at it at phone width as well as remaking the three baselines the builder names.
+
+## Integration prep
+
+### 23-12-2026 (UTC), seat 15, lane 595 (Postgres 54331, app 3031; the integration database on 54340), Opus 5.6 at high: in progress
+- **The review's findings:** 1 to 6, 10 and 11 are fixed, each read in the code before the merge. Accepted follow-ups, not open work: 7 (names in Hindi script), 8 (a warning as old as the check), 9 (an items file after its undo) and the second half of 2 (a record kept because it is in use).
+- **`main`:** `fcae5097c` (pull request 450). Premerge `1b7a66a73`, merge commit `40b77610c`. Conflicts only in generated files (the journal, the 0414 snapshot, `data-dictionary.md`, `erd.md`): `main`'s were taken and made again by the tools. No list or code file conflicted, so no merge helper was needed.
+- **Migrations:** `0414_fu_import_vendors_undo` is now **`0417_fu_import_vendors_undo`**, its SQL byte for byte the slice's. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` run. The 0414 in the Report above is its number before the merge.
