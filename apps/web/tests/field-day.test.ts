@@ -1,5 +1,6 @@
 import {
   newId,
+  STAFF_ROLE_KEYS,
   SyncAttendanceEventRecord,
   type StaffRoleKey,
   type SyncChange,
@@ -299,6 +300,85 @@ describe("a person's own check-ins", () => {
     expect(await checkInsOf(engineer)).toEqual([recent]);
     expect(engineer.phone.reloads).toBe(1);
     expect(engineer.phone.held.has(`attendance_events:${old}`)).toBe(false);
+  });
+});
+
+describe('a sync, for every staff role', () => {
+  /** The roles that read projects (packages/db/seeds/role-permissions.ts). */
+  const READ_PROJECTS = [
+    'executive',
+    'general_manager',
+    'tele_caller_lc',
+    'project_manager',
+    'field_engineer',
+    'accounts',
+  ];
+  const OF_A_JOB = [
+    'projects',
+    'project_milestones',
+    'customer_sites',
+    'schedule_slots',
+    'checklists',
+    'qc_inspections',
+    'surveys',
+    'survey_photos',
+    'material_issues',
+  ];
+
+  // Every staff role may check in, so every one syncs. Each is put on a job with a visit, a survey
+  // and a delivery: a role that does not read projects is sent nothing of it, on or off the job.
+  for (const roleKey of STAFF_ROLE_KEYS) {
+    const reads = READ_PROJECTS.includes(roleKey);
+    it(`${roleKey}: their own check-in, and ${reads ? 'the job they are on' : 'nothing of a job'}`, async () => {
+      const staff = await person(roleKey, `Day ${roleKey}`);
+      const job = await fx.job({ assignees: [staff.id], steps: ['survey', fx.qcStep] });
+      const visit = await fx.visit(job, 'survey', staff.id, 'confirmed');
+      const survey = await fx.survey(job, staff.id);
+      const delivery = await fx.inTransit(job);
+      const own = await checkedIn(staff, today());
+      const changes = await staff.phone.pull();
+      expect(idsOf(changes, 'attendance_events')).toEqual([own]);
+      expect(idsOf(changes, 'reference')).not.toEqual([]);
+      if (reads) {
+        expect(idsOf(changes, 'projects')).toEqual([job.id]);
+        expect(idsOf(changes, 'customer_sites')).toEqual([job.siteId]);
+        expect(idsOf(changes, 'schedule_slots')).toEqual([visit]);
+        expect(idsOf(changes, 'surveys')).toEqual([survey]);
+      } else {
+        for (const collection of OF_A_JOB) expect(idsOf(changes, collection)).toEqual([]);
+        const sent = JSON.stringify(changes);
+        for (const id of [
+          job.id,
+          job.siteId,
+          job.accountId,
+          job.orderId,
+          visit,
+          survey,
+          delivery,
+        ]) {
+          expect(sent).not.toContain(id);
+        }
+        expect(sent).not.toContain('g4 field');
+        expect(sent).not.toContain('G4/PRJ');
+      }
+      // And the next round is a change, not everything again.
+      await staff.phone.pull();
+      expect(staff.phone.reloads).toBe(0);
+    });
+  }
+
+  it('refuses the step of a job from someone who does not read projects, and says nothing of it', async () => {
+    const hr = await person('hr_admin', 'Day hr_admin');
+    const job = await fx.job({ assignees: [hr.id], steps: ['step_1'] });
+    hr.phone.record(
+      'projects.milestone.complete',
+      job.steps.step_1 ?? '',
+      { entityId: E, projectId: job.id, milestoneKey: 'step_1' },
+      new Date(),
+    );
+    const { results } = await hr.phone.push();
+    expect(results[0]).toMatchObject({ status: 'rejected', error: { code: 'forbidden' } });
+    expect(JSON.stringify(results)).not.toContain('g4 field');
   });
 });
 

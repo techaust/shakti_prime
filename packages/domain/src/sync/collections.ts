@@ -345,13 +345,14 @@ const customerSites: SyncCollectionSpec = {
   code: 'cs1',
   record: SyncSiteRecord,
   scope:
-    'The sites of the projects in the working set, through app.sync_project_sites(): the place, never an address line or a phone number.',
+    'The sites of the projects in the working set, through app.sync_project_sites(), for a holder of projects.read: the place, never an address line or a phone number.',
   source: () => sql`
     select s.id, greatest(s.created_at, min(s.project_created_at)) as since,
            greatest(s.updated_at, max(s.project_created_at)) as changed_at,
            s.account_id, s.type, s.village, s.tehsil, s.district, s.pin, s.state_code,
            s.lat::float8 as lat, s.lng::float8 as lng, s.archived_at is not null as archived
-      from app.sync_project_sites(array(select p.id from (${memberProjects()}) p)) s
+      from (select 1 where (select app.has_perm('projects.read:own'))) allowed
+     cross join lateral app.sync_project_sites(array(select p.id from (${memberProjects()}) p)) s
      group by s.id, s.account_id, s.type, s.village, s.tehsil, s.district, s.pin, s.state_code,
               s.lat, s.lng, s.archived_at, s.created_at, s.updated_at`,
   toRecords: (_tx, rows) =>
