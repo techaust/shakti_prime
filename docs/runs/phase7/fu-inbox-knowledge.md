@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who decides an agent's suggestion, and reading a knowledge file |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 16, Opus 5.6 at high |
-| State | built: points 1 to 7 and the lead's two answers; two checks wait for an empty database |
-| Next step | database 54331 emptied, then the full suites and the last journeys, then `done` |
+| State | built: points 1 to 7 and the lead's two answers; the last checks run |
+| Next step | the whole security suite on its own database, then the tests shown failing on the old lines, then `done` |
 
 ## Brief
 The inbox offers work a role may not do, and a knowledge file cannot be read. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-public-knowledge:docs/14-reviews/2026-12-ux-audit/public-knowledge.md`, `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -112,15 +112,11 @@ Points 1 and 2 are built with their tests. Points 3 to 7 are not started. No mig
 - The button is an existing part, placed in "About this file". It is hidden for an upload its checks refused, and for an archived file unless the person may add files.
 - Files changed outside the owned list, because the shared signing lives there: `actions/files.ts`, `actions/knowledge.ts`, `files/uploads.ts`, `components/files/use-open-file.ts`, `screens/audit.ts`, `queries/agents/concierge.ts`, `commands/agents/inbox.ts`.
 
-### Done, 23-12-2026, seat 16, cloud (DRAFT: waits for an empty database)
+### Done, 23-12-2026, seat 16, cloud (DRAFT: the last checks run)
 
 The lead's two answers and points 3 to 7 are built, tested and pushed. **No point 8 was found**: this brief lists seven, and no branch holds an eighth, so nothing was built or guessed for it.
 
-**Not finished: two checks need database 54331 emptied once more**
-1. `pnpm test:security` in one clean run. The db suite and the domain's `tax.test.ts` stop on a database the journeys have used: a journey makes the quote series of company 1 that their fixture inserts.
-2. `orchestrator.spec.ts` and `playbook.spec.ts` again. They passed on this code once, then failed on the rows my own earlier runs left.
-
-Planned order on the empty database: the full suites, then `e2e:seed` and the journeys. The suites leave people who break `handover.spec.ts` and `triage.spec.ts` (early check), so those two count from the runs below.
+**Not finished:** the whole security suite on its own database (54340), running now; and the tests of points 3 to 6 and of the two answers shown failing on the old lines.
 
 **The two answers**
 - A file for the whole group opens in every company: a new definer, `app.knowledge_group_upload(knowledge_file_id)` (one new migration, after 0413), answers where a published group file's upload is kept, only to a person whose role reads its sensitivity. "Published" is read as: not archived, its upload checked and kept. The policies on `files` are unchanged and no existing function is redefined. Tested for 11 roles in 4 companies, a one-company file, an agent, an id no person has, no company, and an archived, scanning, rejected or deleted file.
@@ -145,6 +141,7 @@ Planned order on the empty database: the full suites, then `e2e:seed` and the jo
 - Suites one by one on the journeys' database: web 758 passed, 3 skipped. Db 3,601 of 3,602, with the journeys' quote series set aside by hand; `alert-counts` inserts an `agent_configs` row the journeys' seed had written. Domain 2,752 passed, 12 skipped, 3 failed and `tax.test.ts` not loaded: two in `attendance-review` (the journeys' seed sets a holiday on the day it reads) and my own search test, whose random words could match another file. That one is fixed, and its file passes with `knowledge-audio` and `inbox-rights`, 61 of 61.
 
 **Journeys**
+- **On the database emptied again, first thing after its seeds, all three projects, without pictures:** `orchestrator.spec.ts` 12 passed, `playbook.spec.ts` 15, `handover.spec.ts` 18, `triage.spec.ts` 12; none failed or was retried. The four failures of the second run below were the rows of earlier runs.
 - **`handover.spec.ts`:** passes in all three projects on the freshly made database (early check's build), and on this code in both runs without pictures.
 - **`triage.spec.ts`:** on the freshly made database it fails in all three, only at its `triage-proposals` picture. The name it missed in the early check is found, so an aged database was that cause. On this code, without pictures, it passes in both runs, also past the picture.
 - The slice's 11 specs without pictures, first run: 167 passed, 2 skipped. Second run, ten of them (without `ask.spec.ts`) on the same database: 148 passed, 2 skipped, 3 passed on the retry, 4 failed, all in `orchestrator.spec.ts` (it finds an earlier run's notice beside its own) and `playbook.spec.ts` in desktop-dark (a clash with two approved rules where it expects one).
