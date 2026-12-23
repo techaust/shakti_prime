@@ -40,6 +40,15 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('carry how many people a refusal counted, and no other detail', () => {
+    const e = new DomainError('conflict', '2 people are still in the team', {
+      reason: 'team_has_people',
+      people: 2,
+      userId: 'someone',
+    });
+    expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
+  });
+
   it('name the first field of an input problem', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [

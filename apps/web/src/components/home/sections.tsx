@@ -97,6 +97,7 @@ export async function LeadSection({
 }) {
   const t = await getTranslations('home.lead');
   const p = await getTranslations('home.progress');
+  const common = await getTranslations('common');
   const showCompany = teams.length > 1;
   return (
     <>
@@ -123,7 +124,7 @@ export async function LeadSection({
           </div>
         }
       >
-        {teams.length === 0 ? <EmptyState message={t('noTeam')} /> : null}
+        {teams.length === 0 ? <EmptyState message={common('notInTeam')} /> : null}
         {teams.map((team) => (
           <div key={team.teamId} className="flex flex-col gap-3">
             <Company show={showCompany} name={companies[team.entityId]} />

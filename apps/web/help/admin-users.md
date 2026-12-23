@@ -1,15 +1,17 @@
 # Team members
 
-Everyone who can sign in, their role in each company and how they sign in.
+Everyone who can sign in, their role and team in each company and how they sign in.
 
 ## What you can do
 
 - **Invite** a person. They get an email with a link to choose their password.
-- Change a person's roles, suspend them or reactivate them.
+- Change a person's roles and teams, suspend them or reactivate them.
 - Sign a person out of their devices, or out of the field app on a lost phone.
 - Move a leaver's open leads to someone else.
 
 ## Good to know
 
 - Reset a person's authenticator, or lift a lock, only after you have confirmed who is asking, by phone or in person.
-- A change of roles signs the person out, and they sign in again with the new roles.
+- A change of roles or teams signs the person out, and they sign in again with the new ones.
+- A person's leads, customers and open tasks go with them to a new team. To leave the leads with the old team, move them first with **Move all leads**.
+- Make the teams on [Teams](/admin/teams).

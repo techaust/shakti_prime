@@ -1,36 +1,49 @@
 import { SetUserRolesInput, type UserDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { entityRolesFrom, roleChoicesOf, userActions } from './user-roles';
+import { entityRolesFrom, roleChoicesOf, teamNote, userActions } from './user-roles';
 
 const companies = [{ id: 1 }, { id: 2 }, { id: 3 }];
 const team = '01990000-0000-7000-8000-00000000a001';
+const otherTeam = '01990000-0000-7000-8000-00000000a003';
 
 describe('the roles form', () => {
-  it('starts from the person’s current role in each company offered', () => {
+  const none = { roleKey: '', teamId: '' };
+  const caller = { entityId: 1, roleKey: 'tele_caller_cc' as const, teamId: team };
+
+  it('starts from the person’s current role and team in each company offered', () => {
     expect(
-      roleChoicesOf(
-        [
-          { entityId: 2, roleKey: 'accounts', teamId: null },
-          { entityId: 4, roleKey: 'hr_admin', teamId: null },
-        ],
-        companies,
-      ),
-    ).toEqual({ 1: '', 2: 'accounts', 3: '' });
+      roleChoicesOf([caller, { entityId: 4, roleKey: 'hr_admin', teamId: null }], companies),
+    ).toEqual({ 1: { roleKey: 'tele_caller_cc', teamId: team }, 2: none, 3: none });
   });
 
-  it('sends one role per company given one, keeping the team of a role that stays', () => {
-    const current = [
-      { entityId: 1, roleKey: 'tele_caller_cc' as const, teamId: team },
-      { entityId: 2, roleKey: 'accounts' as const, teamId: team },
-    ];
+  it('leaves the team out while it is not changed, so the command keeps it with a new role too', () => {
     const rows = entityRolesFrom(
-      { 1: 'tele_caller_cc', 2: 'store_manager', 3: '' },
+      {
+        1: { roleKey: 'sales_team_lead', teamId: team },
+        2: { roleKey: 'store_manager', teamId: '' },
+        3: none,
+      },
       companies,
-      current,
+      [caller, { entityId: 2, roleKey: 'accounts', teamId: null }],
     );
     expect(rows).toEqual([
-      { entityId: 1, roleKey: 'tele_caller_cc', teamId: team },
+      { entityId: 1, roleKey: 'sales_team_lead' },
       { entityId: 2, roleKey: 'store_manager' },
+    ]);
+  });
+
+  it('sends the team that was chosen, and null for No team', () => {
+    const rows = entityRolesFrom(
+      {
+        1: { roleKey: 'tele_caller_cc', teamId: '' },
+        2: { roleKey: 'tele_caller_cc', teamId: otherTeam },
+      },
+      companies,
+      [caller],
+    );
+    expect(rows).toEqual([
+      { entityId: 1, roleKey: 'tele_caller_cc', teamId: null },
+      { entityId: 2, roleKey: 'tele_caller_cc', teamId: otherTeam },
     ]);
     expect(
       SetUserRolesInput.safeParse({
@@ -41,7 +54,35 @@ describe('the roles form', () => {
   });
 
   it('sends nothing for a person given no role, which the contract refuses', () => {
-    expect(entityRolesFrom({ 1: '', 2: '' }, companies)).toEqual([]);
+    expect(entityRolesFrom({ 1: none, 2: none }, companies)).toEqual([]);
+  });
+});
+
+describe('what the form says under a team', () => {
+  const needing = ['sales_team_lead'];
+  const at = (teamId: string | null) => [
+    { entityId: 1, roleKey: 'sales_team_lead' as const, teamId },
+  ];
+  const lead = (teamId: string) => ({ roleKey: 'sales_team_lead', teamId });
+
+  it('says what a changed team does, with the open leads that go along', () => {
+    expect(teamNote(lead(team), 1, at(null), needing, 3)).toEqual({ kind: 'joins', openLeads: 3 });
+    expect(teamNote(lead(otherTeam), 1, at(team), needing, 0)).toEqual({
+      kind: 'moves',
+      openLeads: 0,
+    });
+    expect(teamNote(lead(''), 1, at(team), needing, undefined)).toEqual({
+      kind: 'leaves',
+      openLeads: undefined,
+    });
+  });
+
+  it('says that a role needing a team has none, and nothing of the kind for one that does not', () => {
+    expect(teamNote(lead(''), 1, [], needing, undefined)).toEqual({ kind: 'needs_team' });
+    expect(teamNote({ roleKey: 'accounts', teamId: '' }, 1, [], needing, undefined)).toEqual({
+      kind: 'no_team',
+    });
+    expect(teamNote(lead(team), 1, [], needing, undefined)).toEqual({ kind: 'in_team' });
   });
 });
 

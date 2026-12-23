@@ -73,6 +73,7 @@ export * from './dto/item';
 export * from './dto/price';
 export * from './dto/catalogue';
 export * from './dto/user';
+export * from './dto/team';
 export * from './dto/role';
 export * from './dto/reads';
 export * from './dto/list-sort';

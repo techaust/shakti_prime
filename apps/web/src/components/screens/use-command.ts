@@ -10,6 +10,8 @@ export interface CommandFailure {
   error: string;
   reference?: string | undefined;
   field?: string | undefined;
+  /** How many people stand in the way, when the refusal counted them. */
+  count?: number | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -123,6 +125,7 @@ export function useCommand<T, I = unknown>(
             error: result.error,
             reference: result.reference,
             field: result.field,
+            count: result.count,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

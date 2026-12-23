@@ -9,5 +9,6 @@ What each caller and each team is aiming for: calls, leads qualified, orders con
 
 ## Good to know
 
+- A caller must be in a team before a target can be set for them. An Executive makes the teams.
 - A newer target replaces an older one from its starting date.
 - Each person sees their progress on [Home](/home) as they work.

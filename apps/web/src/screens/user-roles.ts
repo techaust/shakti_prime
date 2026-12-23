@@ -1,39 +1,82 @@
 import type { EntityRoleDto, UserDto } from '@shakti/contracts';
+import type { Route } from 'next';
 
-/** The role chosen for each company on the roles form: a role key, or '' for no access. */
-export type RoleChoices = Readonly<Record<number, string>>;
+/** What the roles form holds for a company: a role key, or '' for no access, and the team or ''. */
+export interface RoleChoice {
+  roleKey: string;
+  teamId: string;
+}
+export type RoleChoices = Readonly<Record<number, RoleChoice>>;
 
-/** The form's starting choices: the person's current role in each company offered. */
+/** The form's starting choices: the person's current role and team in each company offered. */
 export function roleChoicesOf(
   current: readonly EntityRoleDto[],
   companies: readonly { id: number }[],
-): Record<number, string> {
+): Record<number, RoleChoice> {
   return Object.fromEntries(
-    companies.map((c) => [c.id, current.find((r) => r.entityId === c.id)?.roleKey ?? '']),
+    companies.map((c) => {
+      const row = current.find((r) => r.entityId === c.id);
+      return [c.id, { roleKey: row?.roleKey ?? '', teamId: row?.teamId ?? '' }];
+    }),
   );
 }
 
 /**
  * The `entityRoles` of `admin.user.invite` and `admin.user.role.set` from the form: one row per
- * company given a role, in the order the companies are offered. A company whose role is kept names
- * its team; one whose role is new names none, and the command then keeps the team the person is in
- * there, since the form has no choice of team.
+ * company given a role, in the order the companies are offered. The team is sent only when it was
+ * changed, null for No team; left out, the command keeps the team the person is in there at that
+ * moment, so a change of role alone never moves anybody.
  */
 export function entityRolesFrom(
   choices: RoleChoices,
   companies: readonly { id: number }[],
   current: readonly EntityRoleDto[] = [],
-): { entityId: number; roleKey: string; teamId?: string }[] {
+): { entityId: number; roleKey: string; teamId?: string | null }[] {
   return companies.flatMap((c) => {
-    const roleKey = choices[c.id] ?? '';
-    if (roleKey === '') return [];
-    const kept = current.find((r) => r.entityId === c.id && r.roleKey === roleKey);
-    return [
-      kept?.teamId == null
-        ? { entityId: c.id, roleKey }
-        : { entityId: c.id, roleKey, teamId: kept.teamId },
-    ];
+    const choice = choices[c.id];
+    if (choice === undefined || choice.roleKey === '') return [];
+    const row = { entityId: c.id, roleKey: choice.roleKey };
+    return [teamChanged(choice, c.id, current) ? { ...row, teamId: choice.teamId || null } : row];
   });
+}
+
+/** Whether the form names another team than the one the person is in there. */
+function teamChanged(
+  choice: RoleChoice,
+  entityId: number,
+  current: readonly EntityRoleDto[],
+): boolean {
+  return choice.teamId !== (current.find((r) => r.entityId === entityId)?.teamId ?? '');
+}
+
+/**
+ * What the form says under a company's team (docs/03-roadmap-appendix/phase1.md §6.1): what the
+ * change does to a person who already works there, before it is saved, or that their role is of
+ * little use without a team. `openLeads` is undefined while they are being counted.
+ */
+export type TeamNote =
+  | { kind: 'joins' | 'moves' | 'leaves'; openLeads: number | undefined }
+  | { kind: 'needs_team' | 'no_team' | 'in_team' };
+
+export function teamNote(
+  choice: RoleChoice,
+  entityId: number,
+  current: readonly EntityRoleDto[],
+  rolesNeedingTeam: readonly string[],
+  openLeads: number | undefined,
+): TeamNote {
+  const row = current.find((r) => r.entityId === entityId);
+  if (row !== undefined && teamChanged(choice, entityId, current)) {
+    if (choice.teamId === '') return { kind: 'leaves', openLeads };
+    return { kind: row.teamId === null ? 'joins' : 'moves', openLeads };
+  }
+  if (choice.teamId !== '') return { kind: 'in_team' };
+  return { kind: rolesNeedingTeam.includes(choice.roleKey) ? 'needs_team' : 'no_team' };
+}
+
+/** The address that opens Team members with a person's row first. */
+export function personHref(userId: string): Route {
+  return `/admin/users?person=${userId}` as Route;
 }
 
 /** What an administrator may do to a row of the team list. */

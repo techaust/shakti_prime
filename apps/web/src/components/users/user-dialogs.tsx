@@ -1,6 +1,12 @@
 'use client';
 
-import type { CallerProfilePersonDto, ReassignAllDto, UserDto } from '@shakti/contracts';
+import type {
+  CallerProfilePersonDto,
+  OpenLeadsDto,
+  ReassignAllDto,
+  TeamOptionsDto,
+  UserDto,
+} from '@shakti/contracts';
 import {
   Button,
   DialogDescription,
@@ -22,6 +28,7 @@ import {
   suspendUser,
 } from '../../actions/admin';
 import { listCallerProfiles, reassignAllLeads } from '../../actions/handover';
+import { countOpenLeads } from '../../actions/teams';
 import { entityRolesFrom, roleChoicesOf, type RoleChoices } from '../../screens/user-roles';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -57,15 +64,17 @@ function Footer({
 
 const INVITE_FIELDS = ['displayName', 'email', 'entityRoles'] as const;
 
-/** Invite: name, work email and a role per company; the action emails the set-password link. */
+/** Invite: name, work email, a role and a team per company; the action emails the set-password link. */
 export function InviteForm({
   companies,
   roleKeys,
+  teamOptions,
   onDone,
   onCancel,
 }: {
   companies: Companies;
   roleKeys: readonly string[];
+  teamOptions: TeamOptionsDto;
   onDone: (user: UserDto) => void;
   onCancel: () => void;
 }) {
@@ -111,6 +120,7 @@ export function InviteForm({
         idPrefix="invite-role"
         companies={companies}
         roleKeys={roleKeys}
+        teamOptions={teamOptions}
         choices={choices}
         onChange={setChoices}
         error={needsRole ? t('needsRole') : fieldError('entityRoles')}
@@ -123,17 +133,23 @@ export function InviteForm({
   );
 }
 
-/** Change roles: replaces every role of the person, which signs them out everywhere. */
+/**
+ * Change roles: replaces every role and team of the person, which signs them out everywhere. Their
+ * work follows them into a new team, so the form counts their open leads as it opens and says how
+ * many go along before anything is saved; it does not wait for the count.
+ */
 export function RolesForm({
   user,
   companies,
   roleKeys,
+  teamOptions,
   onDone,
   onCancel,
 }: {
   user: UserDto;
   companies: Companies;
   roleKeys: readonly string[];
+  teamOptions: TeamOptionsDto;
   onDone: (user: UserDto) => void;
   onCancel: () => void;
 }) {
@@ -145,6 +161,11 @@ export function RolesForm({
     roleChoicesOf(user.entityRoles, companies),
   );
   const [needsRole, setNeedsRole] = useState(false);
+  const { load } = useQuery<OpenLeadsDto[]>();
+  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | undefined>();
+  useEffect(() => {
+    load(() => countOpenLeads({ userId: user.id }), setOpenLeads);
+  }, [load, user.id]);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -165,6 +186,9 @@ export function RolesForm({
         idPrefix="change-role"
         companies={companies}
         roleKeys={roleKeys}
+        teamOptions={teamOptions}
+        current={user.entityRoles}
+        openLeads={openLeads}
         choices={choices}
         onChange={setChoices}
         error={needsRole ? invite('needsRole') : fieldError('entityRoles')}

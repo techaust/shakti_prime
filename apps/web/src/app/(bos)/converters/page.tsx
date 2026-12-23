@@ -6,7 +6,7 @@ import { ConvertersScreen } from '../../../components/converters/converters-scre
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { companyNames, isInTeam, screenAccess, screenTitle } from '../../../screens/access';
 import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
 
@@ -27,7 +27,7 @@ export default async function ConvertersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(navRequires('converters'));
+  const { principal, access, activeEntityId, can } = await screenAccess(navRequires('converters'));
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
@@ -43,6 +43,7 @@ export default async function ConvertersPage({
           key={entityId}
           initial={people.data}
           entityId={entityId}
+          inTeam={can('crm.lead.assign', 'entity') || isInTeam(principal, [entityId])}
           companies={Object.fromEntries(
             principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
           )}

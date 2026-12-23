@@ -1,6 +1,6 @@
 'use client';
 
-import type { UserDto, UserPageDto, UserSort, UserStatus } from '@shakti/contracts';
+import type { TeamOptionsDto, UserDto, UserPageDto, UserSort, UserStatus } from '@shakti/contracts';
 import {
   Button,
   DataGrid,
@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogContent,
   EmptyState,
+  firstFocusable,
   Sheet,
   SheetContent,
   StatusBadge,
@@ -20,7 +21,7 @@ import {
 } from '@shakti/ui';
 import { Ellipsis } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
@@ -81,6 +82,8 @@ export function UsersScreen({
   companies,
   companyNames,
   roleKeys,
+  teamOptions,
+  person,
   startInviting = false,
   canRevokePhones = false,
 }: {
@@ -89,6 +92,10 @@ export function UsersScreen({
   companies: { id: number; name: string }[];
   companyNames: Record<number, string>;
   roleKeys: string[];
+  /** The teams of the companies being viewed, and the roles that need one. */
+  teamOptions: TeamOptionsDto;
+  /** The person a link names (`?person=`): their row comes first and takes the focus. */
+  person?: UserDto | undefined;
   /** Opens the invite dialog on arrival, for the palette's "Invite a person". */
   startInviting?: boolean;
   /** The viewer may sign a person's phones out of the field app (`field.device.revoke`). */
@@ -98,7 +105,11 @@ export function UsersScreen({
   const common = useTranslations('common');
   const roles = useTranslations('roles');
   const moveNotice = useMoveLeadsNotice();
-  const [rows, setRows] = useState(initial.items);
+  const [rows, setRows] = useState(() =>
+    person === undefined
+      ? initial.items
+      : [person, ...initial.items.filter((u) => u.id !== person.id)],
+  );
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [open, setOpen] = useState<Open | undefined>(
     startInviting ? { kind: 'invite' } : undefined,
@@ -131,6 +142,10 @@ export function UsersScreen({
   // goes back to the row's Actions button, and for the invite dialog (or a row that has gone) to
   // the Invite button (docs/08-design-system.md §6, Dialog).
   const places = useFocusTargets<string>();
+  const arrivedFor = person?.id;
+  useEffect(() => {
+    if (arrivedFor !== undefined) firstFocusable([places.get(arrivedFor)])?.focus();
+  }, [arrivedFor, places]);
   const returnFocusTo = () => [
     open === undefined || open.kind === 'invite' ? [] : places.get(open.user.id),
     places.get(INVITE),
@@ -184,11 +199,13 @@ export function UsersScreen({
         ) : (
           <ul className="flex flex-col gap-0.5">
             {u.entityRoles.map((r) => (
-              <li key={r.entityId}>
-                {t('roleIn', {
-                  company: companyNames[r.entityId] ?? '',
-                  role: roles(r.roleKey),
-                })}
+              <li key={r.entityId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <RoleInCompany
+                  company={companyNames[r.entityId] ?? ''}
+                  role={roles(r.roleKey)}
+                  team={teamOptions.teams.find((team) => team.id === r.teamId)?.name}
+                  needsTeam={r.teamId === null && teamOptions.rolesNeedingTeam.includes(r.roleKey)}
+                />
               </li>
             ))}
           </ul>
@@ -286,6 +303,7 @@ export function UsersScreen({
               <InviteForm
                 companies={companies}
                 roleKeys={roleKeys}
+                teamOptions={teamOptions}
                 onCancel={close}
                 onDone={(user) => {
                   setRows((all) => [user, ...all.filter((u) => u.id !== user.id)]);
@@ -298,6 +316,7 @@ export function UsersScreen({
                 user={dialog.user}
                 companies={companies}
                 roleKeys={roleKeys}
+                teamOptions={teamOptions}
                 onCancel={close}
                 onDone={(user) => {
                   replace(user);
@@ -385,6 +404,31 @@ export function UsersScreen({
         ) : null}
       </Sheet>
     </div>
+  );
+}
+
+/** A role in a company with its team; No team only where the role is of little use without one. */
+function RoleInCompany({
+  company,
+  role,
+  team,
+  needsTeam,
+}: {
+  company: string;
+  role: string;
+  team: string | undefined;
+  needsTeam: boolean;
+}) {
+  const t = useTranslations('users');
+  return (
+    <>
+      <span>
+        {team === undefined
+          ? t('roleIn', { company, role })
+          : t('roleInTeam', { company, role, team })}
+      </span>
+      {needsTeam ? <StatusBadge tone="warning">{t('rolesField.noTeam')}</StatusBadge> : null}
+    </>
   );
 }
 

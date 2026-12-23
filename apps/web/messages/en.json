@@ -1099,6 +1099,7 @@
     "priceMaster": "Price lists",
     "imports": "Imports",
     "adminUsers": "Team members",
+    "adminTeams": "Teams",
     "adminActivity": "Activity log",
     "settingsCompanies": "Companies",
     "design": "Design preview",
@@ -1237,6 +1238,7 @@
       "priceMaster": "See the current price of every item.",
       "imports": "Bring in records from a spreadsheet file.",
       "adminUsers": "Invite staff, change their roles and sign them out.",
+      "adminTeams": "Make the teams, and see who is in each and who still needs one.",
       "adminActivity": "See who changed what, and when.",
       "settingsCompanies": "Change each company's details, logo and letterhead.",
       "design": "See every colour, text size and control in both themes.",
@@ -1331,7 +1333,6 @@
       "teamHeading": "Your team",
       "periodLabel": "Period",
       "setTargets": "Set targets",
-      "noTeam": "You are not in a team yet. Ask an Executive to add you to one.",
       "teamTargets": "Targets of {team}",
       "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
       "noCallers": "No callers in this team yet.",
@@ -1782,6 +1783,7 @@
   },
   "common": {
     "loadMore": "Load more",
+    "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",
     "cancel": "Cancel",
     "close": "Close",
     "notSet": "Not set",
@@ -2294,6 +2296,65 @@
       "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. The form is ready for the next customer."
     }
   },
+  "teams": {
+    "title": "Teams",
+    "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in Team members.",
+    "caption": "Teams",
+    "add": "Add a team",
+    "rename": "Rename",
+    "archive": "Archive",
+    "empty": "A team lets its team lead see the team's leads, customers and calls, and lets you set targets for its callers. Add the first one.",
+    "live": "In use",
+    "archived": "Archived",
+    "noLead": "No team lead",
+    "peopleCount": "{count, plural, =0 {No one} one {# person} other {# people}}",
+    "peopleLabel": "{count, plural, one {# person} other {# people}} in {name}",
+    "columns": {
+      "name": "Team",
+      "company": "Company",
+      "leads": "Team lead",
+      "people": "People",
+      "state": "Status",
+      "actions": "Actions"
+    },
+    "without": {
+      "heading": "{count, plural, one {1 role with no team} other {# roles with no team}}",
+      "sees_own_work": "Without a team, these people see only their own work:",
+      "no_target": "These people take calls. No target can be set for them until they are in a team:",
+      "roleIn": "{role}, {company}"
+    },
+    "addDialog": {
+      "title": "Add a team",
+      "intro": "A team belongs to one company. Once it is made, choose it for each person in Team members.",
+      "company": "Company",
+      "chooseCompany": "Choose a company",
+      "needsCompany": "Choose the company this team belongs to.",
+      "name": "Team name",
+      "nameHelper": "A name your staff will know, such as the town or the kind of work.",
+      "needsName": "Enter a name for the team.",
+      "submit": "Add team",
+      "done": "{name} is added. Choose it for each person in Team members."
+    },
+    "renameDialog": {
+      "title": "Rename {name}",
+      "intro": "The new name shows everywhere at once, on past targets too.",
+      "submit": "Save name",
+      "done": "The team is now called {name}."
+    },
+    "archiveDialog": {
+      "title": "Archive {name}",
+      "intro": "The team can't be chosen any more. Past targets keep its name. You can't undo this, but a new team can take the name.",
+      "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in Team members, then archive it.} other {# people are still in this team. Move them to another team in Team members, then archive it.}}",
+      "submit": "Archive team",
+      "done": "{name} is archived."
+    },
+    "peopleSheet": {
+      "title": "People in {name}",
+      "intro": "Open a person to change their team in Team members.",
+      "loading": "Loading the people in this team",
+      "empty": "No one is in this team."
+    }
+  },
   "users": {
     "title": "Team members",
     "intro": "Everyone who can sign in, their role in each company and how they sign in.",
@@ -2316,6 +2377,7 @@
       "offboarded": "Left"
     },
     "roleIn": "{company}: {role}",
+    "roleInTeam": "{company}: {role}, {team}",
     "authenticatorOn": "Set up",
     "authenticatorOff": "Not set up",
     "you": "{name} (you)",
@@ -2330,13 +2392,29 @@
       "phones": "Phones"
     },
     "rolesField": {
-      "legend": "Role in each company",
+      "legend": "Role and team in each company",
       "helper": "Choose No access for a company this person does not work in.",
-      "none": "No access"
+      "none": "No access",
+      "team": "Team in {company}",
+      "noTeam": "No team",
+      "note": {
+        "inTeam": "The team lead of this team sees this person's leads, customers and calls.",
+        "noTeam": "Choose a team if this person works in one.",
+        "noTeams": "This company has no team yet. Add one on the Teams page first.",
+        "needsTeam": "Without a team, this person sees only their own work.",
+        "joins": "{count, plural, =0 {They have no open leads to take along.} one {Their 1 open lead goes along, with their customers and open tasks. The team lead will see them.} other {Their # open leads go along, with their customers and open tasks. The team lead will see them.}}",
+        "moves": "{count, plural, =0 {They have no open leads to take along.} one {Their 1 open lead goes along, with their customers and open tasks. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers and open tasks. If the leads should stay with the old team, use Move all leads first.}}",
+        "leaves": "{count, plural, =0 {They have no open leads. No team lead will see their new work.} one {Their 1 open lead, their customers and open tasks leave the team with them. No team lead will see this work.} other {Their # open leads, their customers and open tasks leave the team with them. No team lead will see this work.}}",
+        "uncounted": {
+          "joins": "Their leads, customers and open tasks go along. The team lead will see them.",
+          "moves": "Their leads, customers and open tasks go along. If the leads should stay with the old team, use Move all leads first.",
+          "leaves": "Their leads, customers and open tasks leave the team with them. No team lead will see this work."
+        }
+      }
     },
     "inviteDialog": {
       "title": "Invite a person",
-      "intro": "They get an email with a link to choose their password. The link works for one day.",
+      "intro": "They get an email with a link to choose their password. The link works for one day. Someone already invited gets a new link only: to change their role or team, use Change roles in their row.",
       "name": "Full name",
       "email": "Work email",
       "submit": "Send invitation",
@@ -2345,7 +2423,7 @@
     },
     "rolesDialog": {
       "title": "Change roles for {name}",
-      "intro": "They are signed out on every device and sign in again with the new roles.",
+      "intro": "They are signed out on every device and sign in again with the new roles and teams.",
       "submit": "Save roles",
       "done": "Roles changed for {name}."
     },
@@ -8076,7 +8154,9 @@
     },
     "form": {
       "heading": "Set a target",
-      "noSubjects": "There are no callers or teams to set a target for yet. Add people to a team in Team members.",
+      "noSubjects": "There are no callers or teams to set a target for yet. Ask an Executive to make a team and add the callers to it.",
+      "noSubjectsMake": "There are no callers or teams to set a target for yet. Make a team first, then add each caller to it in Team members.",
+      "openTeams": "Open Teams",
       "subject": "For",
       "subjectChoose": "Choose a caller or a team",
       "subjectMissing": "Choose who the target is for.",
