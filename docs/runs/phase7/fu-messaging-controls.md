@@ -5,9 +5,9 @@
 | Branch | `fix/fu-messaging-controls` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026 |
-| State | built: all five points, their journeys and INCIDENTS' lines; the `whatsapp-templates` and `help-panel` baselines are to be remade |
-| Next step | review, then integration |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026 |
+| State | built and reviewed; every finding marked to fix is fixed, M6 in the cautious way until the owner answers; the `whatsapp-templates` and `help-panel` baselines are to be remade |
+| Next step | the lead reads the fix round (who may play a voice note), then integration |
 
 ## Brief
 INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or calling goes wrong. Build the ones the code can do now. Read the W1, S3, T3, T4 and E1 run files and INCIDENTS §13 to §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -133,6 +133,63 @@ The three failures are not this slice's. Each comes from a row the journeys' see
 - Registering a name the company already has changes that template, as the command does today.
 - No journey shows the held offer's sentence, because the server's rating store starts empty and only Meta's event fills it; a unit test and the web suite cover it.
 - The voice note played in the journey is a one-second tone made with `ffmpeg`. No file from a real WhatsApp message has been tried, and AMR still not on any real file.
+
+### 23-12-2026, seat 14 (cloud, lane 560, slot 1): fixes
+Every finding marked to fix is fixed: H1, M1 to M5, L1 to L8, and M6 in the cautious way until the owner answers. No new table was needed. Skills: none loaded (`add-command` in the early check); the three new commands follow AGENTS §5.
+
+**Two things to decide or know first**
+- **Tele-callers can no longer play a voice note (M6).** I read "under the rules of a call recording" in full: only a holder of `calls.recording.listen` over the chat's lead plays one (Executive, GM, Team Lead), each listen is audited, and it is removed after 12 months, not 3 years, or at the next hourly run once the customer is anonymised. A caller reads that one came and who can play it. If only the retention and the audit were meant, the change is who may play (`voice-notes.ts` and `app.whatsapp_listen_scope_ok()`).
+- **A chat whose lead has no team** is heard only by those who may listen in the whole company, as its call recordings are. The Team Lead journey failed on exactly this (the seeded customers have no team), so that journey now runs as an Executive.
+
+**What changed**
+
+| # | Fix | Test |
+|---|---|---|
+| H1 | Only Meta's `UNFLAGGED` ends a hold. `ONBOARDING`, `UPGRADE` and `DOWNGRADE` name no rating and leave a Low one as it is. | `budget.test.ts`, web `whatsapp.test.ts` |
+| M1 | A held quote tells its sender once, for a Low rating and for the 80 % hold, with the notice of a quote that did not go. | web `whatsapp-quotes.test.ts` |
+| M2 | With calling off, "dial it on your own phone" shows only once the call's plan is read and every rule is met. | `calling-off.test.tsx` |
+| M3 | The check never throws: over 20,000 boxes, or any failure, is `file_unreadable`. | `recording-check.test.ts` (the reviewer's file) |
+| M4 | The rating is kept by number (hashed), for numbers out of use too, and goes with it. | web `whatsapp.test.ts`, `budget.test.ts` |
+| M5 | Ogg comments are blanked and the page checksums rewritten; personal boxes go at every level; a track neither sound nor picture is refused. | `recording-check.test.ts` |
+| M6 | `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off: a video is not even downloaded, and the chat says one came and to ask for a photo or call. Voice notes as above; stickers as built. SECURITY §5 and §8 say so. | `voice-notes.test.ts` (domain and web), web `whatsapp.test.ts`, the Messages journey |
+| L1 | A held or waiting offer keeps a sentence after the rating improves. | `whatsapp-thread.test.tsx` |
+| L2 | The comment is corrected; `free` and `skip` boxes are blanked. | `recording-check.test.ts` |
+| L3 | A dropped connection or an address that ran out asks for a new one and goes on from the same place; the player takes the keyboard's place. | `player-error.test.ts`, the Messages journey (focus) |
+| L4 | A file in its checks, or refused by them, says so with no button. | `whatsapp-thread.test.tsx`, domain `voice-notes.test.ts` |
+| L5 | A registered name is shown as it is now and asked about before it is changed. The command refuses a name registered meanwhile (`change: false`). | `register-dialog.test.tsx`, domain `messaging.test.ts`, the templates journey |
+| L6 | The Activity log names the feature switched. | `audit.test.ts`, domain `click-to-dial.test.ts` |
+| L7, L8 | INCIDENTS §13 to §15; the definers' rows in DATABASE §4. | documents |
+
+**New:** commands `messaging.voice_note.play` (people), `messaging.voice_note.delete` and `messaging.media.note_video` (the platform), each with its denied, wrong-company and happy-path tests; migrations `fu_msg_unkept_media` (the widened check, `NOT VALID`) and `fu_msg_voice_notes` (four functions).
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, before any journey | db 3,555 passed; domain 2,765 passed; web 761 passed, 3 skipped |
+| Unit | contracts 378; domain 4,257; db 208; web 1,778 passed, 1 skipped |
+| `pnpm lint`, `typecheck`, `format:check`, `copy-lint` | clean |
+| `pnpm build`, `js-budget` | passed; 137 pages within budget |
+| `db:docs`, `machines:docs` | run, committed |
+| `check-doc-links.py` | 1 finding, `ORPHAN` for this run file, as before |
+| Journeys `channels`, `messages`, `whatsapp-quotes`, `click-to-dial`, `calling`, `converting` | first run 93 passed, 4 skipped, 6 failed: two journeys in three projects |
+| `messages`, `whatsapp-quotes` again, seeded again | 49 passed |
+
+- Both failures were in the journeys, not the code: the Team Lead above, and a table row read behind an open dialog, which a role does not reach. Only those two spec files changed after it; `apps/web/e2e` was linted and typechecked again.
+- The voice note sweep and its test were edited while the full suite was on its first workspace, so I ran that file again afterwards, with web `click-to-dial.test.ts`: 10 passed.
+- **Pictures were not compared** (`--ignore-snapshots`). `whatsapp-templates` and `help-panel` are still to be remade; the printed guides may differ by the Messages help's changed lines.
+- An earlier full suite stopped before any test: I had edited a comment in a migration already applied here, and the migrator refused it. The file is back as it was applied.
+
+**`EXPLAIN (ANALYZE)`** of the statement inside `app.voice_notes_due()` (run as the migrator, so without the function's own checks), 10,000 files put in and rolled back, 1,240 past the year: planning 3.2 ms, execution 8.0 ms. The age part uses `whatsapp_messages_media_kept_idx`. The anonymised-customer part reads the messages in sequence, so it grows with the table; it runs hourly, not on a screen. The chat's page gains one function call and one more column of the files' own query.
+
+**Limits and assumptions**
+- Meta's documents could not be looked up here; H1 follows the review's reading of them.
+- Integration Health shows `UNFLAGGED` as "High", which says a little more than Meta does (better than Low). "Medium" can no longer appear.
+- A video sent as a document under another type is downloaded, found to be a video, and not kept.
+- The Activity log's words for on and off are the existing "May run: Yes / No".
+- LAW and retention wording in the workshop pack is untouched: it does not yet say that voice notes follow the call recordings' 12 months. That is the lead's, with the owner's answer on videos.
+- Still not tried on a real WhatsApp file; AMR not on any real file.
+- I ran `docker ps` once, against the brief. It only listed the containers and changed nothing.
 
 ## Review
 

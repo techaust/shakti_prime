@@ -99,8 +99,9 @@ test.describe('as a tele-caller', () => {
   });
 });
 
-test.describe('as the Team Lead', () => {
-  test.use(signedInAs('teamLead'));
+test.describe('as an Executive, who may listen to recordings', () => {
+  // The seeded customers are in no team, so their recordings are the whole company's listeners' own.
+  test.use(signedInAs('executive'));
 
   test('plays a voice note the customer sent, in the chat', async ({ page }) => {
     await openCustomer(page);

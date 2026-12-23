@@ -114,7 +114,8 @@ test.describe('as an Executive, Settings › WhatsApp templates', () => {
     await expectNoAxeViolations(page);
     await asked.getByRole('button', { name: 'Go back to the form' }).click();
     await expect(name).toHaveValue(`monsoon_${run}`);
-    await expect(row).toContainText('Offers');
+    // Nothing changed yet: the list behind the form, which a role does not reach, says Offers.
+    await expect(page.locator('tr').filter({ hasText: `monsoon_${run}` })).toContainText('Offers');
     await dialog.getByRole('button', { name: 'Register', exact: true }).click();
     await asked.getByRole('button', { name: 'Change it' }).click();
     await expect(page.getByText(`Monsoon update ${run} is changed.`)).toBeVisible();
