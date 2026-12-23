@@ -1,0 +1,222 @@
+# Working hours, leave, holidays, offices and incentive rules (vs-settings-people)
+
+| | |
+|---|---|
+| Branch | `feat/vs-settings-people` on GitHub, from `main` |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026 |
+| State | brief drafted |
+| Next step | the lead answers the ten questions, edits and commits the brief, and puts point 3's needs of the calendar into the brief of `vs-people`; the build lane starts once everything under "Needs" is on `main` |
+
+## Brief
+The owner approved the design on 23-12-2026. This slice gives five settings pages of HR their new form: Shifts, Kinds of leave, Holidays, Offices and Incentive rules. No other brief has them: `vs-settings` leaves them to `vs-money`, and `vs-money` leaves them to `vs-settings` (border 2 of `git show origin/docs/visual-borders:docs/runs/phase7/visual-borders.md`).
+
+**Read first:** [visual-build.md](visual-build.md); "Rules for every screen of the area" in `git show origin/feat/vs-settings:docs/runs/phase7/vs-settings.md`, which hold here with the one exception of point 1; the audit [finance-hr](../../14-reviews/2026-12-ux-audit/finance-hr.md), screens 17 to 20 and 22, whose finding numbers stand in brackets below; [phase 5's design](../../03-roadmap-appendix/phase5.md) §5, §6.4, §7.4 and §8.3 for what each setting does.
+
+**The proposal does not draw these five pages.** Its settings list names them, and each opens a page that says it "follows the layout of the others" (`pages/setup.js:120` in `docs/13-client-packs/design-proposal/` on `origin/docs/design-proposal`). So the layouts below are this draft's, made from the proposal's other settings pages and the kit. Its incentive rates and its 200 metres are invented figures of the drawing: copy none.
+
+Every choice of this draft is marked **(lead to confirm)**. A function the product does not have today is marked **NEW**. Paths are from `apps/web/src` unless they begin with `apps`, `packages` or `docs`; lines are those of `main` at 56f66893a.
+
+**Needs, all merged first:** vs-kit (the parts), vs-shell (the settings list, the page header, its tabs), fu-shell-search and then fu-page-weight (the lower page limits), fu-money-confirm (Holidays and Offices ask first), fu-hr-leave (`packages/domain/src/queries/hr/hr.ts`), fu-field-jobs (how a check-in is judged), and `vs-people` (the month's calendar), which itself waits for vs-money. fu-settings-safety is needed for point 13 only: it holds the question asked on leaving. A seat that starts before one of these is on `main` reports `blocked`; for fu-settings-safety alone, it builds the rest and says so.
+
+### Who opens these pages, and for what
+Only an HR Admin and an Executive: Shifts, Kinds of leave, Holidays and Offices need `hr.employee.write` for every company, Incentive rules `hr.incentive.manage` for every company (`packages/db/seeds/role-permissions.ts:242`, `:286`). Nothing about who may do what changes. HR comes a few times a year, so each page must explain itself to someone who has forgotten it.
+
+| Page | The work that brings HR here | What the page shows first, and why |
+|---|---|---|
+| Shifts | "The office starts at another time now", "which shift do the technicians work?" | Each shift's name, hours, days off and **how many people work it**, because a change touches all of them at once |
+| Kinds of leave | "What can people ask for, and is it paid?" | Each kind, its days a year and paid or unpaid, because the salary sheet goes by the last |
+| Holidays | The year's list once a year; "is Monday off?" | The next holiday, then the rest of the year in order, with the weekday |
+| Offices | A new office; "why does every check-in wait for review?" | Whether an office is set at all, then each office and its distance |
+| Incentive rules | A new policy; "what do we pay a tele-caller this month?" | The rule each role is paid by **this month**, said as a sentence; what is coming; what was before only on asking |
+
+### All five pages
+1. **Three pages in one place, two that are one company's (lead to confirm).**
+   - Today: five entries in the menu, for things that change a few times a year (3), and no way from one to the next.
+   - After: Shifts, Kinds of leave and Holidays carry the header's page tabs between them (`PageTabs`: *Shifts*, *Kinds of leave*, *Holidays*). Each tab is a link; the three addresses, their help and their guards stay.
+   - These three follow the company chosen at the top, as today, and have no company list of their own, since one row can belong to all companies (16). This departs from rule 2 of the settings area.
+   - Offices and Incentive rules are one company's. By rule 2 the companies are their page tabs, the address carries `?company=<id>`, and a person with one company sees no tabs. This removes the list whose arrow stands outside its box (32), the Show button (15) and the list that changes the page under the arrow keys (46).
+   - The menu's own change is vs-shell's. Its brief gives the five a line each in the settings list; the drawing has three (question 1).
+   - Test: the journey goes through the three tabs by keyboard; `?company=` of a company outside the request is still not found.
+2. **One header, one button a row, one way to take something out of use.**
+   - Today the main action is right of the filter on three pages and left under it on two (13); a shift or a kind of leave is archived by a 16 px box inside its form (47), an office by a button in its row; five empty lists give no button (48).
+   - After, on every page: `primary` in the header is *Add a shift*, *Add a kind of leave*, *Add a holiday*, *Add an office* or *New rule*. Each row has one button, *Change* (*Rename* on a holiday). *Take out of use*, *Use again* and *Remove* stand under the row's `MoreMenu`, and the first and last ask with the kit's `Question`. *Use again* does not ask (lead to confirm).
+   - "Archived" becomes "Not in use". Rows not in use show only after `FilterToggle` *Not in use*, with its count, on the pages that have any (lead to confirm). Offices shows them always today; it follows the others.
+   - The empty list has the same button as the header. Phone cards print no label without a value (35), a date never breaks over two lines (18), names are links or text of 44 px where they are pressed (47).
+   - No sorting and no search (28): these lists hold a handful of rows (lead to confirm).
+   - `hr.shift.set` and `hr.leave_type.set` write a whole row, so *Take out of use* sends the row as it was read with `archived: true`. The kit's question opens on that row's newest state after a refresh.
+   - Test: component tests of each screen's actions by accessible name; axe and keyboard in the journey.
+3. **The calendar comes from `vs-people`.** `components/hr/month-calendar.tsx` is built there (vs-money's brief, point 13) for My attendance and Ask for leave. Holidays needs from it: picking one day; a mark and a spoken label on a day that is already a holiday; a first and last month; use inside a dialog, on a phone too. If it cannot do one of these, report it. Never make a second calendar.
+4. **A row for all companies is not offered for change when it will be refused — found while drafting, no audit number.**
+   - Today: with one company chosen at the top, a row that belongs to all companies still has its Change, Rename and Remove. HR fills the form, and only Save refuses: "This setting is shared by all companies. Switch to all companies to change it."
+   - After: such a row says *All companies* under its name and has no button and no More. One line under the list says "Settings for all companies change only with All companies chosen at the top." The page already knows it (`coversGroup`, `app/(bos)/hr/shifts/page.tsx:27`). The command's own check stays.
+   - Test: a component test with and without `coversGroup`; the suites already cover the refusal.
+5. **Who a new row is for is always chosen (53).** The holiday form is fixed by fu-money-confirm: it starts on *Choose who it is for* and refuses to save without a choice. The same trap is still in the shift form (`components/hr/shifts-screen.tsx:288`) and the leave form (`components/hr/leave-types-screen.tsx:236`), which start on All companies. All three use one field and one rule; with a single company in the request it is chosen already and said as text. On a row that exists the company is text, because it can never change.
+   - Test: saving with nothing chosen sends nothing, says what to do and puts the focus on the field.
+6. **Every state.** The five `loading.tsx` use the kit's `ListSkeleton` in the page's own shape. A failed first read shows `FailedState` with *Try again* inside the page's header and tabs, in place of the bare message of today; a failed refresh keeps the list on screen. After a save or a removal the focus goes to the row, the next row or the main action (44; done for holidays by fu-money-confirm, kept here). Each success is said once.
+
+### Shifts (`/hr/shifts`)
+7. **The list, with how many people work each shift — NEW read.**
+   - Today: name, company, hours, lunch, minutes before late, days off, status, Change (`components/hr/shifts-screen.tsx:77`). Nothing says whether anyone works the shift.
+   - After: name with its company; hours; days off; people. Lunch and the minutes allowed stand under the hours. On a phone: name, hours, days off, people, one button.
+   - The read: the active people of the request's companies counted by shift, and those with none. A new query in `packages/domain/src/queries/hr/settings.ts`, `hr.employee.write` for every company, over `employees_shift_idx`. With one company chosen, a shift shared by all shows only that company's people, and the words say so: "3 people of Agro Solar Hub".
+   - If the count fails, the list still shows and the people column says it could not be read; never 0.
+   - A line under the list says how many people have no shift, and that their days are counted by the usual working day with no weekly day off known (`WORKSHOP_DEFAULTS.hr`; `packages/domain/src/hr/attendance-day.ts`), with a link to Staff. `vs-people` shows the same people under *Something missing*; both must give one number, so whichever has the count exports it (lead to confirm).
+8. **Changing a shift says what it does.**
+   - Today the form says "People keep their shift until HR moves them" and nothing of the days already worked. In truth a shift keeps no history: every day is worked out again from the shift as it stands now (`packages/domain/src/hr/attendance-load.ts:71`), so new hours can turn a day of last month from on time to late.
+   - After, on a changed start, end, lunch, minutes or day off: "{count} people work this shift. Their past days are counted by the new hours too. Salary sheets already made stay as they are." It offers no way round this: moving people to a new shift changes their past days as well, because a day is counted by the shift the person has now (question 5).
+   - The proposal says a new shift "counts from today. The days before stay as they are" (`pages/rest.js`). That is untrue in the product: do not copy it.
+   - The form keeps its fields: name, start, end, lunch, minutes before late, days off (`CheckField`, at most six). A new shift still starts from HR-1's working day.
+   - *Take out of use* says: "It is no longer offered for new people. The {count} people who work it keep it."
+
+### Kinds of leave (`/hr/leave-types`)
+9. **What each kind really does.**
+   - Today: "Days a year", "Unused days carry over" and "Paid" stand side by side (`components/hr/leave-types-screen.tsx:64`) as if the product acted on all three. It acts only on the last: no code gives the yearly days or carries any over; balances move only when HR gives or corrects days and when leave is approved. "Paid" decides paid or unpaid days on the salary sheet (`packages/domain/src/queries/hr/salary-sheets.ts:189`).
+   - After: the row says "12 days a year, unused days carry over" and *Paid* or *Unpaid* in words. Under the title: "Days are not added by themselves. HR gives each person their days on their page." with a link to Staff. In the form Paid is a `RadioField` whose two options say what each does on the salary sheet. The title and the button say "Kinds of leave" and "Add a kind of leave" in place of "leave type"; `vs-people` uses the same word (lead to confirm).
+   - *Take out of use* says it is no longer offered for new leave, and that leave already asked for and balances stay.
+   - The figures in the journeys are test values. HR-2 has not been answered, so the page ships empty.
+
+### Holidays (`/hr/holidays`)
+10. **The next one first, the year in order.**
+   - Today: a Year list on the left and a table of the whole year from January (`components/hr/holidays-screen.tsx:122`), so in December HR reads past eleven months.
+   - After: one line, "Next: {name}, {weekday} {date}"; then the holidays to come, by date; then *Earlier this year* folded. Another year is one list with no fold. The year is a choice in the shell's filter row and stands in the address as `?year=`, so Back and a link keep it (lead to confirm). Date and weekday stay on one line.
+   - A row: the date and weekday, the name, who it is for. *Rename* is its button, *Remove* is under More.
+   - What is "past" is judged by the day in India (`screens/ist`, as fu-page-weight leaves it), in one pure function with tests at midnight, on 31 December and for an empty year.
+11. **Adding a holiday (37, 53).**
+   - Today the date is typed as DD-MM-YYYY with no weekday and no sight of the days already set.
+   - After: who it is for; the day, picked on the calendar of point 3 or typed, each following the other, with its weekday said below; the name. Days that are already holidays are marked, with their names. The calendar loads when the form opens.
+   - Beside *Save*, *Save and add another* keeps who it is for and clears the rest, since HR enters a year's list in one sitting (lead to confirm).
+   - The form says what the holiday changes: "Everyone it is for has the day off. Leave already asked for keeps the days it counted" (`leave_requests.days` is stored when leave is asked for).
+   - *Remove* keeps fu-money-confirm's words, in the kit's `Question`. If someone changed the holiday meanwhile, the command's refusal (`holiday_changed_meanwhile`) stays in the question and the list refreshes.
+
+### Offices (`/hr/offices`)
+12. **An office a person can place without knowing what a latitude is (33, High).**
+   - Today: two boxes, Latitude and Longitude (`components/hr/offices-screen.tsx:306`). A wrong digit sends every check-in to review, and nothing shows where the point is.
+   - After, one box *Location* that takes both numbers as a map app copies them, "28.022900, 73.311900", with a short how-to: press and hold the place in the map app, copy the numbers, paste them here. Under it the page says what it read, with *See it on a map*: a plain link in a new tab that carries the two numbers and nothing else, as vs-projects chose for *Directions* (its point 10). HR looks before saving (lead to confirm).
+   - The two numbers the wrong way round are caught when the first lies between 68 and 98 and the second between 6 and 38, about India's bounds: "These look the wrong way round" with *Swap them*. A place outside those bounds is asked about, not refused (lead to confirm).
+   - A copied map link is not opened by the product: the box says to paste the numbers. *Use where I am now* is not built: the site refuses the browser's place on every page (`apps/web/next.config.ts:18`), and that is a security rule (question 2).
+   - The reading of the box is one pure function (`screens/office-place.ts`, new) with tests: spaces, a comma or none, a degree sign, six decimals kept, one number, letters, swapped, out of range. The command's own limits stay.
+   - The list: name with Office or Hub, "Counts within 150 metres", *Change*. The point itself is a link to the map in the row's More. *Counts within* is a `NumberStepper` in metres, from 10 to 5,000 (`packages/contracts/src/hr/attendance.ts:15`), starting at `WORKSHOP_DEFAULTS.attendance.geofenceMetres`.
+   - No office set: a `NoticeBand`, "No office is set, so every office check-in waits for review." This is also the case when every office is out of use, which today shows a full table and no warning.
+   - Moving an office or its distance says: "Check-ins already made stay as they are." *Take out of use* keeps fu-money-confirm's two sentences.
+
+### Incentive rules (`/hr/incentive-rules`)
+13. **The rule in force, as a sentence (22, 35, 39).**
+   - Today: every version ever published in one table of eight columns, newest version first per role (`components/hr/incentive-rules-screen.tsx:95`). HR must work out which one pays this month, and *Stop* stands on the newest, which may not have begun.
+   - After, one `Section` per role, and in it each measure: *In force* with its sentence, the month it began and when it is released; *Coming* with its month; *Earlier versions* folded. A role with no rule is not listed.
+   - The sentence is made from the levels, with real amounts from the row: "From 80 % of the target, {amount} for each order" and, for more levels, what each pays. With `flat`: "The level reached pays for every order of the month." With `stepped`: "Each level pays only for the orders inside it. Those below the first level pay nothing."
+   - "Slab" becomes "level", "Counts" becomes "What is counted", "Released" becomes "Paid out" with its two whole sentences. "Paid out" must not say that money has moved: check the words with *Incentives*, which `vs-people` owns, so both say the same (lead to confirm).
+   - A line says: "A person with no monthly target earns nothing", with a link to Targets for those who may open it.
+   - **Which version is in force has one rule, the engine's:** of the versions that start in or before the month, the one with the **highest version number**, not the latest month (`app.incentive_close_facts()`, `packages/db/migrations/0357_hr3_incentives_rls.sql:423`). So a rule published today from January replaces one published last week from March, which then never begins. The page must say so: such a version is *Replaced before it began*, never *Coming*. A stopped version in force reads *Stopped since {month}*.
+   - The rule is a pure function in `packages/domain/src/hr/incentive-rule-standing.ts` (new), run on the server with the month in India.
+   - The read returns at most 500 versions (`listIncentiveRules`); it stays.
+14. **Publishing a rule on a page of its own — NEW page `/hr/incentive-rules/new?company=<id>` (42) (lead to confirm).**
+   - Today: a dialog with six lists and up to twelve pairs of boxes. "How slabs pay" and "Released" cut their chosen words on a desktop, so HR publishes a pay rule without reading it whole.
+   - After, in this order: the role; what is counted; the levels ("From % of the target", "Rupees for each order", up to 12, *Add a level*, *Remove*); how the levels pay and when it is paid out, each a `RadioField` with its whole sentence in sight; the month it starts. Nothing is preselected but this month. For calls and leads qualified the choice "when the order is paid in full" is not offered, with the reason (today it is refused at Publish).
+   - Before *Publish*: the rule in the words of point 13, and what it does to the others, worked out by the same function: "It replaces the rule in force from {month}", or "The rule coming in {month} will then never begin". No amount someone would earn is worked out here, because the page knows no one's target (lead to confirm).
+   - *New rule* on a role that has one can start from it: *Change* on a rule in force opens this page with its values (`?from=<version id>`, read from the same list; an id that is not in it is ignored). It always publishes a new version (lead to confirm).
+   - Leaving with something typed asks, by fu-settings-safety's `components/screens/use-leave-guard.ts`. A refusal keeps everything typed and stands at its field. A double press publishes once.
+   - The new page needs `screenAccess()`, a loading shape, its place in the testing list of screens (`packages/db/src/testing/phase5.ts`, append only), and a line of its own in `apps/web/js-budget.json`, so the pull request needs the owner's `checks-ok`.
+15. **Stopping a rule.** Today the question names neither the role nor the measure. After, it names both, takes the month (this one or later) and says: "From {month} it pays nothing. Months already worked out keep what they earned." The same function adds what happens to a rule still to come. The month is a field inside the question: borders §5 asks the kit for that room. If the merged kit has none, use its dialog and report it.
+
+### Help and words
+16. The five help files say what each page now is, with the same words: levels, not in use, Kinds of leave, and the menu's new names (Staff, Attendance). Each keeps its name. The catalogue groups are `hr.shifts`, `hr.leaveTypes`, `hr.holidays`, `hr.attendance.offices` and `incentives.rules`. A key that no file reads any more goes, after a search of the whole repository; keys read by `vs-people` (`incentives.metric`, `hr.weekday`, `hr.inUse`, `hr.archived`) stay.
+
+**Where the client's figures come from. None is invented, seeded or put into a help text:**
+| Figure | Source | Now |
+|---|---|---|
+| Working hours, lunch, minutes before late | HR-1, answered in part 02-11-2026; `WORKSHOP_DEFAULTS.hr` (`packages/domain/src/workshop-defaults.ts:553`) | the start values of a new shift only |
+| Kinds of leave, days a year, holidays | HR-2 in the [workshop pack](../../13-client-packs/workshop-pack.md) | not answered: both lists ship empty |
+| Incentive rules and rates | HR-3 | not answered: no rule ships |
+| Distance of an office | HR-1's open part; `WORKSHOP_DEFAULTS.attendance.geofenceMetres` (`:934`) | the named default until answered |
+| Where each office stands | HR types it on the page | nothing ships |
+
+**What this slice does not do:** no migration, policy, permission, command, event or meaning of a figure changes. A change of shift from a date, yearly days given by the product and an in-app map are not built (question 5).
+
+**Early check:** the read and the two pure functions, committed with these tests before any screen, then `report: vs-settings-people early check`:
+- `packages/domain/tests/queries/hr-settings.test.ts` (new), on real Postgres: a tele-caller, an Accounts person and an agent are refused; a person of another company is never counted; one company chosen counts only its people on a shared shift; a person who left is not counted; people without a shift are counted apart; a shift nobody works is told from a count that failed.
+- The read's row in `packages/domain/tests/queries/reader-parity.test.ts` (append), so both database roles answer alike.
+- `EXPLAIN (ANALYZE)` of the read at volume with a planner that has fresh statistics, in the report. `packages/domain/tests/spike/attendance-review-explain.ts` already makes people and shifts at volume: reuse its way.
+- `packages/domain/src/hr/incentive-rule-standing.test.ts` (new): no rule; one from this month; one to come; two versions of one month; a later version that starts earlier; a stop now, a stop to come, a rule after a stop; the turn of the year.
+- In `hr-settings.test.ts`, the same histories published through the commands and compared month by month with what `app.incentive_close_facts()` returns, so page and pay cannot differ.
+- `screens/office-place.test.ts` and `screens/holidays.test.ts` (new).
+
+**Journeys:** a new spec, `apps/web/e2e/settings-hr.spec.ts`, in the three projects (`settings-people.spec.ts` is taken by vs-settings for team members). It takes over, with every check they hold, the holiday test and the shift and leave-type steps of `hr.spec.ts`, the office test of `attendance.spec.ts` and the publishing test of `incentives.spec.ts`. The steps that give a person days of the new leave type stay in `hr.spec.ts` and make their type there. Those three files are `vs-people`'s and will have changed: take them as merged, and remove only the steps moved (question 4). New steps: the three tabs by keyboard; a shared row with one company chosen; a kind of leave taken out of use and used again; an office from pasted numbers, swapped and put right; a rule published on its page, read back as a sentence, and stopped. A rule of the test uses roles no other journey pays (`RULE_ROLES` in `incentives.spec.ts`). `/hr/incentive-rules` and its new page are not found for the converter.
+
+**Pictures,** in light, dark and phone: each list with rows, the holiday form with its calendar, the office form with a place read, the rule's page with two levels, one question. Rows a run names itself are masked, or the journey makes them alone; a picture holds no month of "now" unmasked. The old pictures `holiday-add-dialog`, `hr-shifts`, `hr-leave-types`, `attendance-office-dialog` and `incentive-rule-publish` go with the tests that made them.
+
+**Files owned.** All exist on `main` but those marked new:
+- `app/(bos)/hr/{shifts,holidays,leave-types,offices,incentive-rules}/{page,loading}.tsx`; `app/(bos)/hr/incentive-rules/new/{page,loading}.tsx` (new)
+- `components/hr/{shifts-screen,holidays-screen,leave-types-screen,offices-screen,incentive-rules-screen}.tsx`; `components/hr/incentive-rule-form.tsx` (new); a file for each form where the weight asks for it (new, `components/hr/{shift,leave-type,holiday,office}-form.tsx`)
+- `components/hr/hr-text.ts` and `components/hr/iso-day.ts`. `hr-text.ts` is read by `leave-screen.tsx`, `people-screen.tsx` and `employee-form.tsx` of `vs-people`: its exports keep their names and meaning. `iso-day.ts` is read by Holidays only
+- `screens/{office-place,holidays}.ts` with their tests (new)
+- `packages/domain/src/queries/hr/settings.ts` (new), its contract `packages/contracts/src/hr/settings-screens.ts` (new), `packages/domain/src/hr/incentive-rule-standing.ts` with its test (new), `packages/domain/tests/queries/hr-settings.test.ts` (new), and their export lines
+- `apps/web/help/{hr-shifts,hr-holidays,hr-leave-types,hr-offices,hr-incentive-rules}.md`
+- `apps/web/e2e/settings-hr.spec.ts` (new) with its pictures; the five groups of `en.json` named in point 16; the five lines of `apps/web/js-budget.json`, which may only fall, and the new page's
+
+**Shared, touched as little as named here:** `actions/hr.ts` (one action for the new read); `packages/db/src/testing/phase5.ts`, `reader-parity.test.ts` and `packages/domain/src/index.ts` (append); `hr.spec.ts`, `attendance.spec.ts` and `incentives.spec.ts` (only the steps moved).
+
+**Do not touch:**
+- `vs-people`: `app/(bos)/hr/{people,leave,attendance,incentives,salary-sheets}`, `app/(bos)/hr/companies.ts`, `app/(bos)/hr/layout.tsx`, `screens/{attendance,incentives,salary-sheets}.ts`, `components/hr/month-calendar.tsx` and every other file of `components/hr`. `settingCompanies()` of `companies.ts` and `officesHref()` of `screens/attendance.ts` are used here only: use them unchanged (question 3).
+- vs-shell: `nav.ts`, `menu.ts`, `components/shell`, the page `/settings`. vs-kit: `packages/ui`, `packages/tokens`.
+- `components/screens/{confirm-dialog,use-leave-guard}` and the rest of that folder: use, never add to it (border 29).
+- `packages/domain/src/commands/hr`, `packages/domain/src/hr` but the new file, `packages/domain/src/queries/hr/{hr,attendance,incentives}.ts`, every migration, policy and seed, `packages/domain/src/workshop-defaults.ts`, `apps/web/next.config.ts`.
+
+### Questions for the lead
+1. **Three lines or five in the settings list?** The drawing has *Shifts, leave and holidays*, *Offices* and *Incentive rules* (`pages/setup.js`); vs-shell's brief (its table at point 8) has five. Advice: three, with point 1's tabs, so `menu.ts` must let one line hold three screens. That file is vs-shell's: either its brief takes this, or this slice may change those lines after it. Unanswered, this slice leaves the five lines as they are and builds the tabs all the same.
+2. **May the browser give its place on this site?** *Use where I am now* would answer finding 33 best, from a phone standing at the office. It needs `geolocation=(self)` in place of `geolocation=()` in `apps/web/next.config.ts:18`, for the whole site, since a page reached from inside the app keeps the first page's rule; and it changes requirement 10.2.2 in `docs/04-architecture-appendix/asvs-l2.md:242`. That loosens a security header: Tier A, and a decision of its own. Advice: not in this slice.
+3. **Two files claimed by `vs-people` serve this slice:** `hr/companies.ts` and `screens/attendance.ts` (`officesHref`). Advice: `vs-people` keeps both, this slice uses them unchanged.
+4. **Three journeys are shared.** `vs-people` owns `hr`, `attendance` and `incentives` in `apps/web/e2e`, and they test these five pages too. Both slices must keep them passing. Advice: this slice, which comes second, moves its steps out as written above; `vs-people` only mends them.
+5. **Follow-ups to record, not to build:** a shift changed from a date, without touching past days; days of leave given each year and carried over by the product, once HR-2 is answered. HR should learn before the first salary sheet that new hours count for past days too.
+6. **The two briefs that point at each other** need a line each when they are next edited: `vs-settings`, "Not in this area" (its line 216) and `vs-money`'s "Do not touch" and table of shared files (its lines 164 and 173) should name this slice.
+7. **The calendar's needs** (point 3) must stand in `vs-people`'s brief before it is built: one day picked, a mark with a spoken label, a first and last month, use inside a dialog.
+8. **A third stop question.** fu-money-confirm and fu-settings-safety each make `components/screens/confirm-dialog.tsx` (border 29). This slice moves Holidays and Offices to the kit's `Question`. If they were its last users, `close` removes the old part, not this slice.
+9. **"Kinds of leave"** in place of "Leave types", and "Paid out" in place of "Released": the words must be the same on `vs-people`'s pages. Yes to both?
+10. **`checks-ok`** from the owner for the one new line in `apps/web/js-budget.json`. Without it, publishing stays a dialog with the same fields and whole sentences.
+
+**Review checklist:**
+- **The 10/10 checklist** of [visual-build.md](visual-build.md), page by page, as an HR Admin and as an Executive, with all companies and with one chosen at the top, and as someone with one company only.
+- **Nothing lost:** every action, field, check and sentence of today's five pages has its place, listed in the report. The old addresses, `?company=` and the help still work.
+- **Access:** the new page and the new read are refused on the server for every role without the right and for a company outside the request; a shared row is refused by the command whatever the page hides.
+- **The count:** people of the request only, nobody who left, the same number as Staff; a failed count never reads 0.
+- **The rule in force is the engine's,** highest version first: open the test that compares it with `app.incentive_close_facts()`, and try a later version that starts earlier.
+- **Truth in words:** each sentence about past days, balances, check-ins and pay is held against the code named at its point. Nothing promises a change from a date, or days given by themselves.
+- **No client's figure** in code, copy, help or a picture beyond the named defaults and a test's own values; none from the drawing.
+- **The place:** swapped, incomplete and foreign numbers; the map link carries two numbers only and opens with no referrer; the site's header is unchanged.
+- **Pressing:** a double press acts once; a refusal keeps what was typed; leaving the rule's page asks only when something was typed; the focus after a save, a removal and a cancel.
+- **Phone and access:** 320 px, 44 px targets, the calendar by keyboard and with a screen reader, whole sentences beside every choice of the rule's page, light and dark.
+- **Weight:** no limit rises; the calendar, forms and questions load where they are used.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: vs-settings-people <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: vs-settings-people blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Built beside you
+| Slice | Where it stood on 23-12-2026 | What it means here |
+|---|---|---|
+| vs-kit (`feat/vs-kit`) | being built | **merges first.** `PageTabs`, `PlainTable`, `MoreMenu`, `Question`, `RadioField`, `CheckField`, `FilterToggle`, `NumberStepper`, `Section`, `NoticeBand`, `EmptyState`, `FailedState`, `ListSkeleton`. A fold and a question with a field of the caller's are asked of it (borders §5) |
+| vs-shell (`feat/vs-shell`) | brief drafted | **merges first.** The settings list, the way back, the header's `primary`, `more` and `tabs`, the filter row |
+| vs-money (`feat/vs-money`), then `vs-people` (its second part, a branch to be made) | brief drafted | **both merge first.** The calendar; Staff; the journeys and helpers of questions 3 and 4 |
+| fu-money-confirm (`fix/fu-money-confirm`) | not on `main` | **merges first.** The questions before Remove and Archive, the focus and "Choose who it is for" |
+| fu-hr-leave (`fix/fu-hr-leave`) | not on `main` | **merges first.** `queries/hr/hr.ts`, `hr.spec.ts` |
+| fu-field-jobs (`fix/fu-field-jobs`) | not on `main` | **merges first.** A check-in may arrive with no place; `attendance.spec.ts` |
+| fu-shell-search, then fu-page-weight (`fix/fu-shell-search`, `fix/fu-page-weight`) | not on `main` | **merge first.** The five pages' limits fall from 245 and 246 kB to 208 to 210, about 10 kB above what they measure there |
+| fu-settings-safety (`fix/fu-settings-safety`) | not on `main` | needed for the question on leaving the rule's page |
+| fu-ci-journeys (`fix/fu-ci-journeys`) | not on `main` | changes `hr.spec.ts`; a new spec falls into a part by its name, with no list to add to |
+| vs-settings (`feat/vs-settings`) | brief drafted | shares no file. Its rules for the area hold here but for point 1; its new journey has the name `settings-people.spec.ts` |
+| `close` (border 3 of the borders) | proposed | last: removes the old question part and dead keys |
+
+## Report
+
+## Review
