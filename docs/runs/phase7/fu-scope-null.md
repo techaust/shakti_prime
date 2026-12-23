@@ -132,3 +132,7 @@ No band of the new form, in these or in the seven cases left out (orders written
 **The early check is the whole slice: it goes to its two reviews.** On question 1: the refusal stands until fu-customers-across, whose point 3.3 runs a merge narrowed to the pair's company; that slice waits for this one. Question 2, the search test's chance failure, goes to the tests slice fu-aged-suites.
 
 ## Review
+
+### 23-12-2026, seat 12: the second review (in progress)
+
+So far, on the slot: the catalogue's test sees a new right-decider written `stable` (sql, plpgsql, a set) and does not see one with no volatility named, one answering text, a two-column table, or one that reads its row first. No null was found by data in the functions as they stand. The plans at volume are still to measure.
