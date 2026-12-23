@@ -160,3 +160,18 @@ export type ThreadVisitOfferDto = z.infer<typeof ThreadVisitOfferDto>;
 /** The chat's newest offers, newest first, each with its times by place (at most three offers). */
 export const ThreadVisitOffersDto = z.object({ offers: z.array(ThreadVisitOfferDto) }).strict();
 export type ThreadVisitOffersDto = z.infer<typeof ThreadVisitOffersDto>;
+
+/**
+ * What `projects.visit.cancelled` carries: who cancelled the confirmed visit (null for the
+ * platform, whose project ended with its order) and, on the last event of the act, every confirmed
+ * visit still to come it cancelled, by start, so the customer is told once of them all. The other
+ * events of the act have none, nor has a visit cancelled once its time had come.
+ */
+export const VisitCancelledPayload = z
+  .object({
+    projectId: IdSchema,
+    cancelledBy: IdSchema.nullable(),
+    visits: z.array(z.object({ slotId: IdSchema, startsAt: z.iso.datetime() }).strict()),
+  })
+  .strict();
+export type VisitCancelledPayload = z.infer<typeof VisitCancelledPayload>;

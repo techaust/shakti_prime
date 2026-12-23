@@ -4236,6 +4236,7 @@
         "dispatched": "Dispatched",
         "visit_booked": "Site visit booked",
         "visit_reminder": "Site visit reminder",
+        "visit_cancelled": "Site visit cancelled",
         "installed": "Installed",
         "payment_due": "Payment due",
         "handover_kit": "Handover documents"
@@ -8043,6 +8044,7 @@
       "feedback_received": "Feedback sent about a screen",
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
+      "visit_cancel_not_told": "Call a customer about a cancelled visit",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready"
@@ -8152,7 +8154,8 @@
         "window_closed": "The customer last wrote more than 24 hours ago.",
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
-        "output_filter": "It had a link, a phone number or an ID number that cannot be sent."
+        "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
+        "visit_changed": "The visit had changed before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -8336,6 +8339,10 @@
     "visit_cancelled": {
       "title": "Visit cancelled",
       "body": "A visit you were on was cancelled. Tap to open the project."
+    },
+    "visit_cancel_not_told": {
+      "title": "Call a customer about a cancelled visit",
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them."
     },
     "qc_rejected": {
       "title": "Quality check turned down",
@@ -9110,6 +9117,7 @@
       "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number.",
       "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
       "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
+      "visit_cancelled": "Sent when a confirmed site visit still to come is cancelled, by a person or with its project. Its blank: the date and time, or several when more visits are cancelled together.",
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
       "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
     },

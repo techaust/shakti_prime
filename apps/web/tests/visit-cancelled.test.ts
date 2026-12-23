@@ -260,7 +260,7 @@ async function eventsOf(
     entityId: E,
     aggregateType: 'schedule_slot',
     aggregateId: r.aggregate_id,
-    payload: r.payload,
+    payload: r.payload as DeliveredEvent['payload'],
   }));
 }
 

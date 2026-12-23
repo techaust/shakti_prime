@@ -1695,7 +1695,9 @@ export { istDay } from './projects/schedule';
 export type { CompanyScan } from './ai/orchestrator/scan';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
+  cancelledVisitWords,
   pickVisitOffers,
+  visitMessageStands,
   visitMilestoneValues,
   visitOfferLine,
   visitTimeWords,

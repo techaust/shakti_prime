@@ -382,8 +382,8 @@ export type SetWhatsAppMilestoneInput = z.input<typeof SetWhatsAppMilestoneInput
  * once, on the customer's chat in the company (`threadId` when one is named, as a quote sent on
  * WhatsApp names it), with the template's body values in order, made from the subject by the
  * worker. A project's visit milestone (J9) names its visit (`slotId`), and goes once per visit and
- * confirmed time (`visit_booked`) or per visit and day (`visit_reminder`); no other milestone names
- * one. A project's `installed` and `handover_kit` (J11) go once per project, with no visit.
+ * confirmed time (`visit_booked`), per visit and day (`visit_reminder`) or, for the visits one act
+ * cancelled (`visit_cancelled`), once with the last of them; no other milestone names one. A project's `installed` and `handover_kit` (J11) go once per project, with no visit.
  */
 export const SendWhatsAppMilestoneInput = z
   .object({
@@ -393,7 +393,10 @@ export const SendWhatsAppMilestoneInput = z
     subjectId: IdSchema,
     threadId: IdSchema.nullable().default(null),
     values: z.array(WhatsAppTemplateValueSchema).max(20),
-    /** The person whose action brought the milestone (a quote's sender), told if it is refused. */
+    /**
+     * The person whose action brought the milestone (a quote's sender, whoever cancelled a visit),
+     * told if it is refused.
+     */
     requestedBy: IdSchema.nullable().default(null),
     /** J9: the visit a project's visit milestone is about; null for every other milestone. */
     slotId: IdSchema.nullable().default(null),
@@ -404,7 +407,8 @@ export const SendWhatsAppMilestoneInput = z
     visitAt: z.iso.datetime().nullable().default(null),
     /**
      * J9: who comes, as the values were made for them: `e:<engineer id>` or `c:<crew id>`; a visit
-     * given to another since is not due here. Null for every other milestone.
+     * given to another since is not due here (`visit_cancelled` names nobody, so it does not
+     * matter there). Null for every other milestone.
      */
     visitWho: z
       .string()

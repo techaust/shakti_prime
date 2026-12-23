@@ -465,8 +465,15 @@ describe('the notice that a customer was not told', () => {
     await expect(
       run(workers([OTHER]), notifyEvent, input(project, mine, manager.id)),
     ).rejects.toThrow();
-    for (const _ of [1, 2]) await run(workers(), notifyEvent, input(project, mine, exec.id));
-    for (const _ of [1, 2]) await run(workers(), notifyEvent, input(project, platforms, null));
+    const user = await createTestUser([{ entityId: E, roleKey: 'general_manager' }]);
+    for (const [visit, by] of [
+      [mine, user.id],
+      [mine, user.id],
+      [platforms, null],
+      [platforms, null],
+    ] as const) {
+      await run(workers(), notifyEvent, input(project, visit, by));
+    }
     const rows = await asMigrator(
       (m) => m<{ user_id: string; dedupe_key: string }[]>`
         select user_id::text as user_id, dedupe_key from notifications
@@ -476,7 +483,7 @@ describe('the notice that a customer was not told', () => {
       rows.map((r) => ({ ...r })).sort((a, b) => a.dedupe_key.localeCompare(b.dedupe_key)),
     ).toEqual(
       [
-        { user_id: exec.id, dedupe_key: `visit_cancel_not_told:${mine.id}` },
+        { user_id: user.id, dedupe_key: `visit_cancel_not_told:${mine.id}` },
         { user_id: manager.id, dedupe_key: `visit_cancel_not_told:${platforms.id}` },
       ].sort((a, b) => a.dedupe_key.localeCompare(b.dedupe_key)),
     );
