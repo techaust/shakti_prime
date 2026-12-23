@@ -655,6 +655,14 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     people: true,
     control: { by: 'owner:project_manager' },
   },
+  'app.import_vendors_undo(smallint,uuid,uuid[])': {
+    of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
+    people: true,
+    control: {
+      by: 'owner:executive',
+      refused: { code: '42501', message: /no vendors import of the company/ },
+    },
+  },
   'app.job_dispatches(uuid[])': { of: 'F3' },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
@@ -781,6 +789,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:executive' },
     // A sheet that is not there is refused as its check refuses, so the call names company 1's.
     args: () => ({ 0: sql`${ids.sheet}::uuid` }),
+  },
+  'app.record_leave_unavailability(smallint,uuid)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
   },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',

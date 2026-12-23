@@ -998,6 +998,9 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     customer: kept('consents', 'consent_proof', out('no_personal_value')),
   },
   { purpose: 'call_recording', customer: erased('files', 'rows', out('no_personal_value')) },
+  // Read with the chat, a voice note among them, which the person's copy holds as they sent it. A
+  // voice note goes sooner than the rest, when a call recording would (docs/05-database.md §7); a
+  // video is not kept while `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off.
   { purpose: 'whatsapp_media', customer: erased('files', 'rows', part('media')) },
   { purpose: 'call_transcript', customer: erased('files', 'rows', out('no_personal_value')) },
   { purpose: 'vendor_quote', holds: 'a supplier’s quote (cost data)' },

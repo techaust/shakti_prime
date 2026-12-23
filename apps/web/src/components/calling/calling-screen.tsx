@@ -11,8 +11,8 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CallBar, type DialledCall } from './call-bar';
-import { CallPlan } from './call-plan';
+import type { DialledCall } from './call-bar';
+import { LeadCall } from './call-plan';
 import { dialNumber, listCallQueue, loadCallLead, logCall } from '../../actions/calling';
 import {
   isTypingTarget,
@@ -424,8 +424,7 @@ export function CallingScreen({
                 pending={dial.pending}
                 onShow={showNumber}
               />
-              <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
-              <CallBar key={saves} lead={lead} dialKey onCall={setDialled} />
+              <LeadCall lead={lead} barKey={saves} dialKey onCall={setDialled} />
               <p className="text-sm">
                 {lead.nextCall === null ? (
                   t('lead.noNextCall')
