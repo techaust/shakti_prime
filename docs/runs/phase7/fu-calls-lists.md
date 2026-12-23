@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Branch | `fix/fu-calls-lists` on GitHub, from `main` once its seven slices are on it |
+| Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`) |
 | Tier | B: the call log, the import worker and its undo |
-| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane: take `main` in first |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built to the early check by seat 15 (lane 695), Opus 5.6 at high |
+| State | building, to the early check |
+| Next step | points 3 to 7, then the early check |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
