@@ -4,8 +4,8 @@
 |---|---|
 | Branch | `fix/fu-visits-end` on GitHub, from `main` once fu-projects-truth is on it |
 | Tier | A: a definer the workers call, and two AI agents' visits |
-| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; early check built by seat 16 (lane 635) and the rest by the same seat (lane 661), Opus 5.6 at high, 23-12-2026 |
-| State | built: all four points and the journeys |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; early check built by seat 16 (lane 635) and the rest by the same seat (lane 661), Opus 5.6 at high, 23-12-2026; reviewed by seats 8 (lane 713) and 10 (lane 703); fixes by seat 16 (lane 728), Opus 5.6 at high, 23-12-2026 |
+| State | the fix round is applied; its last checks are running |
 | Next step | its review |
 
 ## Brief
@@ -215,6 +215,53 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 #### Not done
 - Cancelling an order also cancels its project's visits, through the worker. The order's own question says nothing of the project or its visits, today as before; the brief does not name it.
 - Skills: none loaded with the Skill tool (the brief names none).
+
+### 23-12-2026, seat 16 (lane 728): fixes
+In the cloud, on 54332 and 3032 (slot 2, a new database). No skill was loaded. Every finding the lead marked is applied. `main` was taken in twice: at `1d9eade01` as asked, and again at `809114a64`, because #470 merged during the work with its migrations at 0444 and 0445. **The migration is therefore 0446, not 0444**, its journal time after 0445's.
+
+#### What changed
+| Finding | Fix |
+|---|---|
+| Seat 10's 1 | `ai/concierge/filter.ts` answers `visitUnkept` when the answer asked for a visit the run did not list, or left a pick aside because the chat goes to people, whatever form the reply names. `run-concierge.ts` then records no reply and hands the chat to people. A delivery that finds the reply recorded by an earlier one leaves the chat as it is, since that one's pick may stand. The sentence of `docs/07-security.md` is true now, and says so |
+| Seat 10's 2, seat 8's 1 | The line in `help/projects-subsidy.md`, and one in `help/projects.md` |
+| Seat 10's 3 | `messaging.reply.send` holds the project before the chat (`app.hold_visit_reply_project()`) and refuses the reply once the project has ended (`visit_reply_project_ended`), as drafted or edited. The offer was already bound to its reply; the thanks are now bound too (`visit_offers.thanks_action_id`, `projects.visit.bind` with the visit). The card in the Agent Inbox and the draft in the chat say why and leave only Reject, Dismiss or Discard |
+| Seat 10's 4 and 6 | "Its order can get a new project, unless the order is cancelled too."; the resume part only for a project on hold (`slot_project_on_hold`) |
+| Seat 10's 5 | The words count visits: "All are confirmed, and the people of those visits who can sign in are told." |
+| Seat 10's 7 | A rejection is marked with what overtook the suggestion (`agent_actions.overtaken_by`: `step_visit` or `project_end`). The promotion report and sign-off, and the nightly demotion check, leave it out. Every other rejection counts |
+| Seat 10's 8, seat 8's 4 | One sentence in the question before an order is cancelled |
+| Seat 8's 2 and 3 | The comment in `enums.ts`; the line in `phase4.md` |
+
+**The migration** gained two columns, three definers (`app.visit_pick_bind()`, `app.hold_visit_reply_project()`, `app.visit_replies_of_ended_projects()`) and `app.agent_demotion_check()` with one line more. Compared by script with the last version of each function on `main` (0418, 0330, 0321): no line removed, 22, 5 and 1 added.
+
+#### Tests, and what they did without the change
+The changes of findings 1, 3 and 7 were taken out of the code for one run, and put back:
+- `visits.test.ts` (65, 18 of them new): 15 failed without the changes, 14 new ones and the one in Shadow below. They cover an offer lapsed and a time picked before the message, each with the `visit_pick` form and two greetings; the second delivery, with the pick refused and kept; the offer and the thanks refused as drafted, edited and in a meeting with the project's end; and the record without an overtaken suggestion. Four new cases passed on both, since they hold what must not change: the thanks an earlier delivery recorded, the approval first, a reply about anything else, an ordinary rejection.
+- `promotion-path.test.ts`: the demotion check failed for its three action types on the old function.
+- `project-end-visits.test.ts` (db, four new): the three definers for every role, agent and the workers, and another company. They have no old code to fail on.
+- The filter's and the two cards' unit tests (three new) test what did not exist.
+- **Changed expectations:** in Shadow, a pick of an offer that was never sent now hands the chat to people (`visits.test.ts`; it asserted no hand-over); a project on hold answers `slot_project_on_hold` (`schedule.test.ts`); the sentences.
+
+#### Journeys, on the new database before any suite, once
+In the Linux image, at `6c91ae099`, before `main` was taken in the second time. Parts 1 and 2 of `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visits`, `project-handover` and `field-notices`: desktop-light 20 and 44 passed, desktop-dark 20 and 44, phone 20 and 44, none failed.
+- **`visits.spec.ts` in desktop-light passed**, both its journeys ("books a visit from the free times and confirms it…" and "holds the visit's confirmation once, and the assistant's offer with the customer's pick"). The earlier failure was the aged database's.
+- `project-cancel-visits-dialog` was remade for the three, for the new sentence, and looked at. No other picture changed. The three projects ran one after another on the one database, not each on its own; the picture holds nothing that ages.
+- **The Complete question at phone width** was looked at once, with a picture not kept: the visits' line stands above the papers' box, nothing cut off.
+
+#### Checks
+**Not finished when this was pushed:** lint, format, copy-lint, the unit suites, build, the page budget and the full security suite. Done at `a0d37492a`: `db:generate` with no changes, and typecheck (12 of 12).
+
+#### Plans
+On 45,000 offers in a throwaway database, rolled back: the hold reads `visit_offers` by a bitmap of `visit_offers_action_idx` and `visit_offers_thanks_action_idx` (0.08 ms); a page of 50 cards the same way, then `projects_entity_state_updated_idx` (0.7 ms).
+
+#### Assumptions, for the lead
+- **A pick beside a handoff or low confidence** also leaves no reply: the pick is not recorded, so its thanks are the same promise.
+- **An edited reply is refused too.** A person who wants to tell the customer that the project ended writes it as their own message.
+- **"Whose project ended" covers every suggestion of the Orchestrator** about that project (a late step, a paper to ask for), not only a visit. A step counts as having a visit when one that is not cancelled stands, done ones included.
+- **The question before an order is cancelled** says "If no step of its project is done", because a project with work recorded is kept.
+
+#### Found on the way, not built
+- A delivery that stops after the reply is recorded and before it is bound leaves the offer unbound for good (older than the slice): its times can be sent and never picked. The thanks share that gap.
+- `errors.sla_project_not_active` also says "Resume the project first." for a project that ended.
 
 ## Review
 
