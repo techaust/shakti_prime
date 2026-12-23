@@ -319,8 +319,13 @@ export interface EngineOptions {
 
 type Choice = 'mine' | 'theirs';
 
+/** How often each store was emptied since the app started, so a pull on its way can tell. */
+const timesEmptied = new WeakMap<Database, number>();
+const emptiedSoFar = (database: Database) => timesEmptied.get(database) ?? 0;
+
 /** The records leave the phone, with the cursor that brought them; inside a write of the store. */
 async function emptyRecords(database: Database): Promise<void> {
+  timesEmptied.set(database, emptiedSoFar(database) + 1);
   // The cursor first: were the app closed halfway, the next pull must bring everything again.
   await database.localStorage.remove(CURSOR_KEY);
   await database.localStorage.remove(LAST_SYNC_KEY);
@@ -335,22 +340,21 @@ async function emptyRecords(database: Database): Promise<void> {
 /**
  * The phone is signed out: the records pulled from the office leave it, whoever ended the sign-in.
  * What the office has not seen stays (the commands, their photos and signatures), each under its
- * person, who alone sends it once they sign in again. The store then belongs to nobody, so a sync
- * still on its way writes nothing into it, and it is emptied once however often this is called.
+ * person, who alone sends it once they sign in again. The store then belongs to nobody, and a sync
+ * still on its way writes nothing into it.
  */
 export async function forgetRecords(database: Database): Promise<void> {
-  if ((await database.localStorage.get<string>(OWNER_KEY)) === undefined) return;
   await database.write(async () => {
     await emptyRecords(database);
     await database.localStorage.remove(OWNER_KEY);
   });
 }
 
-/** The store was emptied, or became someone else's, while a pull was on its way. */
-class StoreLeftError extends Error {
+/** The store was emptied while a sync was on its way. */
+class StoreEmptiedError extends Error {
   constructor() {
-    super('the store is no longer the person’s whose pull this is');
-    this.name = 'StoreLeftError';
+    super('the store was emptied while a sync was on its way');
+    this.name = 'StoreEmptiedError';
   }
 }
 
@@ -413,13 +417,13 @@ export function createSyncEngine(
     return new Date(now() + offset).toISOString();
   }
 
-  /** A pull's write, which goes ahead only while the store is still this person's. */
-  const writeMine = (work: () => Promise<void>): Promise<void> =>
+  /** `emptiedSoFar()` as this sync began, once the store was this person's. */
+  let emptiedAtStart = 0;
+
+  /** A pull's write, which goes ahead only when nothing emptied the store since the sync began. */
+  const writePulled = (work: () => Promise<void>): Promise<void> =>
     database.write(async () => {
-      if (options.owner !== undefined) {
-        const holder = await database.localStorage.get<string>(OWNER_KEY);
-        if (holder !== owner) throw new StoreLeftError();
-      }
+      if (emptiedSoFar(database) !== emptiedAtStart) throw new StoreEmptiedError();
       await work();
     });
 
@@ -431,7 +435,7 @@ export function createSyncEngine(
     serverTime: string,
   ): Promise<number> {
     let applied = 0;
-    await writeMine(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const change of changes) {
         if (!isKept(change.collection)) continue; // a collection a newer app keeps
@@ -472,7 +476,7 @@ export function createSyncEngine(
 
   /** After a full pull: every record it did not send leaves the phone. */
   async function dropUnseen(seen: Map<string, Set<string>>): Promise<void> {
-    await writeMine(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const [table, ids] of seen) {
         const rows = await database.get<Model>(table).query().fetch();
@@ -514,7 +518,7 @@ export function createSyncEngine(
       if (!data.hasMore) {
         if (full && seen !== undefined) {
           await dropUnseen(seen);
-          await writeMine(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
+          await writePulled(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
         }
         return { changes };
       }
@@ -810,6 +814,7 @@ export function createSyncEngine(
       await refreshStatus();
       try {
         if (options.owner !== undefined) await claim();
+        emptiedAtStart = emptiedSoFar(database);
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -829,7 +834,7 @@ export function createSyncEngine(
           }
           pulled.changes += after.changes;
         }
-        await writeMine(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await writePulled(() => database.localStorage.set(LAST_SYNC_KEY, now()));
         running = false;
         await refreshStatus({ offline: false });
         return {
@@ -840,7 +845,7 @@ export function createSyncEngine(
         };
       } catch (error) {
         // Signed out while the office's answer was on its way: there is nobody to keep it for.
-        if (error instanceof StoreLeftError) return { kind: 'refused', reason: 'sign_in_gone' };
+        if (error instanceof StoreEmptiedError) return { kind: 'refused', reason: 'sign_in_gone' };
         throw error;
       } finally {
         if (running) {
