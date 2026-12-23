@@ -281,7 +281,7 @@ The entry above stands as it was written before these runs. The two tests that t
 ## Review
 
 ### 23-12-2026, seat 9 (lane 717, cloud, Opus 5.6 at high): review of `58363153f`
-**In progress; the findings so far. Nothing found blocks the merge: no high finding.** No path of a command, a person or the worker made the sweep delete anything but a package label's own file past 30 days.
+**Done. Nothing found blocks the merge: no high finding, one medium, five low.** No path of a command, a person or the worker made the sweep delete anything but a package label's own file past 30 days.
 
 | # | Severity | Where | What is wrong, and what happens | How shown | Fix |
 |---|---|---|---|---|---|
@@ -301,7 +301,7 @@ The entry above stands as it was written before these runs. The two tests that t
 **By data, on real Postgres under `app_user`, with the local disk store's folder listed before and after**
 - **Every purpose, status, company and age:** 1,793 files (32 purposes, 7 statuses, 4 companies, 400 days and 29 days 23:59, one file no row names). The sweep removed 28, exactly the 400-day package sheets; another bucket's sheet and the file without a row stayed.
 - **Rows made wrong:** a challan's key, a `../` key, a challan's id, another company: refused by the key's check, the primary key or row security. An Executive, a General Manager, an Inventory Manager and a Store Manager cannot insert one. A challan's row cannot be pointed at a sheet's key.
-- **The second definer** given 500 other ids and a cut-off a year ahead marks none; the command given a challan, a serial sheet and another company's sheet records 0.
+- **The second definer** given 500 of those ids after the sweep and a cut-off a year ahead marks none; the command given a challan, a serial sheet and another company's sheet records 0.
 - **Clocks:** a year behind deletes nothing; a day behind waits a day more; a day or a year ahead deletes nothing under 30 days. Two sessions at both definers with a file of 29 days 23 hours: nothing.
 - **Three sweeps at once** over 40 sheets: 40 deleted, 40 audit rows, one each.
 - **The store failing:** down from the start, 0 recorded; down after two, 2 gone and 2 recorded; bytes gone but the answer lost, not recorded. The next hour recorded all six.
@@ -315,7 +315,13 @@ The entry above stands as it was written before these runs. The two tests that t
 
 **Tests run here** (none from a cache): db 706 passed (`files`, `grants`, `role-entity-matrix`, `privacy-coverage`, `phase5-isolation`); domain 28 (`package-label-files`, `labels`, `privacy-coverage`) and 9 unit (`purposes`, `workshop-defaults`); web 65 (`files-sweep`, `files`, `label-render`). `pnpm build` passed.
 
+**Do the tests bite?** I took each guard out of the definers in the slot's database, ran `files.test.ts` and `package-label-files.test.ts`, and put it back (the functions' text compared equal afterwards): without the 30-day floor 3 tests failed, without the purpose 2, without the company in the first definer 3.
+
+**The slice's journey:** `dispatch.spec.ts`, desktop light and phone, on the build: 27 passed with the sign-ins, with `--ignore-snapshots`.
+
+**Not run, only read:** the whole `pnpm test:security` (the builder's run is on the same code), `labels.spec.ts`, `print.spec.ts`, the dark project, the Linux pictures (no screen changed), typecheck and lint over the repository, `js-budget`. **Not tried:** a real S3 store; its `delete()` and its tests are `main`'s and I read them. The sweep in the browser part was called as its function on the app's own folder, not over the signed route; `files-sweep.test.ts` covers the route.
+
 **What the prep must join with `main` at `1d9eade01`**
 - Migrations 0439 and 0440 clash with `fu-voice-fallbacks`; `main`'s last is 0441, so these move to 0442 and 0443, with the snapshots and the journal. Conflicts also in `docs/05-database.md`, and `docs/data` is generated again.
 - `app.file_purpose_grant()` and `files_purpose_check` are `main`'s latest text (0393, 0392) plus this purpose, compared line by line. No branch on GitHub redefines either. The privacy register merges without a conflict (`main` changed `provider_calls` only).
-- `fu-test-suites` gave `phase4-sweep.test.ts` an entry and a control for `app.retired_files_due()` and `app.retired_files_gone()`. The two new definers deserve the same beside them; I found no guard that would demand it.
+- `fu-test-suites` gave `phase4-sweep.test.ts` an entry and a control for `app.retired_files_due()` and `app.retired_files_gone()`. The two new definers deserve the same, marked `beside`, with a control sheet past its days. They name no Phase 4 table, so that guard does not demand it.
