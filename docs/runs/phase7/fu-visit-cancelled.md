@@ -215,4 +215,8 @@ Same files on other branches, on 23-12-2026. Take `main` in before you start.
 
 ## Report
 
+### 23-12-2026, the lead's answers
+
+Every mark (lead to confirm) stands as recommended. The outline's two lines were wrong and are struck out: a hold cancels nothing and tells nobody; the message goes at once. In short: `projects.visit.cancelled` gains `cancelledBy` and `visits`; at most three days are named, then "and 2 more"; a booking or reminder that is no longer true is not sent, with `visit_changed`; the notice `visit_cancel_not_told`; one fixed sentence in the order's question; a completed project's customer is told too; and a customer whose booking message was never made is told anyway. The template's proposed words go into the client's pack beside the others, in English, for Meta's approval. The build opens when `fix/fu-visits-end` has reported its fixes.
+
 ## Review
