@@ -10485,6 +10485,7 @@
     "movement": {
       "grant": "Days given",
       "use": "Days taken",
+      "return": "Days given back",
       "adjust": "Correction"
     },
     "leaveState": {

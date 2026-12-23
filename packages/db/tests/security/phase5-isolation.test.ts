@@ -857,6 +857,8 @@ function recordFor(fn: string, param: string): string | null {
     p_exclude: null,
     p_after: null,
     p_after_id: null,
+    // Named by the staff record instead.
+    p_person: null,
   };
   return param in byName ? (byName[param] ?? null) : newId();
 }

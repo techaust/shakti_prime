@@ -67,7 +67,11 @@ export const leaveRequestMachine = defineMachine<
   title: 'Leave request',
   summary:
     '`leave_requests.state`. Leave of one type over a span of days for one person on the staff. A person asks for their own; HR may ask for anyone. An approver decides it in their scope (the people they manage at team scope, the company, or every company), never their own, nor a request they typed for someone else; it is taken back while it waits. HR cancels approved leave whole, or its days after a last day kept.',
-  sources: ['docs/03-roadmap-appendix/phase5.md §5 and §6.4', 'PRD HR-02', 'DATABASE §6.8 `leave_requests`'],
+  sources: [
+    'docs/03-roadmap-appendix/phase5.md §5 and §6.4',
+    'PRD HR-02',
+    'DATABASE §6.8 `leave_requests`',
+  ],
   states: LEAVE_REQUEST_STATES,
   initial: 'requested',
   terminal: ['rejected', 'cancelled'],

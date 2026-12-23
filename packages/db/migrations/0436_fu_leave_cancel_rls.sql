@@ -224,7 +224,7 @@ begin
   end if;
   select coalesce(sum(b.days), 0) into v_sum
     from public.leave_balances b where b.leave_request_id = new.leave_request_id;
-  if v_sum + new.days <> case v_state when 'approved' then -v_days else 0 end then
+  if v_sum + new.days <> (case v_state when 'approved' then -v_days else 0 end) then
     raise exception 'the days given back do not match the days cancelled'
       using errcode = 'check_violation', constraint = 'leave_balances_return_sum';
   end if;

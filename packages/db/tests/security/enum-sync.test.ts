@@ -538,7 +538,7 @@ const PAIRS: Record<string, readonly string[]> = {
   leave_requests_state_check: LEAVE_REQUEST_STATES,
   leave_requests_decided_check: ['requested'],
   leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
-  leave_balances_source_check: ['use', 'use'],
+  leave_balances_source_check: ['use', 'return', 'use'],
   // F4: an office or hub; a check-in's type, a site check-in naming its visit; a claim's state,
   // submitted outside `draft`; a line's category.
   attendance_sites_kind_check: ATTENDANCE_SITE_KINDS,

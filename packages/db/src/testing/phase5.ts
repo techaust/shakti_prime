@@ -1035,13 +1035,31 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     with: { p_employee: 'managedEmployee' },
   },
   'app.leave_requests_guard()': { slice: 'HR1', kind: 'trigger', public: TRIGGER_ONLY },
-  // An approved leave as time away on J5's schedule, written by the workers principal alone.
+  // Whether an Executive who typed a request is the only one who may approve it.
+  'app.leave_sole_approver(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.leave.approve', 'team'),
+    with: { p_request: 'approvedLeave' },
+  },
+  'app.leave_balances_return_guard()': { slice: 'HR1', kind: 'trigger' },
+  'app.leave_stretches(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
+  'app.sync_leave_unavailability(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
+  // Approved leave as time away on J5's schedule, written by the workers principal alone.
   'app.record_leave_unavailability(smallint,uuid)': {
     slice: 'HR1',
     kind: 'definer',
     pools: APP,
     callers: grant('projects.unavailability.process', 'all'),
     with: { p_request: 'approvedLeave' },
+  },
+  'app.record_person_leave_unavailability(smallint,uuid,uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.unavailability.process', 'all'),
+    with: { p_employee: 'managedEmployee' },
   },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
@@ -1350,6 +1368,8 @@ export const tallyCompanyOf = (e: number): string => `MX Tally ${e.toString()}`;
  */
 export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?: string[] }>> = {
   'hr.leave.approved': { slice: 'HR1' },
+  'hr.leave.changed': { slice: 'HR1' },
+  'hr.employee.sign_in_changed': { slice: 'HR1' },
   'finance.proforma.issued': { slice: 'FN1' },
   'finance.proforma.cancelled': { slice: 'FN1' },
   'finance.milestones.planned': { slice: 'FN1' },
