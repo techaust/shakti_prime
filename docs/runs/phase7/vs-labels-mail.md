@@ -139,12 +139,14 @@ Points 1 to 10 were taken out of this file in the first commit. Kept from them, 
 | Bin: ordinary, longest, widest | yes, all | 4.00 | 0 |
 | Package: ordinary, longest, widest | yes, all | 9.93 | 0 |
 
-@@LABELS@@
+Seven more were drawn and looked at, near their real size and larger: the drawing's own item and bin, the audit's item, a bin "A1", a bin "QUARANTINE", a package with a long address and one the customer collects. All read back and nothing is cut. 500 labels print in 1.3 s (items), 1.2 s (bins) and 1.3 s (packages), warm, 500 pages each, inside the render route's 60 s.
+
+The longest words are set very small: a serial of 100 letters at 4.5 to 5.4 pt, and a name of 120 with a place of 551 at 4.7 to 5.2 pt. An ordinary label has nothing under 6.5 pt. Whether the small ones can be read on thermal paper is for the trial.
 
 **The pictures.** `labels.spec.ts` attaches each label's picture at 203 dpi to its run. To make them again, with no seed and no server, from `apps/web`: `E2E_EXTERNAL_APP=1 pnpm exec playwright test --project desktop-light --no-deps --ignore-snapshots labels.spec.ts -g "reads back"`; they are in the HTML report. `mail.spec.ts` opens the letter at 640, 400 and 320 px. No baseline was made or accepted.
 
 **Pictures that change or are new** (for the prep, in the Linux image):
-- Changed: `print-label-serial`, `print-label-bin`, `print-label-package`, and the pictures of `/design` that show the printed label.
+- Changed: `print-label-serial`, `print-label-bin`, `print-label-package`, and `design` (`admin.spec.ts`), in its three projects, which shows an item's label.
 - New: `mail-invitation-640`, `mail-invitation-400`, `mail-invitation-four-companies-640`, `mail-invitation-four-companies-400`.
 
 **The invitation, as text**
@@ -188,7 +190,7 @@ The letter says the same words in the same order, with the address behind one bu
 **Checks**
 @@CHECKS@@
 
-**Where this meets `fu-label-files`:** no file it owns was touched. It owns `apps/web/tests/label-render.test.ts`, which reads the page this template writes; it passes unchanged. Three files are changed by both, in lines apart: `en.json` (its two labels are not under `print.label` or `mail`), `packages/domain/src/index.ts` is not changed here, and section 7.4 of phase 3's design (this slice changed the line "The label template").
+**Where this meets `fu-label-files`:** no file it owns was touched. It owns `apps/web/tests/label-render.test.ts`, which reads the page this template writes; it passes unchanged. Two files are changed by both, in lines apart: `en.json` (its two entries are not under `print.label` or `mail`), and section 7.4 of phase 3's design, if its second lane writes there (this slice changed the line "The label template").
 
 **Beside the drawing**
 - An ordinary item label keeps the caption "Serial number" and may take a third line for the item's name when there is room, so that "7.5 HP" is not cut. A longer label drops the caption first and then holds the name to two lines.
@@ -207,7 +209,7 @@ The letter says the same words in the same order, with the address behind one bu
 **For the next lane**
 - The emails are eleven, not ten: `authenticatorCodeReused` came with SR1. I take it with the other notices.
 - The wrong password's button cannot land on the box as the brief says: `safeReturnPath()` (`apps/web/src/session-gate.ts:121`) drops everything after `#` at the sign-in, so the person arrives at `/settings/profile`. The file is not this slice's. Either the lead gives that one line to a slice, or the letter says "open Change password on the page that opens".
-- The widest package in `spike-documents.ts` (part A's) has names in ordinary letters, so "widest" equals "longest" for a package. @@CAPS@@
+- The widest package in `spike-documents.ts` (part A's) has names in ordinary letters, so "widest" equals "longest" for a package. I drew that case apart: a name of 120 and a place of 551, both in capitals. The name ends in "…" after its second line, everything else is whole and inside the label. A real firm and address in capitals print whole at 8 to 9 pt.
 
 **Unfinished:** the nine other emails, their pictures, and point 14, which waits for `vs-public`.
 
