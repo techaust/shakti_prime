@@ -22,7 +22,9 @@ import { startStockCount } from '../../src/commands/inventory/counts';
 import { extendReservation } from '../../src/commands/inventory/reservations';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { getHub, listHubNames, listHubs } from '../../src/queries/inventory/hubs';
+import { readInventoryHome } from '../../src/queries/inventory/home';
 import { readItemOrders } from '../../src/queries/inventory/item-orders';
+import { readStockOnHand } from '../../src/queries/inventory/reports';
 import { readItemValue, readStockValuation } from '../../src/queries/inventory/stock';
 import {
   listRunningLow,
@@ -327,6 +329,15 @@ describe('an item: who waits, who holds and what is due in', () => {
       extended: false,
       endsSoon: false,
     });
+    // The Inventory Manager sends every order, so they are told of it, without its prices.
+    for (const row of [
+      ...(await read(w.manager, (ctx) => readItemOrders(ctx, input))).waiters,
+      ...(await read(w.manager, (ctx) => readItemOrders(ctx, input))).holds,
+    ]) {
+      expect(row).toMatchObject({ orderId, customerName: customer });
+      expect(row.soNo).toMatch(/^R/);
+      expect(Object.keys(row).filter((k) => /price|value|amount|rate|total/i.test(k))).toEqual([]);
+    }
     // The Store Manager reads neither this order nor its customer: the row stays, without them.
     const plain = await read(store, (ctx) => readItemOrders(ctx, input));
     expect(plain.waiters[0]).toMatchObject({ soNo: null, customerName: null, needed: '5.000' });
@@ -583,6 +594,23 @@ describe('while a hub is counted', () => {
       readItemOrders(ctx, { entityId: ONE, itemId: item.bravo }),
     );
     expect(orders.holds).toEqual([]);
+
+    // The stock report and the overview's figure leave the counted hub's levels out as well, and
+    // both say that a count hides stock; for the Inventory Manager they stand.
+    const report = async (who: Principal) =>
+      read(who, (ctx) =>
+        readStockOnHand(ctx, { entityId: ONE, hubId: w.s.hub, belowReorder: true, limit: 100 }),
+      );
+    const figure = async (who: Principal) =>
+      read(who, (ctx) => readInventoryHome(ctx, { entityId: ONE, figures: ['belowReorder'] }));
+    expect(await report(store)).toMatchObject({ rows: [], hiddenByCount: true });
+    const seen = await report(manager);
+    expect(seen.rows.length).toBeGreaterThan(0);
+    expect(seen.hiddenByCount).toBe(false);
+    expect((await figure(manager)).figures.belowReorder).toBeGreaterThan(
+      (await figure(store)).figures.belowReorder ?? 0,
+    );
+    expect((await figure(store)).hiddenByCount).toBe(true);
 
     // Nobody else is told, and nobody else's list changes.
     const own = await lowOf(manager);

@@ -5,6 +5,7 @@ import { checkPermission } from '../../command/run-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
 import { itemSupplyOf, NO_SUPPLY } from './item-supply';
+import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 import { RESERVATION_LIST_LIMIT } from './reservations';
 import { companiesOf, companyItemKey } from './work-scope';
 
@@ -38,7 +39,8 @@ interface HoldRow extends OrderRow {
  * The orders an item's page tells of (vs-stock), in one company, for a holder of
  * `inventory.stock.read`: who waits for it, in the order free stock goes to them; what is held and
  * for whom, soonest to end first; and what is on its way. The order's number and customer come
- * under the policies of orders and customers, so they are null where the reader may not read them.
+ * under the policies of orders and customers, or, for who sends the company's orders without their
+ * prices, from the definers that tell them of every one; they are null for anyone else.
  */
 export async function readItemOrders(
   ctx: Ctx,
@@ -82,20 +84,30 @@ export async function readItemOrders(
      where r.entity_id = ${input.entityId} and r.item_id = ${input.itemId} and r.state = 'active'
      order by r.expires_at, r.id
      limit ${RESERVATION_LIST_LIMIT + 1}`)) as unknown as HoldRow[];
+  const names = await orderNamesForDispatcher(
+    ctx,
+    [...waiters, ...holds].map((r) => r.orderId),
+  );
+  const named = <T extends OrderRow>(row: T): T => {
+    const order = names.get(row.orderId);
+    return order === undefined
+      ? row
+      : { ...row, soNo: order.soNo, customerName: order.customerName };
+  };
   const reminded = now.getTime() + WORKSHOP_DEFAULTS.stock.reservationReminderDays * DAY_MS;
   const supply = await itemSupplyOf(ctx.tx, [input], now);
   return ItemOrdersDto.parse({
     ...input,
     waiting,
     waiters: waiters.slice(0, RESERVATION_LIST_LIMIT).map((r) => ({
-      ...r,
+      ...named(r),
       queuedAt: new Date(r.queuedAt).toISOString(),
     })),
     moreWaiters: waiters.length > RESERVATION_LIST_LIMIT,
     holds: holds.slice(0, RESERVATION_LIST_LIMIT).map((r) => {
       const expiresAt = new Date(r.expiresAt);
       return {
-        ...r,
+        ...named(r),
         expiresAt: expiresAt.toISOString(),
         endsSoon: expiresAt.getTime() <= reminded,
       };

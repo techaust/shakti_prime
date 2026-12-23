@@ -20,7 +20,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { openPurchaseOrder, purchaseOrderOverdueSql } from '../procurement/order-queries';
 import { containsPattern, startsWithPattern } from '../search-text';
 import { itemSupplyOf, NO_SUPPLY } from './item-supply';
-import { belowReorder, freeAtRule, freeQty } from './reports';
+import { belowReorderFor, freeAtRule, freeQty } from './reports';
 import {
   companiesOf,
   companyArray,
@@ -28,7 +28,6 @@ import {
   companyItems,
   countsBlind,
   hiddenHubsOf,
-  liveCount,
   type CompanyItem,
 } from './work-scope';
 
@@ -65,20 +64,9 @@ const heldBy = (hubId: string | undefined): SQL => sql`exists (
          ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}
       offset 0)`;
 
-/**
- * A reorder rule that says its item runs low, over `rr`: the reports' `belowReorder`. For a counter
- * a live count hides the hub's balances from, the rules of that hub are left out: an item would
- * else read as low because its stock cannot be seen.
- */
-function lowRule(ctx: Ctx, hubId: string | undefined): SQL {
-  const counted = sql`exists (
-      select 1 from stock_counts c
-       where c.entity_id = rr.entity_id and c.warehouse_id = rr.warehouse_id and ${liveCount}
-         and (c.scope_item_ids is null or rr.item_id = any(c.scope_item_ids)))`;
-  return sql`${belowReorder}
-    ${countsBlind(ctx.principal) ? sql`and not ${counted}` : sql``}
+/** A reorder rule that says its item runs low to this person, over `rr`, at one hub when asked. */
+const lowRule = (ctx: Ctx, hubId: string | undefined): SQL => sql`${belowReorderFor(ctx.principal)}
     ${hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${hubId}`}`;
-}
 
 interface Figures {
   onHand: string;
