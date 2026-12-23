@@ -10,6 +10,7 @@ import {
   isDomainError,
   MapTallyCompanyInput,
   RegisterTallyConnectorRequest,
+  RetireTallyConnectorKeyInput,
   RotateTallyConnectorRequest,
   TallyConnectorIdInput,
   TallySnapshotConfirmInput,
@@ -178,7 +179,7 @@ export async function retireTallyConnectorKey(
 ): Promise<ActionResult<TallyConnectorDto>> {
   return toResult('retireTallyConnectorKey', async () => {
     const principal = await signedIn();
-    const input = parseInput(TallyConnectorIdInput, rawInput);
+    const input = parseInput(RetireTallyConnectorKeyInput, rawInput);
     const meta = await requestMeta();
     const connector = await executeCommand(
       principal,
