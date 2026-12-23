@@ -279,7 +279,15 @@ describe('the rule and the guards of sales.quote.create', () => {
           const create = () =>
             transition(
               quoteMachine,
-              { state: null, segment, tierId, priceListId, ...facts, pdfFileId: null, validUntil: null },
+              {
+                state: null,
+                segment,
+                tierId,
+                priceListId,
+                ...facts,
+                pdfFileId: null,
+                validUntil: null,
+              },
               'create',
               { actor: { kind: 'principal', principal: seller }, now: NOW, params: {} },
             );
