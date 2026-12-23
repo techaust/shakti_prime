@@ -213,7 +213,7 @@ async function main() {
              where user_id = ${person ?? ''} and entity_id = ${E}`;
           const line = plan
             .map((r) => Object.values(r)[0])
-            .find((l) => /record_team_change/.test(l ?? ''));
+            .find((l) => l?.includes('record_team_change'));
           if (i === 0) say(`\n${line ?? 'no trigger line'}`);
           times.push(Number(/time=([\d.]+)/.exec(line ?? '')?.[1] ?? NaN));
         }
