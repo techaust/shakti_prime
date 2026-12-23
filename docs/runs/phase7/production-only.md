@@ -358,4 +358,9 @@ Nothing is built beside this slice: it changes what every other one stands on. I
 
 ## Report
 
+### 24-12-2026, the lead's answers
+
+Read whole: this is how we go live. L1 to L7: yes to each, as recommended. Point 0: CL1 is not waited for, as the owner's plan has it ("whenever the client's answers arrive"). Point 6's release outside office hours for a migration that drops, renames or rewrites rows: yes. Point 9's lines in `CLAUDE.md`, STATUS and DECISIONS are the lead's, with the day's documents.
+O1 to O10 are with the owner; nothing of O1 to O3 is built before the owner's answer.
+
 ## Review
