@@ -5,9 +5,9 @@
 | Branch | `feat/vs-shell` on GitHub, from `main` `0bdb8d685` (last migration 0413; this slice adds none) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice confirmed by the lead with [the borders page](visual-borders.md), 23-12-2026 |
-| Next step | the build lane, to the early check |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check by seat 18, Opus 5.6 at high, 23-12-2026 |
+| State | early check reported by seat 18, 23-12-2026 |
+| Next step | the lead reads the early check, then the build lane goes on with the frame |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -291,5 +291,94 @@ The 10/10 checklist of the visual build's page, and:
 When this brief was written, the area slices' run files held only their outlines, so their "Files owned" could not be compared line by line: the lead checks the two profile pages against vs-settings and My work's address against vs-money.
 
 ## Report
+
+### 23-12-2026, seat 18: early check (cloud worktree)
+No frame is drawn. The menu's table, a person's own "Taking new leads" and the plain `/settings` are built; the shell on screen is unchanged. The brief names no skill, so none was loaded.
+
+**1. The menu each role gets** (seeded grants, through `staffMenu()`; the number counts Home, pins, areas, Reports, Settings and the person)
+
+- **Executive** (14 lines). Home; Orders, Payments due, Leads. All work: _Sales_ Leads, Calling, Converting, Messages, Customers, Quotes, Orders, Prices and items, Targets; _Stock_ Stock, Dispatch, Returns and leftovers, Stock counts, Warranty claims; _Buying_ Purchase orders, Vendors; _Projects_ Projects, Visit schedule, Papers and approvals; _Money_ Payments due, Dealer credit, Expense claims, Tally work, Job costs; _People_ Attendance, Leave to decide, Staff, Incentives, Salary sheets; _Knowledge_ Ask, Files, Playbook. Reports. Settings: Companies, Prices and tax, Message templates, Payment terms, Lenders, Pipelines and stages, Lead sources, Project steps, Checklists, Papers to collect, Team members, Roles, Shifts, leave and holidays, Offices, Incentive rules, Privacy cases, Activity log, Is everything working?, Tally, Bring in a file, Assistants.
+- **General Manager** (14 lines). Home; Leads, Orders, Visit schedule. All work: _Sales_ Leads, Calling, Converting, Messages, Customers, Quotes, Orders, Prices and items, Targets; _Stock_ Stock, Dispatch, Returns and leftovers, Stock counts, Warranty claims; _Buying_ Purchase orders, Vendors; _Projects_ Projects, Visit schedule, Papers and approvals; _Money_ Payments due, Expense claims; _People_ Attendance, Leave to decide, Staff; _Knowledge_ Ask, Files, Playbook. Reports. Settings: Privacy cases, Activity log, Bring in a file, Assistants.
+- **Accounts** (14 lines). Home; Payments due, Expense claims, Tally work. All work: _Sales_ Leads, Customers, Quotes, Orders, Prices and items; _Stock_ Stock, Dispatch, Returns and leftovers, Stock counts, Warranty claims; _Buying_ Purchase orders, Vendors; _Projects_ Projects, Papers and approvals; _Money_ Payments due, Dealer credit, Expense claims, Tally work, Job costs; _People_ Salary sheets; _Knowledge_ Ask, Files. Reports. Settings: Prices and tax, Activity log.
+- **Project Manager** (13 lines). Home; Visit schedule, Projects, Papers and approvals. All work: _Sales_ Leads, Customers, Quotes, Orders, Prices and items; _Stock_ Stock, Dispatch, Returns and leftovers, Stock counts, Warranty claims; _Buying_ Purchase orders, Vendors; _Projects_ Projects, Visit schedule, Papers and approvals; _Money_ Expense claims; _People_ Attendance; _Knowledge_ Ask, Files. Reports.
+- **Sales Team Lead** (10 lines). Home; Leads, Calling, Targets. All work: _Sales_ Leads, Calling, Converting, Messages, Customers, Quotes, Orders, Prices and items, Targets; _Money_ Payments due, Expense claims; _People_ Attendance, Leave to decide, Staff; _Knowledge_ Ask, Files. Reports.
+- **Store Manager** (10 lines). Home; Customers, Converting, Quotes, Stock. All work: _Sales_ Leads, Calling, Converting, Messages, Customers, Quotes, Orders, Prices and items; _Stock_ Stock, Dispatch, Returns and leftovers, Stock counts, Warranty claims; _Buying_ Purchase orders, Vendors; _Knowledge_ Files.
+- **Inventory Manager** (10 lines). Home; Dispatch, Stock, Purchase orders. All work: _Sales_ Customers, Orders, Prices and items; _Stock_ Stock, Dispatch, Returns and leftovers, Stock counts, Warranty claims; _Buying_ Purchase orders, Vendors; _Knowledge_ Ask, Files. Reports.
+- **Tele-Caller (Lead Calling)** (10 lines). Home; Converting, Messages, Quotes, Orders. All work: _Sales_ Leads, Calling, Converting, Messages, Customers, Quotes, Orders, Prices and items; _Projects_ Projects; _Money_ Payments due; _Knowledge_ Files.
+- **Tele-Caller (Cold Calling)** (10 lines). Home; Calling, Leads, Messages, Customers, Quotes, Orders, Prices and items, Files. No areas.
+- **HR Admin** (10 lines). Home; Attendance, Leave to decide, Staff, Incentives, Salary sheets, Files. No areas. Reports. Settings: Shifts, leave and holidays, Offices, Incentive rules.
+- **Field Engineer** (7 lines). Home; Projects, Customers, Orders, Papers and approvals, Files. No areas.
+
+Every row of the brief's two tables matches the seeded grants, and the pins and the number of lines are as the brief has them. Every screen a role can open has a way in, search not counted, except vendors for a Field Engineer; `menu.test.ts` holds both, and the menu of each role. A Lead Calling caller and a Store Manager have areas; Cold Calling, HR and the Field Engineer are flat.
+
+**2. Built**
+- `apps/web/src/menu.ts`: the one table: Home, seven areas with their entries, Reports, the top bar, My work, the settings' lines, the actions and the pins. `src/screens/menu-access.ts` cuts it to a person's grants on the server (`staffMenu()`, `staffSettings()`); `components/shell/staff-menu.ts` holds what the browser may have (names of keys and addresses) and `markedEntry()`.
+- `loadOwnPresences()` in `packages/domain/src/queries/crm/caller-profiles.ts`, with `ownPresences()` in `src/actions/handover.ts`.
+- `/settings`: `src/app/(bos)/settings/page.tsx`, guarded by `src/screens/settings-access.ts`. Executive 21 lines for 23 screens, HR 3 for 5, General Manager 4, Accounts 2; everyone else gets the not-found screen.
+- `js-budget.json`: one line for `/settings`, 183 kB (measured 174.0 plus 5 %). **It needs the owner's `checks-ok`.** No other limit changed.
+- `docs/08-design-system.md` §5: two lines, on `menu.ts` and `/settings`.
+
+**3. The plan of `loadOwnPresences()`** (`EXPLAIN (ANALYZE, BUFFERS)` as `app_user` under row-level security, 20,000 made-up rows: 5,000 people in 4 companies; removed afterwards)
+Index Scan using `caller_profiles_user_entity_unique`, on the user and the companies; 4 rows. First run 12 buffers, 0.168 ms (planning 0.983 ms); second 6 buffers, 0.045 ms (planning 0.146 ms).
+
+**4. Branches taken in,** each by a merge commit
+| Branch | Commits merged | Note |
+|---|---|---|
+| `fix/fu-shell-search` | `b39541f9f`, `761ed06ab`, `c78192a67`, `b2e64fe29` | the last is its report *fixes* |
+| `fix/fu-imports-truth` | `a75669fcd`, `526bbfeed` | |
+| `feat/vs-kit` | `45d5ad000`, `3522e367a`, `ee4fbac09` | |
+| `feat/vs-kit-looks` | `718991e7c` | has not moved since |
+| `main` | `04af8a9dd` | with #454 |
+
+**Not taken in, since none is a new report:** `fix/fu-shell-search` after its report (`57a5ca7bc`, a prep lane that took in fu-papers), `fix/fu-imports-truth` (`de20136b0`, the same) and `feat/vs-kit` (`829f3db57`, `47a3ad548`, its prep under way). **The next merge will conflict over migration numbers.** Here the vendors' undo is 0424 and the record search 0425 and 0426; there fu-papers holds 0424 to 0428, and both the vendors' undo and the record search start at 0429. Mine only moved files, with the SQL unchanged, so take their numbers and put one of the two after the other. The slot's database then needs making afresh.
+
+Two breaks the merges did not show as conflicts, both mended here: the search words of `design` outlived its menu entry (`palette-words.ts`), and `cn-classes.ts` did not know vs-kit-looks' `text-question`. Whoever brings vs-kit-looks and fu-shell-search together on another branch meets both.
+
+**5. What the code does not bear out**
+1. **The page's header is also drawn in the browser.** Eight client screens draw `Page` themselves (quote, order, expense claim, account, serial, warranty claim, privacy incidents, privacy case). `page.tsx` therefore cannot read `menu.ts` for the tabs and the settings' list; I plan to have the layout hand the cut-down menu over by a context.
+2. **Three settings have no page to point at:** "Call results and scores" and "Referral partners" (vs-settings), and Teams (`/admin/teams`, fu-teams). A line needs a `nav.ts` id, so each comes with its own slice.
+3. **Purchase orders and Vendors get no header tabs.** `procurement-tabs.tsx` already draws them, and both would show.
+4. **`/settings/profile` and `/settings/notifications` start with the settings' address** but are the person's own, so they mark nothing in the menu.
+5. **Walk-in has no link on Leads today.** The brief calls it an action reached from Leads; today it is reached from the side menu, Home's shortcuts and search. Once the menu loses it, Leads' header must carry it, in the frame's own slice or in vs-leads: please say which.
+6. **"Prices and tax" opens a page of tax rates alone.** The name promises more than the page holds until vs-settings.
+7. **`fix/fu-settings-safety` is still open,** so its question before unsaved work and the one line in `role-editor.tsx` wait.
+8. **Four more specs name the old shell** than the brief lists: `deferred-menus`, `profile`, `shadow-pack` and `shell`, which exists already.
+9. For a person of several companies in All companies, the role is the one with the fewest grants and the grants are those held in every company (`resolve-principal.ts`), so the pins follow that role.
+
+**6. Entries whose page has another title** (each is its area's to change)
+- Menu: Prices and items (Price lists, Catalogue); Stock (Inventory overview); Returns and leftovers (Returns, Leftover stock); Vendors (Procurement); Papers and approvals (Documents to check, Subsidy approvals, CMC register); Payments due (Payments due by age); Tally work (Reconciliation, Tally checks, Month-end stock check); Attendance (Team attendance); Leave to decide (Leave); Staff (People); Salary sheets (Salary sheet for the CA); Ask (Ask the Business); Files (Knowledge); My work (Leave).
+- Settings: Prices and tax (Tax rates); Message templates (WhatsApp templates); Pipelines and stages (Pipelines and call outcomes); Checklists (Quality checklists); Papers to collect (Document requirements); Privacy cases (Privacy); Is everything working? (Integration health); Tally (Tally connector); Bring in a file (Imports); Assistants (Agents).
+
+**7. The files the frame will change**
+- `components/shell`: `app-shell`, `sidebar-nav`, `phone-menu`, `profile-menu`, `company-switcher`, `deferred-menus`, `menu-triggers`, the menu's icons, `nav-entries`, `nav-entry`, `page`; new: the phone's bar, the header's tabs, the settings' side list, `list-filters`.
+- `app/(bos)/layout.tsx`, `nav.ts` (icons and groups; `more` has been empty since `/design` left), `app/menu-icons.svg`, `components/theme.tsx`, `/design`, the shell's keys in `en.json`, `docs/08-design-system.md` §5.
+- One change each: `components/calls/screen-pop.tsx`, `components/roles/role-editor.tsx`, `packages/tokens/src/tokens.ts`.
+- `e2e/support/fixtures.ts`, `snap.ts`, the brief's specs with the four above, and the baselines. `Page` is used by 134 files, and 32 pages pass `actions`.
+
+**8. Tests and checks**
+| Check | Run on | Result |
+|---|---|---|
+| `pnpm lint`, whole | `6c4769579` | clean |
+| `pnpm typecheck`, whole | `7b4eb7ed0`, then one line taken out of a word list | 12 of 12 |
+| Unit tests, web | `6c4769579` | 2,257 passed, 1 skipped |
+| Unit tests, the other eleven suites | `e979c5840` | all passed (domain 4,295, contracts 378, ui 216, tokens 210, db 208) |
+| `pnpm test:security`, whole | `f298a5c94` | db 3,616, domain 2,879, web 817 passed, 3 skipped (none of them mine) |
+| `pnpm build`, `js-budget` | `6c4769579` | built; every page within its limit (138 pages) |
+| Journeys, "the list of the settings", in the three projects | `6c4769579` | 34 passed: 15 of them this list's, the rest signing in |
+| `pnpm format:check`, copy lint, `db:generate` | | clean, clean, no change |
+
+After the security suite's commit came the journey, two lines of classes on `/settings`, the word list's line, the weight limit and documents; no query, command or migration changed.
+
+**Tests added:** `menu.test.ts`; `settings/page.test.tsx`; `apps/web/tests/settings-page.test.ts` (8); `apps/web/tests/own-presences.test.ts` (2); `packages/domain/tests/queries/own-presences.test.ts` (5) and a line in `reader-parity`; five journeys in `shell.spec.ts`, run in three projects; `menu.ts` kept out of the browser in `first-load.test.ts` and `nav-entries.test.ts`.
+
+**Found by the checks and mended:** a corner class on `/settings` that the short table does not know; the search words of `design`; a lint error of fu-shell-search's, mended by its own `c78192a67`.
+
+**Not run:** the other journeys and the pictures. The slot's database had been through the security suite, so it is not the fresh one they need, and the shell on screen has not changed. The two merges' own journeys (the dispatch gates among them) were therefore not run on this branch either. `/settings` was seen by the journeys and axe, not by eye.
+
+**9. Decided here, for the lead to confirm**
+- The settings' names and their one-line descriptions are a message group of their own, `settingsList`, that never reaches the browser.
+- The settings' list uses the drawing's names at once, as the menu does.
+- Buying's two entries ask for `inventory.stock.read` for the company beside the screen's own grant, as the brief says; that is a rule of the menu and changes no grant.
+- The journey for `/settings` stands in `shell.spec.ts`, with no picture, since the page is not drawn yet.
 
 ## Review
