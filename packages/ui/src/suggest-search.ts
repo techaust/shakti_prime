@@ -109,9 +109,9 @@ export function suggestSearch<T>(
 export interface SuggestPlace {
   left: number;
   width: number;
-  /** One of the two: under the box, or above it. */
-  top?: number;
-  bottom?: number;
+  /** Where the list begins under the box, or ends above it (`above`). */
+  top: number;
+  above: boolean;
   maxHeight: number;
 }
 
@@ -129,20 +129,20 @@ const NARROWEST = 256;
 export function suggestPlace(
   box: { left: number; top: number; bottom: number; width: number },
   seen: { left: number; top: number; width: number; height: number },
-  windowHeight: number,
 ): SuggestPlace {
   const under = seen.top + seen.height - box.bottom - GAP - EDGE;
-  const above = box.top - seen.top - GAP - EDGE;
+  const over = box.top - seen.top - GAP - EDGE;
   const width = Math.min(Math.max(box.width, NARROWEST), seen.width - 2 * EDGE);
   const left = Math.max(
     seen.left + EDGE,
     Math.min(box.left, seen.left + seen.width - EDGE - width),
   );
-  const down = under >= ENOUGH || under >= above;
+  const down = under >= ENOUGH || under >= over;
   return {
     left,
     width,
-    ...(down ? { top: box.bottom + GAP } : { bottom: windowHeight - box.top + GAP }),
-    maxHeight: Math.max(0, Math.min(TALLEST, down ? under : above)),
+    top: down ? box.bottom + GAP : box.top - GAP,
+    above: !down,
+    maxHeight: Math.max(0, Math.min(TALLEST, down ? under : over)),
   };
 }

@@ -166,36 +166,37 @@ describe('suggestPlace', () => {
   const screen = { left: 0, top: 0, width: 1280, height: 800 };
 
   it('stands under the box, as wide as it is', () => {
-    expect(suggestPlace({ left: 300, top: 100, bottom: 136, width: 400 }, screen, 800)).toEqual({
+    expect(suggestPlace({ left: 300, top: 100, bottom: 136, width: 400 }, screen)).toEqual({
       left: 300,
       width: 400,
       top: 140,
+      above: false,
       maxHeight: 320,
     });
   });
 
   it('goes above a box near the foot', () => {
-    expect(suggestPlace({ left: 300, top: 700, bottom: 736, width: 400 }, screen, 800)).toEqual({
+    expect(suggestPlace({ left: 300, top: 700, bottom: 736, width: 400 }, screen)).toEqual({
       left: 300,
       width: 400,
-      bottom: 104,
+      top: 696,
+      above: true,
       maxHeight: 320,
     });
   });
 
   it("stays in what a phone's keyboard leaves in sight", () => {
     const phone = { left: 0, top: 120, width: 360, height: 380 };
-    const place = suggestPlace({ left: 32, top: 180, bottom: 224, width: 296 }, phone, 740);
+    const place = suggestPlace({ left: 32, top: 180, bottom: 224, width: 296 }, phone);
     expect(place.top).toBe(228);
     // The keyboard starts at 500.
-    expect((place.top ?? 0) + place.maxHeight).toBe(492);
+    expect(place.top + place.maxHeight).toBe(492);
   });
 
   it('is wide enough to read beside a small box, and never past the edge', () => {
     const place = suggestPlace(
       { left: 200, top: 100, bottom: 144, width: 100 },
       { left: 0, top: 0, width: 320, height: 600 },
-      600,
     );
     expect(place).toMatchObject({ left: 56, width: 256 });
   });

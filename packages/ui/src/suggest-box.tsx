@@ -109,21 +109,19 @@ export function SuggestBox<T>({
     const box = root.current?.getBoundingClientRect();
     if (box === undefined || popup.current === null) return 0;
     const seen = window.visualViewport;
-    const found = suggestPlace(
-      box,
-      {
-        left: seen?.offsetLeft ?? 0,
-        top: seen?.offsetTop ?? 0,
-        width: seen?.width ?? window.innerWidth,
-        height: seen?.height ?? window.innerHeight,
-      },
-      document.documentElement.clientHeight,
-    );
-    const px = (value: number | undefined) => (value === undefined ? 'auto' : `${String(value)}px`);
+    const found = suggestPlace(box, {
+      left: seen?.offsetLeft ?? 0,
+      top: seen?.offsetTop ?? 0,
+      width: seen?.width ?? window.innerWidth,
+      height: seen?.height ?? window.innerHeight,
+    });
+    const px = (value: number) => `${String(value)}px`;
     Object.assign(popup.current.style, {
       left: px(found.left),
       top: px(found.top),
-      bottom: px(found.bottom),
+      // By its own height and not from the window's foot, whose place is another one on a phone that
+      // shows a page wider than itself.
+      translate: found.above ? '0 -100%' : 'none',
       width: px(found.width),
       maxHeight: px(found.maxHeight),
     });

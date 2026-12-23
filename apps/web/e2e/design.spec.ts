@@ -388,6 +388,7 @@ test('a heading that sorts is high enough for a finger on a phone held sideways'
   const wide = atPageWidth(page);
   for (const name of ['Late calls', 'Caller']) {
     const link = wide.getByRole('columnheader', { name }).getByRole('link');
+    await link.scrollIntoViewIfNeeded();
     expect((await link.boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
     // All of it can be pressed: neither the table's edge nor the first row covers a part.
     expect(
