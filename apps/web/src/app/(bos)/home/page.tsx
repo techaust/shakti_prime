@@ -4,7 +4,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, type ComponentProps, type ReactNode } from 'react';
 import { testNow } from '../../../actions/support';
 import { BriefingPart } from '../../../components/home/briefing-card';
 import { HomeDay } from '../../../components/home/day';
@@ -47,7 +47,7 @@ import {
   type HomeView,
 } from '../../../screens/home';
 import { weekdayName } from '../../../screens/home-day';
-import { waitingKind } from '../../../screens/home-waiting';
+import { homeListHref, waitingKind } from '../../../screens/home-waiting';
 import { homeCompanies } from '../../../screens/inventory-home';
 import { istDay } from '../../../screens/ist';
 import { homeReach, visibleNav } from '../../../screens/menu-access';
@@ -81,28 +81,31 @@ const VIEW_HREF: Record<HomeView, Route> = {
   inventory: '/home?view=inventory',
 };
 
-/** The menu screens behind the morning card's checks, where no line above says the same. */
-const CHECK_LISTS = {
-  leads_unassigned: 'leads',
-  quotes_expiring: 'quotes',
-  orders_credit_held: 'orders',
-  eway_lapsing: 'inventory-dispatch',
-  vouchers_waiting: 'reconciliation',
-} as const;
-const SAID_ABOVE: Partial<Record<DaySection, readonly (keyof typeof CHECK_LISTS)[]>> = {
+/** The morning card's checks whose records a line of the role's own list already names. */
+const SAID_ABOVE: Partial<Record<DaySection, readonly string[]>> = {
   manager: ['leads_unassigned', 'orders_credit_held'],
   executive: ['orders_credit_held'],
 };
+/** The menu screens behind the checks Home has no list of its own for. */
+const CHECK_SCREENS = {
+  quotes_expiring: 'quotes',
+  eway_lapsing: 'inventory-dispatch',
+  vouchers_waiting: 'reconciliation',
+} as const;
 
-function checkLinks({ permissions }: Access['principal'], sections: readonly DaySection[]) {
+/** Where each check of the morning card opens: Home's own list of the same records, or the area. */
+function checkLinks(
+  { permissions }: Access['principal'],
+  sections: readonly DaySection[],
+): ComponentProps<typeof BriefingPart>['links'] {
   const open = visibleNav(permissions);
   const above = new Set(sections.flatMap((s) => SAID_ABOVE[s] ?? []));
-  const links: Partial<Record<keyof typeof CHECK_LISTS, Route>> = {};
-  for (const [check, id] of Object.entries(CHECK_LISTS) as [keyof typeof CHECK_LISTS, string][]) {
-    const item = open.find((s) => s.id === id);
-    if (item !== undefined && !above.has(check)) links[check] = item.href;
-  }
-  return links;
+  return (check, entityId) => {
+    if (above.has(check)) return undefined;
+    if (check === 'leads_unassigned') return homeListHref('leads_without_owner', { entityId });
+    if (check === 'orders_credit_held') return homeListHref('orders_held', { entityId });
+    return open.find((screen) => screen.id === CHECK_SCREENS[check])?.href;
+  };
 }
 
 /** The line under the title: the day, and whose companies the page is about. */

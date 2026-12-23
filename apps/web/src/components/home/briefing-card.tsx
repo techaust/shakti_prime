@@ -10,10 +10,10 @@ import { FailedPart } from './home-part';
 import { Section } from '@shakti/ui/section';
 
 // The Chief of Staff's morning card (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 10), one
-// short block under what waits for the Executive and the General Manager: per company, the summary the Chief wrote
-// at 08:00 (when the viewer reads it) and each check that found something, read under the viewer
-// as the page renders, each linked to its list. Counts, times and, under `finance.read`, the money
-// received: no cost, margin or rate, and no chart.
+// short block under what waits for the Executive and the General Manager: per company, the summary
+// the Chief wrote at 08:00 (when the viewer reads it) and each check that found something, read
+// under the viewer as the page renders, each linked to its list. Counts, times and, under
+// `finance.read`, the money received: no cost, margin or rate, and no chart.
 
 type CountedCheck = Exclude<ChiefCheckKey, 'cash_received'>;
 
@@ -44,7 +44,7 @@ export async function BriefingCard({
   cards: readonly BriefingCardDto[];
   companies: Record<number, string>;
   /** Each check's list, where the viewer's menu opens it; a check without one is not linked. */
-  links: Partial<Record<CountedCheck, Route>>;
+  links: (check: CountedCheck, entityId: number) => Route | undefined;
 }) {
   const t = await getTranslations('home.briefing');
   return (
@@ -79,7 +79,7 @@ export async function BriefingCard({
               <ul aria-label={t('listCaption')} className="flex flex-col gap-2">
                 {found.map((check) => {
                   const label = t(`checks.${check.check}`, { count: check.count });
-                  const href = links[check.check];
+                  const href = links(check.check, card.entityId);
                   return (
                     <li key={check.check} className="flex flex-col gap-0.5">
                       {href === undefined ? (

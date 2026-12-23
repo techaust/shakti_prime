@@ -80,7 +80,7 @@ async function Quiet({
 /** Converting's own list of next steps, in its order, for a Lead Converter. */
 async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean }) {
   const steps = await readSteps();
-  if (!steps.ok) return <FailedPart part="waiting" failure={steps.failure} />;
+  if (!steps.ok) return null;
   const t = await getTranslations('home.steps');
   const say = await getTranslations('home.waiting');
   const words = await homeWords(await readNow());
@@ -118,7 +118,7 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
 /** The callers with calls due, for a team lead: whose, how many and the way to the queue. */
 async function CallersDue({ primary }: { primary: boolean }) {
   const queues = await readTeamQueues();
-  if (!queues.ok) return <FailedPart part="waiting" failure={queues.failure} />;
+  if (!queues.ok) return null;
   const t = await getTranslations('home.waiting');
   return (
     <>
@@ -187,9 +187,18 @@ export async function HomeWaits({
   const callersDue = queues?.ok === true ? callersWithCallsDue(queues.data).length : 0;
   const stepCount = steps?.ok === true ? steps.data.length : 0;
   /** A part whose own read failed says so in its place, so the list is never called empty. */
-  const failed = [caller, queues, steps, inbox].some((r) => r !== undefined && !r.ok);
+  const failures = [
+    { part: 'calls' as const, failure: caller?.ok === false ? firstFailure(caller) : undefined },
+    { part: 'queues' as const, failure: queues?.ok === false ? queues.failure : undefined },
+    { part: 'steps' as const, failure: steps?.ok === false ? steps.failure : undefined },
+    {
+      part: 'suggestions' as const,
+      failure: inbox?.ok === false ? firstFailure(inbox) : undefined,
+    },
+  ].filter((f) => f.failure !== undefined);
   const pressing = lines.filter((l) => l.kind !== 'quotes_unanswered');
-  if (!failed && pressing.length + suggestions + callersDue + stepCount + toCall === 0) {
+  const found = pressing.length + suggestions + callersDue + stepCount + toCall;
+  if (failures.length === 0 && found === 0) {
     const visit = day.ok
       ? day.data.lanes
           .filter((l) => l.lane === 'visits')
@@ -258,61 +267,64 @@ export async function HomeWaits({
     ) : undefined;
   return (
     <Section title={title} {...(link === undefined ? {} : { link })}>
-      <TodoList label={t('waiting.label')}>
-        {has('lead') ? <CallersDue primary={false} /> : null}
-        {has('converter') ? <Steps reach={reach} primary={false} /> : null}
-        {late.map((l, i) => item(l, i))}
-        {next === null ? null : (
-          <TodoItem
-            icon={<CallIcon />}
-            title={t('waiting.nextCallback', { who: words.who(next), when: words.when(next.at) })}
-            detail={t('waiting.nextCallbackDetail')}
-            {...(next.accountId === null || !reach.opens(next.entityId, 'customers')
-              ? {}
-              : {
-                  action: (
-                    <LineButton
-                      href={customerHref(next.accountId, next.entityId)}
-                      word={t('waiting.button.open')}
-                      what={words.who(next)}
-                    />
-                  ),
-                })}
-          />
-        )}
-        {lines.length === 0 && toCall > 0 ? (
-          <TodoItem
-            icon={<CallIcon />}
-            title={t('waiting.toCall', { count: toCall })}
-            detail={t('waiting.toCallDetail')}
-            action={
-              <LineButton
-                href="/calling"
-                word={t('waiting.button.queue')}
-                what={t('waiting.toCall', { count: toCall })}
-              />
-            }
-          />
-        ) : null}
-        {other.map((l, i) => item(l, i, primaryHere && late.length === 0))}
-        {suggestions === 0 ? null : (
-          <TodoItem
-            icon={<InboxIcon />}
-            title={t('waiting.suggestions', { count: suggestions })}
-            detail={t('waiting.suggestionsDetail')}
-            action={
-              <LineButton
-                href="/inbox"
-                word={t('waiting.button.inbox')}
-                what={t('waiting.suggestions', { count: suggestions })}
-                primary={primaryHere && lines.length === 0}
-              />
-            }
-          />
-        )}
-      </TodoList>
-      {inbox?.ok === false ? <FailedPart part="suggestions" failure={firstFailure(inbox)} /> : null}
-      {caller?.ok === false ? <FailedPart part="calls" failure={firstFailure(caller)} /> : null}
+      {found + lines.length === 0 && next === null ? null : (
+        <TodoList label={t('waiting.label')}>
+          {has('lead') ? <CallersDue primary={false} /> : null}
+          {has('converter') ? <Steps reach={reach} primary={false} /> : null}
+          {late.map((l, i) => item(l, i))}
+          {next === null ? null : (
+            <TodoItem
+              icon={<CallIcon />}
+              title={t('waiting.nextCallback', { who: words.who(next), when: words.when(next.at) })}
+              detail={t('waiting.nextCallbackDetail')}
+              {...(next.accountId === null || !reach.opens(next.entityId, 'customers')
+                ? {}
+                : {
+                    action: (
+                      <LineButton
+                        href={customerHref(next.accountId, next.entityId)}
+                        word={t('waiting.button.open')}
+                        what={words.who(next)}
+                      />
+                    ),
+                  })}
+            />
+          )}
+          {lines.length === 0 && toCall > 0 ? (
+            <TodoItem
+              icon={<CallIcon />}
+              title={t('waiting.toCall', { count: toCall })}
+              detail={t('waiting.toCallDetail')}
+              action={
+                <LineButton
+                  href="/calling"
+                  word={t('waiting.button.queue')}
+                  what={t('waiting.toCall', { count: toCall })}
+                />
+              }
+            />
+          ) : null}
+          {other.map((l, i) => item(l, i, primaryHere && late.length === 0))}
+          {suggestions === 0 ? null : (
+            <TodoItem
+              icon={<InboxIcon />}
+              title={t('waiting.suggestions', { count: suggestions })}
+              detail={t('waiting.suggestionsDetail')}
+              action={
+                <LineButton
+                  href="/inbox"
+                  word={t('waiting.button.inbox')}
+                  what={t('waiting.suggestions', { count: suggestions })}
+                  primary={primaryHere && lines.length === 0}
+                />
+              }
+            />
+          )}
+        </TodoList>
+      )}
+      {failures.map(({ part, failure }) => (
+        <FailedPart key={part} part={part} failure={failure} />
+      ))}
     </Section>
   );
 }

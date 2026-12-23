@@ -1918,6 +1918,8 @@
         "waiting": "what waits for you",
         "suggestions": "the assistants’ suggestions",
         "calls": "your queue",
+        "queues": "the queues of your team",
+        "steps": "the next steps for your customers",
         "targets": "the targets",
         "callers": "your callers",
         "week": "the figures of this week",
