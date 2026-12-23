@@ -144,4 +144,8 @@ Tests that hold the old rule and change with the owner's decision, no others: in
 
 ## Report
 
+### 23-12-2026, the lead's answers
+
+Every mark (lead to confirm) stands as recommended: the hidden card (1), `merge` leaves the list and a join clears the marks (2), an order or a reason of one keeps the whole group and a product or a warranty claim is a reason too (4), the day of the join counts (5), papers, uploads, the consumer number and the sizing's inputs go and the notices stay (6), the audit rows and `retention_runs` as laid out (9), a request in hand is contact (10). The batch's size: whatever keeps one batch under 10 s on the slot's database, never below 50. The files sent on WhatsApp stay as they are until the owner answers, and the report says so. The build opens when `fix/fu-joined-customers` and `fix/fu-erase-own` have reported their preparation.
+
 ## Review
