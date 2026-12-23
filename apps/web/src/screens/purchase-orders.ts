@@ -3,12 +3,7 @@
 // amounts arrive computed by the tax engine (`getPurchaseOrder`), and are only placed and formatted.
 
 import type { StatusTone } from '@shakti/ui';
-import type {
-  PurchaseOrderApprovalHold,
-  PurchaseOrderDto,
-  PurchaseOrderState,
-  PurchaseOrderWithRatesDto,
-} from '@shakti/contracts';
+import type { PurchaseOrderApprovalHold, PurchaseOrderState } from '@shakti/contracts';
 import { PURCHASE_ORDER_PRINTED_STATES } from './contract-values';
 
 /** The badge tone of each state. */
@@ -101,26 +96,6 @@ export function approvalNotes(
   if (holds.includes('po_approval_limit')) notes.push('needsExecutive');
   else if (holds.includes('po_self_approval')) notes.push('needsOther');
   return notes;
-}
-
-/** What the question before Approve or Mark sent names; the total is null for no reader of rates. */
-export interface OrderQuestion {
-  vendorName: string;
-  total: string | null;
-}
-
-/** The question for the order as it was just read; undefined when it can no longer be done. */
-export function orderQuestion(
-  kind: 'approve' | 'sent',
-  order: PurchaseOrderDto | PurchaseOrderWithRatesDto,
-): OrderQuestion | undefined {
-  const rated = 'totals' in order ? order : undefined;
-  const open =
-    kind === 'sent'
-      ? order.state === 'approved'
-      : order.state === 'draft' && rated?.approvalHolds.length === 0;
-  if (!open) return undefined;
-  return { vendorName: order.vendorName, total: rated?.totals?.grandTotal ?? null };
 }
 
 const THOUSANDTHS = /^(\d{1,9})(?:\.(\d{1,3}))?$/;

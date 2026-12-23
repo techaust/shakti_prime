@@ -1,7 +1,8 @@
 import type { PurchaseOrderDto, PurchaseOrderWithRatesDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
-import { approvalNotes, orderActions, orderQuestion, type OrderPowers } from './purchase-orders';
+import { orderQuestion } from './order-question';
+import { approvalNotes, orderActions, type OrderPowers } from './purchase-orders';
 
 const ALL: OrderPowers = { canWrite: true, canApprove: true, canReceive: true, readsRates: true };
 const WRITER: OrderPowers = { ...ALL, canApprove: false };

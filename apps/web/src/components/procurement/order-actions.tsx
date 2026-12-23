@@ -29,15 +29,12 @@ import {
 } from '../../actions/purchase-orders';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { waitForFile } from '../files/wait-for-file';
-import {
-  orderQuestion,
-  type ApprovalNote,
-  type OrderActions as Allowed,
-} from '../../screens/purchase-orders';
+import { orderQuestion } from '../../screens/order-question';
+import type { ApprovalNote, OrderActions as Allowed } from '../../screens/purchase-orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
-import { OrderConfirm, type AskedOrder } from './order-confirm';
+import type { AskedOrder, OrderConfirm } from './order-confirm';
 
 /** One of the vendor's people with an email address, whom the order may be emailed to. */
 export interface EmailContact {
@@ -79,6 +76,8 @@ export function OrderActionsBar({
   const [reasonFor, setReasonFor] = useState<'cancel' | 'close' | undefined>();
   const [emailing, setEmailing] = useState(false);
   const [confirming, setConfirming] = useState<AskedOrder | undefined>();
+  // The question's code, loaded with the first one asked, so the sheet carries none of it before.
+  const [question, setQuestion] = useState<{ Dialog: typeof OrderConfirm } | undefined>();
   const reread = useQuery<PurchaseOrderDto | PurchaseOrderWithRatesDto>();
   const [askingFor, setAskingFor] = useState<'approve' | 'sent' | undefined>();
   const { bar, acted } = useKeptPlace(allowed);
@@ -135,7 +134,14 @@ export function OrderActionsBar({
   function ask(kind: 'approve' | 'sent') {
     setAskingFor(kind);
     reread.load(
-      () => getPurchaseOrder({ purchaseOrderId: orderId }),
+      async () => {
+        const [order, { OrderConfirm: Dialog }] = await Promise.all([
+          getPurchaseOrder({ purchaseOrderId: orderId }),
+          import('./order-confirm'),
+        ]);
+        setQuestion({ Dialog });
+        return order;
+      },
       (order) => {
         const about = orderQuestion(kind, order);
         if (about === undefined) {
@@ -249,8 +255,8 @@ export function OrderActionsBar({
           {t('pdfSlow')}
         </p>
       ) : null}
-      {confirming === undefined ? null : (
-        <OrderConfirm
+      {confirming === undefined || question === undefined ? null : (
+        <question.Dialog
           orderId={orderId}
           poNo={poNo}
           asked={confirming}

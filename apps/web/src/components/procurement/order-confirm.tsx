@@ -4,7 +4,7 @@ import { toast, type ReturnFocusTo } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { approvePurchaseOrder, sendPurchaseOrder } from '../../actions/purchase-orders';
 import { formatRupees } from '../../screens/format';
-import type { OrderQuestion } from '../../screens/purchase-orders';
+import type { OrderQuestion } from '../../screens/order-question';
 import { useCommand } from '../screens/use-command';
 import { ConfirmDialog } from './confirm-dialog';
 
