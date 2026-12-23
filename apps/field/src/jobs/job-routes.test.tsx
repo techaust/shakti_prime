@@ -117,7 +117,7 @@ async function twoJobs() {
 type Opened = Awaited<ReturnType<typeof twoJobs>>;
 
 /** A job's or a delivery's number as the page writes it in very large text, as these tests run. */
-const shown = (no: string) => cutAtLastPart(no.startsWith('CH/') ? no : whole(no));
+const shown = (no: string) => cutAtLastPart(whole(no));
 
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 

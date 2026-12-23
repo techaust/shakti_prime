@@ -16,7 +16,7 @@ import {
   Section,
   StateLabel,
 } from '../components/ui';
-import { whenOf } from '../dates';
+import { whenOf, whole } from '../dates';
 import { t, type MessageKey } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
 import { PhotoTiles } from '../uploads/photo-tiles';
@@ -232,7 +232,7 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
             )}
             <Facts>
               {d.challanNo === null ? null : (
-                <Fact label={t('material.challanLabel')}>{d.challanNo}</Fact>
+                <Fact label={t('material.challanLabel')}>{whole(d.challanNo)}</Fact>
               )}
               {d.departedAt === null ? null : (
                 <Fact label={t('material.leftLabel')}>{whenOf(d.departedAt, capture.now())}</Fact>
