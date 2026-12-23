@@ -470,5 +470,11 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | Check | Result |
 |---|---|
 | `pnpm test:security`, whole, on a fresh database, on `b92c5aeac` | db 3,799, domain 3,007, web 832 passed; 3 skipped (none of them mine) |
+| `/leads` on the fresh seed | 48.1 kB, limit 55 |
+| `pnpm build` and `js-budget`, on `a3009bc80` | 138 pages within their limits |
+| Unit tests of `web`, on `a3009bc80` | 2,656 passed, 1 skipped |
+| The phone's journeys, whole, on a fresh seed | 528 passed, 38 skipped (other sizes' own), 10 failed: 9 of `leave-guard` and 1 of `shell`, all in how the test went, not in the app. Mended; both files pass whole |
+| The desktop-light journeys, whole, on the fresh seed before, on `4c5742eee` | 559 passed, 11 skipped, 6 failed; each mended and passed since, `/leads` among them on the fresh seed |
+| The dispatch journeys the seat asked about | pass on a fresh seed, on desktop light and the phone |
 
 ## Review
