@@ -159,8 +159,9 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
     waiting as (
       select i.project_id, count(*)::int as n, min(i.classified_at) as since
         from document_intakes i
-       where i.project_id in (select p.id from p)
+       where i.entity_id = any(${list(scope.entityIds)}::smallint[])
          and i.state = 'masked' and i.classified_at is not null
+         and i.project_id in (select p.id from p)
        group by i.project_id
     ),
     asked as (
