@@ -5,9 +5,9 @@
 | Branch | `fix/fu-customers-across` on GitHub, from `main`; the build starts by taking `main` in, once the slices under **Needs** are on it |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which customer, across companies |
-| Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026 |
-| State | being built to the early check on seat 16 (lane 691), Opus 5.6 at high, 23-12-2026 |
-| Next step | the early check: the reads of section 1 and the writes of section 3 below the screens |
+| Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026; built on seat 16 (lane 691), Opus 5.6 at high |
+| State | built to the early check on seat 16 (lane 691), 23-12-2026; the lead reads the diff |
+| Next step | the lead's answer, then `main` taken in once it holds the three slices, and the screens: row j, Merge left off by `mergeByManager`, the journeys |
 
 ## Brief
 A team belongs to one company. A request for several companies therefore carries no team (`app.team_id` is empty), and the row rules then show a team lead only what is their own. fu-sales-truth mended this for leads, quotes, orders and the customer's page, and fu-shell-search for the search; the same fault stands in the reads below. The worst is not the empty list but the wrong statement: "No customers yet", a merge that "moves nothing", a caller with "0 waiting", and an answer of Ask the Business with a figure that is too low.
@@ -267,7 +267,7 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 | `pnpm lint`, whole repository | rc=0 at `846c9461d`; the final run at the last code commit: **still running** |
 | `pnpm format:check`, `pnpm copy-lint`, `check-doc-links.py` | clean, clean, `bad 0` |
 | `pnpm db:generate`, `pnpm db:docs` | no schema changes; no file changed |
-| Unit tests | contracts 382, db 209, domain 4,308 passed (of these three packages); web first 2 failed of 2,293, both mended (below); its full run again: **still running** |
+| Unit tests | contracts 382, db 209, domain 4,308 passed (of these three packages); web 2,293 passed, 1 skipped (its first run failed 2, both mended as said under Tests added) |
 | `pnpm build`, `pnpm --filter web js-budget` | rc=0; every page within its budget, 137 pages |
 | Journeys, pictures | not run: they belong to the screens lane |
 
