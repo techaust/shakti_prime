@@ -874,6 +874,44 @@ describe('the upload routes', () => {
     expect(missing.status).toBe(404);
   });
 
+  it('answers 415 to a body that does not say it is JSON, signing and completing nothing (ASVS 13.1.5)', async () => {
+    const asked: string[] = [];
+    const d = {
+      ...deps(),
+      presign: () => {
+        asked.push('presign');
+        return Promise.reject(new Error('never reached'));
+      },
+      complete: () => {
+        asked.push('complete');
+        return Promise.reject(new Error('never reached'));
+      },
+    };
+    const presign = await presignRoute(
+      post('/files/presign', presignBody, { 'content-type': 'text/plain' }),
+      d as never,
+    );
+    const fileId = '01990000-0000-7000-8000-00000000f415';
+    const complete = await completeRoute(
+      post(
+        `/files/${fileId}/complete`,
+        { purpose: 'signed_quote' },
+        {
+          'content-type': 'multipart/form-data; boundary=x',
+        },
+      ),
+      { id: fileId },
+      d as never,
+    );
+    for (const response of [presign, complete]) {
+      expect(response.status).toBe(415);
+      expect(ErrorEnvelope.parse(await response.json()).error.details).toEqual({
+        reason: 'content_type_not_json',
+      });
+    }
+    expect(asked).toEqual([]);
+  });
+
   it('answers a refusal of the purpose as forbidden', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     const res = await presignRoute(post('/files/presign', presignBody), deps(caller) as never);

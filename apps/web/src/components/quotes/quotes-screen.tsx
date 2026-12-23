@@ -144,7 +144,11 @@ export function QuotesScreen({
         rows={rows}
         rowKey={(r) => r.id}
         loading={pending && rows.length === 0}
-        empty={<EmptyState message={state === undefined ? t('empty') : t('emptyState')} />}
+        empty={
+          failure === undefined ? (
+            <EmptyState message={state === undefined ? t('empty') : t('emptyState')} />
+          ) : null
+        }
         loadMore={
           nextCursor === null
             ? undefined

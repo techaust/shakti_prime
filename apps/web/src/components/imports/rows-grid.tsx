@@ -5,135 +5,70 @@ import { DataGrid, EmptyState, Field, Select, StatusBadge, type DataGridColumn }
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { listImportRows } from '../../actions/imports';
-import { MORE_SITES_MAX } from '../../screens/contract-values';
 import {
   formatCount,
+  ROW_NAMING,
   ROW_STATE_TONE,
-  ROW_VIEWS,
+  rowFilterOf,
   rowFindings,
-  rowStateOf,
   rowValue,
+  rowViews,
   screenKind,
-  type RowFinding,
+  shownRowState,
   type RowView,
 } from '../../screens/import-wizard';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
+import { useRowSentences } from './row-sentences';
 
 const PAGE = 50;
 
 /**
  * The rows of a file with what was found on each: the sentence for every problem, rows repeated
- * in the file and customers who may already exist. A choice of rows to show, a page at a time. A
- * leads or customers file shows each row's name and mobile number; the PIN code list its PIN and
- * post office.
+ * in the file, and customers or vendors who may already be on the list. A choice of rows to show, a
+ * page at a time; each row is named by the two fields of its kind (`ROW_NAMING`).
  */
 export function RowsGrid({
   job,
   initial,
   initialView,
+  suggested,
 }: {
   job: ImportJobDto;
   initial: ImportRowPage;
   initialView: RowView;
+  /** How many rows ready to add may already be on the list. */
+  suggested: number;
 }) {
   const t = useTranslations('imports.check');
-  const fields = useTranslations('imports.fields');
-  const rowErrors = useTranslations('imports.rowErrors');
   const common = useTranslations('common');
   const [view, setView] = useState<RowView>(initialView);
   const [rows, setRows] = useState(initial.rows);
   const [customers, setCustomers] = useState(initial.customers);
+  const [vendors, setVendors] = useState(initial.vendors);
   const [nextAfter, setNextAfter] = useState(initial.nextAfter);
   const { load, pending, failure } = useQuery<ImportRowPage>();
   const kind = screenKind(job.kind);
-  const offices = kind === 'pin_codes';
-  // H1: an opening stock row reads as its stock code and quantity.
-  const stock = kind === 'opening_stock';
-  const items = kind === 'items';
-  // U1: a vendor list names the vendor and its GSTIN.
-  const vendors = kind === 'vendors';
-  // The two columns that name a row: its customer and phone, its post office and PIN, its item and
-  // code, its vendor and GSTIN (U1), or (H1) its stock code and quantity.
-  const named = stock
-    ? ({
-        first: 'sku',
-        second: 'qty',
-        firstHeader: fields('sku'),
-        secondHeader: fields('qty'),
-      } as const)
-    : offices
-      ? ({
-          first: 'officeName',
-          second: 'pin',
-          firstHeader: t('columns.office'),
-          secondHeader: t('columns.pin'),
-        } as const)
-      : items
-        ? ({
-            first: 'itemName',
-            second: 'sku',
-            firstHeader: t('columns.item'),
-            secondHeader: t('columns.sku'),
-          } as const)
-        : vendors
-          ? ({
-              first: 'vendorName',
-              second: 'gstin',
-              firstHeader: t('columns.vendor'),
-              secondHeader: t('columns.gstin'),
-            } as const)
-          : ({
-              first: 'contactName',
-              second: 'phone',
-              firstHeader: t('columns.name'),
-              secondHeader: t('columns.phone'),
-            } as const);
+  const naming = ROW_NAMING[kind];
+  const { finding } = useRowSentences(kind);
 
   function read(next: RowView, after: number | undefined) {
-    const state = rowStateOf(next);
     load(
       () =>
         listImportRows({
           entityId: job.entityId,
           jobId: job.id,
           limit: PAGE,
-          ...(state === undefined ? {} : { state }),
+          ...rowFilterOf(next),
           ...(after === undefined ? {} : { after }),
         }),
       (page) => {
         setRows((all) => (after === undefined ? page.rows : [...all, ...page.rows]));
         setCustomers((all) => ({ ...all, ...page.customers }));
+        setVendors((all) => ({ ...all, ...page.vendors }));
         setNextAfter(page.nextAfter);
       },
     );
-  }
-
-  function finding(f: RowFinding): string {
-    switch (f.kind) {
-      case 'error':
-        return t('finding.field', { field: fields(f.field), sentence: rowErrors(f.code) });
-      case 'sameAsRow':
-        return t('finding.sameAsRow', {
-          row: formatCount(f.rowNo),
-          kind,
-          site: f.site ?? 'none',
-          most: formatCount(MORE_SITES_MAX),
-        });
-      case 'linked':
-        return f.name === undefined
-          ? t('finding.linkedUnnamed', { site: f.site ?? 'none' })
-          : t('finding.linked', { name: f.name, site: f.site ?? 'none' });
-      case 'customer':
-        if (f.matchedBy === 'name_village') {
-          return f.name === undefined
-            ? t('finding.customerHiddenByNameVillage')
-            : t('finding.customerByNameVillage', { name: f.name });
-        }
-        return f.name === undefined
-          ? t('finding.customerHiddenByPhone')
-          : t('finding.customerByPhone', { name: f.name });
-    }
   }
 
   const notRecorded = <span className="text-text-muted">{t('notRecorded')}</span>;
@@ -146,29 +81,30 @@ export function RowsGrid({
     },
     {
       id: 'name',
-      header: named.firstHeader,
+      header: t(`columns.${naming.firstHeader}`),
       primary: true,
-      cell: (r) => rowValue(r, job.mapping, named.first) || notRecorded,
+      cell: (r) => rowValue(r, job.mapping, naming.first) || notRecorded,
     },
     {
       id: 'phone',
-      header: named.secondHeader,
-      numeric: !items,
-      cell: (r) => rowValue(r, job.mapping, named.second) || notRecorded,
+      header: t(`columns.${naming.secondHeader}`),
+      numeric: kind !== 'items',
+      cell: (r) => rowValue(r, job.mapping, naming.second) || notRecorded,
     },
     {
       id: 'status',
       header: t('columns.status'),
-      cell: (r) => (
-        <StatusBadge tone={ROW_STATE_TONE[r.state]}>{t(`rowState.${r.state}`)}</StatusBadge>
-      ),
+      cell: (r) => {
+        const state = shownRowState(r, kind);
+        return <StatusBadge tone={ROW_STATE_TONE[state]}>{t(`rowState.${state}`)}</StatusBadge>;
+      },
     },
     {
       id: 'findings',
       header: t('columns.findings'),
       className: 'py-2 whitespace-normal',
       cell: (r) => {
-        const found = rowFindings(r, customers);
+        const found = rowFindings(r, customers, vendors);
         return found.length === 0 ? null : (
           <ul className="flex max-w-prose flex-col gap-1 text-sm">
             {found.map((f, i) => (
@@ -199,7 +135,7 @@ export function RowsGrid({
               read(next, undefined);
             }}
           >
-            {ROW_VIEWS.map((v) => (
+            {rowViews(suggested).map((v) => (
               <option key={v} value={v}>
                 {t(`views.${v}`)}
               </option>

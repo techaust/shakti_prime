@@ -6,7 +6,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 
-/** What `app.replay_dead_letter()` answers (migration 0044); no row for an unknown event. */
+/** What `app.replay_dead_letter()` answers; no row for an unknown event. */
 interface ReplayRow {
   event_entity_id: number;
   event_type: string;
@@ -21,7 +21,7 @@ interface ReplayRow {
  * `app_user` cannot write `outbox_events`, so the change goes through the definer function, which
  * checks `integrations.dlq.replay:all` itself and is the one change the outbox trigger allows on
  * a dead letter. An event that is not dead-lettered is left as it is, and one of a company outside
- * the request scope is not replayed.
+ * the request answers nothing, from the definer and here alike.
  */
 export const replayDeadLetter = defineCommand({
   name: 'integrations.dlq.replay',
@@ -38,8 +38,7 @@ export const replayDeadLetter = defineCommand({
              to_json(was_dead_lettered_at) #>> '{}' as dead_lettered_at
         from app.replay_dead_letter(${input.eventId}::uuid)`)) as unknown as ReplayRow[];
     const row = rows[0];
-    // An event of a company outside the request scope is answered as unknown; throwing rolls the
-    // reset back with the rest of the transaction.
+    // An event of a company outside the request is answered as unknown.
     if (!row || !ctx.entityIds.includes(row.event_entity_id)) {
       throw new DomainError('not_found', `event ${input.eventId} does not exist`, {
         reason: 'dead_letter_missing',

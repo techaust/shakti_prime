@@ -333,7 +333,15 @@ export const ReturnRowDto = z
 export type ReturnRowDto = z.infer<typeof ReturnRowDto>;
 
 export const ReturnListDto = z
-  .object({ items: z.array(ReturnRowDto), next: Cursor.nullable() })
+  .object({
+    items: z.array(ReturnRowDto),
+    next: Cursor.nullable(),
+    /**
+     * How many returns are open in all, of the kind asked for, on the first page of the open
+     * section; null for the done and cancelled ones and for a later page.
+     */
+    waiting: z.number().int().min(0).nullable(),
+  })
   .strict();
 export type ReturnListDto = z.infer<typeof ReturnListDto>;
 
