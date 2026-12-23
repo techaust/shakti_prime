@@ -12,7 +12,6 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
-import { checkPermission, checkPerson } from '../../command/run-command';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { HELD_FOR_CREDIT } from '../home/home';
 import {
@@ -26,6 +25,7 @@ import {
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
 import { SALES_SEARCH_CAP } from './customer-matches';
+import { checkOrderReader } from './order-readers';
 import {
   addCounts,
   matchesCapped,
@@ -204,7 +204,7 @@ function toViewRow(row: OrderRow): OrderViewRowDto {
 
 /** One request context's page after the cursor and, with the first page, its counts. */
 async function readView(ctx: Ctx, input: Filter) {
-  checkOrderViews(ctx.principal);
+  checkOrderReader(ctx.principal, 'sales.order.views');
   const matches =
     input.q === undefined
       ? null
@@ -228,20 +228,6 @@ async function readView(ctx: Ctx, input: Filter) {
     counts: counts ?? null,
     capped: matchesCapped(matches),
   };
-}
-
-/**
- * Who the views answer, amounts included: a person who reads leads, or their own or their team's
- * customers. Whoever reads every customer and no lead reads no order's amounts (SECURITY §3.2), so
- * they are refused here.
- */
-function checkOrderViews(principal: Principal): void {
-  checkPerson(principal, 'sales.order.views');
-  if (hasGrant(principal.permissions, 'crm.lead.read', 'own')) return;
-  checkPermission(principal, 'crm.account.read', 'own');
-  if (hasGrant(principal.permissions, 'crm.account.read', 'entity')) {
-    checkPermission(principal, 'crm.lead.read', 'own');
-  }
 }
 
 /**

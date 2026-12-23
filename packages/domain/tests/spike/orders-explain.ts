@@ -5,7 +5,7 @@
 // terms and an outstanding entry. Then prints `EXPLAIN (ANALYZE, BUFFERS)` for `/orders`, its
 // status filter and number search, the ⌘K order search (RPT-03), Account 360's orders,
 // `/dealer-credit` and the confirmation's credit position, and, with 1,600 orders still to send, the
-// views of `/orders` and their counts,
+// views of `/orders` and their counts and what one opened order reads,
 // run under the policies as an Executive, a General Manager, a Lead Converter and Accounts, as the
 // screens run them. Everything it made is removed at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI; it lives under tests/ for the helpers.
@@ -24,6 +24,11 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { leadSoldSql } from '../../src/queries/crm/lead-sold';
 import { dealerCreditQuery } from '../../src/queries/sales/dealer-credit';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
+import {
+  orderHistoryQuery,
+  orderPaidQuery,
+  orderPapersQuery,
+} from '../../src/queries/sales/order-record';
 import { orderViewCountsQuery, orderViewQuery } from '../../src/queries/sales/order-views';
 
 const ENTITY = 2;
@@ -341,6 +346,22 @@ async function main(): Promise<void> {
     await explainSql(`the counts of the four views, ${who}`, principal, (ctx) =>
       orderViewCountsQuery(scoped(ctx), ListOrderViewInput.parse({}), null),
     );
+  }
+  // One order opened: its History, what is paid and its Papers.
+  const [sent] = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select d.sales_order_id as id from dispatches d join sales_orders so on so.id = d.sales_order_id
+       where so.so_no like 'EXPLO/L/%' limit 1`,
+  );
+  const opened = { entityId: ENTITY, orderId: sent?.id ?? '' };
+  for (const [who, principal] of [
+    ['Executive', exec],
+    ['Accounts', accounts],
+    ['Lead Converter', lc],
+  ] as const) {
+    await explainSql(`an order's history, ${who}`, principal, () => orderHistoryQuery(opened));
+    await explainSql(`an order's paid sum, ${who}`, principal, () => orderPaidQuery(opened));
+    await explainSql(`an order's papers, ${who}`, principal, () => orderPapersQuery(opened));
   }
   await cleanUp();
   await asMigrator((m) => m`update price_lists set archived_at = now() where id = ${list}`);

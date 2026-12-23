@@ -286,6 +286,11 @@ import {
   listSalesOrdersAcross,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
+import {
+  readOrderHistory,
+  readOrderPaid,
+  readOrderPapers,
+} from '../../src/queries/sales/order-record';
 import { listOrderView } from '../../src/queries/sales/order-views';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { listQuoteView } from '../../src/queries/sales/quote-views';
@@ -624,6 +629,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listReferralPartners: (ctx) => listReferralPartners(ctx, { cursor: null }),
   listCommissionRules: (ctx) => listCommissionRules(ctx),
   listCodedReferralPartners: (ctx) => listCodedReferralPartners(ctx),
+  readOrderHistory: (ctx) => readOrderHistory(ctx, { entityId: 1, orderId: newId() }),
+  readOrderPaid: (ctx) => readOrderPaid(ctx, { entityId: 1, orderId: newId() }),
+  readOrderPapers: (ctx) => readOrderPapers(ctx, { entityId: 1, orderId: newId() }),
   readDealerOrderCredit: (ctx) =>
     readDealerOrderCredit(ctx, { entityId: 1, accountId: DEALER_WITH_LIMIT }, QUOTES_AT),
   searchLeads: (ctx) => searchLeads(ctx, { q: 'ram' }),

@@ -84,6 +84,7 @@ export * from './dto/quote';
 export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
+export * from './dto/order-record';
 export * from './dto/sales-order';
 export * from './dto/home';
 export * from './commands/org/update-entity';
