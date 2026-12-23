@@ -1,6 +1,6 @@
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type DeliveredEvent } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestUser, testTag } from '@shakti/db/testing';
-import { memoryKeyValue, type KeyValue } from '@shakti/domain';
+import { asMigrator, closeDb, createTestUser, principalFor, testTag } from '@shakti/db/testing';
+import { executeCommand, memoryKeyValue, withdrawLeave, type KeyValue } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverEvent } from '../src/workers/events/deliver';
 
@@ -166,11 +166,12 @@ describe('the events that change the leave on the schedule', () => {
   });
 
   it('leave cancelled takes the time away off, and a late approval event does not bring it back', async () => {
-    await asMigrator(
-      (m) => m`update leave_requests
-                  set state = 'cancelled', withdrawn_by = ${userId}, withdrawn_at = now(),
-                      withdraw_reason = 'Plans changed', approved_to_date = to_date
-                where id = ${leave}`,
+    const hr = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }]);
+    await executeCommand(
+      principalFor('hr_admin', [E], { id: hr.id }),
+      { entityIds: [E], requestId: newId() },
+      withdrawLeave,
+      { id: leave, lastDayKept: null, seenToDate: '2034-03-07', reason: 'The plans changed' },
     );
     await twice(changed());
     expect(await away()).toEqual([]);
