@@ -84,9 +84,14 @@ describe('how a question reaches the screen', () => {
     for (const call of fetched) expect(call.split(');\n')[0]).toContain('loading: () => null');
   });
 
-  it('the question before leaving a claim comes with the form, so it asks with no signal', () => {
+  it('the question before leaving a claim comes as the form opens, so it asks with no signal', () => {
     const editor = source('expenses/claim-editor.tsx');
-    expect(editor).toContain("import { ConfirmDialog } from '../screens/confirm-dialog';");
+    expect(editor).toContain('const guard = useLeaveGuard(unsaved);');
+    expect(editor).toContain('{guard.question}');
     expect(editor).not.toContain('next/dynamic');
+    // Fetched by the guard in an effect of its own, which waits for nothing to be unsaved or asked.
+    const guard = source('screens/use-leave-guard.tsx');
+    expect(guard).not.toContain('next/dynamic');
+    expect(guard).toMatch(/useEffect\(\(\) => \{\n {4}import\('\.\/leave-question'\)/);
   });
 });

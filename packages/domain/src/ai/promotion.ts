@@ -1,6 +1,6 @@
 import type { AgentRoleKey, PromotionFiguresDto } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import { automaticAvailable, automaticEarned, type AgentActionType } from './action-types';
 import { AGENT_DEFAULTS } from './agent-defaults';
 import { shareOf } from './shares';
@@ -41,7 +41,8 @@ export interface FigureFilter {
 
 /**
  * The decisions the promotion rule counts, per agent and action type, in the request's companies
- * named in `entityIds` (`agent_actions_record_idx`).
+ * named in `entityIds` (`agent_actions_record_idx`); never a rejection of a suggestion that was
+ * overtaken before it (`agent_actions.overtaken_by`).
  */
 export async function promotionDecisions(
   tx: RequestTx,
@@ -52,6 +53,8 @@ export async function promotionDecisions(
     inArray(a.entityId, [...filter.entityIds]),
     eq(a.autonomy, AGENT_DEFAULTS.promotion.countedAutonomy),
     inArray(a.state, ['approved', 'rejected']),
+    // A suggestion overtaken by a visit or by its project's end could only be rejected.
+    isNull(a.overtakenBy),
     gte(a.decidedAt, filter.since),
     lte(a.decidedAt, filter.until),
   ];

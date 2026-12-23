@@ -24,6 +24,19 @@ function firstIssuePath(
   return typeof path === 'string' && path !== '' ? path : undefined;
 }
 
+/** A path into an input as an input problem writes it: names, and positions in a list. */
+const INPUT_PATH = /^[a-z][a-z_]{0,40}(?:\.(?:[a-z][a-z_]{0,40}|\d{1,4})){0,8}$/i;
+
+/**
+ * The field a domain error names itself (a claim's line whose receipt cannot be used,
+ * `lines.2.receiptFileId`), when it is a path into the input; never an id or a text. Every error
+ * that names one is listed in `error-fields.test.ts`.
+ */
+function namedField(details: Readonly<Record<string, unknown>> | undefined): string | undefined {
+  const field = details?.field;
+  return typeof field === 'string' && INPUT_PATH.test(field) ? field : undefined;
+}
+
 /**
  * The catalogue reason an input schema names for its first problem, when it names one (a consent
  * text version, `consent_version_invalid`); otherwise undefined and the plain input sentence.
@@ -52,7 +65,9 @@ export function actionFailure(
   if (domain.code === 'internal' || domain.code === 'integration_unavailable') {
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };
   }
-  const field = domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined;
+  const field =
+    (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
+    namedField(domain.details);
   return field === undefined ? { ok: false, error } : { ok: false, error, field };
 }
 
