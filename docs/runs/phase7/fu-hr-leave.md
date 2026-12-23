@@ -5,9 +5,9 @@
 | Branch | `fix/fu-hr-leave` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456) and screen (lane 496) built on Opus 5.6 at high, seat 19 |
-| State | done reported |
-| Next step | review; then the prep lane, which settles the six pictures and makes the new one's baselines |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456), screen (lane 496) and fixes (lane 566) built on Opus 5.6 at high, seat 19 |
+| State | fixes reported |
+| Next step | the lead's decision on the board's extra day (Report, Fixes); then the prep lane, which settles the six pictures and makes the new one's baselines |
 
 ## Brief
 HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -148,11 +148,17 @@ Opus 5.6 at high. No skill loaded in this lane. Points 1 and 2 are built and poi
 ### Fixes, 23-12-2026 (VM clock), seat 19, lane 566
 Opus 5.6 at high. No skill loaded in this lane. Of the nine findings, six are fixed (1, 2, 3, 6, 8, 9) and three are left (4, 5, 7).
 
+**A decision for the lead, before the merge: the board marks the day after a leave's last day as Away.** This slice may not change the board's screen, so it is not fixed.
+- **The fault:** in the week view, `awayIn()` in `apps/web/src/components/schedule/board-grid.tsx` counts the day an absence ends on, and an approved leave ends at the midnight after its last day. A throwaway test showed it: leave of 07-04-2036 to 08-04-2036 marks three days, the 9th included; an end at 23:59 marks two.
+- **What it does:** every approved leave looks one day too long on the board. The clash check is right, so a visit on the 9th is not refused.
+- **The fix, one line:** `istDay(new Date(a.endsAt)) >= day` becomes `istDay(new Date(lastMinuteAway(a.endsAt))) >= day`, with `lastMinuteAway` from `../../screens/schedule` (made in this lane).
+- **Its test,** for "the board grid" in `schedule.test.tsx`: a `BoardGrid` over a week, one engineer and one `away` from `2036-04-06T18:30:00.000Z` to `2036-04-08T18:30:00.000Z`; the word Away appears twice, where it appears three times today.
+
 | # | Outcome | What changed, or why not | Test |
 |---|---|---|---|
 | 1 | fixed | The guard refuses a person's removal of a leave's time away (`unavailability_approved_leave`), with a sentence of its own; the list names it Approved leave and offers no Remove | `schedule.test.ts` in domain and in db; `away-panel.test.tsx` |
 | 2 | fixed | SECURITY's scheduling board paragraph names the exception | none: a document |
-| 3 | fixed in the list | An end at midnight in India reads 23:59 the day before (`lastMinuteAway()`). **The board has the same fault, not fixed: see below** | `schedule.test.ts` and `away-panel.test.tsx` in web |
+| 3 | fixed in the list | An end at midnight in India reads 23:59 the day before (`lastMinuteAway()`). The board has the same fault, not fixed: the decision above | `schedule.test.ts` and `away-panel.test.tsx` in web |
 | 4 | left | More than a few lines: `hr.employee.update` would have to write and remove rows of another module, through a new definer and an event of its own | none |
 | 5 | left | More than a few lines: `hr.leave.cancel` takes the request back only for the person who asked or whose leave it is, so the page must learn who the caller is; and it has 0.9 kB of its budget left | none |
 | 6 | fixed | The schedule's help says that approved leave arrives by itself; the label of finding 1 tells the two rows apart | the label, in `away-panel.test.tsx` |
@@ -168,8 +174,6 @@ Opus 5.6 at high. No skill loaded in this lane. Of the nine findings, six are fi
 
 **Files of the brief's "Do not touch" list:** `schedule-unavailability.ts` gained one line, `constraintReasons` on the remove command, and its comment. Finding 1 names the refusal "with a plain reason", and this line gives it. Nothing else on the list changed.
 
-**The board shows one day too many (finding 3's cause, in a file this slice may not touch).** In the week view, `awayIn()` in `board-grid.tsx` counts the day an absence ends on, and a leave ends at the midnight after its last day. Tried in a throwaway test: leave of 07-04-2036 to 08-04-2036 marks three days as Away, the 9th included; an end at 23:59 marks two. The clash check is right, so a visit on the 9th is not refused. The fix is `istDay(new Date(lastMinuteAway(a.endsAt)))` there, with a test. It matters more than the list, since every approved leave shows it: it belongs before the merge, on the lead's word.
-
 **Finding 4 weighs more now.** After HR corrects a wrong sign-in, a scheduler can no longer take the row off the wrong person, only book over it.
 
 **Tests added (6):** 1 in `packages/db/tests/security/schedule.test.ts`; 1 in `packages/domain/tests/commands/schedule.test.ts`; 2 in the new `apps/web/src/components/schedule/away-panel.test.tsx`; 2 in `apps/web/src/screens/schedule.test.ts`; and one more check in the journey of `hr.spec.ts`.
@@ -181,7 +185,9 @@ Opus 5.6 at high. No skill loaded in this lane. Of the nine findings, six are fi
 - `pnpm build` passed; `js-budget`: every page within its budget (137), `/hr/people/[id]` 246.1 of 247 kB and `/projects/schedule` 230.6 of 231 kB. No limit raised.
 - `check-doc-links.py`: the one finding of the early check, this file's `ORPHAN`.
 - `EXPLAIN (ANALYZE)`: none; no list or search was added, and the list's query is the same.
-- **Not run yet:** the journeys (`hr`, `schedule`, `help`), which wait for a fresh database of their own.
+- **Journeys** (`hr`, `schedule`, `help`; on a fresh database of their own, with the final code built again): 57 passed, 4 skipped (`help`'s own per-project skips), none failed and none needed its second try. The new check of finding 8, that the focus is in Leave type, passed in the three projects; it was not tried against the old code.
+- **Pictures: not compared** (`--ignore-snapshots`), since this ran outside the Playwright image. `leave-ask-for-person-dialog` still has no baseline, and the six pictures the `done` report could not settle are as they were: the prep lane's.
+- After the suite, the unit tests and the lint, one comment in `away-panel.tsx` moved; its lint, format, unit tests and the build were run again. No command, query, policy or suite changed after the full security run.
 
 **For the merge with `fix/fu-projects-truth`:** `away-panel.tsx` conflicts at the Remove button only. Keep that branch's button, which opens its question, inside this branch's `item.approvedLeave ? null : (...)`. Its question prints the end with `formatDateTime(item.endsAt)`; use `lastMinuteAway()` there too. The migrations and the generated documents clash as well, as with any two slices.
 
