@@ -50,7 +50,9 @@ export function SettingsScreen() {
       <Section title={t('settings.phone')}>
         <Facts>
           {person === null || person.email === '' ? null : (
-            <Fact label={t('settings.name')}>{person.email}</Fact>
+            <Fact label={t('settings.name')} long>
+              {person.email}
+            </Fact>
           )}
           <Fact label={t('settings.versionLabel')}>{appVersion()}</Fact>
         </Facts>

@@ -182,7 +182,7 @@ export function Actions({
   }
   return (
     <View className="flex-row items-stretch gap-2">
-      {other === undefined ? null : <View className="shrink grow">{other}</View>}
+      {other === undefined ? null : <View className={three ? 'grow' : 'shrink grow'}>{other}</View>}
       {main === undefined ? null : (
         <View className="shrink" style={{ flexGrow: 2 }}>
           {main}

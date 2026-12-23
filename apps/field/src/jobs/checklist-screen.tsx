@@ -24,7 +24,7 @@ import {
   Wrong,
   type Part,
 } from '../components/ui';
-import { savedAt, whenOf } from '../dates';
+import { saidWhen, savedAt, whenOf } from '../dates';
 import { t } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
 import { PhotoTiles } from '../uploads/photo-tiles';
@@ -181,7 +181,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
       <Section title={t('checklist.earlier')}>
         <Facts>
           {before.map((i) => (
-            <Fact key={i.id} label={whenOf(i.submittedAt, now)}>
+            <Fact key={i.id} label={whenOf(i.submittedAt, now)} long>
               {i.rejectReason ?? t('checklist.states.rejected')}
             </Fact>
           ))}
@@ -248,7 +248,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
               : shown === 'signed_off'
                 ? t('checklist.signedOff')
                 : t('checklist.atOffice', {
-                    when: last === undefined ? '' : whenOf(last.submittedAt, now),
+                    when: last === undefined ? '' : saidWhen(last.submittedAt, now),
                   })}
           </Body>
         )}
@@ -544,7 +544,7 @@ function SentAnswers({
             />
           </View>
         ) : (
-          <Fact key={item.key} label={item.label}>
+          <Fact key={item.key} label={item.label} long={item.kind === 'text'}>
             {answerWords(value)}
           </Fact>
         ),

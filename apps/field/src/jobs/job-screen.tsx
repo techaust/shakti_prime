@@ -410,6 +410,7 @@ function mainOf(
       return (
         <Button
           label={t(next.kind === 'correct' ? 'jobs.main.correct' : 'jobs.main.checklist')}
+          {...(next.kind === 'correct' ? { name: t('jobs.main.correctName') } : {})}
           onPress={() => {
             onOpen({ kind: 'checklist', stepKey: next.step.key });
           }}

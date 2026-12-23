@@ -69,8 +69,7 @@ export function SignaturePad({
     >
       <View
         pointerEvents="none"
-        className="absolute inset-x-0 border-t border-border-strong"
-        style={{ bottom: 40, marginHorizontal: 32 }}
+        className="absolute right-8 bottom-10 left-8 border-t border-border-strong"
       />
       {segments.map(({ a, b, key }) => {
         const length = Math.max(LINE, Math.hypot(b.x - a.x, b.y - a.y));

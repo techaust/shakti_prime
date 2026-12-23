@@ -400,11 +400,11 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
       {page.depths.length === 0 ? null : (
         <Section title={t('survey.depths')}>
           <WellPicture />
-          {page.depths.map((field, i) => box(field, i + 1))}
+          <View className="gap-5 pt-2">{page.depths.map((field, i) => box(field, i + 1))}</View>
         </Section>
       )}
       <Section title={t(survey.kind === 'pump' ? 'survey.pump' : 'survey.roof')}>
-        {page.rest.map((field) => box(field))}
+        <View className="gap-5">{page.rest.map((field) => box(field))}</View>
       </Section>
       <Section title={t('survey.photosTitle')}>
         {started ? (
@@ -455,27 +455,25 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
           <Notice tone="info">{t('survey.saveFirst')}</Notice>
         )}
       </Section>
-      <Section title={t('survey.remarksTitle')}>
-        <View ref={partOf('remarks')}>
-          <Field
-            label={surveyLabel('remarks')}
-            hint={t('survey.remarksHint')}
-            error={wrongRemarks}
-            value={remarks}
-            multiline
-            maxLength={REMARKS_MAX}
-            onChangeText={(value) => {
-              set('remarks', value);
-            }}
-            onFocus={() => {
-              setTyping('remarks');
-            }}
-            onBlur={() => {
-              setTyping(undefined);
-            }}
-          />
-        </View>
-      </Section>
+      <View ref={partOf('remarks')} className="pt-2">
+        <Field
+          label={surveyLabel('remarks')}
+          hint={t('survey.remarksHint')}
+          error={wrongRemarks}
+          value={remarks}
+          multiline
+          maxLength={REMARKS_MAX}
+          onChangeText={(value) => {
+            set('remarks', value);
+          }}
+          onFocus={() => {
+            setTyping('remarks');
+          }}
+          onBlur={() => {
+            setTyping(undefined);
+          }}
+        />
+      </View>
       {removing.question}
       <Question
         open={asking}

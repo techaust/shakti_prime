@@ -1,7 +1,7 @@
 import { useDraft } from '../capture/drafts';
 import type { ChecklistDraft, SurveyDraft } from '../capture/draft-kinds';
 import { OpenRow, StateLabel, type IconName, type StateTone } from '../components/ui';
-import { dayOf, whenOf } from '../dates';
+import { dayOf, saidWhen } from '../dates';
 import { t } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
 import { answeredCount, earlierAnswers, formOf, NOTHING_ANSWERED } from './checklist-answers';
@@ -63,7 +63,7 @@ function SurveyRow({ records, project, now, onPress }: WorkRowProps) {
         sent
           ? survey.submittedAt === null
             ? undefined
-            : t('jobs.submittedOn', { when: whenOf(survey.submittedAt, now) })
+            : t('jobs.submittedOn', { when: saidWhen(survey.submittedAt, now) })
           : survey.submitWaiting
             ? t('jobs.waitsToGo')
             : answered(total - surveyLeft(survey, typed).length, total)
@@ -105,7 +105,7 @@ function ChecklistRow({
         waiting
           ? t('jobs.waitsToGo')
           : last !== undefined && last.state !== 'rejected'
-            ? t('jobs.sentOn', { when: whenOf(last.submittedAt, now) })
+            ? t('jobs.sentOn', { when: saidWhen(last.submittedAt, now) })
             : canFill
               ? answered(answeredCount(items, form), items.length)
               : undefined

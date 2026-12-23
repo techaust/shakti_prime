@@ -211,9 +211,14 @@ function FullCamera({
             </View>
             <View className="gap-4 px-4 py-4">
               {failed ? <Notice>{t('capture.photoFailed')}</Notice> : null}
-              <Text accessibilityLiveRegion="polite" className="text-body-phone text-text-muted">
-                {[note, placeWords(place)].filter((v) => v !== undefined).join(' ')}
-              </Text>
+              <View>
+                {note === undefined ? null : (
+                  <Text className="text-body-phone text-text">{note}</Text>
+                )}
+                <Text accessibilityLiveRegion="polite" className="text-body-phone text-text-muted">
+                  {placeWords(place)}
+                </Text>
+              </View>
               <View className="flex-row items-center">
                 <View className="flex-1 items-start">
                   {/* Off while a photo is being kept: it is there to be looked at once it is. */}

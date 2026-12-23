@@ -47,7 +47,7 @@ export function WellPicture() {
       {/* The pipe from the pump up to the outlet. */}
       <View
         className="absolute border-l-2 border-t-2 border-r-2 border-text"
-        style={{ top: OUTLET, left: '50%', width: 80, height: 10, marginLeft: -1 }}
+        style={{ top: OUTLET, left: '50%', width: 56, height: 10, marginLeft: -1 }}
       />
       <View
         className="absolute bg-text"
@@ -93,7 +93,7 @@ function Depth({
         height: to - from - 2,
         ...(side === 'left'
           ? { right: '50%', marginRight: WELL / 2 + 16 }
-          : { left: '50%', marginLeft: 92 }),
+          : { left: '50%', marginLeft: 68 }),
       }}
     >
       {side === 'left' ? children : null}
