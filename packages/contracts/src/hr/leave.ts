@@ -53,12 +53,14 @@ const LeavePartToCancel = {
 /**
  * `hr.leave.withdraw`: HR cancels approved leave, whole or its days after a last day kept, with a
  * reason. `seenToDate` is the last day the screen showed, so leave that has changed since is not
- * cut a second time.
+ * cut a second time; `seenDaysKept` the days it said stay leave, so a holiday or a shift changed
+ * meanwhile is not saved unseen.
  */
 export const WithdrawLeaveInput = z
   .object({
     ...LeavePartToCancel,
     seenToDate: CalendarDateSchema,
+    seenDaysKept: z.number().min(0).nullable().default(null),
     reason: z.string().trim().min(1).max(300),
   })
   .strict();
@@ -93,9 +95,24 @@ export const LeaveRequestDto = z
   .strict();
 export type LeaveRequestDto = z.infer<typeof LeaveRequestDto>;
 
+/**
+ * The cancelled working days that are gone or today, by India's calendar: without a check-in, each
+ * then counts as Absent.
+ */
+export const LEAVE_DAYS_ABSENT = ['none', 'gone', 'today', 'gone_and_today'] as const;
+
 /** What cancelling approved leave does, worked out once for the question and for the command. */
 export const LeaveWithdrawalDto = z
   .object({
+    /** The leave's last day as it stood when this was worked out. */
+    leaveToDate: CalendarDateSchema,
+    /** The first and the last day cancelled. */
+    cancelledFrom: CalendarDateSchema,
+    cancelledTo: CalendarDateSchema,
+    /** `none` for somebody with no shift, whose days are never counted as Absent. */
+    daysAbsent: z.enum(LEAVE_DAYS_ABSENT),
+    /** Whether the leave stood on the visit schedule, so its days are free for visits again. */
+    onSchedule: z.boolean(),
     /** The working days given back; 0 when only days off were cancelled. */
     daysReturned: z.number().min(0),
     /** The working days that stay leave; 0 when all of it is cancelled. */

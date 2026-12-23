@@ -61,13 +61,14 @@ describe('leave days', () => {
     ).toBe(0);
   });
 
-  it('splits a shortened leave into the days given back and the days that stay', () => {
-    expect(shortenLeaveDays(8, 3)).toEqual({ returned: 3, kept: 5 });
+  it('splits a shortened leave into the days that stay, counted afresh, and all the rest', () => {
+    expect(shortenLeaveDays(8, 5)).toEqual({ returned: 3, kept: 5 });
     // Only days off were cut off.
-    expect(shortenLeaveDays(8, 0)).toEqual({ returned: 0, kept: 8 });
-    expect(shortenLeaveDays(2.5, 2)).toEqual({ returned: 2, kept: 0.5 });
-    // Nothing would stay, or a shift changed since makes more days of the end than were taken.
-    expect(shortenLeaveDays(3, 3)).toBeUndefined();
-    expect(shortenLeaveDays(3, 4)).toBeUndefined();
+    expect(shortenLeaveDays(8, 8)).toEqual({ returned: 0, kept: 8 });
+    expect(shortenLeaveDays(2.5, 2)).toEqual({ returned: 0.5, kept: 2 });
+    // A shift with more working days now never takes more than the leave had.
+    expect(shortenLeaveDays(5, 6)).toEqual({ returned: 0, kept: 5 });
+    // Nothing would stay.
+    expect(shortenLeaveDays(3, 0)).toBeUndefined();
   });
 });

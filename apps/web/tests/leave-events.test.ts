@@ -6,7 +6,7 @@ import { deliverEvent } from '../src/workers/events/deliver';
 
 // The delivery of the four events the schedule's leave follows (docs/03-roadmap-appendix/phase5.md
 // §6.4) through the worker registry, on real Postgres: the person's time away equals the leave as
-// it stands, in the event's company alone, once or twice delivered and in any order. The people and
+// it stands, in the leave's company alone, once or twice delivered and in any order. The people and
 // the leave are this file's own, in company 4 and in 2034, and are removed at the end.
 
 const E = 4;
@@ -78,8 +78,8 @@ const signInChanged = (entityId = E): DeliveredEvent => ({
   aggregateId: employee,
   payload: { v: 1, employeeId: employee },
 });
-const visitPeopleChanged = (personId: string): DeliveredEvent => ({
-  ...approved(),
+const visitPeopleChanged = (personId: string, entityId = E): DeliveredEvent => ({
+  ...approved(entityId),
   type: 'projects.visit_people.changed',
   aggregateType: 'user',
   aggregateId: personId,
@@ -161,6 +161,25 @@ describe('the events that change the leave on the schedule', () => {
     await twice(visitPeopleChanged(userId));
     expect(await people()).toEqual([]);
     await setRole('field_engineer');
+    await twice(visitPeopleChanged(userId));
+    expect(await people()).toEqual([userId]);
+  });
+
+  it('a person who goes on visits in another company brings the leave of this one, and takes it off', async () => {
+    const setRole = (key: string, entityId: number) =>
+      asMigrator(async (m) => {
+        await m`delete from user_entity_roles where user_id = ${userId} and entity_id = ${entityId}`;
+        await m`insert into user_entity_roles (id, user_id, entity_id, role_id, created_by)
+                select ${newId()}, ${userId}, ${entityId}, id, ${userId} from roles where key = ${key}`;
+      });
+    await setRole('accounts', E);
+    await setRole('field_engineer', OTHER);
+    await twice(visitPeopleChanged(userId, OTHER));
+    expect(await away()).toMatchObject([{ entity: E, person: userId }]);
+    await setRole('accounts', OTHER);
+    await twice(visitPeopleChanged(userId, OTHER));
+    expect(await away()).toEqual([]);
+    await setRole('field_engineer', E);
     await twice(visitPeopleChanged(userId));
     expect(await people()).toEqual([userId]);
   });

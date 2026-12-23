@@ -28,6 +28,7 @@ import {
 } from '../../commands/projects/schedule-shared';
 import {
   findScheduleConflicts,
+  istDay,
   istMidnight,
   suggestSlots,
   type VisitFact,
@@ -401,6 +402,10 @@ export async function listUnavailability(
 ): Promise<UnavailabilityListDto> {
   const input = parseQueryInput(ScheduleCompanyInput, rawInput, 'projects.unavailability.list');
   requireScheduler(ctx, input.entityId);
+  // Whoever books visits is told approved leave from today on, never the days of it gone by.
+  const today = istMidnight(istDay(new Date()));
+  const from = (r: { startsAt: Date; leaveRequestId: string | null }) =>
+    r.leaveRequestId !== null && r.startsAt < today ? today : r.startsAt;
   const u = schema.unavailability;
   const rows = await ctx.tx
     .select()
@@ -413,7 +418,7 @@ export async function listUnavailability(
       id: r.id,
       entityId: r.entityId,
       personId: r.personId,
-      startsAt: r.startsAt.toISOString(),
+      startsAt: from(r).toISOString(),
       endsAt: r.endsAt.toISOString(),
       kind: r.kind,
       note: r.note,

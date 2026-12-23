@@ -4,6 +4,7 @@ import {
   type LeaveWithdrawnDto,
   type Principal,
   type RoleKey,
+  type SalarySheetCheckDto,
   type SalarySheetContentDto,
   SYSTEM_WORKERS_PRINCIPAL_ID,
 } from '@shakti/contracts';
@@ -46,6 +47,7 @@ import { checkSalarySheetMonth } from '../../src/queries/hr/salary-sheets';
 const E = 3;
 const TAG = testTag(6);
 const YEAR = 1990 + Math.floor(Math.random() * 28);
+const JOINED = `${String(YEAR)}-01-01`;
 
 /** The Monday of the week that holds a day of the test year. */
 const mondayOf = (month: number, day: number, year = YEAR): Date => {
@@ -82,7 +84,7 @@ async function staff(shiftId: string | null) {
     userId: engineer.id,
     shiftId,
     name: `Leave days ${TAG}`,
-    joinedOn: '1985-01-01',
+    joinedOn: JOINED,
   });
   return id;
 }
@@ -126,7 +128,7 @@ async function onLeave(employeeId: string, from: string, to: string): Promise<st
       id: employeeId,
       entityId: E,
       shiftId: rows[0]?.shift ?? null,
-      joinedOn: '1985-01-01',
+      joinedOn: JOINED,
       leftOn: null,
     };
     const { days } = await loadAttendanceDays(tx, [who], from, to, new Date());
@@ -172,6 +174,9 @@ afterAll(async () => {
     m.begin(async (tx) => {
       await tx`delete from unavailability where leave_request_id in (
                  select id from leave_requests where leave_type_id = ${casual})`;
+      // Nobody of this file is on the staff of a month another suite reads.
+      await tx`update employees set active = false, left_on = ${`${String(YEAR + 1)}-12-31`}
+                where entity_id = ${E} and name like ${`Leave days%${TAG}`}`;
       await tx`delete from holidays where entity_id = ${E} and name like ${`%${TAG}`}`;
     }),
   );
@@ -327,10 +332,16 @@ describe('one number everywhere', () => {
     const line = (content: SalarySheetContentDto) =>
       content.lines.find((l) => l.employeeId === employee);
     const before = line(made)?.paidLeaveDays ?? 0;
-    const check = await asPrincipal(hr, (ctx) =>
-      checkSalarySheetMonth(ctx, { entityId: E, month }),
-    );
-    expect(check.lines.find((l) => l.employeeId === employee)).toMatchObject({
+    let checked: SalarySheetCheckDto['lines'][number] | undefined;
+    for (let cursor: string | null = null, more = true; more;) {
+      const page: SalarySheetCheckDto = await asPrincipal(hr, (ctx) =>
+        checkSalarySheetMonth(ctx, { entityId: E, month, cursor }),
+      );
+      checked ??= page.lines.find((l) => l.employeeId === employee);
+      cursor = page.nextCursor;
+      more = cursor !== null;
+    }
+    expect(checked).toMatchObject({
       changed: true,
       paidLeaveDays: days.length,
     });
@@ -370,6 +381,72 @@ describe('one number everywhere', () => {
   });
 });
 
+describe('the days cancelled, as the question names them', () => {
+  const asked = (id: string, lastDayKept: string | null, now: Date) =>
+    asPrincipal(hr, (ctx) => getLeaveWithdrawal(ctx, { id, lastDayKept }, now));
+  const noon = (date: string) => new Date(`${date}T06:30:00.000Z`);
+
+  it('says the first and last of them, and which are gone or today without a check-in', async () => {
+    const week = mondayOf(2, 12);
+    const employee = await staff(shifts.six);
+    // Monday to the Sunday after next, a day off.
+    const leave = await approved(employee, on(week, 0), on(week, 13));
+    const all = { leaveToDate: on(week, 13), cancelledTo: on(week, 13) };
+    expect(await asked(leave.id, null, noon(on(week, -1)))).toMatchObject({
+      ...all,
+      cancelledFrom: on(week, 0),
+      daysAbsent: 'none',
+    });
+    const absent = async (lastDayKept: string | null, now: Date) =>
+      (await asked(leave.id, lastDayKept, now)).daysAbsent;
+    expect(await absent(null, noon(on(week, 0)))).toBe('today');
+    expect(await absent(null, noon(on(week, 2)))).toBe('gone_and_today');
+    expect(await asked(leave.id, on(week, 2), noon(on(week, 2)))).toMatchObject({
+      ...all,
+      cancelledFrom: on(week, 3),
+      daysAbsent: 'none',
+    });
+    expect(await absent(on(week, 1), noon(on(week, 2)))).toBe('today');
+    // The Sunday is a day off, which is never Absent, today or gone.
+    expect(await absent(null, noon(on(week, 6)))).toBe('gone');
+    expect(await absent(on(week, 5), noon(on(week, 6)))).toBe('none');
+    expect(await absent(null, noon(on(week, 20)))).toBe('gone');
+    // Midnight in India, not in UTC, begins the day.
+    expect(await absent(null, new Date(`${on(week, -1)}T18:29:59.000Z`))).toBe('none');
+    expect(await absent(null, new Date(`${on(week, -1)}T18:30:00.000Z`))).toBe('today');
+    // Nobody without a shift is Absent.
+    await setShiftOf(employee, null);
+    expect(await absent(null, noon(on(week, 2)))).toBe('none');
+  });
+
+  it('says whether the leave stands on the visit schedule', async () => {
+    const week = mondayOf(5, 14, 2061);
+    const engineer = await person('field_engineer');
+    const clerk = await person('tele_caller_cc');
+    const answers = [];
+    for (const who of [engineer, clerk]) {
+      const { id } = await run<{ id: string }>(hr, createEmployee, {
+        entityId: E,
+        userId: who.id,
+        name: `Leave days ${TAG}`,
+        joinedOn: JOINED,
+      });
+      const [coming, gone] = [
+        await approved(id, on(week, 0), on(week, 2)),
+        await approved(id, on(mondayOf(6, 11), 0), on(mondayOf(6, 11), 1)),
+      ];
+      answers.push([
+        (await shown(coming.id, null)).onSchedule,
+        (await shown(gone.id, null)).onSchedule,
+      ]);
+    }
+    expect(answers).toEqual([
+      [true, false],
+      [false, false],
+    ]);
+  });
+});
+
 describe('why HR cancelled leave', () => {
   it('stands on the leave and its movement alone: not on the trail, an event or a notice', async () => {
     const week = mondayOf(9, 10);
@@ -385,6 +462,8 @@ describe('why HR cancelled leave', () => {
          where created_at > now() - interval '10 minutes' and strpos(outbox_events::text, ${reason}) > 0
         union all select 'notice' from notifications
          where created_at > now() - interval '10 minutes' and strpos(notifications::text, ${reason}) > 0
+        union all select 'idempotency' from idempotency_keys
+         where strpos(idempotency_keys::text, ${reason}) > 0
         union all select 'request' from leave_requests where withdraw_reason = ${reason}
         union all select 'movement' from leave_balances where reason = ${reason}`,
     );
@@ -410,7 +489,7 @@ describe('why HR cancelled leave', () => {
       entityId: E,
       userId: lead.id,
       name: `Leave days lead ${TAG}`,
-      joinedOn: '1985-01-01',
+      joinedOn: JOINED,
     });
     const own = await person('field_engineer');
     const { id: employee } = await run<{ id: string }>(hr, createEmployee, {
@@ -419,7 +498,7 @@ describe('why HR cancelled leave', () => {
       managerId: leadEmployee,
       shiftId: shifts.six,
       name: `Leave days ${TAG}`,
-      joinedOn: '1985-01-01',
+      joinedOn: JOINED,
     });
     const leave = await approved(employee, on(week, 0), on(week, 4));
     const reason = `A private reason ${newId()}`;

@@ -395,7 +395,15 @@ export const withdrawLeave = defineCommand({
   peopleOnly: true,
   input: WithdrawLeaveInput,
   output: LeaveWithdrawnDto,
-  auditFields: ['state', 'toDate', 'leaveDays', 'cancelReason', 'movementKind'],
+  auditFields: ['state', 'toDate', 'leaveDays', 'cancelReasonGiven', 'movementKind'],
+  // Why somebody's leave ended can be about their health. The words stay on the leave, for whoever
+  // reads it; the trail, which more people read, says only that a reason was given.
+  auditInput: ({ id, lastDayKept, seenToDate, seenDaysKept }) => ({
+    id,
+    lastDayKept,
+    seenToDate,
+    seenDaysKept,
+  }),
   constraintReasons: { leave_balances_return_sum: 'leave_changed' },
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
@@ -406,13 +414,18 @@ export const withdrawLeave = defineCommand({
         reason: 'leave_changed',
       });
     }
-    const { toDate, ...outcome } = await planLeaveWithdrawal(ctx, before, input.lastDayKept);
+    const outcome = await planLeaveWithdrawal(ctx, before, input.lastDayKept, ctx.now);
+    if (input.seenDaysKept !== null && input.seenDaysKept !== outcome.daysKept) {
+      throw new DomainError('conflict', 'the days that stay leave are not those the caller saw', {
+        reason: 'leave_changed',
+      });
+    }
     const r = schema.leaveRequests;
     const [row] = await ctx.tx
       .update(r)
       .set({
         state: to,
-        toDate,
+        toDate: input.lastDayKept ?? before.toDate,
         // Leave cancelled whole keeps its days, as the record of what was approved.
         ...(input.lastDayKept === null ? {} : { days: daysValue(outcome.daysKept) }),
         withdrawnBy: ctx.principal.id,
@@ -433,7 +446,7 @@ export const withdrawLeave = defineCommand({
         state: row.state,
         toDate: row.toDate,
         leaveDays: Number(row.days),
-        cancelReason: row.withdrawReason,
+        cancelReasonGiven: true,
       },
     });
     // Only days off were cancelled: the leave is shorter, and the balance has nothing to take back.

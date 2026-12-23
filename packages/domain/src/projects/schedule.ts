@@ -26,7 +26,8 @@ export interface VisitFact {
 
 /** A person's time away. */
 export interface AwayFact {
-  id: string;
+  /** Null for approved leave the schedule does not hold yet, read as a visit or a crew is saved. */
+  id: string | null;
   personId: string;
   startsAt: Date;
   endsAt: Date;

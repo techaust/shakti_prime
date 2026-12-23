@@ -68,10 +68,13 @@ export interface ShortenedLeave {
 }
 
 /**
- * Splits the `days` an approved leave takes when `cut` working days at its end are cancelled. The
- * days that stay are the old number less those, so the two always add up to what was taken.
- * Undefined when none would stay: the leave is then cancelled whole.
+ * Splits the `days` an approved leave takes when it is cut short, by `working`: the working days
+ * from its first day to the last one kept, counted afresh. Those stay, and everything else goes
+ * back, so the two always add up to what was taken. Cutting leave short never takes more days than
+ * it had, also when the shift now has more working days. Undefined when none would stay: the leave
+ * is then cancelled whole.
  */
-export function shortenLeaveDays(days: number, cut: number): ShortenedLeave | undefined {
-  return cut < days ? { returned: cut, kept: days - cut } : undefined;
+export function shortenLeaveDays(days: number, working: number): ShortenedLeave | undefined {
+  const kept = Math.min(days, working);
+  return kept > 0 ? { returned: days - kept, kept } : undefined;
 }

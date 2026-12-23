@@ -13,7 +13,11 @@ import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { isAgent } from '../../command/run-command';
-import { visitPeopleChanged } from '../../projects/visit-people';
+import {
+  emitVisitPeopleChanged,
+  peopleOfVisitsAlone,
+  visitPeopleChanged,
+} from '../../projects/visit-people';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
 import { recordReversal } from '../agents/demotion';
@@ -148,7 +152,7 @@ export const proposeSlot = defineCommand({
         ...(row.subsidyStage === null ? {} : { subsidyStage: row.subsidyStage }),
       },
     });
-    await visitPeopleChanged(ctx, [row]);
+    await visitPeopleChanged(ctx, row.entityId, [row.id]);
     return slotDto(row, conflicts);
   },
 });
@@ -239,6 +243,12 @@ export const moveSlot = defineCommand({
       endsAt,
     });
     const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
+    const changed =
+      startsAt.getTime() !== row.startsAt.getTime() ||
+      endsAt.getTime() !== row.endsAt.getTime() ||
+      input.engineerId !== row.engineerId ||
+      input.crewId !== row.crewId;
+    const peopleBefore = changed ? await peopleOfVisitsAlone(ctx, row.entityId, [row.id]) : null;
     const written = await writeSlot(ctx, row, {
       state: moved.to,
       engineerId: input.engineerId,
@@ -271,8 +281,13 @@ export const moveSlot = defineCommand({
       before: slotAudit(row),
       after: slotAudit(written, conflicts),
     });
-    if (written.engineerId !== row.engineerId || written.crewId !== row.crewId) {
-      await visitPeopleChanged(ctx, [row, written]);
+    // A visit that has passed holds nobody's leave on the board, so one given another time tells of
+    // its people again, whoever they are, as one given to somebody else does.
+    if (peopleBefore !== null) {
+      emitVisitPeopleChanged(ctx, written.entityId, [
+        ...peopleBefore,
+        ...(await peopleOfVisitsAlone(ctx, written.entityId, [written.id])),
+      ]);
     }
     return slotDto(written, conflicts);
   },
@@ -333,7 +348,7 @@ export const cancelSlot = defineCommand({
       },
       after: { slotState: written.state, cancelReason: written.cancelReason },
     });
-    await visitPeopleChanged(ctx, [row]);
+    await visitPeopleChanged(ctx, row.entityId, [row.id]);
     return slotDto(written);
   },
 });
@@ -373,7 +388,7 @@ export const doneSlot = defineCommand({
       before: { slotState: row.state },
       after: { slotState: written.state, doneNote: written.doneNote },
     });
-    await visitPeopleChanged(ctx, [row]);
+    await visitPeopleChanged(ctx, row.entityId, [row.id]);
     return slotDto(written);
   },
 });

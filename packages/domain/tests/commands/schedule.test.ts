@@ -1216,11 +1216,17 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     const project = await makeProject();
     const leave = await approvedLeave(helper, '2097-03-10', '2097-03-11');
     expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 0 });
-    const booked = await run<ScheduleSlotDto>(
-      manager,
-      proposeSlot,
-      visit(project, { engineerId: helper.id }, '10:00', '11:00'),
-    );
+    const first = visit(project, { engineerId: helper.id }, '10:00', '11:00');
+    // The save names the leave before the board holds it; the board's own check does not, since it
+    // would let whoever books visits look a person's leave up day by day.
+    expect(await failure(manager, proposeSlot, first)).toMatchObject({
+      reason: 'schedule_conflict',
+      details: { conflicts: [{ kind: 'unavailable', personId: helper.id }] },
+    });
+    const booked = await run<ScheduleSlotDto>(manager, proposeSlot, {
+      ...first,
+      overrideReason: 'they come back for the visit',
+    });
     expect(await toldOf(helper)).toBe(1);
     expect(await followPerson(helper)).toEqual({ recorded: 1, removed: 0 });
     // Another company's schedule holds nothing of it.
