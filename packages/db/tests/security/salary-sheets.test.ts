@@ -5,11 +5,12 @@
 // read nothing and run no definer. No request role writes the tables: a version, its lines and the
 // runs it took are written by app.salary_sheet_issue(), which checks in SQL that the lines name the
 // month's people each once and that their money equals the ledgers'; a version's file is set once.
-// Company 4 holds this file's rows, in a random month of 1907 to 1940 (India's time was +05:30
-// throughout), so no earlier run's rows meet this one's. Every amount is a synthetic test value.
+// Company 4 holds this file's rows, in a year of 1907 to 1940 (India's time was +05:30 throughout)
+// in which it has no sheet, reimbursement run or incentive yet; they are removed at the end, and
+// those of a stopped run in the set-up. Every amount is a synthetic test value.
 import { hasGrant, newId, ROLE_KEYS, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withRequestContext } from '../../src/context';
 import {
   asMigrator,
@@ -19,11 +20,11 @@ import {
   principalFor,
 } from '../../src/testing/index';
 
-afterAll(closeDb);
-
 const E = 4;
 const OTHER = 1;
-const YEAR = 1907 + Math.floor(Math.random() * 34);
+/** The years this file works in, and this run's own among them. */
+const YEARS = { from: 1907, to: 1940 };
+let YEAR: number;
 const month = (m: number) => `${String(YEAR)}-${String(m).padStart(2, '0')}`;
 const lastDay = (m: number) =>
   `${month(m)}-${String(new Date(Date.UTC(YEAR, m, 0)).getUTCDate()).padStart(2, '0')}`;
@@ -182,7 +183,75 @@ const issue = (
                                       ${reason}::text, ${JSON.stringify(lines)}::jsonb) as id`,
   );
 
+/**
+ * Removes this file's rows, as the table owner with the append-only triggers set aside: its people
+ * of company 4 (named `hr4 …`, joined in its years) with their claims, and the sheets, runs,
+ * incentives and rules its HR Admin made in those years. The accounts stay.
+ */
+async function removeRows(): Promise<void> {
+  const [first, last] = [`${String(YEARS.from)}-01-01`, `${String(YEARS.to)}-12-31`];
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const makers = tx`select id from users where name = 'hr4 hr'`;
+      const sheets = tx`select id from salary_sheets where entity_id = ${E}
+                           and month_end between ${first} and ${last} and created_by in (${makers})`;
+      await tx`delete from files where purpose = 'salary_sheet' and id in (${sheets})`;
+      await tx`delete from salary_sheet_runs where sheet_id in (${sheets})`;
+      await tx`delete from salary_sheet_lines where sheet_id in (${sheets})`;
+      await tx`delete from salary_sheets where id in (${sheets})`;
+      const people = tx`select id from employees where entity_id = ${E} and name like 'hr4 %'
+                           and joined_on between ${first} and ${last}`;
+      await tx`delete from expense_claims where employee_id in (${people})`;
+      await tx`delete from expense_reimbursements where entity_id = ${E}
+                 and month_end between ${first} and ${last} and created_by in (${makers})`;
+      const rules = tx`select id from incentive_rules where entity_id = ${E}
+                          and effective_from between ${first} and ${last}
+                          and published_by in (${makers})`;
+      await tx`delete from incentive_accruals where rule_id in (${rules})`;
+      await tx`delete from incentive_rules where id in (${rules})`;
+      await tx`delete from employees where id in (${people})`;
+    }),
+  );
+}
+
+/** One of this file's years in which company 4 has no sheet, reimbursement run or incentive. */
+async function freeYear(): Promise<number> {
+  const free = await asMigrator(
+    (m) => m<{ year: number }[]>`
+      select y as year from generate_series(${YEARS.from}::int, ${YEARS.to}::int) y
+       where not exists (select 1 from salary_sheets s
+                          where s.entity_id = ${E} and extract(year from s.month_end) = y)
+         and not exists (select 1 from expense_reimbursements r
+                          where r.entity_id = ${E} and extract(year from r.month_end) = y)
+         and not exists (select 1 from incentive_accruals a
+                          where a.entity_id = ${E}
+                            and extract(year from a.created_at at time zone 'Asia/Kolkata') = y)`,
+  );
+  const picked = free[Math.floor(Math.random() * free.length)];
+  if (picked === undefined) {
+    throw new Error(
+      `company ${String(E)} has a sheet, a run or an incentive in every year of ` +
+        `${String(YEARS.from)} to ${String(YEARS.to)}: this suite needs a fresh database`,
+    );
+  }
+  return picked.year;
+}
+
+beforeEach(({ onTestFailed }) => {
+  onTestFailed(() => {
+    console.error(`the salary sheets of this run are in ${String(YEAR)}`);
+  });
+});
+
+afterAll(async () => {
+  await removeRows();
+  await closeDb();
+});
+
 beforeAll(async () => {
+  await removeRows();
+  YEAR = await freeYear();
   const hrUser = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }], { name: 'hr4 hr' });
   hr = await createTestPrincipal('hr_admin', [E], { id: hrUser.id });
   ruleId = newId();

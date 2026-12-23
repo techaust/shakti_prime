@@ -719,15 +719,20 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
   });
 
   it('pages by its cursor without repeating a project', async () => {
-    const seen: string[] = [];
-    let cursor: string | null | undefined;
-    do {
-      const page = await list(manager, { limit: 2, ...(cursor ? { cursor } : {}) });
-      seen.push(...page.items.map((r) => r.id));
-      cursor = page.nextCursor;
-    } while (cursor !== null);
+    // Both read to the end: a database used before holds more than a page of 100.
+    const idsBy = async (limit: number) => {
+      const ids: string[] = [];
+      let cursor: string | null | undefined;
+      do {
+        const page = await list(manager, { limit, ...(cursor ? { cursor } : {}) });
+        ids.push(...page.items.map((r) => r.id));
+        cursor = page.nextCursor;
+      } while (cursor !== null);
+      return ids;
+    };
+    const seen = await idsBy(2);
     expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toEqual((await list(manager)).items.map((r) => r.id));
+    expect(seen).toEqual(await idsBy(100));
   });
 
   it('an engineer lists and opens only the project they are on, with its customer and village', async () => {

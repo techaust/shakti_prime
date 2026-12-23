@@ -26,12 +26,13 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotReport } from '../../src/queries/agents/copilot';
 import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
+import { freePeriod } from '../fixtures/free-period';
 
 // The G2 shadow review pack on Postgres (docs/03-roadmap-appendix/phase2.md §8.1): the Concierge's
 // and the Co-pilot's figures per action type, the hand-offs, the spend per lead and the review
-// sample, on rows seeded straight into one period of the past that no other suite writes (a random
-// month between 2011 and 2017), in company 3, with company 1's rows of the same period beside them
-// that must never be counted.
+// sample, on rows seeded straight into one period of the past that holds no agent run yet (30 days
+// between 2011 and 2017), in company 3, with company 1's rows of the same period beside them that
+// must never be counted.
 
 const ENTITY = 3;
 const OTHER = 1;
@@ -40,13 +41,13 @@ const QUALIFICATION = CONCIERGE_ACTION_TYPES.qualification;
 const TASK = CONCIERGE_ACTION_TYPES.callback;
 const TEMPLATE = COPILOT_ACTION_TYPES.template;
 
-// A period of 30 IST days starting on a random day of 2011 to mid-2017. Its hand-offs go to the
-// audit trail's default partition, so the period stays clear of the months the retention suite
-// makes partitions for (1971 to 2010, and seven years and ten months ago) and of query-audit's.
-const START = new Date(Date.UTC(2011, 0, 1) + Math.floor(Math.random() * 2300) * 86_400_000);
-const FROM = START.toISOString().slice(0, 10);
-const TO = new Date(START.getTime() + 29 * 86_400_000).toISOString().slice(0, 10);
-const T0 = Date.parse(`${FROM}T00:00:00+05:30`);
+// A period of 30 IST days starting in 2011 to mid-2017, in which neither company has an agent run.
+// Its hand-offs go to the audit trail's default partition, so the period stays clear of the months
+// the retention suite makes partitions for (1971 to 2010, and seven years and ten months ago) and
+// of query-audit's: 1 January 2011 in India begins on the last day of 2010 in UTC.
+let FROM: string;
+let TO: string;
+let T0: number;
 /** A time `minutes` into the period. */
 const at = (minutes: number): string => new Date(T0 + minutes * 60_000).toISOString();
 
@@ -247,6 +248,13 @@ let copilotFacts = '';
 let copilotTemplate = '';
 
 beforeAll(async () => {
+  ({ from: FROM, to: TO } = await freePeriod({
+    entityIds: [ENTITY, OTHER],
+    days: 30,
+    first: '2011-01-02',
+    last: '2017-04-18',
+  }));
+  T0 = Date.parse(`${FROM}T00:00:00+05:30`);
   executive = await createTestPrincipal('executive', [ENTITY]);
   gm = await createTestPrincipal('general_manager', [ENTITY]);
   caller = await createTestPrincipal('tele_caller_cc', [ENTITY]);
@@ -589,11 +597,13 @@ describe('the Concierge report’s figures (§8.1)', () => {
   it('rounds the spend per lead half up to the paisa', async () => {
     // One paisa over two leads, on a day of the 1990s of its own (no audit rows are written):
     // half a paisa a lead, shown as one.
-    const day = (offset: number) =>
-      new Date(Date.UTC(1990, 0, 1) + offset * 86_400_000).toISOString();
-    const base = Math.floor(Math.random() * 3650);
-    const runAt = (minutes: number) =>
-      new Date(Date.parse(day(base)) + minutes * 60_000).toISOString();
+    const { from: first } = await freePeriod({
+      entityIds: [ENTITY],
+      days: 1,
+      first: '1990-01-01',
+      last: '1999-12-29',
+    });
+    const runAt = (minutes: number) => new Date(Date.parse(first) + minutes * 60_000).toISOString();
     await seedRun({ agent: 'agent:concierge', actionType: REPLY, at: runAt(1), costPaise: 1 });
     for (const l of [leadA, leadB]) {
       await seedRun({
@@ -612,7 +622,6 @@ describe('the Concierge report’s figures (§8.1)', () => {
         },
       });
     }
-    const first = day(base).slice(0, 10);
     const report = await ask<ConciergeReportDto>(executive, loadConciergeReport, {
       from: first,
       to: first,

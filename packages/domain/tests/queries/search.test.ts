@@ -24,8 +24,12 @@ afterAll(closeDb);
 // random tags never resemble each other, while two short ones sometimes do.
 const newTag = () => `t${testTag(24)}`;
 const tag = newTag();
-/** The tag with one character dropped: no longer contained in a name, only close in spelling. */
-const misspelt = (text: string) => `${text.slice(0, 10)}${text.slice(11)}`;
+/**
+ * The tag with one letter changed to one no tag holds (`testTag` writes a to p): no longer contained
+ * in a name, only close in spelling. A letter dropped where the tag repeats it can leave the same
+ * runs of three letters, and so a name as close to the tag as one that holds it.
+ */
+const misspelt = (text: string) => `${text.slice(0, 10)}z${text.slice(11)}`;
 const phone = () => testPhone();
 
 let people: Record<'caller' | 'teammate' | 'teamLead' | 'gm' | 'other', Principal>;
