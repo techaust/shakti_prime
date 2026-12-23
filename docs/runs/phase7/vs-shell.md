@@ -5,9 +5,9 @@
 | Branch | `feat/vs-shell` on GitHub, from `main` `0bdb8d685` (last migration 0413; this slice adds none) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check by seat 18, Opus 5.6 at high, 23-12-2026 |
-| State | early check reported by seat 18, 23-12-2026 |
-| Next step | the lead reads the early check, then the build lane goes on with the frame |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
+| State | the frame (part one, points 1 to 9) built by seat 18, 23-12-2026; its last checks are running |
+| Next step | the review by another seat, then the prep lane makes the pictures of the whole app |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -383,5 +383,32 @@ Two breaks the merges did not show as conflicts, both mended here: the search wo
 - The settings' list uses the drawing's names at once, as the menu does.
 - Buying's two entries ask for `inventory.stock.read` for the company beside the screen's own grant, as the brief says; that is a rule of the menu and changes no grant.
 - The journey for `/settings` stands in `shell.spec.ts`, with no picture, since the page is not drawn yet.
+
+### 23-12-2026, seat 18, lane 692: done (cloud worktree)
+Part one, points 2 to 9, is built: the frame of every staff page. The brief names no skill, so none was loaded.
+
+**1. What a person sees now**
+- **The menu:** at most 14 lines, by the person's grants: the pins, the areas with one open at a time, Reports; Settings and the person at the foot, always in sight. Folded, each icon says its name on the pointer and on the keyboard's focus.
+- **The top bar:** the company, search, Talk to Shakti, the Agent Inbox, the notices, Help. A person of one company reads its name, with no button.
+- **The phone:** a bar at the foot with Home, up to three daily screens and Menu, which opens the whole menu as a sheet.
+- **The person's menu:** taking new leads for each company in view, My work, Notification settings, Password and devices, light or dark, stronger contrast, Sign out.
+- **The page's header:** places for the way back, a badge, one main button, one other and More; on a phone they stand in a bar above the phone's. An entry of several screens shows them as tabs. Leads and its board carry Add lead and Walk-in customer.
+- **The settings:** `/settings` in one to three columns; from 1280 px the same list stands beside each setting, and below that the header leads back to it.
+- **The filter row** (`list-filters.tsx`) is shown on `/design?view=parts`; no list uses it yet.
+- **Unsaved work:** the company list, a choice in the search box and Sign out ask first (`components/shell/leave-page.ts` over fu-settings-safety's `askBeforeLeaving()`). The phone's sheet closes for the question. If the server does not answer, the page and its changes stay and are asked about again. Voice leaves its own page by a full load, which the guard's question to the browser covers.
+
+**2. Files beside the brief's list**
+- `packages/tokens/src/tokens.ts` and `css.ts`: the menu 232 px, folded 56, the top bar 52, the phone's bar 60. `packages/ui/src/cn-classes.ts`: `phone-bar` and `rounded-tl`.
+- `globals.css`: room for the bars when something is brought into sight, and a message that can be answered over an open sheet.
+- `components/leads/header-actions.tsx` with the two Leads pages (the lead's answer 5).
+- `help/general.md` and the words of the sign-in-attempts mail, which told people to press a button that has moved.
+- `nav.ts` lost `group`; `sidebar-nav.tsx` and the companies' coloured dots are gone.
+- The logo in the menu is drawn from the icon sprite, so its outlines are on no page's script; a test holds them equal to `Logo`'s.
+- Specs that came with the merges and named the old phone menu: `leave-guard`, `expenses`.
+
+**3. Mended on the way**
+- Two quick filters undid each other, and fast typing lost letters (found by the new journey, before any list uses the row).
+- The company change and Sign out threw the whole page away when no answer came; now a message says so and the page stays.
+- A message over the phone's sheet could not be pressed, and the phone's menu did not give the focus back.
 
 ## Review
