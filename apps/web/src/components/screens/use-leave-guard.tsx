@@ -62,7 +62,8 @@ export function useLeaveGuard(unsaved: boolean): {
 
     const { navigation } = window as { navigation?: BrowserNavigation };
     const place = () => navigation?.currentEntry?.index;
-    const { pathname, search } = window.location;
+    const address = () => window.location.href.split('#')[0];
+    const page = address();
     let home = place();
     let away = false;
     const listeners = new AbortController();
@@ -72,7 +73,7 @@ export function useLeaveGuard(unsaved: boolean): {
       HISTORY_MOVE,
       (event) => {
         if (part.givenUp || event.defaultPrevented) return;
-        if (window.location.pathname === pathname && window.location.search === search) {
+        if (address() === page) {
           // Returned: the router never heard that the page was left. Or a jump within the page.
           if (away) event.preventDefault();
           else home = place();
@@ -93,10 +94,10 @@ export function useLeaveGuard(unsaved: boolean): {
     window.addEventListener(
       'click',
       (event) => {
-        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-        if (part.givenUp || !(link instanceof HTMLAnchorElement)) return;
-        const to = leavesFor(event, link, window.location);
-        if (to === undefined) return;
+        const link =
+          event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
+        const to = link && !part.givenUp && leavesFor(event, link, window.location);
+        if (!to) return;
         // The link still hears the click, so a menu that closes on one closes; it goes nowhere.
         event.preventDefault();
         askBeforeLeaving(() => {

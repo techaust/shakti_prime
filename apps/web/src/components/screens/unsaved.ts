@@ -44,13 +44,15 @@ export function askBeforeLeaving(go: () => unknown): void {
     return;
   }
   asker.ask(() => {
-    const left = [...parts];
-    for (const part of left) part.givenUp = true;
+    const mark = (givenUp: boolean) => {
+      for (const part of parts) part.givenUp = givenUp;
+    };
+    mark(true);
     const going = go();
     if (!(going instanceof Promise)) return;
-    const back = () => {
-      for (const part of left) part.givenUp = false;
+    const settled = () => {
+      mark(false);
     };
-    going.then(back, back);
+    going.then(settled, settled);
   });
 }
