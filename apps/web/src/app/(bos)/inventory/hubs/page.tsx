@@ -16,6 +16,7 @@ import {
   HubSelect,
   HubTasks,
 } from '../../../../components/inventory/hub-tasks';
+import type { Hub } from '../../../../components/inventory/hub-forms';
 import { StockTabs } from '../../../../components/inventory/stock-tabs';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
@@ -84,6 +85,10 @@ export default async function HubsPage({
               }
             : answer;
         });
+  const hub = read?.ok === true ? read.data.hub : undefined;
+  // The bins of a hub in transit are the system's own, one for each pair of hubs.
+  const keeps = hub !== undefined && hub.kind !== 'transit' ? hub : undefined;
+  const prints = labelsFor !== null && keeps !== undefined;
   const failure = read === undefined ? firstFailure(names) : firstFailure(names, read);
 
   return (
@@ -92,6 +97,10 @@ export default async function HubsPage({
         title={t('title')}
         description={t('intro')}
         {...(edits ? { primary: <AddHubButton /> } : {})}
+        {...(edits && keeps !== undefined ? { secondary: <AddBinButton hub={keeps} /> } : {})}
+        {...(hub !== undefined && (edits || prints)
+          ? { more: <HubMore hub={hub} edits={edits} labels={prints} /> }
+          : {})}
         tabs={<StockTabs current="hubs" grants={principal.permissions} />}
       >
         {holdsWrite && !edits ? (
@@ -113,8 +122,8 @@ export default async function HubsPage({
           <HubBins
             hub={read.data.hub}
             bins={read.data.items}
-            edits={edits}
-            labels={labelsFor !== null}
+            edits={edits && keeps !== undefined}
+            labels={prints}
           />
         ) : null}
         {read?.ok === true ? (
@@ -137,7 +146,7 @@ async function HubBins({
   edits,
   labels,
 }: {
-  hub: Parameters<typeof HubMore>[0]['hub'];
+  hub: Hub;
   bins: readonly BinDto[];
   edits: boolean;
   labels: boolean;
@@ -145,8 +154,6 @@ async function HubBins({
   const t = await getTranslations('inventory.hubs');
   const kinds = await getTranslations('inventory.hubKinds');
   const binKinds = await getTranslations('inventory.binKinds');
-  const transit = hub.kind === 'transit';
-  const prints = labels && !transit;
   const facts = [
     { id: 'kind', label: t('facts.kind'), value: kinds(hub.kind) },
     { id: 'code', label: t('facts.code'), value: hub.code },
@@ -168,10 +175,7 @@ async function HubBins({
   ];
   return (
     <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
-      <Section
-        title={t('binsCaption', { name: hub.name })}
-        {...(edits && !transit ? { action: <AddBinButton hub={hub} /> } : {})}
-      >
+      <Section title={t('binsCaption', { name: hub.name })}>
         {bins.length === 0 ? (
           <EmptyState title={t('noBins')} message={t('noBinsNote')} />
         ) : (
@@ -192,12 +196,12 @@ async function HubBins({
                 cell: (bin) => (oneOf(BIN_KINDS, bin.kind) ? binKinds(bin.kind) : ''),
               },
             ]}
-            {...((edits || prints) && !transit
+            {...(edits || labels
               ? {
                   actions: {
                     label: t('columns.actions'),
                     cell: (bin: BinDto) => (
-                      <BinMore hub={hub} bin={bin} edits={edits} labels={prints} />
+                      <BinMore hub={hub} bin={bin} edits={edits} labels={labels} />
                     ),
                   },
                 }
@@ -205,12 +209,7 @@ async function HubBins({
           />
         )}
       </Section>
-      <Section
-        title={t('aboutHub')}
-        {...(edits || prints
-          ? { action: <HubMore hub={hub} edits={edits} labels={prints && bins.length > 0} /> }
-          : {})}
-      >
+      <Section title={t('aboutHub')}>
         <Facts items={facts} />
       </Section>
     </div>

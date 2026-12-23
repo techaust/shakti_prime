@@ -7,7 +7,7 @@ import { FIGURE_GROUPS, figureHref, LATER_GROUP } from '../../screens/inventory-
 import { firstFailure } from '../../screens/result';
 import { FailureMessage } from '../screens/failure';
 import { HomeStockHealth } from './home-stock-health';
-import { HomeTile, TILE_LIST } from './home-tile';
+import { HomeFigures, HomeNothing, type HomeFigure } from './home-tile';
 
 /** A company of the home: its name and the figures whose lists open for the person there. */
 export interface HomeCompany {
@@ -18,8 +18,8 @@ export interface HomeCompany {
 
 /**
  * The Inventory home's figures (H4, docs/03-roadmap-appendix/phase3.md §8.2, PRD RPT-01), one
- * company after another, each a count and a link to the list it counts; counts only, never a
- * value. The one component `/inventory`, the Inventory Manager's `/home` and the Inventory view of
+ * company after another, each a count and a link to the list it counts, those of zero together in
+ * one line; counts only, never a value. The one component `/inventory`, the Inventory Manager's `/home` and the Inventory view of
  * the General Manager's and the Executive's `/home` draw. Every figure but stock health is read
  * here, under the person's own grants; stock health is read after the page (`HomeStockHealth`).
  */
@@ -52,6 +52,16 @@ export async function InventoryHome({
       {companies.map((company, i) => {
         const answer = answers[i];
         const headingId = `inventory-home-${String(company.entityId)}`;
+        const read = (figures: readonly InventoryHomeFigure[]): HomeFigure[] =>
+          figures.flatMap((f) => {
+            const count = answer?.ok === true ? answer.data.figures[f] : undefined;
+            return count === undefined
+              ? []
+              : [{ key: f, label: label(f), count, href: figureHref(f, company.entityId) }];
+          });
+        const nothing = read(company.figures.filter((f) => now.some((each) => each === f))).filter(
+          (figure) => figure.count === 0,
+        );
         return (
           <section
             key={company.entityId}
@@ -67,10 +77,12 @@ export async function InventoryHome({
             {FIGURE_GROUPS.map((group) => {
               const figures = group.figures.filter((f) => company.figures.includes(f));
               if (figures.length === 0) return null;
+              const some = read(figures).filter((figure) => figure.count > 0);
+              if (group.id !== LATER_GROUP && some.length === 0) return null;
               const groupId = `${headingId}-${group.id}`;
               return (
-                <section key={group.id} aria-labelledby={groupId} className="flex flex-col gap-2">
-                  <GroupHeading id={groupId} className="text-text-muted text-sm font-semibold">
+                <section key={group.id} aria-labelledby={groupId} className="flex flex-col gap-1">
+                  <GroupHeading id={groupId} className="text-text-muted font-semibold">
                     {t(`groups.${group.id}`)}
                   </GroupHeading>
                   {group.id === LATER_GROUP ? (
@@ -83,25 +95,16 @@ export async function InventoryHome({
                       )}
                       loading={t('loading')}
                       hiddenByCount={t('hiddenByCount')}
+                      title={t(`groups.${group.id}`)}
+                      nothing={t('nothing')}
                     />
-                  ) : answer?.ok === true ? (
-                    <ul className={TILE_LIST}>
-                      {figures.map((f) => {
-                        const count = answer.data.figures[f];
-                        return count === undefined ? null : (
-                          <HomeTile
-                            key={f}
-                            label={label(f)}
-                            count={count}
-                            href={figureHref(f, company.entityId)}
-                          />
-                        );
-                      })}
-                    </ul>
-                  ) : null}
+                  ) : (
+                    <HomeFigures label={t(`groups.${group.id}`)} figures={some} />
+                  )}
                 </section>
               );
             })}
+            <HomeNothing label={t('nothing')} figures={nothing} />
             <p>
               <Link
                 href={`/inventory/reports?company=${String(company.entityId)}` as Route}

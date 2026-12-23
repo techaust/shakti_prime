@@ -10240,29 +10240,29 @@
       "questionFailed": "The question did not open. Try again."
     },
     "valuation": {
-      "title": "Stock valuation",
+      "title": "Value of the stock",
       "intro": "What one company's stock is worth at the close of a date, per hub and category, from the cost of each movement.",
       "filters": "Choose the company and date",
       "company": "Company",
       "date": "Date",
       "dateHelper": "The value at the close of this day.",
       "dateInvalid": "Enter a date on or before today.",
-      "apply": "Show valuation",
       "caption": "Stock value by hub and category",
-      "empty": "The company held no stock at that date.",
-      "total": "Total value: {value}",
+      "empty": "No stock on that day",
       "columns": {
         "hub": "Hub",
         "category": "Category",
         "qty": "Quantity",
         "avgCost": "Average cost",
-        "value": "Value"
+        "value": "Value at cost"
       },
       "dateFuture": "A date after today shows today's stock.",
       "download": "Download file",
       "downloaded": "The file is saved in your downloads.",
       "fileName": "Stock value {date}.csv",
-      "allTotal": "Total"
+      "allTotal": "Total",
+      "failed": "The value did not load",
+      "emptyNote": "The company held nothing at the close of it."
     },
     "serial": {
       "title": "Serial number",
@@ -15384,7 +15384,8 @@
     "reportsLink": "Stock reports",
     "views": "Home views",
     "ownView": "Overview",
-    "inventoryView": "Inventory"
+    "inventoryView": "Inventory",
+    "nothing": "Nothing under"
   },
   "inventoryReports": {
     "title": "Stock reports",

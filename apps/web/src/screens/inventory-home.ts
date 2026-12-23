@@ -44,8 +44,8 @@ export const LATER_GROUP: FigureGroup = 'health';
 
 /**
  * The menu screen of the list each figure counts: the figure shows only where it opens. The
- * purchasing figures and stock health open the stock reports, which open with the Inventory
- * overview.
+ * purchasing figures and most of stock health open the stock reports, which open with the
+ * Inventory overview; what is below its level opens *Running low*, where it is ordered.
  */
 const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
   toPick: 'inventory-dispatch',
@@ -62,7 +62,7 @@ const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
   claimsSerialIdentified: 'inventory-warranty',
   claimsReplacementIssued: 'inventory-warranty',
   supplierClaims: 'inventory-warranty',
-  belowReorder: 'inventory-home',
+  belowReorder: 'inventory-stock',
   noMovement: 'inventory-home',
   inQuarantine: 'inventory-home',
 };
@@ -127,7 +127,7 @@ export function figureHref(figure: InventoryHomeFigure, entityId: number): Route
     case 'supplierClaims':
       return `/inventory/warranty?company=${company}&state=${CLAIM_STATE[figure] ?? ''}` as Route;
     case 'belowReorder':
-      return report(entityId, 'stock_on_hand', { belowReorder: '1' });
+      return `/inventory/stock?view=low&company=${company}` as Route;
     case 'noMovement':
       return report(entityId, 'ageing', { noMovement: '1' });
     case 'inQuarantine':

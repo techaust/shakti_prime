@@ -208,7 +208,6 @@ export function AddBinButton({ hub }: { hub: Hub }) {
   return (
     <Button
       ref={button}
-      size="sm"
       variant="secondary"
       onClick={() => {
         openTask({ kind: 'bin', hub, bin: undefined }, () => [button.current]);
