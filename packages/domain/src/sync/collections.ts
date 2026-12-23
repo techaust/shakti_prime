@@ -458,28 +458,31 @@ const instant = (v: unknown): string | null =>
   typeof v === 'string' || v instanceof Date ? new Date(v).toISOString() : null;
 
 /**
- * The person's own visits, booked or done: their engineer's, their crew's, or of a project they
- * run or are on (`schedule_slots_read`), from the end of the visit at most `finishedProjectDays`
- * back to its start at most `visitDaysAhead` ahead. A proposed visit is not a booking (PRJ-04) and
- * a cancelled one is gone, so neither reaches the phone. A visit joins the set when it is
- * confirmed or comes within the days ahead, whichever is later (its `since`); one leaving it makes
- * the next round a full one, as a finished project does. The person on it marks it done
- * (`projects.slot.done`, rule `state`). The person's own visits are found first, by their indexes
- * (engineer, crew, project), so the policy's `own` predicate runs for those rows only.
+ * The person's own visits, booked or done: their engineer's or their crew's, from the end of the
+ * visit at most `finishedProjectDays` back to its start at most `visitDaysAhead` ahead. A
+ * colleague's visit to a project they share never reaches the phone, which shows every visit it
+ * holds as the person's own; `schedule_slots_read` would let them read it. A proposed visit is
+ * not a booking (PRJ-04) and a cancelled one is gone, so neither reaches the phone. A visit joins
+ * the set when it is confirmed or comes within the days ahead, whichever is later (its `since`);
+ * one leaving it makes the next round a full one, as a finished project does. The person on it
+ * marks it done (`projects.slot.done`, rule `state`). The person's own visits are found first, by
+ * their indexes (engineer, crew), so the policy's `own` predicate runs for those rows only.
  */
 const scheduleSlots: SyncCollectionSpec = {
   collection: 'schedule_slots',
-  code: 'ss1',
+  // `ss2`: a visit may name a subsidy stage in place of a step.
+  code: 'ss2',
   record: SyncScheduleSlotRecord,
   scope:
-    "The person's own confirmed and done visits (their engineer's, their crew's, or of a project they run or are on) within the named days back and ahead, under schedule_slots_read.",
+    "The person's own confirmed and done visits (their engineer's or their crew's) within the named days back and ahead, under schedule_slots_read.",
   source: () => sql`
     select s.id,
            greatest(s.created_at, s.confirmed_at,
                     s.starts_at - ${WORKSHOP_DEFAULTS.field.visitDaysAhead} * interval '1 day') as since,
            greatest(s.updated_at, s.confirmed_at,
                     s.starts_at - ${WORKSHOP_DEFAULTS.field.visitDaysAhead} * interval '1 day') as changed_at,
-           s.entity_id::int as entity_id, s.project_id, s.milestone_id, s.engineer_id, s.crew_id,
+           s.entity_id::int as entity_id, s.project_id, s.milestone_id, s.subsidy_stage,
+           s.engineer_id, s.crew_id,
            ${isoText(sql`s.starts_at`)} as starts_at, ${isoText(sql`s.ends_at`)} as ends_at,
            s.travel_min::int as travel_min, s.state, ${isoText(sql`s.done_at`)} as done_at
       from public.schedule_slots s
@@ -493,16 +496,14 @@ const scheduleSlots: SyncCollectionSpec = {
                     union all
                     select x.id from public.schedule_slots x
                      where x.crew_id in (select cm.crew_id from public.crew_members cm
-                                          where cm.person_id = (select app.user_id()))
-                    union all
-                    select x.id from public.schedule_slots x
-                     where x.project_id in (select p.id from (${memberProjects()}) p))`,
+                                          where cm.person_id = (select app.user_id())))`,
   toRecords: (_tx, rows) =>
     Promise.resolve(
       rows.map((r) => ({
         entityId: r.entity_id,
         projectId: r.project_id,
-        milestoneId: r.milestone_id,
+        milestoneId: text(r.milestone_id),
+        subsidyStage: text(r.subsidy_stage),
         engineerId: text(r.engineer_id),
         crewId: text(r.crew_id),
         startsAt: r.starts_at,

@@ -2,7 +2,8 @@
 // The seed has run on the host (`e2e:seed`); this starts the production build on the host when it
 // is not already answering, then runs the Playwright runner inside the image below, pinned by its
 // digest as in .github/workflows/ci.yml, against it. Extra arguments go to `playwright test`
-// (for example `-- --update-snapshots` to make the baselines, or a spec path).
+// (for example `-- --update-snapshots` to make the baselines, or a spec path); `E2E_PART=2` before
+// the command runs one part of the journeys, as a job of CI does (e2e/support/parts.ts).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -73,6 +74,8 @@ const result = spawnSync(
     `E2E_BASE_URL=http://localhost:${port}`,
     '-e',
     `E2E_PORT=${port}`,
+    '-e',
+    'E2E_PART',
     '-e',
     'CI',
     IMAGE,

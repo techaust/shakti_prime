@@ -83,6 +83,26 @@ export async function waitUntilStill(options: {
 }
 
 /**
+ * Runs in the page: notices show and leave at once, without their fade, until the sheet it returns
+ * is taken off again. A notice leaves on its own after four seconds, so its fade out can begin
+ * after `waitUntilStill` found the page still and while axe measures, and axe then reads its
+ * half-faded colours as low contrast (the phone's `tally-read-again.spec.ts`, 22-12-2026). Without
+ * the fade a notice is either opaque, and checked, or gone. A constructed sheet, which the page's
+ * content security policy allows. Self-contained, since Playwright sends its source to the page.
+ */
+export function withoutNoticeFades(): CSSStyleSheet {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync('[data-sonner-toast] { transition: none !important; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  return sheet;
+}
+
+/** Runs in the page: takes off the sheet `withoutNoticeFades` put on it. */
+export function withNoticeFades(sheet: CSSStyleSheet): void {
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== sheet);
+}
+
+/**
  * The failure message for axe's violations. When the page was still moving after the wait, it
  * says so: a colour measured mid-fade reads as low contrast (p3-fixes review, finding 3).
  */
@@ -105,7 +125,8 @@ export async function expectNoAxeViolations(page: Page, options: AxeOptions = {}
   }
   // A dialog or a notice fading in shows its colours blended with the page behind it, which axe
   // would measure as low contrast: wait until the page is still and every notice on show is
-  // mounted and opaque (`waitUntilStill`).
+  // mounted and opaque (`waitUntilStill`), with no notice able to fade out while axe measures.
+  const noFades = await page.evaluateHandle(withoutNoticeFades);
   const settled = await page.evaluate(waitUntilStill, STILL_WAIT);
   // Next streams a page's metadata after its body, so <title> can still be empty when the page
   // looks finished; axe would then report document-title (phone stock card, 28-11-2026).
@@ -119,6 +140,7 @@ export async function expectNoAxeViolations(page: Page, options: AxeOptions = {}
     builder = builder.exclude(selector);
   }
   const { violations } = await builder.analyze();
+  await page.evaluate(withNoticeFades, noFades);
   const summary = violations.map((v) => ({
     rule: v.id,
     impact: v.impact,

@@ -17,7 +17,7 @@ import { CallBar, type DialledCall } from './call-bar';
  * and why, the company's number it would go out on, and every calling rule it would break. Read
  * again whenever another lead opens.
  */
-function CallPlan({
+export function CallPlan({
   entityId,
   opportunityId,
   onPlan,
@@ -101,9 +101,22 @@ function CallPlan({
 }
 
 /**
- * The call to a lead in a workspace: how it would go out, then the bar that places it. Where an
- * Executive turned calling from the screen off, the bar tells the caller to dial by hand only once
- * the plan says every calling rule is met. `barKey` mounts the bar afresh once a call is saved.
+ * Whether the open lead's plan was read and meets every calling rule, for the call bar: `onPlan`
+ * goes to the lead's `CallPlan`. A plan of the lead before says nothing of this one.
+ */
+export function useCallAllowed(opportunityId: string) {
+  const [plan, setPlan] = useState<{ lead: string; allowed: boolean }>();
+  const onPlan = useCallback((lead: string, allowed: boolean) => {
+    setPlan({ lead, allowed });
+  }, []);
+  return { allowed: plan?.lead === opportunityId && plan.allowed, onPlan };
+}
+
+/**
+ * The call to a lead in the Cold Caller workspace: how it would go out, then the bar that places
+ * it. Where an Executive turned calling from the screen off, the bar tells the caller to dial by
+ * hand only once the plan says every calling rule is met. `barKey` mounts the bar afresh once a
+ * call is saved.
  */
 export function LeadCall({
   lead,
@@ -116,20 +129,11 @@ export function LeadCall({
   dialKey?: boolean;
   onCall: (call: DialledCall | undefined) => void;
 }) {
-  const [plan, setPlan] = useState<{ lead: string; allowed: boolean }>();
-  const onPlan = useCallback((opportunityId: string, allowed: boolean) => {
-    setPlan({ lead: opportunityId, allowed });
-  }, []);
+  const { allowed, onPlan } = useCallAllowed(lead.opportunityId);
   return (
     <>
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
-      <CallBar
-        key={barKey}
-        lead={lead}
-        allowed={plan?.lead === lead.opportunityId && plan.allowed}
-        dialKey={dialKey}
-        onCall={onCall}
-      />
+      <CallBar key={barKey} lead={lead} allowed={allowed} dialKey={dialKey} onCall={onCall} />
     </>
   );
 }

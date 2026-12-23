@@ -95,6 +95,24 @@ describe('a customer’s voice note', () => {
     expect(await listens(note)).toBe(2);
   });
 
+  it('plays for a team lead of two companies, in the chat’s own', async () => {
+    const store = memoryFileStore();
+    request.store = store;
+    const note = await voiceNote(store, 1);
+    // Under All companies the request carries no team, so the note is asked for as its chat is.
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: [{ entityId: 1, teamId: customer.teamId }],
+    });
+    expect(await openVoiceNote({ entityId: 1, messageId: note.messageId })).toMatchObject({
+      ok: true,
+    });
+    expect(await openVoiceNote({ entityId: 2, messageId: note.messageId })).toMatchObject({
+      ok: false,
+      error: 'recording_missing',
+    });
+    expect(await listens(note)).toBe(1);
+  });
+
   it('is never opened as a file, which would leave no trace of the listen', async () => {
     const store = memoryFileStore();
     request.store = store;
