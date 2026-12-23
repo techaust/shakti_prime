@@ -11188,7 +11188,258 @@
       "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
       "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
       "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
-    }
+    },
+    "findLabel": "Find projects",
+    "views": {
+      "label": "Views of the projects",
+      "attention": "Needs attention",
+      "going": "Going on",
+      "steps": "By step",
+      "finished": "Finished",
+      "contracts": "Maintenance contracts",
+      "attentionUrgent": "{count, plural, one {one needs you} other {# need you}}",
+      "contractsUrgent": "{count, plural, one {one ends soon or has ended} other {# end soon or have ended}}"
+    },
+    "more": {
+      "label": "More for projects",
+      "steps": "Change the steps",
+      "papers": "Change the papers asked for"
+    },
+    "filterBy": {
+      "work": "Kind of work",
+      "anyWork": "Any kind of work",
+      "person": "Person",
+      "anyPerson": "Anyone",
+      "step": "Step",
+      "anyStep": "Any step",
+      "company": "Company",
+      "anyCompany": "Every company chosen",
+      "contracts": "Contracts",
+      "dueOrEnded": "Due or ended",
+      "rooftopStep": "Rooftop: {step}",
+      "eitherStep": "{step}, any kind of work"
+    },
+    "list": {
+      "caption": {
+        "attention": "Projects that need attention",
+        "going": "Projects going on",
+        "finished": "Finished projects",
+        "contracts": "Maintenance contracts"
+      },
+      "columns": {
+        "customer": "Customer",
+        "step": "Step",
+        "waits": "What it waits for",
+        "visit": "Next visit",
+        "waiting": "Waiting",
+        "action": "What to do",
+        "manager": "Project manager",
+        "ended": "Ended on",
+        "result": "How it ended"
+      },
+      "namePlace": "{name}, {place}",
+      "stepOf": "Step {number} of {total}",
+      "stepsDone": "All steps done",
+      "stepsNotStarted": "Subsidy steps not started",
+      "noVisit": "Not booked",
+      "visitTime": "{from}, {who}",
+      "today": "Today",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "late": "Late",
+      "clear": "Clear the filters"
+    },
+    "empties": {
+      "attentionTitle": "Nothing needs you now",
+      "attention": "Projects that wait for us, or are late, stand here first.",
+      "attentionLink": "See every project",
+      "goingTitle": "No projects going on",
+      "going": "A project starts when an order that needs installing is confirmed.",
+      "goingOwn": "A project shows here once you are named on it.",
+      "finishedTitle": "No finished projects yet",
+      "finished": "A project moves here when it is completed or cancelled.",
+      "contractsTitle": "No contract is due or ended",
+      "contracts": "A contract shows here from the last month before it ends.",
+      "contractsStateTitle": "No contract here",
+      "contractsState": "No maintenance contract has this status.",
+      "foundTitle": "No project matches",
+      "found": "Try another name, village or number, or clear the filters."
+    },
+    "onHold": {
+      "title": "On hold",
+      "label": "Projects on hold",
+      "about": "{about}. {reason}"
+    },
+    "lanes": {
+      "rooftops": "PM Surya Ghar rooftops",
+      "others": "Pumps and other projects",
+      "count": "{count, plural, =0 {No projects} one {# project} other {# projects}}",
+      "late": "{count, plural, one {# late} other {# late}}",
+      "none": "No projects here now."
+    },
+    "finishedView": {
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "withOrder": "Its order was cancelled"
+    },
+    "contractsView": {
+      "intro": "The years of care after a rooftop is handed over. Renew a contract in its last month.",
+      "endsIn": "{count, plural, =0 {Today} one {In # day} other {In # days}}",
+      "endedAgo": "{count, plural, one {# day ago} other {# days ago}}",
+      "columns": {
+        "customer": "Customer",
+        "state": "Status",
+        "ends": "Ends on",
+        "reminder": "Next reminder"
+      },
+      "renewFor": "Renew the contract of {name}",
+      "ask": {
+        "title": "Renew the contract of {name}?",
+        "confirm": "Renew the contract"
+      }
+    },
+    "failed": {
+      "title": "This did not open",
+      "retry": "Try again"
+    },
+    "lost": {
+      "noSignal": "There is no signal, so nothing was saved. What you typed is still here. Press the button again once the signal is back.",
+      "noAnswer": "No answer came back, so this may not be saved. Check your connection, then press the button again. It is never done twice."
+    },
+    "waiting": {
+      "badge": {
+        "on_hold": "On hold",
+        "flow_to_start": "Subsidy steps",
+        "approval_returned": "Papers sent back",
+        "check_returned": "Check sent back",
+        "check_to_sign": "Sign-off",
+        "papers_to_file": "Papers came in",
+        "papers_missing": "Papers",
+        "approval_to_send": "Ready to send",
+        "visit_to_confirm": "Visit to confirm",
+        "visit_to_book": "A visit",
+        "check_to_fill": "A check",
+        "step_ready": "Ready to close",
+        "project_ready": "Ready to finish",
+        "authority": "Electricity company",
+        "portal": "Subsidy portal",
+        "customer_asked": "Papers from customer",
+        "visit_booked": "Visit booked",
+        "goods": "The goods",
+        "subsidy": "The subsidy"
+      },
+      "line": {
+        "flow_to_start": "Not started yet",
+        "check_to_sign": "{name} filled in the check",
+        "check_to_sign_own": "Someone else signs off your check",
+        "papers_to_file": "{count, plural, one {# paper to check} other {# papers to check}}",
+        "papers_missing": "Not filed: {papers}",
+        "approval_to_send": "{gate}",
+        "visit_kept": "{day}, {from}",
+        "visit_kept_who": "{day}, {from}, {who}",
+        "visit_to_book": "Nobody is booked yet",
+        "check_to_fill": "Not filled in yet",
+        "step_ready": "The step can be marked done",
+        "project_ready": "Every step is done",
+        "handedIn": "Handed in on {date}",
+        "sentOn": "Sent on {date}",
+        "goods_waiting": "Not left yet",
+        "goods_on_the_way": "On the way",
+        "subsidy": "On its way to the customer",
+        "andMore": "{papers} and {count, plural, one {# more} other {# more}}"
+      },
+      "title": {
+        "on_hold": "This project is on hold",
+        "flow_to_start": "The subsidy steps are not started yet",
+        "approval_returned": "The papers for {gate} were sent back",
+        "check_returned": "The check was sent back",
+        "check_to_sign": "The check waits for its sign-off",
+        "papers_to_file": "{count, plural, one {A paper came in and waits to be checked} other {# papers came in and wait to be checked}}",
+        "papers_missing": "This step still needs papers",
+        "approval_to_send": "The papers for {gate} can be sent",
+        "visit_to_confirm": "A visit is kept, but not confirmed",
+        "visit_to_book": "{step} needs a visit, and none is booked",
+        "check_to_fill": "The check of this step is not filled in yet",
+        "step_ready": "{step} can be marked done",
+        "project_ready": "Every step is done",
+        "authority": "The electricity company has our papers",
+        "portal": "The subsidy portal has our papers",
+        "customer_asked": "The customer was asked for papers",
+        "visit_booked": "A visit is booked",
+        "goods_waiting": "The goods have not left yet",
+        "goods_on_the_way": "The goods are on the way",
+        "subsidy": "The subsidy is on its way to the customer"
+      },
+      "detail": {
+        "on_hold": "Since {date}: {reason}",
+        "flow_to_start": "Once they are started, the survey, the portal and the approvals are recorded here.",
+        "quoted": "What they said: {reason}",
+        "check_returned": "What to put right: {reason}",
+        "check_to_sign": "{name} filled it in on {date}.",
+        "check_to_sign_own": "You filled it in on {date}, so someone else signs it off.",
+        "papers_to_file": "The customer sent them on WhatsApp.",
+        "papers_missing": "Not filed yet: {papers}.",
+        "approval_to_send": "Every paper of this step is filed.",
+        "visit_kept": "{day}, {from} to {to}.",
+        "visit_kept_who": "{day}, {from} to {to}, with {who}.",
+        "visit_to_confirm": "The customer is told once it is confirmed.",
+        "visit_to_book": "Book it on the visit schedule.",
+        "check_to_fill": "The step can be marked done once the check is signed off.",
+        "step_ready": "Nothing more is needed for this step.",
+        "project_ready": "Finishing the project starts the warranties and prepares the handover kit.",
+        "handedIn": "Handed in on {date}.",
+        "sentOn": "Sent on {date}.",
+        "sentBy": "{name} sent them.",
+        "answer": "When the answer comes, record it here.",
+        "answer_own": "You sent them, so someone else records the answer.",
+        "customer_asked": "Asked on {date} for: {papers}.",
+        "goods": "The step can be marked done once they have arrived.",
+        "subsidy": "Record the day when the money is in the customer's bank.",
+        "waited": "{count, plural, one {It has waited for # day.} other {It has waited for # days.}}",
+        "late": "{count, plural, one {It is late by # day.} other {It is late by # days.}}"
+      },
+      "who": {
+        "manager": "A project manager does this",
+        "signer": "A project manager signs it off",
+        "answer": "A project manager records the answer"
+      },
+      "button": {
+        "resume": "Resume",
+        "start_flow": "Start the steps",
+        "put_right": "Put it right",
+        "open": "Open",
+        "sign_off": "Check",
+        "file_papers": "Check",
+        "ask": "Ask on WhatsApp",
+        "send": "Send for approval",
+        "confirm_visit": "Confirm",
+        "book_visit": "Book a visit",
+        "complete": "Open",
+        "record_answer": "Record the answer",
+        "record_subsidy": "Record the subsidy",
+        "openCheck": "Open the check",
+        "lookAtCheck": "Look at the check",
+        "fillCheck": "Fill in the check",
+        "checkPapers": "Check the papers",
+        "confirmVisit": "Confirm the visit",
+        "finish": "Complete the project",
+        "named": "{action}: {name}"
+      }
+    },
+    "ask": {
+      "title": "Ask {name} for papers?",
+      "detail": "{name} gets one WhatsApp message now, for: {papers}. You can ask again tomorrow.",
+      "confirm": "Ask on WhatsApp",
+      "done": "The message is on its way.",
+      "customer": "the customer"
+    },
+    "resume": {
+      "title": "Resume the project of {name}?",
+      "detail": "The work goes on from where it stopped: {step}.",
+      "confirm": "Resume the project"
+    },
+    "searchFor": "Customer, village or number",
+    "loading": "The projects are loading.",
+    "goBack": "Go back"
   },
   "projectSteps": {
     "title": "Project steps",

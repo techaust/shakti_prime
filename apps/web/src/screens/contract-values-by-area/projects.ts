@@ -1,4 +1,10 @@
-import type { MilestoneState, ProjectFlow, ProjectSegment, ProjectState } from '@shakti/contracts';
+import type {
+  MilestoneState,
+  PROJECT_ORDER_CANCELLED_REASON as ContractOrderCancelled,
+  ProjectFlow,
+  ProjectSegment,
+  ProjectState,
+} from '@shakti/contracts';
 
 // Projects and their steps: the contract values browser code reads (see `contract-values.ts`).
 
@@ -36,3 +42,7 @@ export const DEFAULT_PROJECT_STEPS = [
   'commission',
   'handover',
 ] as const;
+
+/** What stands for a person's reason on a project cancelled with its order. */
+export const PROJECT_ORDER_CANCELLED_REASON =
+  'order_cancelled' as const satisfies typeof ContractOrderCancelled;
