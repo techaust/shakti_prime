@@ -7,10 +7,13 @@ import {
   box,
   isoMedia,
   m4a,
+  media,
+  movie,
   mp3,
   mp4,
   oggOpus,
   oggPage,
+  opusTags,
   threeGp,
   track,
 } from './recording-samples';
@@ -26,6 +29,7 @@ const SAMPLES: Record<WhatsAppRecordingType, () => Uint8Array> = {
 };
 const text = (s: string) => new TextEncoder().encode(s);
 const join = (...parts: Uint8Array[]) => Uint8Array.from(parts.flatMap((p) => [...p]));
+const shows = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
 const reads = (bytes: Uint8Array, type: WhatsAppRecordingType) =>
   checkCustomerRecording(bytes, type).ok;
 
@@ -113,5 +117,105 @@ describe('a customer’s voice note, sound or video (docs/07-security.md §8)', 
     expect(reads(sound.bytes, 'audio/mpeg')).toBe(true);
     // The bytes given are left as they were.
     expect(new TextDecoder('latin1').decode(sent)).toContain('+26.9124');
+  });
+
+  it('takes the comments out of a voice note, on one page or many, and leaves the sound', () => {
+    const place = 'LOCATION=+26.9124+075.7873/';
+    const packet = opusTags('Phone', 'ARTIST=Ramesh', `NOTE=${'x'.repeat(230)}`, place);
+    expect(packet.length).toBeGreaterThan(255);
+    for (const pages of [
+      [opusTags('Phone', 'ARTIST=Ramesh', place)],
+      [packet.slice(0, 255), packet.slice(255)],
+    ]) {
+      const sent = oggOpus(...pages);
+      const checked = checkCustomerRecording(sent, 'audio/ogg');
+      if (!checked.ok) throw new Error('refused');
+      for (const gone of ['Ramesh', '26.9124', 'Phone', 'xxx']) {
+        expect(shows(checked.bytes)).not.toContain(gone);
+      }
+      // Nothing moved: the sound's own page is the last one, byte for byte.
+      expect(checked.bytes.length).toBe(sent.length);
+      expect(checked.bytes.slice(-31)).toEqual(sent.slice(-31));
+      // Read again, it is the same file.
+      const again = checkCustomerRecording(checked.bytes, 'audio/ogg');
+      expect(again.ok && again.bytes).toEqual(checked.bytes);
+    }
+    // Comments that never end are no voice note.
+    const open = join(oggOpus().slice(0, 47), oggPage(0, 1, packet.slice(0, 255)));
+    expect(reads(join(open, oggPage(1, 2, packet.slice(0, 255))), 'audio/ogg')).toBe(false);
+  });
+
+  it('takes out names and places wherever they stand in a video, and its spare space', () => {
+    const place = box('udta', box('\u00a9xyz', text('+26.9124+075.7873/')));
+    const archive = box('free', text('PK\u0003\u0004 an archive'));
+    const sent = join(
+      movie(
+        'isommp42',
+        box('trak', media('vide', place, box('minf', place, box('stbl', place)))),
+        box('trak', media('soun', box('meta', text('Ramesh')))),
+      ),
+      box('skip', text('Ramesh')),
+      archive,
+    );
+    const checked = checkCustomerRecording(sent, 'video/mp4');
+    if (!checked.ok) throw new Error('refused');
+    expect(checked.bytes.length).toBe(sent.length);
+    for (const gone of ['26.9124', 'Ramesh', 'PK', 'udta', 'meta']) {
+      expect(shows(checked.bytes)).not.toContain(gone);
+    }
+  });
+
+  it('refuses a video with a track that is neither sound nor picture', () => {
+    for (const kind of ['meta', 'text', 'hint']) {
+      expect([kind, reads(isoMedia('isommp42', ['vide', 'soun', kind]), 'video/mp4')]).toEqual([
+        kind,
+        false,
+      ]);
+    }
+    expect(reads(isoMedia('M4A isom', ['soun', 'text']), 'audio/mp4')).toBe(false);
+    // A track that does not say its kind, and one outside the movie.
+    expect(reads(movie('isom', track('vide'), box('trak', box('mdia'))), 'video/mp4')).toBe(false);
+    expect(reads(movie('isom', track('vide'), box('trak')), 'video/mp4')).toBe(false);
+    expect(reads(join(mp4(), track('soun')), 'video/mp4')).toBe(false);
+  });
+
+  it('refuses, and never throws at, a file made of a great many boxes', () => {
+    const refused = { ok: false, reason: 'file_unreadable' };
+    const many = (type: string, n: number) => {
+      const one = box(type);
+      const all = new Uint8Array(one.length * n);
+      for (let i = 0; i < n; i += 1) all.set(one, i * one.length);
+      return all;
+    };
+    // The review's file: 130,000 empty boxes in a track, about a megabyte.
+    const wide = movie('isommp42', track('vide', many('udta', 130_000)));
+    expect(wide.length).toBeGreaterThan(1_040_000);
+    expect(checkCustomerRecording(wide, 'video/mp4')).toEqual(refused);
+    expect(checkCustomerRecording(join(mp4(), many('free', 130_000)), 'video/mp4')).toEqual(
+      refused,
+    );
+    // Boxes one inside another are read to the innermost.
+    let deep: Uint8Array = box('minf');
+    for (let i = 0; i < 1500; i += 1) deep = box('minf', deep);
+    expect(checkCustomerRecording(movie('isom', track('vide', deep)), 'video/mp4').ok).toBe(true);
+    // A first box that names brands without end.
+    const brands = join(box('ftyp', text('isom'.repeat(1000))), mp4().slice(24));
+    expect(checkCustomerRecording(brands, 'video/mp4')).toEqual(refused);
+    // Real ones in pieces have some thousands.
+    expect(reads(join(mp4(), many('free', 5_000)), 'video/mp4')).toBe(true);
+  });
+
+  it('refuses a file the check cannot get through rather than failing its delivery', () => {
+    const broken = new Proxy(mp4(), {
+      get: (target, key) => {
+        if (key === 'subarray') throw new RangeError('Maximum call stack size exceeded');
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+      },
+    });
+    expect(checkCustomerRecording(broken, 'video/mp4')).toEqual({
+      ok: false,
+      reason: 'file_unreadable',
+    });
   });
 });
