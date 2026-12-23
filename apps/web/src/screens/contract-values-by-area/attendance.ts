@@ -59,6 +59,7 @@ export const ATTENDANCE_DAY_MARKS = [
   'regularised',
   'outside_geofence',
   'worked_on_day_off',
+  'no_place',
 ] as const satisfies readonly AttendanceDayMark[];
 
 /** The shortest and longest reason or note (`ATTENDANCE_NOTE_MIN`, `ATTENDANCE_NOTE_MAX`). */

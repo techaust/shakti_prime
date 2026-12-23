@@ -423,6 +423,7 @@ export {
   listDocumentQueue,
   readDocumentSettings,
   readProjectDocumentAsks,
+  waitingDocumentCounts,
 } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
@@ -1524,6 +1525,7 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+export { projectVisits, projectVisitsQuery, visitContact } from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';
