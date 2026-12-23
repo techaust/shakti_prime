@@ -18,6 +18,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { reviewCheckIns } from '../../src/commands/hr/check-in-reviews';
+import { withdrawLeave } from '../../src/commands/hr/leave';
 import {
   approveRegularisation,
   cancelRegularisation,
@@ -35,7 +36,7 @@ afterAll(closeDb);
 // own day, check-in or request; a team lead decides only for the people they manage, and the GM and
 // the Project Manager, who read the company, only for their own team. The people, shift and days
 // are this file's own, in company 2 (company 1 is the wrong one); the days are in November 2026,
-// Monday 16th to Sunday 22nd, all in the past.
+// all in the past.
 
 const E = 2;
 const OTHER = 1;
@@ -313,6 +314,70 @@ describe('a day changes only once approved', () => {
       onDate: date,
       askReason: 'Forgot to check in',
       state: 'approved',
+    });
+  });
+});
+
+describe('a day of approved leave that HR cancels', () => {
+  /** One day of approved leave of the asker, its day taken off the balance. */
+  async function leaveOn(date: string): Promise<string> {
+    const [type, leave] = [newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
+                 values (${type}, ${E}, ${`hr2 leave ${type.slice(-6)}`}, 12, false, true, ${gm.principal.id})`;
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
+                   days, state, requested_by, decided_by, decided_at)
+                 values (${leave}, ${E}, ${asker.employeeId}, ${type}, ${date}, ${date}, 1, 'approved',
+                         ${asker.principal.id}, ${gm.principal.id}, now())`;
+        await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
+                   leave_request_id, created_by)
+                 values (${newId()}, ${E}, ${asker.employeeId}, ${type}, 'use', -1, ${leave}, ${gm.principal.id})`;
+      }),
+    );
+    return leave;
+  }
+  const cancel = (id: string, date: string) =>
+    run(hr.principal, withdrawLeave, {
+      id,
+      lastDayKept: null,
+      seenToDate: date,
+      reason: 'They came to work',
+    });
+  const statusOf = async (date: string) => (await dayOf(hr.principal, asker, date)).status;
+
+  it('becomes what its check-ins say: present with them, absent with none', async () => {
+    const [came, stayed] = ['2026-11-23', '2026-11-24'];
+    await checkIn(asker, `${came} 09:30:00`);
+    await checkIn(asker, `${came} 18:00:00`, 'office_out');
+    const leaves = [await leaveOn(came), await leaveOn(stayed)];
+    expect([await statusOf(came), await statusOf(stayed)]).toEqual(['on_leave', 'on_leave']);
+    await cancel(leaves[0] ?? '', came);
+    await cancel(leaves[1] ?? '', stayed);
+    expect([await statusOf(came), await statusOf(stayed)]).toEqual(['present', 'absent']);
+  });
+
+  it('may be corrected again, and one corrected before the leave counts again', async () => {
+    const [asked, corrected] = ['2026-11-25', '2026-11-26'];
+    const before = await run<RegularisationDto>(
+      asker.principal,
+      requestRegularisation,
+      ask(asker, corrected),
+    );
+    await run(lead.principal, approveRegularisation, { id: before.id });
+    const leaves = [await leaveOn(asked), await leaveOn(corrected)];
+    expect(await statusOf(corrected)).toBe('on_leave');
+    expect((await failure(asker.principal, requestRegularisation, ask(asker, asked))).reason).toBe(
+      'regularisation_day_off',
+    );
+    await cancel(leaves[0] ?? '', asked);
+    await cancel(leaves[1] ?? '', corrected);
+    await expect(
+      run(asker.principal, requestRegularisation, ask(asker, asked)),
+    ).resolves.toMatchObject({ state: 'requested' });
+    expect(await dayOf(hr.principal, asker, corrected)).toMatchObject({
+      status: 'present',
+      regularisationId: before.id,
     });
   });
 });

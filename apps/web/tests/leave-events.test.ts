@@ -4,10 +4,10 @@ import { memoryKeyValue, type KeyValue } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverEvent } from '../src/workers/events/deliver';
 
-// The delivery of hr.leave.approved (docs/03-roadmap-appendix/phase5.md §6.4) through the worker
-// registry, on real Postgres: the approved leave becomes the person's time away once, in the
-// event's company alone. The person and the leave are this file's own, in company 4 and in 2034,
-// and are removed at the end.
+// The delivery of the four events the schedule's leave follows (docs/03-roadmap-appendix/phase5.md
+// §6.4) through the worker registry, on real Postgres: the person's time away equals the leave as
+// it stands, in the event's company alone, once or twice delivered and in any order. The people and
+// the leave are this file's own, in company 4 and in 2034, and are removed at the end.
 
 const E = 4;
 const OTHER = 3;
@@ -65,6 +65,26 @@ const approved = (entityId = E): DeliveredEvent => ({
     toDate: '2034-03-07',
   },
 });
+const changed = (): DeliveredEvent => ({
+  ...approved(),
+  id: newId(),
+  type: 'hr.leave.changed',
+  payload: { v: 1, leaveRequestId: leave, employeeId: employee },
+});
+const signInChanged = (entityId = E): DeliveredEvent => ({
+  ...approved(entityId),
+  type: 'hr.employee.sign_in_changed',
+  aggregateType: 'employee',
+  aggregateId: employee,
+  payload: { v: 1, employeeId: employee },
+});
+const visitPeopleChanged = (personId: string): DeliveredEvent => ({
+  ...approved(),
+  type: 'projects.visit_people.changed',
+  aggregateType: 'user',
+  aggregateId: personId,
+  payload: { v: 1, personId },
+});
 
 const deliver = (event: DeliveredEvent, keyValue: KeyValue) =>
   deliverEvent(event, { keyValue, requestId: newId() });
@@ -99,5 +119,62 @@ describe('an approved leave delivered to the schedule', () => {
     expect(await deliver(event, store)).toMatchObject({ outcome: 'duplicate' });
     expect(await deliver(event, memoryKeyValue())).toMatchObject({ outcome: 'done' });
     expect(await away()).toEqual(written);
+  });
+});
+
+describe('the events that change the leave on the schedule', () => {
+  const people = async () => (await away()).map((a) => a.person);
+  /** Delivered twice, each time to a store that keeps no earlier id: the worker itself runs twice. */
+  const twice = async (event: DeliveredEvent) => {
+    for (let i = 0; i < 2; i += 1)
+      expect(await deliver(event, memoryKeyValue())).toMatchObject({ outcome: 'done' });
+  };
+  const signIn = (person: string | null) =>
+    asMigrator((m) => m`update employees set user_id = ${person} where id = ${employee}`);
+
+  it('a sign-in corrected and taken away moves the row, in its own company alone', async () => {
+    await twice(approved());
+    const second = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+      name: 'Leave event second',
+    });
+    await signIn(second.id);
+    await twice(signInChanged(OTHER));
+    expect(await people()).toEqual([userId]);
+    await twice(signInChanged());
+    expect(await people()).toEqual([second.id]);
+    await signIn(null);
+    await twice(signInChanged());
+    expect(await people()).toEqual([]);
+    await signIn(userId);
+    await twice(signInChanged());
+    expect(await people()).toEqual([userId]);
+  });
+
+  it('a person who stops going on visits comes off the schedule, and back with the role', async () => {
+    const setRole = (key: string) =>
+      asMigrator(
+        (m) => m`update user_entity_roles
+                    set role_id = (select id from roles where key = ${key})
+                  where user_id = ${userId} and entity_id = ${E}`,
+      );
+    await setRole('accounts');
+    await twice(visitPeopleChanged(userId));
+    expect(await people()).toEqual([]);
+    await setRole('field_engineer');
+    await twice(visitPeopleChanged(userId));
+    expect(await people()).toEqual([userId]);
+  });
+
+  it('leave cancelled takes the time away off, and a late approval event does not bring it back', async () => {
+    await asMigrator(
+      (m) => m`update leave_requests
+                  set state = 'cancelled', withdrawn_by = ${userId}, withdrawn_at = now(),
+                      withdraw_reason = 'Plans changed', approved_to_date = to_date
+                where id = ${leave}`,
+    );
+    await twice(changed());
+    expect(await away()).toEqual([]);
+    await twice(approved());
+    expect(await away()).toEqual([]);
   });
 });

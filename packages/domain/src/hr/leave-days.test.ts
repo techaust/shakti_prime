@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { countLeaveDays, datesBetween, isCalendarDate, isoWeekday, spanDays } from './leave-days';
+import {
+  countLeaveDays,
+  datesBetween,
+  isCalendarDate,
+  isoWeekday,
+  shortenLeaveDays,
+  spanDays,
+} from './leave-days';
 
 describe('leave days', () => {
   it('names the ISO day of the week', () => {
@@ -52,5 +59,15 @@ describe('leave days', () => {
         holidays: new Set(),
       }),
     ).toBe(0);
+  });
+
+  it('splits a shortened leave into the days given back and the days that stay', () => {
+    expect(shortenLeaveDays(8, 3)).toEqual({ returned: 3, kept: 5 });
+    // Only days off were cut off.
+    expect(shortenLeaveDays(8, 0)).toEqual({ returned: 0, kept: 8 });
+    expect(shortenLeaveDays(2.5, 2)).toEqual({ returned: 2, kept: 0.5 });
+    // Nothing would stay, or a shift changed since makes more days of the end than were taken.
+    expect(shortenLeaveDays(3, 3)).toBeUndefined();
+    expect(shortenLeaveDays(3, 4)).toBeUndefined();
   });
 });

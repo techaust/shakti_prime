@@ -1803,17 +1803,22 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   EmployeeSheetDto: {
     slice: 'HR1',
-    fields: words(`active archived balances createdAt days decidedAt decisionNote employee
-      employeeId employeeName endTime entityId fromDate graceMinutes id joinedOn kind leaveRequestId
-      leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes managerId managerName movements name
-      note office phone phoneShown reason requests shift shiftId startTime state toDate userId
-      weeklyOffDays`),
+    fields: words(`active approvedToDate archived balances canCancel canTakeBack createdAt days
+      decidedAt decisionNote employee employeeId employeeName endTime entityId fromDate graceMinutes
+      id joinedOn kind leaveRequestId leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes
+      managerId managerName movements name note office phone phoneShown reason requests shift shiftId
+      startTime state toDate userId weeklyOffDays withdrawReason withdrawnAt`),
   },
   HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
   LeaveScreenDto: {
     slice: 'HR1',
-    fields: words(`balance balances days decidedAt decisionNote employeeId employeeName entityId
-      fromDate id leaveTypeId leaveTypeName leaveTypes name note own requests state toDate toDecide`),
+    fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack days decidedAt
+      decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName leaveTypes
+      name note own requests state toDate toDecide withdrawReason withdrawnAt`),
+  },
+  LeaveWithdrawalDto: {
+    slice: 'HR1',
+    fields: words('balanceAfter daysKept daysReturned sheetMonths'),
   },
   ShiftListDto: {
     slice: 'HR1',

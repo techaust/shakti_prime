@@ -45,6 +45,7 @@ import {
 } from '../../src/commands/projects/schedule-unavailability';
 import { recordLeaveUnavailability } from '../../src/commands/projects/leave-unavailability';
 import { bookVisit } from '../../src/commands/projects/visit-book';
+import { withdrawLeave } from '../../src/commands/hr/leave';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { projectVisits, visitContact } from '../../src/queries/projects/project-visits';
 import {
@@ -102,6 +103,7 @@ async function removeRows(): Promise<void> {
       await tx`delete from crews where name like 'schedule suite%'`;
       await tx`delete from unavailability where note like 'schedule suite%'
                  or leave_request_id::text like ${`${P}%`}`;
+      await tx`delete from leave_balances where leave_request_id::text like ${`${P}%`}`;
       await tx`delete from leave_requests where id::text like ${`${P}%`}`;
       await tx`delete from employees where id::text like ${`${P}%`}`;
       await tx`delete from leave_types where id::text like ${`${P}%`}`;
@@ -918,9 +920,25 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
                    days, state, requested_by, decided_by, decided_at)
           values (${leave}, ${E}, ${employee}, ${type}, ${from}, ${to}, 2, 'approved', ${who.id},
                   ${manager.id}, now())`;
+        await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
+                   leave_request_id, created_by)
+          values (${nextId()}, ${E}, ${employee}, ${type}, 'use', -2, ${leave}, ${manager.id})`;
       }),
     );
     return leave;
+  }
+
+  /** HR cancels the leave after `lastDayKept`, or whole, as `hr.leave.withdraw` does. */
+  async function cancelLeave(leave: string, lastDayKept: string | null = null): Promise<void> {
+    const user = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }], {
+      name: 'schedule suite hr',
+    });
+    await run(principalFor('hr_admin', [E], { id: user.id }), withdrawLeave, {
+      id: leave,
+      lastDayKept,
+      seenToDate: '2097-03-11',
+      reason: 'The plans changed',
+    });
   }
 
   it('shows a visit already booked on those days as a clash and moves nothing', async () => {
@@ -940,7 +958,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
     expect(
       await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave }),
-    ).toEqual({ recorded: 1 });
+    ).toEqual({ recorded: 1, removed: 0 });
 
     const after = await board();
     const shown = after.slots.find((x) => x.id === booked.id);
@@ -1048,6 +1066,101 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       listUnavailability(ctx, { entityId: OTHER }),
     );
     expect(listed.items.filter((i) => i.personId === engineer.id)).toEqual([]);
+  });
+
+  it('the clash and the free times follow a cancelled leave, and a visit stays where it is', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    const record = () =>
+      run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    await record();
+    const shown = async () =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 }),
+        )
+      ).slots.find((x) => x.id === booked.id);
+    /** Whether the 11th, on both sides of its midnight in India, is free for the engineer. */
+    const free = async (startsAt: string, endsAt: string) =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          checkScheduleVisit(ctx, {
+            entityId: E,
+            projectId: project.projectId,
+            engineerId: engineer.id,
+            startsAt,
+            endsAt,
+          }),
+        )
+      ).conflicts.length === 0;
+    const lastHourOf10 = ['2097-03-10T17:30:00.000Z', '2097-03-10T18:30:00.000Z'] as const;
+    const firstHourOf11 = ['2097-03-10T18:30:00.000Z', '2097-03-10T19:30:00.000Z'] as const;
+    expect((await shown())?.conflicts).toHaveLength(1);
+    expect([await free(...lastHourOf10), await free(...firstHourOf11)]).toEqual([false, false]);
+
+    // The leave now ends on the 10th: its last hour stays blocked, the 11th's first is free.
+    await cancelLeave(leave, '2097-03-10');
+    expect(await record()).toEqual({ recorded: 1, removed: 1 });
+    expect((await shown())?.conflicts).toHaveLength(1);
+    expect([await free(...lastHourOf10), await free(...firstHourOf11)]).toEqual([false, true]);
+  });
+
+  it('a cancellation beside a booking: the visit is checked against one truth', async () => {
+    for (const cancelledFirst of [true, false]) {
+      const engineer = await person('field_engineer');
+      const project = await makeProject();
+      const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+      const record = () =>
+        run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+      await record();
+      await cancelLeave(leave);
+      const book = () =>
+        run<ScheduleSlotDto>(
+          manager,
+          proposeSlot,
+          visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+        );
+      // Both wait for the engineer's schedule, held here, and are served in the order they came.
+      const results = await asMigrator(async (m) => {
+        await m`begin`;
+        const started: Promise<unknown>[] = [];
+        try {
+          await m`select pg_advisory_xact_lock(hashtextextended(${`schedule:${engineer.id}`}, 0))`;
+          for (const action of cancelledFirst ? [record, book] : [book, record]) {
+            const next = action();
+            next.catch(() => undefined);
+            started.push(next);
+            let held = 0;
+            for (let i = 0; i < 150 && held < started.length; i += 1) {
+              await new Promise((done) => setTimeout(done, 20));
+              await m`select pg_stat_clear_snapshot()`;
+              const [row] = await m<{ n: number }[]>`
+                select count(*)::int as n from pg_stat_activity
+                 where datname = current_database() and wait_event_type = 'Lock'`;
+              held = row?.n ?? 0;
+            }
+            expect(held).toBe(started.length);
+          }
+        } finally {
+          await m`commit`;
+        }
+        return Promise.allSettled(started);
+      });
+      const outcomes = results.map((r) =>
+        r.status === 'fulfilled'
+          ? 'done'
+          : (r.reason as { details?: { reason?: unknown } }).details?.reason,
+      );
+      // Served first, the booking still meets the leave and is refused for a reason to be given.
+      expect(outcomes).toEqual(cancelledFirst ? ['done', 'done'] : ['schedule_conflict', 'done']);
+      if (!cancelledFirst) await expect(book()).resolves.toMatchObject({ state: 'proposed' });
+    }
   });
 
   it('blocks from midnight in India, on both sides of 18:30 UTC, and not a minute more', async () => {
