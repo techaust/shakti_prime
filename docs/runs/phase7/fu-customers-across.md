@@ -264,7 +264,7 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 |---|---|
 | Full security suite and `db:verify` on their own database (54340), one run at `80a61de15`, through `integrate.sh` | `INTEGRATION PARTIAL`, rc=0: db 114 files, 3,644 passed; domain 188 files, 2,982 passed; web 75 files, 830 passed and 3 skipped (they skip themselves); `db:verify` rc=0 |
 | `pnpm typecheck` | 12 of 12 tasks |
-| `pnpm lint`, whole repository | rc=0 at `846c9461d`; the final run at the last code commit: **still running** |
+| `pnpm lint`, whole repository | rc=0, on the last code (`80a61de15`; only this file changed after it) |
 | `pnpm format:check`, `pnpm copy-lint`, `check-doc-links.py` | clean, clean, `bad 0` |
 | `pnpm db:generate`, `pnpm db:docs` | no schema changes; no file changed |
 | Unit tests | contracts 382, db 209, domain 4,308 passed (of these three packages); web 2,293 passed, 1 skipped (its first run failed 2, both mended as said under Tests added) |
