@@ -82,20 +82,26 @@ jobs:
       GH_REPO: ${{ github.repository }}
       ONE_PULL_REQUEST: ${{ inputs.pull_request }}
       # The files that define the checks, for MERGE_RULE and OWN_CHECKS alike. The agents' prompts,
-      # their eval and injection sets, their defaults, the model wrapper and models, and the live
-      # eval scripts are among them (AU1, phase 6 question 6 (a)): such a change waits for the
-      # owner, who reads the live evals (agent-evals.yml) first.
+      # their eval and injection sets, their defaults, the default model, the model wrapper and
+      # models, and the live eval scripts are among them (AU1, phase 6 question 6 (a)): such a
+      # change waits for the owner, who reads the live evals (agent-evals.yml) first.
       # Besides the `scripts` of a package.json, judged by themselves below, these are the files
       # pnpm takes scripts, hooks and settings from, in any folder: a package described by
       # `package.json5` or `package.yaml`, the hooks of `.pnpmfile.cjs` and `.pnpmfile.mjs`, a
       # `binding.gyp` (the install runs `node-gyp rebuild` on it, and its commands with that),
       # `.npmrc` (the registry), and `pnpm-workspace.yaml`: a package with one of its own is its own
       # workspace, whose `scriptShell` runs that package's checks.
+      # Vitest reads a `vite.config` where a package has no `vitest.config`. A tool committed under
+      # `node_modules` stays there through an install and runs in place of the real one,
+      # `.gitattributes` can hide a file's text from what reads the history's changes, and
+      # `.node-version` picks the Node the checks run on.
+      # The names count in any capitals, as a Windows runner reads them, so they are written small.
       CHECKS_PATH: |
-        def checks_path:
+        def checks_path: ascii_downcase |
           test("^\\.github/")
           or test("(^|/)turbo\\.jsonc?$")
-          or test("(^|/)(vitest|playwright)(\\.[^/]+)?\\.config\\.[cm]?[jt]s$")
+          or test("(^|/)(vitest|vite|playwright)(\\.[^/]+)?\\.config\\.[cm]?[jt]s$")
+          or test("(^|/)jest(\\.[^/]+)?\\.config\\.([cm]?[jt]s|json)$")
           or test("(^|/)eslint\\.config\\.[cm]?[jt]s$")
           or . == ".gitleaksignore"
           or test("(^|/)pnpm-workspace\\.yaml$")
@@ -103,10 +109,13 @@ jobs:
           or test("(^|/)\\.pnpmfile\\.[cm]js$")
           or test("(^|/)\\.npmrc$")
           or test("(^|/)binding\\.gyp$")
+          or test("(^|/)node_modules/")
+          or test("(^|/)\\.gitattributes$")
+          or test("(^|/)\\.node-version$")
           or test("(^|/)js-budget\\.json$")
           or test("(^|/)lighthouserc\\.json$")
           or test("^packages/domain/src/ai/.+/prompt\\.ts$")
-          or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
+          or test("^packages/domain/src/ai/(agent-defaults|default-model|provider|models)\\.ts$")
           or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
           or test("^packages/domain/scripts/eval-[^/]+\\.ts$")
           or test("^packages/contracts/src/(agent-evals|commands/voice/commands)\\.ts$")
@@ -260,7 +269,7 @@ jobs:
               [$before, $after | .files[] | .filename, (.previous_filename // empty)]
               | unique[]
               | (if checks_path then "checks"
-                 elif test("(^|/)package\\.json$") then "scripts"
+                 elif test("(^|/)package\\.json$"; "i") then "scripts"
                  else empty end) as $kind
               | "\($kind)\t\(split("/") | map(@uri) | join("/"))"
             end;
@@ -623,7 +632,7 @@ jobs:
               if [ "$was" != "$is" ]; then
                 scripts=$(jq -c --arg p "$path" '. + [$p]' <<< "$scripts")
               fi
-            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"))
+            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"; "i"))
               | split("/") | map(@uri) | join("/")' <<< "$files")
             moved=false
             if [ "$ci" = failed ] && ! moved=$(main_moved "$made"); then

@@ -50,6 +50,16 @@ const PNPM_FILES = [
   'pnpm-workspace.yaml',
 ];
 
+/** The other files that decide what the checks run or read, each where it stands or would stand. */
+const TOOL_FILES = [
+  'apps/new/jest.config.js',
+  'apps/new/vite.config.ts',
+  'apps/new/node_modules/.bin/node',
+  '.gitattributes',
+  '.node-version',
+  'packages/domain/src/ai/default-model.ts',
+];
+
 describe('the checks that wait for the owner', () => {
   it('are named once, for the merge rule and for judging a push after the label', () => {
     const copies = WORKFLOWS.flatMap(({ text }) => text.match(/def checks_path:/g) ?? []);
@@ -63,7 +73,8 @@ describe('the checks that wait for the owner', () => {
     for (const part of [
       '^\\\\.github/',
       'turbo\\\\.jsonc?$',
-      '(vitest|playwright)',
+      '(vitest|vite|playwright)',
+      'jest',
       'eslint\\\\.config',
       '".gitleaksignore"',
       'pnpm-workspace\\\\.yaml$',
@@ -102,12 +113,60 @@ describe('the checks that wait for the owner', () => {
     }
   });
 
+  it('wait for the owner on the configs, tools and attributes the checks run with', () => {
+    const waits = checksRule(RULE_LINES);
+    for (const path of [
+      ...TOOL_FILES,
+      'jest.config.json',
+      'apps/field/jest.config.mts',
+      'apps/field/jest.unit.config.cjs',
+      'packages/new/vite.config.mjs',
+      'node_modules/vitest/package.json',
+      'packages/new/.gitattributes',
+      'packages/new/.node-version',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+    }
+    for (const path of [
+      'apps/field/babel.config.js',
+      'apps/field/metro.config.js',
+      'apps/field/src/test/jest-globals.d.ts',
+      'docs/jest.config.md',
+      'docs/node_modules.md',
+      'packages/new/src/vite.ts',
+      'packages/new/src/invite.config.ts',
+      'packages/new/gitattributes.ts',
+      'packages/domain/src/ai/default-model.test.ts',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: false });
+    }
+  });
+
+  it('are the same files in any capitals, as a Windows runner reads them', () => {
+    const waits = checksRule(RULE_LINES);
+    for (const path of [
+      'packages/new/PACKAGE.YAML',
+      'packages/new/Package.Json5',
+      'packages/new/Pnpm-Workspace.yaml',
+      'packages/new/Node_Modules/.bin/node',
+      '.GitHub/workflows/ci.yml',
+      '.GITLEAKSIGNORE',
+      'Turbo.json',
+      'apps/tally-connector/Vitest.Config.ts',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+    }
+    // The rule compares small letters, so a capital in one of its own names would never match.
+    expect(CHECKS_PATH).toBe(CHECKS_PATH.toLowerCase());
+  });
+
   it('wait for the owner on a change of an agent’s prompt or its live evals (AU1)', () => {
     const waits = checksRule(RULE_LINES);
     for (const path of [
       'packages/domain/src/ai/copilot/prompt.ts',
       'packages/domain/src/ai/triage/prompt.ts',
       'packages/domain/src/ai/agent-defaults.ts',
+      'packages/domain/src/ai/default-model.ts',
       'packages/domain/src/ai/provider.ts',
       'packages/domain/src/ai/models.ts',
       'packages/domain/tests/fixtures/concierge-sets.ts',
@@ -130,7 +189,8 @@ describe('the checks that wait for the owner', () => {
 
 /**
  * The rule as a predicate, read from its jq: each `test("…")` a regular expression and each
- * `. == "…"` an exact name (jq's string escapes are JSON's), any one of them enough.
+ * `. == "…"` an exact name (jq's string escapes are JSON's), any one of them enough, on the path
+ * in small letters.
  */
 function checksRule(lines: string[]): (path: string) => boolean {
   const parts = lines.flatMap((line): ((path: string) => boolean)[] => {
@@ -146,8 +206,9 @@ function checksRule(lines: string[]): (path: string) => boolean {
     }
     return [];
   });
+  expect(lines[0]).toBe('def checks_path: ascii_downcase |');
   expect(parts.length).toBe(lines.length - 1);
-  return (path) => parts.some((part) => part(path));
+  return (path) => parts.some((part) => part(path.toLowerCase()));
 }
 
 describe('the workflows', () => {
@@ -1121,6 +1182,20 @@ function look(options: Look): Ran {
   );
 }
 
+/** The agents' live evals passed on the tested commit, for a path that waits for them too. */
+const EVALS_PASSED: Replies = {
+  [`actions/workflows/agent-evals.yml/runs?head_sha=${SHAS.pushed}&per_page=20`]: {
+    workflow_runs: [
+      {
+        event: 'pull_request',
+        status: 'completed',
+        conclusion: 'success',
+        created_at: at('11:00:00'),
+      },
+    ],
+  },
+};
+
 const PROMPT = 'packages/domain/src/ai/triage/prompt.ts';
 const PROMPTED: Scene = {
   before: [PROMPT],
@@ -1338,10 +1413,9 @@ describe.skipIf(noJq)('a look at a pull request that changes the checks', () => 
   });
 });
 
-describe.skipIf(noJq).each(PNPM_FILES)(
-  'a look at a pull request with a %s of a package',
-  (name) => {
-    const path = `packages/new/${name}`;
+describe.skipIf(noJq).each([...PNPM_FILES.map((name) => `packages/new/${name}`), ...TOOL_FILES])(
+  'a look at a pull request with %s',
+  (path) => {
     const draft = 'packages/new/draft.txt';
     const one = 'scripts:\n  test: vitest run\n';
     const other = 'scripts:\n  test: "true"\n';
@@ -1368,7 +1442,7 @@ describe.skipIf(noJq).each(PNPM_FILES)(
       });
 
       it('merges with the label, nothing pushed since', () => {
-        const result = look({ scene, pushes: [made('09:00:00', SHAS.pushed)] });
+        const result = look({ scene, pushes: [made('09:00:00', SHAS.pushed)], more: EVALS_PASSED });
         expect(result.calls).toEqual(MERGED);
         expect(result.status).toBe(0);
       });
@@ -1382,6 +1456,34 @@ describe.skipIf(noJq).each(PNPM_FILES)(
     });
   },
 );
+
+describe.skipIf(noJq)('a look at a pull request with a package.json in other capitals', () => {
+  const path = 'packages/new/Package.JSON';
+  const scene = (scripts: Record<string, string>): Scene => ({
+    before: [path],
+    after: [path],
+    files: {
+      [path]: { base: manifest({}), ours: manifest({}), pushed: manifest(scripts, '2.0.0') },
+    },
+  });
+
+  it('waits for the label when its scripts change', () => {
+    const result = look({ scene: scene({ postinstall: 'node x.js' }), labels: [] });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain(`skip: changes the checks (${path} (scripts))`);
+  });
+
+  it('merges without the label when only its version changes', () => {
+    expect(look({ scene: scene({}), labels: [] }).calls).toEqual(MERGED);
+  });
+
+  it('is judged after the label', () => {
+    lapses(
+      scene({ postinstall: 'node x.js' }),
+      `the push changed the scripts postinstall of ${path} beyond taking main into the branch`,
+    );
+  });
+});
 
 const PLAIN: Scene = { before: [SCREEN], after: [SCREEN], files: {} };
 
