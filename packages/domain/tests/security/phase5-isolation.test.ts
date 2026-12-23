@@ -222,13 +222,11 @@ const QUERIES: Readonly<Record<string, Query>> = {
   },
   readCustomerDues: {
     dto: 'CustomerDuesDto',
-    run: (ctx) =>
-      paymentsDueQ.readCustomerDues(ctx, { entityId: 1, accountId: R.account }, NOW),
+    run: (ctx) => paymentsDueQ.readCustomerDues(ctx, { entityId: 1, accountId: R.account }, NOW),
   },
   readCustomerReach: {
     dto: 'CustomerReachDto',
-    run: (ctx) =>
-      paymentsDueQ.readCustomerReach(ctx, { entityId: 1, accountIds: [R.account] }),
+    run: (ctx) => paymentsDueQ.readCustomerReach(ctx, { entityId: 1, accountIds: [R.account] }),
   },
   listOrderReminders: {
     dto: 'PaymentReminderDto',
@@ -249,8 +247,7 @@ const QUERIES: Readonly<Record<string, Query>> = {
   },
   readMonthStockValue: {
     dto: 'MonthStockValueDto',
-    run: (ctx) =>
-      stockValuationQ.readMonthStockValue(ctx, { entityId: 1, month: '2098-02' }, NOW),
+    run: (ctx) => stockValuationQ.readMonthStockValue(ctx, { entityId: 1, month: '2098-02' }, NOW),
   },
   // FN5
   countExpenseClaims: {

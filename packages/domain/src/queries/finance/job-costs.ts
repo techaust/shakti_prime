@@ -381,11 +381,7 @@ export async function listJobsOverBudget(
   rawInput: unknown,
   at: Date = new Date(),
 ): Promise<JobsOverBudgetPageDto> {
-  const input = parseQueryInput(
-    ListJobsOverBudgetInput,
-    rawInput,
-    'finance.job_costs.over_budget',
-  );
+  const input = parseQueryInput(ListJobsOverBudgetInput, rawInput, 'finance.job_costs.over_budget');
   requireJobCostReader(ctx, [input.entityId], 'entity');
   const period = periodOf(input, at);
   const after = input.cursor === undefined ? undefined : decodeCursor(OverCursor, input.cursor);

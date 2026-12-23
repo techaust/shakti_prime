@@ -145,7 +145,9 @@ describe('rollupJobCost', () => {
 
 describe('overBudget', () => {
   const used = (material: bigint, budget: JobCostInput['budget']) =>
-    overBudget(rollupJobCost({ entries: [{ type: 'material', amount: material }], budget, revenue: [] }));
+    overBudget(
+      rollupJobCost({ entries: [{ type: 'material', amount: material }], budget, revenue: [] }),
+    );
   const full = { amount: 1000n, uncostedItems: 0 };
 
   it('is past the budget by a paisa, not on it', () => {

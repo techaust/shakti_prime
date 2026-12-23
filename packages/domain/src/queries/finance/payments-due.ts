@@ -129,9 +129,7 @@ export async function listPaymentsDue(
     all: sql`true`,
   };
   const oldestFirst = input.sort === 'oldest';
-  const order = oldestFirst
-    ? sql`f.oldest_due_on, f.account_id`
-    : sql`f.owed desc, f.account_id`;
+  const order = oldestFirst ? sql`f.oldest_due_on, f.account_id` : sql`f.owed desc, f.account_id`;
   let after = sql``;
   if (input.cursor !== undefined && oldestFirst) {
     const c = decodeCursor(OldestCursor, input.cursor);
@@ -329,8 +327,7 @@ export async function readCustomerDues(
     })),
     reminders,
     reminderDays: [...WORKSHOP_DEFAULTS.finance.reminderDays],
-    remindersOver:
-      payments.length > 0 && payments.every((p) => p.days_late > lastReminderDay),
+    remindersOver: payments.length > 0 && payments.every((p) => p.days_late > lastReminderDay),
   });
 }
 

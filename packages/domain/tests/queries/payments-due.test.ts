@@ -526,7 +526,9 @@ describe('readCustomerReach', () => {
     const dnd = await customer(converter, { dnd: true });
     const out = await customer(converter);
     await asMigrator(
-      (m) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at,
+      (
+        m,
+      ) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at,
                                      withdrawn_at, created_by)
         values (${newId()}, ${out.contactId}, 'call', 'service', 'verbal', 'pd-test',
                 now() - interval '2 days', now() - interval '1 day', ${converter.id})`,
