@@ -29,7 +29,7 @@ A builder on `feat/vs-shell` builds part one only.
 | fu-page-weight (`fix/fu-page-weight`) | `DeferredMenu`, the theme's code split, `first-load.test.ts` and the lower limits this slice must stay inside | both |
 | fu-settings-safety (`fix/fu-settings-safety`) | it changes `role-editor.tsx`, where point 4 changes one line | one |
 
-Build nothing on a branch that has not merged. If one of the four is still open, stop and report.
+Build nothing on a branch that has not merged. If one of the first three is still open, stop and report; if only fu-settings-safety is, leave its line out and name it in the report.
 
 ### Part one: the frame
 
@@ -104,6 +104,7 @@ Build nothing on a branch that has not merged. If one of the four is still open,
 **3. The top bar.** What changes: it says the company, offers search and holds what waits, and nothing overlaps.
 - **From the left:** the company, search ("Find a customer, order or screen"), then Talk to Shakti for whoever holds `voice.use` (F17), the Agent Inbox, notices and Help. The words in the box follow what the role can search (part two, point 10); until then fu-shell-search's stand.
 - **At 320 and 360 px:** the company, search, Agent Inbox and notices, each 44 px or more; a long company name is cut before anything overlaps (F18, F19, F29). Help and Talk are in the Menu sheet there. The page is never wider than the screen, for an Executive with two-digit counts too.
+- **Kit:** the deferred menu for the company's list, the button, the icons. The search box and the counts are the shell's own.
 - **A count** sits beside its icon's edge, not over it, up to 99+ (F20).
 - **The company's list:** a tick marks the chosen one and the coloured dots go (F28). A person of one company reads its name, with no button.
 - **Not built as drawn:** the line in that list saying beforehand whether the open order stays. The shell does not know which company an open record belongs to. The page says it afterwards, with the way back, as fu-shell-search's point 6 builds it (lead to confirm).
@@ -111,11 +112,12 @@ Build nothing on a branch that has not merged. If one of the four is still open,
 **4. The phone's bar and menu.** What changes: the day's screens are under the thumb (F2).
 - **A bar at the foot below 768 px:** Home, the first three pins, Menu; a role with fewer has fewer. Each is at least 44 px, with a name of one word from the catalogue (`shell.phoneBar.*`) in the 12 px label size, not the drawing's 11 (lead to confirm). A name that does not fit at 320 px gets a shorter word, never a smaller size.
 - **Menu opens the sheet that exists,** with the whole menu at 44 px a line, then Talk to Shakti, Help and the person's menu.
+- **Kit:** the sheet, the icons. The bar is new, and the shell's own.
 - **Nothing hides behind the bar:** the page ends above it with the device's safe area, and so do a page's action bar (point 6), the incoming call card (`components/calls/screen-pop.tsx`, now 16 px from the foot) and the one sticky bar there is (`role-editor.tsx`, `bottom-0`). Those two files get that one change. The keyboard's place is never under a bar (WCAG 2.4.11).
 
 **5. The person's menu.** What changes: whose account is open is in sight, and a caller turns new leads off in two presses (F21).
 - **The button** is the kit's `Avatar` with the name and the role, at the foot of the side menu and of the phone's sheet. It takes the place of the top bar's button, and its name stays "Your account".
-- **It holds, in order:** Taking new leads; My work; Notification settings; Password and devices; light, dark or as the device; Stronger contrast; Sign out. The last line of the drawing's foot, "My work", is this menu's second item.
+- **It holds, in order:** Taking new leads; My work; Notification settings; Password and devices; light, dark or as the device; Stronger contrast; Sign out. The drawing's foot goes straight to My work, so that nobody could sign out; the lane `system` drew this menu to mend it, and it is the one to follow.
 - **Taking new leads** is the kit's switch over the command that exists (`crm.caller_profile.set_presence`), for a holder of `crm.lead.write`. The product keeps it per company, so a person of several companies gets one switch for each company in view, by name, where the drawing has a single one (lead to confirm).
 - **My work** opens `/hr/leave`, whose tabs are the four screens of a person's own (point 6). vs-money makes the one page that gathers them and changes this entry's address in its own slice (lead to confirm).
 - **Password and devices** opens `/settings/profile`, unchanged in part one.
@@ -124,14 +126,14 @@ Build nothing on a branch that has not merged. If one of the four is still open,
 
 **6. The page's header, one part for every page.** `components/shell/page.tsx`, used by 134 files, takes the drawing's form; what changes for the person is that the way back, the title and the buttons are always in one place.
 - **New parts of it,** all optional: `back` (a small link above the title), `badge` (the state beside it), `primary`, `secondary`, `more` (the kit's More menu). On a phone the three actions stand in a bar above the phone's bar; a page with More alone keeps it beside the title.
-- **`actions` stays for now** and is drawn as today, so no area's page changes here: 32 page files use it. A test holds the list of the files that still do; it may only get shorter, and each area takes its own off.
-- **The way back is not guessed.** 32 files draw a link of their own today, so an automatic one would stand twice. Each area moves its own into `back` (lead to confirm).
+- **`actions` stays for now** and is drawn as today, so no area's page changes here: 32 page files under `app/(bos)` use it. A test holds the list of the files that still do; it may only get shorter, and each area takes its own off.
+- **The way back is not guessed.** About 32 files draw a link of their own today, so an automatic one would stand twice. Each area moves its own into `back` (lead to confirm).
 - **Tabs between the screens of one entry** are drawn by the header itself, from the table of point 1, when the open address is one of two or more the person may open: Leads, Duplicates and Lead converters, for example. They use the kit's page tabs without counts. An area that draws its own views passes `tabs` and the header's go.
 - **Widths, headings and `main`** stay as they are: one `h1`, one main region.
 
 **7. The filter row, a part ready for the lists.** `components/shell/list-filters.tsx`: the search box, then the kit's filters, in one row that applies at once and keeps its choices in the address, so that the way back and a change of company keep them; "Clear them" when something is on. On a phone the row scrolls sideways inside itself, 44 px high. A search under the least number of letters says so. It is shown and tested on `/design`; no list uses it yet, because each list is an area's (lead to confirm).
 
-**8. The settings, one place (new page `/settings`).** What changes: the 21 administration entries and Imports leave the menu for one list, grouped by what they are about.
+**8. The settings, one place (new page `/settings`).** What changes: the 21 administration entries, Imports and Incentive rules leave the menu for one list, grouped by what they are about.
 - **The page** lists only what the person may open, each with one line on what it is for: the Executive 23 screens, HR 5, a General Manager 4, Accounts 2. A person who may open none gets the not-found page, and no Settings entry.
 
 | Group | Screens, by `nav.ts` id |
@@ -144,6 +146,7 @@ Build nothing on a branch that has not merged. If one of the four is still open,
 | Connections | `admin-integrations`, `admin-tally`, `imports`, `admin-agents` |
 
 - **On each of these screens** the same list stands at the left from 1280 px, the open one marked; below that the header's way back says "Settings". The header draws both from the table, so no settings page changes here. At 1280 px the page beside the list is about 740 px wide: look at the widest grids (Activity log, Roles) and report what is cut, do not mend it.
+- **Kit:** the section with its heading, the list line, the header's tabs and way back.
 - **"Who takes leads"** of the drawing's list is `converters`, which a Team Lead opens: it stays a tab of Leads (lead to confirm). "Call results and scores" is inside `settings-pipelines` until vs-settings parts them.
 - **No state stands beside a line.** The drawing's "2 missing", "3 to fix" and "3 need you" are three reads that belong to those screens; vs-settings adds them (see the reads).
 
@@ -164,12 +167,12 @@ Build nothing on a branch that has not merged. If one of the four is still open,
 - **Not as drawn:** no rupee amounts, item names or places in a notice. The product keeps them out on purpose, and a notice may be read by somebody who may not see the amount.
 
 **12. Notification settings, `/settings/notifications` (F32, F33, F36).** What changes: only the kinds a person can get, grouped, with room for a thumb.
-- **Which kinds:** a new table in `packages/contracts/src/notifications.ts` gives each of the 32 kinds what the notify worker asks for today. Most follow a grant; five definers choose people by the role's key (General Manager, Inventory Manager, Executive), and the table says the same. A suite on real Postgres proves that every person the definers name is somebody the table shows the kind to, for every seeded role: hiding a kind a person does get would take away their only way to stop it.
+- **Which kinds:** a new table in `packages/contracts/src/notifications.ts` gives each of the 32 kinds what the notify worker asks for today. Most follow a grant; seven of the definers choose people by the role's key (General Manager, Inventory Manager, Executive), and the table says the same for their kinds. A suite on real Postgres proves that every person the definers name is somebody the table shows the kind to, for every seeded role: hiding a kind a person does get would take away their only way to stop it.
 - **Saving** sends only the kinds shown; the command already keeps a kind left out as it was.
 - **Quiet hours** in the 24-hour clock on every device, and the switch for alerts on this device at the end. **Kit:** the tick box, the switch, the section.
 
 **13. Help, the profile page.**
-- **Help (F34, F35, F39):** the reader's own part. `home.md` and the three other files whose lines start "If you" get their lines marked for a kind of person, and the server sends only the reader's. HR reads that it has no one-page guide. On a screen where `?` does something else, the panel says so instead of "Press ?".
+- **Help (F34, F35, F39):** the reader's own part. `home.md`, the one file whose lines are each about another role, gets them marked by the grant they speak of, and the server sends only the reader's. HR reads that it has no one-page guide. On a screen where `?` does something else, the panel says so instead of "Press ?".
 - **Password and devices, `/settings/profile` (F40):** the password, where the person is signed in and the phone for calls, with one heading style and one place for its buttons. The theme, the contrast and Taking new leads have moved to the person's menu and leave this page; its title changes with it.
 
 **14. Not found and failed (F42 to F46, F48).** The three messages take the kit's one failed state, centred, with the same buttons.
@@ -202,7 +205,7 @@ No table, migration, policy, permission or command is new. If one turns out to b
 - **On real Postgres:** `loadOwnPresences()` for its own person, another person and a company outside the request; the settings page's guard for each role in `apps/web/tests`.
 - **A new spec, `e2e/shell.spec.ts`,** in the three projects: the menu by keyboard for an Executive (areas, one open at a time, the current line in sight after a reload of a low screen); a flat menu (tele-caller); collapsed, with names on focus; the phone's bar and sheet; the person's menu, with new leads turned off and on, light and dark, sign out; the tabs of Leads; `/settings` as Executive, HR, General Manager and Accounts, and not found for a tele-caller; no page wider than the screen at 320, 360 and 400 px, for an Executive with counts of two digits; text at twice its size; axe on each.
 - **Specs that name the old shell** change with it: `access`, `help`, `inventory`, `inventory-home`, `notifications`, `project-handover`, `quotes` and `support/fixtures.ts`. The navigation keeps its name "Main menu" and the button "Your account", so `support/snap.ts` masks the menu as before; the phone's bar and the person's button join its masks, because they differ by role.
-- **Pictures:** new ones of the menu itself, unmasked, for one large and one flat role, the person's menu, the phone's bar and sheet, and `/settings`, in light, dark and phone. **Nearly every one of the 714 baselines changes,** since each full page shows the frame: the prep lane makes them again one project at a time on fresh databases ([slice-integration §10](../../runbooks/slice-integration.md#10-lessons)), and the review opens at least one of each kind of page in each project. No other visual slice should make pictures until this one has merged.
+- **Pictures:** new ones of the menu itself, unmasked, for one large and one flat role, the person's menu, the phone's bar and sheet, and `/settings`, in light, dark and phone. **Nearly every one of the 714 baselines changes,** since each full page shows the frame: the prep lane makes them again one project at a time on fresh databases ([slice-integration §10](../../runbooks/slice-integration.md#10-lessons)), and the review opens at least one of each kind of page in each project. No slice of an area or of Home should make pictures until this one has merged.
 - **Part two:** `search` (new spec), `notifications`, `help`, `profile`, `sign-ins`, `handover` and `click-to-dial` where they meet the changed pages; the suite of point 12; the search and notice lists by keyboard; a failed read of each.
 - **Weight:** the limits in `js-budget.json` are fu-page-weight's and do not rise. The menu's HTML for an Executive, 40 kB before compression today, must fall; give the figure.
 
@@ -220,7 +223,7 @@ Part two's early check: the table of kinds with its suite, and the changed notic
 - `apps/web/src/menu.ts` (new), `apps/web/src/nav.ts` (its groups and icons; no grant changes), `src/nav.test.ts`, `src/first-load.test.ts`, `src/screens/menu-access.ts`
 - `apps/web/src/components/shell`, but `shell-palette.tsx`
 - `apps/web/src/app/(bos)/layout.tsx`, `apps/web/src/app/(bos)/settings/page.tsx` (new), `apps/web/src/app/menu-icons.svg`
-- `apps/web/src/components/profile/presence-form.tsx` and `src/actions/handover.ts` (`ownPresences` only); `packages/domain/src/queries/crm/caller-profiles.ts` with its suite
+- `apps/web/src/components/theme.tsx` (the contrast as a choice of the person's menu); `apps/web/src/actions/handover.ts` (`ownPresences` only); `packages/domain/src/queries/crm/caller-profiles.ts` with its suite
 - one change each: `components/calls/screen-pop.tsx`, `components/roles/role-editor.tsx`, the size of the phone's bar beside the shell's sizes in `packages/tokens/src/tokens.ts`, and the filter row's place on `/design`
 - `e2e/shell.spec.ts` and the specs named above; `e2e/support/fixtures.ts`, `snap.ts`; the baselines
 - `docs/08-design-system.md` §5 and its rows on the shell and the page header; the shell's keys in `en.json`
@@ -228,9 +231,9 @@ Part two's early check: the table of kinds with its suite, and the changed notic
 **Part two**
 - `components/shell/shell-palette.tsx`, `src/screens/palette.ts`, `packages/ui/src/command-palette.tsx`
 - `components/notifications`, `src/screens/notices.ts`, `src/actions/notifications.ts`, `packages/contracts/src/notifications.ts`, `packages/domain/src/queries/notifications`
-- `components/help`, `src/help`, `src/screens/help.ts`, `src/actions/help.ts`, `apps/web/help/*.md` (the four files, but no guide)
-- `app/(bos)/settings/notifications`, `app/(bos)/settings/profile`, `components/profile`, `components/theme.tsx`
-- `app/not-found.tsx`, `app/(bos)/not-found.tsx`, `app/error.tsx`, `app/(bos)/error.tsx`, `app/global-error.tsx`, `components/screens/failure.tsx`
+- `components/help`, `src/help`, `src/screens/help.ts`, `src/actions/help.ts`, `apps/web/help/home.md`
+- `app/(bos)/settings/notifications`, `app/(bos)/settings/profile`, `components/profile`
+- `app/not-found.tsx`, `app/(bos)/not-found.tsx` (new, unless fu-shell-search made it), `app/error.tsx`, `app/(bos)/error.tsx`, `app/global-error.tsx`, `components/screens/failure.tsx`
 
 ### Do not touch
 - **What a screen may show and to whom:** no grant, policy, command or permission changes. The menu is a courtesy; `screenAccess()` and the database stay the guard.
