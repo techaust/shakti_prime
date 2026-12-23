@@ -5,8 +5,8 @@
 | Branch | `fix/fu-messaging-controls` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026; who may play a voice note by seat 14 (lane 604), Opus 5.6 at high, 23-12-2026; prepared by seat 14 (lane 605), Opus 5.6 at high, 23-12-2026 |
-| State | built and reviewed; every finding marked to fix is fixed, and M6 is as the lead answered it: whoever may read a chat may play its voice notes; prepared for integration, its baselines remade |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026; who may play a voice note by seat 14 (lane 604), Opus 5.6 at high, 23-12-2026; prepared by seat 14 (lanes 605 and 662), Opus 5.6 at high, 23-12-2026 |
+| State | built and reviewed; every finding marked to fix is fixed, and M6 is as the lead answered it: whoever may read a chat may play its voice notes; prepared for integration on the queue behind pull request 454 (fu-imports-truth), its baselines remade |
 | Next step | the lead checks the prep and opens the pull request, whose CI makes the comparing run of the pictures |
 
 ## Brief
@@ -327,3 +327,36 @@ Not seen: "Numbers out of use" with a number in it, which only the desktop-light
 - `documents.spec.ts` "uploads a bill and an identity paper" is skipped in every project here, as `OCR_LANG_PATH` is empty; CI's journeys job sets none either. This slice changes the file check that upload goes through, so the unit and security suites are what cover it.
 - `check-doc-links.py` finds only the `ORPHAN` of this run file: its line in `docs/runs/phase7/readme.md` is the lead's.
 - Still open from the Report, none stopping the merge: a real WhatsApp voice note and an AMR file, and the workshop pack's retention wording.
+
+### 23-12-2026, seat 14 (cloud, lane 662, slot 1; Postgres 54331): on the queue
+The slice is on the queue before it, taken as `origin/fix/fu-imports-truth` at `a75669fcd97e9e5e8d461c46bbfac522ad33dbba`. Every check passed at the first run. **No comparing run of the pictures was made here.** Premerge `60b951d34`, merge commit `618c160b2`.
+
+- **Migrations**, SQL unchanged: `0425_fu_msg_channel_restore`, `0426_fu_msg_unkept_media`, `0427_fu_msg_voice_notes`. The numbers 0417 to 0419 above are theirs before this merge. `db:generate` reports no changes; `db:docs` and `machines:docs` were run.
+- **Merged by hand:**
+  - `actions/messaging.ts`: `loadThread()` keeps the queue's narrowing to the customer's company for a team lead of several (`customerScope()`), now inside `readThreadView()`. `openVoiceNote()` takes the same scope, so a note is asked for as its chat is. One test more: a team lead of two companies plays a note under All companies, in the chat's company only.
+  - `call-bar.tsx`, `lead-workspace.tsx`: the queue's form, the bar above the tabs holding each lead's call. The plan is read in the Calls tab, so a small hook, `useCallAllowed()` in `call-plan.tsx`, carries what it said to the bar, and to the Cold Caller's.
+  - `contract-values.ts`: the slice's four additions went to their areas' files (`messaging`, `calls`, `files`).
+  - The documents, line by line. `copy-lint.config.json` holds both sides' button keys.
+- **Merged without a conflict, read one by one:** the lead's list and the thirteen files both sides changed; no clash. `en.json` holds exactly both sides' changes and no key twice, and no shared list holds an entry twice.
+  - `files/shared.ts` and `file-queries.ts`: the queue's deletion of replaced files takes only a file rejected as `file_replaced`, which a voice note never is, and leaves out one whose bytes a live file uses. `openFile` still refuses a voice note, with its test.
+- **Redefinitions, checked again:** the queue's 0417 to 0424 redefine `app.schedule_slots_guard()` and `app.import_vendors_undo()` and add the functions of retired files and of a quote's sent time. None is the slice's or used by it. The slice's guard, trigger and check still have only 0163 and 0221 before them. Neither side redefines `app.platform_only_permissions()`, and no foreign key is redefined.
+
+| Check | Result |
+|---|---|
+| format, copy-lint, generated, typecheck | rc=0; typecheck 12 of 12. ESLint on the folders merged by hand only, clean; not on the whole repository |
+| Unit | domain 4,297; web 2,034, 1 skipped; contracts 379; db 208; ui 122; field 250; tally-connector 148, 1 skipped; tokens 146; voice 51; voice-agent 62; copy-lint 20 |
+| `pnpm test:security`, once, on the new database | db 3,595; domain 2,836; web 812, 3 skipped |
+| build, js-budget, gitleaks | rc=0; 137 pages within the lower limits, none raised (`/converting` 193.1 of 202, `/calling` 189.3 of 199, `/messages` 186.9 of 195); no leaks |
+| `check-doc-links.py` | bad 0: this file is linked from the phase 2 design, §6.1 |
+
+**Journeys** `messages`, `whatsapp-quotes`, `calling`, `converting`, `click-to-dial`, `channels`, `help`, each project on a fresh database; none failed or was retried:
+
+| Project | Result | Pictures updated |
+|---|---|---|
+| desktop-light | 56 passed, 1 skipped | 1 |
+| desktop-dark | 53 passed, 4 skipped | 1 |
+| phone | 54 passed, 3 skipped | 1 |
+
+- **Pictures:** `help-panel` in each project, looked at: the queue's picture without the page's blocks, with the slice's line on calling turned off. `whatsapp-templates` still matches the picture of the last lane. No other slice's picture changed; the journeys not named were not run.
+- **Converting with calling turned off** has no journey, so I looked at it in desktop-light with a throwaway spec, not kept: the sentence shows above the tabs on all three leads, and stays on the Sizing tab. There it says to press **Show number**, which is in the Calls tab.
+- **For the lead:** `fix/fu-imports-truth` and `main` moved while this ran; neither later commit is taken in. `526bbfeed` changes only `uat.spec.ts`, and `main` `04af8a9dd` is the merge of 454; `git merge-tree` finds no conflict with either.
