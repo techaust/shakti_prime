@@ -52,8 +52,8 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 | 1 | An erasure marks every customer it reached: `accounts.erasure_reached_at`. Joining and undoing both refuse a marked customer (`0415:385`, and `app.unmerge_customers()`), and only an erasure can set the mark (`app.guard_account_erasure()`, `0415:235`) | `joined-erasure.test.ts:237` to `:318`: both kept for tax, one person left, a General Manager's undo, the mark forged or cleared | Failed on the old functions |
 | 2 | `app.same_person()` (`0415:1107`), `app.joined_customers_of_person()` (`:1135`), `app.privacy_erasure_reach()` (`:1172`). A customer that stays for others is in the answer (`shared_customer`, `other_people`) | `joined-erasure.test.ts`, "one person typed in twice" and "a joined customer whose only person asks" | Failed on the old, but for "never takes two people of two customers for one", which guards against erasing too much |
 | 3 | `app.customer_of_record()` (`0415:1023`) and `app.tax_record_customers()` (`:1061`) | `joined-erasure.test.ts:470`, `:505` | Failed on the old |
-| 4 | `app.erase_privacy_projects()` (`0415:1255`) | `joined-erasure.test.ts:576`, `:599`; `apps/web/tests/privacy-export.test.ts:358` (the bytes leave the store) | **Not shown yet.** The three tests failed, but the script that put the old functions back left out this one, so they ran with the new `erase_privacy_projects`. To be run again after the full suite |
-| 5 | `app.privacy_erasure_joined()` (`0415:1222`), `packages/domain/src/queries/privacy/privacy.ts:196`, `ErasePoints` in `privacy-dialogs.tsx:375` | `joined-erasure.test.ts:634` on; `erase-points.test.tsx` | Failed on the old; the second failed with the two lines taken out |
+| 4 | `app.erase_privacy_projects()` (`0415:1255`) | `joined-erasure.test.ts:576`, `:599`; `apps/web/tests/privacy-export.test.ts:358` (the bytes leave the store) | Failed on the old. The first two: the joined customer's papers, filed or not, stayed under their names, not deleted. The web test: no `privacy.files.erased` event was made, so nothing would have removed the bytes |
+| 5 | `app.privacy_erasure_joined()` (`0415:1222`), `packages/domain/src/queries/privacy/privacy.ts:196`, `ErasePoints` in `privacy-dialogs.tsx:375` | `joined-erasure.test.ts:634` on; `erase-points.test.tsx` | The first failed only because the function did not exist before; the second failed with the two lines taken out |
 | 6 | An erased file is named "Erased file" (`0415:1565`) | `joined-erasure.test.ts:620`; `privacy-export.test.ts:358` | Failed on the old |
 | 7 | `app.privacy_export_records()` (`0415:1833`), by the same rule as 2 | `joined-erasure.test.ts:699` to `:739` | Failed on the old |
 | 8 | `queries/crm/duplicates.ts:286`, `:306`; `account-duplicates.tsx:102` | `joined-erasure.test.ts:286`; `account-duplicates.test.tsx` | Each failed with its line taken out |
@@ -63,10 +63,10 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 
 | # | Change | Test | Without the fix |
 |---|---|---|---|
-| 1 | `app.follow_customer_merge()` (`0415:127`) leaves a dealer's terms and figures where they are when the kept dealer has its own | `customer-merge-coverage.test.ts:1100` | Failed on the old at the terms; it stops there, so the outstanding half was not seen to fail |
+| 1 | `app.follow_customer_merge()` (`0415:127`) leaves a dealer's terms and figures where they are when the kept dealer has its own | `customer-merge-coverage.test.ts:1100` | Failed on the old, each half by itself: the terms, then the outstanding (7.00 landed on the kept dealer) with the terms' assertions taken out for that run |
 | 2 | `app.unmerge_customers()` (`0415:597`): a claim follows its product | `:864` | Failed on the old |
 | 3 | `app.import_accounts_in_use()` (`0415:2239`) counts both sides of a live join | `imports.test.ts:426` | Failed on the old |
-| 4 | `route-enquiry.ts:25` holds the customer and looks again; `app.follow_customer_merge_inbox()` (`0415:211`) for any other writer | `customer-merge-coverage.test.ts:1180`, `:1217` | Both failed with the old command. The trigger's own assertion, the last lines of `:1217`, was not seen to fail |
+| 4 | `route-enquiry.ts:25` holds the customer and looks again; `app.follow_customer_merge_inbox()` (`0415:211`) for any other writer | `customer-merge-coverage.test.ts:1180`, `:1217` | Both failed with the old command, and the second at the trigger's own assertion without the trigger |
 | 5 | The copied relationship goes with the last undo (`0415:968`) | `:954` | Failed on the old |
 | 6 | `app.recon_candidates()` (`0415:2312`) | `reconciliation.test.ts:442` | Failed on the old |
 | 7 | Eight more counts in the join's audit row (`merges.ts:65`, `:87`) | `customer-merge-coverage.test.ts:508` | Failed on the old |
@@ -86,12 +86,16 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 8. The undo's audit row still gives no counts; the finding named the join's.
 
 **Checks**
-- At `56a268e66`: `pnpm format:check`, `pnpm copy-lint`, the whole `pnpm lint` and `pnpm typecheck` (12 of 12 tasks) passed. Only this file has changed since.
+- At `56a268e66`: `pnpm format:check`, `pnpm copy-lint`, the whole `pnpm lint` and `pnpm typecheck` (12 of 12 tasks) passed.
 - At `8b2907aa3`, before the journey and its seed were added: the unit tests, contracts 377, db 208, domain 4,252, web 1,753 (1 skipped).
-- At `4b4187fc6`, on the fresh database made at 12:32 UTC, migrated from nothing: the whole `pnpm test:security` passed, exit 0. db 3,581 in 111 files, domain 2,797 in 182, web 751 (3 skipped) in 70. Only this file has changed since. `handover-cmc.test.ts` passed; it had failed on the worn database because its run reads the first 200 contracts and mine had left 323.
+- At `4b4187fc6`, on the fresh database made at 12:32 UTC, migrated from nothing: the whole `pnpm test:security` passed, exit 0. db 3,581 in 111 files, domain 2,797 in 182, web 751 (3 skipped) in 70. No product code has changed since; two test files have, below. `handover-cmc.test.ts` passed; it had failed on the worn database because its run reads the first 200 contracts and mine had left 323.
 - `pnpm build` passed, at a commit where only this file differs from `56a268e66`.
 - `check-doc-links.py`: this run file is an orphan, as before.
-- Not run yet: the JavaScript budget, the proof of finding 4 again and the journeys `duplicates`, `privacy` (one new) and `customers`; all queued behind the lock at 15:11 UTC.
+- **Two test files changed after the full suite** (`9a136db82`, `d95bbccfe`), so the whole suite has not run on the last commit. (1) `customer-merge-coverage.test.ts`: on the database the suites had used, its second pair of dealers' figure was not written. I took the cause to be Tally data left by other suites, did not confirm it, and gave the dealers names and no GSTIN of their own; it passes there since. (2) `joined-erasure.test.ts`: its read of every table took over 60 seconds once the database had grown, so it now reads the matching rows first. On `d95bbccfe`: both files 48 of 48, `@shakti/domain` typecheck, eslint of `packages/domain/tests` and `pnpm format:check` passed. The message of `e67db65ca` names the first change, but that commit holds only this file.
+- JavaScript budget: every page within it (137 pages).
+- Journeys `privacy`, `duplicates`, `customers` on desktop-light, desktop-dark and phone, pictures not compared: 76 passed, **3 failed**. The new privacy journey passed. The failure is one test, "the duplicates of the snapshot company, show none", once per project: it needs a company with no open pair, and the suites had left open pairs in every company of this database (330 to 2,098). Seat 10 saw the same and it passed on a fresh database; I have not run it on one.
+- PROOF4
+- Not run: the whole suite on the last commit, that one journey on a fresh database, the picture comparison, and gitleaks.
 
 Skill loaded: `add-command`, but only after the code was written, to check it against the list. No screenshot was made or looked at. `EXPLAIN` was not run: no list or search was added; the merge card's list gained one join by primary key.
 
