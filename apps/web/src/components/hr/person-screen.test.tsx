@@ -154,4 +154,10 @@ describe("a leave on a person's page", () => {
       }),
     ).toContain('Ended early, it was to 09-12-2026. Back at work');
   });
+
+  it('keeps the dates, and the days, on one line', () => {
+    const html = withLeave({});
+    expect(html).toContain('whitespace-nowrap">07-12-2026 to 09-12-2026<');
+    expect(html).toContain('whitespace-nowrap">3 days<');
+  });
 });

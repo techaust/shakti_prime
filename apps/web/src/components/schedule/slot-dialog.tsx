@@ -30,7 +30,7 @@ import {
 } from '../../actions/schedule';
 import { formatDate, formatPhone } from '../../screens/format';
 import { projectHref } from '../../screens/projects';
-import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
+import { clashAtSave, istTime, SLOT_STATE_TONE } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -143,7 +143,10 @@ export function SlotDialog({
   }
 
   const step = stepName(slot);
-  const asksText = asking === 'cancel' || asking === 'done' || (conflicts?.length ?? 0) > 0;
+  // The save alone names approved leave the schedule does not hold yet: it asks the reason too.
+  const refused = asking === 'confirm' && clashAtSave(confirm.failure);
+  const asksText =
+    asking === 'cancel' || asking === 'done' || refused || (conflicts?.length ?? 0) > 0;
   return (
     <Dialog
       open

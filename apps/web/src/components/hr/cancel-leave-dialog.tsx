@@ -16,37 +16,40 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { RadioField } from '@shakti/ui/radio-field';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { getLeaveWithdrawal, withdrawLeave } from '../../actions/hr';
 import { formatDate } from '../../screens/format';
+import { istToday } from '../../screens/ist';
 import { salarySheetMonthHref } from '../../screens/salary-sheets';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { CancelLeaveEffect, isSameLeave, openingChoice, useMonthName } from './cancel-leave-effect';
 import { isoDayBefore } from './iso-day';
-
-type Part = 'all' | 'after';
 
 /**
  * HR cancels approved leave (`hr.leave.withdraw`, docs/03-roadmap-appendix/phase5.md §6.4), whole
- * or its days after a last day kept, with a reason. What it does is worked out by the command's
- * own function and shown first; nothing can be sent before that is on the screen, for the part
- * chosen. Where a salary sheet is already made for a cancelled day, the answer stays open with a
+ * or its days after a last day kept, with a reason; for leave under way it opens on the days still
+ * to come. What it does is worked out by the command's own function and shown first; nothing can be
+ * sent before that is on the screen, for the part chosen and for the leave the page shows. Where a salary sheet is already made for a cancelled day, the answer stays open with a
  * link to each such month.
  */
 export function CancelLeaveDialog({
   request,
+  readers,
   returnFocusTo,
   onClose,
   onSaved,
 }: {
   request: LeaveRequestRowDto;
+  /** Who reads the reason besides the General Manager, HR and the Executive. */
+  readers: { person: boolean; manager: boolean };
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
-  /** The leave has changed: the page behind reads itself again. */
-  onSaved: () => void;
+  /** The leave has changed, whole or in part: the page behind reads itself again. */
+  onSaved: (whole: boolean) => void;
 }) {
   const t = useTranslations('hr.person.cancelForm');
   const hr = useTranslations('hr');
@@ -54,8 +57,9 @@ export function CancelLeaveDialog({
   const monthName = useMonthName();
   const { run, pending, failure } = useCommand(withdrawLeave);
   const { fieldError, formFailure } = useFieldFailure(failure, ['lastDayKept', 'reason']);
-  const [part, setPart] = useState<Part>('all');
-  const [day, setDay] = useState<string | undefined>();
+  const [opening] = useState(() => openingChoice(request, istToday(new Date())));
+  const [part, setPart] = useState(opening.part);
+  const [day, setDay] = useState(opening.part === 'after' ? opening.day : undefined);
   const [problem, setProblem] = useState<'day' | 'reason' | undefined>();
   const { load, pending: working, failure: unread } = useQuery<LeaveWithdrawalDto>();
   /** What cancelling each part chosen so far comes to, so a late answer is never another part's. */
@@ -68,7 +72,7 @@ export function CancelLeaveDialog({
   const effect = chosen === undefined ? undefined : worked[chosen ?? 'all'];
   const { id } = request;
 
-  useEffect(() => {
+  const work = useCallback(() => {
     if (chosen === undefined) return;
     load(
       () => getLeaveWithdrawal({ id, lastDayKept: chosen }),
@@ -77,6 +81,10 @@ export function CancelLeaveDialog({
       },
     );
   }, [id, chosen, load]);
+  useEffect(work, [work]);
+  const saved = () => {
+    onSaved(chosen === null);
+  };
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -91,8 +99,9 @@ export function CancelLeaveDialog({
       return;
     }
     setProblem(undefined);
-    if (effect === undefined) return;
-    run({ id: request.id, lastDayKept: chosen, seenToDate: request.toDate, reason }, (answer) => {
+    if (effect === undefined || !isSameLeave(request, effect)) return;
+    const seen = { seenToDate: request.toDate, seenDaysKept: effect.daysKept };
+    run({ id: request.id, lastDayKept: chosen, ...seen, reason }, (answer) => {
       if (answer.sheetMonths !== null && answer.sheetMonths.length > 0) {
         setDone(answer);
         return;
@@ -102,7 +111,7 @@ export function CancelLeaveDialog({
           ? t('savedNone')
           : t('saved', { days: days(answer.daysReturned) }),
       );
-      onSaved();
+      saved();
     });
   }
 
@@ -111,7 +120,7 @@ export function CancelLeaveDialog({
       <Dialog
         open
         onOpenChange={(open) => {
-          if (!open) onSaved();
+          if (!open) saved();
         }}
       >
         <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
@@ -141,7 +150,7 @@ export function CancelLeaveDialog({
             ))}
           </ul>
           <DialogFooter>
-            <Button onClick={onSaved}>{common('close')}</Button>
+            <Button onClick={saved}>{common('close')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -208,7 +217,15 @@ export function CancelLeaveDialog({
           <Field
             id="cancel-leave-reason"
             label={t('reason')}
-            helper={t('reasonHelper')}
+            helper={t('reasonHelper', {
+              readers: readers.person
+                ? readers.manager
+                  ? 'both'
+                  : 'person'
+                : readers.manager
+                  ? 'manager'
+                  : 'none',
+            })}
             error={problem === 'reason' ? t('reasonMissing') : fieldError('reason')}
           >
             <Textarea name="reason" maxLength={300} />
@@ -224,9 +241,16 @@ export function CancelLeaveDialog({
             {chosen === undefined ? (
               <p className="text-text-muted">{t('chooseDay')}</p>
             ) : effect !== undefined ? (
-              <Effect type={type} whole={chosen === null} effect={effect} />
+              <CancelLeaveEffect request={request} whole={chosen === null} effect={effect} />
             ) : unread !== undefined && !working ? (
-              <FailureMessage failure={unread} />
+              <div className="flex flex-col items-start gap-2">
+                <FailureMessage failure={unread} />
+                {unread.error.startsWith('leave_') ? null : (
+                  <Button variant="secondary" size="sm" onClick={work}>
+                    {t('tryAgain')}
+                  </Button>
+                )}
+              </div>
             ) : (
               <p className="text-text-muted">{t('working')}</p>
             )}
@@ -240,7 +264,9 @@ export function CancelLeaveDialog({
               type="submit"
               variant="danger"
               pending={pending}
-              disabled={chosen !== undefined && effect === undefined}
+              disabled={
+                chosen !== undefined && (effect === undefined || !isSameLeave(request, effect))
+              }
             >
               {t('submit')}
             </Button>
@@ -249,50 +275,4 @@ export function CancelLeaveDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-/** What cancelling the part chosen does, one line for each thing it changes or leaves. */
-function Effect({
-  type,
-  whole,
-  effect,
-}: {
-  type: string;
-  whole: boolean;
-  effect: LeaveWithdrawalDto;
-}) {
-  const t = useTranslations('hr.person.cancelForm');
-  const hr = useTranslations('hr');
-  const monthName = useMonthName();
-  const balance = hr('days', { count: effect.balanceAfter });
-  return (
-    <ul className="flex list-disc flex-col gap-1 pl-5">
-      <li>
-        {effect.daysReturned === 0
-          ? t('noneReturned', { type, balance })
-          : t('returned', { days: hr('days', { count: effect.daysReturned }), type, balance })}
-      </li>
-      {whole ? null : <li>{t('kept', { days: hr('days', { count: effect.daysKept }) })}</li>}
-      <li>{t('attendance')}</li>
-      {effect.sheetMonths === null ? (
-        <li>{t('sheetsUnknown')}</li>
-      ) : effect.sheetMonths.length === 0 ? null : (
-        <li>
-          {t('sheets', { months: effect.sheetMonths.map(monthName).join(hr('listSeparator')) })}
-        </li>
-      )}
-      <li>{t('visits')}</li>
-    </ul>
-  );
-}
-
-/** A month by a day of it, as the salary sheets' pages name it: "October 2026". */
-function useMonthName(): (day: string) => string {
-  const format = useFormatter();
-  return (day) =>
-    format.dateTime(new Date(`${day}T00:00:00Z`), {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
 }

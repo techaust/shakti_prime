@@ -315,10 +315,17 @@ export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefine
 export function visitStep(
   clashes: readonly unknown[] | undefined,
   reason: string,
+  refused = false,
 ): 'check' | 'askReason' | 'saveWithReason' {
-  if (clashes === undefined || clashes.length === 0) return 'check';
+  if (!refused && (clashes === undefined || clashes.length === 0)) return 'check';
   return reason === '' ? 'askReason' : 'saveWithReason';
 }
+
+/**
+ * A drop's place, already checked: the conflicts the check found, or that the save refused it for
+ * one the check does not name (`clashAtSave()`).
+ */
+export type DroppedAt = SlotMove & { conflicts: ScheduleConflictDto[]; refused?: true };
 
 /** What the visit form books: a step or subsidy stage of a project (a new visit), or a visit to move. */
 export type VisitTarget =
@@ -343,8 +350,7 @@ export type VisitTarget =
         endsAt: string;
       };
       label: string;
-      /** A drop's place, already checked, with the conflicts it found. */
-      dropped?: SlotMove & { conflicts: ScheduleConflictDto[] };
+      dropped?: DroppedAt;
     };
 
 /** The form's first plan for a target: empty for a new visit, the drop's place or the visit's own. */
@@ -359,6 +365,13 @@ export function targetPlan(target: VisitTarget, today: string): VisitPlan {
 export function targetClashes(target: VisitTarget): ScheduleConflictDto[] | undefined {
   return target.mode === 'move' ? target.dropped?.conflicts : undefined;
 }
+
+/**
+ * Whether a save was refused for a clash the check before it did not name: the save alone reads
+ * approved leave the schedule does not hold yet, so nobody looks a person's leave up day by day.
+ */
+export const clashAtSave = (failure: { error: string } | undefined): boolean =>
+  failure?.error === 'schedule_conflict';
 
 /** The check of a plan: the visit being moved by its id, a new one with none. */
 export function checkInputOf(target: VisitTarget, visit: SlotMove) {
