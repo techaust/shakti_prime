@@ -553,15 +553,16 @@ describe('the question before an end names the visits it cancels', () => {
       });
       expect(await projectState(project)).toBe(before);
     };
-    // The visit is confirmed while the question is open: as many visits, one more person told.
+    // The visit is confirmed while the question is open: as many visits, one more person told. It is
+    // confirmed in the records, since a project on hold or with its steps done takes no confirmation.
     const proposed = await question(project);
-    await run(manager, confirmSlot, { entityId: E, slotId: first }).catch(async () => {
-      // A project on hold takes no confirmation; the visit is confirmed in the records instead.
-      await asMigrator(
-        (m) => m`update schedule_slots set state = 'confirmed', confirmed_at = now(),
-                        confirmed_by = ${manager.id} where id = ${first}`,
-      );
-    });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set state = 'confirmed', confirmed_at = now(),
+                        confirmed_by = ${manager.id} where id = ${first}`;
+      }),
+    );
     await refusal(proposed);
     // One more is proposed.
     const confirmed = await question(project);
