@@ -70,6 +70,19 @@ export async function screenTitle(
   return chosen ? { title } : {};
 }
 
+/**
+ * Whether the person shows one of the several companies they work in, so that choosing All
+ * companies at the top is open to them. Someone of one company has no such choice, and is told who
+ * can change what every company shares instead.
+ */
+export function canChooseAllCompanies(
+  screen: Pick<ScreenAccess, 'activeEntityId'> & {
+    access: { entities: readonly unknown[] };
+  },
+): boolean {
+  return screen.activeEntityId !== undefined && screen.access.entities.length > 1;
+}
+
 /** Company names by id, from the companies the caller holds a role in. */
 export function companyNames(access: UserAccess): Record<number, string> {
   return Object.fromEntries(access.entities.map((e) => [e.entityId, e.entityName]));

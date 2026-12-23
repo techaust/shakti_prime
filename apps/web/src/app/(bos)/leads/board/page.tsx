@@ -1,12 +1,13 @@
-import { Button, EmptyState } from '@shakti/ui';
+import { EmptyState } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { leadFormOptions, listBoardLeads } from '../../../../actions/crm';
 import { LeadBoardScreen } from '../../../../components/leads/lead-board-screen';
+import { leadsHeaderActions } from '../../../../components/leads/header-actions';
 import { LeadsViewSwitch } from '../../../../components/leads/view-switch';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
+import { PageMessages } from '../../../../i18n/client-messages';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
 import { boardChoice, statesFor } from '../../../../screens/lead-board';
@@ -30,22 +31,17 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
   const { principal, access, can } = await screenAccess(navRequires('leads'));
   const t = await getTranslations('leads');
   const params = await searchParams;
-  const canAdd = can('crm.lead.write', 'own') && can('crm.account.write', 'own');
-  const actions = (
-    <>
-      <LeadsViewSwitch current="board" />
-      {canAdd ? (
-        <Button asChild>
-          <Link href="/leads/new">{t('add')}</Link>
-        </Button>
-      ) : null}
-    </>
-  );
+  const header = {
+    title: t('title'),
+    description: t('board.intro'),
+    actions: <LeadsViewSwitch current="board" />,
+    ...(await leadsHeaderActions(principal.permissions)),
+  };
 
   const options = await leadFormOptions();
   if (!options.ok) {
     return (
-      <Page title={t('title')} description={t('board.intro')} actions={actions}>
+      <Page {...header}>
         <FailureMessage failure={firstFailure(options)} />
       </Page>
     );
@@ -69,25 +65,27 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
         });
 
   return (
-    <Page title={t('title')} description={t('board.intro')} actions={actions}>
+    <Page {...header}>
       {pipeline === undefined || board === undefined ? (
         <EmptyState message={t('board.noPipelines')} />
       ) : board.ok ? (
-        <LeadBoardScreen
-          // A new company, pipeline or filter is a new board: its state starts afresh.
-          key={`${String(choice.entityId)}:${pipeline.key}:${choice.show}`}
-          initial={board.data}
-          stages={pipeline.stages}
-          pipelines={choice.pipelines.map((p) => ({ key: p.key, name: p.name }))}
-          pipelineKey={pipeline.key}
-          companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? '' }))}
-          entityId={choice.entityId}
-          show={choice.show}
-          can={{
-            write: can('crm.lead.write', 'own'),
-            assign: can('crm.lead.assign', 'own'),
-          }}
-        />
+        <PageMessages page="/leads/board">
+          <LeadBoardScreen
+            // A new company, pipeline or filter is a new board: its state starts afresh.
+            key={`${String(choice.entityId)}:${pipeline.key}:${choice.show}`}
+            initial={board.data}
+            stages={pipeline.stages}
+            pipelines={choice.pipelines.map((p) => ({ key: p.key, name: p.name }))}
+            pipelineKey={pipeline.key}
+            companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? '' }))}
+            entityId={choice.entityId}
+            show={choice.show}
+            can={{
+              write: can('crm.lead.write', 'own'),
+              assign: can('crm.lead.assign', 'own'),
+            }}
+          />
+        </PageMessages>
       ) : (
         <FailureMessage failure={firstFailure(board)} />
       )}

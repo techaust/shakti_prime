@@ -1,23 +1,22 @@
 import type { Route } from 'next';
-import type { NavGroup, NavLabelKey } from '../../nav';
+import type { NavLabelKey } from '../../nav';
 
-// The menu as the client shell receives it. This module imports no icon and no part of the
-// menu's table (`nav.ts` only for its types), so the shell's JavaScript does not grow with the
-// menu: the server picks the entries a person may open (`shellNav()`), and the shell draws their
-// icons from the menu's sprite by id (`MenuIcon`).
+// The screens as the client shell receives them, for the search box. This module imports no icon
+// and no part of the screens' table (`nav.ts` only for its types), so the shell's JavaScript does
+// not grow with the table: the server picks the screens a person may open (`shellNav()`), and the
+// shell draws their icons from the menu's sprite by id (`MenuIcon`).
 
 /**
- * One menu entry as the shell draws it: the screen's id (which also names its icon in the
- * sprite), address, section and name from `nav.ts`, without its grants.
+ * One screen as the shell knows it: its id (which also names its icon in the sprite), address and
+ * name from `nav.ts`, without its grants.
  */
 export interface ShellNavEntry {
   id: string;
   href: Route;
-  group: NavGroup;
   label: NavLabelKey;
 }
 
-/** The menu item a path belongs to: the longest matching `href`, so `/leads/new` is not Leads. */
+/** The screen a path belongs to: the longest matching `href`, so `/leads/new` is not Leads. */
 export function activeNavId(
   pathname: string,
   items: readonly Pick<ShellNavEntry, 'id' | 'href'>[],
