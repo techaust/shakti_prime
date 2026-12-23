@@ -52,8 +52,10 @@ export type AccountChange =
   | 'backupCodesNew'
   | 'authenticatorCodeReused';
 
+type Questions = NonNullable<Letter['more']>;
+
 /** The two questions of a notice: it was the person themselves, or it was not. */
-function ifYouOrNot(ifNot: string): NonNullable<Letter['more']> {
+function ifYouOrNot(ifNot: string): Questions {
   const t = mailTranslator();
   return [
     { when: t('ifYou.when'), answer: t('ifYou.how') },
@@ -70,7 +72,7 @@ export function accountChangeMail(kind: AccountChange, user: Person, at: Date): 
   const t = mailTranslator();
   const forgot = en.auth.signIn.forgot;
   const nothing = t('ifYou.how');
-  const more: Record<AccountChange, Letter['more']> = {
+  const more: Record<AccountChange, Questions> = {
     passwordChanged: ifYouOrNot(t('ifNotYou.how', { forgot })),
     passwordReset: ifYouOrNot(t('ifNotYou.how', { forgot })),
     authenticatorSetUp: ifYouOrNot(t('authenticatorSetUp.ifNotHow', { forgot })),
