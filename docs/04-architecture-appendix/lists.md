@@ -179,7 +179,7 @@ Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), 
 | A project's papers | 0.2 for those filed | 20 |
 | `app.project_search_ids()` by a village 10,000 resemble | 17 | |
 
-The time grows with the projects going on, about 0.05 ms each for the whole read: 200 ms is passed at some 3,000 to 4,000 of them in the companies chosen. The search of ⌘K takes what it took before the village was added to it: 13 to 25 ms for an Executive's projects in the run of `records-explain.ts` after the change.
+The time grows with the projects going on, about 0.05 ms each for the whole read: by estimate 200 ms is passed at some 3,000 to 4,000 of them in the companies chosen. The search of ⌘K takes what it took before the village was added to it: 13 to 25 ms for an Executive's projects in the run of `records-explain.ts` after the change.
 
 ## Not covered
 - The hosted stack: the round trip from Amplify's compute in Mumbai to Supabase Mumbai, the connection pooler and a cold start.

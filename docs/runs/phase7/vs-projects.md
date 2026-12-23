@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts (confirmed: borders §2, projects 2) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026 |
-| State | part one's early check built; the full security suite waits for a fresh database; no screen yet |
-| Next step | the full security suite on an empty database, then the lead reads the early check; the screens wait for `vs-shell` |
+| State | part one's early check done; no screen yet |
+| Next step | the lead reads the early check and answers the question of the allowed load; the screens wait for `vs-shell` |
 
 ## Brief
 Drafted 23-12-2026 from the drawing, the audit and the code as the fix slices leave it. A choice the drafter made is marked **(lead to confirm)**; in this file each mark now carries the row of [visual-borders.md](visual-borders.md) that answers it, and none of part one is left open. A function that is new in the drawing is marked **NEW**.
@@ -180,12 +180,12 @@ Its brief is the run file [vs-visits](vs-visits.md), on the branch `feat/vs-visi
 None stops the build. PROJ-6 (the days a step may wait) decides whether a rooftop ever reads "Late"; PROJ-1 (the papers asked for at each step) stays the workshop's list until answered.
 
 ## Report
-### 23-12-2026 (UTC), seat 2, lane 732: early check, needs a fresh database
+### 23-12-2026 (UTC), seat 2, lane 732: early check
 In a cloud VM, in the worktree `vs-projects`, Postgres on 54331. Skill loaded: `add-command`; the three about screens wait for the screens. No screen, no menu entry. New in `en.json`: one Activity log label, "Papers handed in on".
 
-**Not yet run: `pnpm test:security` in full.** It waits for an empty database, and the suite files below were run one at a time.
+**Taken in,** each by a merge commit: `fix/fu-shell-search` (`009aca3c9`), then `feat/vs-shared`, first at `4ab094e28` and then at its report `bea8699e6`. One conflict, in the copy-lint word list, where both sides' words stay.
 
-**Taken in,** each by a merge commit: `fix/fu-shell-search` (`009aca3c9`), then `feat/vs-shared` as it stood at `4ab094e28`. One conflict, in the copy-lint word list, where both sides' words stay. `vs-shared` had not committed its fix report when this was written, so its five later commits are not in. This branch's migrations are 0446 and 0447, and `pnpm db:generate` finds nothing to change.
+**For the next merge:** this branch's migrations are 0446 and 0447, and `pnpm db:generate` finds nothing to change. The line as `vs-shared` now holds it (up to #471) has a 0446 of its own (`fu_knowledge_group_upload`), so both of these move after the line's last. `vs-shared`'s later commits were left out for that reason.
 
 **Built**
 
@@ -218,21 +218,26 @@ The seven exported reads are in `reader-parity.test.ts`. No new command, so the 
 | The people of the filter; people on the project | 56 ms; 22 ms | |
 | A project's papers | 0.2 ms | 20 ms |
 
-**The 200 ms of the brief is passed** by an Executive at this size, after two rounds that brought the statement down from 866 ms. "The rows first, the counts after them" does not help here: the rows are ordered by the same facts the counts are made of. The time follows the projects going on (about 0.05 ms each), so 200 ms is reached at some 3,000 to 4,000 of them. The page should draw its shape first and stream the list.
+**The 200 ms of the brief is passed** by an Executive at this size, after two rounds that brought the statement down from 866 ms. "The rows first, the counts after them" does not help here: the rows are ordered by the same facts the counts are made of. The time follows the projects going on (about 0.05 ms each), so by estimate, not measured, the whole read passes 200 ms at some 3,000 to 4,000 of them. The page should draw its shape first and stream the list.
 
 **Checks**
 
-| Check | Result |
-|---|---|
-| `pnpm test:security`, whole | not run yet |
-| Suite files, run one at a time | db: `projects`, `record-search-candidates`, `subsidy`, `phase4-sweep`, `grants` passed; domain: `subsidy`, `project-qc-costs` (23), `project-handover`, `search-records`, `project-board` with `reader-parity` (34) passed |
-| Unit tests | contracts 382; db 240; copy-lint 20; web 2,657 (1 skipped); domain 4,429 of 4,430: `event-emitters.test.ts` failed because the catalogue did not name `projects.qc.signoff` for the step's event. It does now, and the 247 tests of `src/command` pass; the whole domain run was not repeated |
-| `pnpm typecheck` | contracts, db and domain clean; **`web` fails** on two lines of `vs-shared`: `components/files/picture-frame.tsx` 58 and `picture-viewer.test.tsx` 230. Its later commits change the first line and the helper behind the second |
-| `pnpm build` | **fails** at its type check, on the same two lines; so `js-budget` was not run |
-| ESLint on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/actions` and `src/screens`; `pnpm copy-lint` | clean |
-| `pnpm format:check` | one file, `use-held.test.tsx` of `vs-shared`, which its later commit formats |
-| `pnpm db:docs` | three files of `docs/data` made again and committed |
-| `check-doc-links.py` | one finding, not of this slice: no page links to `vs-kit.md` |
+| Check | On commit | Result |
+|---|---|---|
+| `pnpm test:security`, on an empty database | `d142eac81` | db 3,804 passed; **domain 3,066 passed and 1 failed**; the run stopped there, before web |
+| The web suite, on the same database | `178fa3a21`, after the merge of `vs-shared`'s report | 823 passed, 3 skipped (`tests/files.test.ts` with its new case among them) |
+| The failed file again, on the same database | `4b901dd37` | 26 passed |
+| Typecheck of contracts, db, domain and `web` | `4b901dd37` | clean |
+| Unit tests of domain and `web`, in full | `4b901dd37` | 4,430 passed; 2,657 passed, 1 skipped |
+| Unit tests of contracts, db and copy-lint, in full | `4b901dd37` | 382, 240 and 20 passed. One earlier contracts run had 381 of 382: the timing case of `src/masking/model-text.test.ts`, untouched by this branch, failed while another agent's work loaded the VM. The three whole runs after it passed |
+| ESLint on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/actions` and `src/screens` | each after its last change | clean |
+| `pnpm format:check`; `pnpm copy-lint`; `pnpm db:generate` | `4b901dd37` | clean; clean; no change |
+| `pnpm build`; `js-budget` | `4b901dd37` | passed; 137 pages within budget |
+| `check-doc-links.py` | `4b901dd37` | one finding, not of this slice: no page links to `vs-kit.md` |
+
+**The one failure was in this slice's own test,** not in the product. It asked that no two people of the filter share a name; on a database filled by the other suites, two different people do (checked there: every repeated name belongs to different people). It now asks what was meant, that no person is listed twice. The domain suite was not run whole a second time: since that run the domain package has changed in this assertion, one comment and a measuring script of `vs-shared`.
+
+**Not run:** the journeys and the whole-repository lint, which belong to the last stage.
 
 **For the lead to decide: the load allowed.** Point 13 has the approval take the load the electricity company allows. The database holds the load still while the feasibility approval waits, so that the approver locks the load that was sent (SECURITY, PM Surya Ghar), and point 13 also says nothing of the machine changes. So an approval takes a load only when it equals the one recorded; another is refused with `sanctioned_load_under_review` and nothing is saved. If the company allows a different load, the approval is sent back and sent again, as today. To let the approver enter it, `app.subsidy_applications_guard()` needs one exception: the feasibility gate approved in this same transaction by this person, the load not locked yet. That changes a security rule, so it was not made.
 
