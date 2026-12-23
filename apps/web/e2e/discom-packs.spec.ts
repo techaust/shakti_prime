@@ -86,6 +86,11 @@ test.describe('as the Project Manager, the feasibility approval’s packs', () =
       timeout: 60_000,
     });
     await expectNoAxeViolations(page);
+    // The notice closes first, and the card is put in the middle of the screen, clear of the top bar.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+    await gate.evaluate((card) => {
+      card.scrollIntoView({ block: 'center' });
+    });
     await snap(page, 'discom-packs-card', { element: gate });
 
     // Sending the gate asks for a second pack.
