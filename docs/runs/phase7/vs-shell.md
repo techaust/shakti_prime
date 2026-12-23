@@ -552,3 +552,7 @@ JavaScript here is what the browser fetched up to about a second after the page 
 **Journeys run,** pictures not compared: on desktop-light `shell`, `access`, `deferred-menus`, `leave-guard`, `help`, `expenses`, `inventory`, `notifications`, `procurement`, `purchase-orders`, `project-handover` and `profile`, all passed; on the phone the same but `procurement` and `purchase-orders`, all passed but those of finding 1.
 
 **Not checked:** desktop-dark; the pictures, which are the prep's; the security suite, typecheck and lint, which were not run again; Lighthouse; a real phone or a screen reader. A customised role was checked by data, not signed in. `main` after `809114a64` is not in this branch. The database on 54331 has been used by journeys and needs to be fresh for the prep; the trial page and its build are removed.
+
+### First review, as people, seat 12 (lane 803)
+
+Being written: the app is built and runs on this branch’s code; each finding is added as it is confirmed. How it was checked: the production build of `f2558b476` (the code did not change after it), its server on 3032, the journeys’ seed, and 26 people made for this review: the eleven roles, each with one company and with all four, one with a very long name, one of two companies, and one with a different role in each of two companies.
