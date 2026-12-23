@@ -133,3 +133,85 @@ Tried and **not read**: `package.yml`, `package.jsonc`, `package.toml`, `package
 **For the lead:** `main` is 36 commits ahead at this report; it merges without a conflict and changed no checks file, so the merge workflow can take it in under the label. Otherwise nothing may be pushed after this report. The owner's label counts from 15 minutes after this push.
 
 ## Review
+
+### 23-12-2026, seat 4 (lane 624): first of the two Tier A reviews, the attack on the list
+Reviewed at `9416bd43d` (code of `27bab3562`), Opus 5.6 at high. **Verdict: every name the slice adds holds, and it brings no defect of its own. Do not ask for the label yet.** Five ways to switch a check off still merge with no label (1 to 5, high). All five are on `main` today as well. Findings 1 to 4 are five lines in the same list; 5 needs a small change to how a `package.json` is judged.
+
+**How it was tested.** The step and its definitions were read from the workflow file and run unchanged, with a stand-in `gh` over a real throwaway git repository: 247 pull requests, one look each, on `main`'s version and on this one. Then each gap was run with the repository's own tools in a throwaway clone (pnpm 12.10.1, turbo 2.11.17, TypeScript 5.9.3, offline), beside a control that fails as it should. "Merges" below means with no label, and also when it is pushed after the label. Nothing was tried on GitHub.
+
+| # | Severity | What no name holds | What happens | Fix | Status |
+|---|---|---|---|---|---|
+| 1 | High, blocks | `.turbo/`: turbo's local cache and its `config.json` (a remote cache's address) | Turbo reads both from the checkout. With a committed cache entry, a package whose test fails showed "cache hit, replaying logs" and passed, in a fresh clone. It covers every task turbo caches: `test`, `typecheck`, `build`. With a committed `config.json` turbo asked the address it named. `.gitignore` names the folder, but a forced add goes past it, as with `node_modules` | `(^\|/)\.turbo/` | Confirmed (the replay from a remote cache is not run, only that turbo asks it) |
+| 2 | High, blocks | `.gitleaks.toml` at the root | The secret scan in `ci.yml` names no config, so gitleaks takes this file from the folder it scans, and its allow list can leave out every path. The list holds `.gitleaksignore`, which excuses single findings, and not the file that can excuse all | `. == ".gitleaks.toml"` | Merge confirmed; that gitleaks reads it is from its documentation (no Docker here) |
+| 3 | High, blocks | `tsconfig*.json` in any folder, `tsconfig.base.json` first, and a committed `*.tsbuildinfo` | One compiler option in the base file: `pnpm typecheck` passed a package with a type error. A build-info file with the error taken out: `tsc` with `incremental`, as `apps/web/tsconfig.json` sets it, passed the same error | `(^\|/)[jt]sconfig[^/]*\.json$` and `\.tsbuildinfo$` | Confirmed (the second on a small project with the same options, not on `apps/web`) |
+| 4 | High, blocks | `tools/lint/run.mjs`, which is all that `pnpm lint` runs | Emptied, `pnpm lint` passes and no ESLint runs, the import fences with it. `eslint.config.mjs` waits for the owner; the script that decides whether it is used does not | `^tools/lint/` | Confirmed |
+| 5 | High, blocks unless the lead gives it a slice of its own | The other keys of a `package.json`; only `scripts` is judged (`scripts_at()`, `scripts_of()`) | **`name`:** `pnpm --filter <name>` with no match exits 0, so one changed word in `tools/copy-lint/package.json` turned the copy lint off, and in `apps/web/package.json` the JavaScript budget. **`bin`** (or `directories.bin`) of a workspace package goes to the front of its dependants' path: one file changed in `packages/contracts` replaced what runs the tests of `packages/voice`, and a failing test passed. **A dependency on a local package** under a tool's name replaced vitest the same way; an `npm:` alias also merges | Below | Confirmed (the alias: the merge only) |
+| 6 | Medium | The other programs CI calls by path: `tools/copy-lint/src/`, `apps/web/scripts/check-js-budget.ts` and `js-budget.ts`, `packages/tokens/scripts/`, `packages/db/drizzle.config.ts`, and `apps/web/e2e/setup/server-env.ts`, which `playwright.config.ts` imports | Each decides whether its check can fail. A line in `server-env.ts` ended `playwright test` with exit 0 before any journey. `js-budget.json` waits, the script that reads it does not | Name them | Confirmed for `server-env.ts`; the others merge, and their effect is read |
+| 7 | Medium | What the test configs load: `tests/global-setup.ts`, `tests/file-setup.ts`, `apps/field/src/test/setup.ts`, `babel.config.*` and `.babelrc*` | They run before or around every test. A line in the field app's `babel.config.js` ended jest with exit 0 over a failing test. The slice's own test pins `babel.config.js` as a file that does not wait | Name them, and turn that test line round | Confirmed for babel; the others are read |
+| 8 | Medium | `.prettierrc*`, `prettier.config.*`, `.prettierignore`, `.gitignore`, `.editorconfig` | `pnpm format:check` passed a badly formatted file with either ignore file changed. A `prettier.config.mjs` in any folder is code that the lint job runs. A `.gitignore` in a folder also hides a new file from "Generated files are up to date" | Name them | Confirmed |
+| 9 | Low | `.env` at the root | `playwright.config.ts` loads it, and `NODE_OPTIONS` from it reaches the processes started after | `(^\|/)\.env$`, not `.env.example` | Confirmed for Node, not in a journey run |
+| 10 | Low | The comment above `CHECKS_PATH` | It says the owner reads the live evals before approving the default model; no live run is asked for on `default-model.ts` (the builder's open question). So a new default model still has no live answer behind it, only the owner's reading | Say so in the comment, or the two lines in the other lists when the key exists | Confirmed: labelled, with no evals run, it merges |
+
+**Fix for 5.** Keep the merge key by key as it is and give it more keys: in both functions, add to `scripts` the file's `name`, `bin`, `directories`, `babel`, `prettier` and `jest`, and each dependency whose version is not a plain range (`workspace:`, `file:`, `link:`, `npm:`, an address). A version bump still merges.
+
+**The fixes, tried together** (1 to 9 on a scratch copy, the same 247 cases): each named file waits, and lapses when pushed after the label. A version bump, a Dependabot group and a screen with its copy, migration and journey still merge. The suite was not run on that copy; its case for `babel.config.js` would need the change in 7.
+
+**What they cost ordinary pull requests.** Of the 64 merges into `main` since 01-10-2026 in this clone:
+- 1 to 4 touch two (#390, #397), and both changed a workflow file, so they waited already. 5 touches none: no merge changed one of those keys or added such a dependency.
+- 6 to 9 touch three more: #374 and #382 (the field app's test set-up) and #376 (the copy lint's code).
+- **Leave out** `copy-lint.config.json` (14 of the 64: each new button key), `apps/web/e2e/setup/seed.ts` (17) and the rest of that folder. A button key is not worth the owner's label; the price is that the copy lint's limits and folders can change unread.
+
+**What holds**
+- 16 names (the slice's and the older ones), each added, in capitals and in an oddly named folder (`%`, `#`, `?`, `&`, a space, a line break, an accent), and five files the repository holds, each deleted and renamed away: all 58 cases wait. On `main`'s version 48 of the 58 merged.
+- After the label: added, changed, deleted, or in capitals in an odd folder: 64 of 64 take the label off (`main`'s version: 9). With nothing pushed since, all 16 merge. A link in place of a file waits, labelled or not (32).
+- **The lockfile can stay ordinary.** pnpm refused a lockfile that sends vitest to a local archive, to another address or to another package's archive, whatever the settings.
+- Two `scripts` keys in one `package.json`: the judge, pnpm and turbo all take the last.
+- The names match the installed tools' own lists: vitest reads `vitest.config` and `vite.config`, jest's seven endings and ESLint's six are covered, and vitest 5 has no workspace file any more.
+- `packageManager`, `devEngines` and `engines` merge, as the builder recorded. pnpm and Node then still come from their own registries, so I count it as low.
+- The two test files: 263 passed (263), run by me. The four documents and the list agree, and the document links are good.
+
+**What the label cannot guard:** the tests and the code under test are ordinary files, so a test can be weakened or taken out with no label. That is review's work, not this list's.
+
+**Not checked:** `copy-lint.config.json`'s effect; the Windows runner; the packages the eval scripts load besides the listed ones. **Not run:** the journeys (no sign-in in this session; the slice changes no screen and no journey spec, so there was none to read), `pnpm test:security`, `pnpm build` and the whole-repository checks (the builder's figures, not repeated). Data isolation, definers, commands, money, copy and layout do not apply.
+
+**For the lead:** any of these fixes is a push, so the owner's label counts only from 15 minutes after it. Taking 1 to 4 in now costs one round; taking them later costs another label.
+
+### 23-12-2026, seat 10 (lane 625): second of the two Tier A reviews, the ordinary day
+Reviewed at `5ade70104`, Opus 5.6 at high; the other review not read. **Verdict: the owner's `checks-ok` may be asked for.** Nothing critical or high; one medium and one low follow-up, neither worth a push before the label.
+
+| # | Severity | Where | Finding | Status |
+|---|---|---|---|---|
+| 1 | Medium, the lead's to decide (the builder names it) | `automerge.yml:85-87` and `EVAL_PATHS` | The comment says a change of the default model waits for the owner, "who reads the live evals first". For `default-model.ts` none run: `EVAL_PATHS` answers false for it and true for `models.ts`, and `agent-evals.yml` does not name it. So a pull request that moves every agent to another model merges on the label alone, unmeasured, while the comment tells the reader otherwise. Still better than `main`, where it merges with no label | Confirmed in the definitions |
+| 2 | Low | `merge-workflows.test.ts:145`, `:209` | No look runs a checks file in capitals. With the small letters taken out, all the looks still pass; the four cases that fail do so on the text of the definition's first line, and the predicate they use lowers the path in JavaScript, not in jq. The jq itself is right (below) | Confirmed |
+
+**Fixes**
+1. Add the path to both lists of eval paths in the slice that waits for `ANTHROPIC_API_KEY` anyway (`feat/ai-held`), as the builder proposes. Until then, tell the owner with the label's request that this one file gets no live run.
+2. One path in the looks' list, such as `packages/new/PACKAGE.YAML`, with the next change to that file.
+
+**The ordinary day.** All 217 pull requests merged from 26-10-2026 (the first since 22-10) to 23-12-2026, their files and `scripts` read from GitHub by GET, judged by the old and the new `CHECKS_PATH` and `MERGE_RULE` side by side, unlabelled:
+
+| Answer | Pull requests |
+|---|---|
+| merges before and now | 132 |
+| waited before and waits now | 84 |
+| merged before, **waits now** | 1: #449, for `apps/field/jest.config.js` |
+| waited before, merges now | 0 |
+
+- **#449 should wait.** It added one package to `transformIgnorePatterns`, harmless in itself, but that file decides which of the field app's tests run and on what. That is the one extra wait in two months. #306 and #359 also hold a new name (the jest config, `default-model.ts`) and waited already for others.
+- **Dependabot:** the nine groups answer as before: eight merge, and #224 waits for `packages/ui/vitest.config.ts`, as it did. #223, an Actions bump, waits as it did.
+- **Now:** none of the 157 other branches on GitHub, the open pull requests among them, changes its answer by path.
+- Whole looks with a stand-in `gh` over a scratch repository agree: a Dependabot group and an ordinary slice merge unlabelled, also when `main` changed the jest config and `.gitattributes` since; a labelled jest change keeps its label through `main`'s own change to another line and loses it to a push.
+
+**Checked and sound**
+- **Small letters over the old names:** no name of the list holds a capital, so none stops being held. Over 6,191 paths (every tracked file and every path of those pull requests) the new list holds all 72 the old one held, and four more: `.gitattributes`, `.node-version`, the jest config and `default-model.ts`. All 72 written in capitals are held now; none was before.
+- **A `package.json` in capitals,** in whole looks: a version bump merges; a changed script waits; after the label an added script takes the label off, a version bump does not, and `main`'s own change to another script stands; `package.json` renamed to `Package.JSON` waits; one under `node_modules` waits whole. The definitions of `main` merge the changed script, the script added after the label and the one under `node_modules` unread.
+- **The documents:** AGENTS §8, `CLAUDE.md`, TESTING §6 and slice-integration §8 each give every new file name. As before, slice-integration leaves out the agents' files; only TESTING says that capitals do not matter, and the other three link to it.
+- **The tests:** 48 copies of the workflow with one fault each (every line out, each new half of a line out, each new name held at the root only, `node_modules` loosened, a capital in a name, the small letters out, each of the two flags out). Every one failed a case, and the case names the fault: a new name's line out fails its own four waits, its push after the label and the list's case; each flag fails exactly its one case. The unbroken copy: 263 passed (263).
+- **Nothing else changed:** beside `CHECKS_PATH` the parsed workflow differs from `main`'s in the two flags only. `main`, 22 commits ahead, merges cleanly and changes no checks file.
+
+**Not run**
+- Nothing ran on GitHub, and no Windows runner was tried. What pnpm, vitest and jest read is the builder's evidence.
+- The web suite, typecheck, lint, build and `test:security`: the builder's figures stand. Points 1 to 7 and 9 of the reviewer's list do not apply (no table, command, screen or copy).
+- Of the 48 faults, four ran the two whole files; the rest ran the list's, the evals' and the capitals' cases, with the looks of the name at fault.
+
+**For the lead:** any push to `fix/fu-close-out-ci`, this entry copied there included, starts the owner's 15 minutes again.
