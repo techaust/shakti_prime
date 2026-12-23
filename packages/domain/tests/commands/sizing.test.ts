@@ -27,6 +27,7 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listSizingPumps } from '../../src/queries/catalogue/list-sizing-pumps';
+import { loadAccount360 } from '../../src/queries/crm/customers';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
 import { SIZING_ENGINE_VERSION, sizePump, sizeRooftop } from '../../src/sizing';
 
@@ -663,6 +664,46 @@ describe('crm.sizing.record on the timeline and for review', () => {
     await run(caller, recordSizing, deepPumpSizing(id));
     await wentToTheManager(id);
     expect(await timeline(id, 'task_created')).toHaveLength(1);
+  });
+
+  it('says that nobody is there to review, at the save and on the customer until one is', async () => {
+    const id = await newLead();
+    const recorder = await createTestPrincipal('executive', [1]);
+    const rollback = new Error('rollback');
+    // Everyone else who could review suspended for the length of one transaction, never kept.
+    const work = asPrincipal(recorder, async (context) => {
+      const record = async (input: RecordSizingInput) =>
+        SizingDto.parse(await runCommand(recordSizing, { context, audit, outbox }, input));
+      const unreviewed = async () => {
+        const [o] = (await context.tx.execute(
+          sql`select account_id from opportunities where id = ${id}`,
+        )) as unknown as { account_id: string }[];
+        const page = await loadAccount360(context, { accountId: o?.account_id, entityId: 1 });
+        return page.leads.find((l) => l.id === id)?.unreviewedSizings;
+      };
+      await context.tx.execute(sql`
+        update users u set status = 'suspended'
+         where u.id <> ${recorder.id} and u.status = 'active'
+           and exists (select 1 from user_entity_roles uer join roles r on r.id = uer.role_id
+                        where uer.user_id = u.id and uer.entity_id = 1
+                          and r.key in ('general_manager', 'executive'))`);
+      const alone = await record(deepPumpSizing(id));
+      expect(alone).toMatchObject({ inBounds: false, nobodyToReview: true });
+      expect(await latestSizing(context, { entityId: 1, opportunityId: id })).toEqual(alone);
+      expect(await unreviewed()).toEqual(['pump']);
+      // Within limits: nothing to review, and the page stops saying it.
+      const within = await record(pumpSizing(id, pumpId));
+      expect(within).not.toHaveProperty('nobodyToReview');
+      expect(await unreviewed()).toEqual([]);
+      // Outside them again, now with a General Manager there: somebody is asked.
+      await record(deepPumpSizing(id));
+      expect(await unreviewed()).toEqual(['pump']);
+      await context.tx.execute(sql`update users set status = 'active' where id = ${managerId}`);
+      expect(await record(deepPumpSizing(id))).not.toHaveProperty('nobodyToReview');
+      expect(await unreviewed()).toEqual([]);
+      throw rollback;
+    });
+    await expect(work).rejects.toBe(rollback);
   });
 
   it('goes to an Executive when the company has no General Manager, and to nobody when only the recorder is left', async () => {

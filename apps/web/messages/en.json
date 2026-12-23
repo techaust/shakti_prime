@@ -5153,6 +5153,7 @@
       "removeTag": "Remove the tag {name}",
       "sizeLead": "Size this lead",
       "hideSizing": "Hide sizing",
+      "unreviewedSizing": "{kind} sizing: outside limits, and no one is there to review it. Ask an Executive to add a team lead or a General Manager in this company, then work out the size again.",
       "makeQuote": "Make a quote"
     },
     "timeline": {
@@ -6408,6 +6409,7 @@
       "savedAt": "Worked out on <time>{when}</time>",
       "inBounds": "Within limits",
       "outOfBounds": "Outside limits",
+      "nobodyToReview": "No one is there to review this sizing. Ask an Executive to add a team lead or a General Manager in this company, then work out the size again.",
       "advice": "Advice",
       "headTitle": "Total height to lift",
       "staticHead": "Water level and outlet height",

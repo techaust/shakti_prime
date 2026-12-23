@@ -37,6 +37,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { accountSalesOrders } from '../sales/list-orders';
 import { accountQuotes } from '../sales/list-quotes';
 import { containsPattern, phoneDigits } from '../search-text';
+import { unreviewedSizings } from './latest-sizing';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -576,6 +577,11 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     : [];
   // Its orders in this company, read with their leads or, for a dealer's own order, with it.
   const orders = await accountSalesOrders(ctx, accountId, entityId);
+  const unreviewed = await unreviewedSizings(
+    ctx.tx,
+    entityId,
+    leads.map((l) => l.id),
+  );
 
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
@@ -631,6 +637,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
       tags: leadTags
         .filter((x) => x.opportunityId === l.id)
         .map((x) => ({ id: x.id, name: x.name })),
+      unreviewedSizings: unreviewed.filter((x) => x.opportunityId === l.id).map((x) => x.kind),
     })),
     tasks: tasks.map((x) => ({
       ...taskDto(x.task),

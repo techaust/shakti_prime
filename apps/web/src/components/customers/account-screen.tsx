@@ -590,6 +590,7 @@ function Leads({
 }) {
   const t = useTranslations('customers');
   const leadsT = useTranslations('leads');
+  const sizingT = useTranslations('sizing');
   const qualification = useTranslations('qualification');
   const untag = useCommand(untagLead);
   // The lead whose sizing panel is open: one at a time, loaded when first opened.
@@ -622,6 +623,14 @@ function Leads({
                   : t('leads.owner', { name: l.ownerName })}{' '}
                 · {formatDateTime(l.updatedAt)}
               </span>
+              {l.unreviewedSizings.map((kind) => (
+                <p
+                  key={kind}
+                  className="border-warning bg-warning-soft rounded-lg border px-3 py-2 text-sm"
+                >
+                  {t('leads.unreviewedSizing', { kind: sizingT(`kind.${kind}`) })}
+                </p>
+              ))}
               <div className="flex flex-wrap items-center gap-2">
                 {l.tags.map((tag) => (
                   <span

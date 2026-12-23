@@ -105,6 +105,15 @@ describe('SizingResult', () => {
     expect(html).not.toContain('head_above_curve');
   });
 
+  it('says when nobody is there to review a result outside its limits, and only then', () => {
+    const outside = pumpSizing({ ...PUMP_INPUTS, staticLevelM: 60 });
+    const sentence = en.sizing.result.nobodyToReview;
+    expect(render(<SizingResult sizing={outside} />)).not.toContain(sentence);
+    const html = render(<SizingResult sizing={{ ...outside, nobodyToReview: true }} />);
+    expect(html).toMatch(/<p role="status"[^>]*>No one is there to review this sizing\./);
+    expect(html).toContain(sentence);
+  });
+
   it('shows a surface pump’s suction lift against its limit, and says when the water is too deep', () => {
     const surface = { ...PUMP_INPUTS, pumpType: 'surface' as const, staticLevelM: 10 };
     const { result, inBounds, reasons } = sizePump(surface, null);

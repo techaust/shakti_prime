@@ -201,14 +201,23 @@ async function store(ctx: CommandContext, lead: Lead, sizing: Computed) {
     aggregateId: id,
     payload: { opportunityId: lead.id, kind: sizing.kind, inBounds: sizing.inBounds, reasons },
   });
+  const dueAt = ctx.now;
+  const review = sizing.inBounds ? undefined : await openReview(ctx, id, dueAt);
+  const nobodyToReview = !sizing.inBounds && review === undefined;
   await ctx.activity({
     type: 'sizing_recorded',
     opportunityId: lead.id,
     accountId: lead.accountId,
     entityId: lead.entityId,
-    payload: { sizingId: id, kind: sizing.kind, inBounds: sizing.inBounds },
+    payload: {
+      sizingId: id,
+      kind: sizing.kind,
+      inBounds: sizing.inBounds,
+      // Read again by `nobodyReviews()`, so the customer's page keeps saying it.
+      ...(nobodyToReview ? { nobodyToReview } : {}),
+    },
   });
-  if (!sizing.inBounds) await openReview(ctx, lead, id);
+  if (review?.opened === true) await recordReview(ctx, lead, review, dueAt);
   return {
     id,
     entityId: lead.entityId,
@@ -218,6 +227,7 @@ async function store(ctx: CommandContext, lead: Lead, sizing: Computed) {
     reasons,
     engineVersion: SIZING_ENGINE_VERSION,
     createdAt: ctx.now.toISOString(),
+    ...(nobodyToReview ? { nobodyToReview: true as const } : {}),
   };
 }
 
@@ -238,10 +248,14 @@ interface ReviewRow {
  * checked first, as `crm.task.create` does. For a lead with no team, or a team with no other lead,
  * the review goes to a General Manager of the company, and to an Executive where there is none, and
  * the task says so (`routedReason`). An open review of the lead for that person stands for the new
- * sizing too. A task opened here is audited and put on the timeline as `crm.task.create` does.
+ * sizing too. Undefined when nobody but the recorder is there: the sizing then says so itself
+ * (`nobodyToReview`), so it is never left without a word.
  */
-async function openReview(ctx: CommandContext, lead: Lead, sizingId: string): Promise<void> {
-  const dueAt = ctx.now;
+async function openReview(
+  ctx: CommandContext,
+  sizingId: string,
+  dueAt: Date,
+): Promise<ReviewRow | undefined> {
   transition(taskMachine, { state: null }, 'create', {
     actor: { kind: 'principal', principal: ctx.principal },
     now: ctx.now,
@@ -251,8 +265,16 @@ async function openReview(ctx: CommandContext, lead: Lead, sizingId: string): Pr
     sql`select task_id, assignee_id, team_id, opened
           from app.open_sizing_review(${sizingId}::uuid, ${newId()}::uuid, ${dueAt.toISOString()}::timestamptz)`,
   )) as unknown as ReviewRow[];
-  const review = rows[0];
-  if (!review?.opened) return;
+  return rows[0];
+}
+
+/** Audits a review task opened here and puts it on the timeline, as `crm.task.create` does. */
+async function recordReview(
+  ctx: CommandContext,
+  lead: Lead,
+  review: ReviewRow,
+  dueAt: Date,
+): Promise<void> {
   ctx.audit({
     aggregateType: 'task',
     aggregateId: review.task_id,

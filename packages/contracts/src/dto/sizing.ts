@@ -165,6 +165,8 @@ const SizingBase = {
   reasons: z.array(SizingReasonSchema),
   engineVersion: z.string().min(1),
   createdAt: z.iso.datetime(),
+  /** True for a sizing outside its limits that nobody was there to review; left out otherwise. */
+  nobodyToReview: z.literal(true).optional(),
 };
 
 /** A recorded sizing. Strict. */
