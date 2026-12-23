@@ -12,7 +12,7 @@ import { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { isPerson } from '../../command/run-command';
+import { isAgent } from '../../command/run-command';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
 import { recordReversal } from '../agents/demotion';
@@ -100,7 +100,7 @@ export const proposeSlot = defineCommand({
     });
     await holdVisitProject(ctx.tx, input.entityId, input.projectId);
     await requireOpenStep(ctx.tx, input.entityId, input.projectId, input);
-    const fromAgent = !isPerson(ctx.principal) || input.agentActionId !== null;
+    const fromAgent = isAgent(ctx.principal) || input.agentActionId !== null;
     if (fromAgent && (await stepHasVisit(ctx.tx, input.entityId, input.projectId, input))) {
       throw new DomainError('conflict', 'the step has a visit', { reason: 'slot_step_has_visit' });
     }

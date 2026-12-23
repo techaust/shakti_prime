@@ -34,12 +34,16 @@ import {
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runConcierge } from '../../src/ai/concierge/run-concierge';
+import {
+  CONCIERGE_PURPOSE,
+  conciergeCeilings,
+  runConcierge,
+} from '../../src/ai/concierge/run-concierge';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { approveInboxItem, editInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
 import { loadConciergeDraft } from '../../src/queries/agents/concierge';
 import { createAiProvider } from '../../src/ai/provider';
-import { agentPrincipal } from '../../src/ai/runtime';
+import { agentPrincipal, runAgentStep } from '../../src/ai/runtime';
 import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -68,8 +72,8 @@ import { offerVisit } from '../../src/commands/projects/visit-offer';
 import { proposeVisit } from '../../src/commands/projects/visit-propose';
 import { remindVisits } from '../../src/commands/projects/visit-remind';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { memoryKeyValue } from '../../src/ports/key-value';
-import { memoryLogger } from '../../src/ports/logger';
+import { memoryKeyValue, type KeyValue } from '../../src/ports/key-value';
+import { memoryLogger, type Logger } from '../../src/ports/logger';
 import { addDays, istDay } from '../../src/projects/schedule';
 import { visitMilestoneValues, visitOfferLine } from '../../src/projects/visits';
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
@@ -318,28 +322,47 @@ const offerWords = (offers: readonly { position: number; startsAt: string }[]) =
     'Reply with the number of the time that suits you.',
   ].join('\n');
 
+interface RunOptions {
+  eventId?: string;
+  keyValue?: KeyValue;
+  logger?: Logger;
+  /** What happens while the model answers: after the run read the chat, before it acts. */
+  meanwhile?: () => Promise<unknown>;
+  /** The delivery stops before the chat is handed to people. */
+  stopsAtHandOff?: boolean;
+  offerWords?: typeof offerWords;
+}
+
 /** One Concierge run on the customer's newest message, the model answering `answer`. */
-function runWith(customer: Customer, messageId: string, answer: object, eventId = newId()) {
-  const keyValue = memoryKeyValue();
+function runWith(customer: Customer, messageId: string, answer: object, options: RunOptions = {}) {
+  const keyValue = options.keyValue ?? memoryKeyValue();
+  const model = fakeModelTransport([fakeReply(JSON.stringify(answer))]);
   return runConcierge(
-    { eventId, entityId: E, threadId: customer.threadId, messageId },
+    { eventId: options.eventId ?? newId(), entityId: E, threadId: customer.threadId, messageId },
     {
       keyValue,
       provider: createAiProvider({
-        claude: fakeModelTransport([fakeReply(JSON.stringify(answer))]),
+        claude: {
+          ...model,
+          complete: async (request, signal) => {
+            await options.meanwhile?.();
+            return model.complete(request, signal);
+          },
+        },
         voyage: undefined,
         keyValue,
         logger: memoryLogger(),
       }),
-      logger: memoryLogger(),
+      logger: options.logger ?? memoryLogger(),
       handOff: async (reason) => {
+        if (options.stopsAtHandOff === true) throw new Error('the delivery stopped');
         await run(workers(), recordWhatsAppHandOff, {
           entityId: E,
           threadId: customer.threadId,
           reason,
         });
       },
-      visitOfferWords: offerWords,
+      visitOfferWords: options.offerWords ?? offerWords,
     },
   );
 }
@@ -1487,22 +1510,336 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
     ]);
   });
 
-  it('hands the chat to people when the pick is refused', async () => {
+  /** The chat as it stands: who answers it, and the draft reply waiting for a person, if any. */
+  async function chatNow(customer: Customer) {
+    const [thread] = await asMigrator(
+      (m) => m<{ handled_by: string }[]>`
+        select handled_by from whatsapp_threads where id = ${customer.threadId}`,
+    );
+    const { draft } = await asPrincipal(customer.owner, (ctx) =>
+      loadConciergeDraft(ctx, { entityId: E, threadId: customer.threadId }),
+    );
+    return { handledBy: thread?.handled_by, draft: draft?.body ?? null };
+  }
+  const WITH_PEOPLE = { handledBy: 'people', draft: null };
+
+  /** The replies recorded for the customer, by the state of the agent's action. */
+  async function repliesAbout(customer: Customer): Promise<number> {
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from agent_actions
+         where agent = 'agent:concierge' and action_type = ${REPLY}
+           and input_json->>'accountId' = ${customer.accountId}`,
+    );
+    return row?.n ?? 0;
+  }
+
+  const REFUSED_PICKS: readonly {
+    name: string;
+    reason: string;
+    /** What happened between the run's look at the chat and the pick. */
+    meanwhile: (customer: Customer, project: ProjectFacts, offer: OfferRow) => Promise<unknown>;
+    visits?: number;
+  }[] = [
+    {
+      name: 'another time of the offer was picked',
+      reason: 'visit_offer_taken',
+      meanwhile: async (customer) => {
+        const [, second] = await offerOf(customer);
+        return pick(customer, second?.id ?? '');
+      },
+      visits: 1,
+    },
+    {
+      name: 'a person proposed a visit for the step',
+      reason: 'visit_project_missing',
+      meanwhile: (_customer, project) =>
+        run(manager, proposeSlot, {
+          entityId: E,
+          projectId: project.projectId,
+          milestoneId: project.stepId,
+          engineerId: engineer.id,
+          startsAt: inIndia('09:30', 9),
+          endsAt: inIndia('10:30', 9),
+        }),
+      visits: 1,
+    },
+    {
+      name: 'the project was cancelled',
+      reason: 'visit_project_missing',
+      meanwhile: (_customer, project) =>
+        run(manager, cancelProject, {
+          entityId: E,
+          projectId: project.projectId,
+          reason: 'The customer left',
+        }),
+    },
+    {
+      name: 'the engineer was booked elsewhere at that time',
+      reason: 'schedule_conflict',
+      meanwhile: async (_customer, _project, offer) => {
+        const elsewhere = await projectOf(await customerWithChat());
+        const [row] = await asMigrator(
+          (m) => m<{ engineer_id: string }[]>`
+            select engineer_id::text as engineer_id from visit_offers where id = ${offer.id}`,
+        );
+        return run(manager, bookVisit, {
+          entityId: E,
+          projectId: elsewhere.projectId,
+          milestoneId: elsewhere.stepId,
+          engineerId: row?.engineer_id,
+          startsAt: offer.startsAt,
+          endsAt: new Date(Date.parse(offer.startsAt) + 3_600_000).toISOString(),
+        });
+      },
+    },
+    {
+      name: 'the message with the times failed to reach the customer',
+      reason: 'visit_offer_unsent',
+      meanwhile: (customer) =>
+        asMigrator(
+          (m) => m`update whatsapp_messages set status = 'failed'
+                    where thread_id = ${customer.threadId} and drafted_by_agent_action_id is not null`,
+        ),
+    },
+    {
+      name: 'the offer lapsed',
+      reason: 'visit_offer_lapsed',
+      meanwhile: (_customer, _project, offer) =>
+        asMigrator((m) =>
+          m.begin(async (tx) => {
+            await tx`set local session_replication_role = replica`;
+            await tx`update visit_offers set created_at = now() - interval '9 days',
+                            expires_at = now() - interval '1 hour' where id = ${offer.id}`;
+          }),
+        ),
+    },
+  ];
+
+  it.each(REFUSED_PICKS)(
+    'records no reply and hands the chat to people when $name',
+    async ({ reason, meanwhile, visits }) => {
+      const customer = await customerWithChat();
+      const project = await projectOf(customer);
+      const [first] = await offered(customer, 'needs_approval', 'approve');
+      if (first === undefined) throw new Error('no time offered');
+      const before = await repliesAbout(customer);
+      const picked = await say(customer, '1');
+      const logger = memoryLogger();
+      const refused = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS), {
+        logger,
+        meanwhile: () => meanwhile(customer, project, first),
+      });
+      expect(logger.entries).toContainEqual(
+        expect.objectContaining({
+          event: 'agent.concierge_visit_refused',
+          fields: expect.objectContaining({ ask: 'pick', reason }) as unknown,
+        }),
+      );
+      expect(refused).toMatchObject({
+        outcome: 'ran',
+        handoff: 'other',
+        runs: { reply: { outcome: 'nothing_to_do', actionId: null, inboxItemId: null } },
+      });
+      expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+      expect(await repliesAbout(customer)).toBe(before);
+      expect(await slotsOf(project.projectId)).toHaveLength(visits ?? 0);
+    },
+  );
+
+  it('records no reply and hands the chat to people when there is no free time to offer', async () => {
+    const customer = await customerWithChat();
+    await projectOf(customer);
+    await conciergeSetting(REPLY, 'needs_approval');
+    const away = newId();
+    // Every engineer of the company is away for as long as the finder looks.
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, note, created_by)
+        select app.uuid_v7(), ${E}, r.user_id, now() - interval '1 day', now() + interval '80 days',
+               'other', ${away}, ${manager.id}
+          from (select distinct uer.user_id from user_entity_roles uer
+                  join roles on roles.id = uer.role_id
+                 where uer.entity_id = ${E} and roles.key = 'field_engineer') r`,
+    );
+    try {
+      const asked = await say(customer, 'Can your engineer come to see the field?');
+      const result = await runWith(customer, asked, answerOf({ offer: 'P1' }));
+      expect(await offerOf(customer)).toEqual([]);
+      expect(result).toMatchObject({
+        handoff: 'other',
+        runs: { reply: { outcome: 'nothing_to_do', actionId: null } },
+      });
+      expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+      expect(await repliesAbout(customer)).toBe(0);
+    } finally {
+      await asMigrator((m) => m`delete from unavailability where note = ${away}`);
+    }
+  });
+
+  it('records no reply for a refused pick whose words the filter refused as well', async () => {
+    const customer = await customerWithChat();
+    await projectOf(customer);
+    const [first] = await offered(customer, 'needs_approval', 'approve');
+    const picked = await say(customer, '1');
+    const refused = await runWith(
+      customer,
+      picked,
+      answerOf({ pick: 1 }, 'visit_pick', 'Thank you. Your pump is free.'),
+      { meanwhile: () => pick(customer, first?.id ?? '') },
+    );
+    expect(refused).toMatchObject({
+      handoff: 'other',
+      runs: { reply: { outcome: 'nothing_to_do', actionId: null } },
+    });
+    expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+  });
+
+  it('records no reply and hands the chat to people when the words of the offer fail the check', async () => {
+    const customer = await customerWithChat();
+    await projectOf(customer);
+    await conciergeSetting(REPLY, 'needs_approval');
+    const asked = await say(customer, 'Can your engineer come to see the field?');
+    const result = await runWith(customer, asked, answerOf({ offer: 'P1' }), {
+      offerWords: () => 'Our engineer can visit. '.repeat(400),
+    });
+    expect(result).toMatchObject({
+      handoff: 'other',
+      runs: { reply: { outcome: 'nothing_to_do', actionId: null } },
+    });
+    expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+    expect(await repliesAbout(customer)).toBe(0);
+  });
+
+  it('hands the chat to people when the visit tool itself fails', async () => {
+    const customer = await customerWithChat();
+    await projectOf(customer);
+    await conciergeSetting(REPLY, 'needs_approval');
+    const asked = await say(customer, 'Can your engineer come to see the field?');
+    const result = await runWith(customer, asked, answerOf({ offer: 'P1' }), {
+      offerWords: () => {
+        throw new Error('the words could not be made');
+      },
+    });
+    expect(result).toMatchObject({
+      handoff: 'other',
+      runs: { reply: { outcome: 'failed', actionId: null } },
+    });
+    expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+  });
+
+  it.each([
+    ['with the answer the first one kept', true],
+    ['with a new answer', false],
+  ])(
+    'hands the chat over on the second delivery when the first stopped before it did, %s',
+    async (_name, sameStore) => {
+      const customer = await customerWithChat();
+      const project = await projectOf(customer);
+      const [first] = await offered(customer, 'needs_approval', 'approve');
+      if (first === undefined) throw new Error('no time offered');
+      const before = await repliesAbout(customer);
+      const picked = await say(customer, '1');
+      const eventId = newId();
+      const keyValue = memoryKeyValue();
+      const thanks = answerOf({ pick: 1 }, 'visit_pick', THANKS);
+      let blocking = '';
+      await expect(
+        runWith(customer, picked, thanks, {
+          eventId,
+          keyValue,
+          stopsAtHandOff: true,
+          meanwhile: async () => {
+            const slot = await run<ScheduleSlotDto>(manager, proposeSlot, {
+              entityId: E,
+              projectId: project.projectId,
+              milestoneId: project.stepId,
+              engineerId: engineer.id,
+              startsAt: inIndia('09:30', 11),
+              endsAt: inIndia('10:30', 11),
+            });
+            blocking = slot.id;
+          },
+        }),
+      ).rejects.toThrow('the delivery stopped');
+      expect((await chatNow(customer)).handledBy).toBe('assistant');
+      // Meanwhile the visit in the way is called off: the pick would go through now, but the
+      // customer has no reply about it, so nothing is picked and people answer.
+      await run(manager, cancelSlot, {
+        entityId: E,
+        slotId: blocking,
+        reason: 'Booked by mistake',
+      });
+      const again = await runWith(customer, picked, thanks, {
+        eventId,
+        ...(sameStore ? { keyValue } : {}),
+      });
+      expect(again).toMatchObject({
+        outcome: 'ran',
+        handoff: 'other',
+        runs: { reply: { outcome: 'nothing_to_do', actionId: null } },
+      });
+      expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+      expect(await repliesAbout(customer)).toBe(before);
+      expect((await slotsOf(project.projectId)).map((r) => r.state)).toEqual(['cancelled']);
+      // A third finds the chat with people and does nothing.
+      expect(await runWith(customer, picked, thanks, { eventId })).toMatchObject({
+        outcome: 'skipped',
+      });
+    },
+  );
+
+  it('hands the chat over when only the reply was recorded before the first delivery stopped', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [first] = await offered(customer, 'needs_approval', 'approve');
+    if (first === undefined) throw new Error('no time offered');
+    const picked = await say(customer, '1');
+    const eventId = newId();
+    // The first delivery's pick was refused: no reply, and it stopped before its next step.
+    await runAgentStep(
+      {
+        agent: 'agent:concierge',
+        entityId: E,
+        eventId,
+        purpose: CONCIERGE_PURPOSE,
+        actionType: REPLY,
+        threadId: customer.threadId,
+        decide: () => Promise.resolve(null),
+        ceilings: conciergeCeilings(E),
+      },
+      {
+        provider: createAiProvider({
+          claude: fakeModelTransport([]),
+          voyage: undefined,
+          keyValue: memoryKeyValue(),
+          logger: memoryLogger(),
+        }),
+      },
+    );
+    const again = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS), {
+      eventId,
+    });
+    expect(again.handoff).toBe('other');
+    expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+    // The pick is not tried anew: nobody told the customer it was refused.
+    expect(await slotsOf(project.projectId)).toEqual([]);
+  });
+
+  it('keeps one visit and its reply when a delivered pick is delivered again', async () => {
     const customer = await customerWithChat();
     const project = await projectOf(customer);
     await offered(customer, 'needs_approval', 'approve');
-    // A person proposed a visit for the step meanwhile: the project no longer waits for this one.
-    await run<ScheduleSlotDto>(manager, proposeSlot, {
-      entityId: E,
-      projectId: project.projectId,
-      milestoneId: project.stepId,
-      engineerId: engineer.id,
-      startsAt: inIndia('09:30', 9),
-      endsAt: inIndia('10:30', 9),
-    });
     const picked = await say(customer, '1');
-    const refused = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS));
-    expect(refused.handoff).toBe('other');
+    const eventId = newId();
+    const thanks = answerOf({ pick: 1 }, 'visit_pick', THANKS);
+    const once = await runWith(customer, picked, thanks, { eventId });
+    const twice = await runWith(customer, picked, thanks, { eventId });
+    expect(once.handoff).toBeUndefined();
+    expect(twice.handoff).toBeUndefined();
+    expect(twice.runs.reply).toEqual(once.runs.reply);
+    expect(await chatNow(customer)).toEqual({ handledBy: 'assistant', draft: THANKS });
     expect(await slotsOf(project.projectId)).toHaveLength(1);
   });
 });
