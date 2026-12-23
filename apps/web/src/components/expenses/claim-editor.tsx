@@ -15,6 +15,7 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
+import { CircleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -25,18 +26,24 @@ import { moneyFromTyped } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { ConfirmDialog } from '../screens/confirm-dialog';
-import { FailureMessage } from '../screens/failure';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useLeaveGuard } from '../screens/leave-guard';
 import { useCommand } from '../screens/use-command';
 import {
   claimChanged,
+  namesSpend,
   newLine,
+  partName,
+  refusedSpend,
   type Editing,
   type EditLine,
   type ExpenseCompany,
 } from './claim-lines';
 
 type LineProblem = 'amount' | 'description' | 'spentOn';
+
+/** A claim as its commands take it. */
+type SentClaim = Omit<Editing, 'known'>;
 
 /**
  * The form of a claim not sent yet (My expenses): a new one, a saved draft or the copy of one
@@ -68,10 +75,36 @@ export function ClaimEditor({
   const [lastSaved, setLastSaved] = useState(editing);
   const [problems, setProblems] = useState<ReadonlyMap<string, LineProblem>>(new Map());
   const [uploading, setUploading] = useState(0);
-  const create = useCommand(createExpenseClaim);
-  const update = useCommand(updateExpenseClaim);
+  /** The receipt each spend was last refused with, and how often one was. */
+  const [refused, setRefused] = useState<
+    ReadonlyMap<string, { receipt: string | null; times: number }>
+  >(new Map());
+  /** Sends the claim; a refusal comes back naming its spend, not the place it had when sent. */
+  const naming =
+    (send: typeof createExpenseClaim) => async (claim: SentClaim, idempotencyKey?: unknown) => {
+      const answer = await send(claim, idempotencyKey);
+      const about = answer.ok ? undefined : refusedSpend(answer.field, claim.lines);
+      if (about === undefined) return answer;
+      const { line, part } = about;
+      if (part === 'receiptFileId') {
+        setRefused((all) =>
+          new Map(all).set(line.id, {
+            receipt: line.receiptFileId,
+            times: (all.get(line.id)?.times ?? 0) + 1,
+          }),
+        );
+      }
+      return { ...answer, field: partName(line, part) };
+    };
+  const create = useCommand(naming(createExpenseClaim));
+  const update = useCommand(naming(updateExpenseClaim));
   const submit = useCommand(submitExpenseClaim);
   const pending = create.pending || update.pending || submit.pending;
+  const failure = create.failure ?? update.failure ?? submit.failure;
+  const { fieldError, formFailure } = useFieldFailure(
+    failure,
+    draft.lines.flatMap((l) => [partName(l, 'receiptFileId'), partName(l, 'projectId')]),
+  );
   const projects = screen.projects.filter((p) => p.entityId === draft.entityId);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -99,9 +132,13 @@ export function ClaimEditor({
     setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.id !== id) }));
   }
 
-  /** Whether the spend's receipt is the one it opened with, or was saved with the claim. */
+  /**
+   * Whether the spend's receipt is the one it opened with, or was saved with the claim. One the
+   * claim was refused for is neither.
+   */
   const receiptOnFile = (line: EditLine) =>
     line.receiptFileId !== null &&
+    refused.get(line.id)?.receipt !== line.receiptFileId &&
     (draft.known ||
       editing.lines.some((l) => l.id === line.id && l.receiptFileId === line.receiptFileId));
 
@@ -124,7 +161,7 @@ export function ClaimEditor({
   }
 
   /** The claim as the commands take it, or undefined after marking what is missing. */
-  function checked() {
+  function checked(): SentClaim | undefined {
     const found = new Map<string, LineProblem>();
     const lines = draft.lines.map((l) => {
       const amount = moneyFromTyped(l.amount);
@@ -238,6 +275,7 @@ export function ClaimEditor({
       {draft.lines.length === 0 ? <EmptyState message={t('noSpends')} /> : null}
       {draft.lines.map((line, index) => {
         const problem = problems.get(line.id);
+        const receiptError = fieldError(partName(line, 'receiptFileId'));
         return (
           <fieldset
             key={line.id}
@@ -285,7 +323,11 @@ export function ClaimEditor({
                   }}
                 />
               </Field>
-              <Field id={`${line.id}-for`} label={t('for')}>
+              <Field
+                id={`${line.id}-for`}
+                label={t('for')}
+                error={fieldError(partName(line, 'projectId'))}
+              >
                 <Select
                   value={line.projectId ?? ''}
                   onChange={(e) => {
@@ -324,9 +366,24 @@ export function ClaimEditor({
               <p className="text-text-muted text-sm">{t('receiptOnFile')}</p>
             ) : null}
             <Uploader
+              // Afresh once its file is refused, so it no longer says that the receipt was added.
+              key={refused.get(line.id)?.times ?? 0}
               id={`${line.id}-receipt`}
               label={t('receipt')}
-              hint={`${t('receiptHelper')} ${files('uploader.limits', { types, size: sizeText })}`}
+              hint={
+                <>
+                  {receiptError === undefined ? null : (
+                    <span
+                      id={`${line.id}-receipt-error`}
+                      className="text-danger flex items-start gap-1.5"
+                    >
+                      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      {receiptError}
+                    </span>
+                  )}
+                  {`${t('receiptHelper')} ${files('uploader.limits', { types, size: sizeText })}`}
+                </>
+              }
               accept={receiptLimit.contentTypes}
               maxBytes={receiptLimit.maxBytes}
               text={{
@@ -372,7 +429,8 @@ export function ClaimEditor({
           {t('addSpend')}
         </Button>
       </div>
-      <FailureMessage failure={create.failure ?? update.failure ?? submit.failure} />
+      {/* One about a spend stands at that spend, and goes with the receipt or job it is about. */}
+      <FailureMessage failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
       <div className="flex flex-wrap gap-3">
         <Button
           pending={pending}

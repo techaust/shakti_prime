@@ -27,14 +27,21 @@ export function FailureMessage({ failure }: { failure: CommandFailure | undefine
  * out as an alert, and focus moved to the field's control, so a person who pressed Save hears what
  * is wrong and lands where the fix goes. Rendered afresh for each failed try (`attempt`), so a
  * further failure is read out and focused again. The control is the one the `Field` labels: its
- * error line is `<id>-error` (`fieldIds`).
+ * error line is `<id>-error` (`fieldIds`). A file's box is out of the keyboard's reach, so there it
+ * is the button that opens it (`Uploader`).
  */
 function FieldFailureSentence({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const line = ref.current?.closest<HTMLElement>('[id$="-error"]');
     if (line === null || line === undefined) return;
-    document.getElementById(line.id.slice(0, -'-error'.length))?.focus();
+    const id = line.id.slice(0, -'-error'.length);
+    const control = document.getElementById(id);
+    const reached =
+      control?.tabIndex === -1
+        ? document.querySelector<HTMLElement>(`[aria-controls="${id}"]`)
+        : null;
+    (reached ?? control)?.focus();
   }, []);
   return (
     <span ref={ref} role="alert">

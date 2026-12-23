@@ -201,14 +201,19 @@ test.describe('the person', () => {
       rowOf(grid, shownRupees(total)).filter({ hasText: 'Not sent yet' }).first(),
     ).toBeVisible();
 
-    // The receipt is on the new claim now, so the copy of the other window is refused in words that
-    // ask for no second photo of the bill.
+    // The receipt is on the new claim now, so the copy of the other window is refused at the spend
+    // it is about, which says no longer that it has a receipt, in words that ask for no second
+    // photo of the bill.
     await other.getByRole('button', { name: 'Save for later' }).click();
+    const refusedSpend = other.getByRole('group', { name: 'Spend 1' });
+    await expect(refusedSpend.getByRole('alert')).toHaveText(
+      'A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.',
+    );
+    await expect(refusedSpend.getByRole('button', { name: /^Receipt/ })).toBeFocused();
     await expect(
-      other.getByText(
-        'One of these receipts is already on another spend of yours. Each bill is paid once, so take that spend off this claim.',
-      ),
-    ).toBeVisible();
+      other.getByText('A receipt is already saved for this spend. Upload another to replace it.'),
+    ).toHaveCount(0);
+    await expectNoAxeViolations(other);
 
     // And the claim turned down leads to the one that holds its receipt, in place of a copy.
     await open();
