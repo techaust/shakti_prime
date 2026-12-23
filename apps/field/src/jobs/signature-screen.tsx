@@ -84,6 +84,8 @@ function JobSignature({
   const [asking, setAsking] = useState<'clear' | 'again' | undefined>(undefined);
   /** The customer signs once more, over a signature that is kept. */
   const [again, setAgain] = useState(false);
+  // Left without signing: the one that is kept shows when the person comes back.
+  if (again && !shown) setAgain(false);
   const place = usePosition(engine, capture, shown);
   const signed = signedOnPhone(records, projectId);
   const refused = records.signatures.some(

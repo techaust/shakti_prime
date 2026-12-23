@@ -269,6 +269,12 @@ function NextVisitActions({
   );
 }
 
+/** Parts said one after another; one that is a sentence keeps its own stop. */
+const spoken = (parts: readonly string[]): string =>
+  parts
+    .filter((part) => part !== '')
+    .reduce((said, part) => `${said}${said.endsWith('.') ? ' ' : ', '}${part}`);
+
 /** The day's visits on their line, with the sun between those begun and those to come. */
 function Day({
   records,
@@ -304,7 +310,7 @@ function Day({
         state={done ? 'done' : visit === next ? 'next' : 'later'}
         title={title}
         lines={lines}
-        words={[hour, title, ...lines, project?.projectNo ?? ''].filter((v) => v !== '').join(', ')}
+        words={spoken([hour, title, ...lines, project?.projectNo ?? ''])}
         hint={t('today.open')}
         last={last}
         onPress={() => {

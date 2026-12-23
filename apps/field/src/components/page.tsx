@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { RowContext } from './button';
 import { Icon } from './icon';
 import { useTextSize } from './text-size';
 
@@ -153,7 +154,7 @@ export function Page({
 
 /**
  * A page's actions: one main button, at most one other, and More. Side by side at the usual text,
- * each as wide as its words ask; when the text is large, or a little larger with all three, the
+ * each as wide as its words ask and as high as the highest; when the text is large, or a little larger with all three, the
  * main one has the width and the rest stand under it.
  */
 export function Actions({
@@ -169,27 +170,33 @@ export function Actions({
   const three = main !== undefined && other !== undefined && more !== undefined;
   if (stacked || (crowded && three)) {
     return (
-      <View className="gap-2">
-        {main}
-        {other === undefined && more === undefined ? null : (
-          <View className="flex-row items-stretch gap-2">
-            {other === undefined ? null : <View className="flex-1">{other}</View>}
-            {more}
-          </View>
-        )}
-      </View>
+      <RowContext value>
+        <View className="gap-2">
+          {main}
+          {other === undefined && more === undefined ? null : (
+            <View className="flex-row items-stretch gap-2">
+              {other === undefined ? null : <View className="flex-1">{other}</View>}
+              {more}
+            </View>
+          )}
+        </View>
+      </RowContext>
     );
   }
   return (
-    <View className="flex-row items-stretch gap-2">
-      {other === undefined ? null : <View className={three ? 'grow' : 'shrink grow'}>{other}</View>}
-      {main === undefined ? null : (
-        <View className="shrink" style={{ flexGrow: 2 }}>
-          {main}
-        </View>
-      )}
-      {more}
-    </View>
+    <RowContext value>
+      <View className="flex-row items-stretch gap-2">
+        {other === undefined ? null : (
+          <View className={three ? 'grow' : 'shrink grow'}>{other}</View>
+        )}
+        {main === undefined ? null : (
+          <View className="shrink" style={{ flexGrow: 2 }}>
+            {main}
+          </View>
+        )}
+        {more}
+      </View>
+    </RowContext>
   );
 }
 

@@ -1,7 +1,6 @@
 import { createContext, use, useEffect, useRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { t } from '../i18n';
 import { ShownContext } from '../navigation/shown';
 
 /**
@@ -49,11 +48,12 @@ export function Overlay({
     >
       <View
         className={`flex-1 ${place === 'foot' ? 'justify-end' : 'justify-center px-4'}`}
-        style={{ paddingTop: insets.top }}
+        style={{ paddingTop: insets.top, paddingBottom: place === 'middle' ? insets.bottom : 0 }}
       >
+        {/* A press beside it closes it. A screen reader starts at its title and has its button. */}
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('parts.close')}
+          accessible={false}
+          importantForAccessibility="no"
           onPress={onClose}
           className="absolute inset-0 bg-bg opacity-70"
         />

@@ -10,6 +10,8 @@ const GROUND = 64;
 const AT_REST = 100;
 const PUMPING = 132;
 const WELL = 28;
+/** From the middle to the outlet's line: past the pipe's end, and its word fits at 320 px. */
+const OUTLET_WORDS = 60;
 
 /**
  * A borewell cut open, with the three depths the boxes under it ask for, each by the number of its
@@ -92,8 +94,8 @@ function Depth({
         top: from + 1,
         height: to - from - 2,
         ...(side === 'left'
-          ? { right: '50%', marginRight: WELL / 2 + 16 }
-          : { left: '50%', marginLeft: 68 }),
+          ? { right: '50%', marginRight: WELL / 2 + 10 }
+          : { left: '50%', marginLeft: OUTLET_WORDS }),
       }}
     >
       {side === 'left' ? children : null}

@@ -95,7 +95,7 @@ function putAtHandover(office: FakeOffice, job: Job, visit: boolean): void {
   office.put('schedule_slots', officeId(), slotRecord(job.id, handover, begun));
 }
 
-/** A job with an installation checklist, a delivery on the way and a handover step. */
+/** A job with an installation checklist, a delivery on the way and a handover that is booked. */
 function putJob(
   office: FakeOffice,
   projectNo: string,
@@ -112,7 +112,11 @@ function putJob(
   }
   office.put('project_milestones', officeId(), stepRecord(id, 1, 'survey'));
   office.put('project_milestones', officeId(), stepRecord(id, 2, 'install'));
-  office.put('project_milestones', officeId(), stepRecord(id, 3, 'handover'));
+  // The office has booked its handover, so the customer can be asked to sign from now on.
+  const handed = officeId();
+  office.put('project_milestones', handed, stepRecord(id, 3, 'handover'));
+  const booked = new Date(Date.now() + 5 * 24 * 60 * 60_000).toISOString();
+  office.put('schedule_slots', officeId(), slotRecord(id, handed, booked));
   office.put('material_issues', officeId(), {
     ...materialRecord(id),
     challanNo: `CH/${projectNo.slice(-4)}`,
@@ -618,6 +622,25 @@ describe('what is open when an alert opens another job', () => {
 });
 
 describe("a job's work", () => {
+  it(
+    'shows the signature that is kept when a new one was begun and left',
+    async () => {
+      const { a, office } = await twoJobs({ visit: false });
+      office.setOnline(false);
+      await openJob(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      await press(t('signature.again'));
+      await press(t('signature.againYes'));
+      expect(await screen.findByLabelText(t('signature.pad'))).toBeTruthy();
+      await back();
+      await openWork(WORK.signature);
+      expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();
+      expect(screen.queryByLabelText(t('signature.pad'))).toBeNull();
+      expect(await inputs('projects.handover.sign')).toHaveLength(1);
+    },
+    TEST_MS,
+  );
+
   it(
     'says whose job it is, and Back opens that job, on the button and on the phone',
     async () => {

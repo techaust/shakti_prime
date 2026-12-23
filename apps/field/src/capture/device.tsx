@@ -133,6 +133,9 @@ function CameraInPage({ facing, onTaken, onCancel }: Omit<CameraProps, 'page'>) 
 /** The shutter's width, as a thumb finds it without looking. */
 const SHUTTER = 72;
 
+/** How far the words under the picture grow with the phone's text. */
+const NOTE_GROWS = 1.3;
+
 /**
  * The camera over the whole screen, dark in every look: whose work it is for, what it sees, whether
  * the phone knows the place, never its numbers, and one large button. The photo is on the phone
@@ -211,13 +214,20 @@ function FullCamera({
                 <CameraView ref={camera} facing={facing} style={{ flex: 1 }} />
               </View>
             </View>
+            {/* In large text these words grow less, or on a small phone they leave no picture. */}
             <View className="gap-4 px-4 py-4">
               {failed ? <Notice>{t('capture.photoFailed')}</Notice> : null}
               <View>
                 {note === undefined ? null : (
-                  <Text className="text-body-phone text-text">{note}</Text>
+                  <Text maxFontSizeMultiplier={NOTE_GROWS} className="text-body-phone text-text">
+                    {note}
+                  </Text>
                 )}
-                <Text accessibilityLiveRegion="polite" className="text-body-phone text-text-muted">
+                <Text
+                  accessibilityLiveRegion="polite"
+                  maxFontSizeMultiplier={NOTE_GROWS}
+                  className="text-body-phone text-text-muted"
+                >
                   {placeWords(place)}
                 </Text>
               </View>

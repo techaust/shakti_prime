@@ -17,12 +17,15 @@ const LINE = 2;
 
 function Place({
   hour,
+  said = false,
   strong,
   dot,
   last,
   children,
 }: {
   hour: string;
+  /** The hour is in the words beside it, so a screen reader passes over it here. */
+  said?: boolean;
   strong: boolean;
   dot: ReactNode;
   /** The line ends here. */
@@ -32,6 +35,7 @@ function Place({
   const { stacked } = useTextSize();
   const time = (
     <Text
+      importantForAccessibility={said ? 'no' : 'auto'}
       maxFontSizeMultiplier={stacked ? 2 : 1.2}
       className={`text-body ${strong ? 'font-semibold text-text' : 'text-text-muted'} ${stacked ? '' : 'w-12 text-right'}`}
       style={{ fontVariant: ['tabular-nums'] }}
@@ -81,6 +85,7 @@ export function DayStop({
   return (
     <Place
       hour={hour}
+      said
       strong={state === 'next'}
       last={last}
       dot={

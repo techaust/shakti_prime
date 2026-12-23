@@ -118,8 +118,8 @@ describe('the day', () => {
     expect(screen.getByText(namedDay(office.now()))).toBeTruthy();
     const day = names().filter((name) => /^\d\d:\d\d/.test(name));
     expect(day).toEqual([
-      `09:00, ${t('jobs.stepNames.survey')}, Pushkar, Bhanwar Lal. Done at 10:15., SS/PRJ/2026-27/0001`,
-      `12:30, ${t('jobs.stepNames.install')}, Kishangarh, Bhanwar Lal, To do: the checklist., SS/PRJ/2026-27/0002`,
+      `09:00, ${t('jobs.stepNames.survey')}, Pushkar, Bhanwar Lal. Done at 10:15. SS/PRJ/2026-27/0001`,
+      `12:30, ${t('jobs.stepNames.install')}, Kishangarh, Bhanwar Lal, To do: the checklist. SS/PRJ/2026-27/0002`,
       `15:30, ${t('jobs.stepNames.handover')}, Nasirabad, Bhanwar Lal, SS/PRJ/2026-27/0003`,
     ]);
     expect(screen.getByText('11:30')).toBeTruthy();

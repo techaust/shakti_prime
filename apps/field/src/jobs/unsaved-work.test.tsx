@@ -250,6 +250,22 @@ describe('work typed and not saved', () => {
     expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
   });
 
+  it("is handed over when another job's survey takes the place of this one", async () => {
+    const { database, a, b, open } = phone();
+    const engine = await open();
+    const view = await render(survey(engine, b));
+    await typeLevel(database, '120');
+    // Straight from the one survey to the other, which never leaves the screen in between.
+    await view.rerender(survey(engine, a));
+    await waitFor(async () => {
+      expect((await outbox(engine)).map((r) => [r.input.projectId, r.input.answers])).toEqual([
+        [b, { staticLevelM: 120 }],
+      ]);
+    });
+    expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
+    expect(await unsavedWork(engine)).toEqual([]);
+  });
+
   it('is named by its form and its job', async () => {
     const { a, b, open } = phone();
     const engine = await open();
