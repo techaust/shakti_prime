@@ -243,6 +243,11 @@ Right already, so the claim does not cover them: contacts, sites, leads, quotes,
 
 **While testing:** I swapped the old functions, guards and key into this slot's database to get the evidence, then put the slice's back from the same migration text. The migrations have been applied in order on this database, not on a fresh one with the final three files.
 
+### 23-12-2026, the lead's answers to the check
+
+- **N1 is mended in the prep,** as proposed, with its case in `joined-erasure.test.ts` seen to fail.
+- **N2, the first half in the prep:** the answer to an erasure names papers and notes too, beside sites and leads, whenever something of the asker's may stay on a customer others share. The second half is a slice of its own, before production: what a join brought in from the asker's own customer goes with them, except what a tax record or a project holds, and the same for a customer with two people that was never joined.
+
 ## Review
 
 ### 23-12-2026, seat 5 (lane 614)
