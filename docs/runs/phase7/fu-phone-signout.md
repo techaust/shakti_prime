@@ -203,7 +203,7 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 - **SECURITY against the app's code (read):** the order of a sign-out, where the owed token waits, when it is sent, what leaves the phone and what stays, and the Firebase token kept from the next person are as written, apart from 1, 2 and 5. INCIDENTS §19 and §20, phase 4 §7.4 and the ASVS row agree with it.
 - No migration, new table, new command, copy or web screen, so those checks do not apply.
 
-**Runs, through the lock:** `mobile-auth.test.ts` and `field-push.test.ts`, 75 passed; the field app, 29 suites, 209 passed; the web security suite: WEBRESULT
+**Runs, through the lock:** `mobile-auth.test.ts` and `field-push.test.ts`, 75 passed; the field app, 29 suites, 209 passed; the web security suite, 799 passed, 3 skipped (the text reader's) and 1 failed. The one that failed is `orchestrator-scan.test.ts`, "hands on from the start when its time is spent before any project". It expects a project in company 1, and I ran the web suite without the db and domain suites before it: this database holds projects in company 4 alone, where the scan stopped. This slice changes nothing there, and the builder's full run passed it. I did not run it again in the full order
 
 **Not run:** the db and domain security suites (the builder ran them in full at the early check, and only `apps/field` and `docs` changed since); any journey (I read `field-phones.spec.ts`, the one that signs a phone out; no web screen changed); lint, typecheck and build; a real phone or Firebase. The app's half was read for the documents, not probed.
 
