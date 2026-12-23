@@ -92,7 +92,13 @@ it('sweep', { timeout: 600_000 }, async () => {
     const [wrote] = await asMigrator((m) => m`select (select count(*)::int from audit_logs where request_id = ${requestId} and outcome = 'ok') a, ${ev}::int o`);
     let a: string;
     try { await asPrincipal(who([1]), async (ctx) => { await runCommand(c, { context: ctx, audit, outbox }, input); throw new Error('ROLLBACK'); }); a = '?'; } catch (e: any) { a = e.message === 'ROLLBACK' ? 'OK' : say(e); }
-    out.push([name, typeof input?.entityId === 'number' ? 'entity' : 'none', `B=${b}`, `narrow=${narrowed}`, `ok=${wrote!.a}/${wrote!.o}`, `A=${a}`].join('\t'));
+    // The form's list is of both companies: company 2's form sent with company 1's records.
+    let mixed = '-';
+    if (typeof input?.entityId === 'number') {
+      const both: Principal = { ...who([1, 2]) };
+      try { await asPrincipal(both, async (ctx) => { await runCommand(c, { context: ctx, audit, outbox }, { ...input, entityId: 2 }); throw new Error('ROLLBACK'); }); mixed = '?'; } catch (e: any) { mixed = e.message === 'ROLLBACK' ? 'OK' : say(e); }
+    }
+    out.push([name, typeof input?.entityId === 'number' ? 'entity' : 'none', `B=${b}`, `narrow=${narrowed}`, `ok=${wrote!.a}/${wrote!.o}`, `A=${a}`, `mixed=${mixed}`, Object.keys(input ?? {}).join(',')].join('\t'));
   }
   writeFileSync('/tmp/claude-0/s/522614892499/scratchpad/fu-two-tabs/sweep.tsv', out.join('\n'));
   expect(1).toBe(1);
