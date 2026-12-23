@@ -8,6 +8,7 @@ import {
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listHubs } from '../../src/queries/inventory/hubs';
+import { readMovements } from '../../src/queries/inventory/reports';
 import {
   getSerial,
   getStockCard,
@@ -219,6 +220,89 @@ describe('getStockCard and getSerial', () => {
         getSerial(ctx, { entityId: 2, serialId: serial?.id ?? '' }),
       ),
     ).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('two movements of one batch', () => {
+  /** Every id of a list read a page at a time, in the order listed. */
+  async function pages(
+    read: (cursor?: string) => Promise<{ ids: string[]; next: string | null }>,
+  ): Promise<string[]> {
+    const ids: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 500; page += 1) {
+      const answer = await read(cursor);
+      ids.push(...answer.ids);
+      if (answer.next === null) return ids;
+      cursor = answer.next;
+    }
+    throw new Error('the list never ended');
+  }
+
+  it('list newest first in the order given, on the card, the history and the report, across a page’s edge', async () => {
+    // One serial moved to and fro 40 times in one batch: every movement carries one time, and many
+    // of their ids are made in one millisecond.
+    const no = `QB-${f.tag}`;
+    await asPrincipal(exec, ({ tx }) =>
+      stockMove(tx, [
+        {
+          reason: 'adjust_gain',
+          entityId: 1,
+          itemId: f.pump,
+          toBinId: f.binA,
+          qty: '1',
+          serialNo: no,
+          unitCost: '5000.0000',
+        },
+      ]),
+    );
+    const serial = await serialOf(f.pump, no);
+    const given = await asPrincipal(exec, ({ tx }) =>
+      stockMove(
+        tx,
+        Array.from({ length: 40 }, (_, i) => ({
+          reason: 'transfer' as const,
+          entityId: 1,
+          itemId: f.pump,
+          serialId: serial?.id ?? '',
+          fromBinId: i % 2 === 0 ? f.binA : f.binB,
+          toBinId: i % 2 === 0 ? f.binB : f.binA,
+          qty: '1',
+        })),
+      ),
+    );
+    const newestFirst = [...given].reverse();
+    const ours = (ids: readonly string[]) => ids.filter((id) => given.includes(id));
+
+    const history = await asPrincipal(manager, (ctx) =>
+      getSerial(ctx, { entityId: 1, serialId: serial?.id ?? '' }),
+    );
+    expect(ours(history.movements.map((m) => m.id))).toEqual(newestFirst);
+    // The 40th movement put it back in A1, and its newest line says so.
+    expect(history.bin?.code).toBe('A1');
+    expect(history.movements[0]?.to?.code).toBe('A1');
+
+    // Seven at a time, so pages end inside the batch.
+    const card = await pages((cursor) =>
+      asPrincipal(manager, async (ctx) => {
+        const page = await getStockCard(ctx, { entityId: 1, itemId: f.pump, limit: 7, cursor });
+        return { ids: page.movements.map((m) => m.id), next: page.nextCursor };
+      }),
+    );
+    expect(ours(card)).toEqual(newestFirst);
+    const report = await pages((cursor) =>
+      asPrincipal(manager, async (ctx) => {
+        const page = await readMovements(ctx, {
+          entityId: 1,
+          reason: 'transfer',
+          limit: 7,
+          cursor,
+        });
+        if (page.view !== 'movements') throw new Error('the report answered its reasons');
+        return { ids: page.rows.map((m) => m.id), next: page.nextCursor };
+      }),
+    );
+    expect(ours(report)).toEqual(newestFirst);
   });
 });
 

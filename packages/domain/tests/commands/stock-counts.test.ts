@@ -30,6 +30,7 @@ import {
   getStockCountSheet,
   listStockCounts,
 } from '../../src/queries/inventory/counts';
+import { stockMove } from '../../src/stock/move';
 import { transition } from '../../src/state-machines/define-machine';
 import { serialMachine } from '../../src/state-machines/machines/serial';
 import { countSeen } from '../fixtures/seen';
@@ -140,6 +141,23 @@ async function gain(binId: string, itemId: string, what: { qty?: string; serialN
     note: 'Stock for the count',
     ...what,
   });
+}
+
+/** One serial into a bin of company 1, at a cost of its own. */
+async function moveIn(binId: string, itemId: string, serialNo: string) {
+  await asPrincipal(exec, ({ tx }) =>
+    stockMove(tx, [
+      {
+        reason: 'adjust_gain',
+        entityId: 1,
+        itemId,
+        toBinId: binId,
+        qty: '1',
+        serialNo,
+        unitCost: '1250.5000',
+      },
+    ]),
+  );
 }
 
 const serialNos = (f: CountFixture, ...n: number[]) => n.map((i) => `CT-${f.tag}-${String(i)}`);
@@ -561,6 +579,31 @@ describe('a posted count', () => {
     expect(events[0]?.n).toBe(1);
   });
 
+  it('lists the other movements during it newest first, one batch’s in the order given', async () => {
+    const f = await countFixture();
+    const [no] = serialNos(f, 1);
+    await gain(f.binA, f.pump, { serialNos: [no ?? ''] });
+    const serial = await serialOf(f.pump, no ?? '');
+    const count = await run(manager, startStockCount, { entityId: 1, hubId: f.hub, scope: 'hub' });
+    const given = await asPrincipal(manager, ({ tx }) =>
+      stockMove(
+        tx,
+        Array.from({ length: 40 }, (_, i) => ({
+          reason: 'transfer' as const,
+          entityId: 1,
+          itemId: f.pump,
+          serialId: serial?.id ?? '',
+          fromBinId: i % 2 === 0 ? f.binA : f.binB,
+          toBinId: i % 2 === 0 ? f.binB : f.binA,
+          qty: '1',
+        })),
+      ),
+    );
+    const seen = await review(manager, count.id);
+    expect(seen.movements.map((m) => m.id)).toEqual([...given].reverse());
+    await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Test over' });
+  });
+
   it('stays right over a busy bin, with movements committing while it posts', async () => {
     const f = await countFixture();
     await gain(f.binA, f.cable, { qty: '50' });
@@ -699,6 +742,140 @@ describe('a posted count', () => {
     const differences = (r: typeof seen) =>
       r.lines.map((l) => [l.serialNo, l.binCode, l.expectedAtCount, l.counted, l.variance]);
     expect(differences(after)).toEqual(differences(seen));
+  });
+
+  it('names the bin the records had a serial found in, from another hub or a bin not chosen, live, posted and once it has moved on', async () => {
+    const f = await countFixture();
+    const away = await countFixture();
+    const [far, near, gone, twice, here] = serialNos(f, 1, 2, 3, 4, 5);
+    // The records have one in another hub, one in a bin of this hub the count leaves out, one in a
+    // bin of the count, one written off, and one where it is.
+    await moveIn(away.binA, f.pump, far ?? '');
+    await gain(f.binB, f.pump, { serialNos: [near ?? ''] });
+    await gain(f.receiving, f.pump, { serialNos: [twice ?? ''] });
+    await gain(f.binA, f.pump, { serialNos: [gone ?? '', here ?? ''] });
+    await run(exec, adjustStock, {
+      entityId: 1,
+      itemId: f.pump,
+      binId: f.binA,
+      adjustment: 'loss',
+      note: 'Not found last month',
+      serialNos: [gone],
+    });
+    const count = await run(manager, startStockCount, {
+      entityId: 1,
+      hubId: f.hub,
+      scope: 'bins',
+      binIds: [f.binA, f.receiving],
+    });
+    await run(counter, recordStockCount, {
+      countId: count.id,
+      binId: f.binA,
+      itemId: f.pump,
+      serialNos: [far, near, gone, twice, here],
+    });
+    await run(counter, recordStockCount, {
+      countId: count.id,
+      binId: f.receiving,
+      itemId: f.pump,
+      serialNos: [],
+    });
+    // Nothing a counter reads names the old bin.
+    const blind = await sheet(counter, count.id);
+    expect(keysOf(blind)).not.toContain('foundFrom');
+    expect(JSON.stringify(blind)).not.toContain(away.tag);
+    await run(counter, submitStockCount, { countId: count.id });
+
+    const from = (hub: CountFixture, binCode: string, inCount: boolean) => ({
+      binCode,
+      hubCode: `H${hub.tag}`,
+      hubName: `Count hub ${hub.tag}`,
+      inCount,
+    });
+    const expected = [
+      ['A1', far, '1.000', from(away, 'A1', false)],
+      ['A1', near, '1.000', from(f, 'B1', false)],
+      // Written off: the records had it nowhere.
+      ['A1', gone, '1.000', null],
+      // Its old bin is counted too, and its own line says it is not there.
+      ['A1', twice, '1.000', from(f, 'RECEIVING', true)],
+      ['A1', here, '0.000', null],
+      ['RECEIVING', twice, '-1.000', null],
+    ];
+    const found = (r: Awaited<ReturnType<typeof review>>) =>
+      r.lines.map((l) => [l.binCode, l.serialNo, l.variance, l.foundFrom]);
+    const valuer = { ...exec, entityIds: [1] };
+    const live = await review(manager, count.id);
+    expect(found(live)).toEqual(expected);
+    expect(live.showsValues).toBe(false);
+    expect(live.lines.every((l) => l.value === null)).toBe(true);
+    const liveValued = await review(valuer, count.id);
+    expect(found(liveValued)).toEqual(expected);
+
+    const { movementIds } = await run<{ movementIds: string[] }>(manager, postStockCount, {
+      ...(await countSeen(manager, count.id)),
+      note: 'Quarterly count',
+    });
+    // Four found, three of them out of a bin first.
+    expect(movementIds).toHaveLength(7);
+    const posted = await review(manager, count.id);
+    expect(found(posted)).toEqual(expected);
+    const postedValued = await review(valuer, count.id);
+    expect(found(postedValued)).toEqual(expected);
+    // The figures are what they were: each find is worth one more, and the net is unchanged.
+    expect(postedValued.lines.map((l) => l.value)).toEqual(liveValued.lines.map((l) => l.value));
+    expect(postedValued.netValue).toBe(liveValued.netValue);
+
+    // The serial moves on: the posted count still says where the records had it then.
+    await run(manager, transferStock, {
+      entityId: 1,
+      itemId: f.pump,
+      fromBinId: f.binA,
+      toBinId: f.binB,
+      serialNos: [far],
+    });
+    expect(found(await review(manager, count.id))).toEqual(expected);
+    expect(found(await review(valuer, count.id))).toEqual(expected);
+  });
+
+  it('names no old bin for a serial that cannot post, nor on a cancelled count', async () => {
+    const f = await countFixture();
+    const [moved, found] = serialNos(f, 1, 2);
+    await gain(f.binB, f.pump, { serialNos: [moved ?? '', found ?? ''] });
+    const count = await run(manager, startStockCount, {
+      entityId: 1,
+      hubId: f.hub,
+      scope: 'bins',
+      binIds: [f.binA],
+    });
+    await run(counter, recordStockCount, {
+      countId: count.id,
+      binId: f.binA,
+      itemId: f.pump,
+      serialNos: [moved, found],
+    });
+    await run(manager, transferStock, {
+      entityId: 1,
+      itemId: f.pump,
+      fromBinId: f.binB,
+      toBinId: f.receiving,
+      serialNos: [moved],
+    });
+    const lines = async () =>
+      (await review(manager, count.id)).lines.map((l) => [
+        l.serialNo,
+        l.postRefusal,
+        l.foundFrom?.binCode ?? null,
+      ]);
+    expect(await lines()).toEqual([
+      [moved, 'stock_count_serial_moved', null],
+      [found, null, 'B1'],
+    ]);
+    await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Test over' });
+    expect(await lines()).toEqual([
+      [moved, null, null],
+      [found, null, null],
+    ]);
   });
 
   it('refuses a faulty serial missing, on the review and at the post, before any movement', async () => {

@@ -1,6 +1,7 @@
 import { DomainError } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  foundFromBin,
   fromMilli,
   planCountMoves,
   serialLineRefusal,
@@ -223,6 +224,39 @@ describe('planCountMoves', () => {
     // Free stock posts.
     expect(refusal([missing('in_stock')])).toBeUndefined();
     expect(refusal([elsewhere('in_stock')])).toBeUndefined();
+  });
+});
+
+describe('foundFromBin', () => {
+  const found = (over: Partial<CountLineFacts>) =>
+    line({
+      serialId: 's1',
+      serialNo: 'P-1',
+      finalQty: '1.000',
+      serialState: 'in_stock',
+      serialBinId: B,
+      ...over,
+    });
+
+  it('names the bin the plan takes a serial found out of', () => {
+    const find = found({});
+    expect(foundFromBin(find)).toBe(B);
+    expect(planCountMoves(1, COUNT, [find], note).map((p) => p.line.fromBinId ?? null)).toEqual([
+      B,
+      null,
+    ]);
+  });
+
+  it('names none where no find leaves another bin, or the line cannot post', () => {
+    expect(foundFromBin(found({ serialState: 'scrapped', serialBinId: null }))).toBeNull();
+    expect(foundFromBin(found({ serialBinId: A }))).toBeNull();
+    expect(foundFromBin(found({ expectedAtCount: '1.000' }))).toBeNull();
+    expect(foundFromBin(found({ finalQty: '0.000', expectedAtCount: '1.000' }))).toBeNull();
+    expect(foundFromBin(found({ finalQty: null }))).toBeNull();
+    expect(foundFromBin(found({ serialMovedSince: true }))).toBeNull();
+    expect(foundFromBin(found({ serialState: 'reserved' }))).toBeNull();
+    expect(foundFromBin(found({ serialState: 'with_customer', serialBinId: null }))).toBeNull();
+    expect(foundFromBin(line({ finalQty: '3.000' }))).toBeNull();
   });
 });
 
