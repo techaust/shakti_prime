@@ -292,4 +292,11 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 
 **The person in the journey.** The seed's team lead (`teamLead`) works in two companies but has a team in only one. The app has no screen that makes a team or puts a person in one, and a journey never writes to the database, so the person could not be made inside the journey. Following the other journeys' pattern, a module of its own (`e2e/setup/team-lead-across.ts`, run by the seed) adds a new team lead, a new caller in each company, a team in each and 60 customers. None of the seed's existing people is changed. The customers are dated before every other lead and sort last by name, so other journeys' lists keep their first page. The journey changes nothing, so its three projects share them.
 
+**The journeys and the pictures so far** (the Linux image, on 54331, which was seeded afresh for this lane and has aged with each run since)
+- `team-lead-across`: 3 of 3 on desktop light, desktop dark and the phone. On a build with the screens as they were, the queue and the duplicates tests fail on the computer and the phone; on a build whose customers list reads the whole request at once, the customers test fails on both.
+- The specs of every screen whose reads or parts this slice changed, with their pictures, one project after another: desktop light 123 passed and 1 flaky, desktop dark 120 passed and 1 failed, phone 121 passed and 1 failed. No picture of a touched screen changed, so none was remade.
+  - The flaky one is the picture of the CMC register (1,249 pixels, passed on its second try), which this slice does not touch.
+  - The failure in dark and phone is one test, the weight of `/leads` for the tele-caller (58.7 kB against 55 kB). It grows with the leads the earlier projects' journeys gave her (32 after the first project, 73 after the third). With the later runs' leads archived it passes on both.
+- All journeys on desktop light, first half: two fail, `chief-briefing.spec.ts:54` and the picture in `copilot.spec.ts:133`. The Co-pilot table shows the summaries of each of this database's seed runs, where the picture has one run's. The cause of the first is being checked. The second half is running.
+
 ## Review
