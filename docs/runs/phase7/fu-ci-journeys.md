@@ -200,6 +200,22 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 - `check-doc-links.py` names this run file as an orphan until the phase 7 index links it, as it links fu-dev-scripts.
 - Slot 54332 holds the journeys' seed and the load data: it needs a fresh database before any picture.
 
+### 23-12-2026, seat 6: Integration prep (lane 557)
+**`main` `abe37e9fa` (#444 sr1-sessions-lockout, #446 fu-visits-race) is in** by the merge commit `a39c152b2`, without a conflict.
+
+- **Migrations:** the slice has none, so `renumber-migrations.mjs` had nothing to move ("no branch-only migrations"); `main`'s last is 0414. `pnpm db:generate`: no schema changes. `pnpm db:docs` changed nothing.
+- **Redefinitions:** none to check. The slice's diff against `main` touches nothing under `packages/db`: no function, check constraint, key or policy.
+- **The files the slice and `main` both changed since the last merge:** none. `ci.yml` and `turbo.json` are byte for byte the slice's own, and `main` changed no workflow, `turbo.json`, Playwright or vitest config, journey or lockfile. No setting is named twice in `server-env.ts`, and `E2E_PART` stands once in `turbo.json`.
+- **The parts:** `main` added no spec. The 93 spec files are `main`'s 92 and `webhooks.spec.ts`, 44 in part 1 and 49 in part 2; `ci-journeys.test.ts` passes on the merged tree, so `LOAD_PATHS` still covers all the harness reaches.
+- `pnpm typecheck` straight after the merge: 12 of 12 tasks.
+
+| `integrate.sh` part | Verdict line | Counts |
+|---|---|---|
+| install, lint, format, copylint, generated, typecheck | `INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0, no Prettier finding |
+| unit | `INTEGRATION PARTIAL (unit)` | `web` 1,772 passed, 1 skipped; domain 4,266; contracts 378; db 208; field 185; tally-connector 148, 1 skipped; tokens 146; ui 110; voice-agent 62; voice 51; copy-lint 20 |
+| security, dbverify | `INTEGRATION PARTIAL (security dbverify)` | db 110 files, 3,555 passed; domain 180 files, 2,746 passed; web 70 files, 779 passed, 3 skipped (the OCR model) |
+| audit, build, jsbudget, gitleaks | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | 137 pages within budget; 20 commits scanned, no leaks |
+
 ## Review
 
 ### 23-12-2026, seat 3: first review (of `f6674c2e5`, Opus 5.6 at high)
