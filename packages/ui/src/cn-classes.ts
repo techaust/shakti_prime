@@ -236,7 +236,7 @@ export const classConfig = (): Config<string, string> => ({
     'shadow-color': [{ shadow: color }],
     'ring-w': [{ ring: borderWidth }],
     'ring-color': [{ ring: color }],
-    ...named(['opacity'], numbered),
+    ...named(['opacity', 'brightness'], numbered),
     ...named(['filter'], ['', 'none', ...any]),
     ...named(['blur', 'backdrop-blur'], blur),
     ...named(['fill', 'stroke'], ['none', ...color]),
