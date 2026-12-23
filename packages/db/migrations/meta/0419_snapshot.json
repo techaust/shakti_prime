@@ -1,6 +1,6 @@
 {
-  "id": "1398cea7-acd8-4df4-ad8d-0b03743a6f48",
-  "prevId": "b0efd9ff-605a-4c72-bf54-a7296a47f8b8",
+  "id": "c64032de-a39b-4a1b-9d3d-b9251c5904d8",
+  "prevId": "6a9a9f3a-3ee6-4faf-80e5-870912904991",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2534,19 +2534,19 @@
           "name": "lat",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "lng": {
           "name": "lng",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "accuracy_m": {
           "name": "accuracy_m",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "attendance_site_id": {
           "name": "attendance_site_id",
@@ -2850,6 +2850,10 @@
         "attendance_events_accuracy_check": {
           "name": "attendance_events_accuracy_check",
           "value": "\"attendance_events\".\"accuracy_m\" between 0 and 10000"
+        },
+        "attendance_events_geo_check": {
+          "name": "attendance_events_geo_check",
+          "value": "(\"attendance_events\".\"lat\" is not null and \"attendance_events\".\"lng\" is not null and \"attendance_events\".\"accuracy_m\" is not null)\n          or (\"attendance_events\".\"lat\" is null and \"attendance_events\".\"lng\" is null and \"attendance_events\".\"accuracy_m\" is null\n              and \"attendance_events\".\"distance_m\" is null and \"attendance_events\".\"attendance_site_id\" is null)"
         },
         "attendance_events_distance_check": {
           "name": "attendance_events_distance_check",
@@ -12015,24 +12019,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "website": {
-          "name": "website",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "bank_json": {
           "name": "bank_json",
           "type": "jsonb",
@@ -12138,18 +12124,6 @@
         "entities_pin_check": {
           "name": "entities_pin_check",
           "value": "\"entities\".\"pin\" is null or \"entities\".\"pin\" ~ '^[1-9][0-9]{5}$'"
-        },
-        "entities_phone_check": {
-          "name": "entities_phone_check",
-          "value": "\"entities\".\"phone\" is null or \"entities\".\"phone\" ~ '^\\+[1-9]\\d{6,14}$'"
-        },
-        "entities_email_check": {
-          "name": "entities_email_check",
-          "value": "\"entities\".\"email\" is null or (length(\"entities\".\"email\") <= 254 and \"entities\".\"email\" ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
-        },
-        "entities_website_check": {
-          "name": "entities_website_check",
-          "value": "\"entities\".\"website\" is null or (length(\"entities\".\"website\") <= 120 and \"entities\".\"website\" ~ '^([a-z0-9-]+\\.)+[a-z]{2,24}(/[^\\s]*)?$')"
         },
         "entities_upi_id_check": {
           "name": "entities_upi_id_check",
@@ -34379,7 +34353,13 @@
           "name": "milestone_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "subsidy_stage": {
+          "name": "subsidy_stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "engineer_id": {
           "name": "engineer_id",
@@ -34741,6 +34721,14 @@
         "schedule_slots_state_check": {
           "name": "schedule_slots_state_check",
           "value": "\"schedule_slots\".\"state\" in ('proposed', 'confirmed', 'done', 'cancelled')"
+        },
+        "schedule_slots_purpose_check": {
+          "name": "schedule_slots_purpose_check",
+          "value": "(\"schedule_slots\".\"milestone_id\" is null) <> (\"schedule_slots\".\"subsidy_stage\" is null)"
+        },
+        "schedule_slots_subsidy_stage_check": {
+          "name": "schedule_slots_subsidy_stage_check",
+          "value": "\"schedule_slots\".\"subsidy_stage\" is null or \"schedule_slots\".\"subsidy_stage\" in ('survey', 'installation', 'qc', 'net_metering')"
         },
         "schedule_slots_assignee_check": {
           "name": "schedule_slots_assignee_check",

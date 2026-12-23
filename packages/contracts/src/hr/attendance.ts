@@ -5,7 +5,8 @@ import { EntityIdSchema, IdSchema } from '../ids';
 /**
  * F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): the offices and hubs people
  * check in at, and each check-in or check-out. A check-in outside the geofence is recorded with
- * its distance and marked for review, never refused; the review itself is HR2's (Phase 5).
+ * its distance and marked for review, never refused, and so is one sent with no place; the review
+ * itself is HR2's (Phase 5).
  */
 
 export const ATTENDANCE_SITE_KINDS = ['office', 'hub'] as const;
@@ -70,7 +71,8 @@ export const AttendanceEventDto = z
     type: AttendanceEventTypeSchema,
     occurredAt: z.iso.datetime(),
     recordedAt: z.iso.datetime(),
-    accuracyM: z.number().int().min(0),
+    /** Null when no place was sent (the phone's location was off). */
+    accuracyM: z.number().int().min(0).nullable(),
     attendanceSiteId: IdSchema.nullable(),
     projectId: IdSchema.nullable(),
     distanceM: z.number().int().min(0).nullable(),

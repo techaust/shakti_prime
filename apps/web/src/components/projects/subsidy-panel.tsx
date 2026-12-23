@@ -917,7 +917,14 @@ function DecideDialog({
             helper={t('dialogs.reasonHelper')}
             error={missing ? t('dialogs.reasonMissing') : fieldError('reason')}
           >
-            <Textarea name="reason" rows={3} maxLength={300} />
+            <Textarea
+              name="reason"
+              rows={3}
+              maxLength={300}
+              onChange={() => {
+                setMissing(false);
+              }}
+            />
           </Field>
         ) : null}
         <FailureMessage failure={formFailure} />
@@ -1029,7 +1036,14 @@ function CancelDialog({
           helper={t('reasonHelper')}
           error={missing ? t('reasonMissing') : fieldError('reason')}
         >
-          <Textarea name="reason" rows={3} maxLength={300} />
+          <Textarea
+            name="reason"
+            rows={3}
+            maxLength={300}
+            onChange={() => {
+              setMissing(false);
+            }}
+          />
         </Field>
         <FailureMessage failure={formFailure} />
         <DialogFooter>

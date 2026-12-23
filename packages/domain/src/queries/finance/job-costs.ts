@@ -116,7 +116,10 @@ interface RevenueRow {
 /**
  * The revenue vouchers of the orders: the sales vouchers and credit notes whose link to the order
  * stands (no later row undoes it), neither tombstoned nor reversed, cancelled or optional in
- * Tally. A receipt is never revenue; a purchase or debit note is not in this table.
+ * Tally. A receipt is never revenue; a purchase or debit note is not in this table. `r.reverses_id
+ * is not null` changes no row, and no time at the volume measured: it is a guard. It tells the
+ * planner how few links undo another, against a plan that works out every readable order a second
+ * time for them.
  */
 async function readRevenueVouchers(
   tx: RequestTx,
@@ -130,7 +133,8 @@ async function readRevenueVouchers(
       join tally_vouchers v on v.id = l.tally_voucher_id and v.entity_id = l.entity_id
      where l.sales_order_id = any(${uuidArray(orderIds)})
        and l.reverses_id is null
-       and not exists (select 1 from reconciliation_links r where r.reverses_id = l.id)
+       and not exists (select 1 from reconciliation_links r
+                        where r.reverses_id = l.id and r.reverses_id is not null)
        and v.type in ('sales', 'credit_note')
        and v.state not in ('tombstoned', 'reversed')
        and not v.is_cancelled and not v.is_optional
@@ -490,8 +494,10 @@ export async function readJobCostSummary(
   const entityIds = input.entityId === undefined ? [...ctx.entityIds] : [input.entityId];
   requireJobCostReader(ctx, entityIds, input.entityId === undefined ? 'all' : 'entity');
   const period = periodOf(input, at);
+  // The segment takes a look at each order's lead and projects, so only its own view asks for it.
+  const segment = input.by === 'segment' ? orderSegmentSql('so') : sql`null::text`;
   const rows = (await ctx.tx.execute(sql`
-    select so.id, so.entity_id, ${orderSegmentSql('so')} as segment,
+    select so.id, so.entity_id, ${segment} as segment,
            b.amount::text as budget_amount, b.uncosted_items, c.*
       from sales_orders so
       left join job_budgets b on b.sales_order_id = so.id and b.entity_id = so.entity_id

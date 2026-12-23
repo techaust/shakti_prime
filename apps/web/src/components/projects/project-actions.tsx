@@ -221,7 +221,14 @@ function ReasonDialog({
           helper={t('reasonHelper')}
           error={missing ? t('reasonMissing') : fieldError('reason')}
         >
-          <Textarea name="reason" rows={3} maxLength={300} />
+          <Textarea
+            name="reason"
+            rows={3}
+            maxLength={300}
+            onChange={() => {
+              setMissing(false);
+            }}
+          />
         </Field>
         <FailureMessage failure={formFailure} />
         <DialogFooter>

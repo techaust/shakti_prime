@@ -813,6 +813,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.recon_candidates(smallint,text,text)',
       // The catalogue and GST rates screens ask it before they offer a change (0072).
       'app.request_covers_group()',
+      // A company's replaced proof pages and guides the hourly files sweep deletes again, the
+      // worker's only.
+      'app.retired_files_due(text,timestamp with time zone,integer)',
       // HR4: a month's people, attendance facts and money for the sheet for the CA, a version's
       // claims and where the months begin, each with hr.export for the company, checked inside.
       'app.salary_sheet_attendance(smallint,date)',

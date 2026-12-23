@@ -29,7 +29,8 @@ import { useCommand } from '../screens/use-command';
 /**
  * Unavailability (docs/03-roadmap-appendix/phase4.md §2): the company's people's time away not yet
  * over, soonest first, which the board's conflict check reads; a scheduler records a new one
- * (leave, training or other) or removes one recorded in error.
+ * (leave, training or other) or removes one recorded in error, which asks first, since visits can
+ * then be booked for that time.
  */
 export function AwayPanel({
   entityId,
@@ -46,7 +47,7 @@ export function AwayPanel({
 }) {
   const t = useTranslations('schedule.away');
   const [recording, setRecording] = useState(false);
-  const remove = useCommand(removeUnavailability);
+  const [removing, setRemoving] = useState<UnavailabilityDto | undefined>();
   const names = new Map(people.map((p) => [p.id, p.name]));
   return (
     <div className="flex flex-col gap-4">
@@ -59,7 +60,6 @@ export function AwayPanel({
           {t('record')}
         </Button>
       </div>
-      <FailureMessage failure={remove.failure} />
       {items.length === 0 ? (
         <EmptyState message={t('empty')} />
       ) : (
@@ -107,12 +107,9 @@ export function AwayPanel({
                     <td className="px-3 py-2 text-right">
                       <Button
                         variant="secondary"
-                        pending={remove.pending}
                         aria-label={t('removeLabel', { person })}
                         onClick={() => {
-                          remove.run({ entityId, unavailabilityId: item.id }, () => {
-                            onChanged(t('removed'));
-                          });
+                          setRemoving(item);
                         }}
                       >
                         {t('remove')}
@@ -124,6 +121,20 @@ export function AwayPanel({
             </tbody>
           </table>
         </div>
+      )}
+      {removing === undefined ? null : (
+        <RemoveDialog
+          entityId={entityId}
+          item={removing}
+          person={names.get(removing.personId) ?? t('someone')}
+          onClose={() => {
+            setRemoving(undefined);
+          }}
+          onDone={() => {
+            setRemoving(undefined);
+            onChanged(t('removed'));
+          }}
+        />
       )}
       {recording ? (
         <RecordDialog
@@ -140,6 +151,61 @@ export function AwayPanel({
         />
       ) : null}
     </div>
+  );
+}
+
+/** The question before a time away is removed: whose, of what kind and when. */
+function RemoveDialog({
+  entityId,
+  item,
+  person,
+  onClose,
+  onDone,
+}: {
+  entityId: number;
+  item: UnavailabilityDto;
+  person: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = useTranslations('schedule.away');
+  const common = useTranslations('common');
+  const { run, pending, failure } = useCommand(removeUnavailability);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')}>
+        <DialogHeader>
+          <DialogTitle>{t('removeTitle', { person })}</DialogTitle>
+          <DialogDescription>
+            {t('removeIntro', {
+              kind: t(`kinds.${item.kind}`),
+              from: formatDateTime(item.startsAt),
+              to: formatDateTime(item.endsAt),
+              person,
+            })}
+          </DialogDescription>
+        </DialogHeader>
+        <FailureMessage failure={failure} />
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {common('cancel')}
+          </Button>
+          <Button
+            pending={pending}
+            onClick={() => {
+              run({ entityId, unavailabilityId: item.id }, onDone);
+            }}
+          >
+            {t('remove')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

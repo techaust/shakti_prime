@@ -8,6 +8,7 @@ import {
   guideOfVersion,
   PO_PDF_AS_APPROVED,
   type ChallanForPrint,
+  type Guide,
   type HandoverKitForPrint,
   PO_PDF_CANCELLED,
   type LabelKind,
@@ -27,6 +28,7 @@ import {
   attachQuotePdf,
   executeCommand,
   executeQuery,
+  guideFileIds,
   labelPayload,
   loadChallanForPrint,
   loadCompanyForPrint,
@@ -42,6 +44,7 @@ import {
   type CompanyForPrint,
   type FieldCipher,
   type FileStore,
+  type Logger,
   type PurchaseOrderPrintData,
   type ProformaForPrint,
   type QuoteForPrint,
@@ -61,6 +64,7 @@ import { printCopy, type PrintCopy } from './copy';
 import { renderDiscomPack, type DiscomPackPrint } from './discom-pack-template';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
+import { guideEdition } from './guide-edition';
 import { guideFileName, renderGuide, type GuidePrint } from './guide-template';
 import { renderLabelsHtml, type LabelPrint } from './label-template';
 import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-proof-template';
@@ -94,6 +98,7 @@ export interface AttachContext {
   hosted: boolean;
   /** The file store, for a step that deletes the files the new one replaces. */
   store: FileStore;
+  logger: Logger;
 }
 
 export interface DocumentType<D> {
@@ -104,6 +109,11 @@ export interface DocumentType<D> {
   fileName: (data: D) => string;
   load: (target: DocumentTarget, ctx: LoadContext) => Promise<D>;
   render: (data: D) => Promise<PrintDocument> | PrintDocument;
+  /**
+   * Whether the job asks for a file this app would now fill with something else (a guide's edition
+   * of another release): the worker then finishes it without printing.
+   */
+  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
   /**
    * Attaches the recorded file to the document's own record, for a document that has one (a
    * quote's PDF on the quote); run after the file is recorded, again on a delivery that runs
@@ -205,6 +215,36 @@ export async function companyPrintOf(
   };
 }
 
+/**
+ * Retires the company's earlier files a new one replaces and deletes their bytes
+ * (`files.document.retire`). A delivery that runs again finds nothing left to retire, so a deletion
+ * the store refuses is logged and left to the hourly files sweep (`sweepRetiredFiles`).
+ */
+async function retireEarlier(
+  ctx: AttachContext,
+  keepFileId: string,
+  kind: { purpose: 'print_proof' } | { purpose: 'role_guide'; documentVersion: number },
+): Promise<void> {
+  const { keys } = await executeCommand(
+    ctx.principal,
+    { entityIds: [ctx.entityId], requestId: ctx.requestId },
+    retireRenderedFiles,
+    { entityId: ctx.entityId, keepFileId, ...kind },
+    { hosted: ctx.hosted },
+  );
+  for (const key of keys) {
+    try {
+      await ctx.store.delete(key);
+    } catch (error) {
+      ctx.logger.log('warn', 'print.retired_delete_failed', {
+        requestId: ctx.requestId,
+        entityId: ctx.entityId,
+        error,
+      });
+    }
+  }
+}
+
 const letterheadProof: DocumentType<LetterheadProofPrint> = {
   purpose: 'print_proof',
   // The proof's id is its file's id: the screen that asked for it waits for that file.
@@ -220,24 +260,20 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
   },
   render: (data) => renderLetterheadProof(data),
   // Each proof page prints the bank account in full, so the company's earlier pages are retired
-  // and their bytes deleted once this one is recorded (P4 review L10); a replaced account is then
-  // readable nowhere. A delivery that runs again finds nothing left to retire.
-  attach: async (_target, fileId, ctx) => {
-    const { keys } = await executeCommand(
-      ctx.principal,
-      { entityIds: [ctx.entityId], requestId: ctx.requestId },
-      retireRenderedFiles,
-      { entityId: ctx.entityId, purpose: 'print_proof', keepFileId: fileId },
-      { hosted: ctx.hosted },
-    );
-    for (const key of keys) await ctx.store.delete(key);
-  },
+  // once this one is recorded (P4 review L10); a replaced account is then readable nowhere.
+  attach: (_target, fileId, ctx) => retireEarlier(ctx, fileId, { purpose: 'print_proof' }),
 };
+
+/** Whether `fileId` is one of the ids of the guide's edition this app prints now. */
+async function currentGuideFile(entityId: number, guide: Guide, fileId: string): Promise<boolean> {
+  return guideFileIds(entityId, guide, await guideEdition(guide)).includes(fileId);
+}
 
 // HP1: a role's one-page guide.
 const roleGuide: DocumentType<GuidePrint> = {
   purpose: 'role_guide',
-  // The document's id is its file's id: the help panel that asked for it waits for that file.
+  // The document's id is its file's id, worked out from the company, the guide and its edition
+  // (`guideFileIds`): the help panel that asked for it waits for that file.
   fileId: (_job, target) => target.documentId,
   fileName: (data) => guideFileName(data.title),
   // The version names the guide (`guideVersion`); the guide is the repository's own Markdown, with
@@ -252,6 +288,22 @@ const roleGuide: DocumentType<GuidePrint> = {
     return guideHelp(guide);
   },
   render: (data) => renderGuide(data),
+  // A job asked for before a release, or by one since taken back, names another edition's file,
+  // which must never hold these words: nothing is printed, and asking again gets the current guide.
+  outdated: async (target, entityId) => {
+    const guide = guideOfVersion(target.version);
+    return guide !== undefined && !(await currentGuideFile(entityId, guide, target.documentId));
+  },
+  // The guide's earlier editions are retired once the one the app prints now is recorded. A
+  // delivery that finds another edition's file already recorded retires nothing.
+  attach: async (target, fileId, ctx) => {
+    const guide = guideOfVersion(target.version);
+    if (guide === undefined || !(await currentGuideFile(ctx.entityId, guide, fileId))) return;
+    await retireEarlier(ctx, fileId, {
+      purpose: 'role_guide',
+      documentVersion: target.version,
+    });
+  },
 };
 
 /** A quote's site as the customer block prints it: the street, the village and the district. */
@@ -484,6 +536,7 @@ export interface RegisteredDocument {
     target: DocumentTarget,
     ctx: LoadContext,
   ) => Promise<{ document: PrintDocument; fileName: string }>;
+  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
   attach?: (target: DocumentTarget, fileId: string, ctx: AttachContext) => Promise<void>;
 }
 
@@ -495,6 +548,7 @@ function register<D>(type: DocumentType<D>): RegisteredDocument {
       const data = await type.load(target, ctx);
       return { document: await type.render(data), fileName: type.fileName(data) };
     },
+    ...(type.outdated === undefined ? {} : { outdated: type.outdated }),
     ...(type.attach === undefined ? {} : { attach: type.attach }),
   };
 }
