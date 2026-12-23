@@ -89,9 +89,9 @@ No agent or worker loses a write: none holds these permissions, and the seeds an
 
 **Checks**
 - **`pnpm test:security` is not green in one whole run on the final code.** The last run (commit `d25272f56`; only generated documents and this report follow it): db 3672 of 3672 passed; domain 2762 of 2768, with 6 cases over the 20-second limit; Turbo then never started the web suite.
-  - The six are `listHubs` in `queries/inventory.test.ts` and five callers in `queries/reader-parity.test.ts`. Run alone, both files still pass the limit (7 cases).
+  - The six are `listHubs` in `queries/inventory.test.ts` and five callers in `queries/reader-parity.test.ts`. Run alone on the same database they fail in the same way: 7 of their 16 cases run out of time.
   - Both files passed in the whole run before it, whose one domain failure was the `database-errors` case, corrected since.
-  - The likely cause is this slot's database after four whole or partial runs: 435 hubs and 386,787 transit bins, because each hub made gets a bin in every transit hub for each other hub. The transit hubs come from `main`'s fixture; this slice adds one hub per run and changes no read policy. I have not proved it: that needs a fresh database, which a builder does not make.
+  - The likely cause is this slot's database after four whole or partial runs: 435 hubs and 386,787 transit bins, because each hub made gets a bin in every transit hub for each other hub. The transit hubs come from the stock fixture and the hub tests already on `main`; this slice adds one hub per run and changes no read policy. I have not proved it: that needs a fresh database, which a builder does not make.
   - Web suite by itself on the same commit: 750 passed, 3 skipped (753), 70 files. The slice changes nothing in `apps/web/tests`; the suite's only conditional skips are the cases that need the OCR model.
 - `pnpm typecheck`: 12 of 12 tasks. `eslint --max-warnings 0 packages/db packages/domain`: clean. `pnpm format:check`: clean. `pnpm copy-lint`: clean.
 - Unit tests after the last code commit: `@shakti/db` 208 passed; `@shakti/domain` 4252 passed; `web` 1747 passed, 1 skipped. The first db run failed on stale `docs/data`; `pnpm db:docs` rewrote it and the rerun is the count given.
