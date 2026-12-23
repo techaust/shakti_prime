@@ -497,7 +497,9 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       captured_lng: FIELD_PHOTO,
       captured_accuracy_m: FIELD_PHOTO,
     },
-    checked: { name: 'the file’s name as uploaded; it follows its purpose' },
+    checked: {
+      name: 'the file’s name as uploaded; it follows its purpose, and an erased file loses it',
+    },
   },
   { table: 'goods_receipt_line_rates', holds: STOCK },
   { table: 'goods_receipt_lines', holds: STOCK },
@@ -984,7 +986,7 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     customer: kept('documents', 'government_records', part('documents'), {
       ...BY_SCHEME,
       erasedWhole: 'rows',
-      note: 'an intake’s masked copy never filed is erased; never the file in a copy',
+      note: 'an upload never filed is erased, a kept customer’s too, and an intake’s masked copy never filed; never the file in a copy',
     }),
   },
   { purpose: 'import', customer: ownRule('import_purge', out('internal_note')) },

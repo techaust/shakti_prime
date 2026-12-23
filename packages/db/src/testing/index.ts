@@ -39,7 +39,12 @@ export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
 // G3: the registry of restricted reads, which the Phase 3 isolation sweep reads.
 export * from './restricted-reads';
 // DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
-export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
+export {
+  privacyRowKey,
+  seedCustomerPair,
+  seedPrivacySharedCustomer,
+  seedPrivacySubjects,
+} from './privacy-subjects';
 export type {
   PrivacyCustomer,
   PrivacyEmployee,

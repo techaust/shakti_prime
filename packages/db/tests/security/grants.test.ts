@@ -785,6 +785,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
+      // What the question before an erasure says of the customers joined into the person's.
+      'app.privacy_erasure_joined(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
