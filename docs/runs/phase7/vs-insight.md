@@ -141,7 +141,7 @@ The domain and contract half, with no screen, page, component or redirect. **One
 | `pnpm test:security`, `@shakti/domain` | 193 files, 3,080 tests: 3,079 pass, **1 fails, not from this slice** (below) |
 | `pnpm test:security`, `web` | 75 files, 862 tests pass, 3 skipped; run alone, since turbo stopped after the domain failure |
 | `pnpm build`; `pnpm --filter web js-budget` | pass; 137 pages within budget |
-| `check-doc-links.py` | `bad 1`: `ORPHAN docs/runs/phase7/vs-kit.md`, on the line before this slice |
+| `check-doc-links.py` | `bad 0`; it was `bad 1` before (`ORPHAN docs/runs/phase7/vs-kit.md`, on the line before this slice), and passes now only because this report names that file |
 
 **The failing test:** `tests/security/shared-writes.test.ts`, "stand in the list, each once, with its rule and its reason". The commands `agents.inbox.dismiss` and `agents.inbox.reject` are missing from `shared-write-commands.ts`. It fails the same way on the untouched base `b07c1a38a` (1 failed, 28 passed), and this slice changes no command. `cf4c09d00` on `origin/feat/vs-kit-more` adds the two lines; it is not taken here.
 
@@ -151,7 +151,7 @@ The domain and contract half, with no screen, page, component or redirect. **One
 - Web, pure only: `screens/report-addresses.ts`; the web's copy of the funnel's groupings and the business line's name in `reportTable()`.
 - No migration, no table, no new write, no change to an agent's file.
 
-**Plans at volume**, `reports-explain.ts` on the local Postgres: 50,000 leads over a year, 15,000 quotes, about 5,000 orders, 3,000 projects of 8 steps. The times are of the whole read, 100 runs each; p95 in ms, `app_user` / `app_reader`. The rows cover one year, so the comparison of a full year is read alone, by asking for the year ahead; the second table holds both years.
+**Plans at volume**, `reports-explain.ts` on the local Postgres: 50,000 leads over a year, 15,000 quotes, about 5,000 orders, 3,000 projects of 8 steps. The times are of the whole read, 100 runs each; p95 in ms, `app_user` / `app_reader`. The VM is shared with another agent, whose light checks may have run beside these. The rows cover one year, so the comparison of a full year is read alone, by asking for the year ahead; the second table holds both years.
 
 | Page read | Executive | Accounts | Team lead |
 |---|---|---|---|
@@ -238,7 +238,7 @@ Job costs, their counts and the stock value reach only holders of `finance.cost.
 **For the lead**
 - Job costs over a year pass 300 ms with no comparison to move out. Reading the 500 jobs in fewer round trips would change `listJobCosts()`, which is vs-money's.
 - `shared-writes.test.ts` fails on the line itself, and the fix waits on `feat/vs-kit-more`.
-- `docs/runs/phase7/vs-kit.md` is linked from no document.
+- `docs/runs/phase7/vs-kit.md` is named by no document but this report; it needs its place in an index.
 - The kit and the shell are not in this line, so the parts the brief counts on (the choice of period, the sorting sign, the bar against a goal, a question with one field, the bar that counts changes) are all still missing here.
 - The filter of the Leads list by source belongs to vs-leads.
 
