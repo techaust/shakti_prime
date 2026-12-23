@@ -5,9 +5,9 @@
 | Branch | `fix/fu-aged-suites` on GitHub, drafted from `main` `fc61968fd` (last migration 0413; this slice adds none) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests only, no product code |
-| Usage | brief drafted by seat 17 (lane 611), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice confirmed by the lead, 23-12-2026 |
-| Next step | the build lane, once `fix/fu-test-suites` is on `main`; point 10 waits for fu-hr-leave too |
+| Usage | brief drafted by seat 17 (lane 611), Opus 5.6 at high, 23-12-2026; build by seat 20 (lane 716), Opus 5.6 at high, 23-12-2026 |
+| State | built; blocked on a fresh database for the proof of point 15, 23-12-2026 |
+| Next step | the seat makes a fresh database on 54331; then the journeys' seed and the whole security suite twice |
 
 ## Brief
 CI starts from an empty database, so none of these fails there. On a slot's database that has run the suites or the journeys' seed before, they fail for rows somebody else left, and each lane spends a run finding that out. After this slice, each test reads only what it made, or removes it, or reads to the end of a shared list. Read [TESTING](../../09-testing.md) first.
@@ -116,5 +116,119 @@ The slice comes from `fu-late-finds` ("Tests that fail on a database used before
 - `fu-money-confirm`: both `expense-approval.test.ts` files (left alone here).
 
 ## Report
+
+### 23-12-2026, seat 20 (lane 716), a cloud VM, database on 54331: every point built, the proof of point 15 waits for a fresh database
+**Asked of the seat:** a fresh database on 54331. On it, in this order and with nothing removed by hand: `pnpm --filter web e2e:seed`, then the whole security suite twice, never stopped. The database used so far can no longer give that proof ("The whole runs" below says why).
+
+**No whole run has been green yet.** Each mended file has passed at least twice on the used database, and each has failed once with the product rule it checks broken.
+
+**Base.** `origin/fix/fu-test-suites` at `5887eabae`, taken by the merge commit `addd2f81f`, without a conflict. It holds `fu-ci-journeys`, `fu-projects-truth` and `fu-hr-leave`, so points 4 and 10 could be built. The lead's note names points 1 to 10; it was read as "nothing blocks point 10 any more", and the whole brief was built. No point was already mended. Tests only: no product code, no migration. The brief names no skill, and none was loaded.
+
+**What was built, and each cause seen failing before its mend** (N: on a database that had run the seed and one whole suite; M: on rows made by hand for that age):
+
+| Point | File | Before | Mend |
+|---|---|---|---|
+| 1 | db `alert-counts` | N: 1 failed of 8 | the seed's row of that scope gives way inside the transaction that rolls back |
+| 2 | domain `queries/attendance-review` | N: 2 failed of 12 | the days moved to October and November 2020; no seed or suite writes a company 2 or group holiday there |
+| 3 | web `sync` | M, 400 items: 1 failed of 15 ("the pull never finished") | full pages through the middle of the reference data, then pages of 3; the case now also asserts a page end inside the person's projects, steps and sites (three projects in place of two) |
+| 4 | web `orchestrator-scan` | N: 1 failed of 7 on its second run | its orders, projects, customer and the agent's rows about them are removed in the set-up and at the end |
+| 5 | db and domain `salary-sheets` | M, every year taken: db 18 skipped, domain 2 failed of 24 | a year without a sheet, run or incentive; its rows removed; a failure names the year; no free year stops with a plain message |
+| 6 | domain `shadow-pack`, `phase6-shadow` | M: 9 failed of 14, 5 failed of 6 | `fixtures/free-period.ts` (new) gives a period in which neither company has an agent run; none free stops with a plain message |
+| 7 | domain `commands/projects` | M, 120 projects: 1 failed of 28 | both lists read to their end |
+| 8 | domain `queries/inventory-home` | M, 101 items in stock: 1 failed of 10 | the ageing and supplier lists read on to the fixture's row. The suppliers' half was not seen failing by itself |
+| 9 | db `phase4-sweep` | M, last month's run paid: 1 failed of 71 | the control reimburses January 1990 |
+| 10 | domain `commands/schedule` | M, 250 engineers and 120 projects: 5 failed of 39 | its people leave the company (by id; a stopped run's by name); the queue's project is the longest unchanged; the phone's case reads a whole round, not one page |
+| 11 | domain `concierge-runs` | M, 106 drafts: 1 failed of 15 (131 rows against 100) | the report read to its end |
+| 12a | domain `queries/search` | M, a tag that repeats a letter: 1 failed of 16 | the misspelling uses a letter no tag holds |
+| 12b | domain `promotion-path`, `agent-autonomy` | M, a repeated draw: 9 failed of 21, 3 failed of 19 | one random start a run, then the next free moment at each call |
+
+For 12a and 12b the random draws were fixed by a script loaded beside the tests. No row or script of these set-ups is committed, and the made rows were taken out again.
+
+**The rule broken for a moment, and the test failing.** One rule for each file; the source or the function was put back each time (`git diff` of the product source is empty, and `pg_get_functiondef` is the text from before):
+- 1, `app.alert_counts()` answers no limit: 1 failed. 2, no day is late: 2 failed. 3, the page's position ignores the id: 2 failed. 4, the scan starts again at the project it stopped after: 1 failed.
+- 5, a version made from a stale view is taken: db 1, domain 2 failed.
+- 6, `phase6-shadow`: another company's proposals counted, 3 failed; `shadow-pack`: a fact compared with the last change, not the first, 3 failed. **Four other breaks passed `shadow-pack` unseen**: a filter the company's row security backs up (tried in two places), the end of the Concierge report's period, and a reply sent after the customer wrote again. The last two look like gaps the file had before; they were not looked into further, and no case was added for them.
+- 7, the state filter gone: 1 failed; each page skips a project: 1 failed (a first, weaker break of the cursor passed). 8, the hub codes wrong: 1 failed; the suppliers' open lines wrong: 1 failed. 9, `app.expense_reimburse_month()` without its permission check: 1 failed.
+- 10, time away is no clash: 6 failed; a booked step stays in the queue: 1 failed; the visits' first code kept: 1 failed. 11, the report's pages skip a second: 1 failed.
+- 12a, people ordered by name alone: 1 failed. 12b, 199 decisions are enough: 4 failed; the demotion share lowered: 4 failed.
+
+**Number of cases, the same before and after:** alert-counts 8, db salary-sheets 18, db phase4-sweep 71, attendance-review 12, domain salary-sheets 24, shadow-pack 14, phase6-shadow 6, projects 28, inventory-home 10, schedule 39, concierge-runs 15, search 16, promotion-path 21, agent-autonomy 19, sync 15, orchestrator-scan 7; the files changed only for their engineers: web field-jobs 8, attendance-expenses 16, phase4-sweep 14, sync-exit 1, domain field-notices 12, job-costs 16, project-qc-costs 17.
+
+**Point 10, the engineers.** One whole run left 145 Field Engineers in company 2. Taken out of the company now: schedule 42, web field-jobs 15, sync 12, field-notices 6, web attendance-expenses 5, job-costs 3, web phase4-sweep 3, sync-exit 2, projects 2, qc 2. By that count 53 a run are left, so 200 is still passed at the fourth run. Most of the rest is in files other open slices change, left alone as the brief says:
+- `apps/web/tests/field-push.test.ts`, 17 a run (`fix/fu-phone-signout`). The mend is one statement at the start of its `removeRows()`: delete from `user_entity_roles` the company 2 roles of the users named `push suite`.
+- `packages/domain/tests/commands/subsidy.test.ts`, 8 a run (`fix/fu-visits-end`): the patch below.
+- `packages/domain/tests/commands/field-jobs.test.ts`, 3 a run (`feat/vs-kit-more`). It also leaves 23 projects waiting for a visit each run.
+
+**Point 12, two more causes, both in another slice's file:**
+1. **The subsidy suite's projects fall off the queue.** `fix/fu-visits-end` changes `packages/domain/tests/commands/subsidy.test.ts`. The queue shows the company's 100 longest unchanged projects. Reproduced by the 120 made projects of company 2 (in progress, an open survey step, unchanged since February 2026) in a whole run: 2 failed of 22, "waits for its survey visit…" and "the installation, the quality check and the net meter wait in turn…". With the patch, on the same rows: 22 passed; and with the queue's rule for stages broken, 2 failed. The 23 projects a run above should reach 100 at about the fifth run; that is worked out, not run. The patch was taken out of this branch again and is here word for word:
+
+```diff
+diff --git a/packages/domain/tests/commands/subsidy.test.ts b/packages/domain/tests/commands/subsidy.test.ts
+index ef4e46c45..09a59595e 100644
+--- a/packages/domain/tests/commands/subsidy.test.ts
++++ b/packages/domain/tests/commands/subsidy.test.ts
+@@ -106,6 +106,11 @@ async function removeRows(): Promise<void> {
+   await asMigrator((m) =>
+     m.begin(async (tx) => {
+       await tx`set local session_replication_role = replica`;
++      // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
++      // leave the company, and are never removed themselves: the audit trail names them.
++      await tx`delete from user_entity_roles where entity_id = ${E} and user_id in
++                 (select id from users where name in ('subsidy field_engineer',
++                   'subsidy visit engineer'))`;
+       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
+       const projects = tx`select id from projects where sales_order_id in (${orders})`;
+       await tx`delete from schedule_slots where project_id in (${projects})`;
+@@ -911,7 +916,18 @@ describe('visits to a PM Surya Ghar project, which has stages in place of steps'
+     });
+     return principalFor('field_engineer', [E], { id: user.id });
+   };
++  /**
++   * The project's rows of the queue, which shows a company's 100 longest unchanged: the project's
++   * stage changed long ago first, so that it comes before every project other suites left waiting.
++   */
+   const waiting = async (projectId: string) => {
++    await asMigrator((m) =>
++      m.begin(async (tx) => {
++        await tx`set local session_replication_role = replica`;
++        await tx`update subsidy_applications set state_changed_at = '2000-01-01'
++                  where project_id = ${projectId}`;
++      }),
++    );
+     const queue = await asPrincipal(manager, (context) => scheduleQueue(context, { entityId: E }));
+     return queue.items.filter((i) => i.projectId === projectId);
+   };
+```
+
+2. **A stopped run of `packages/db/tests/security/projects.test.ts` fails four other files once.** `feat/vs-projects` changes that file. It puts its projects A and B straight on the orders of the shared matrix fixture. If it is stopped, those projects stay, and every file that makes the fixture before it runs again fails in its set-up with `projects_sales_order_fk` (`packages/db/src/testing/entity-matrix-fixture.ts:527`), until its own set-up removes them. Reproduced: the file ended by force after its set-up left 8 such projects; `role-entity-matrix` then had 98 cases skipped; `projects` passed (93) and left none; `role-entity-matrix` passed (98). It is neither a made row nor something a finished run leaves. Two ways to mend it, neither this slice's to take: `projects.test.ts` puts its projects on copies of the orders, as the subsidy suite of the same folder does; or the fixture removes the projects standing on its orders.
+
+**The whole runs, all on the one database, after one seed:**
+
+| Run | db | domain | web |
+|---|---|---|---|
+| 1, before any mend | 1 failed, 3651 passed (3652) | 2 failed, 2893 passed (2895) | 815 passed, 3 skipped (818) |
+| 2, with the mends, the made rows loaded | 3652 passed | 2 failed, 2893 passed: the subsidy suite, on the 120 made projects | 815 passed, 3 skipped |
+| 3, the made rows taken out | 4 files failed, 3198 passed, 454 skipped | stopped by hand | not run |
+
+Between runs 2 and 3 this lane started a whole run and stopped it, to take the subsidy patch out. Run 3's four files (`phase3-isolation`, `phase4-sweep`, `phase5-isolation`, `role-entity-matrix`) are cause 2 above: the lane's own stop left the rows. Run 3 was then stopped too.
+
+**What one run of each mended file leaves (point 16), counted before and after:**
+- Every file but alert-counts leaves audit rows, outbox events, idempotency keys or its people's accounts. The trail is append-only and names the people.
+- The two salary-sheets files leave their people and their roles in companies 3 and 4 and, in the domain, 18 audit rows: no sheet, run, incentive, claim, shift or leave type.
+- schedule: 47 people without a role, 9 assignments, audit rows and events. projects, project-qc-costs, field-notices, sync and web field-jobs: their people, phones, files, audit rows and events.
+- attendance-review: 8 check-ins with their selfies, 7 staff records, 1 leave request, 2 correction requests, 1 shift. One engineer stays in company 2.
+- shadow-pack: 147 agent runs and 140 proposals; phase6-shadow: 13 and 13, with 4 projects. Append-only; the years 2011 to 2017 hold about 38 whole runs of the two, by the arithmetic of 30 days each.
+- orchestrator-scan: about 250 agent runs of the scan over every project in the database; its own are removed. promotion-path: 4,248 proposals, 12 projects; agent-autonomy: 485 proposals; concierge-runs: 46 agent runs and 23 chats. The brief asks no clean-up of the last three.
+- inventory-home: 3 items, 3 purchase orders, 1 supplier, 6 stock movements. search: 9 customers. job-costs: 2 projects, 5 orders, 13 items, 235 stock balance rows. db phase4-sweep: 4 agent runs, 4 proposals.
+
+**Checks on the final tree:** `pnpm typecheck` 12 of 12 tasks; `pnpm lint` exit 0; `pnpm format:check` clean; unit tests: db 209 passed, domain 4,299 passed, web 2,351 passed and 1 skipped. No list or search was added, so there is no `EXPLAIN`. `pnpm build` and `js-budget` were not run: only test files of `apps/web` changed. The whole security suite is open, as above.
+
+**Assumptions:**
+- The first free period is taken, not a random free one, so that the years hold more runs. It starts on 2 January 2011: 1 January in India begins in 2010 in UTC, where the retention suite makes its partitions.
+- The salary sheets' clean-up also removes the file's own people, shifts, holidays and leave types.
+- The new misspelling serves every case of `search.test.ts`.
+- schedule's clean-up by name reaches only people whose one company is 2, so never those of the db suite of the same name.
+
+**Merging:** `phase4-sweep.test.ts` (db) conflicts with `fix/fu-visits-end` and `fix/fu-joined-customers`; both conflict with `fix/fu-test-suites` itself in the same way, without this slice.
 
 ## Review
