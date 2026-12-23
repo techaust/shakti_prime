@@ -228,14 +228,22 @@ describe('the vendors import kind', () => {
       { ...beside, vendors: [onList.id], sameNameRowNo: 6 },
       { ...beside, sameNameRowNo: 3 },
       null,
-      null,
+      // The archived vendor is shown too, as archived.
+      { ...beside, vendors: [gone.id] },
       null,
       null,
       null,
     ]);
     // What tells the two apart: the town and the GSTIN of the one already there.
     expect(all.vendors).toEqual({
-      [onList.id]: { id: onList.id, name: listed, gstin: onList.gstin, city: 'Jaipur' },
+      [onList.id]: {
+        id: onList.id,
+        name: listed,
+        gstin: onList.gstin,
+        city: 'Jaipur',
+        archived: false,
+      },
+      [gone.id]: { id: gone.id, name: gone.name, gstin: null, city: null, archived: true },
     });
 
     // Only those rows, however long the file, and how many they are.
@@ -246,9 +254,9 @@ describe('the vendors import kind', () => {
     const rest = await asPrincipal(executive, (ctx) =>
       listImportRows(ctx, { ...ref, suggested: true, limit: 50, after: 1 }),
     );
-    expect(rest.rows.map((r) => r.rowNo)).toEqual([2]);
+    expect(rest.rows.map((r) => r.rowNo)).toEqual([2, 4]);
     const counts = () => asPrincipal(executive, (ctx) => getImportReconciliation(ctx, ref));
-    expect(await counts()).toMatchObject({ waiting: 6, suggested: 2, refused: 1 });
+    expect(await counts()).toMatchObject({ waiting: 6, suggested: 3, refused: 1 });
 
     // Someone who may import but reads no vendor sees that there is one, never which.
     const blind = {
@@ -340,6 +348,36 @@ describe('the vendors import kind', () => {
       await run(executive, archiveVendor, { vendorId: vendor.id });
       await run(executive, rollbackImportJob, vendor.undo);
       expect(await checkedAgain(gstin, `${name} again`)).toEqual(refused);
+    });
+
+    it('is not removed by the undo when nothing names it, and stays archived', async () => {
+      const [gstin, other] = [fresh(), fresh()];
+      const name = `Person alone ${tag}`;
+      const job = await committedJob(
+        `Supplier,GSTIN,City\n${name},${gstin},Jaipur\n${name} other,${other},Kota`,
+      );
+      const id = (await vendorId(gstin)) ?? '';
+      await run(executive, archiveVendor, { vendorId: id });
+      await run(executive, rollbackImportJob, { entityId: 1, jobId: job.id });
+      expect(await vendorId(other)).toBeUndefined();
+      expect(await vendorId(gstin)).toBe(id);
+      expect(await activeOf(gstin)).toBe(false);
+      expect(await checkedAgain(gstin, name)).toEqual(refused);
+    });
+
+    it('stays archived when the person archives it after the undo did', async () => {
+      const gstin = fresh();
+      const name = `Person since ${tag}`;
+      const vendor = await addedAndUsed(gstin, name);
+      await run(executive, rollbackImportJob, vendor.undo);
+      // Before that, a file would bring it back.
+      expect(await checkedAgain(gstin, name)).toEqual([[]]);
+      await run(executive, archiveVendor, { vendorId: vendor.id });
+      expect(await checkedAgain(gstin, name)).toEqual(refused);
+      // It is the person's archive now, so there is nothing more to archive.
+      await expect(run(executive, archiveVendor, { vendorId: vendor.id })).rejects.toMatchObject({
+        details: { reason: 'vendor_archived' },
+      });
     });
 
     it('stays archived when the person archived it after a later file brought it back', async () => {

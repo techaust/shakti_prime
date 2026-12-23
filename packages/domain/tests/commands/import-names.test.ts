@@ -1,4 +1,4 @@
-import { type ImportJobDto, type Principal } from '@shakti/contracts';
+import { type ImportJobDto, type ImportRowDto, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -17,6 +17,7 @@ import { commitImportBatch, commitImportJob } from '../../src/commands/imports/c
 import { createImportJob } from '../../src/commands/imports/create-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
 import { previewImportJob } from '../../src/commands/imports/preview-job';
+import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
 import { matchKey } from '../../src/imports/leads';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -61,7 +62,10 @@ const NAMES: readonly { key: string; names: readonly string[] }[] = [
   { key: '', names: ['', '  ', '-- . --', '\u0964', '\u20B9 /'] },
   // The letters, vowel signs and digits of Hindi script; the danda and the spaces drop out.
   { key: 'रामलालमीणा', names: ['रामलाल मीणा', ' रामलाल  मीणा। ', 'रामलाल-मीणा'] },
-  { key: 'राम१२', names: ['राम १२'] },
+  // A digit is one digit in every script: Sector 5, whichever way it is typed.
+  { key: 'राम12', names: ['राम १२', 'राम 12', 'राम \uFF11\uFF12'] },
+  { key: 'सेक्टर5', names: ['सेक्टर ५', 'सेक्टर 5', 'सेक्टर-\u0665'] },
+  { key: 'ward1234567890', names: ['Ward ੧੨੩੪੫੬੭੮੯੦', 'WARD \u{1D7CF}\u{1D7D0}\u{1D7D1}4567890'] },
   // Vowel signs tell names apart: Ram, Rama and Rami are three.
   { key: 'राम', names: ['राम'] },
   { key: 'रामा', names: ['रामा'] },
@@ -176,6 +180,8 @@ async function add(principal: Principal, job: ImportJobDto): Promise<ImportJobDt
 const rowsOf = async (job: ImportJobDto) =>
   (await asPrincipal(exec, (ctx) => listImportRows(ctx, { entityId: 1, jobId: job.id, limit: 50 })))
     .rows;
+const matchesOf = (row: ImportRowDto | undefined) =>
+  row?.dedupe?.vendors ?? row?.dedupe?.existing.map((m) => m.accountId) ?? [];
 const countsOf = (job: ImportJobDto) =>
   asPrincipal(exec, (ctx) => getImportReconciliation(ctx, { entityId: 1, jobId: job.id }));
 
@@ -272,5 +278,158 @@ describe('two people who add the same new name', () => {
     const done = await add(colleague, theirs);
     expect(done).toMatchObject({ state: 'committed' });
     expect((await rowsOf(done))[0]).toMatchObject({ createdType: 'account_link', createdId: made });
+  });
+});
+
+/** What two people type at once: the same person, or the same firm, in two files. */
+const TWINS = {
+  'leads of one name and village': {
+    kind: 'leads',
+    lines: (n: string) => [0, 1].map(() => `Atonce ${n},${testPhone()},Atonce Village ${n}`),
+  },
+  'leads of one mobile number': {
+    kind: 'leads',
+    lines: (n: string) => {
+      const phone = testPhone();
+      return [`Mine ${n},${phone},North ${n}`, `Theirs ${n},${phone},South ${n}`];
+    },
+  },
+  'customers of one name and village': {
+    kind: 'accounts',
+    lines: (n: string) => [0, 1].map(() => `Together ${n},${testPhone()},Together Village ${n}`),
+  },
+  'customers of one mobile number': {
+    kind: 'accounts',
+    lines: (n: string) => {
+      const phone = testPhone();
+      return [`Ours ${n},${phone},East ${n}`, `Yours ${n},${phone},West ${n}`];
+    },
+  },
+  'vendors of one name': {
+    kind: 'vendors',
+    lines: (n: string) => [`Atonce Pumps ${n}`, `ATONCE-PUMPS ${n}.`],
+  },
+} as const;
+
+describe('two people who press Add at the same moment', () => {
+  const ROUNDS = 25;
+  const word = (round: number) => `${roman}${String.fromCharCode(97 + round)}`;
+
+  it.each(Object.keys(TWINS) as (keyof typeof TWINS)[])(
+    `add one record of two %s, ${String(ROUNDS)} times in ${String(ROUNDS)}`,
+    async (name) => {
+      const { kind, lines } = TWINS[name];
+      const outcomes: unknown[] = [];
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const [mine = '', theirs = ''] = lines(word(round));
+        // Both checked, and nothing found, before either adds.
+        const jobs = [await checked(exec, kind, [mine]), await checked(colleague, kind, [theirs])];
+        // Each on a connection of its own.
+        const [first, second] = jobs as [ImportJobDto, ImportJobDto];
+        const ends = await Promise.all([add(exec, first), add(colleague, second)]);
+        const waiting = ends.filter((job) => job.state === 'previewed');
+        const [shown] = waiting[0] === undefined ? [] : await rowsOf(waiting[0]);
+        outcomes.push({
+          added: ends.reduce((sum, job) => sum + job.committedRows, 0),
+          states: ends.map((job) => job.state).sort(),
+          shown: matchesOf(shown).length,
+        });
+      }
+      expect(outcomes).toEqual(
+        Array.from({ length: ROUNDS }, () => ({
+          added: 1,
+          states: ['committed', 'previewed'],
+          shown: 1,
+        })),
+      );
+    },
+    240_000,
+  );
+});
+
+describe('a file added while another goes in', () => {
+  const BATCH = 2;
+  const one = (principal: Principal, job: ImportJobDto) =>
+    run(principal, commitImportBatch, { entityId: 1, jobId: job.id, batchSize: BATCH });
+
+  /** Two files checked and started; the second names a vendor of the first's second batch. */
+  async function started(word: string) {
+    const mine = await checked(exec, 'vendors', [
+      `First ${word}`,
+      `Second ${word}`,
+      `Shared ${word}`,
+      `Last ${word}`,
+    ]);
+    const theirs = await checked(colleague, 'vendors', [
+      `Own ${word}`,
+      `Other ${word}`,
+      `Shared-${word}`,
+      `Own ${word}`,
+      `More ${word}`,
+    ]);
+    for (const [who, job] of [
+      [exec, mine],
+      [colleague, theirs],
+    ] as const) {
+      expect(await run(who, commitImportJob, { entityId: 1, jobId: job.id })).toMatchObject({
+        state: 'committing',
+      });
+    }
+    return { mine, theirs };
+  }
+
+  it('adds the rest, and shows the row whose twin went in meanwhile', async () => {
+    const { mine, theirs } = await started(`${roman} meanwhile`);
+    expect(await one(colleague, theirs)).toMatchObject({ committedRows: 2 });
+    await one(exec, mine);
+    await one(exec, mine);
+    let job = await one(colleague, theirs);
+    // The row held back does not stop the ones after it; one name twice in the file, which the
+    // check showed, is no news.
+    expect(job).toMatchObject({ state: 'committing', committedRows: 3 });
+    while (job.state === 'committing') job = await one(colleague, theirs);
+    expect(job).toMatchObject({ state: 'previewed', validRows: 5, committedRows: 4 });
+    const shared = (await rowsOf(mine))[2]?.createdId;
+    const rows = await rowsOf(theirs);
+    expect(rows.map((r) => r.state)).toEqual([
+      'committed',
+      'committed',
+      'valid',
+      'committed',
+      'committed',
+    ]);
+    expect(matchesOf(rows[2])).toEqual([shared]);
+    expect(await countsOf(theirs)).toMatchObject({ created: 4, waiting: 1, suggested: 1 });
+
+    // They have seen it now: Add adds it, once.
+    const done = await add(colleague, theirs);
+    expect(done).toMatchObject({ state: 'committed', committedRows: 5 });
+    expect(await countsOf(theirs)).toMatchObject({ created: 5, waiting: 0, suggested: 0 });
+  });
+
+  it('can be undone while a row waits, and its columns are not matched again', async () => {
+    const { mine, theirs } = await started(`${roman} undone`);
+    await add(exec, mine);
+    const back = await add(colleague, theirs);
+    expect(back).toMatchObject({ state: 'previewed', committedRows: 4 });
+    const ref = { entityId: 1, jobId: theirs.id };
+    await expect(
+      run(colleague, mapImportJob, { ...ref, mapping: { columns: { vendorName: 'Supplier' } } }),
+    ).rejects.toMatchObject({ details: { reason: 'import_job_state' } });
+    // Checked again by hand, the rows added stay as they are.
+    expect(await run(colleague, previewImportJob, ref)).toMatchObject({
+      state: 'previewed',
+      validRows: 5,
+      committedRows: 4,
+    });
+    expect(await run(colleague, rollbackImportJob, ref)).toMatchObject({ state: 'rolled_back' });
+    expect(await countsOf(theirs)).toMatchObject({ undone: 4, kept: 0, waiting: 1, created: 0 });
+  });
+
+  it('cannot be undone, as before, when nothing of it was added', async () => {
+    const job = await checked(exec, 'vendors', [`Nothing ${roman}`]);
+    await expect(
+      run(exec, rollbackImportJob, { entityId: 1, jobId: job.id }),
+    ).rejects.toMatchObject({ details: { reason: 'import_job_state' } });
   });
 });

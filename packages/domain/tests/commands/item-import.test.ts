@@ -21,6 +21,7 @@ import { previewImportJob } from '../../src/commands/imports/preview-job';
 import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { getItem } from '../../src/queries/catalogue/catalogue-queries';
 import { listImportRows } from '../../src/queries/imports/import-queries';
 
 // The items import kind (phase3 §6.1, C5) on real Postgres: who may import, each refusal with its
@@ -411,6 +412,26 @@ describe('items imports: rows checked, added and changed', () => {
     expect(await states(last)).toEqual(['invalid', 'invalid', 'valid']);
     await committed(gm, last);
     expect(await archived([before, after, free])).toEqual([true, true, false]);
+  });
+
+  it('leaves out an item a person takes out of sale after the undo did', async () => {
+    const [kept, free] = [code('STAYOUT'), code('COMEBACK')];
+    const lines = [kept, free].map((sku) => `${sku},Undone,Cable,8544,Metre,,,,,,,`);
+    await committed(gm, await checkedJob(lines)).then(undo);
+    const itemId = (await itemBySku(kept))?.id;
+    const sheet = () => asPrincipal(gm, (ctx) => getItem(ctx, { itemId: String(itemId) }));
+    expect(await sheet()).toMatchObject({ isActive: false, takenOutByUndo: true });
+    expect(await run(gm, archiveItem, { itemId })).toMatchObject({ isActive: false });
+    expect(await sheet()).toMatchObject({ isActive: false, takenOutByUndo: false });
+    // It is the person's word now: no file brings it back, and there is nothing more to take out.
+    const again = await checkedJob(lines);
+    expect((await rowsOf(gm, again.id)).map((r) => [r.state, r.errors])).toEqual([
+      ['invalid', [{ field: 'sku', code: 'item_archived' }]],
+      ['valid', []],
+    ]);
+    await expect(run(gm, archiveItem, { itemId })).rejects.toMatchObject({
+      details: { reason: 'catalogue_item_missing' },
+    });
   });
 
   it('sets a row aside when its item was brought back and taken out by a person since the check', async () => {
