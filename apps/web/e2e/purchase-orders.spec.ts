@@ -219,6 +219,8 @@ test.describe('as the Executive of every company', () => {
   test('chooses the company, and is asked before approving and marking sent', async ({ page }) => {
     await page.goto('/procurement/orders');
     await (await hydrated(page.getByRole('link', { name: 'New purchase order' }))).click();
+    // The list has a Company of its own, so the form's is read once the form's page is open.
+    await expect(page.getByRole('heading', { name: 'New purchase order', level: 1 })).toBeVisible();
     // The top bar says All companies, so the order starts with none.
     const company = await hydrated(page.getByLabel('Company', { exact: true }));
     await expect(company).toHaveValue('');

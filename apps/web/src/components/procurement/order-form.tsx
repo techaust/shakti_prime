@@ -93,8 +93,6 @@ export function OrderForm({
   const onlyHub = hubs.length === 1 && initial === undefined ? hubs[0]?.id : undefined;
   const startHub = hubs.find((h) => h.id === initial?.hubId)?.id ?? onlyHub ?? '';
   const [touched, setTouched] = useState(false);
-  // Once saved, Save stays held until the order's sheet opens, so no second draft is made.
-  const [saved, setSaved] = useState(false);
   const [asking, setAsking] = useState<Asking | undefined>();
   const [Asks, setAsks] = useState<{ Dialog: typeof OrderFormAsks } | undefined>();
   const vendorSelect = useRef<HTMLSelectElement>(null);
@@ -217,7 +215,6 @@ export function OrderForm({
     }));
     const done = (ref: PurchaseOrderRefDto) => {
       setTouched(false);
-      setSaved(true);
       toast.success(
         orderId === undefined
           ? t('created', { number: ref.poNo })
@@ -428,7 +425,7 @@ export function OrderForm({
       )}
       {command.failure === undefined ? null : <FailureMessage failure={command.failure} />}
       <div className="flex gap-2">
-        <Button type="submit" pending={command.pending || saved}>
+        <Button type="submit" pending={command.pending}>
           {orderId === undefined ? t('createSubmit') : t('saveSubmit')}
         </Button>
         <Button
