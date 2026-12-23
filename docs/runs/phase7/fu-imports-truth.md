@@ -68,6 +68,12 @@ Findings 1 to 6 are fixed, each with its test, and so are 10 and 11, a few lines
 - `job-screen.test.tsx`: 2 more. `import-wizard.test.ts` and `vendor-namesakes.test.ts`: 1 more each.
 - With the old source, or the old function for finding 5, put back, the tests of findings 1, 2, 4 and 5 fail.
 
+**Checks**
+- `pnpm test:security` on a fresh database: the db suite had 3,553 passed and 1 failed, and Turbo stopped there. The Phase 4 sweep (`phase4-sweep.test.ts`) lists every definer that names a Phase 4 table, and the vendors' undo now names `project_cost_lines`. I added it to the list with its rule; that file and the Phase 3 and Phase 5 sweeps then passed (343 tests). The domain and web suites followed on the same database, as the whole run orders them: domain 2,757 passed; web 752 passed and 3 skipped (none by this slice). So every test has passed, but not in one unbroken run: nothing but that test file changed in between.
+- `pnpm typecheck` 12 of 12, and the workspaces edited later again. ESLint on the folders I touched, `pnpm format:check` and `pnpm copy-lint`: clean.
+- Unit tests: web 1,781 passed and 1 skipped (before the look-up rule's test was added; its file passed after), domain 4,254. db: 207 passed and 1 failed, `docs/data` being stale; written again, and its tests pass.
+- `pnpm build` passed; `js-budget`: 137 pages, all within budget. `check-doc-links.py`: this run file as an orphan, as before.
+
 **EXPLAIN (ANALYZE)**
 - The serials the opening stock check holds, as `app_user` under the policies, with 20,000 serials added and undone (40,000 movements): 54 ms, asked once per check.
 - The vendors the undo may remove, 500 at a time beside those 20,000 serials, as the owner: 5.7 ms.
