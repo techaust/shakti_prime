@@ -261,6 +261,10 @@ export const PERMISSION_KEYS = [
   // held only by the platform's worker principal, which reads R1's figures and writes the ledger
   // through narrow definers, nothing more.
   'hr.incentives.process',
+  // Approved leave on the visit schedule (docs/03-roadmap-appendix/phase5.md §6.4): held only by
+  // the platform's worker principal, which writes the time away of one approved leave through one
+  // narrow definer, nothing more.
+  'projects.unavailability.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -402,6 +406,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'finance.reminders.process',
   // HR3 incentives.
   'hr.incentives.process',
+  // Approved leave on the visit schedule.
+  'projects.unavailability.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -636,6 +642,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'finance.reminders.process': ['all'],
   // HR3 incentives.
   'hr.incentives.process': ['all'],
+  // Approved leave on the visit schedule.
+  'projects.unavailability.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

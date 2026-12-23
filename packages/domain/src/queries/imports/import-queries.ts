@@ -7,6 +7,7 @@ import {
   ImportRowPage,
   ImportTemplateDto,
   type GetImportJobInput,
+  type ImportCreatedType,
   type ImportJobDto,
   type ImportJobSort,
   type ListImportJobsInput,
@@ -14,9 +15,10 @@ import {
   type ListImportTemplatesInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertEntityInScope, loadJob, toImportJobDto } from '../../commands/imports/shared';
+import { vendorNamesakes } from '../procurement/vendor-read';
 import {
   afterCursor,
   keysetOrder,
@@ -46,13 +48,48 @@ export async function getImportJob(
 type ReconciliationBucket = 'created' | 'attached' | 'skipped' | 'refused' | 'waiting' | 'undone';
 
 /**
+ * Whether a committed row that names a record of each type made it, or was added to one already
+ * there. Every type is here, so a kind of import added later says which its rows are before it
+ * compiles. A row that names no record changed one already there: an item, or an office of the PIN
+ * code list.
+ */
+const MADE_NEW: Readonly<Record<ImportCreatedType, boolean>> = {
+  opportunity: true,
+  account: true,
+  account_link: false,
+  pin_code: true,
+  item: true,
+  stock_movement: true,
+  // A vendor brought back after an earlier import's undo took it off the list is added again.
+  vendor: true,
+  vendor_update: false,
+  serial: true,
+};
+const NEW_TYPES = sql.join(
+  Object.entries(MADE_NEW).flatMap(([type, made]) => (made ? [sql`${type}`] : [])),
+  sql`, `,
+);
+
+/**
+ * A row ready to add that may already be on the list: it was suggested a customer, a vendor or
+ * another row of its name, and is not added to the customer it matched.
+ */
+function isSuggested(state: SQL, dedupe: SQL): SQL {
+  return sql`(${state} = 'valid' and ${dedupe} is not null and ${dedupe} ->> 'linkedTo' is null
+    and (coalesce(jsonb_array_length(${dedupe} -> 'existing'), 0) > 0
+         or ${dedupe} -> 'vendors' is not null or ${dedupe} -> 'sameNameRowNo' is not null))`;
+}
+
+/**
  * The reconciliation of one import job (IMP-01, IMP-02): every row of the file counted once by
  * what became of it, read from the rows the import stored, in one pass over the job's rows (the
- * primary key's `job_id` prefix). A committed row made a record (`created`: a lead, a customer or
- * an office of the PIN code list) or was added to one already there (`attached`: a customer the
- * number belongs to, or a row that made nothing new); a row is `refused` when the check found it
+ * primary key's `job_id` prefix). A committed row made a record (`created`) or was added to one
+ * already there (`attached`), by the record it names (`MADE_NEW`); a row is `refused` when the check found it
  * wrong or the commit stopped at it, under the reason of its first finding; `waiting` rows are
- * checked or about to be and not added yet; `undone` rows were taken back by the rollback.
+ * checked or about to be and not added yet; `undone` rows were taken back by the rollback. A row
+ * whose change a rollback leaves as it is stays `attached`: a customer given another company, or an
+ * item or office changed. A record the rollback kept because it is in use
+ * is still counted `undone`, since no mark on its row tells it apart.
  */
 export async function getImportReconciliation(
   ctx: QueryContext,
@@ -60,12 +97,16 @@ export async function getImportReconciliation(
 ): Promise<ImportReconciliationDto> {
   guard(ctx, input.entityId);
   const { job } = await loadJob(ctx.tx, input.entityId, input.jobId);
+  // An item or a post office the file changed names no record, and an undo leaves the change.
+  const unnamedStays = job.kind === 'items' || job.kind === 'pin_codes';
   const rows = (await ctx.tx.execute(sql`
     select case
-             when r.state = 'committed'
-                  and r.created_type in ('opportunity', 'account', 'pin_code') then 'created'
+             when r.state = 'committed' and r.created_type in (${NEW_TYPES}) then 'created'
              when r.state = 'committed' then 'attached'
              when r.state = 'skipped' then 'skipped'
+             when r.state = 'rolled_back'
+                  and (r.created_type = 'account_link'
+                       or (${unnamedStays}::boolean and r.created_type is null)) then 'attached'
              when r.state = 'rolled_back' then 'undone'
              when r.state = 'invalid' or jsonb_array_length(r.errors_json) > 0 then 'refused'
              else 'waiting'
@@ -75,13 +116,15 @@ export async function getImportReconciliation(
              when r.state = 'invalid' or jsonb_array_length(r.errors_json) > 0
                then coalesce(r.errors_json -> 0 ->> 'code', 'invalid')
            end as reason,
-           count(*)::int as rows
+           count(*)::int as rows,
+           count(*) filter (where ${isSuggested(sql`r.state`, sql`r.dedupe_json`)})::int as suggested
       from import_rows r
      where r.job_id = ${job.id}
      group by 1, 2`)) as unknown as {
     bucket: ReconciliationBucket;
     reason: string | null;
     rows: number;
+    suggested: number;
   }[];
   const totals: Record<ReconciliationBucket, number> = {
     created: 0,
@@ -109,6 +152,7 @@ export async function getImportReconciliation(
     fileRows: job.totalRows,
     rowsIn: Object.values(totals).reduce((sum, n) => sum + n, 0),
     ...totals,
+    suggested: rows.reduce((sum, row) => sum + row.suggested, 0),
     // In the order of the reasons' list, so the screen and the download read the same way.
     refusedByReason: ImportRowErrorCodeSchema.options.flatMap((reason) => {
       const count = byReason.get(reason);
@@ -117,7 +161,10 @@ export async function getImportReconciliation(
   });
 }
 
-/** A job's rows in file order, optionally in one state, a page at a time. */
+/**
+ * A job's rows in file order, optionally in one state or only those that may already be on the
+ * list, a page at a time.
+ */
 export async function listImportRows(
   ctx: QueryContext,
   input: ListImportRowsInput,
@@ -133,6 +180,9 @@ export async function listImportRows(
       and(
         eq(r.jobId, input.jobId),
         input.state === undefined ? undefined : eq(r.state, input.state),
+        input.suggested === undefined
+          ? undefined
+          : isSuggested(sql`${r.state}`, sql`${r.dedupeJson}`),
         input.after === undefined ? undefined : gt(r.rowNo, input.after),
       ),
     )
@@ -158,6 +208,11 @@ export async function listImportRows(
     customers: await customerNames(
       ctx,
       dtos.flatMap((row) => row.dedupe?.existing.map((e) => e.accountId) ?? []),
+    ),
+    // RLS on `vendors` decides, as for the customers.
+    vendors: await vendorNamesakes(
+      ctx.tx,
+      dtos.flatMap((row) => row.dedupe?.vendors ?? []),
     ),
   });
 }

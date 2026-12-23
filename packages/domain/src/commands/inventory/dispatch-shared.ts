@@ -13,7 +13,10 @@ import {
 import type { RequestTx } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
-import type { DispatchGateFacts } from '../../queries/inventory/dispatch-gates';
+import {
+  dispatchPaymentGate,
+  type DispatchGateFacts,
+} from '../../queries/inventory/dispatch-gates';
 import type { DispatchRecord } from '../../state-machines/machines/dispatch';
 import { stockRefusal } from '../../stock/move';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -235,10 +238,7 @@ export async function paymentGateOpen(
   salesOrderId: string | null,
 ): Promise<boolean> {
   if (salesOrderId === null) return false;
-  const [row] = (await tx.execute(
-    sql`select app.order_dispatch_payment_gate(${salesOrderId}::uuid) as gate`,
-  )) as unknown as { gate: string | null }[];
-  return row?.gate === 'open';
+  return (await dispatchPaymentGate(tx, salesOrderId)) === 'open';
 }
 
 /**
