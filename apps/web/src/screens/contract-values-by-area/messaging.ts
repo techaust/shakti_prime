@@ -6,7 +6,9 @@ import type {
   WhatsAppMessageKind,
   WhatsAppMessageStatus,
   WhatsAppMilestone,
+  WhatsAppTemplateButton,
   WhatsAppTemplateCategory,
+  WhatsAppTemplateHeader,
   WhatsAppTemplatePurpose,
   WhatsAppTemplateStatus,
   WhatsAppThreadHandler,
@@ -123,3 +125,14 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   installed: 2,
   handover_kit: 1,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
+
+export const WHATSAPP_TEMPLATE_HEADERS = [
+  'none',
+  'document',
+  'image',
+] as const satisfies readonly WhatsAppTemplateHeader[];
+
+export const WHATSAPP_BUTTON_KINDS = [
+  'quick_reply',
+  'url',
+] as const satisfies readonly WhatsAppTemplateButton['kind'][];

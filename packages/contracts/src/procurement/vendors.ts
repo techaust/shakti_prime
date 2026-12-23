@@ -255,6 +255,27 @@ export const ListVendorsInput = z
   .strict();
 export type ListVendorsInput = z.input<typeof ListVendorsInput>;
 
+/**
+ * An active vendor of the list whose name is the one asked about once case, spaces and punctuation
+ * are set aside, with what tells two of one name apart. No rate.
+ */
+export const VendorNamesakeDto = z
+  .object({
+    id: IdSchema,
+    name: z.string(),
+    gstin: z.string().nullable(),
+    city: z.string().nullable(),
+  })
+  .strict();
+export type VendorNamesakeDto = z.infer<typeof VendorNamesakeDto>;
+
+/** The vendors already on the list under a name, asked before a vendor without a GSTIN is added. */
+export const FindVendorsNamedInput = z.object({ name: vendorFields.name }).strict();
+export type FindVendorsNamedInput = z.input<typeof FindVendorsNamedInput>;
+
+export const VendorsNamedDto = z.object({ vendors: z.array(VendorNamesakeDto) }).strict();
+export type VendorsNamedDto = z.infer<typeof VendorsNamedDto>;
+
 export const GetVendorInput = z.object({ vendorId: IdSchema }).strict();
 export type GetVendorInput = z.infer<typeof GetVendorInput>;
 

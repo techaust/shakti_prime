@@ -742,6 +742,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     warranty.readWarrantyClaimCosts(ctx, { entityId: E, claimId: ids.claim }),
   // U1
   listVendors: (ctx) => vendorQueries.listVendors(ctx, { limit: 100, includeArchived: true }),
+  findVendorsNamed: (ctx) =>
+    vendorQueries.findVendorsNamed(ctx, { name: `Sweep vendor ${w.f.tag}` }),
   getVendor: (ctx) => vendorQueries.getVendor(ctx, { vendorId: w.vendor }),
   readQuoteComparison: (ctx) => vendorQueries.readQuoteComparison(ctx, { entityId: E }),
   // U2

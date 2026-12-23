@@ -367,6 +367,10 @@ test.describe('UAT: a customers file and its row counts, as the cutover checks t
     // The section's picture, the screen's top only: the rows below list earlier runs' customers as
     // matches on a used database. The file's name, the times and the drawn phone numbers change
     // from run to run. Its Linux baseline is made by the lead in the Playwright image.
+    // The last click can leave the page scrolled down, by as much as the step before it was tall.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     await snap(page, 'imports-row-counts', {
       fullPage: false,
       mask: [

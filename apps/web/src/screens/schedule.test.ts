@@ -10,6 +10,7 @@ import {
   istInstant,
   istTime,
   checkInputOf,
+  lastMinuteAway,
   lengthMinutes,
   mapTileUrlFrom,
   moveToCell,
@@ -152,6 +153,19 @@ describe('IST times', () => {
       { id: 'c', startsAt: at('2026-12-04T10:00'), ...base },
     ];
     expect(dayPoints(slots as never, '2026-12-03').map((s) => s.id)).toEqual(['a']);
+  });
+});
+
+describe('the end of a time away, as people read it', () => {
+  it('ends at 23:59 on the last day when the stored end is midnight in India', () => {
+    // Leave from 7 to 8 April ends at the midnight after the 8th, which is 18:30 UTC on the 8th.
+    expect(lastMinuteAway('2036-04-08T18:30:00.000Z')).toBe(at('2036-04-08T23:59'));
+    expect(lastMinuteAway('2036-03-31T18:30:00.000Z')).toBe(at('2036-03-31T23:59'));
+  });
+
+  it('leaves every other end as it is, midnight in UTC included', () => {
+    for (const end of [at('2036-04-08T23:59'), at('2036-04-08T00:01'), '2036-04-08T00:00:00.000Z'])
+      expect(lastMinuteAway(end)).toBe(end);
   });
 });
 

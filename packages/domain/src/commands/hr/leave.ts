@@ -260,7 +260,8 @@ async function decide(
 
 /**
  * `hr.leave.approve`: approves a waiting request and takes its days off the balance, once. The
- * `hr.leave.approved` event is where J5's unavailability takes the approved days.
+ * `hr.leave.approved` event puts the approved days on the visit schedule as the person's time away
+ * (`projects.unavailability.record_leave`).
  */
 export const approveLeave = defineCommand({
   name: 'hr.leave.approve',

@@ -6,7 +6,12 @@
 // it suggests; an older dial whose summary was written in Shadow, for the Co-pilot report; and
 // its two suggestions that need approval, the facts and a follow-up for the
 // caller, filed through the real runtime with the fake transport. Nothing reaches a vendor.
-import { AGENT_PRINCIPAL_IDS, newId } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+} from '@shakti/contracts';
 import { asMigrator, principalFor } from '@shakti/db/testing';
 import {
   createAiProvider,
@@ -20,7 +25,7 @@ import {
   memoryLogger,
   runAgentStep,
 } from '@shakti/domain';
-import { COPILOT_JOURNEY, COPILOT_LEADS } from '../copilot-fixtures';
+import { COPILOT_JOURNEY, COPILOT_LEADS, TRANSCRIPT_LEADS } from '../copilot-fixtures';
 import { PROJECTS } from '../support/users';
 
 const ENTITY = 1;
@@ -75,25 +80,61 @@ async function suggest(
   }
 }
 
+/** A new lead of this name for the caller; earlier runs' are set aside, so a search finds one. */
+async function freshLead(caller: Principal, name: string) {
+  await asMigrator(
+    (m) => m`update opportunities o set archived_at = now()
+               from account_contacts ac join contacts c on c.id = ac.contact_id
+              where ac.account_id = o.account_id and c.name = ${name}
+                and o.owner_id = ${caller.id} and o.archived_at is null`,
+  );
+  return executeCommand(caller, { entityIds: [ENTITY] }, createLead, {
+    entityId: ENTITY,
+    pipelineKey: 'farmer_pumps',
+    contact: { name, phone: phone() },
+    account: { type: 'farm' },
+    site: { type: 'borewell', village: 'Chomu' },
+  });
+}
+
+/**
+ * Makes each project's lead whose saved call has a recording and a transcript that failed. They are
+ * the Lead Converter's: her calls are those transcribed, and the tele-caller's leads list, which is
+ * held to a weight (`leads.spec.ts`), gains none.
+ */
+export async function ensureTranscriptJourneys(callerId: string): Promise<void> {
+  const caller = principalFor('tele_caller_lc', [ENTITY], { id: callerId });
+  for (const project of PROJECTS) {
+    const lead = await freshLead(caller, TRANSCRIPT_LEADS[project]);
+    const call = newId();
+    const file = newId();
+    await asMigrator(async (m) => {
+      await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                 status, created_by)
+               values (${file}, ${ENTITY}, 'call_recording', 'local',
+                       ${`${String(ENTITY)}/call_recording/${file}.wav`}, 'call-recording.wav', 'audio/wav',
+                       10, ${'e'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
+      await m`insert into provider_calls (id, entity_id, opportunity_id, caller_id, direction, series,
+                                          purpose, status, started_at, answered_at, ended_at, duration_s,
+                                          recording_file_id, transcript_failure, transcript_failed_at)
+               values (${call}, ${ENTITY}, ${lead.id}, ${callerId}, 'outbound', '140', 'promotional',
+                       'completed', now() - interval '20 minutes', now() - interval '19 minutes',
+                       now() - interval '15 minutes', 240, ${file}, 'service_unavailable',
+                       now() - interval '10 minutes')`;
+      await m`insert into activities (id, entity_id, opportunity_id, account_id, type,
+                                      actor_principal_id, payload_json)
+               values (${newId()}, ${ENTITY}, ${lead.id}, ${lead.account.id}, 'call_logged', ${callerId},
+                       ${m.json({ providerCallId: call })})`;
+    });
+  }
+}
+
 /** Makes each project's Co-pilot lead for the tele-caller `callerId`. */
 export async function ensureCopilotJourneys(callerId: string): Promise<void> {
   const caller = principalFor('tele_caller_cc', [ENTITY], { id: callerId });
   for (const project of PROJECTS) {
     const name = COPILOT_LEADS[project];
-    // Earlier runs' leads of this name are set aside, so the search finds this run's alone.
-    await asMigrator(
-      (m) => m`update opportunities o set archived_at = now()
-                 from account_contacts ac join contacts c on c.id = ac.contact_id
-                where ac.account_id = o.account_id and c.name = ${name}
-                  and o.owner_id = ${callerId} and o.archived_at is null`,
-    );
-    const lead = await executeCommand(caller, { entityIds: [ENTITY] }, createLead, {
-      entityId: ENTITY,
-      pipelineKey: 'farmer_pumps',
-      contact: { name, phone: phone() },
-      account: { type: 'farm' },
-      site: { type: 'borewell', village: 'Chomu' },
-    });
+    const lead = await freshLead(caller, name);
     const outcomes = await executeQuery(
       caller,
       { entityIds: [ENTITY] },
