@@ -10,8 +10,18 @@ import {
   spikeLabels,
   spikePackageLabels,
 } from './fixtures/spike-documents';
-import { breakable, heightAtMost, LABEL_BOX, labelStep, linesAtMost } from './label-fit';
-import { labelText, renderLabelsHtml, type LabelPrint } from './label-template';
+import {
+  binCodeParts,
+  breakable,
+  heightAtMost,
+  LABEL_BOX,
+  labelStep,
+  linesAtMost,
+  rowText,
+  typeOf,
+  type LabelPart,
+} from './label-fit';
+import { labelRows, renderLabelsHtml, type LabelPrint } from './label-template';
 import { QUIET_ZONE, qrMatrix } from './qr';
 
 /**
@@ -135,41 +145,40 @@ describe('the label kinds', () => {
     expect(sizes).toEqual({ serial: '50x25', bin: '50x25', package: '100x50' });
   });
 
-  it('a serial label names the company, item, SKU and serial number', async () => {
-    const page = await renderLabelsHtml(spikeLabels(1), '50x25');
-    for (const text of [
-      'Agro Solar Hub',
+  /** Each text of a label where it first stands on the page: in this order, from the top. */
+  const inOrder = (page: string, texts: readonly string[]) => {
+    const at = texts.map((text) => page.indexOf(text, page.indexOf('<body>')));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual(at.toSorted((a, b) => a - b));
+  };
+
+  it('a serial label names the item, SKU and serial number, and the company last', async () => {
+    inOrder(await renderLabelsHtml(spikeLabels(1), '50x25'), [
       'Pump controller with remote monitoring, 7.5 HP',
       'ASH-PC-075',
-      'ASH26C000001',
-      en.print.label.item,
       en.print.label.serial,
-    ]) {
-      expect(page).toContain(text);
-    }
+      'ASH26C000001',
+      'Agro Solar Hub',
+    ]);
   });
 
   it('a bin label names the bin and its hub', async () => {
     const page = await renderLabelsHtml(spikeBinLabels(1), '50x25');
     expect(page).toContain('<div class="label bin ');
-    for (const text of ['Jaipur godown', 'JPR', 'R04-S01', en.print.label.hub]) {
-      expect(page).toContain(text);
-    }
+    // Its code whole for whoever hears the page, and in two on the paper.
+    inOrder(page, ['Jaipur godown', 'R04-S01', 'R04-', 'S01', `${en.print.label.hub} JPR`]);
+    expect(page).toMatch(/<div class="before">\s*R04-\s*<\/div><div class="lead">\s*S01\s*<\/div>/);
   });
 
   it('a package label names the dispatch, the package of how many, the customer and place', async () => {
-    const page = await renderLabelsHtml(spikePackageLabels(4), '100x50');
-    for (const text of [
-      'ASH/DC/2026-27/000127',
+    inOrder(await renderLabelsHtml(spikePackageLabels(4).slice(1, 2), '100x50'), [
+      'Jaipur godown',
       '2 of 4',
+      en.print.label.place,
       'Ramesh Kumar Meena',
       'Village Rampura, Chomu',
-      'Jaipur godown',
-      en.print.label.challan,
-      en.print.label.place,
-    ]) {
-      expect(page).toContain(text);
-    }
+      `${en.print.label.challan} ASH/DC/2026-27/000127`,
+    ]);
   });
 
   it('a package the customer collects names no place to deliver to', async () => {
@@ -189,38 +198,71 @@ describe('the label kinds', () => {
   });
 });
 
-describe('a label holds the longest words the contracts allow (INV-07)', () => {
-  const base = { nameIsCode: false, nameWhole: false } as const;
+describe('the end of a bin’s code, set large', () => {
+  // The last pieces, cut after the dashes, for as long as they hold five letters or figures.
+  it.each([
+    ['RACK-12-SHELF-04-B', 'RACK-12-SHELF-', '04-B'],
+    ['R04-S01', 'R04-', 'S01'],
+    // Five fit, six do not.
+    ['A-12-34', '', 'A-12-34'],
+    ['AB-12-34', 'AB-', '12-34'],
+    ['R1-ABCDE', 'R1-', 'ABCDE'],
+    // A short code is large whole, and so is one with no dash; a piece is never cut.
+    ['A1', '', 'A1'],
+    ['DISPATCH', '', 'DISPATCH'],
+    ['HALL-DISPATCH', 'HALL-', 'DISPATCH'],
+    // Dashes are kept where they stand and count for nothing.
+    ['R01--B-', 'R01--', 'B-'],
+    ['RACK-04-B-', 'RACK-', '04-B-'],
+  ])('%s: %s and %s', (code, before, end) => {
+    expect(binCodeParts(code)).toEqual({ before, end });
+    expect(before + end).toBe(code);
+  });
+});
 
-  it('keeps the design’s sizes for an ordinary label', () => {
-    expect(
-      labelStep(
-        {
-          ...base,
-          name: 'Pump controller, 7.5 HP',
-          fields: [
-            { caption: 'Item code', value: 'ASH-PC-075' },
-            { caption: 'Serial number', value: 'ASH26C000001' },
-          ],
-        },
-        '50x25',
-      ),
-    ).toEqual({ name: 1, rest: 1, captions: 'above', nameLines: null });
+describe('a label holds the longest words the contracts allow (INV-07)', () => {
+  const at = (label: LabelPrint) => {
+    const size = WORKSHOP_DEFAULTS.labels.sizeByKind[label.kind];
+    const rows = labelRows(label);
+    return { size, rows, step: labelStep(label.kind, rows, size) };
+  };
+  const [serial] = spikeLabels(1);
+  const [bin] = spikeBinLabels(1);
+  const [parcel] = spikePackageLabels(1);
+  if (serial === undefined || bin === undefined || parcel === undefined) throw new Error('labels');
+
+  it('keeps the design’s sizes for an ordinary label of each kind', () => {
+    const design = { lead: 1, leadOnOneLine: true, name: 1, rest: 1, captions: true };
+    for (const label of [serial, bin, parcel]) {
+      expect(at(label).step, label.kind).toEqual({ ...design, nameLines: null });
+    }
   });
 
-  it('shortens the item’s name before it sets an item code and serial of a real length small', () => {
-    const step = labelStep(
-      {
-        ...base,
-        name: 'Submersible pump set, 7.5 HP three phase, 100 metre head',
-        fields: [
-          { caption: 'Item code', value: 'SMP-SUB-075-3PH-100M' },
-          { caption: 'Serial number', value: 'SMP26C-0001A-000123-045' },
-        ],
-      },
-      '50x25',
-    );
+  it('sets the item’s name on two lines, before a code and a serial of a real length get small', () => {
+    const { step } = at({
+      ...serial,
+      itemName: 'Submersible pump set, 7.5 HP three phase, 100 metre head, stainless steel body',
+      sku: 'SMP-SUB-075-3PH-100M',
+      serialNo: 'SMP26C-0001A-000123-045',
+    });
     expect(step.rest).toBeGreaterThanOrEqual(0.92);
+    expect(step.nameLines).toBe(2);
+  });
+
+  it('sets what a label is read for larger than anything else on it, in every step', () => {
+    const labels = [false, true].flatMap((widest) => Object.values(longestLabels(widest)).flat());
+    for (const label of [serial, bin, parcel, ...labels]) {
+      const { size, rows, step } = at(label);
+      const parts = (Object.keys(LABEL_BOX[size].type[label.kind]) as LabelPart[]).filter(
+        (part) => part !== 'lead' && rows.some((r) => r.part === part || r.above?.part === part),
+      );
+      const lead = typeOf(label.kind, 'lead', size, step).size;
+      for (const part of parts) {
+        expect(lead, `${label.kind} ${part}`).toBeGreaterThan(
+          typeOf(label.kind, part, size, step).size,
+        );
+      }
+    }
   });
 
   for (const widest of [false, true]) {
@@ -228,16 +270,16 @@ describe('a label holds the longest words the contracts allow (INV-07)', () => {
       it(`fits the longest ${kind} label${widest ? ', in the widest letters' : ''}`, async () => {
         const [label] = longestLabels(widest)[kind] as LabelPrint[];
         if (label === undefined) throw new Error('no label');
-        const size = WORKSHOP_DEFAULTS.labels.sizeByKind[kind];
-        const words = labelText(label);
-        const step = labelStep(words, size);
-        expect(heightAtMost(words, size, step)).toBeLessThanOrEqual(LABEL_BOX[size].height);
+        const { size, rows, step } = at(label);
+        expect(heightAtMost(kind, rows, size, step)).toBeLessThanOrEqual(LABEL_BOX[size].height);
         // Only a serial label's item name may end in "…".
         if (kind !== 'serial') expect(step.nameLines).toBeNull();
-        // Whole on the page: the codes, whatever tags let them break between lines.
+        // Whole on the page: every word, whatever tags let a code break between lines.
         const page = (await renderLabelsHtml([label], size)).replaceAll('<wbr />', '');
-        for (const { value } of words.fields) expect(page).toContain(value);
-        expect(page).toContain(words.name);
+        for (const row of rows) {
+          expect(page).toContain(rowText(row));
+          if (row.above?.part === 'before') expect(page).toContain(`${row.above.text}${row.text}`);
+        }
       });
     }
   }

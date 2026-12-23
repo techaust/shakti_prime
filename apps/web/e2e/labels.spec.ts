@@ -184,8 +184,11 @@ async function labelModules() {
   return { ...template, ...fixtures, ...renderer };
 }
 
-/** A PNG's pixels, read by the browser: the runner in the Linux image loads nothing native. */
-async function pixelsOf(page: Page, png: Buffer) {
+/**
+ * A picture's dots as a thermal printer lays them, black or nothing, read by the browser: the
+ * runner in the Linux image loads nothing native.
+ */
+async function dotsOf(page: Page, png: Buffer) {
   return page.evaluate(async (base64) => {
     const picture = new Image();
     picture.src = `data:image/png;base64,${base64}`;
@@ -197,8 +200,26 @@ async function pixelsOf(page: Page, png: Buffer) {
     if (context === null) throw new Error('no canvas');
     context.drawImage(picture, 0, 0);
     const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+    for (let at = 0; at < data.length; at += 4) {
+      const dot = (data[at] ?? 0) + (data[at + 1] ?? 0) + (data[at + 2] ?? 0) < 384 ? 0 : 255;
+      data[at] = data[at + 1] = data[at + 2] = dot;
+    }
     return { data: Array.from(data), width, height };
   }, png.toString('base64'));
+}
+
+type Dots = Awaited<ReturnType<typeof dotsOf>>;
+
+/** The black dots in the outer `band` dots of a label's top, right and bottom edges. */
+function dotsAtTheEdge({ data, width, height }: Dots, band: number): number {
+  let count = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const outer = y < band || y >= height - band || x >= width - band;
+      if (outer && data[(y * width + x) * 4] === 0) count += 1;
+    }
+  }
+  return count;
 }
 
 test.describe('labels as Chromium prints them (INV-07)', () => {
@@ -207,27 +228,54 @@ test.describe('labels as Chromium prints them (INV-07)', () => {
     test.skip(projectName() !== 'desktop-light', 'labels are printed once');
   });
 
-  test('every kind’s QR code reads back to its payload at the thermal printer’s 203 dpi', async ({
+  test('every kind, ordinary, longest and widest, reads back at the thermal printer’s 203 dpi', async ({
     page,
   }) => {
     const m = await labelModules();
     const renderer = await m.createPrintRenderer(await m.chromiumForRuntime());
     try {
+      const [longest, widest] = [m.longestLabels(false), m.longestLabels(true)];
       const sheets = [
-        { labels: m.spikeLabels(2), size: '50x25' },
-        { labels: m.spikeBinLabels(2), size: '50x25' },
-        { labels: m.spikePackageLabels(2), size: '100x50' },
+        {
+          size: '50x25',
+          // 4 dots of the printer to a module of the code; the package's has 10 (1.24 mm).
+          module: 4,
+          labels: {
+            ordinary: [...m.spikeLabels(2), ...m.spikeBinLabels(2)],
+            longest: [...longest.serial, ...longest.bin],
+            widest: [...widest.serial, ...widest.bin],
+          },
+        },
+        {
+          size: '100x50',
+          module: 9.9,
+          labels: {
+            ordinary: m.spikePackageLabels(2),
+            longest: longest.package,
+            widest: widest.package,
+          },
+        },
       ] as const;
-      for (const { labels, size } of sheets) {
-        for (const label of labels) {
-          const png = await renderer.renderImage(
-            await m.renderLabelsHtml([label], size),
-            '.label',
-            203,
-          );
-          const { data, width, height } = await pixelsOf(page, png);
-          const read = jsQR(Uint8ClampedArray.from(data), width, height);
-          expect.soft(read?.data, `${label.kind} ${size}`).toBe(label.qrPayload);
+      for (const { size, module, labels } of sheets) {
+        for (const [words, list] of Object.entries(labels)) {
+          for (const [i, label] of list.entries()) {
+            const name = `${label.kind}-${words}-${String(i + 1)}`;
+            const png = await renderer.renderImage(
+              await m.renderLabelsHtml([label], size),
+              '.label',
+              203,
+            );
+            // Kept with the run, to be looked at in its real size.
+            await test.info().attach(`${name}-203dpi.png`, { body: png, contentType: 'image/png' });
+            const dots = await dotsOf(page, png);
+            const read = jsQR(Uint8ClampedArray.from(dots.data), dots.width, dots.height);
+            expect.soft(read?.data, name).toBe(label.qrPayload);
+            const { topLeftCorner: from, topRightCorner: to } = read?.location ?? {};
+            const across = (to?.x ?? 0) - (from?.x ?? 0);
+            expect.soft(Math.abs(across / 29 - module), `${name}, its module`).toBeLessThan(0.1);
+            // Half a millimetre stays white, so nothing was cut at the paper's edge.
+            expect.soft(dotsAtTheEdge(dots, 4), `${name}, at its edge`).toBe(0);
+          }
         }
       }
     } finally {

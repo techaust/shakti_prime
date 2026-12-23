@@ -5,26 +5,67 @@
 // a line more, which the margin left around the words takes in. `print.spec.ts` checks on the
 // longest labels that nothing leaves the paper. An ordinary label keeps the first step, the
 // design's own sizes.
-import type { LabelSize } from '@shakti/contracts';
+import type { LabelKind, LabelSize } from '@shakti/contracts';
 
-/** The words of a label beside its code: one line over the name, the name, and its fields. */
-export interface LabelWords {
-  /** The name is itself a code (a bin's): it is never cut, and shrinks before the rest. */
-  nameIsCode: boolean;
-  /** Every word of the name counts (whom a package goes to), before the type's size. */
-  nameWhole: boolean;
-  name: string;
-  fields: readonly { caption: string; value: string }[];
+/** The largest letters or figures a bin label sets large: the shelf at the end of its code. */
+const LARGE_PART = 5;
+
+/**
+ * A bin's code in two: the end, which tells one shelf from the next and is set large, and what
+ * comes before it. The end is the code's last pieces, cut after its dashes, for as long as they
+ * hold five letters or figures at most; a piece is never cut, so a last piece longer than that is
+ * the end by itself, and a short code is all end.
+ */
+export function binCodeParts(code: string): { before: string; end: string } {
+  const pieces = code.match(/[^-]*-+|[^-]+$/g) ?? [code];
+  const letters = (piece: string) => piece.replaceAll('-', '').length;
+  let from = pieces.length - 1;
+  let held = letters(pieces[from] ?? '');
+  while (from > 0 && held + letters(pieces[from - 1] ?? '') <= LARGE_PART) {
+    from -= 1;
+    held += letters(pieces[from] ?? '');
+  }
+  return { before: pieces.slice(0, from).join(''), end: pieces.slice(from).join('') };
 }
 
-/** One way to set a label: the scale of its type, and where its captions and name's end go. */
+/** What a row of a label is, which sets its type. */
+export type LabelPart =
+  /** Whose it is: the company, or the hub, on one line. */
+  | 'over'
+  /** What the label is read for: a serial, a bin's end, a package's place among the others. */
+  | 'lead'
+  /** The item's name, or whom a package goes to. */
+  | 'name'
+  /** What a bin's code says before its end. */
+  | 'before'
+  /** Where a package goes. */
+  | 'place'
+  /** An item's code, a hub's, a challan's number. */
+  | 'field'
+  /** What the row under it is. */
+  | 'caption';
+
+/** One row of a label's words, from the top. */
+export interface LabelRow {
+  part: Exclude<LabelPart, 'caption' | 'before'>;
+  /** What the value is, before it on its own line ("Challan number"). */
+  title?: string;
+  text: string;
+  /** A line of its own over the text, close to it: a caption may go, a code's beginning never. */
+  above?: { part: 'caption' | 'before'; text: string };
+}
+
+/** One way to set a label: the scale of its type, and what goes first when room is short. */
 export interface LabelStep {
-  /** The name's size, as a share of the design's. */
+  /** The size of what the label is read for, as a share of the design's. */
+  lead: number;
+  /** That it stands on one line. */
+  leadOnOneLine: boolean;
+  /** The name's size and the other words', as a share of the design's. */
   name: number;
-  /** The other words' size, as a share of the design's. */
   rest: number;
-  /** A field's caption above its value, or before it on the same line. */
-  captions: 'above' | 'beside';
+  /** Whether the captions print. */
+  captions: boolean;
   /** The most lines the name takes before "…"; null prints it whole. */
   nameLines: number | null;
 }
@@ -39,80 +80,132 @@ interface LabelBox {
   width: number;
   height: number;
   gap: number;
-  over: TypeSize;
-  name: TypeSize;
-  binName: TypeSize;
-  field: TypeSize;
-  caption: TypeSize;
+  type: Record<LabelKind, Partial<Record<LabelPart, TypeSize>>>;
 }
 
-/** Each stock's room beside the code and the design's type, in points. */
+const type = (size: number, line: number): TypeSize => ({ size, line });
+
+/** Each stock's room beside the code and the design's type for each kind of label, in points. */
 export const LABEL_BOX: Record<LabelSize, LabelBox> = {
   '50x25': {
-    width: 25,
+    width: 29.5,
     height: 23,
-    gap: 0.5,
-    over: { size: 6.5, line: 7.5 },
-    name: { size: 7, line: 8.5 },
-    binName: { size: 13, line: 15 },
-    field: { size: 6.5, line: 7.5 },
-    caption: { size: 6.5, line: 7.5 },
+    gap: 0.6,
+    type: {
+      serial: {
+        name: type(7, 8.5),
+        field: type(6.5, 7.5),
+        caption: type(6.5, 7.5),
+        lead: type(9, 10.5),
+        over: type(6.5, 7.5),
+      },
+      bin: {
+        over: type(6.5, 7.5),
+        before: type(9, 10.5),
+        lead: type(30, 29),
+        field: type(6.5, 7.5),
+      },
+      package: {
+        over: type(6.5, 7.5),
+        lead: type(14, 15),
+        caption: type(6.5, 7.5),
+        name: type(8, 9.5),
+        place: type(7, 8.5),
+        field: type(6.5, 7.5),
+      },
+    },
   },
   '100x50': {
     width: 50,
     height: 46,
-    gap: 1.5,
-    over: { size: 8, line: 10 },
-    name: { size: 11, line: 13 },
-    binName: { size: 24, line: 27 },
-    field: { size: 9, line: 11 },
-    caption: { size: 7.5, line: 9 },
+    gap: 1.2,
+    type: {
+      serial: {
+        name: type(12, 14.5),
+        field: type(10, 12),
+        caption: type(8, 10),
+        lead: type(15, 18),
+        over: type(8, 10),
+      },
+      bin: {
+        over: type(9, 11),
+        before: type(16, 19),
+        lead: type(52, 51),
+        field: type(9, 11),
+      },
+      package: {
+        over: type(8.5, 10.5),
+        lead: type(28, 30),
+        caption: type(8, 10),
+        name: type(13, 15.5),
+        place: type(10.5, 13),
+        field: type(9, 11),
+      },
+    },
   },
 };
 
 const step = (
+  lead: number,
+  leadOnOneLine: boolean,
   name: number,
   rest: number,
-  captions: LabelStep['captions'],
-  nameLines: number | null,
-): LabelStep => ({ name, rest, captions, nameLines });
+  captions: boolean,
+  nameLines: number | null = null,
+): LabelStep => ({ lead, leadOnOneLine, name, rest, captions, nameLines });
 
 /**
- * From the design's sizes down. Each list below ends in its own last step (under 4 pt on the small
- * stock), which holds a serial of 100 of the widest letters.
+ * Each kind's steps, from the design's sizes down, and its last, which holds the widest letters.
+ * What the label is read for stays larger than everything else in every step.
  */
-const SMALLER = [0.85, 0.77, 0.69, 0.62] as const;
-
-/** A name in words beside codes that identify the record: shortened before the type gets small. */
-const NAMED: readonly LabelStep[] = [
-  step(1, 1, 'above', null),
-  step(1, 1, 'beside', null),
-  step(0.92, 0.92, 'beside', null),
-  step(1, 1, 'beside', 2),
-  step(0.92, 0.92, 'beside', 2),
-  step(0.92, 0.92, 'beside', 1),
-  ...SMALLER.map((k) => step(k, k, 'beside', 1)),
-];
-const NAMED_LAST = step(0.58, 0.58, 'beside', 1);
-
-/**
- * A name that matters as much as the codes: whole down to the smallest type, which holds the
- * longest name and place in ordinary letters. Only past that (both long and in capitals) does the
- * name end in "…", so that the place under it stays on the label.
- */
-const WHOLE: readonly LabelStep[] = [
-  step(1, 1, 'above', null),
-  step(1, 1, 'beside', null),
-  ...[0.92, ...SMALLER, 0.58, 0.54].map((k) => step(k, k, 'beside', null)),
-];
-const WHOLE_LAST = step(0.54, 0.54, 'beside', 2);
-
-/** A name that is a code. */
-const CODED: readonly LabelStep[] = [
-  ...[1, 0.85, 0.77, 0.69, 0.6, 0.5].map((k) => step(k, 1, 'above', null)),
-  step(0.5, 1, 'beside', null),
-];
-const CODED_LAST = step(0.42, 0.77, 'beside', null);
+const STEPS: Record<LabelKind, { steps: readonly LabelStep[]; last: LabelStep }> = {
+  // The item's name is in words beside two codes that identify the record: it ends in "…" after
+  // its second line before the type gets small, and after its first before it gets smaller still.
+  serial: {
+    steps: [
+      step(1, true, 1, 1, true),
+      step(0.89, false, 1, 1, true),
+      step(0.89, false, 1, 1, false),
+      step(0.89, false, 1, 1, false, 2),
+      step(0.83, false, 0.92, 0.92, false, 2),
+      step(0.83, false, 0.92, 0.92, false, 1),
+      step(0.78, false, 0.85, 0.85, false, 1),
+      step(0.7, false, 0.77, 0.77, false, 1),
+      step(0.62, false, 0.77, 0.77, false, 1),
+      step(0.6, false, 0.69, 0.69, false, 1),
+      step(0.55, false, 0.69, 0.69, false, 1),
+    ],
+    last: step(0.5, false, 0.62, 0.62, false, 1),
+  },
+  // A bin has no name: the end of its code shrinks until it stands on one line, then breaks.
+  bin: {
+    steps: [
+      ...[1, 0.87, 0.75, 0.64, 0.54, 0.45].map((lead) => step(lead, true, 1, 1, true)),
+      ...[0.45, 0.4, 0.36].map((lead) => step(lead, false, 1, 1, true)),
+      step(0.36, false, 0.9, 0.9, true),
+      step(0.32, false, 0.8, 0.8, true),
+    ],
+    last: step(0.28, false, 0.7, 0.7, true),
+  },
+  // Whom a package goes to and where matter as much as its codes: whole down to the smallest
+  // type, which holds the longest of both. Only past that does the name end in "…", so that the
+  // place under it stays on the label.
+  package: {
+    steps: [
+      step(1, true, 1, 1, true),
+      step(1, true, 1, 1, false),
+      step(0.85, true, 0.85, 0.92, false),
+      step(0.72, true, 0.77, 0.85, false),
+      step(0.6, true, 0.69, 0.77, false),
+      step(0.5, true, 0.62, 0.69, false),
+      step(0.45, true, 0.55, 0.62, false),
+      step(0.4, true, 0.48, 0.55, false),
+      step(0.36, true, 0.42, 0.5, false),
+      step(0.3, true, 0.4, 0.45, false),
+    ],
+    last: step(0.3, true, 0.4, 0.45, false, 2),
+  },
+};
 
 const MM_PER_POINT = 25.4 / 72;
 
@@ -158,38 +251,69 @@ export function linesAtMost(text: string, width: number, size: number): number {
   return lines;
 }
 
+/** The share of the design's size a row's part has in a step. */
+export function shareOf(part: LabelPart, s: LabelStep): number {
+  if (part === 'lead') return s.lead;
+  return part === 'name' ? s.name : s.rest;
+}
+
+/** A row's text as it is printed: its title before it, when it has one. */
+export const rowText = ({ title, text }: LabelRow): string =>
+  title === undefined ? text : `${title} ${text}`;
+
+/** The type of a kind's part on a stock, at a step's share. */
+export function typeOf(
+  kind: LabelKind,
+  part: LabelPart,
+  size: LabelSize,
+  s: LabelStep,
+): TypeSize & { share: number } {
+  const at = LABEL_BOX[size].type[kind][part];
+  if (at === undefined) throw new Error(`a ${kind} label has no ${part}`);
+  const share = shareOf(part, s);
+  return { size: at.size * share, line: at.line * share, share };
+}
+
 /** How tall a label's words are counted to be in a step, in millimetres. */
-export function heightAtMost(words: LabelWords, size: LabelSize, s: LabelStep): number {
-  const box = LABEL_BOX[size];
-  const nameType = words.nameIsCode ? box.binName : box.name;
-  const nameLines = linesAtMost(words.name, box.width, nameType.size * s.name);
-  const fields = words.fields.map(({ caption, value }) =>
-    s.captions === 'above'
-      ? box.caption.line * s.rest +
-        linesAtMost(value, box.width, box.field.size * s.rest) * box.field.line * s.rest
-      : linesAtMost(`${caption} ${value}`, box.width, box.field.size * s.rest) *
-        box.field.line *
-        s.rest,
-  );
-  const points =
-    box.over.line * s.rest +
-    Math.min(nameLines, s.nameLines ?? nameLines) * nameType.line * s.name +
-    fields.reduce((sum, h) => sum + h, 0);
-  return points * MM_PER_POINT + box.gap * s.rest * (1 + fields.length);
+export function heightAtMost(
+  kind: LabelKind,
+  rows: readonly LabelRow[],
+  size: LabelSize,
+  s: LabelStep,
+): number {
+  const { width, gap } = LABEL_BOX[size];
+  const height = (part: LabelPart, text: string, most: number | null) => {
+    const { size: pt, line } = typeOf(kind, part, size, s);
+    const lines = linesAtMost(text, width, pt);
+    return Math.min(lines, most ?? lines) * line;
+  };
+  const points = rows.reduce((sum, row) => {
+    const most = row.part === 'over' ? 1 : row.part === 'name' ? s.nameLines : null;
+    const over =
+      row.above === undefined || (row.above.part === 'caption' && !s.captions)
+        ? 0
+        : height(row.above.part, row.above.text, null);
+    return sum + over + height(row.part, rowText(row), most);
+  }, 0);
+  return points * MM_PER_POINT + gap * s.rest * (rows.length - 1);
 }
 
 /** The first step, from the design's own sizes down, whose words fit the stock. */
-export function labelStep(words: LabelWords, size: LabelSize): LabelStep {
-  const [steps, last] = words.nameIsCode
-    ? [CODED, CODED_LAST]
-    : words.nameWhole
-      ? [WHOLE, WHOLE_LAST]
-      : [NAMED, NAMED_LAST];
-  return steps.find((s) => heightAtMost(words, size, s) <= LABEL_BOX[size].height) ?? last;
+export function labelStep(kind: LabelKind, rows: readonly LabelRow[], size: LabelSize): LabelStep {
+  const { steps, last } = STEPS[kind];
+  const lead = rows.find((row) => row.part === 'lead')?.text ?? '';
+  const { width, height } = LABEL_BOX[size];
+  return (
+    steps.find(
+      (s) =>
+        (!s.leadOnOneLine || linesAtMost(lead, width, typeOf(kind, 'lead', size, s).size) === 1) &&
+        heightAtMost(kind, rows, size, s) <= height,
+    ) ?? last
+  );
 }
 
 /** A step's class name on a label. */
 export function stepClass(s: LabelStep): string {
   const share = (n: number) => String(Math.round(n * 100));
-  return `fit-${share(s.name)}-${share(s.rest)}-${s.captions}-${s.nameLines === null ? 'all' : String(s.nameLines)}`;
+  return `fit-${share(s.lead)}-${share(s.name)}-${share(s.rest)}-${s.captions ? 'captions' : 'plain'}-${s.nameLines === null ? 'all' : String(s.nameLines)}`;
 }

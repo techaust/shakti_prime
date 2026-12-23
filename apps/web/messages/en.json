@@ -4532,10 +4532,8 @@
     },
     "label": {
       "serial": "Serial number",
-      "item": "Item code",
       "hub": "Hub",
       "challan": "Challan number",
-      "package": "Package",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
       "fileName": "{count, plural, one {# label} other {# labels}}.pdf"
