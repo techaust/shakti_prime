@@ -704,6 +704,7 @@
     "unavailability_person_outside": "This person doesn't work for this company. Choose someone from this company.",
     "unavailability_missing": "We couldn't find this time away. It may already have been removed.",
     "unavailability_time_invalid": "The end must come after the start, within 90 days.",
+    "slot_step_required": "Choose the step this visit is for.",
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
     "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours.",
     "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else.",
@@ -1530,6 +1531,10 @@
       "subject": "New Shakti Prime backup codes were made",
       "body": "Hello {name},\n\nA new set of backup codes was made for your Shakti Prime account on {when} (India time). The earlier codes no longer work.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
     },
+    "authenticatorCodeReused": {
+      "subject": "A Shakti Prime authenticator code was used twice",
+      "body": "Hello {name},\n\nA code from your authenticator app was used twice within two minutes for your Shakti Prime account on {when} (India time). The second time was refused.\n\nIf you pressed the button twice, there is nothing to do.\n\nIf you didn't, someone may know your password. Choose a new one with \"Forgot your password?\" on the sign-in screen, and tell your manager today.\n\nShakti Prime"
+    },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
       "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{company}"
@@ -2063,6 +2068,7 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",
@@ -2664,7 +2670,7 @@
         "password_changed": "Password changed",
         "totp_enrolled": "Authenticator app set up",
         "totp_reset": "Authenticator app reset",
-        "absolute_expiry": "Signed in for seven days",
+        "absolute_expiry": "Signed in for 12 hours",
         "timedOut": "Not used for a while",
         "signed_out_by_user": "Signed out by the person"
       }
@@ -2840,7 +2846,8 @@
       "referralPartnerCreate": "Referral partner added",
       "commissionRuleSet": "Commission rule set",
       "fileRendered": "Document printed to a file",
-      "fileRetired": "Earlier proof pages removed",
+      "fileRetired": "Earlier proof page or guide replaced",
+      "retiredFilesDeleted": "Earlier proof page or guide removed from storage",
       "printProofRequest": "Proof page asked for",
       "sizingRecord": "Lead sized",
       "callLog": "Call saved",
@@ -2992,6 +2999,7 @@
       "mobileSignIn": "Signed in on the field app",
       "mobileSignOut": "Signed out of the field app",
       "mobileRefreshReused": "Field app signed out for safety",
+      "mobileSecondFactor": "Authenticator code given again on the field app",
       "mobileDeviceRevoke": "Phone signed out of the field app",
       "featureFlagSet": "Feature switched on or off",
       "projectDraft": "Project started from an order",
@@ -3087,7 +3095,7 @@
       "subsidyQcSignoff": "Quality check signed off",
       "subsidyNetMeterInstall": "Net meter installed",
       "subsidyCredit": "Subsidy received",
-      "subsidyCancel": "Subsidy steps cancelled",
+      "subsidyCancel": "Project cancelled, with its subsidy",
       "subsidyGateSubmit": "Sent for subsidy approval",
       "subsidyGateResubmit": "Sent again for subsidy approval",
       "subsidyGateApprove": "Subsidy approval recorded",
@@ -10236,7 +10244,15 @@
       "cancelledWithOrder": "Cancelled because its order was cancelled.",
       "suryaGhar": "This project follows the PM Surya Ghar subsidy steps, which are tracked apart from this checklist.",
       "orderLabel": "Order",
-      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule"
+      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule",
+      "visitBooked": "{step}: a visit is booked for {day}, {from} to {to}, with {who}.",
+      "visitProposed": "{step}: a visit is proposed for {day}, {from} to {to}, with {who}. It still needs to be confirmed.",
+      "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
+      "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
+      "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
+      "visitEnded": "This project has ended, but its visits stay until they are cancelled on the visit schedule.",
+      "visitNone": "No visit is booked.",
+      "visitSomeone": "someone"
     },
     "tabs": {
       "label": "Project sections",
@@ -10257,6 +10273,9 @@
       "next": "Next step",
       "markDone": "Mark done",
       "markedDone": "Step marked done.",
+      "doneTitle": "Mark {step} as done",
+      "doneIntro": "It is recorded as done today, under your name. It can't be opened again. A visit still booked for this step stays booked.",
+      "doneTellsCustomer": "The customer is then told on WhatsApp, if that message is set up.",
       "empty": "This project has no steps.",
       "doneBadge": "Done"
     },
@@ -10280,7 +10299,7 @@
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project.",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project. Visits already booked stay until you cancel them on the visit schedule.",
       "cancelSubmit": "Cancel project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
@@ -10868,7 +10887,8 @@
         "no_check_out": "No check-out",
         "regularised": "Corrected",
         "outside_geofence": "Away from the office",
-        "worked_on_day_off": "Worked on a day off"
+        "worked_on_day_off": "Worked on a day off",
+        "no_place": "No place was sent"
       },
       "requestState": {
         "requested": "Waiting for a decision",
@@ -10992,7 +11012,8 @@
         "monthTitle": "{month} in numbers",
         "monthCaption": "Each person's month, by name",
         "nobody": "There is nobody to show here.",
-        "nextPage": "Next page"
+        "nextPage": "Next page",
+        "noPlaceSent": "No place was sent"
       },
       "reject": {
         "checkInsTitle": "Reject {name}'s check-in",
@@ -11833,6 +11854,11 @@
       "who": "Who goes",
       "customer": "Customer",
       "noCustomer": "Customer not shown",
+      "project": "Project",
+      "phone": "Phone",
+      "noPhone": "No number saved",
+      "noCalls": "{phone} (asked not to be called)",
+      "phoneLoading": "Getting the number",
       "village": "Village",
       "noVillage": "Not known",
       "status": "Status",
@@ -11886,6 +11912,8 @@
       },
       "removeLabel": "Remove time away for {person}",
       "removed": "Time away removed.",
+      "removeTitle": "Remove time away for {person}",
+      "removeIntro": "{kind} from {from} to {to}. Visits can then be booked with {person} for this time.",
       "remove": "Remove",
       "recorded": "Time away recorded.",
       "recordTitle": "Record time away",
@@ -12234,6 +12262,10 @@
       "chooseKind": "Choose one",
       "requirement": "Filed as",
       "noRequirement": "None of these",
+      "kindMissing": "Choose what the paper is.",
+      "requirementMissing": "Choose what it is filed as, or None of these.",
+      "elsewhere": "Papers are also waiting in:",
+      "elsewhereCompany": "{company} ({count})",
       "fileSubmit": "File document",
       "filedToast": "Document filed.",
       "rejectTitle": "Reject this document",
@@ -12594,7 +12626,7 @@
       "notOpen": "This project's subsidy steps have not started yet.",
       "notOpenAsk": "A project manager starts them.",
       "completed": "The subsidy reached the customer on {date}. The project is complete.",
-      "cancelled": "The subsidy steps were cancelled because: {reason}",
+      "cancelled": "The project was cancelled because: {reason}",
       "documentsTitle": "Documents this stage needs",
       "documentsNone": "This stage needs no documents.",
       "filed": "Filed",
@@ -12613,7 +12645,7 @@
       "historyLine": "{event} by {name} on {date}",
       "someone": "Someone",
       "nextTitle": "Next step",
-      "nextNone": "The next step is an approval above.",
+      "nextNone": "The next step is this stage's approval, under Approvals below.",
       "nextQc": "A project manager or general manager signs off the quality check.",
       "nextManager": "A project manager records this step."
     },
@@ -12632,14 +12664,14 @@
       "installationDone": "Installation done",
       "signOffQc": "Sign off quality check",
       "subsidyReceived": "Subsidy received",
-      "cancelSteps": "Cancel subsidy steps",
+      "cancelSteps": "Cancel project",
       "sent": "Sent for approval.",
       "approved": "Approval recorded. The project moved on.",
       "returned": "Return recorded.",
       "moved": "The project moved on to its next stage.",
       "saved": "Details saved.",
       "credited": "Subsidy recorded. The project is complete.",
-      "cancelled": "Subsidy steps cancelled."
+      "cancelled": "Project cancelled."
     },
     "details": {
       "title": "Portal and electricity details",
@@ -12683,9 +12715,9 @@
       "creditedOn": "Received on",
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
-      "cancelTitle": "Cancel the subsidy steps of {projectNo}",
-      "cancelIntro": "The project is cancelled with them, and can't be opened again.",
-      "cancelSubmit": "Cancel subsidy steps",
+      "cancelTitle": "Cancel {projectNo}",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },
     "queue": {

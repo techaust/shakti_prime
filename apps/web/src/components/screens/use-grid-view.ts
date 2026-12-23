@@ -37,6 +37,7 @@ export function useGridView({
   onSortChange?: (sort: GridSort | null) => void;
 } = {}): GridView {
   const t = useTranslations('common.grid');
+  const failed = useTranslations('common')('openFailed');
   const [hidden, setHidden] = useState<string[]>([]);
   const [sort, setSort] = useState<GridSort | null>(null);
   const [density, setDensity] = useState<GridDensity>(initialDensity);
@@ -71,8 +72,9 @@ export function useGridView({
         comfortable: t('comfortable'),
         compact: t('compact'),
         onChange: setDensity,
+        failed,
       },
-      columnChooser: { label: t('columnsButton'), hidden, onHiddenChange: setHidden },
+      columnChooser: { label: t('columnsButton'), hidden, onHiddenChange: setHidden, failed },
       sort,
       onSortChange: changeSort,
     },

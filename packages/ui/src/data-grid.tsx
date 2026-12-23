@@ -20,16 +20,7 @@ import {
   type GridDensity,
   type GridSort,
 } from './data-grid-state';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from './dropdown-menu';
+import { DeferredMenu } from './deferred-menu';
 import { Skeleton } from './skeleton';
 
 export interface DataGridColumn<T> extends GridColumnShape<T> {
@@ -62,6 +53,8 @@ export interface ColumnChooser {
   label: string;
   hidden: readonly string[];
   onHiddenChange: (hidden: string[]) => void;
+  /** Said when the menu's code, loaded on first use, cannot be fetched. */
+  failed: string;
 }
 
 /** Row height in the column chooser's menu (docs/08-design-system.md §5: 40 or 32 px rows). */
@@ -70,6 +63,8 @@ export interface DensityChoice {
   comfortable: string;
   compact: string;
   onChange: (density: GridDensity) => void;
+  /** As the column chooser's `failed`: the two share one menu. */
+  failed: string;
 }
 
 /**
@@ -187,60 +182,67 @@ function ChooserMenu<T>({
   densityChoice: DensityChoice | undefined;
 }) {
   const label = chooser?.label ?? densityChoice?.label ?? '';
+  const failed = chooser?.failed ?? densityChoice?.failed ?? '';
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <DeferredMenu
+      failed={failed}
+      trigger={
         <Button variant="secondary" size="sm">
           <Columns3 aria-hidden />
           {label}
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {chooser === undefined ? null : (
-          <>
-            <DropdownMenuLabel>{chooser.label}</DropdownMenuLabel>
-            {columns.map((c) => {
-              const name = columnLabel(c);
-              if (name === undefined) return null;
-              const hideable = canHideColumn(c, columns);
-              return (
-                <DropdownMenuCheckboxItem
-                  key={c.id}
-                  checked={!hideable || !chooser.hidden.includes(c.id)}
-                  disabled={!hideable}
-                  // Stays open, so several columns can be changed in one go.
-                  onSelect={(e) => {
-                    e.preventDefault();
-                  }}
-                  onCheckedChange={() => {
-                    chooser.onHiddenChange(toggleColumn(columns, chooser.hidden, c.id));
-                  }}
-                >
-                  {name}
-                </DropdownMenuCheckboxItem>
-              );
-            })}
-          </>
-        )}
-        {densityChoice === undefined ? null : (
-          <>
-            {chooser === undefined ? null : <DropdownMenuSeparator />}
-            <DropdownMenuLabel>{densityChoice.label}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={density}
-              onValueChange={(value) => {
-                densityChoice.onChange(value === 'compact' ? 'compact' : 'comfortable');
-              }}
-            >
-              <DropdownMenuRadioItem value="comfortable">
-                {densityChoice.comfortable}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="compact">{densityChoice.compact}</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      {(menu) => (
+        <>
+          {chooser === undefined ? null : (
+            <>
+              <menu.DropdownMenuLabel>{chooser.label}</menu.DropdownMenuLabel>
+              {columns.map((c) => {
+                const name = columnLabel(c);
+                if (name === undefined) return null;
+                const hideable = canHideColumn(c, columns);
+                return (
+                  <menu.DropdownMenuCheckboxItem
+                    key={c.id}
+                    checked={!hideable || !chooser.hidden.includes(c.id)}
+                    disabled={!hideable}
+                    // Stays open, so several columns can be changed in one go.
+                    onSelect={(e) => {
+                      e.preventDefault();
+                    }}
+                    onCheckedChange={() => {
+                      chooser.onHiddenChange(toggleColumn(columns, chooser.hidden, c.id));
+                    }}
+                  >
+                    {name}
+                  </menu.DropdownMenuCheckboxItem>
+                );
+              })}
+            </>
+          )}
+          {densityChoice === undefined ? null : (
+            <>
+              {chooser === undefined ? null : <menu.DropdownMenuSeparator />}
+              <menu.DropdownMenuLabel>{densityChoice.label}</menu.DropdownMenuLabel>
+              <menu.DropdownMenuRadioGroup
+                value={density}
+                onValueChange={(value) => {
+                  densityChoice.onChange(value === 'compact' ? 'compact' : 'comfortable');
+                }}
+              >
+                <menu.DropdownMenuRadioItem value="comfortable">
+                  {densityChoice.comfortable}
+                </menu.DropdownMenuRadioItem>
+                <menu.DropdownMenuRadioItem value="compact">
+                  {densityChoice.compact}
+                </menu.DropdownMenuRadioItem>
+              </menu.DropdownMenuRadioGroup>
+            </>
+          )}
+        </>
+      )}
+    </DeferredMenu>
   );
 }
 

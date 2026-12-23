@@ -28,6 +28,7 @@ function weekday(iso: string): string {
  * with a sentence, not only a red outline.
  */
 export function DateInputPreview({ id, copy }: { id: string; copy: DesignCopy }) {
+  const t = useTranslations('design');
   const [typed, setTyped] = useState<{ iso: string | undefined; text: string }>({
     iso: undefined,
     text: '',
@@ -37,9 +38,7 @@ export function DateInputPreview({ id, copy }: { id: string; copy: DesignCopy })
   const helper =
     typed.iso === undefined
       ? copy.dateHint
-      : copy.dateReads
-          .replace('{date}', formatDmy(typed.iso))
-          .replace('{weekday}', weekday(typed.iso));
+      : t('dateReads', { date: formatDmy(typed.iso), weekday: weekday(typed.iso) });
   return (
     <Field id={id} label={copy.dateLabel} helper={helper} error={error}>
       <DateInput
