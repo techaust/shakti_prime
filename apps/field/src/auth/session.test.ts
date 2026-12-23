@@ -36,6 +36,14 @@ function later<T>() {
   return { answer, give };
 }
 
+/** Waits until a call was sent. */
+async function untilSent(call: jest.Mock): Promise<void> {
+  for (let turn = 0; turn < 100 && call.mock.calls.length === 0; turn += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  expect(call).toHaveBeenCalled();
+}
+
 const ACCESS_MS = 15 * 60 * 1000;
 
 beforeEach(() => {
@@ -229,21 +237,22 @@ describe('the session', () => {
     const s = session(api);
     await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
     await s.signOut();
-    expect(api.revoke).toHaveBeenCalledWith(tokenPair(1).accessToken);
+    expect(api.revoke).toHaveBeenCalledWith(tokenPair(1).refreshToken, await tokenStore.deviceId());
     expect(s.getState()).toEqual({ status: 'signedOut' });
+    expect(await tokenStore.owedSignOut()).toBeNull();
   });
 
-  it('leaves the next sign-in alone when a Sign out from before it ends', async () => {
+  it('leaves the next sign-in alone when the answer to a Sign out from before it comes', async () => {
     const api = fakeApi();
-    const s = session(api);
+    const s = session(api, { pause: () => Promise.resolve() });
     await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
     await s.choosePin('2468');
     const late = later<Awaited<ReturnType<typeof no>>>();
     api.revoke.mockImplementation(() => late.answer);
     const leaving = s.signOut();
-    // The office ended the sign-in; the sync hears it first, and the person signs in again.
-    await s.refused('device_revoked');
-    expect(s.getState()).toEqual({ status: 'signedOut', notice: 'errors.device_revoked' });
+    await untilSent(api.revoke);
+    // Signed out here at once; the office is slow, and a colleague signs in meanwhile.
+    expect(s.getState()).toEqual({ status: 'signedOut' });
     api.signIn.mockImplementation(() => ok(tokenPair(5)));
     await s.signIn('sunita.rao@shaktisupreme.in', 'monsoon pump 2026 river');
     // The app opens although the old Sign out still waits.
@@ -359,17 +368,29 @@ describe('the session', () => {
     expect(s.getState()).toMatchObject({ status: 'ready' });
   });
 
-  it('refreshes before signing out with an old token, so the server ends the phone’s sign-in', async () => {
+  it('signs out with its refresh token alone, however old the access token is', async () => {
     const clock = phoneClock();
     const api = fakeApi();
     const s = session(api, { now: clock.now });
     await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
     clock.pass(ACCESS_MS + 60_000);
     await s.signOut();
-    expect(api.refresh).toHaveBeenCalledTimes(1);
-    expect(api.revoke).toHaveBeenCalledWith(tokenPair(2).accessToken);
+    expect(api.refresh).not.toHaveBeenCalled();
+    expect(api.revoke).toHaveBeenCalledWith(tokenPair(1).refreshToken, await tokenStore.deviceId());
     expect(s.getState()).toEqual({ status: 'signedOut' });
     expect(await tokenStore.refreshToken()).toBeNull();
+  });
+
+  it('drops an answer that comes after the sign-in it was asked under has ended', async () => {
+    const s = session(fakeApi());
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    const late = later<{ ok: true; data: string }>();
+    const sent = jest.fn(() => late.answer);
+    const call = s.withBearer(sent);
+    await untilSent(sent);
+    await s.signOut();
+    late.give({ ok: true, data: 'the work of the person signed out' });
+    expect(await call).toEqual({ ok: false, reason: 'sign_in_gone' });
   });
 
   it('asks for the PIN again after five minutes in the background, not after less', async () => {
@@ -589,10 +610,13 @@ describe('the session', () => {
       second.api.refresh.mockImplementation(() => refreshed.answer);
       const states: string[] = [];
       second.s.subscribe(() => states.push(second.s.getState().status));
+      const call = second.s.withBearer((token) => ok(token));
+      await untilSent(second.api.refresh);
+      const code = second.s.giveCode('492039');
       const leaving = second.s.signOut();
-      expect(await second.s.giveCode('492039')).toEqual({ ok: true });
+      expect(await code).toEqual({ ok: true });
       refreshed.give(await due());
-      await leaving;
+      await Promise.all([leaving, call]);
       expect(states).toEqual(['signedOut']);
       expect(await tokenStore.refreshToken()).toBeNull();
     });
