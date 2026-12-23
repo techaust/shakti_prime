@@ -85,6 +85,14 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  team_membership_changes {
+    uuid id PK
+    smallint entity_id FK
+    uuid user_id FK
+    uuid team_id FK "null"
+    timestamptz from_at
+    uuid changed_by FK "null"
+  }
   teams {
     uuid id PK
     smallint entity_id FK "null"
@@ -98,6 +106,10 @@ erDiagram
   entity_channels }o--|| entities : "entity_id"
   role_permissions }o--|| permissions : "permission_key"
   role_permissions }o--|| roles : "role_id"
+  team_membership_changes }o--o| principals : "changed_by"
+  team_membership_changes }o--|| entities : "entity_id"
+  team_membership_changes }o--o| teams : "team_id"
+  team_membership_changes }o--|| users : "user_id"
   teams }o--o| entities : "entity_id"
   teams }o--o| principals : "lead_principal_id"
 ```
@@ -3673,24 +3685,6 @@ erDiagram
   targets }o--|| entities : "entity_id"
   targets }o--|| principals : "set_by"
   targets }o--|| teams : "team_id"
-```
-
-## Other
-
-```mermaid
-erDiagram
-  team_membership_changes {
-    uuid id PK
-    smallint entity_id FK
-    uuid user_id FK
-    uuid team_id FK "null"
-    timestamptz from_at
-    uuid changed_by FK "null"
-  }
-  team_membership_changes }o--o| principals : "changed_by"
-  team_membership_changes }o--|| entities : "entity_id"
-  team_membership_changes }o--o| teams : "team_id"
-  team_membership_changes }o--|| users : "user_id"
 ```
 
 ## Planned tables

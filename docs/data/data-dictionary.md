@@ -4,7 +4,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ## Contents
 
-- **Org:** [`document_sequences`](#document_sequences), [`entities`](#entities), [`entity_channels`](#entity_channels), [`permissions`](#permissions), [`principals`](#principals), [`role_permissions`](#role_permissions), [`roles`](#roles), [`teams`](#teams)
+- **Org:** [`document_sequences`](#document_sequences), [`entities`](#entities), [`entity_channels`](#entity_channels), [`permissions`](#permissions), [`principals`](#principals), [`role_permissions`](#role_permissions), [`roles`](#roles), [`team_membership_changes`](#team_membership_changes), [`teams`](#teams)
 - **Identity:** [`auth_accounts`](#auth_accounts), [`auth_verifications`](#auth_verifications), [`mobile_devices`](#mobile_devices), [`sessions`](#sessions), [`user_entity_roles`](#user_entity_roles), [`user_two_factor`](#user_two_factor), [`users`](#users)
 - **CRM:** [`account_contacts`](#account_contacts), [`account_entities`](#account_entities), [`accounts`](#accounts), [`activities`](#activities), [`call_dispositions`](#call_dispositions), [`caller_profiles`](#caller_profiles), [`calls`](#calls), [`commission_accruals`](#commission_accruals), [`commission_rules`](#commission_rules), [`consents`](#consents), [`contact_phones`](#contact_phones), [`contacts`](#contacts), [`customer_loans`](#customer_loans), [`customer_merges`](#customer_merges), [`customer_sites`](#customer_sites), [`duplicate_candidates`](#duplicate_candidates), [`identity_documents`](#identity_documents), [`ingest_keys`](#ingest_keys), [`ingest_sources`](#ingest_sources), [`lead_qualifications`](#lead_qualifications), [`lead_score_rules`](#lead_score_rules), [`lead_sources`](#lead_sources), [`lenders`](#lenders), [`opportunities`](#opportunities), [`opportunity_tags`](#opportunity_tags), [`pin_codes`](#pin_codes), [`pipeline_stages`](#pipeline_stages), [`pipelines`](#pipelines), [`provider_calls`](#provider_calls), [`referral_partners`](#referral_partners), [`sizings`](#sizings), [`tags`](#tags), [`tasks`](#tasks), [`whatsapp_message_keys`](#whatsapp_message_keys), [`whatsapp_messages`](#whatsapp_messages), [`whatsapp_milestone_sends`](#whatsapp_milestone_sends), [`whatsapp_milestones`](#whatsapp_milestones), [`whatsapp_templates`](#whatsapp_templates), [`whatsapp_threads`](#whatsapp_threads)
 - **Catalogue, pricing and tax:** [`composite_supply_rules`](#composite_supply_rules), [`item_costs`](#item_costs), [`items`](#items), [`kit_components`](#kit_components), [`kits`](#kits), [`price_change_log`](#price_change_log), [`price_list_items`](#price_list_items), [`price_lists`](#price_lists), [`price_tiers`](#price_tiers), [`pump_curves`](#pump_curves), [`tax_rates`](#tax_rates)
@@ -15,7 +15,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - **Projects and field:** [`checklists`](#checklists), [`cmc_register`](#cmc_register), [`crew_members`](#crew_members), [`crews`](#crews), [`discom_packs`](#discom_packs), [`document_intakes`](#document_intakes), [`document_requests`](#document_requests), [`document_requirements`](#document_requirements), [`document_settings`](#document_settings), [`documents`](#documents), [`project_assignments`](#project_assignments), [`project_cost_lines`](#project_cost_lines), [`project_flow_templates`](#project_flow_templates), [`project_handovers`](#project_handovers), [`project_milestones`](#project_milestones), [`project_signatures`](#project_signatures), [`project_sla_alerts`](#project_sla_alerts), [`projects`](#projects), [`qc_inspections`](#qc_inspections), [`schedule_slots`](#schedule_slots), [`subsidy_applications`](#subsidy_applications), [`subsidy_gate_events`](#subsidy_gate_events), [`subsidy_gates`](#subsidy_gates), [`survey_photos`](#survey_photos), [`surveys`](#surveys), [`unavailability`](#unavailability), [`visit_offers`](#visit_offers)
 - **Finance and costing:** [`dealer_outstanding`](#dealer_outstanding), [`expense_claims`](#expense_claims), [`expense_lines`](#expense_lines), [`expense_reimbursements`](#expense_reimbursements), [`job_budgets`](#job_budgets), [`job_cost_entries`](#job_cost_entries), [`payment_milestone_templates`](#payment_milestone_templates), [`payment_milestones`](#payment_milestones), [`payment_reminders`](#payment_reminders), [`payments`](#payments), [`proforma_lines`](#proforma_lines), [`proformas`](#proformas), [`reconciliation_links`](#reconciliation_links), [`stock_valuation_checks`](#stock_valuation_checks), [`tally_connector_companies`](#tally_connector_companies), [`tally_connector_releases`](#tally_connector_releases), [`tally_connector_update_reports`](#tally_connector_update_reports), [`tally_connectors`](#tally_connectors), [`tally_cursors`](#tally_cursors), [`tally_ledgers`](#tally_ledgers), [`tally_purchase_vouchers`](#tally_purchase_vouchers), [`tally_refused_rows`](#tally_refused_rows), [`tally_snapshots`](#tally_snapshots), [`tally_voucher_tombstones`](#tally_voucher_tombstones), [`tally_vouchers`](#tally_vouchers)
 - **Sales:** [`dealer_terms`](#dealer_terms), [`quote_lines`](#quote_lines), [`quote_versions`](#quote_versions), [`quotes`](#quotes), [`sales_order_lines`](#sales_order_lines), [`sales_orders`](#sales_orders), [`targets`](#targets)
-- **Other:** [`team_membership_changes`](#team_membership_changes)
 - [Planned tables](#planned-tables)
 
 ## Org
@@ -320,6 +319,48 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `roles_read` (select, to public): using `(select app.user_id()) is not null`
 - `roles_update` (update, to public): using `(select app.has_perm('admin.roles.write:all')) and (select app.request_covers_group())`; with check `(select app.has_perm('admin.roles.write:all')) and (select app.request_covers_group())`
+
+### team_membership_changes
+
+**Catalogue entry** (05-database.md §6.1; created in 0451; append-only): Who was in which team, and since when: `entity_id`, `user_id`, `team_id` (empty: in none), `from_at`, `changed_by` (empty for a seed); unique `(entity_id, user_id, from_at)`; `(entity_id, team_id, from_at)` for a team's people. A stay runs from a row to the person's next one in that company, so one is always open and two never overlap, and a person's first row also covers everything before it. Written by the trigger `app.record_team_change()` on `user_entity_roles` alone, as the transaction commits and under the lock of `app.move_work_to_team()`: one row when the team differs from the latest row or there is none, dated the moment it is written; the same roles saved again, a suspension, and a team renamed or archived write nothing. The roles that stood when the record began have a row dated `-infinity`, which no reader is given as a date. Read with `admin.users.write:all` in the request's companies; no request role writes it; a team's figures are read from it by `app.team_actuals()` (§4.1)
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| `id` | uuid | no |  | PK |
+| `entity_id` | smallint | no |  | → `entities.id` |
+| `user_id` | uuid | no |  | → `users.id` |
+| `team_id` | uuid | yes |  | → `teams.id` |
+| `from_at` | timestamp with time zone | no |  |  |
+| `changed_by` | uuid | yes |  | → `principals.id` |
+
+**Primary key**
+
+- (`id`)
+
+**Unique constraints**
+
+- `team_membership_changes_person_key`: (`entity_id`, `user_id`, `from_at`)
+
+**Foreign keys**
+
+- `team_membership_changes_changed_by_principals_id_fk`: (`changed_by`) → `principals` (`id`)
+- `team_membership_changes_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `team_membership_changes_team_id_teams_id_fk`: (`team_id`) → `teams` (`id`)
+- `team_membership_changes_user_id_users_id_fk`: (`user_id`) → `users` (`id`)
+
+**Indexes**
+
+- `team_membership_changes_changed_by_idx` (btree): `changed_by`
+- `team_membership_changes_team_idx` (btree): `entity_id, team_id, from_at`
+- `team_membership_changes_user_idx` (btree): `user_id`
+
+**Triggers**
+
+- `team_membership_changes_append_only`: before update or delete, runs `app.raise_append_only()`
+
+**Row-level security:** enabled and forced; 1 policy.
+
+- `team_membership_changes_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('admin.users.write:all'))`
 
 ### teams
 
@@ -11572,7 +11613,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### targets
 
-**Catalogue entry** (05-database.md §6.4; created in 0126; append-only): `entity_id`, `scope` (`caller`, `team`), `subject_id` (the person or the team; no foreign key, the policy and the command check it), `team_id` (the team the subject belonged to when the target was set, the team itself for a team target: how a team lead reads their callers' targets), `metric` (`calls`, `qualified`, `orders`, `kw`), `period` (`day`, `week` from a Monday, `month` from the 1st: `starts_on` must be the first day of its period, a check), `starts_on` (IST), `value` (`numeric(12,2)`, 0 or more; 0 takes a target away), `set_by`, `set_at`. One row each time a target is set, never changed; the target for a period is the row of the subject, metric and period with the latest `starts_on` not after the period's first day, then the latest `set_at`, so a target holds for every later period of its kind until a newer one is set. No target has a default: the table starts empty. The progress against a target is worked out by `app.target_actuals()` and never stored. Read by the subject (their own and, for a member of the team, the team's), by a holder of `sales.targets.write` over the team (a team lead: the team's and, by their team now, its callers': a caller who moved to another team is read by the new team's lead from then on, whatever `team_id` the row records, through `app.target_caller_in_team()`), the company (the GM) or any (the Executive); set by a holder of `sales.targets.write` as themselves, for an active person who holds `calls.log` and a role in the company whose team is the row's team (`app.target_caller_ok()`), or a team of the company (a team lead only for their own team); `(entity_id, scope, subject_id, metric, period, starts_on desc, set_at desc, id desc)` serves the target in force, `(team_id, set_at desc)` the team lead's history
+**Catalogue entry** (05-database.md §6.4; created in 0126; append-only): `entity_id`, `scope` (`caller`, `team`), `subject_id` (the person or the team; no foreign key, the policy and the command check it), `team_id` (the team the subject belonged to when the target was set, the team itself for a team target: how a team lead reads their callers' targets), `metric` (`calls`, `qualified`, `orders`, `kw`), `period` (`day`, `week` from a Monday, `month` from the 1st: `starts_on` must be the first day of its period, a check), `starts_on` (IST), `value` (`numeric(12,2)`, 0 or more; 0 takes a target away), `set_by`, `set_at`. One row each time a target is set, never changed; the target for a period is the row of the subject, metric and period with the latest `starts_on` not after the period's first day, then the latest `set_at`, so a target holds for every later period of its kind until a newer one is set. No target has a default: the table starts empty. The progress against a target is worked out by `app.target_actuals()` for a person and `app.team_actuals()` for a team, and never stored. Read by the subject (their own and, for a member of the team, the team's), by a holder of `sales.targets.write` over the team (a team lead: the team's and, by their team now, its callers': a caller who moved to another team is read by the new team's lead from then on, whatever `team_id` the row records, through `app.target_caller_in_team()`), the company (the GM) or any (the Executive); set by a holder of `sales.targets.write` as themselves, for an active person who holds `calls.log` and a role in the company whose team is the row's team (`app.target_caller_ok()`), or a team of the company (a team lead only for their own team); `(entity_id, scope, subject_id, metric, period, starts_on desc, set_at desc, id desc)` serves the target in force, `(team_id, set_at desc)` the team lead's history
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -11621,50 +11662,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `targets_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and set_by = (select app.user_id()) and exists (select 1 from principals p where p.id = targets.set_by and p.kind = 'user') and ((select app.has_perm('sales.targets.write:all')) or (select app.has_perm('sales.targets.write:entity')) or ((select app.has_perm('sales.targets.write:team')) and team_id = (select app.team_id()))) and ((scope = 'caller' and app.target_caller_ok(targets.subject_id, targets.entity_id, targets.team_id)) or (scope = 'team' and exists (select 1 from teams t where t.id = targets.subject_id and (t.entity_id is null or t.entity_id = targets.entity_id))))`
 - `targets_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((scope = 'caller' and subject_id = (select app.user_id())) or (scope = 'team' and subject_id = (select app.team_id())) or (select app.has_perm('sales.targets.write:entity')) or (select app.has_perm('sales.targets.write:all')) or ((select app.has_perm('sales.targets.write:team')) and scope = 'caller' and app.target_caller_in_team(subject_id, entity_id, (select app.team_id()))))`
-
-## Other
-
-### team_membership_changes
-
-**Catalogue entry:** none in 05-database.md §6.
-
-| Column | Type | Null | Default | Key |
-|---|---|---|---|---|
-| `id` | uuid | no |  | PK |
-| `entity_id` | smallint | no |  | → `entities.id` |
-| `user_id` | uuid | no |  | → `users.id` |
-| `team_id` | uuid | yes |  | → `teams.id` |
-| `from_at` | timestamp with time zone | no |  |  |
-| `changed_by` | uuid | yes |  | → `principals.id` |
-
-**Primary key**
-
-- (`id`)
-
-**Unique constraints**
-
-- `team_membership_changes_person_key`: (`entity_id`, `user_id`, `from_at`)
-
-**Foreign keys**
-
-- `team_membership_changes_changed_by_principals_id_fk`: (`changed_by`) → `principals` (`id`)
-- `team_membership_changes_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
-- `team_membership_changes_team_id_teams_id_fk`: (`team_id`) → `teams` (`id`)
-- `team_membership_changes_user_id_users_id_fk`: (`user_id`) → `users` (`id`)
-
-**Indexes**
-
-- `team_membership_changes_changed_by_idx` (btree): `changed_by`
-- `team_membership_changes_team_idx` (btree): `entity_id, team_id, from_at`
-- `team_membership_changes_user_idx` (btree): `user_id`
-
-**Triggers**
-
-- `team_membership_changes_append_only`: before update or delete, runs `app.raise_append_only()`
-
-**Row-level security:** enabled and forced; 1 policy.
-
-- `team_membership_changes_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('admin.users.write:all'))`
 
 ## Planned tables
 
