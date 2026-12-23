@@ -60,6 +60,12 @@ const NameCursor = z.object({ name: z.string(), id: z.string() }).strict();
 const TimeCursor = z.object({ at: z.string(), id: z.string() }).strict();
 const DayCursor = z.object({ date: z.string(), id: z.string() }).strict();
 
+/** The month before a `YYYY-MM` month. */
+export function previousMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
+}
+
 /** The first and last day of a `YYYY-MM` month. */
 export function monthSpan(month: string): { from: string; to: string } {
   const [y, m] = month.split('-').map(Number) as [number, number];

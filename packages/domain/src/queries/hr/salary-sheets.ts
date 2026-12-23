@@ -44,7 +44,7 @@ import {
 import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { monthEndOf } from '../finance/stock-valuation';
-import { monthSpan } from './attendance';
+import { monthSpan, previousMonth } from './attendance';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 /**
@@ -490,12 +490,6 @@ export async function checkSalarySheetMonth(
         ? encodeCursor({ id: last.employeeId, at: start + page.length })
         : null,
   });
-}
-
-/** The month before a `YYYY-MM` month. */
-function previousMonth(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
 }
 
 const DAY_MS = 86_400_000;

@@ -29,6 +29,7 @@ import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { fromPaise, toPaise } from '../../money/paise';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { previousMonth } from './attendance';
 
 /**
  * HR3's reads (docs/03-roadmap-appendix/phase5.md §8.3): the closed months, a month's payees and a
@@ -237,12 +238,6 @@ export async function listIncentiveMonth(
   });
 }
 
-/** The month before a `YYYY-MM` month. */
-function monthBefore(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
-}
-
 interface PayeeSums {
   kind: IncentivePayeeKind;
   payee: string;
@@ -285,7 +280,7 @@ export async function readIncentiveMonthSummary(
   );
   requireCompany(ctx, input.entityId);
   checkPermission(ctx.principal, 'hr.incentive.manage', 'all');
-  const before = monthBefore(input.month);
+  const before = previousMonth(input.month);
   const c = schema.incentiveCloses;
   const closes = await ctx.tx
     .select({ month: c.month, confirmedAt: c.confirmedAt })
