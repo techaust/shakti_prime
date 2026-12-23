@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 // The files that define the checks (owner, 13-10-2026): the merge workflow waits for the owner's
@@ -78,6 +80,9 @@ const CHECK_FILES = [
   'packages/tokens/scripts/build-css.ts',
   'packages/db/drizzle.config.ts',
   'apps/web/e2e/setup/server-env.ts',
+  'apps/web/e2e/support/parts.ts',
+  'tools/load/check-harness.mjs',
+  'tools/load/lib/harness.js',
   'packages/db/tests/global-setup.ts',
   'apps/web/tests/file-setup.ts',
   'apps/field/src/test/setup.ts',
@@ -90,6 +95,37 @@ const CHECK_FILES = [
   '.editorconfig',
   '.env',
 ];
+
+const PLAYWRIGHT_CONFIG = 'apps/web/playwright.config.ts';
+
+/**
+ * The repository's own files that a program of the web app loads by its imports (`import()` and
+ * types included), followed as far as they lead. An import that leads to no file is given by its
+ * own words, so that it is not passed over.
+ */
+function ownImports(entry: string, text = readFileSync(`${root}${entry}`, 'utf8')): string[] {
+  const options: ts.CompilerOptions = {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    allowJs: true,
+    resolveJsonModule: true,
+    paths: { '@/*': [`${root}apps/web/src/*`] },
+  };
+  const found = new Set<string>();
+  const follow = (file: string, source: string): void => {
+    for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
+      if (isBuiltin(fileName)) continue;
+      const target = ts.resolveModuleName(fileName, join(root, file), options, ts.sys)
+        .resolvedModule?.resolvedFileName;
+      const path = target === undefined ? fileName : relative(root, target).replaceAll('\\', '/');
+      if (path.includes('node_modules/') || found.has(path)) continue;
+      found.add(path);
+      if (target !== undefined) follow(path, readFileSync(target, 'utf8'));
+    }
+  };
+  follow(entry, text);
+  return [...found].sort();
+}
 
 describe('the checks that wait for the owner', () => {
   it('are named once, for the merge rule and for judging a push after the label', () => {
@@ -189,6 +225,10 @@ describe('the checks that wait for the owner', () => {
       'apps/web/e2e/setup/seed.ts',
       'apps/web/e2e/setup/orders.ts',
       'apps/web/e2e/support/sign-in.ts',
+      'apps/web/e2e/support/snap.ts',
+      'tools/load/run.js',
+      'tools/load/lib/harness.test.mjs',
+      'tools/load/lib/summary.js',
       'apps/web/scripts/demo-data.ts',
       'apps/web/scripts/js-budget.test.ts',
       'apps/field/src/test/fake-api.ts',
@@ -201,6 +241,30 @@ describe('the checks that wait for the owner', () => {
       'docs/gitleaks.toml.md',
     ]) {
       expect({ path, waits: waits(path) }).toEqual({ path, waits: false });
+    }
+  });
+
+  it('wait for the owner on every file the Playwright config imports', () => {
+    const waits = checksRule(RULE_LINES);
+    const unnamed = (paths: string[]) => paths.filter((path) => !waits(path));
+    const imported = ownImports(PLAYWRIGHT_CONFIG);
+    expect(imported).toContain('apps/web/e2e/setup/server-env.ts');
+    // A file listed here decides which journeys run: name it in CHECKS_PATH and in CHECK_FILES.
+    expect(unnamed(imported)).toEqual([]);
+    // Each way to import is read: a new one in a copy of the config is found, with what it leads to.
+    const config = readFileSync(`${root}${PLAYWRIGHT_CONFIG}`, 'utf8');
+    for (const [line, files] of [
+      ["import './e2e/support/clock';", ['apps/web/e2e/support/clock.ts']],
+      ["export * from '@/screens/ist';", ['apps/web/src/screens/ist.ts']],
+      [
+        "import { signIn } from './e2e/support/sign-in';",
+        ['apps/web/e2e/support/sign-in.ts', 'apps/web/e2e/support/totp.ts'],
+      ],
+      ["await import('../../tools/lint/none.mjs');", ['../../tools/lint/none.mjs']],
+    ] as const) {
+      expect(unnamed(ownImports(PLAYWRIGHT_CONFIG, `${line}\n${config}`))).toEqual(
+        expect.arrayContaining([...files]),
+      );
     }
   });
 
@@ -1580,6 +1644,9 @@ const dev = (version?: string) => ({
   devDependencies: { typescript: '~5.9.3', ...(version === undefined ? {} : { vitest: version }) },
 });
 
+/** Names of an archive in the package's own folder that read almost as a version. */
+const ARCHIVES = ['1-a.tgz', 'x-a.tgz', '5.0.0-a.tgz', '1.0.0-a.tar.gz', '1.0.0-a.tar'];
+
 describe.skipIf(noJq)('a look at a pull request that changes a package.json', () => {
   const WAITS = `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${PACKAGE} (a key the checks depend on)); waits for the owner's checks-ok label\n`;
 
@@ -1608,6 +1675,7 @@ describe.skipIf(noJq)('a look at a pull request that changes a package.json', ()
     { what: 'from one folder to another', from: 'link:../new', to: 'link:../other' },
     { what: 'from a folder to a range', from: 'link:../new', to: '^5.1.2' },
     { what: 'taken out as a folder', from: 'link:../new', to: undefined },
+    ...ARCHIVES.map((to) => ({ what: `to the archive ${to}`, from: '^5.1.2', to })),
   ])('waits for the label: a dependency moved $what', ({ from, to }) => {
     const result = look({
       scene: repackaged(packageJson(dev(from)), packageJson(dev(to))),
@@ -1644,6 +1712,7 @@ describe.skipIf(noJq)('a look at a pull request that changes a package.json', ()
     { what: 'its version', pushed: { version: '2.0.0' } },
     { what: 'a dependency bumped', pushed: dev('^5.2.0') },
     { what: 'a dependency added by its range', pushed: dev('^5.1.2 || ^6.0.0-rc.1') },
+    { what: 'a dependency moved to a version before its release', pushed: dev('5.2.0-rc.1') },
     { what: 'a dependency taken out', pushed: dev() },
     {
       what: 'a Dependabot group',
@@ -1685,20 +1754,42 @@ describe.skipIf(noJq)('a look at a pull request that changes a package.json', ()
 });
 
 describe.skipIf(noJq)('a plain version range', () => {
-  const ranges = (values: unknown[]): unknown => {
+  const ranges = (values: unknown[]): unknown[] => {
     const program = `${PACKAGE_KEYS} map(plain_range)`;
     const result = spawnSync('jq', ['-c', program], {
       input: JSON.stringify(values),
       encoding: 'utf8',
     });
     expect(result.stderr).toBe('');
-    return JSON.parse(result.stdout);
+    return JSON.parse(result.stdout) as unknown[];
   };
 
   it('is a version, or versions with their operators', () => {
     const plain = ['1.2.3', '^1.2.3', '~5.9.3', '>=24', '1.x', '*', 'v1.2', '=1.2.3-rc.1+b.2'];
-    const joined = ['^1 || ^2', '1.0.0 - 2.0.0', '>=1.0 <2', '>= 1.2.3  <3'];
-    expect(ranges([...plain, ...joined])).toEqual([...plain, ...joined].map(() => true));
+    const before = ['5.0.0-rc.1', '^19.0.0-beta-20261201', '1.0.0-tar.1', '1.0.0-tgz', '1.0.0+tar'];
+    const joined = ['^1 || ^2', '1.0.0 - 2.0.0', '>=1.0 <2', '>= 1.2.3  <3', '^5 || 6.0.0-rc.1'];
+    const all = [...plain, ...before, ...joined];
+    const answers = ranges(all);
+    expect(all.filter((_, i) => answers[i] !== true)).toEqual([]);
+  });
+
+  it('is every version the repository takes from the registry', () => {
+    const folders = ['apps', 'packages', 'tools'].flatMap((parent) =>
+      readdirSync(`${root}${parent}`).map((name) => `${parent}/${name}/`),
+    );
+    const manifests = ['', ...folders]
+      .map((folder) => `${root}${folder}package.json`)
+      .filter((path) => existsSync(path))
+      .map((path) => JSON.parse(readFileSync(path, 'utf8')) as Record<string, object | undefined>);
+    const kinds = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+    const versions = manifests.flatMap((manifest) =>
+      kinds.flatMap((kind) => Object.values(manifest[kind] ?? {}) as string[]),
+    );
+    // One that names its source (`workspace:`) is none.
+    const registry = [...new Set(versions)].filter((version) => !version.includes(':'));
+    expect(registry.length).toBeGreaterThan(50);
+    const answers = ranges(registry);
+    expect(registry.filter((_, i) => answers[i] !== true)).toEqual([]);
   });
 
   it('is nothing else', () => {
@@ -1718,10 +1809,23 @@ describe.skipIf(noJq)('a plain version range', () => {
       'link:../x\n1.0.0',
       '1.0.0\n',
       '1.0.0 link:../x',
+      'workspace:*',
       5,
       null,
+      ...ARCHIVES,
+      '5.0.0-A.TGZ',
+      'v1.0.0-a.tar.gz',
+      '1.0.0+a.tgz',
+      '1.0.0-a.tgz || ^1.0.0',
+      '^1.0.0 || 1.0.0-a.tar',
+      // A prerelease follows three numbers only.
+      '1-a',
+      '1.2-rc.1',
+      '1.x-a',
+      '*-a',
     ];
-    expect(ranges(others)).toEqual(others.map(() => false));
+    const answers = ranges(others);
+    expect(others.filter((_, i) => answers[i] !== false)).toEqual([]);
   });
 });
 

@@ -128,10 +128,12 @@ jobs:
           or test("(^|/)tests/(global|file)-setup\\.[cm]?[jt]s$")
           or . == "apps/field/src/test/setup.ts"
           or . == "apps/web/e2e/setup/server-env.ts"
+          or . == "apps/web/e2e/support/parts.ts"
           or test("^apps/web/scripts/(check-)?js-budget\\.ts$")
           or test("^packages/tokens/scripts/")
           or test("^tools/lint/")
           or test("^tools/copy-lint/src/")
+          or test("^tools/load/(check-harness\\.mjs|lib/harness\\.js)$")
           or test("(^|/)\\.env$")
           or test("(^|/)pnpm-workspace\\.yaml$")
           or test("(^|/)package\\.(json5|yaml)$")
@@ -159,13 +161,15 @@ jobs:
       # - `babel`, `prettier` and `jest`, where those tools take settings from;
       # - each dependency that is no plain version range: a package of the workspace, a folder, an
       #   alias or an address can stand under a tool's name. A change of a range is an ordinary
-      #   dependency bump, whose lockfile pnpm checks. `packageManager`, `engines` and
-      #   `devEngines` do not count.
+      #   dependency bump, whose lockfile pnpm checks. A prerelease has three numbers
+      #   before it (`5.0.0-rc.1`), and what ends as an archive's name does (`.tgz`, `.tar`,
+      #   `.tar.gz`) is no plain version. `packageManager`, `engines` and `devEngines` do not count.
       PACKAGE_KEYS: |
         def plain_range:
-          "(?:[0-9]+|[xX*])(?:\\.(?:[0-9]+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?" as $version
+          "(?:[0-9]+\\.[0-9]+\\.[0-9]+-[0-9A-Za-z.-]+|(?:[0-9]+|[xX*])(?:\\.(?:[0-9]+|[xX*])){0,2})(?:\\+[0-9A-Za-z.-]+)?" as $version
           | "(?:(?:~>|[<>]=?|[~^=])\\s*)?v?\($version)" as $one
-          | type == "string" and test("\\A\($one)(?:(?:\\s*\\|\\|\\s*|\\s+-\\s+|\\s+)\($one))*\\z");
+          | type == "string" and test("\\A\($one)(?:(?:\\s*\\|\\|\\s*|\\s+-\\s+|\\s+)\($one))*\\z")
+            and (test("\\.(?:tgz|tar|tar\\.gz)(?:[\\s|]|\\z)"; "i") | not);
         def package_keys:
           def list($key): .[$key] // {}
             | if type == "object" then to_entries[] | {key: "\($key).\(.key)", value}
