@@ -113,8 +113,22 @@ export const OwnEmployeeDto = z
   .strict();
 export type OwnEmployeeDto = z.infer<typeof OwnEmployeeDto>;
 
+/** The names a waiting request's row gives of the others away. */
+export const LEAVE_AWAY_NAMES = 3;
+
 /** A waiting request an approver may decide, with the person's balance of its type. */
-export const LeaveToDecideDto = LeaveRequestRowDto.extend({ balance: z.number() }).strict();
+export const LeaveToDecideDto = LeaveRequestRowDto.extend({
+  balance: z.number(),
+  /** What is left once it is approved. */
+  leftAfter: z.number(),
+  /**
+   * The others on approved leave on some of its days, of the people the caller reads in the
+   * request's company: how many, and the first few names. Never the kind of leave or a note.
+   */
+  othersAway: z
+    .object({ count: z.number().int().min(0), names: z.array(z.string()).max(LEAVE_AWAY_NAMES) })
+    .strict(),
+}).strict();
 export type LeaveToDecideDto = z.infer<typeof LeaveToDecideDto>;
 
 /** The most requests each list of the leave screen shows. */

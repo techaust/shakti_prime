@@ -1,0 +1,100 @@
+import {
+  DomainError,
+  hasGrant,
+  LEAVE_AWAY_DAYS_MAX,
+  LEAVE_AWAY_PEOPLE_MAX,
+  LeaveAwayDto,
+  LeavePreviewDto,
+  LeavePreviewInput,
+  ReadLeaveAwayInput,
+} from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
+import { sql } from 'drizzle-orm';
+import { checkPermission } from '../../command/run-command';
+import {
+  assertLeaveSpan,
+  assertLeaveTypeOffered,
+  personAskedFor,
+  workingDaysOf,
+} from '../../hr/leave-asking';
+import { approvedAway } from '../../hr/leave-away';
+import { datesBetween, spanDays } from '../../hr/leave-days';
+import { parseQueryInput } from '../parse-input';
+
+/**
+ * What asking for leave and deciding it show beside HR1's leave screen
+ * (docs/runs/phase7/vs-people.md points 14 and 17), under the caller's own row security.
+ */
+
+type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+/**
+ * Leave before it is asked for: the working days it takes and what is then left. It asks and
+ * refuses what `hr.leave.request` does and counts with the same function, so what is shown is what
+ * is stored; only a span with no working day is answered with 0 instead of being refused.
+ */
+export async function readLeavePreview(ctx: Ctx, rawInput: unknown): Promise<LeavePreviewDto> {
+  const input = parseQueryInput(LeavePreviewInput, rawInput, 'hr.leave.preview');
+  checkPermission(ctx.principal, 'hr.leave.request', 'own');
+  const person = await personAskedFor(ctx, input.employeeId);
+  assertLeaveSpan(input.fromDate, input.toDate);
+  await assertLeaveTypeOffered(ctx.tx, person.entityId, input.leaveTypeId);
+  const days = await workingDaysOf(ctx.tx, person, input.fromDate, input.toDate);
+  const [held] = (await ctx.tx.execute(sql`
+    select (select coalesce(sum(b.days), 0) from leave_balances b
+             where b.employee_id = ${person.id} and b.leave_type_id = ${input.leaveTypeId})::text
+             as balance,
+           (select coalesce(sum(r.days), 0) from leave_requests r
+             where r.employee_id = ${person.id} and r.leave_type_id = ${input.leaveTypeId}
+               and r.state = 'requested')::text as waiting`)) as unknown as {
+    balance: string;
+    waiting: string;
+  }[];
+  const balance = Number(held?.balance ?? 0);
+  return LeavePreviewDto.parse({
+    days,
+    balance,
+    leftAfter: balance - days,
+    waitingDays: Number(held?.waiting ?? 0),
+  });
+}
+
+/**
+ * Who is on approved leave in one company between two days, for whoever decides leave: only of the
+ * people whose leave the caller reads, which `wholeCompany` tells apart from everyone.
+ */
+export async function readLeaveAway(ctx: Ctx, rawInput: unknown): Promise<LeaveAwayDto> {
+  const input = parseQueryInput(ReadLeaveAwayInput, rawInput, 'hr.leave.away');
+  checkPermission(ctx.principal, 'hr.leave.approve', 'team');
+  if (!ctx.entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'company outside the request scope', {
+      reason: 'config_company_scope',
+    });
+  }
+  assertLeaveSpan(input.fromDate, input.toDate);
+  if (spanDays(input.fromDate, input.toDate) > LEAVE_AWAY_DAYS_MAX) {
+    throw new DomainError('validation_failed', 'too many days at once', {
+      max: LEAVE_AWAY_DAYS_MAX,
+    });
+  }
+  const away = await approvedAway(ctx.tx, [input.entityId], input.fromDate, input.toDate);
+  const onDay = new Map<string, number>();
+  for (const a of away) {
+    // Nobody has two approved requests on one day (leave_requests_no_overlap).
+    for (const d of datesBetween(a.fromDate, a.toDate)) onDay.set(d, (onDay.get(d) ?? 0) + 1);
+  }
+  return LeaveAwayDto.parse({
+    wholeCompany: hasGrant(ctx.principal.permissions, 'hr.leave.approve', 'entity'),
+    days: datesBetween(input.fromDate, input.toDate).map((date) => ({
+      date,
+      people: onDay.get(date) ?? 0,
+    })),
+    peopleCount: new Set(away.map((a) => a.employeeId)).size,
+    people: away.slice(0, LEAVE_AWAY_PEOPLE_MAX).map((a) => ({
+      employeeId: a.employeeId,
+      name: a.name,
+      fromDate: a.fromDate,
+      toDate: a.toDate,
+    })),
+  });
+}

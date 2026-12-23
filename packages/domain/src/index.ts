@@ -1367,10 +1367,13 @@ export {
 export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
 export { planClose, slabAmount, splitByOrder } from './hr/incentives';
 export {
+  hasIncentiveLines,
   incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   listIncentiveRules,
+  readIncentiveMonthSummary,
   readIncentiveStatement,
 } from './queries/hr/incentives';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
@@ -1409,10 +1412,15 @@ export {
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
+  readAttendanceDayCounts,
   readMyAttendanceMonth,
   readTeamAttendanceDay,
   readTeamAttendanceMonth,
 } from './queries/hr/attendance';
+// My work and people (docs/runs/phase7/vs-people.md).
+export { listAttendanceToDecide, readAttendanceDecision } from './queries/hr/attendance-to-decide';
+export { readLeaveAway, readLeavePreview } from './queries/hr/leave-reads';
+export { listStaff, readPersonFigures } from './queries/hr/staff';
 export {
   attendanceDayWindow,
   attendanceTotals,

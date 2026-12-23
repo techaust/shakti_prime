@@ -8,6 +8,7 @@ import {
   HolidayListDto,
   HrChoicesDto,
   HrChoicesInput,
+  LEAVE_AWAY_NAMES,
   LEAVE_SCREEN_ROWS,
   LeaveScreenDto,
   LeaveTypeListDto,
@@ -23,6 +24,7 @@ import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { approvedAway, othersAway, type AwaySpan } from '../../hr/leave-away';
 import {
   toEmployeeDto,
   toLeaveMovementDto,
@@ -288,10 +290,27 @@ export async function getHrChoices(ctx: QueryContext, rawInput: unknown): Promis
   return HrChoicesDto.parse({ shifts, managers, people });
 }
 
+/** The approved leave the caller reads over the days of these requests, in their companies. */
+async function awayBeside(
+  ctx: QueryContext,
+  requests: readonly LeaveRequestRowDto[],
+): Promise<AwaySpan[]> {
+  if (requests.length === 0) return [];
+  // Calendar dates written `YYYY-MM-DD` sort as text.
+  const from = requests.map((r) => r.fromDate).sort()[0] ?? '';
+  const to =
+    requests
+      .map((r) => r.toDate)
+      .sort()
+      .at(-1) ?? '';
+  return approvedAway(ctx.tx, [...new Set(requests.map((r) => r.entityId))], from, to);
+}
+
 /**
  * HR › Leave: the caller's own records, the leave types offered to them, their balances and
  * requests; and, to a holder of `hr.leave.approve`, the waiting requests of the people they may
- * decide for (never their own), oldest first, each with the person's balance of its type.
+ * decide for (never their own), oldest first, each with the person's balance of its type, what is
+ * then left and who else is away on its days.
  */
 export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto> {
   const e = schema.employees;
@@ -327,18 +346,25 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
       )
     : [];
   const waitingBalances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
+  const away = await awayBeside(ctx, waiting);
   return LeaveScreenDto.parse({
     own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
     leaveTypes,
     balances,
     requests,
-    toDecide: waiting.map((w) => ({
-      ...w,
-      balance:
+    toDecide: waiting.map((w) => {
+      const balance =
         waitingBalances.find(
           (b) => b.employeeId === w.employeeId && b.leaveTypeId === w.leaveTypeId,
-        )?.days ?? 0,
-    })),
+        )?.days ?? 0;
+      const others = othersAway(w, away);
+      return {
+        ...w,
+        balance,
+        leftAfter: balance - w.days,
+        othersAway: { count: others.length, names: others.slice(0, LEAVE_AWAY_NAMES) },
+      };
+    }),
   });
 }
 
