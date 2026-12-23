@@ -7,6 +7,7 @@ import {
 import { appVersion, phoneDetails, type PhoneDetails } from '../config';
 import type { MessageKey, MessageValues } from '../i18n';
 import { errorKey } from '../i18n';
+import type { LoopOutcome } from '../sync/loop';
 import type { Api, ApiResult } from './api';
 import { tokenStore, type KeptMinimum, type StoredPerson } from './token-store';
 
@@ -49,6 +50,15 @@ export const LOCK_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
  * be minutes away from the server's, and the answer may be long on its way.
  */
 export const REFRESH_BEFORE_EXPIRY_MS = 60 * 1000;
+
+/** How long a sign-in waits for the sign-out before it to reach the office. */
+export const OWED_SIGN_OUT_WAIT_MS = 10 * 1000;
+
+/**
+ * Answers saying the office holds no sign-in the token can end: the phone need not tell it. Any
+ * other refusal of a sign-out (no signal, the office's own trouble, the update gate) is tried again.
+ */
+const ENDED_AT_OFFICE = new Set(['refresh_expired', 'refresh_reused', 'device_revoked']);
 
 /** Reasons that end the phone's sign-in: the person signs in again with their password. */
 const SIGNED_OUT = new Set([
@@ -130,11 +140,15 @@ export interface SessionOptions {
   now?: () => number;
   /** The phone's model and Android version, sent with a sign-in so Team members can tell phones apart. */
   phone?: () => PhoneDetails;
+  /** Waits that many milliseconds. */
+  pause?: (ms: number) => Promise<void>;
 }
 
 export function createSession(api: Api, store: Store = tokenStore, options: SessionOptions = {}) {
   const now = options.now ?? (() => Date.now());
   const phone = options.phone ?? phoneDetails;
+  const pause =
+    options.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let state: SessionState = { status: 'loading' };
   /** The access token, in memory only. */
   let access: Access | undefined;
@@ -147,11 +161,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   let openingSince: number | undefined;
   /** The app opening once the code is no longer due; one at a time, however many ask. */
   let openingAfterCode: Promise<void> | undefined;
-  /**
-   * The sign-in the person is signing out of, until Sign out ends or they sign in again: nothing
-   * opens the app meanwhile.
-   */
-  let leaving: number | undefined;
+  /** The sign-out on its way to the office; one at a time, however many ask. */
+  let sendingSignOut: Promise<LoopOutcome> | undefined;
   /** Counts the phone's sign-ins and sign-outs, so a late answer is known for an earlier one's. */
   let signIn = 0;
   /** Counts the times the app closed (locked or signed out), so a late answer never opens it. */
@@ -175,12 +186,86 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     for (const listener of listeners) listener();
   };
 
-  async function signOutHere(notice?: MessageKey): Promise<void> {
+  /** When a refresh token asked for at `askedAt` ends, on this phone's clock. */
+  const endOf = (askedAt: number) => askedAt + TOKEN_LIFETIMES.mobileRefresh * 1000;
+
+  /**
+   * Ends the sign-in on this phone. Unless the office ended it first, the office is owed the
+   * sign-out: its token moves to where `sendOwedSignOut()` finds it before anything is removed, so
+   * an app closed in between still signs out at its next start.
+   */
+  async function signOutHere(notice?: MessageKey, office: 'owed' | 'knows' = 'owed'): Promise<void> {
     access = undefined;
     signIn += 1;
     closed += 1;
+    if (office === 'owed') {
+      const refreshToken = await store.refreshToken();
+      if (refreshToken !== null) {
+        const until = (await store.refreshTokenEnds()) ?? endOf(now());
+        await store.saveOwedSignOut({ refreshToken, until });
+      }
+    }
     await store.clear();
     setState(notice === undefined ? { status: 'signedOut' } : { status: 'signedOut', notice });
+  }
+
+  /**
+   * Keeps the refresh token of a pair that `from` was exchanged for, asked at `askedAt` under the
+   * sign-in `at`; false when that sign-in ended meanwhile. The office then holds the new token as
+   * the phone's own, so it takes the old one's place in the sign-out still owed.
+   */
+  async function keepRefreshToken(
+    from: string,
+    pair: MobileTokenResponse,
+    at: number,
+    askedAt: number,
+  ): Promise<boolean> {
+    const until = endOf(askedAt);
+    if (signIn === at) {
+      await store.saveRefreshToken(pair.refreshToken, until);
+      if (signIn === at) return true;
+      if ((await store.refreshToken()) === pair.refreshToken) await store.forgetRefreshToken();
+    }
+    if ((await store.owedSignOut())?.refreshToken === from) {
+      await store.saveOwedSignOut({ refreshToken: pair.refreshToken, until });
+    }
+    return false;
+  }
+
+  /**
+   * Tells the office of a sign-out it has not heard of, until it answers or the token ends by
+   * itself, and then forgets the token. The office ends only the sign-in whose token this is, so
+   * one that arrives late, after someone else signed in on the phone, changes nothing.
+   */
+  async function tellOffice(): Promise<LoopOutcome> {
+    for (;;) {
+      const owed = await store.owedSignOut();
+      if (owed === null) return { kind: 'done' };
+      if (now() < owed.until) {
+        const answer = await api.revoke(owed.refreshToken, await store.deviceId());
+        // A refresh answered meanwhile put a newer token here: that one is sent as well.
+        const held = await store.owedSignOut();
+        if (held?.refreshToken !== owed.refreshToken) continue;
+        if (!answer.ok && !ENDED_AT_OFFICE.has(answer.reason)) {
+          if (answer.reason === 'offline') return { kind: 'offline' };
+          const { reason, retryAfterMs } = answer;
+          return {
+            kind: 'refused',
+            reason,
+            ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+          };
+        }
+      }
+      await store.forgetOwedSignOut();
+      return { kind: 'done' };
+    }
+  }
+
+  function sendOwedSignOut(): Promise<LoopOutcome> {
+    sendingSignOut ??= tellOffice().finally(() => {
+      sendingSignOut = undefined;
+    });
+    return sendingSignOut;
   }
 
   /**
@@ -226,7 +311,9 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     }
     if (SIGNED_OUT.has(reason)) {
       // Already signed out: the sign-in screen keeps the reason it was given first.
-      if (state.status !== 'signedOut') await signOutHere(errorKey(reason));
+      if (state.status !== 'signedOut') {
+        await signOutHere(errorKey(reason), ENDED_AT_OFFICE.has(reason) ? 'knows' : 'owed');
+      }
       return true;
     }
     return false;
@@ -245,10 +332,13 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     const askedAt = now();
     const answer = await api.refresh(token, deviceId);
     const held = await store.refreshToken();
-    if (signIn !== at || held === null) return SIGN_IN_GONE;
+    if (signIn !== at || held === null) {
+      if (answer.ok) await keepRefreshToken(token, answer.data, at, askedAt);
+      return SIGN_IN_GONE;
+    }
     if (held !== token) return freshAccess() ?? rotate();
     if (answer.ok) {
-      await store.saveRefreshToken(answer.data.refreshToken);
+      if (!(await keepRefreshToken(token, answer.data, at, askedAt))) return SIGN_IN_GONE;
       return { ok: true, data: keepAccess(answer.data, askedAt) };
     }
     if (answer.reason === CODE_DUE) askForCode();
@@ -302,8 +392,9 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     for (let refreshed = false; ; refreshed = true) {
       if (!bearer.ok) return bearer;
       const answer = await send(bearer.data.token);
-      if (answer.ok) return answer;
+      // A yes too: what it brings is for a person no longer signed in here.
       if (signIn !== at) return SIGN_IN_GONE;
+      if (answer.ok) return answer;
       if (answer.reason !== 'unauthorized') return answer;
       if (refreshed && now() < bearer.data.useUntil) return answer;
       access = undefined;
@@ -318,9 +409,9 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     return 'offline';
   }
 
-  /** SR1-M1: opens the app from the code screen, unless the person is signing out from it. */
+  /** SR1-M1: opens the app from the code screen. */
   function openAfterCode(): Promise<void> {
-    if (state.status !== 'codeDue' || leaving !== undefined) return Promise.resolve();
+    if (state.status !== 'codeDue') return Promise.resolve();
     openingAfterCode ??= opened().finally(() => {
       openingAfterCode = undefined;
     });
@@ -341,7 +432,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       // Another opening, after a lock, may be under way by now.
       if (openingSince === at) openingSince = undefined;
     }
-    if (me === 'refused' || closed !== at || leaving !== undefined) return;
+    if (me === 'refused' || closed !== at) return;
     if (me === 'offline') {
       // F5: offline, the minimum kept from the last answer still holds the gate.
       const kept = await store.keptMinimum();
@@ -391,7 +482,11 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     },
 
     async start(): Promise<void> {
-      if ((await store.refreshToken()) === null) {
+      const token = await store.refreshToken();
+      // The app was closed while it signed out: the sign-out goes on from there.
+      const leaving = token !== null && (await store.owedSignOut())?.refreshToken === token;
+      if (leaving) await store.clear();
+      if (leaving || token === null) {
         setState({ status: 'signedOut' });
         return;
       }
@@ -400,6 +495,13 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
     async signIn(email: string, password: string, totpCode?: string): Promise<SignInOutcome> {
       const deviceId = await store.deviceId();
+      // The sign-out before this sign-in goes first, unless the office is slow to answer it.
+      if ((await store.owedSignOut()) !== null) {
+        await Promise.race([
+          sendOwedSignOut().catch(() => undefined),
+          pause(OWED_SIGN_OUT_WAIT_MS),
+        ]);
+      }
       const askedAt = now();
       const answer = await api.signIn({
         email,
@@ -424,10 +526,10 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
         };
       }
       signIn += 1;
-      // A Sign out still waiting for the office was from the sign-in before this one.
-      leaving = undefined;
+      // The office ended the sign-in before this one as it took this one.
+      await store.forgetOwedSignOut();
       await store.clear();
-      await store.saveRefreshToken(answer.data.refreshToken);
+      await store.saveRefreshToken(answer.data.refreshToken, endOf(askedAt));
       await store.saveUserId(answer.data.userId);
       keepAccess(answer.data, askedAt);
       setState({ status: 'locked', hasPin: false });
@@ -441,6 +543,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
      * with, and a phone locked or signing out meanwhile keeps the new pair but stays closed.
      */
     async giveCode(code: string): Promise<CodeOutcome> {
+      const at = signIn;
       const token = await store.refreshToken();
       if (token === null) {
         await signOutHere();
@@ -449,10 +552,14 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       const deviceId = await store.deviceId();
       const askedAt = now();
       const answer = await api.secondFactor(token, deviceId, code.trim());
+      const held = await store.refreshToken();
       // Signed out, or opened by a refresh, meanwhile: the code screen is gone.
-      if ((await store.refreshToken()) !== token) return { ok: true };
+      if (signIn !== at || held !== token) {
+        if (answer.ok && signIn !== at) await keepRefreshToken(token, answer.data, at, askedAt);
+        return { ok: true };
+      }
       if (answer.ok) {
-        await store.saveRefreshToken(answer.data.refreshToken);
+        if (!(await keepRefreshToken(token, answer.data, at, askedAt))) return { ok: true };
         keepAccess(answer.data, askedAt);
         await openAfterCode();
         return { ok: true };
@@ -498,21 +605,17 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     },
 
     /**
-     * Signs this phone out at the server when it can, and here always. A token with little time
-     * left is refreshed first, so the server's row is ended rather than the call refused. A phone
-     * the office signed out while the answer was on its way may hold the next sign-in by then,
-     * which this one leaves alone.
+     * Signs this phone out at once, from any screen, and then tells the office. With no signal the
+     * office hears later: `sendOwedSignOut()` is called again while the sign-in screen shows, at
+     * the app's next start and before the next sign-in.
      */
     async signOut(): Promise<void> {
-      const at = signIn;
-      leaving = at;
-      try {
-        await withBearer((token) => api.revoke(token));
-        if (signIn === at) await signOutHere();
-      } finally {
-        if (leaving === at) leaving = undefined;
-      }
+      await signOutHere();
+      await sendOwedSignOut();
     },
+
+    /** Sends the office a sign-out it has not heard of; `done` when it is owed none. */
+    sendOwedSignOut,
 
     /** The access token for a call: the one in memory while it has time left, else a new one. */
     accessToken: async (): Promise<string | undefined> => {

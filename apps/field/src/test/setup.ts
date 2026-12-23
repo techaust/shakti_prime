@@ -162,6 +162,9 @@ jest.mock('expo-notifications', () => {
     responseListeners: new Set<MockListener<unknown>>(),
     receivedListeners: new Set<MockListener<unknown>>(),
     lastResponse: null as unknown,
+    /** Tokens dropped at Firebase; `dropFails` (an error's code) refuses the next ones. */
+    dropped: 0,
+    dropFails: undefined as string | undefined,
   };
   const subscription = <T>(set: Set<T>, listener: T) => {
     set.add(listener);
@@ -186,6 +189,13 @@ jest.mock('expo-notifications', () => {
         ? Promise.reject(new Error('Default FirebaseApp is not initialized'))
         : Promise.resolve({ type: 'android', data: alerts.token }),
     ),
+    unregisterForNotificationsAsync: jest.fn(() => {
+      if (alerts.dropFails !== undefined) {
+        return Promise.reject(Object.assign(new Error('not dropped'), { code: alerts.dropFails }));
+      }
+      alerts.dropped += 1;
+      return Promise.resolve();
+    }),
     addPushTokenListener: jest.fn((listener: MockListener<MockPushToken>) =>
       subscription(alerts.tokenListeners, listener),
     ),

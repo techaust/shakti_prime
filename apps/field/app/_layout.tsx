@@ -6,7 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createApi } from '../src/auth/api';
 import { endsSession, type SessionState } from '../src/auth/session';
 import { SessionProvider, useSession, useSessionState } from '../src/auth/session-context';
-import { t } from '../src/i18n';
+import { useSignedOutWork } from '../src/auth/signed-out-work';
+import { t, type MessageKey } from '../src/i18n';
 import { CodeAgainScreen } from '../src/screens/code-again-screen';
 import { SignInScreen } from '../src/screens/sign-in-screen';
 import { UnlockScreen } from '../src/screens/unlock-screen';
@@ -59,7 +60,7 @@ function Gate() {
         </View>
       );
     case 'signedOut':
-      return <SignInScreen notice={state.notice} />;
+      return <SignedOut notice={state.notice} />;
     case 'locked':
       return <UnlockScreen key={String(state.hasPin)} hasPin={state.hasPin} />;
     case 'updateRequired':
@@ -69,6 +70,12 @@ function Gate() {
     case 'codeDue':
       return <OpenApp state={state} />;
   }
+}
+
+/** The sign-in screen, while the phone does what a sign-out still asks of it. */
+function SignedOut({ notice }: { notice: MessageKey | undefined }) {
+  useSignedOutWork(phoneDatabase());
+  return <SignInScreen notice={notice} />;
 }
 
 /**

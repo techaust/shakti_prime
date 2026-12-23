@@ -35,9 +35,9 @@ import { uuidv7 } from './uuid';
  *   and so do the later commands of the record it belongs to (F3: a survey behind its photos).
  *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
- * - Each command is the person's who made it. On a shared phone another person's sign-in empties
- *   the records pulled for the earlier one, never their commands: those wait, unsent, until they
- *   sign in again.
+ * - Each command is the person's who made it. A sign-out empties the records pulled for them
+ *   (`forgetRecords`), and so does another person's sign-in on a shared phone, never their
+ *   commands: those wait, unsent, until they sign in again.
  * - A command is dated on the office's clock as the phone last measured it (each answer's
  *   `serverTime`), so a phone whose own clock runs ahead never dates an edit after the office's.
  */
@@ -319,6 +319,41 @@ export interface EngineOptions {
 
 type Choice = 'mine' | 'theirs';
 
+/** The records leave the phone, with the cursor that brought them; inside a write of the store. */
+async function emptyRecords(database: Database): Promise<void> {
+  // The cursor first: were the app closed halfway, the next pull must bring everything again.
+  await database.localStorage.remove(CURSOR_KEY);
+  await database.localStorage.remove(LAST_SYNC_KEY);
+  const operations: Model[] = [];
+  for (const { table } of Object.values(COLLECTION_TABLES)) {
+    const rows = await database.get<Model>(table).query().fetch();
+    for (const row of rows) operations.push(row.prepareDestroyPermanently());
+  }
+  await database.batch(...operations);
+}
+
+/**
+ * The phone is signed out: the records pulled from the office leave it, whoever ended the sign-in.
+ * What the office has not seen stays (the commands, their photos and signatures), each under its
+ * person, who alone sends it once they sign in again. The store then belongs to nobody, so a sync
+ * still on its way writes nothing into it, and it is emptied once however often this is called.
+ */
+export async function forgetRecords(database: Database): Promise<void> {
+  if ((await database.localStorage.get<string>(OWNER_KEY)) === undefined) return;
+  await database.write(async () => {
+    await emptyRecords(database);
+    await database.localStorage.remove(OWNER_KEY);
+  });
+}
+
+/** The store was emptied, or became someone else's, while a pull was on its way. */
+class StoreLeftError extends Error {
+  constructor() {
+    super('the store is no longer the person’s whose pull this is');
+    this.name = 'StoreLeftError';
+  }
+}
+
 export function createSyncEngine(
   database: Database,
   transport: SyncTransport,
@@ -378,6 +413,16 @@ export function createSyncEngine(
     return new Date(now() + offset).toISOString();
   }
 
+  /** A pull's write, which goes ahead only while the store is still this person's. */
+  const writeMine = (work: () => Promise<void>): Promise<void> =>
+    database.write(async () => {
+      if (options.owner !== undefined) {
+        const holder = await database.localStorage.get<string>(OWNER_KEY);
+        if (holder !== owner) throw new StoreLeftError();
+      }
+      await work();
+    });
+
   /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
   async function applyPage(
     changes: readonly SyncChange[],
@@ -386,7 +431,7 @@ export function createSyncEngine(
     serverTime: string,
   ): Promise<number> {
     let applied = 0;
-    await database.write(async () => {
+    await writeMine(async () => {
       const operations: Model[] = [];
       for (const change of changes) {
         if (!isKept(change.collection)) continue; // a collection a newer app keeps
@@ -427,7 +472,7 @@ export function createSyncEngine(
 
   /** After a full pull: every record it did not send leaves the phone. */
   async function dropUnseen(seen: Map<string, Set<string>>): Promise<void> {
-    await database.write(async () => {
+    await writeMine(async () => {
       const operations: Model[] = [];
       for (const [table, ids] of seen) {
         const rows = await database.get<Model>(table).query().fetch();
@@ -469,7 +514,7 @@ export function createSyncEngine(
       if (!data.hasMore) {
         if (full && seen !== undefined) {
           await dropUnseen(seen);
-          await database.write(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
+          await writeMine(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
         }
         return { changes };
       }
@@ -485,16 +530,7 @@ export function createSyncEngine(
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
     await database.write(async () => {
-      if (current !== undefined) {
-        const operations: Model[] = [];
-        for (const { table } of Object.values(COLLECTION_TABLES)) {
-          const rows = await database.get<Model>(table).query().fetch();
-          for (const row of rows) operations.push(row.prepareDestroyPermanently());
-        }
-        await database.batch(...operations);
-        await database.localStorage.remove(CURSOR_KEY);
-        await database.localStorage.remove(LAST_SYNC_KEY);
-      }
+      if (current !== undefined) await emptyRecords(database);
       await database.localStorage.set(OWNER_KEY, owner);
     });
   }
@@ -793,7 +829,7 @@ export function createSyncEngine(
           }
           pulled.changes += after.changes;
         }
-        await database.write(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await writeMine(() => database.localStorage.set(LAST_SYNC_KEY, now()));
         running = false;
         await refreshStatus({ offline: false });
         return {
@@ -802,6 +838,10 @@ export function createSyncEngine(
           sent: pushed.sent,
           toCheck: status.toCheck,
         };
+      } catch (error) {
+        // Signed out while the office's answer was on its way: there is nobody to keep it for.
+        if (error instanceof StoreLeftError) return { kind: 'refused', reason: 'sign_in_gone' };
+        throw error;
       } finally {
         if (running) {
           running = false;
