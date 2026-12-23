@@ -2707,7 +2707,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
       { what: 'one whose text ends in a line end', to: '|\n      Use zod.\n      Now.' },
       { what: 'one that ends in two', to: '|+\n      Use zod.\n' },
       { what: 'one whose first line stands further in', to: '|2-\n        Use zod.\n      Now.' },
-      ...['⚠️ Use zod', '_old_', '$x', '+x', ';x', '~x', 'é', 'Устарел: zod', '\\x', '(x)'].map(
+      ...['⚠️ Use zod', '_old_', '$x', '+x', ';x', '~x', 'é', 'Устарел, zod', '\\x', '(x)'].map(
         (to) => ({ what: to, to }),
       ),
     ].map(({ what, to }) => ({
