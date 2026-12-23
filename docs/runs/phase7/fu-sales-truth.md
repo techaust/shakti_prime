@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | built, reviewed, corrected and prepared; in the merge queue |
-| Next step | none; what a team lead of several companies still misses is fu-customers-across |
+| State | built, reviewed, corrected and prepared; on the queue: the lead's merge of `fix/fu-sales-assistants` (`f7545fe7d`) is checked and passes |
+| Next step | the pull request, after 454 and `fix/fu-sales-assistants`, which this branch holds; what a team lead of several companies still misses is fu-customers-across |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -263,6 +263,15 @@ Skills loaded: none; the brief names none, and no command or table was added.
 **Not run:** every journey, since this session cannot sign in to them. Read only: the changed steps of `catalogue`, `customers`, `dispatch-gates`, `duplicates`, `leads`, `messages`, `orders`, `price-master` and `uat`. No journey signs in as a team lead of two companies, which is why finding 1 passed them. Also not run: the build, the JavaScript budget, the plans (the builder's figures are taken as given), and the pictures: the branch changes none, and the builder expects none to change; the prep must confirm it in the Playwright image, the ready dispatch sheets (`dispatch-gates-loan`, `dispatch-gates-panels`) first, since they now name an e-way bill that is missing. The layout of the duplicate card's two new lines, the merge question's long line on a phone, and the order page's new section was not looked at.
 
 ## Integration prep
+
+### 23-12-2026 (UTC), seat 1, lane 651: on the queue
+The tree checked is the lead's merge of `fix/fu-sales-assistants` (`c6f7d39b3`) into this branch, `f7545fe7d`. Nothing failed and no code was changed. The entry below is the earlier prep, on `main` alone; where the two differ, this one stands.
+
+- **The two clashes, read against both sides:** right. `CardMenu` opens the late menu and offers what `cardActions(lead, can)` answers; `list-dialogs.tsx` takes `istToday` from `screens/ist`. The slice's code changes are the same lines before and after the merge, and no message key is used twice.
+- **Static imports:** the slice brings none of `screens/audit` and none of a menu that is loaded later.
+- **Checks:** typecheck 12 of 12; unit tests domain 4,290, web 1,969 (1 skipped); ESLint on `apps/web/src`; build; `js-budget`, 137 pages within the queue's lower limits, none raised.
+- **Journeys**, `desktop-light` in the Playwright image, each part on a fresh database, pictures compared and none written: part 1 (`catalogue`, `customers`, `duplicates`, `leads`) 52 passed; part 2 (`messages`, `orders`, `quotes`, and `purchase-orders` and `whatsapp-quotes`, which those names also match) 41 passed; none failed, retried or skipped. `price-master`, added because it alone opens the approve question joined by hand, 22 passed (sign-ins included) on part 2's database. None of the pictures these journeys take has to be remade; the other journeys and the other two projects were not run on this tree.
+- **Not in the branch:** the queue's `40371372c` (pull request 454, "the address check needs no URL, which k6 does not have"), left out as told. The security suite and `integrate.sh` were not run on this tree either.
 
 ### 23-12-2026 (UTC), seat 1, lane 580
 **`main` taken in:** `7760a9115` (pull requests 441 to 448), by the merge commit `90e2b00dc`, with no conflict. `main` has moved since: pull requests 449 and 450 (`fcae5097c`, with migrations 0415 and 0416) are not taken in; `git merge-tree` finds no conflict with them, and no code file but `en.json` is changed on both sides.
