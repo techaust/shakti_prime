@@ -1,6 +1,5 @@
 'use client';
 
-import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { leavesFor } from './leaving';
@@ -42,7 +41,7 @@ export function useLeaveGuard(unsaved: boolean) {
       // Before React hears of the click, so the link itself does not go there.
       event.stopPropagation();
       ask(event, () => {
-        router.push(to as Route);
+        router.push(to);
       });
     };
     const onNavigate = (event: Event) => {

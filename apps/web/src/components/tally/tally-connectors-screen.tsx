@@ -220,12 +220,17 @@ function KeyShownOnce({ shown, onDone }: { shown: ShownKey; onDone: () => void }
   );
 }
 
-type Link = TallyConnectorDto['companies'][number];
-
-/** What the card is asking about before it does it. */
-type Asking = { kind: 'retire' } | { kind: 'revoke' } | { kind: 'unlink'; link: Link };
-
-const linkKey = (link: Link) => `${String(link.entityId)}-${link.tallyCompany}`;
+/** What the card asks before it stops something, and what it sends once the answer is yes. */
+interface Asking {
+  /** The button that asked, by its key in the card's focus targets. */
+  button: string;
+  title: string;
+  body: string;
+  confirm: string;
+  /** What is said once it is done. */
+  done: string;
+  send: (input: undefined, idempotencyKey?: unknown) => ReturnType<typeof revokeTallyConnector>;
+}
 
 function ConnectorCard({
   connector,
@@ -251,17 +256,7 @@ function ConnectorCard({
   const companyName = (entityId: number) =>
     companies.find((c) => c.id === entityId)?.name ?? t('otherCompany');
 
-  function close() {
-    setAsking(undefined);
-  }
-
-  function done(updated: TallyConnectorDto, message: string) {
-    close();
-    toast.success(message);
-    onChanged(updated);
-  }
-
-  function link(e: SyntheticEvent<HTMLFormElement>) {
+  function linkCompany(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (map.pending) return;
     const form = e.currentTarget;
@@ -335,7 +330,14 @@ function ConnectorCard({
                 size="sm"
                 ref={buttons.ref('retire')}
                 onClick={() => {
-                  setAsking({ kind: 'retire' });
+                  setAsking({
+                    button: 'retire',
+                    title: t('retireTitle'),
+                    body: t('retireBody', { name: connector.name }),
+                    confirm: t('retire'),
+                    done: t('oldKeyOff'),
+                    send: (_, key) => retireTallyConnectorKey({ connectorId: connector.id }, key),
+                  });
                 }}
               >
                 {t('retire')}
@@ -347,7 +349,14 @@ function ConnectorCard({
               ref={buttons.ref('revoke')}
               aria-label={t('revokeLabel', { name: connector.name })}
               onClick={() => {
-                setAsking({ kind: 'revoke' });
+                setAsking({
+                  button: 'revoke',
+                  title: t('revokeTitle', { name: connector.name }),
+                  body: t('revokeBody'),
+                  confirm: t('revoke'),
+                  done: t('revoked', { name: connector.name }),
+                  send: (_, key) => revokeTallyConnector({ connectorId: connector.id }, key),
+                });
               }}
             >
               {t('revoke')}
@@ -362,45 +371,60 @@ function ConnectorCard({
           <p className="text-text-muted text-sm">{t('noCompanies')}</p>
         ) : (
           <ul className="divide-border flex flex-col divide-y" aria-label={t('companiesHeading')}>
-            {connector.companies.map((m) => (
-              <li
-                key={linkKey(m)}
-                className="flex flex-wrap items-center justify-between gap-3 py-2"
-              >
-                <span>
-                  {t('linkedTo', { tally: m.tallyCompany, company: companyName(m.entityId) })}
-                </span>
-                {live ? (
-                  <div className="flex flex-wrap gap-2">
-                    {/* G5: Tally restored from a backup, the company read again (INCIDENTS §40). */}
-                    <ReadAgainButton
-                      connectorId={connector.id}
-                      entityId={m.entityId}
-                      tallyCompany={m.tallyCompany}
-                      companyName={companyName(m.entityId)}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      ref={buttons.ref(linkKey(m))}
-                      aria-label={t('unlinkLabel', {
-                        tally: m.tallyCompany,
-                        company: companyName(m.entityId),
-                      })}
-                      onClick={() => {
-                        setAsking({ kind: 'unlink', link: m });
-                      }}
-                    >
-                      {t('unlink')}
-                    </Button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
+            {connector.companies.map((m) => {
+              const link = `${String(m.entityId)}-${m.tallyCompany}`;
+              return (
+                <li key={link} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                  <span>
+                    {t('linkedTo', { tally: m.tallyCompany, company: companyName(m.entityId) })}
+                  </span>
+                  {live ? (
+                    <div className="flex flex-wrap gap-2">
+                      {/* G5: Tally restored from a backup, the company read again (INCIDENTS §40). */}
+                      <ReadAgainButton
+                        connectorId={connector.id}
+                        entityId={m.entityId}
+                        tallyCompany={m.tallyCompany}
+                        companyName={companyName(m.entityId)}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        ref={buttons.ref(link)}
+                        aria-label={t('unlinkLabel', {
+                          tally: m.tallyCompany,
+                          company: companyName(m.entityId),
+                        })}
+                        onClick={() => {
+                          setAsking({
+                            button: link,
+                            title: t('unlinkTitle', { tally: m.tallyCompany }),
+                            body: t('unlinkBody', { company: companyName(m.entityId) }),
+                            confirm: t('unlink'),
+                            done: t('unlinked'),
+                            send: (_, key) =>
+                              unmapTallyCompany(
+                                {
+                                  connectorId: connector.id,
+                                  entityId: m.entityId,
+                                  tallyCompany: m.tallyCompany,
+                                },
+                                key,
+                              ),
+                          });
+                        }}
+                      >
+                        {t('unlink')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
         {live ? (
-          <form onSubmit={link} noValidate className="flex flex-col gap-2">
+          <form onSubmit={linkCompany} noValidate className="flex flex-col gap-2">
             <Field id={`${id}-company`} label={t('company')}>
               <Select name="entityId" defaultValue={String(companies[0]?.id ?? '')}>
                 {companies.map((c) => (
@@ -426,52 +450,24 @@ function ConnectorCard({
           </form>
         ) : null}
       </div>
-      {asking?.kind === 'retire' ? (
+      {asking === undefined ? null : (
         <ConfirmCommand
-          title={t('retireTitle')}
-          body={t('retireBody', { name: connector.name })}
-          confirm={t('retire')}
-          action={retireTallyConnectorKey}
-          input={{ connectorId: connector.id }}
-          returnFocusTo={() => [buttons.get('retire'), heading.current]}
+          title={asking.title}
+          body={asking.body}
+          confirm={asking.confirm}
+          action={asking.send}
+          input={undefined}
+          returnFocusTo={() => [buttons.get(asking.button), heading.current]}
           onDone={(updated) => {
-            done(updated, t('oldKeyOff'));
+            setAsking(undefined);
+            toast.success(asking.done);
+            onChanged(updated);
           }}
-          onClose={close}
+          onClose={() => {
+            setAsking(undefined);
+          }}
         />
-      ) : null}
-      {asking?.kind === 'revoke' ? (
-        <ConfirmCommand
-          title={t('revokeTitle', { name: connector.name })}
-          body={t('revokeBody')}
-          confirm={t('revoke')}
-          action={revokeTallyConnector}
-          input={{ connectorId: connector.id }}
-          returnFocusTo={() => [buttons.get('revoke'), heading.current]}
-          onDone={(updated) => {
-            done(updated, t('revoked', { name: connector.name }));
-          }}
-          onClose={close}
-        />
-      ) : null}
-      {asking?.kind === 'unlink' ? (
-        <ConfirmCommand
-          title={t('unlinkTitle', { tally: asking.link.tallyCompany })}
-          body={t('unlinkBody', { company: companyName(asking.link.entityId) })}
-          confirm={t('unlink')}
-          action={unmapTallyCompany}
-          input={{
-            connectorId: connector.id,
-            entityId: asking.link.entityId,
-            tallyCompany: asking.link.tallyCompany,
-          }}
-          returnFocusTo={() => [buttons.get(linkKey(asking.link)), heading.current]}
-          onDone={(updated) => {
-            done(updated, t('unlinked'));
-          }}
-          onClose={close}
-        />
-      ) : null}
+      )}
     </li>
   );
 }
