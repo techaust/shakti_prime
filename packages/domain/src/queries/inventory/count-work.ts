@@ -26,7 +26,14 @@ import {
   toRowDto,
   type CountRowRaw,
 } from './counts';
-import { companiesOf, companyArray, countsBlind, idArray, liveCount, liveStates } from './work-scope';
+import {
+  companiesOf,
+  companyArray,
+  countsBlind,
+  idArray,
+  liveCount,
+  liveStates,
+} from './work-scope';
 
 /**
  * The Stock counts list (vs-stock), for anyone who reads stock or counts it: how far each count
@@ -115,10 +122,13 @@ export async function listCountWork(ctx: Ctx, rawInput: unknown): Promise<CountW
     page.map((r) => r.id),
   );
   return CountWorkPageDto.parse({
-    items: page.map(({ sortKey: _sortKey, ...row }): CountWorkRowDto => {
-      const extra = extras.get(row.id);
+    items: page.map((r): CountWorkRowDto => {
+      const extra = extras.get(r.id);
+      // The cursor's key stays out of the row.
+      const row: Partial<typeof r> = { ...r };
+      delete row.sortKey;
       return {
-        ...toRowDto(row),
+        ...toRowDto(row as CountRowRaw),
         progress: extra?.progress ?? null,
         itemsCorrected: extra?.itemsCorrected ?? null,
       };

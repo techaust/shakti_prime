@@ -313,12 +313,18 @@ async function lowRowsOf(
            } as "hiddenByCount"
       from ${companyItems(page)}`)) as unknown as (CompanyItem & LowDetail)[];
   const detailOf = new Map(details.map((d) => [companyItemKey(d), d]));
-  return page.map(({ rank, total: _total, ...item }) => {
-    const key = companyItemKey(item);
+  return page.map((row) => {
+    const { rank, entityId, itemId, sku, itemName, unit, category } = row;
+    const key = companyItemKey(row);
     const { free, held } = figures.get(key) ?? NO_FIGURES;
     const detail = detailOf.get(key);
     return {
-      ...item,
+      entityId,
+      itemId,
+      sku,
+      itemName,
+      unit,
+      category,
       need: LOW_STOCK_NEEDS[rank] ?? 'due_in',
       free,
       held,
