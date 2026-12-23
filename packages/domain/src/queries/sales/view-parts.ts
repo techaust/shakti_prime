@@ -1,7 +1,7 @@
 import { DomainError } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { customerMatches, SALES_SEARCH_CAP } from './customer-matches';
+import { customerMatches, SALES_SEARCH_CAP, uuidList } from './customer-matches';
 
 /** What the views of `/quotes` and `/orders` share: their filters, their search and their counts. */
 
@@ -25,9 +25,6 @@ export async function salesMatches(ctx: Ctx, text: string, byNumber: SQL): Promi
 export const matchesCapped = (matches: SalesMatches | null): boolean =>
   matches !== null &&
   (matches.accounts.length >= SALES_SEARCH_CAP || matches.numbers.length >= SALES_SEARCH_CAP);
-
-/** Ids as one array value, so a search of 200 customers is one parameter and one plan. */
-const uuidList = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
 
 /**
  * The filters every view shares, over the document's alias `d`: the companies, the maker and the

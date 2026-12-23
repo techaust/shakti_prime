@@ -287,6 +287,7 @@ import {
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
 import { listOrderView } from '../../src/queries/sales/order-views';
+import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { listQuoteView } from '../../src/queries/sales/quote-views';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
@@ -740,6 +741,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
   listOrderView: (ctx) =>
     listOrderView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }),
+  listQuoteLeads: (ctx) =>
+    listQuoteLeads(ctx.principal, (_, read) => read(ctx), { q: 'pari' }, QUOTES_AT),
   listQuoteView: (ctx) =>
     listQuoteView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }, QUOTES_AT),
   listQuotesAcross: (ctx) =>

@@ -81,6 +81,7 @@ export * from './dto/search';
 export * from './dto/record-place';
 export * from './dto/sizing';
 export * from './dto/quote';
+export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
 export * from './dto/sales-order';
