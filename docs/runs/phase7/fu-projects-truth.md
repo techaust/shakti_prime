@@ -200,5 +200,38 @@ Built by Opus 5.6 at high, in the seat's cloud VM. Points 2 to 7 and the journey
 
 ## Review
 
-### Review, 23-12-2026, seat 7 (lane 524), in progress
-Opus 5.6 at high. The security suite is running on a fresh database; the findings follow.
+### Review, 23-12-2026, seat 7 (lane 524)
+By Opus 5.6 at high, on `3caef3b49` (code as of `3a4ba50d7`). **No critical or high finding: nothing here blocks the merge.** Findings 1, 5 and 6 are one-line fixes and should go in before it.
+
+| # | Severity | Where | What is wrong | What happens | Fix | Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `packages/domain/src/sync/collections.ts:472` | The visit record gained `subsidyStage` and may have no step, but the collection keeps its code `ss1`. The rule is in the same file, lines 55 to 56: a new shape takes a new code, so every phone reads the collection again (`projects` became `pr2` for this) | A phone that has already synced keeps its saved visits without the field. Today compares it with `null` (`today-screen.tsx:22`), so each such visit reads `jobs.stageNames.undefined` in place of its step. No phone is in use today, so nobody is hit yet | `code: 'ss2'` | Confirmed by reading the pull, the phone's store and `t()` |
+| 2 | Medium | `subsidy-flow.ts` (`moveStage`), `en.json` `subsidy.dialogs.cancelIntro`, project page `:483` | A visit already booked outlives its project. Cancel project does not cancel it, its question does not say so, and the page of a cancelled or completed project no longer shows visits. `requireOpenStep()` states the aim: an engineer is never sent to a project on hold, completed or cancelled | A survey is booked for tomorrow and the manager cancels the project today. The visit stays booked on the board and on the engineer's Today, with no sign the project ended. No `projects.visit.cancelled` is sent, so the engineer is not told, and they drive to a customer who left. Standard projects have had this since J5; PM Surya Ghar projects get it with this slice | Smallest: the question says booked visits stay and must be cancelled on the visit schedule, and the page of an ended project still names its open visits. Better, as a follow-up for both kinds: the end of a project cancels its open visits, with the event | Confirmed on the database: after `cancelSubsidy` the visit is `confirmed`, on the board and in the engineer's pull, and its only event is `projects.visit.booked` |
+| 3 | Medium | `sync/collections.ts:498` to `500`, `apps/field/src/jobs/job-records.ts:141` | The review checklist asks that the phone show a visit to the right engineer only. It also goes to everyone on the project, and booking a visit adds its engineer to the project for good. Today lists every visit it holds as the person's own | Engineer A does the survey, B is booked for the installation. A's Today shows B's visit as A's, and Mark visit done on it is refused with `slot_missing`. The new pull test misses this, because its colleague is on no project. The rule is F3's, so standard projects have it too | Today and Mark visit done keep to the person's own visits, their crew's included (the record needs a "yours" mark, since the phone does not know its crews); or the third branch of the source goes. With 1, one new record shape does both | Confirmed on the database, with a second engineer on one PM Surya Ghar project |
+| 4 | Medium | `queries/projects/project-visits.ts:123`, `components/projects/project-visits.tsx:29` | A visit whose time has passed and that nobody recorded as done still counts as booked | The page says "a visit is booked for 03-12-2026" on 23-12-2026, and does not say "No visit is booked." A proposed one says "It still needs to be confirmed", which is then refused as in the past | Read the open visits against now, and say a past one in its own sentence (its time has passed and it is not recorded as done) | Confirmed on the database, with a visit 20 days old |
+| 5 | Low | `apps/web/src/actions/document-collection.ts:96` | The comment "Files a waiting document as the kind the person chooses." now sits above `loadWaitingDocumentCounts`, and `fileWaitingDocument` has none | A reader is told the wrong thing | Move the line back above `fileWaitingDocument` | Confirmed, read |
+| 6 | Low | `docs/05-database.md`, the `app.schedule_slots_guard()` row | The row still gives only 0286 as its migration; a redefined function lists both (as "0286, 0287" and "0289, 0402" do) | The reader opens the old body | Add the guard's migration, with its number after the renumbering | Confirmed, read |
+| 7 | Low | `en.json` `projects.milestones.doneIntro` | The question of Mark done names the step and says it cannot be opened again. On Installation it leaves out that the customer is then told on WhatsApp (`handleProjectInstalled`), where that message is on, and on any step that a visit still booked for it stays | A slip confirmed on Installation sends a message that cannot be taken back | One more sentence on that step, or a follow-up | Confirmed, read |
+
+**The points I was asked to spend time on.**
+- **From the queue to done, for the right engineer:** sound for booking, moving, confirming, recording and cancelling at each of the four stages. A stage passed and a project ended take no new visit. Open: 2 (after the end) and 3 (a second engineer).
+- **The guard:** `main` moved while I read and is at `ae5d8a047`; its last migration is still 0413. `main`'s only version of `app.schedule_slots_guard()` is 0286, and this slice's differs from it only in the lines on the stage. No other function, check or foreign key is redefined. `subsidy_stage` is in no update grant, and changing it as `app_user` was refused.
+- **What reads a visit's step:** on the migrated database 14 functions read visits. Only the three for WhatsApp offers read a step, and they start from steps. In the code, the board, the late-step clock, the Orchestrator's facts, the shadow comparison, job costs, the sync and the field app all take a visit with no step. Nothing else breaks.
+- **Filing a paper:** Filed as starts empty, a mismatch is refused at that field before anything is saved, and the same refusal still reads well in the other filing form.
+- **The questions:** Cancel project names the project and what ends, except 2. Remove time away names the person, the kind and the times. Mark done names the step, except 7.
+
+**Also found sound.** The two checks and the guard refuse a visit with both, neither, a paper stage, or a project of another company. `projectVisits()`, `visitContact()` and the waiting counts read under row security, from tables and a function `app_reader` may use; the number needs both permissions and is refused to an agent. Every read goes through a named `executeQuery()`. The events and their payloads are unchanged. The two plans in the report cover the new reads; I read them and did not run them again.
+
+**Checks I ran.**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, in full, on the new empty database | Passed: db 3,555, domain 2,756, web 751 with 3 skipped |
+| Component and screen tests of the schedule and the document queue | 30 passed |
+| `pnpm copy-lint` | Passed |
+| Probes for 2, 3, 4 and the update grant | Five temporary tests, removed; nothing of them is committed |
+
+**Not checked.**
+- **No journey was run and no screen was opened:** this session cannot sign in. I read the changed specs: `project-visits`, `projects`, `schedule`, `visits`, `subsidy`, `document-collection`, `qc-costs` and `orchestrator`. Their assertions can fail and none was weakened. One wait in `project-visits`, up to 30 seconds, is there because a visit cannot start in the past.
+- **Layout, axe, and light, dark and phone width:** not seen. The slice changes no baseline picture, so the prep lane's new ones are the first to look at, with the long project number on a phone that the report names.
+- Whole-repository lint, typecheck, build and the page budgets: the builder's results, not repeated.
