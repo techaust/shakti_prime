@@ -723,7 +723,7 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf`, `salary_sheet` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `package_label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf`, `salary_sheet` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested

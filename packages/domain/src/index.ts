@@ -935,6 +935,7 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { expirePackageLabels } from './commands/files/expire-package-labels';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
@@ -942,6 +943,7 @@ export {
   getStoredFile,
   getStoredFileAcross,
   listCompanyFiles,
+  packageLabelsDue,
   retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';

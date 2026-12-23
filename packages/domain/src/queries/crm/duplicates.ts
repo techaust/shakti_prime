@@ -15,6 +15,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import {
@@ -546,6 +547,7 @@ async function accountCards(ctx: Ctx, input: z.output<typeof ListAccountDuplicat
   )`;
   const m = schema.customerMerges;
   const merged = schema.accounts;
+  const keptSide = alias(schema.accounts, 'kept_side');
   const [candidates, merges] = await Promise.all([
     ctx.tx
       .select({ row: d, createdText: sql<string>`${d.createdAt}::text` })
@@ -565,13 +567,17 @@ async function accountCards(ctx: Ctx, input: z.output<typeof ListAccountDuplicat
         id: m.id,
         entityId: m.entityId,
         mergedAccountId: m.mergedAccountId,
-        mergedAccountName: merged.name,
+        // The name an erasure removed is empty: the card then names no one.
+        mergedAccountName: sql<string | null>`nullif(${merged.name}, '')`,
+        erased: sql<boolean>`coalesce(${merged.erasureReachedAt}, ${merged.anonymisedAt},
+          ${keptSide.erasureReachedAt}, ${keptSide.anonymisedAt}) is not null`,
         moved: m.movedJson,
         mergedAt: m.createdAt,
         mergedText: sql<string>`${m.createdAt}::text`,
       })
       .from(m)
       .leftJoin(merged, eq(merged.id, m.mergedAccountId))
+      .leftJoin(keptSide, eq(keptSide.id, m.keptAccountId))
       .where(and(eq(m.keptAccountId, input.accountId), isNull(m.undoneAt)))
       .orderBy(desc(m.createdAt), desc(m.id))
       .limit(ACCOUNT_CARDS),
@@ -586,6 +592,7 @@ async function accountCards(ctx: Ctx, input: z.output<typeof ListAccountDuplicat
           entityId: x.entityId,
           mergedAccountId: x.mergedAccountId,
           mergedAccountName: x.mergedAccountName,
+          undoable: !x.erased,
           moved: countsOf(x.moved),
           mergedAt: x.mergedAt.toISOString(),
         },
@@ -611,14 +618,24 @@ function countsOf(value: unknown): CustomerMergeMovedDto {
     tags: count('tags'),
     consents: count('consents'),
     activities: count('activities'),
+    orders: count('allOrders'),
+    payments: count('payments'),
+    loans: count('loans'),
+    projects: count('projects'),
+    documents: count('documents'),
+    identityDocuments: count('identityDocuments'),
+    products: count('serials'),
+    claims: count('warrantyClaims'),
   });
 }
 
 /**
  * What folding `mergedAccountId` into `keptAccountId` would move, counted under the caller's own
  * policies, for the merge dialog to show before anyone confirms. The merge itself is refused when
- * anything it would move lies outside the caller's scope, so a person who may merge sees it all.
- * An archived lead moves too, but no card counts it, so it is counted apart.
+ * a relationship or a lead it would move lies outside the caller's scope; a project, a paper or a
+ * product moves whether or not the caller may read it, and is counted only for one who may, so the
+ * dialog says whose numbers these are. An archived lead moves too, but no card counts it, so it is
+ * counted apart.
  */
 export async function countMergeMoves(
   ctx: Ctx,
@@ -656,6 +673,12 @@ export async function countMergeMoves(
       (select count(*) from opportunity_tags ot where ot.account_id = ${from}::uuid)::int as tags,
       (select count(*) from consents c
         where c.contact_id in (select contact_id from moving_contacts))::int as consents,
+      (select count(*) from quotes q where q.account_id = ${from}::uuid)::int as quotes,
+      (select count(*) from sales_orders so where so.account_id = ${from}::uuid)::int as orders,
+      (select count(*) from projects p where p.account_id = ${from}::uuid)::int as projects,
+      (select count(*) from documents d where d.account_id = ${from}::uuid)::int as documents,
+      (select count(*) from serials s where s.account_id = ${from}::uuid)::int as products,
+      (select count(*) from warranty_claims w where w.account_id = ${from}::uuid)::int as claims,
       (select count(*) from activities a where a.account_id = ${from}::uuid)::int as activities
   `)) as unknown as Record<string, number>[];
   return CustomerMergePreviewDto.parse(row ?? {});
