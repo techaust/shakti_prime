@@ -811,16 +811,18 @@ describe('the vault list and the search', () => {
   it('finds nothing when no passage is near enough', async () => {
     const vault = await add(gm, await upload(gm, { contentType: WORD }));
     await index(vault.id, provider().provider, () => Promise.resolve(`Foot valve ${RUN} notes`));
-    const search = (question: string, farthest?: number) =>
+    const search = (question: readonly number[], farthest?: number) =>
       executeQuery(
         caller,
         { entityIds: [1] },
-        (ctx) => searchKnowledge(ctx, fakeEmbedding(question), undefined, farthest),
+        (ctx) => searchKnowledge(ctx, question, undefined, farthest),
         { name: 'test.searchKnowledge' },
       );
-    const near = await search(`foot valve ${RUN}`, KNOWLEDGE_FARTHEST_MATCH);
+    const near = await search(fakeEmbedding(`foot valve ${RUN}`), KNOWLEDGE_FARTHEST_MATCH);
     expect(near.some((h) => h.knowledgeFileId === vault.id)).toBe(true);
-    const nonsense = `xqzv${RUN} blorptang${RUN}`;
+    // The stand-in counts words, so no part of it is below zero: pointing the other way, a question
+    // is at least 1 from every passage, whatever files other suites left.
+    const nonsense = fakeEmbedding('xqzv').map((v) => -v);
     expect(await search(nonsense, KNOWLEDGE_FARTHEST_MATCH)).toEqual([]);
     // Without the limit, as Ask's lookup calls it, the nearest passages come back whatever they say.
     expect((await search(nonsense)).length).toBeGreaterThan(0);
