@@ -75,9 +75,13 @@ export const crewMembers = pgTable(
   ],
 );
 
+/** The stages of a PM Surya Ghar project with work at the site, each open to a visit. */
+const SUBSIDY_VISIT_STAGES = sql.raw(`('survey', 'installation', 'qc', 'net_metering')`);
+
 /**
  * A visit to a project's step (docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04) by one
- * engineer or one crew, from a start to an end. Proposed by a person or the Orchestrator, booked
+ * engineer or one crew, from a start to an end. A PM Surya Ghar project has stages in place of
+ * steps, so its visit names the stage it is for (`subsidy_stage`) and no step. Proposed by a person or the Orchestrator, booked
  * only when a person confirms it (the `schedule_slot` machine). Conflicts are named by
  * `findScheduleConflicts()` before every save, never by the database: a visit saved over them
  * carries the person's reason (`override_reason`), and the audit trail names them.
@@ -90,9 +94,10 @@ export const scheduleSlots = pgTable(
       .notNull()
       .references(() => entities.id),
     projectId: uuid('project_id').notNull(),
-    milestoneId: uuid('milestone_id')
-      .notNull()
-      .references(() => projectMilestones.id),
+    /** The step the visit is for; null for a PM Surya Ghar project's visit. */
+    milestoneId: uuid('milestone_id').references(() => projectMilestones.id),
+    /** The stage of the subsidy flow the visit is for; null for a step's visit. */
+    subsidyStage: text('subsidy_stage'),
     engineerId: uuid('engineer_id').references(() => principals.id),
     crewId: uuid('crew_id'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
@@ -143,6 +148,15 @@ export const scheduleSlots = pgTable(
     check(
       'schedule_slots_state_check',
       sql`${t.state} in ('proposed', 'confirmed', 'done', 'cancelled')`,
+    ),
+    // A visit is for one step or for one stage, never both.
+    check(
+      'schedule_slots_purpose_check',
+      sql`(${t.milestoneId} is null) <> (${t.subsidyStage} is null)`,
+    ),
+    check(
+      'schedule_slots_subsidy_stage_check',
+      sql`${t.subsidyStage} is null or ${t.subsidyStage} in ${SUBSIDY_VISIT_STAGES}`,
     ),
     check('schedule_slots_assignee_check', sql`(${t.engineerId} is null) <> (${t.crewId} is null)`),
     check(

@@ -136,6 +136,20 @@ test.describe('as the Project Manager, the visit schedule', () => {
       .filter({ hasText: ENGINEER })
       .filter({ hasText: SCHEDULE_JOURNEY.awayDay[project] });
     await expect(recorded).toContainText('Training');
+
+    // Removing it asks first: it stays until the question is answered.
+    const remove = recorded.getByRole('button', { name: `Remove time away for ${ENGINEER}` });
+    await remove.click();
+    const question = page.getByRole('dialog', { name: `Remove time away for ${ENGINEER}` });
+    await expect(question).toContainText(`Training from ${SCHEDULE_JOURNEY.awayDay[project]}`);
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toBeHidden();
+    await expect(recorded).toHaveCount(1);
+    await remove.click();
+    await question.getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByText('Time away removed.')).toBeVisible();
+    await expect(recorded).toHaveCount(0);
   });
 });
 

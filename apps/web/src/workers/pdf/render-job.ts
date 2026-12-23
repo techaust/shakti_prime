@@ -47,6 +47,7 @@ export interface RenderDeps {
   mail?: PurchaseOrderMailDeps;
 }
 
+/** What a job stored; no page and no byte when it was outdated and printed nothing. */
 export interface RenderOutcome {
   fileId: string;
   pages: number;
@@ -56,7 +57,8 @@ export interface RenderOutcome {
 /**
  * A file already recorded for the job: a delivery that ran again answers it unchanged. A proof
  * page a newer one retired (`file_replaced`) is done for good: printing it again would put its
- * bank account back in the store under a record that can never be served.
+ * bank account back in the store under a record that can never be served. So is a role's guide a
+ * changed one replaced.
  */
 async function recorded(
   deps: RenderDeps,
@@ -79,8 +81,12 @@ async function recorded(
 interface RenderPlan {
   purpose: RenderedFilePurpose;
   fileId: string;
+  /** A document's version, recorded with its file. */
+  documentVersion?: number;
   /** What the job's log line names besides its file. */
   logged: Record<string, string | number>;
+  /** Whether the file asked for is one this app no longer prints (`DocumentType.outdated`). */
+  outdated?: () => Promise<boolean>;
   print: (
     ctx: LoadContext,
     renderer: () => Promise<PrintRenderer>,
@@ -96,16 +102,18 @@ function documentPlan(job: PdfRenderJob, target: DocumentTarget): RenderPlan {
       reason: 'document_type_unknown',
     });
   }
-  const attach = registered.attach;
+  const { attach, outdated } = registered;
   return {
     purpose: registered.purpose,
     fileId: registered.fileId(job, target),
+    documentVersion: target.version,
     logged: { documentType: target.documentType },
     print: async (ctx, renderer) => {
       const { document, fileName } = await registered.print(target, ctx);
       const pdf = await (await renderer()).renderPdf(document.html, document.options);
       return { pdf, fileName };
     },
+    ...(outdated === undefined ? {} : { outdated: () => outdated(target, job.entityId) }),
     ...(attach === undefined
       ? {}
       : { attach: (fileId: string, ctx: AttachContext) => attach(target, fileId, ctx) }),
@@ -174,7 +182,8 @@ function purchaseOrderMailPlan(
  * the PDF is stored under its purpose and file id and recorded `ready` with
  * `files.document.record`, then attached to its record where the type has one (a quote's PDF,
  * `sales.quote.pdf.attach`). A job whose file is recorded already answers that file, so a repeated
- * delivery renders nothing. A type or label kind no loader prints is refused for good
+ * delivery renders nothing, and so does a job whose file this app no longer prints (a guide's
+ * edition of another release), which is done with nothing stored. A type or label kind no loader prints is refused for good
  * (`not_found`); every other failure is retried by the queue and ends as the event's dead letter.
  */
 export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise<RenderOutcome> {
@@ -203,6 +212,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
     requestId: deps.requestId,
     hosted: deps.hosted,
     store: deps.store,
+    logger: log,
   };
   const done = await recorded(deps, scope, fileId);
   if (done?.retired === true) {
@@ -213,6 +223,10 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
     // A delivery that ran again: the file stands; attaching it again changes nothing.
     await plan.attach?.(fileId, attachTo);
     return done.outcome;
+  }
+  if ((await plan.outdated?.()) === true) {
+    log.log('info', 'print.outdated', { requestId: deps.requestId, eventId: job.eventId, fileId });
+    return { fileId, pages: 0, bytes: 0 };
   }
 
   const now = (deps.now ?? (() => new Date()))();
@@ -245,6 +259,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
       name: printed.fileName,
       size: stored.length,
       sha256: sha256Hex(stored),
+      ...(plan.documentVersion === undefined ? {} : { documentVersion: plan.documentVersion }),
     },
     { hosted: deps.hosted },
   );

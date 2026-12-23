@@ -49,7 +49,20 @@ test.describe('as the Project Manager, a drafted project', () => {
 
     // The steps are done in order: only the next one offers Mark done.
     await expect(page.getByRole('button', { name: 'Mark done' })).toHaveCount(1);
+    // It asks first, for a step marked done is not opened again: Cancel leaves it as it was.
     await (await hydrated(page.getByRole('button', { name: 'Mark done' }))).click();
+    const survey = page.getByRole('dialog', { name: 'Mark Site survey as done' });
+    await expect(survey).toContainText("It can't be opened again.");
+    await expect(survey).toContainText('A visit still booked for this step stays booked.');
+    await expect(survey).not.toContainText('WhatsApp');
+    await expectNoAxeViolations(page);
+    await survey.getByRole('button', { name: 'Cancel' }).click();
+    await expect(survey).toBeHidden();
+    await expect(
+      steps.getByRole('listitem').filter({ hasText: 'Site survey' }).getByText('Next step'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Mark done' }).click();
+    await survey.getByRole('button', { name: 'Mark done' }).click();
     await expect(page.getByText('Step marked done.')).toBeVisible();
     await expect(
       steps
@@ -58,12 +71,26 @@ test.describe('as the Project Manager, a drafted project', () => {
         .getByText('Done', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Mark done' }).click();
+    await page
+      .getByRole('dialog', { name: 'Mark Material dispatched as done' })
+      .getByRole('button', { name: 'Mark done' })
+      .click();
     await expect(
       steps
         .getByRole('listitem')
         .filter({ hasText: 'Material dispatched' })
         .getByText('Done', { exact: true }),
     ).toBeVisible();
+
+    // Installation tells the customer, so its question says so; it is left open here.
+    await page.getByRole('button', { name: 'Mark done' }).click();
+    const installation = page.getByRole('dialog', { name: 'Mark Installation as done' });
+    await expect(installation).toContainText(
+      'The customer is then told on WhatsApp, if that message is set up.',
+    );
+    await expectNoAxeViolations(page);
+    await installation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(installation).toBeHidden();
 
     // On hold with a reason, then resumed.
     await page.getByRole('button', { name: 'Put on hold' }).click();
@@ -72,6 +99,8 @@ test.describe('as the Project Manager, a drafted project', () => {
     await hold.getByRole('button', { name: 'Put on hold' }).click();
     await expect(hold.getByText('Write the reason.')).toBeVisible();
     await hold.getByLabel('Reason').fill('Waiting for the borewell to be cleaned');
+    // Once a reason is typed, nothing says one is missing.
+    await expect(hold.getByText('Write the reason.')).toBeHidden();
     await snap(page, 'project-hold-dialog', { element: hold });
     await expectNoAxeViolations(page);
     await hold.getByRole('button', { name: 'Put on hold' }).click();
