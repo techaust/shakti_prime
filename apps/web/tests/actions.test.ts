@@ -1010,8 +1010,29 @@ describe('command and query actions answer a result, never a thrown error (revie
       displayName: 'Invited colleague',
       entityRoles: [{ entityId: 1, roleKey: 'accounts' }],
     };
-    const invited = ok(await inviteUser(invite, crypto.randomUUID()));
-    expect(invited).toMatchObject({ email, status: 'invited' });
+    const [inviter] = await asMigrator(
+      (m) =>
+        m<
+          { name: string }[]
+        >`select display_name as name from principals where id = ${request.principal?.id ?? ''}`,
+    );
+    const [company] = await asMigrator(
+      (m) => m<{ brand_name: string }[]>`select brand_name from entities where id = 1`,
+    );
+    const send = vi.spyOn(defaultAuthDeps().mailer, 'send');
+    try {
+      const invited = ok(await inviteUser(invite, crypto.randomUUID()));
+      expect(invited).toMatchObject({ email, status: 'invited' });
+      // The mail says who invited the person and for which company, and only theirs.
+      const mail = send.mock.calls[0]?.[0];
+      expect(mail?.to).toBe(email);
+      expect(mail?.subject).toBe(`${inviter?.name ?? ''} invited you to Shakti Prime`);
+      expect(mail?.text).toContain(
+        `the daily work of ${company?.brand_name ?? ''}. Open this link`,
+      );
+    } finally {
+      send.mockRestore();
+    }
     const active = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     await expect(inviteUser({ ...invite, email: active.email })).resolves.toEqual({
       ok: false,
