@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it may be the stock count itself |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | cause found; the mend is in the build |
+| State | mended; the full suite on a fresh database is next |
 | Next step | the build lane |
 
 ## Brief
@@ -66,5 +66,47 @@
 **fu-settings-safety's failure of this file is another fault.** Its log (read) shows two 20-second time-outs, in "refuses a second rehearsal" and "removes what it left", with `rehearsal.hubs` alone taking 24 to 27 seconds on a database an earlier run had filled; the differences' test passed there.
 
 **The mend, in this lane:** the review works out a serial's place as it already does a quantity's: where it is now, less its movements into the bin since, plus those out. No order is asked for.
+
+### 23-12-2026, seat 13: the mend (lane 688)
+
+**What was built**
+- `packages/db/migrations/0437_fu_rehearsal_flake_count_review.sql`: `app.stock_count_review()` from its latest text on `main` (0303; neither `main` nor `fix/fu-money-confirm`, to 0436, redefines it), with one reading changed. What the ledger held of a serial in the bin when its line was counted is where the serial is now, less its movements into the bin since, plus those out of it. The answer is kept between none and one, for a movement whose transaction began before the count and was written after a later one. Signature, grants and every other column are as they were. No row is changed and none needs to be: the review reads the ledger each time, so counts posted earlier read right as well.
+- Tests: two in `packages/db/tests/security/stock-counts.test.ts` with the ids set by hand in both orders, on both pools: the review of the count that posted the find, and the other hub's live count that had missed the serial. Both fail on 0303's function, on the lower-in-id serials only (`expected 1, received 0`), and pass on the new one. The posted count's review is now compared with the review before the post in `packages/domain/tests/commands/stock-counts.test.ts` (one assertion more).
+- The rehearsal's script, loader and test are unchanged: the test was right.
+- Documents: `docs/05-database.md` (the count's reads), `docs/03-roadmap-appendix/phase3.md` §7.3, `docs/data/` made again.
+
+**The number 0437 and the gap.** The file and its snapshot carry 0437; the journal entry has `idx` 429, because `packages/db/src/journal.test.ts` fails on a gap in `idx`, and a time after 0436's. The migrator goes by the journal's order and time, so it applies 0437 after 0428 with no complaint. `db:generate` says "No schema changes"; a new migration made here would be called 0430, from the journal's last `idx`. The prep renumbers the migration, and `docs/05-database.md` names it once.
+
+**Looked for: any other reading that takes the order of two movements of one transaction from their ids.** Searched: every `app` function in the database that names a stock table (140 of 637, by their text as migrated), the two views, and every query in `packages/*/src`, `apps/*/src` and the scripts that reads `stock_movements` or `stock_movement_costs`, on `main` and on `fix/fu-money-confirm`; for `order by` with an id, `moved_at`, `distinct on`, window functions, `min` and `max` of an id, and comparisons of ids.
+
+| Where | What it reads | Verdict |
+|---|---|---|
+| `0303:519`, `app.stock_count_review()` | a serial's first movement since its count, by time and id | **mended here** |
+| the same function, `serial_moved_since`; `0303:161`, `app.stock_count_moved()` | whether any moved, and sums | sound: no order |
+| `queries/inventory/stock.ts:240` (the stock card), `:303` (a serial's history); `queries/inventory/reports.ts:361` (the movements report); `queries/inventory/counts.ts:428` (movements during a count) | newest first, by time and id | **reported:** the pages neither lose nor repeat a row, but the two movements of one find, or of a returned unit sent to surplus (`0391`, `app.stock_return_dispose()`), can be listed in the wrong order. No figure is worked out from it |
+| `0273:710`, `app.goods_receipt_unpost()`; `imports/opening-stock.ts:74`, `reverseOpeningStock()` | the order the movements are reversed in, by id | **reported, small:** quantities and values are right in any order. When the reversal takes an item's stock to nothing and its lines had different costs, the average left on the item is the last line's, whichever that is |
+| `0273:722` and `:731`, the same function | an id above the receipt's movement, or one of the same millisecond, counts as since | sound: the tie is on the refusing side, as its comment says |
+| `0391:1802`, `app.stock_return_receive()` | the last movement by which a dispatch sent a serial out | sound: a dispatch sends a serial out once |
+| `0391:1875`, `:2062`, `:2392` | the order leftover lots are written in | sound: each lot names its own movement |
+| `0391:786`, `app.surplus_pool_mirror()`; `queries/inventory/returns.ts:406`, `:439`, `:443` | the oldest leftover lots first | sound: lots of one moment are equal in age, and all are at zero value |
+| `0261:1043`, `app.fill_backorders()` | what came in after a moment | sound: a sum |
+| `0363:159`, `:271` (a warranty replacement's cost) | the latest `moved_at` | sound: only the time is read |
+| `0231:692`, `app.stock_balance_check()`; `queries/inventory/stock.ts:353` (the valuation); `reports.ts:139`, `:152`, `:321` | sums, a latest time, a period | sound: no order |
+| `commands/inventory/dispatch.ts:165`, `returns-shared.ts:206`, `procurement/receipt-moves.ts:21` | audit rows, by id | sound: each row names its own movement |
+| `stock/events.ts:30`; `counts-plan.ts` | the order given | sound: not by id |
+| `queries/finance/job-costs.ts:412` | a movement by its id | sound |
+
+**Recommended follow-up, not built** (it is the ledger's own write path, outside this slice's files): let `app.stock_move()` hand a batch's ids out in rising order (make as many as there are lines, sort them, give them in turn). That puts the reported lists right for every batch posted afterwards, in one place.
+
+**`EXPLAIN (ANALYZE)`**, the review's statement for 20,000 serials found in another bin (40,000 lines, 200,000 movements of these serials, both movements of each find of one moment):
+
+| | Time | Wrong old-bin lines |
+|---|---|---|
+| as 0303 has it | 394 ms | 9,821 of 20,000 |
+| mended | 452 ms | 0 |
+
+Both read `stock_movements_serial_idx` (`serial_id`, `moved_at`), about two rows a line. The existing spike (`count-explain.ts`, 20,000 lines of untracked items) answers the review in 502 ms.
+
+**On demand again, after the mend:** 5 rehearsals with the ids set by hand and the movement in lower: 0 of 20 counts fail (20 of 20 before). The two-hub case names the right line as moved.
 
 ## Review
