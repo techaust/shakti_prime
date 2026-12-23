@@ -148,14 +148,18 @@ function placeIn(view: PurchaseWorkView, day: string): { rank: SQL; at: SQL } {
   }
 }
 
-/** The condition a typed text sets, over the alias `p`: the number, the vendor or an item. */
+/**
+ * The condition a typed text sets, over the alias `p`: the number, the vendor or an item. The found
+ * vendors and orders are subqueries, which the database hashes; as arrays they were compared one by
+ * one, and a word that many items hold ("cable") took seconds.
+ */
 function matching(text: string): SQL {
   const pattern = containsPattern(text);
   return sql`(p.po_no ilike ${pattern}
-      or p.vendor_id = any(array(select v.id from vendors v where v.name ilike ${pattern}))
-      or p.id = any(array(select l.po_id from po_lines l
-                           where l.item_id = any(array(select i.id from items i
-                                 where i.name ilike ${pattern} or i.sku ilike ${pattern})))))`;
+      or p.vendor_id in (select v.id from vendors v where v.name ilike ${pattern})
+      or p.id in (select l.po_id from po_lines l
+                   where l.item_id = any(array(select i.id from items i
+                         where i.name ilike ${pattern} or i.sku ilike ${pattern}))))`;
 }
 
 interface PlacedRow extends Record<string, unknown> {
@@ -241,8 +245,8 @@ function rowOf(row: WorkFacts): PurchaseWorkRowDto {
 
 /**
  * The page's places: each order's id with its group and time, in the view's order. Finished orders
- * are read company by company and state by state on `purchase_orders_finished_idx`, so a page of
- * them reads its own rows alone; the other views hold the few orders still open.
+ * are read company by company and state by state on `purchase_orders_entity_state_idx`, each part
+ * keeping no more than a page; the other views hold the few orders still open.
  */
 function placesQuery(
   input: WorkInput,

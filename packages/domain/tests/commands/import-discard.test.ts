@@ -227,8 +227,9 @@ describe('who may throw an import away', () => {
       'pin_codes',
     ] as const) {
       const job = await uploaded(everywhere, kind);
+      // An opening stock file carries costs, so its import is not even there for a General Manager.
       await expect(run(gm, discardImportJob, ref(job)), kind).rejects.toMatchObject({
-        code: 'forbidden',
+        code: kind === 'opening_stock' ? 'not_found' : 'forbidden',
       });
       expect(await kept(job.id), kind).toMatchObject({ said: 3, job: 'uploaded' });
       if (kind === 'opening_stock') {
@@ -357,7 +358,7 @@ describe('what throwing an import away does', () => {
     await run(gm, discardImportJob, ref(job));
     const [rows, events] = await asMigrator(async (m) => [
       await m<{ text: string; actor: string; before: unknown; after: unknown }[]>`
-        select row_to_json(a)::text as text, actor_id as actor, before_json as before,
+        select row_to_json(a)::text as text, actor_principal_id as actor, before_json as before,
                after_json as after
           from audit_logs a
          where aggregate_id = ${job.id} and command = 'imports.job.discard'`,
@@ -425,7 +426,7 @@ describe('what throwing an import away does', () => {
 
     const stopped = await previewed();
     await run(gm, commitImportJob, ref(stopped));
-    await run(gm, failImportJob, ref(stopped));
+    await run(workers(), failImportJob, ref(stopped));
     await expect(run(gm, discardImportJob, ref(stopped))).rejects.toMatchObject(GONE);
     expect(await kept(stopped.id)).toMatchObject({ said: 3, job: 'failed' });
   });
@@ -628,8 +629,14 @@ describe('the kinds of file a person may bring in', () => {
       }
       expect(offered).toEqual(startable);
       expect(offered).toContain('leads');
-      if (role === 'general_manager') expect(offered).toEqual(['leads', 'accounts']);
-      else expect(offered.includes('items')).toBe(entityIds.length > 1);
+      // What the companies share is brought in with every one of them chosen, items by a General
+      // Manager too; what carries a cost or a vendor only by an Executive.
+      const all = entityIds.length > 1;
+      expect(offered.includes('items')).toBe(all);
+      expect(offered.includes('pin_codes')).toBe(all && role === 'executive');
+      for (const kind of ['opening_stock', 'vendors', 'installed_base'] as const) {
+        expect(offered.includes(kind), kind).toBe(role === 'executive');
+      }
     },
   );
 

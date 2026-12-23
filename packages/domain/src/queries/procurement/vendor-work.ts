@@ -66,10 +66,10 @@ export async function listVendorWork(
                    ? sql``
                    : sql`and (v.name ilike ${pattern} or v.gstin ilike ${pattern}
                               or v.address_json ->> 'city' ilike ${pattern}
-                              or v.id = any(array(select iv.vendor_id from item_vendors iv
-                                                    join items i on i.id = iv.item_id
-                                                   where i.name ilike ${pattern}
-                                                      or i.sku ilike ${pattern})))`
+                              or v.id in (select iv.vendor_id from item_vendors iv
+                                            join items i on i.id = iv.item_id
+                                           where i.name ilike ${pattern}
+                                              or i.sku ilike ${pattern}))`
                }
              order by v.name, v.id
              limit ${input.limit + 1}) v
