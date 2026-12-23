@@ -284,6 +284,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+  // leave the company, and are never removed themselves: the audit trail names them.
+  await asMigrator(
+    (m) => m`delete from user_entity_roles where entity_id = ${E} and user_id in
+               (select id from users where name in ('Job cost engineer', 'Job cost crew mate',
+                 'Job cost stand-by'))`,
+  );
   await asMigrator(
     (m) => m`update items set archived_at = now()
               where archived_at is null and (sku like ${`JC-${f.tag}-%`}

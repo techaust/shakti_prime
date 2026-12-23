@@ -6,6 +6,7 @@ import {
   type DraftProjectDto,
   type Principal,
   type ScheduleSlotDto,
+  type SyncChange,
   type UnavailabilityDto,
 } from '@shakti/contracts';
 import {
@@ -1657,8 +1658,21 @@ describe('a visit on the engineer’s phone', () => {
       }),
     );
     const cursorKey = new Uint8Array(32);
-    const pull = (since?: string) =>
-      asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since }));
+    // A whole round: the visits come after the company's reference data, every item in use, which on
+    // a database used before fills more than one page.
+    const pull = async (since?: string): Promise<SyncPullOutcome> => {
+      const page = (cursor?: string) =>
+        asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since: cursor }));
+      let pulled = await page(since);
+      const changes: SyncChange[] = [];
+      while (pulled.kind === 'changes') {
+        changes.push(...pulled.response.changes);
+        if (!pulled.response.hasMore)
+          return { ...pulled, response: { ...pulled.response, changes } };
+        pulled = await page(pulled.response.nextCursor);
+      }
+      return pulled;
+    };
     const visitsIn = (pulled: SyncPullOutcome) => {
       if (pulled.kind !== 'changes') return pulled.kind;
       return pulled.response.changes

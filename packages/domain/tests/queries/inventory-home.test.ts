@@ -409,7 +409,7 @@ describe('the stock reports', () => {
             ...(cursor === undefined ? {} : { cursor }),
           }),
         ),
-      (page) => page.rows,
+      (page) => [...page.rows],
       (r) => 'vendorId' in r && r.vendorId === d.vendor,
     );
     expect(row).toMatchObject({
