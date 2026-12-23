@@ -16,6 +16,7 @@ import { isPerson } from '../../command/run-command';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { parseLabelPayload } from '../../labels/payload';
+import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
 // G3: the list's cursor keeps the time to the microsecond (g3-phase3-exit point 7).
@@ -59,15 +60,19 @@ interface RowFacts {
   deliveredAt: Date | string | null;
 }
 
-interface OrderFacts {
-  dispatch_id: string;
-  so_no: string;
-  customer_name: string;
+/** Where an order goes, as `app.dispatch_order_facts()` and `app.orders_without_prices()` name it. */
+export interface SiteFacts {
   address: string | null;
   village: string | null;
   tehsil: string | null;
   district: string | null;
   pin: string | null;
+}
+
+interface OrderFacts extends SiteFacts {
+  dispatch_id: string;
+  so_no: string;
+  customer_name: string;
 }
 
 /** The columns every dispatch read selects, over `d` (dispatches). */
@@ -105,10 +110,21 @@ function readsDispatches(ctx: Ctx): boolean {
   );
 }
 
-function place(f: OrderFacts | undefined): string | null {
+/** The site's village and district, for a row. */
+function place(f: SiteFacts | undefined): string | null {
   if (f === undefined) return null;
   const parts = [f.village, f.district].filter((p): p is string => p !== null && p !== '');
   return parts.length === 0 ? null : parts.join(', ');
+}
+
+/** The site's address, a line each, for a sheet. */
+export function addressLinesOf(f: SiteFacts | undefined): string[] {
+  if (f === undefined) return [];
+  return [
+    f.address,
+    [f.village, f.tehsil].filter(Boolean).join(', '),
+    [f.district, f.pin].filter(Boolean).join(' '),
+  ].filter((line): line is string => line !== null && line !== '');
 }
 
 function rowOf(r: RowFacts, f: OrderFacts | undefined): DispatchRowDto {
@@ -165,9 +181,10 @@ export function dispatchSection(view: ListDispatchesInput['view'], now: Date): S
 }
 
 /**
- * `inventory.dispatch.list`: one company's dispatches in one section, newest first, a page at a
- * time by `(created_at, id)`: to pick (draft), ready, in transit, or delivered since the start of
- * today in India.
+ * `inventory.dispatch.list`: one company's dispatches in one section, a page at a time by
+ * `(created_at, id)`: to pick (draft), ready and in transit, the oldest first, so the customer who
+ * has waited longest leads the list, each with how many the section holds; or delivered since the
+ * start of today in India, newest first.
  */
 export async function listDispatches(
   ctx: Ctx,
@@ -177,24 +194,37 @@ export async function listDispatches(
   const input = parseQueryInput(ListDispatchesInput, rawInput, 'inventory.dispatch.list');
   requireCompany(ctx, input.entityId);
   const section = dispatchSection(input.view, now);
+  const work = input.view !== 'delivered_today';
   const after =
     input.after === undefined
       ? sql`true`
-      : sql`(d.created_at, d.id) < (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
+      : sql`(d.created_at, d.id) ${work ? sql`>` : sql`<`} (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
   const rows = (await ctx.tx.execute(sql`
     select ${ROW_COLUMNS}, ${microsecondText(sql`d.created_at`)} as "createdKey"
       from dispatches d ${ROW_JOINS}
      where d.entity_id = ${input.entityId} and ${section} and ${after}
-     order by d.created_at desc, d.id desc
+     order by ${work ? sql`d.created_at, d.id` : sql`d.created_at desc, d.id desc`}
      limit ${input.limit + 1}`)) as unknown as (RowFacts & { createdKey: string })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  // A first page that holds the whole section is its own count.
+  let waiting: number | null = null;
+  if (work && input.after === undefined) {
+    waiting = page.length;
+    if (rows.length > input.limit) {
+      const [all] = (await ctx.tx.execute(sql`
+        select count(*)::int as n from dispatches d
+         where d.entity_id = ${input.entityId} and ${section}`)) as unknown as { n: number }[];
+      waiting = all?.n ?? page.length;
+    }
+  }
   return DispatchListDto.parse({
     items: await rowsOf(ctx, page),
     next:
       rows.length > input.limit && last !== undefined
         ? { createdAt: last.createdKey, id: last.id }
         : null,
+    waiting,
   });
 }
 
@@ -249,8 +279,9 @@ interface SheetExtra {
 /**
  * `inventory.dispatch.read`: one dispatch's sheet: its lines with what was picked and their serials,
  * its packages, challan and e-way bills, the vehicle and the arrival. A delivery's line values and
- * consignment value are the order's prices with GST; a transfer's consignment value is a cost and
- * comes only to a holder of `finance.cost.read`, its lines never with a value.
+ * consignment value are the order's prices with GST, the line values only for whoever reads an
+ * order's amounts; a transfer's consignment value is a cost and comes only to a holder of
+ * `finance.cost.read`, its lines never with a value.
  */
 export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<DispatchSheetDto> {
   const input = parseQueryInput(ReadDispatchInput, rawInput, 'inventory.dispatch.read');
@@ -311,19 +342,13 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
   const showsValue =
     !transfer || hasGrant(ctx.principal.permissions, 'finance.cost.read', 'entity');
   const value = showsValue ? row.consignmentValue : null;
+  const noAmounts = readsNoOrderAmounts(ctx.principal);
   return DispatchSheetDto.parse({
     ...base,
     vehicleNo: row.vehicleNo,
     driverName: row.driverName,
     driverPhone: row.driverPhone,
-    addressLines:
-      facts === undefined
-        ? []
-        : [
-            facts.address,
-            [facts.village, facts.tehsil].filter(Boolean).join(', '),
-            [facts.district, facts.pin].filter(Boolean).join(' '),
-          ].filter((line): line is string => line !== null && line !== ''),
+    addressLines: addressLinesOf(facts),
     consignmentValue: value,
     needsEwayBill: row.needsEwayBill,
     cancelReason: row.cancelReason,
@@ -332,7 +357,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
       row.challanId === null || row.challanNo === null
         ? null
         : { id: row.challanId, challanNo: row.challanNo, pdfFileId: row.challanPdfFileId },
-    lines: lines.map((l) => ({ ...l, value: transfer ? null : l.value })),
+    lines: lines.map((l) => ({ ...l, value: transfer || noAmounts ? null : l.value })),
     packages,
     ewayBills: bills.map((b) => ({
       ...b,

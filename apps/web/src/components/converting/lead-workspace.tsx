@@ -15,11 +15,11 @@ import { panelsFor, sizingKindFor } from '../../screens/converting';
 import { CallBar } from '../calling/call-bar';
 import { CallPlan, useCallAllowed } from '../calling/call-plan';
 import { DialNumber, Outcomes, Panel } from '../calling/calling-parts';
+import type { useCallLogging } from '../calling/use-call-logging';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
 import { FailureMessage } from '../screens/failure';
-import type { useCallLogging } from './use-call-logging';
 
 // The sizing form and the quote form load when their panel first opens, so the screen's first
 // load carries neither. Each part loaded later names what stands in its place meanwhile: without
@@ -127,7 +127,7 @@ function CallsPanel({
   onPlan: (lead: string, allowed: boolean) => void;
 }) {
   const t = useTranslations('calling');
-  const { dial, save, picked } = calling;
+  const { dial, saving, picked } = calling;
   const copilot = useCopilot(lead);
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -136,17 +136,18 @@ function CallsPanel({
         shown={calling.shown}
         failure={dial.failure}
         pending={dial.pending}
+        leaving={calling.leaving}
         onShow={calling.showNumber}
       />
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
       <Outcomes
         lead={lead}
-        pending={save.pending || calling.leaving}
+        pending={saving || calling.leaving}
         onPick={calling.pick}
         suggestedId={copilot.preselectId}
       />
-      <FailureMessage failure={picked === undefined ? save.failure : undefined} />
-      <CopilotPanel copilot={copilot} />
+      <FailureMessage failure={picked === undefined ? calling.failure : undefined} />
+      <CopilotPanel copilot={copilot} leaving={calling.leaving} />
       <Panel id="converting-activity" title={t('activity.title')}>
         {lead.recentActivity.length === 0 ? (
           <p className="text-text-muted">{t('activity.empty')}</p>
@@ -162,8 +163,8 @@ function CallsPanel({
         <OutcomeDialog
           outcome={picked.outcome}
           need={picked.need}
-          pending={save.pending}
-          failure={save.failure}
+          pending={saving}
+          failure={calling.failure}
           onSave={(detail) => {
             calling.saveCall(picked.outcome, detail);
           }}
