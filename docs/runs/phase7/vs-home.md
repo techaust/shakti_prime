@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | early check built, not reported: it waits for a fresh database on the slot, then one full `pnpm test:security` |
-| Next step | the lead replaces the slot's database; the builder runs the full security suite once on it, then `pnpm --filter web test:security` (the known `shared-writes` failure stops the chain before web), and writes the report. No screen. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | early check built and reported: the reads M1 to M13 and M18, their tests and their plans at volume; no index, no migration, no screen |
+| Next step | the lead reads the early check; the screens wait for `vs-shell` and `vs-kit`. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -195,5 +195,92 @@ No figure, name, limit or rate of the drawing is copied into the app, its seeds 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 14: early check
+Opus 5.6 at high. Reads, counts and their tests only: no screen, no message, no command, no table, no policy, no definer, no migration. The slice stays Tier B: every read refuses a request over more than one company (`oneCompany()`), so none can cross companies in one statement.
+
+**Built** (22 reads, all exported from `@shakti/domain`; the contracts in `packages/contracts/src/dto/home-day.ts`; the reads in `packages/domain/src/queries/home/`)
+
+| File | Reads | Points |
+|---|---|---|
+| `calls.ts` | `homeCallbacks`, `homeTeamCallbacks`, `homeChatsWaiting`, `homeLateFirstCalls`, `homeLeadsWithoutOwner` | M1, M2, M4, M5 |
+| `converter.ts` | `homeLeadsHandedOver`, `homeQuotesToday`, `homeQuotesUnanswered`, `homeOrdersPaymentLate` | M3 |
+| `projects.ts` | `homeLateProjects`, `homeVisits`, `homeOwnVisits` | M6, M18 |
+| `week.ts`, `people.ts` | `homeWeek`; `homePeople` | M7; M8 |
+| `orders.ts` | `homeHeldOrders`, `homeOrdersByDay`, `homeUnpricedLists` | M12, M9 |
+| `past-due.ts` | `homePastDue` | M11 |
+| `goods.ts` | `homeDispatches`, `homeDispatchesWithoutEway`, `homeDispatchesToCollect`, `homePurchaseOrdersToApprove` | M13, M10 |
+| `waiting.ts`, `lanes.ts` | what they share: the one company, the day in India, a waiting line and a lane | |
+
+- **A waiting line** takes its count, its first time and its rows from one set in one statement, so the number on Home is the number of rows its list opens on. Three rows by default, or pages of up to 50 with a cursor, for `/home?list=`.
+- **A lane** carries at most twelve marks and says how many more there are; what is still to do is kept before what is done.
+- **Behind their permissions:** a purchase order's amount and whether the reader may approve it, only with `procurement.rate.read` (without it the rates are not read); how far a held order goes over the limit, only with `sales.credit.write`; no dispatch's value for anyone, since a transfer's is a cost; why a person is on leave is never read.
+
+**Tests**
+- `tests/queries/home-day.test.ts`, 72 tests, **seen to fail first**: 72 of 72 failed against unbuilt reads. For that run alone the set-up was loosened, uncommitted, because it calls three of the reads itself. Then 72 of 72 passed; the assertions were not changed in between. The fixture gained the `project_assignments` rows that confirming a visit writes in the product.
+- By role: each of the 22 reads over all 11 staff roles (answered or refused as listed), an assistant and the workers. By company: each refuses two companies at once and a company the person has no role in; the same fixture in a second company is never seen; one person who is a Lead Converter in one company and the General Manager of the other gets each company's answer by the role held there.
+- `src/queries/home/people.test.ts`, 6 unit tests (night shift, check-in under review or rejected, corrections, leave). Written after its code, so not seen to fail.
+- `reader-parity.test.ts`: the 22 reads added; its 8 tests pass.
+
+**Plans at volume** (`packages/domain/tests/spike/home-explain.ts --indexes --plans`, 23-12-2026, on the slot's Postgres, everything in memory: no block read from disk)
+- **Rows:** made up, set-based, the same for each of the four companies: 50,000 leads over two years (5,700 open), 94,000 calls, 53,000 callbacks, 10,000 quotes, 8,000 orders with 15,500 payments, 4,000 projects (300 in progress) with nine steps, 10,000 visits, 8,000 dispatches, 2,000 purchase orders, 10,000 chats, 250 people with 60 days of check-ins; 5,000 items. Statistics were taken, and each read ran as `app_user` through `withRequestContext()`, for one company.
+- **The rows were committed and then taken away,** not held in a transaction: the migrator may not take `app_user`'s role on this image, so rows not committed cannot be read under row security. The first full suite ran before any volume row was committed (one earlier attempt was a single transaction that failed and was rolled back), and the script counts 28 tables before and after: "every volume row is gone".
+
+| Read | Reader | p50, 7 runs | The dearest statement |
+|---|---|---|---|
+| `homeCallbacks` | cold caller | 17.8 ms | 175 callbacks by `tasks_assignee_state_due_idx` |
+| `homeTeamCallbacks` | team lead; GM | 14.0; 12.9 ms | 276 by `tasks_open_calls_due_idx` |
+| `homeChatsWaiting` | cold caller; GM | 11.6; 22.7 ms | 172 waiting chats by `whatsapp_threads_waiting_idx` |
+| `homeLateFirstCalls` | GM; team lead | 37.8; 33.6 ms | 26.9 ms: 5,764 open leads by `opportunities_open_created_idx`, a look at the calls of each |
+| `homeLeadsWithoutOwner` | GM | 8.6 ms | `opportunities_entity_owner_idx` |
+| `homeLeadsHandedOver` | Lead Converter | 9.4 ms | their 3,000 leads by `opportunities_entity_owner_idx` |
+| `homeQuotesToday`, `homeQuotesUnanswered` | Lead Converter | 10.6, 9.5 ms | `quotes_open_valid_until_idx` |
+| `homeOrdersPaymentLate` | Lead Converter | 16.7 ms | 433 by `payment_milestones_open_due_idx` |
+| `homePastDue` | Executive; Lead Converter | 13.3; 10.7 ms | the same 433 |
+| `homeHeldOrders` | Executive | 18.4 ms | 2.4 ms: 8,024 orders of the company for 60 held |
+| `homeOrdersByDay` | Executive | 7.8 ms | 602 by `sales_orders_entity_confirmed_idx` |
+| `homeUnpricedLists` | Executive | 28.2 ms | 16 statements for 5 lists, three a list |
+| `homeLateProjects` | GM | 17.1 ms | 2,331 steps of the projects that can be late |
+| `homeVisits`, `homeOwnVisits` | GM, engineer | 7.3, 10.7 ms | `schedule_slots_entity_starts_idx`, `_engineer_starts_idx` |
+| `homeDispatches` | GM | 39.2 ms | about 25 ms of it planning the policies; 7,913 delivered read twice, 1.9 and 1.4 ms |
+| `homeDispatchesWithoutEway`, `homeDispatchesToCollect` | Accounts, GM | 20.1, 11.8 ms | 40 ready by `dispatches_entity_state_idx` |
+| `homePurchaseOrdersToApprove` | Executive | 5.6 ms | `purchase_orders_entity_state_idx` |
+| `homeWeek` | GM | 36.0 ms | 20.7 ms: the company's 50,697 leads read once for both weeks. It was 51.3 ms while each week had a scan of its own |
+| `homePeople` | HR Admin | 34.5 ms | 5.3 ms, leave of 250 people |
+
+**The indexes: none made (lead to confirm).** With I1 the dispatch statements fall from 1.9, 1.4 and 1.7 ms to 0.4 ms each, with I2 the held orders from 2.4 to 0.5 ms; the reads themselves go from 39.2 to 36.7 ms (`homeDispatches`), 36.0 to 34.7 ms (`homeWeek`) and 18.4 to 16.4 ms (`homeHeldOrders`). By the brief's rule the plans do not show a need at two years of rows. Without them these three statements read all of a company's delivered dispatches or orders, so their cost grows with its history; `--indexes` measures them again.
+
+**Checks.** The suites ran on a new, empty database with no volume row in it; every other check ran on the same code (`23169d072`; only documents changed after it).
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` | **not green: 1 failed.** db 3,847 passed (117 files); domain 3,111 passed, 1 failed (193 files); the failure stops the chain before web |
+| `pnpm --filter web test:security`, straight after it | 862 passed, 3 skipped (75 files) |
+| `home-day` and `reader-parity` alone | 80 passed |
+| `pnpm typecheck`; `pnpm lint`, whole repository; `pnpm format:check` | passed |
+| Unit tests of contracts and domain | 382 and 4,317 passed |
+| `check-doc-links.py` | before this report 1 problem, `docs/runs/phase7/vs-kit.md` linked from nowhere, which came with the line; naming it here hides that |
+
+**The one failure comes from the line, not from this slice.** `packages/domain/tests/security/shared-writes.test.ts`: `agents.inbox.dismiss` and `agents.inbox.reject` were missing from `shared-write-commands.ts` in the line this branch started from (`b71ceea69`). `fix/fu-phone-signout` has filed both since (`cf4c09d00`), and that is the only difference between its `tests/security` folder and this branch's. So nobody needs to file them again: the domain suite stays red here until this branch takes the line. That it is then green is expected, not run.
+
+**Two failures that only a used database shows.** Two earlier full runs on one database had them, the clean run did not. They will catch any slice that runs the suites twice without a new database:
+1. `packages/domain/tests/queries/admin-lists.test.ts`, "says of each whether every company they work in is in the request": it never removes its people and lists whoever sorts after its own random tag, so it meets an earlier run's person or not by the luck of the tag.
+2. `apps/web/tests/sync.test.ts`, "pages a round and carries on from each page": it pages every active stocked item three at a time and gives up after 99 pages, about 297 records. The suites leave their items: 177 after one full run, 338 after two, and 183 after the clean one, so a single run has room for about 110 more.
+
+**Not run:** `pnpm test:security` with this branch on today's line; the build, the page weight, `copy-lint`, the journeys and pictures (nothing in `apps/web` changed); `pnpm db:docs` (no schema change); the reads with several people at once.
+
+**Assumptions**
+- *Handed over* means an open lead of one's own whose lock still runs and that its owner never called; nothing records when it was handed over.
+- *Quotes that lapse today* are drafts and sent quotes that still hold and end before midnight in India; those are left out of *no answer*.
+- *This week* starts on Monday; last week is counted to the end of the same weekday. A first call not yet due is left out of the week's share. Orders by day compare to the same day of the month.
+- *Not in yet* starts at the shift's start, without its grace minutes. Who has no shift is counted apart, since nobody can say whether they are due. A night shift is judged by the day it began.
+- The Lead Converter's lines are the person's own, whatever wider rights they hold.
+- A group price list answers in every company, so the page shows it once by its id.
+- M11 is a file of its own in `queries/home/`, not in `finance/ageing.ts`: `fu-finance-speed` changes that file, and the test holds both to the same open payments.
+- The brief's `file:line` were checked on this line; five had moved and are corrected above.
+
+**For the merge:** the line has moved by 99 commits since `b71ceea69`; both sides change `packages/domain/src/index.ts` and `reader-parity.test.ts`. No skill was loaded: the brief's reads needed none of this session's.
+
+**Left for the screens:** the table of kinds with their sentences and addresses (`screens/home-waiting.ts`; the brief puts it in the early check, the lane's note leaves out everything of a screen), the actions that ask company by company, `/home?list=`, the frame with the cold caller's home, the copy, why a dispatch cannot leave (`readDispatchHolds`), the journeys and the pictures.
 
 ## Review
