@@ -47,6 +47,8 @@ const TEMPLATE = COPILOT_ACTION_TYPES.template;
 // of query-audit's: 1 January 2011 in India begins on the last day of 2010 in UTC.
 let FROM: string;
 let TO: string;
+/** The day after the period, free too, for a case whose rows the period's figures must not count. */
+let DAY_AFTER: string;
 let T0: number;
 /** A time `minutes` into the period. */
 const at = (minutes: number): string => new Date(T0 + minutes * 60_000).toISOString();
@@ -223,6 +225,27 @@ async function handOff(row: {
   );
 }
 
+/** A time `minutes` into a day in India. */
+const onDay = (day: string, minutes: number): string =>
+  new Date(Date.parse(`${day}T00:00:00+05:30`) + minutes * 60_000).toISOString();
+
+/** A reply the assistant drafted on the lead's chat in Shadow, `minute` into a day in India. */
+const draftOf = (l: Lead, day: string, minute: number) =>
+  seedRun({
+    agent: 'agent:concierge',
+    actionType: REPLY,
+    at: onDay(day, minute),
+    action: {
+      input: {
+        entityId: ENTITY,
+        threadId: l.threadId,
+        accountId: l.accountId,
+        body: `Draft at ${String(minute)}`,
+      },
+      state: 'shadowed',
+    },
+  });
+
 const ask = <T>(
   who: Principal,
   query: (ctx: RequestContext, input: unknown) => Promise<T>,
@@ -248,12 +271,13 @@ let copilotFacts = '';
 let copilotTemplate = '';
 
 beforeAll(async () => {
-  ({ from: FROM, to: TO } = await freePeriod({
+  ({ from: FROM, to: DAY_AFTER } = await freePeriod({
     entityIds: [ENTITY, OTHER],
-    days: 30,
+    days: 31,
     first: '2011-01-02',
     last: '2017-04-18',
   }));
+  TO = new Date(Date.parse(DAY_AFTER) - 86_400_000).toISOString().slice(0, 10);
   T0 = Date.parse(`${FROM}T00:00:00+05:30`);
   executive = await createTestPrincipal('executive', [ENTITY]);
   gm = await createTestPrincipal('general_manager', [ENTITY]);
@@ -585,6 +609,43 @@ describe('the Concierge report’s figures (§8.1)', () => {
       ),
     );
     expect(await handoffsToday()).toBe(before + 1);
+  });
+
+  it('counts a draft of the period’s last minute, and none of the day after', async () => {
+    const { from: day } = await freePeriod({
+      entityIds: [ENTITY],
+      days: 2,
+      first: '1990-01-01',
+      last: '1999-12-29',
+    });
+    for (const minute of [24 * 60 - 1, 24 * 60]) await draftOf(leadA, day, minute);
+    const report = await ask<ConciergeReportDto>(executive, loadConciergeReport, {
+      from: day,
+      to: day,
+      limit: 10,
+    });
+    expect(report.items.map((i) => i.draft)).toEqual(['Draft at 1439']);
+    expect(report.drafts.total).toBe(1);
+  });
+
+  it('takes a reply sent after the customer wrote again for the later draft alone', async () => {
+    const l = await lead();
+    const day = DAY_AFTER;
+    await message(l, { at: onDay(day, 1), inbound: true, body: 'Need a pump' });
+    await draftOf(l, day, 2);
+    await message(l, { at: onDay(day, 3), inbound: true, body: 'And a pipe' });
+    await draftOf(l, day, 4);
+    await message(l, { at: onDay(day, 5), body: 'We have both' });
+    const report = await ask<ConciergeReportDto>(executive, loadConciergeReport, {
+      from: day,
+      to: day,
+      limit: 10,
+    });
+    expect(report.items.map((i) => [i.draft, i.sent?.body ?? null])).toEqual([
+      ['Draft at 4', 'We have both'],
+      ['Draft at 2', null],
+    ]);
+    expect(report.drafts.answered).toBe(1);
   });
 
   it('gives the AI spend over the distinct leads it worked on', async () => {
