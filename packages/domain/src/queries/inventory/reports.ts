@@ -104,14 +104,23 @@ export function balanceShown(filters: {
 }
 
 /**
- * A reorder rule whose free stock at its hub (on hand less reserved, in storage bins) is below its
- * level, over `rr` (reorder_rules). Open purchase quantities are shown beside it, not netted off.
+ * The free quantity of balances `b` (on hand less reserved, in storage bins alone), summed. The
+ * storage bins are read once a statement and looked up, not joined again for every sum.
  */
-export const belowReorder: SQL = sql`coalesce((
-    select sum(b.qty_on_hand - b.qty_reserved)
-      from stock_balances b join bins bn on bn.id = b.bin_id
+export const freeQty: SQL = sql`sum(b.qty_on_hand - b.qty_reserved)
+    filter (where b.bin_id in (select bn.id from bins bn where bn.kind = 'storage'))`;
+
+/** The free stock at a reorder rule's hub, over `rr` (reorder_rules). */
+export const freeAtRule: SQL = sql`coalesce((
+    select ${freeQty} from stock_balances b
      where b.entity_id = rr.entity_id and b.item_id = rr.item_id
-       and b.warehouse_id = rr.warehouse_id and bn.kind = 'storage'), 0) < rr.reorder_level`;
+       and b.warehouse_id = rr.warehouse_id), 0)`;
+
+/**
+ * A reorder rule whose free stock at its hub is below its level, over `rr` (reorder_rules). Open
+ * purchase quantities are shown beside it, not netted off.
+ */
+export const belowReorder: SQL = sql`${freeAtRule} < rr.reorder_level`;
 
 /**
  * An item the company holds some of, over `i` (items). `offset 0` keeps it a probe per item that

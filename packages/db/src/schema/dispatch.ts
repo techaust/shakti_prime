@@ -139,6 +139,10 @@ export const dispatches = pgTable(
     index('dispatches_from_hub_idx').on(t.fromWarehouseId),
     index('dispatches_to_hub_idx').on(t.toWarehouseId),
     index('dispatches_arrival_photo_idx').on(t.arrivalPhotoFileId),
+    // Delivered on any day, read backwards for the newest first (the Dispatch list, Home's days).
+    index('dispatches_delivered_idx')
+      .on(t.entityId, t.deliveredAt, t.id)
+      .where(sql`${t.state} = 'delivered'`),
     // The e-way bill watch: what is in transit, oldest departure first.
     index('dispatches_in_transit_idx')
       .on(t.entityId, t.departedAt)

@@ -3137,6 +3137,13 @@
       "when": 1798058639756,
       "tag": "0451_vs_stock_dispatch_find_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 448,
+      "version": "7",
+      "when": 1798061386683,
+      "tag": "0452_vs_stock_list_indexes",
+      "breakpoints": true
     }
   ]
 }

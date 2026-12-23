@@ -9,6 +9,7 @@
 -- It is for whom app.dispatch_search_ids() is and app.dispatch_order_facts() already tells the
 -- order's number and the customer's name of these dispatches: a person with inventory.stock.read or
 -- inventory.dispatch.write for the company. A dispatch's own readers by its order find the order.
+-- A part that many numbers hold ("26-27") takes the 500 newest of them, the number itself before all.
 -- Names are matched as app.project_search_ids() matches them: in passes from the closest spelling
 -- to the widest asked for, stopping once enough are found, and the similarity threshold is put
 -- back after. The rows are read by the caller under the policies.
@@ -33,6 +34,8 @@ declare
   v_starts text;
   v_contains text;
   v_levels real[];
+  v_number_ids uuid[];
+  v_numbers_found text[];
   v_last boolean;
   v_found integer;
   v_ids uuid[];
@@ -52,6 +55,25 @@ begin
   v_contains := '%' || v_starts;
   v_levels := case when p_similarity is null then array[p_similarity]
                    else array[0.9, 0.7, 0.55, p_similarity]::real[] end;
+
+  if v_numbers then
+    select pg_catalog.array_agg(x.id), pg_catalog.array_agg(x.number)
+      into v_number_ids, v_numbers_found
+      from (select n.id, n.number
+              from (select d.id, d.created_at, c.challan_no as number
+                      from public.delivery_challans c
+                      join public.dispatches d on d.id = c.dispatch_id
+                     where c.challan_no ilike v_contains and d.entity_id = any (v_entities)
+                       and (p_states is null or d.state = any (p_states))
+                    union all
+                    select d.id, d.created_at, so.so_no
+                      from public.sales_orders so
+                      join public.dispatches d on d.sales_order_id = so.id
+                     where so.so_no ilike v_contains and d.entity_id = any (v_entities)
+                       and (p_states is null or d.state = any (p_states))) n
+             order by n.number = pg_catalog.upper(v_text) desc, n.created_at desc, n.id desc
+             limit 500) x;
+  end if;
 
   for i in 1 .. pg_catalog.cardinality(v_levels) loop
     v_last := i = pg_catalog.cardinality(v_levels);
@@ -74,12 +96,9 @@ begin
       select d.id, null::text as text, true as numbered from public.dispatches d
        where d.entity_id = any (v_entities) and d.dispatch_no = p_number
       union all
-      select c.dispatch_id, c.challan_no, false from public.delivery_challans c
-       where v_numbers and c.challan_no ilike v_contains
-      union all
-      select d.id, so.so_no, false
-        from public.sales_orders so join public.dispatches d on d.sales_order_id = so.id
-       where v_numbers and so.so_no ilike v_contains
+      select n.id, n.number, false
+        from rows from (pg_catalog.unnest(v_number_ids), pg_catalog.unnest(v_numbers_found))
+               as n(id, number)
       union all
       select d.id, n.name, false
         from named n

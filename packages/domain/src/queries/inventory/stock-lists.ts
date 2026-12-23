@@ -20,7 +20,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { openPurchaseOrder, purchaseOrderOverdueSql } from '../procurement/order-queries';
 import { containsPattern, startsWithPattern } from '../search-text';
 import { itemSupplyOf, NO_SUPPLY } from './item-supply';
-import { belowReorder } from './reports';
+import { belowReorder, freeAtRule, freeQty } from './reports';
 import {
   companiesOf,
   companyArray,
@@ -104,11 +104,9 @@ async function figuresOf(
                              order by h.code, h.id) filter (where x.on_hand > 0), '[]') as places
       from (select b.entity_id, b.item_id, b.warehouse_id, sum(b.qty_on_hand) as on_hand,
                    sum(b.qty_reserved) as held,
-                   -- Free stock is in storage bins alone, as every list of the ledger has it.
-                   sum(b.qty_on_hand - b.qty_reserved) filter (where bn.kind = 'storage') as free
+                   ${freeQty} as free
               from ${companyItems(items)}
               join stock_balances b on b.entity_id = w.entity_id and b.item_id = w.item_id
-              join bins bn on bn.id = b.bin_id
              where (b.qty_on_hand > 0 or b.qty_reserved > 0)
                ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}
              group by b.entity_id, b.item_id, b.warehouse_id) x
@@ -297,11 +295,7 @@ async function lowRowsOf(
                     where iv.item_id = w.item_id and iv.is_preferred and v.is_active)
              as "hasPreferredVendor",
            (select coalesce(json_agg(json_build_object(
-                     'hubId', h.id, 'hubName', h.name, 'free', ${QTY(sql`(
-                       select sum(b.qty_on_hand - b.qty_reserved)
-                         from stock_balances b join bins bn on bn.id = b.bin_id
-                        where b.entity_id = rr.entity_id and b.item_id = rr.item_id
-                          and b.warehouse_id = rr.warehouse_id and bn.kind = 'storage')`)},
+                     'hubId', h.id, 'hubName', h.name, 'free', ${QTY(freeAtRule)},
                      'reorderLevel', ${QTY(sql`rr.reorder_level`)}) order by h.code, h.id), '[]')
               from reorder_rules rr join warehouses h on h.id = rr.warehouse_id
              where rr.entity_id = w.entity_id and rr.item_id = w.item_id
