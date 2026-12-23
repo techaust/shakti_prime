@@ -4,10 +4,10 @@
 |---|---|
 | Branch | `feat/vs-close` on GitHub, opened by the lead from `main` once every slice below has merged; this file was drafted on a branch of its own, from `main` `5500b49a2` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
-| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it moves figures with margins to another page and takes parts out from under every screen; no new read and no new write (lead to confirm) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it moves figures with margins to another page and takes parts out from under every screen; no new read and no new write (the lead confirms it) |
 | Usage | brief drafted by seat 3 (lane 596), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads and edits the brief and confirms the choices marked; the build starts when nothing of the visual build is open |
+| State | briefed; every choice confirmed by the lead, 23-12-2026 |
+| Next step | the build lane, once every other visual slice is on `main` |
 
 **Contents:** [Brief](#brief) · [What it needs](#what-it-needs) · [What the briefs leave](#what-the-briefs-leave) · [The points](#the-points) · [The script](#the-script) · [Early check](#early-check) · [Files owned](#files-owned) · [Do not touch](#do-not-touch) · [Review checklist](#review-checklist) · [How this slice runs](#how-this-slice-runs) · [Built beside you](#built-beside-you) · [Report](#report) · [Review](#review)
 
@@ -20,12 +20,12 @@ Each slice of the visual build left something that could only be done when the o
 
 **Skills:** `vercel-react-best-practices`, `web-design-guidelines`, `writing-guidelines` for the guides. Neither `add-table` nor `add-command`: there is no table and no command.
 
-**A choice marked "(lead to confirm)" is this draft's own.** Every `file:line` is of `main` at `5500b49a2` unless a branch is named; `main` has since taken only the merge guard (#447).
+**A choice marked "(the lead confirms it)" is this draft's own.** Every `file:line` is of `main` at `5500b49a2` unless a branch is named; `main` has since taken only the merge guard (#447).
 
 ### What it needs
 **Everything before it on `main`:** `vs-kit`, `vs-shared`, `vs-shell` and `vs-shell-panels`, `vs-home` and `vs-home-work`, `vs-leads` and `vs-customers`, `vs-sales` and `vs-prices`, `vs-stock`, `vs-returns` and `vs-buying`, `vs-projects` and `vs-visits`, `vs-money` and `vs-people`, `vs-insight` and `vs-assistants`, `vs-settings`, `vs-settings-work` and `vs-settings-systems`, `vs-settings-people`, `vs-public`, `vs-print` and `vs-labels-mail`, `vs-field` and `vs-field-2`. With them the fix slices that touch the same parts: fu-money-confirm, fu-settings-safety, fu-stock-truth, fu-inbox-knowledge, fu-page-weight, fu-files-guides and fu-papers. The names of the second parts are the lead's.
 
-**None had merged when this was drafted.** If one is still open when the build should start, stop and report. If the lead starts you all the same, each point says whose merge it needs: build the others and leave that one out by name (lead to confirm). `vs-field-2` alone may stay open, since it shares no file with this slice.
+**None had merged when this was drafted.** If one is still open when the build should start, stop and report. If the lead starts you all the same, each point says whose merge it needs: build the others and leave that one out by name (the lead confirms it). `vs-field-2` alone may stay open, since it shares no file with this slice.
 
 ### What the briefs leave
 Read whole or by search on 23-12-2026, each at the commit named. A line number is the line in the brief at that commit; several briefs still change, so find the sentence and not the number.
@@ -55,7 +55,7 @@ Read whole or by search on 23-12-2026, each at the commit named. A line number i
 **1. The list comes first.** Run [the script](#the-script) on `main` before you change anything, and put its counts beside the table there. Then read the reports. Only then decide, one line each, what goes and what stays with its reason. The rest of this slice follows that list.
 
 **2. Home's tab Figures moves into Reports.** The Executive and the General Manager find the same figures on a page of the library, and Home keeps Today and Stock.
-- **A new page, `/reports/companies`, "The companies side by side"** (lead to confirm the address and the name): the reports' header and way back, and tabs in the address. Each tab reads only its own figures.
+- **A new page, `/reports/companies`, "The companies side by side"** (the lead confirms the address and the name): the reports' header and way back, and tabs in the address. Each tab reads only its own figures.
 
   | Block today | Who sees it | On the new page |
   |---|---|---|
@@ -66,8 +66,8 @@ Read whole or by search on 23-12-2026, each at the commit named. A line number i
   | Margin on jobs, by company, by business line and against the budget (`margins.tsx:125`) | who holds `finance.cost.read` and `finance.read` for the company, people only | tab Margins |
   | The assistants' runs, spending and share approved (`report-sections.tsx:134`) | Executive with an assistants' control | tab Assistants |
 
-- **A block is dropped only when the same figure, for the same days and the same readers, already stands elsewhere** after the other slices (lead to confirm). Candidates: the assistants' figures on the record page of `vs-settings-systems`, margin by business line on Job costs against budget (`vs-insight`'s point 7), the money on Payments due. Show the pair in the early check. Where one is dropped, a link takes its place.
-- **Who may open it does not change.** The page asks the same actions (`apps/web/src/actions/home.ts`), which read each company in the person's role there, so a figure is shown to exactly the people who see it on Home today. The library lists the page for them alone, and the page answers "not found" to anyone else who types the address. A block whose right the person lacks is left out, never refused in sight. The reports' own right (`reports.read`) is not asked for as well, since a customised Executive without it would lose figures they have (lead to confirm).
+- **A block is dropped only when the same figure, for the same days and the same readers, already stands elsewhere** after the other slices (the lead confirms it). Candidates: the assistants' figures on the record page of `vs-settings-systems`, margin by business line on Job costs against budget (`vs-insight`'s point 7), the money on Payments due. Show the pair in the early check. Where one is dropped, a link takes its place.
+- **Who may open it does not change.** The page asks the same actions (`apps/web/src/actions/home.ts`), which read each company in the person's role there, so a figure is shown to exactly the people who see it on Home today. The library lists the page for them alone, and the page answers "not found" to anyone else who types the address. A block whose right the person lacks is left out, never refused in sight. The reports' own right (`reports.read`) is not asked for as well, since a customised Executive without it would lose figures they have (the lead confirms it).
 - **No new read, no download.** The queries stay in `queries/home` and keep their names, which the logs and the spikes use. A download would be a new export: not built.
 - **The files move:** `components/home/{report-sections,margins}.tsx` and the blocks of `sections.tsx` that only this page draws go to `components/reports`. They take the reports' look as `vs-insight` leaves it: a sentence, figures with a comparison or an action, the plain table with its phone form, one chart where it helps.
 - **`/home?view=figures` sends a person on,** with the chosen company. The tab leaves `components/inventory/home-tabs.tsx`; with one view left beside Today, the tabs stay as `vs-home` draws them.
@@ -89,7 +89,7 @@ Read whole or by search on 23-12-2026, each at the commit named. A line number i
 | `components/screens/decision-dialog.tsx` | `fix/fu-inbox-knowledge` 0d68186f1 | `Question`; its rule stays: a single key only opens it, and the way out has the focus |
 | `components/procurement/confirm-dialog.tsx`, `order-form-asks.tsx` | `fix/fu-stock-truth` c6bfbcc52 | `Question` |
 | `components/screens/leave-guard.ts` | `fix/fu-money-confirm` | the one guard |
-| `components/screens/{use-leave-guard,leaving}.ts` | `fix/fu-settings-safety` | **the one guard** (lead to confirm), if the shell has not chosen another: it leaves the browser's history as it is, where the one of fu-money-confirm adds an entry to it |
+| `components/screens/{use-leave-guard,leaving}.ts` | `fix/fu-settings-safety` | **the one guard** (the lead confirms it), if the shell has not chosen another: it leaves the browser's history as it is, where the one of fu-money-confirm adds an entry to it |
 | `components/procurement/leave-guard.ts` | `fix/fu-stock-truth` | the one guard |
 
 - **What the three guards promise is not the same:** two hold the browser's Back (one of them only in a browser that allows it), the third says it cannot. The one that stays must hold a link, Back, closing and reloading, as each screen had it. Keep all three files' tests, pointed at it.
@@ -105,7 +105,7 @@ Read whole or by search on 23-12-2026, each at the commit named. A line number i
 - The connections' page keeps one line with the count and a link only if it has one already; do not add it.
 
 **8. One name for one screen.** For each entry of `nav.ts`, four names must be one: the menu's, the page's title, the help page's title, and the name in search and notices. Today the menu's new words stand beside `nav.*`.
-- **`nav.*` takes the menu's word and `shell.menu.*` keeps only names of areas and groups** (lead to confirm). So the test that ties each help title to `nav.*` (`help/registry.test.ts`) ties the menu too, and the landing page says the same words as the app.
+- **`nav.*` takes the menu's word and `shell.menu.*` keeps only names of areas and groups** (the lead confirms it). So the test that ties each help title to `nav.*` (`help/registry.test.ts`) ties the menu too, and the landing page says the same words as the app.
 - A new test goes over the list: menu, title, help and search agree for every entry. An entry that holds several screens is named by the area; its tabs carry the screens' names. Old names stay as search words (`screens/palette.ts`).
 - `vs-shell`'s report lists the pages whose title differed. A button or heading that says a screen's old name is found by searching `en.json` and `apps/web/help` for each old word.
 - The role "Tele-Caller (Lead Calling)" is `vs-settings`' (border 32): only check that it was done, everywhere.
@@ -124,7 +124,7 @@ Read whole or by search on 23-12-2026, each at the commit named. A line number i
 | A group in `client-namespaces.ts` | its test says that no script of the page reads it | |
 
 - Take one kind at a time and commit each, so that one mistake is one commit to undo.
-- **`unused-keys.test.ts` learns the script's rule** (lead to confirm). It passes today because it asks only whether the last word of a key appears anywhere, so `quotes.page.status` counts as used by any `status`. With the script's reading of groups it holds what this slice cleans, and takes about 8 seconds.
+- **`unused-keys.test.ts` learns the script's rule** (the lead confirms it). It passes today because it asks only whether the last word of a key appears anywhere, so `quotes.page.status` counts as used by any `status`. With the script's reading of groups it holds what this slice cleans, and takes about 8 seconds.
 - The phone app's words (`apps/field/messages/en.json`) are typed by key and are not read by the script: search each group by hand, unless `vs-field-2` did.
 
 **10. The guides and the acceptance scripts tell the truth.** Six guides are yours: `accounts`, `executive`, `general-manager`, `sales`, `store` and `tele-caller` in `apps/web/help/guides`. `project.md` is `vs-projects`'; read it too. Walk through each as its role on the finished app, line by line: the screen opens, the button has that name, the thing happens. What is already known to change:
@@ -139,15 +139,15 @@ Read whole or by search on 23-12-2026, each at the commit named. A line number i
 | general-manager | "first-call limit" and stages on Home; Ask the Business is Ask; the word on what they do not see stays true |
 
 - **Limits that exist:** the help's own subset, links only to screens of the menu, 420 words, one printed page (`help/registry.test.ts`, and the page count of `vs-print`). Name what is on the screen, not where it stands. Each guide changed is printed anew by itself, because its words make its edition (fu-files-guides). `print-guide-tele-caller` is remade.
-- **The seven acceptance scripts** in `docs/13-client-packs/uat/` name the same screens (lead to confirm that they are corrected here). Each step keeps what it proves; only the way there and the names change. `uat.spec.ts` walks some of them: keep the two alike.
+- **The seven acceptance scripts** in `docs/13-client-packs/uat/` name the same screens (the lead confirms that they are corrected here). Each step keeps what it proves; only the way there and the names change. `uat.spec.ts` walks some of them: keep the two alike.
 - No guide for HR is written: its words wait for the owner (`vs-print` e9e0c2f18 :147).
 
 **11. Our own links go straight there.** Every address that only sends a person on stays, for saved links, sent messages and stored notices. What we write ourselves (screens, help, guides, notices, search, emails, the assistants' answers aside) uses the new one. The script lists both sides. An address kept in the database, such as a notice's, is made from its record when it is read: check that one and change nothing stored. A test opens each old address once and lands on the right page with its choices kept, if the owning slice has none.
 
-**12. The kit and the tokens hold nothing unused.** A part only `/design` shows, after every area has merged, was not needed: list each with its cost to a page (none, if it is imported alone) and take out the ones the lead names (lead to confirm: advice is to keep a part the design system's §6 names as a rule, and drop the rest). `rose` goes from the tokens if no company's dot is left. `ProgressMeter` goes if Targets and Home draw the kit's bar.
+**12. The kit and the tokens hold nothing unused.** A part only `/design` shows, after every area has merged, was not needed: list each with its cost to a page (none, if it is imported alone) and take out the ones the lead names (the lead confirms the advice: to keep a part the design system's §6 names as a rule, and drop the rest). `rose` goes from the tokens if no company's dot is left. `ProgressMeter` goes if Targets and Home draw the kit's bar.
 
 **13. The last look over the whole.** Once, at the end, when points 2 to 12 are reviewed and fixed.
-- **Who does what** (lead to confirm): the builder runs the journeys their points touch. The prep lane runs all journeys and makes all pictures, one project at a time, each on its own fresh database, in the Linux image. The reviewer looks. So nothing is run three times over.
+- **Who does what** (the lead confirms it): the builder runs the journeys their points touch. The prep lane runs all journeys and makes all pictures, one project at a time, each on its own fresh database, in the Linux image. The reviewer looks. So nothing is run three times over.
 - **Every picture is opened,** in light, dark and on a phone, beside its neighbours of the same kind: lists beside lists, records beside records, forms, queues, boards, reports, settings. The question is no longer whether a page is right alone, but whether the pages are one product. Differences between areas are the finding: a header, an empty state, a table on a phone, a word.
 - **One table of every screen** with its owner's 10/10 list and critique score, from the slices' reports, and what kept each from 10. A screen without a score gets one now. A screen under 9 is reported with what it needs, and small things are mended here.
 - **As each of the eleven roles, once by hand:** sign in, read Home, open every entry of the menu and every tab, one record of each kind, Back, sign out; for a person of two companies, change company on a list and on a record. At 320 px, and with text at twice its size, for three roles: a tele-caller, the Store Manager, the Executive.
