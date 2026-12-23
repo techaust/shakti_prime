@@ -80,11 +80,7 @@ const screens: [name: string, empty: string, screen: ReactElement][] = [
     en.customers.empty,
     <CustomersScreen key="c" initial={{ ...nothing, truncated: false }} {...many} />,
   ],
-  [
-    'Leads',
-    en.leads.empty,
-    <LeadsScreen key="l" initial={nothing} stages={{}} canAdd {...many} />,
-  ],
+  ['Leads', en.leads.empty, <LeadsScreen key="l" initial={nothing} stages={{}} canAdd {...many} />],
   [
     'Leads, read only',
     en.leads.emptyReadOnly,
