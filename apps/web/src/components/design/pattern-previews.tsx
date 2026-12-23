@@ -92,7 +92,7 @@ export function BoardPreview({ copy, card }: { copy: DesignCopy; card: BoardPrev
   const days = 2;
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-text-muted text-sm font-semibold">{copy.board}</h3>
+      <h3 className="text-text-muted text-body font-semibold">{copy.board}</h3>
       <div
         ref={boardBox}
         role="region"

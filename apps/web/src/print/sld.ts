@@ -27,8 +27,8 @@ export interface SldFacts {
   discom: string | null;
 }
 
-/** The diagram's own size; it scales to the page's width. */
-export const SLD_WIDTH = 800;
+/** The diagram's own size, the same margin on both sides; it scales to the page's width. */
+export const SLD_WIDTH = 810;
 export const SLD_HEIGHT = 360;
 
 const BOX_W = 160;

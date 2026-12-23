@@ -15,6 +15,7 @@ import {
   toast,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
@@ -29,6 +30,8 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { useVisitsToCome, VisitsToComeLine } from './visits-to-come';
+
+const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 
 type Asking = 'hold' | 'cancel' | 'complete' | 'assign';
 
@@ -318,6 +321,9 @@ function CompleteDialog({ project, onClose, onDone }: DialogProps) {
         <DialogDescription>{t('completeIntro')}</DialogDescription>
       </DialogHeader>
       <VisitsToComeLine visits={visits} />
+      <PaperGaps
+        paper={{ paper: 'handover_kit', entityId: project.entityId, projectId: project.id }}
+      />
       <FailureMessage failure={failure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>

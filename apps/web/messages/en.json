@@ -443,6 +443,10 @@
     "channel_provider_ref_taken": "Another number already uses this reference from the calling or WhatsApp service. Check the reference and try again.",
     "channel_missing": "We couldn't find this number. It may have been replaced. Refresh the page.",
     "channel_already_archived": "This number is already out of use.",
+    "channel_already_active": "This number is already in use.",
+    "channel_in_use": "Another number is in use here. Take that one out of use first, then bring this one back.",
+    "channel_number_elsewhere": "Another company uses this number now. Take it out of use there first.",
+    "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "recipient_on_dnd": "This number is on the do-not-disturb list, so a sales call to it is not allowed.",
     "webhook_not_failed": "This message is not on the failed list, so there is nothing to process again. Refresh the page to see where it stands.",
     "payload_unreadable": "The message from the other system could not be read, so it was set aside.",
@@ -502,6 +506,10 @@
     "copilot_summary_recorded": "This call already has its summary.",
     "copilot_lead_closed": "This lead is closed, so the Co-pilot does not write a brief for it.",
     "call_recording_pending": "The call recording is not ready yet. The Co-pilot reads it again in a few minutes.",
+    "call_transcript_not_failed": "This call's transcript is already being made, or it is ready. Refresh the page to see it.",
+    "call_transcript_final": "This recording cannot be turned into text. Play the recording to hear the call.",
+    "call_recording_gone": "This call's recording is no longer kept, so it cannot be turned into text.",
+    "call_summary_in_progress": "This call is already being turned into text. Refresh the page in a minute to see it.",
     "copilot_out_of_time": "The Co-pilot ran short of time on this call. It tries again in a moment.",
     "disposition_missing": "This call outcome is no longer in use. Refresh the page and choose another.",
     "whatsapp_quote_no_chat": "This customer has no WhatsApp chat with this company yet. Send the quote by hand and record it, or wait until they write to you.",
@@ -515,8 +523,9 @@
     "whatsapp_template_mapped": "A customer update is sent with this template, so only its label can change. Choose another template for that update first.",
     "whatsapp_code_required": "A quote of this value is accepted on WhatsApp only with the code sent to the customer.",
     "dial_phone_in_use": "Another person in this company already takes calls on this number. Enter your own phone, or ask them to clear theirs from their profile.",
-    "voice_unavailable": "Talking to Shakti is not set up yet. Type your question in Ask the Business for now.",
+    "voice_unavailable": "Talking to Shakti is not working right now. Try again later.",
     "voice_cap_reached": "You have used today's time for talking to Shakti. You can talk again tomorrow.",
+    "voice_stopped": "Talking to Shakti is stopped for everyone right now.",
     "voice_session_ended": "This talk with Shakti has ended. Start a new one to go on.",
     "voice_recording_refused": "This talk with Shakti cannot keep a recording. Only a Teach session you agreed to record keeps one, once.",
     "voice_browser": "This browser cannot talk to Shakti. Open this page in a recent Chrome, Edge, Firefox or Safari.",
@@ -706,6 +715,7 @@
     "crew_lead_not_member": "The crew lead must be one of the crew's members. Add them to the crew.",
     "unavailability_person_outside": "This person doesn't work for this company. Choose someone from this company.",
     "unavailability_missing": "We couldn't find this time away. It may already have been removed.",
+    "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
     "unavailability_time_invalid": "The end must come after the start, within 90 days.",
     "slot_step_required": "Choose the step this visit is for.",
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
@@ -723,6 +733,7 @@
     "tally_snapshot_not_held": "This Tally check is no longer waiting. A newer one may have replaced it. Refresh the page.",
     "tally_company_already_mapped": "This company is already linked to a Tally company. Remove that link first.",
     "tally_connector_revoked": "This connector has been turned off. Set up a new connector instead.",
+    "tally_needs_all_companies": "The Tally connector serves every company in the group. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
     "tally_connector_no_next_key": "There is no new key waiting. Make a new key first.",
     "tally_no_release": "There is no new version of the Tally connector yet. Keep the one you have.",
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
@@ -817,7 +828,7 @@
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
     "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
-    "expense_receipt_used": "This receipt is already on another line. Add the receipt for this spend.",
+    "expense_receipt_used": "One of these receipts is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
     "expense_claim_missing": "We couldn't find this expense claim. Refresh the page to see your claims.",
     "expense_claim_not_draft": "This claim has been sent for approval, so it can no longer be changed.",
@@ -853,6 +864,7 @@
     "visit_offer_lapsed": "These visit times are no longer open. Offer the customer new times.",
     "visit_offer_unsent": "The visit times were never sent to the customer. Send them first, then the customer can pick one.",
     "milestone_slot_mismatch": "A message about a site visit must name the visit, and no other message may.",
+    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
     "reconciliation_voucher_missing": "We couldn't find this Tally entry. It may belong to another company.",
     "reconciliation_voucher_unusable": "This Tally entry is cancelled or marked optional in Tally, so it can't be linked.",
     "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally entry can't be linked to it.",
@@ -1505,7 +1517,11 @@
   "mail": {
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
-      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If you didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you didn't expect this email, you can ignore it.\n\nShakti Prime"
+    },
+    "invitation": {
+      "subject": "{inviter} invited you to Shakti Prime",
+      "body": "Hello {name},\n\n{inviter} has invited you to Shakti Prime, the system used for the daily work of {companies}. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you don't know {inviter} or didn't expect this email, you can ignore it.\n\nShakti Prime"
     },
     "resetPassword": {
       "subject": "Choose a new Shakti Prime password",
@@ -1513,7 +1529,7 @@
     },
     "signInAttempts": {
       "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times. If it was you, there is nothing to do. If it wasn't, tell your manager today and change your password from the home screen.\n\nShakti Prime"
+      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: open \"Your account\" at the top right of any screen and choose \"Change password\".\n\nShakti Prime"
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
@@ -1541,7 +1557,7 @@
     },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
-      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{company}"
+      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{signature}"
     }
   },
   "roles": {
@@ -1750,6 +1766,293 @@
       "cardDetail": "Solar submersible pump, 7.5 HP",
       "cardOwner": "Sales team",
       "terms": "The terms of sale are not recorded yet."
+    },
+    "views": "Views of the design preview",
+    "viewTokens": "Colours, sizes and controls",
+    "viewParts": "Shared parts",
+    "parts": {
+      "intro": "The parts that screens are built from, each in every state it has, in the light and dark themes and their higher-contrast versions. Figures, places and numbers on this page show formats; none of them is a record.",
+      "wide": "With the width of a page",
+      "icons": "Icons",
+      "iconsNote": "Each stands beside its word. One picture means one thing on every screen.",
+      "icon": {
+        "stock": "Stock",
+        "item": "Item",
+        "dispatch": "Dispatch",
+        "visits": "Visit schedule",
+        "leave": "Leave",
+        "attendance": "Attendance",
+        "needsYou": "Needs you",
+        "waits": "Waits",
+        "done": "Done",
+        "wentWrong": "Went wrong",
+        "goodToKnow": "Good to know",
+        "notYours": "Not yours to change"
+      },
+      "tabs": "Tabs of a page",
+      "tabsLabel": "Views of this order",
+      "tab": {
+        "items": "Items",
+        "dispatch": "Dispatch",
+        "papers": "Papers",
+        "papersUrgent": "2 need you"
+      },
+      "bands": "What a record waits for, and notices",
+      "band": {
+        "you": "Release this order",
+        "youDetail": "The first payment is in. The pumps can go out.",
+        "release": "Release the order",
+        "others": "Waits for approval",
+        "othersDetail": "The dealer owes more than the limit allows.",
+        "who": "An Executive decides",
+        "failed": "The quotation was not sent",
+        "failedDetail": "The phone number has no WhatsApp. Send it by email.",
+        "sendEmail": "Send by email",
+        "notSaved": "Nothing was saved",
+        "notSavedDetail": "Check your connection, then save again.",
+        "saved": "The new prices are in force",
+        "savedDetail": "Quotes made from now on use them.",
+        "plain": "Prices change at midnight",
+        "plainDetail": "Quotes already sent keep their prices."
+      },
+      "section": "A section of a page",
+      "sectionName": "Payments due",
+      "sectionNote": "By age",
+      "sectionLink": "See all",
+      "fact": {
+        "limit": "Credit limit",
+        "limitValue": "₹5,00,000",
+        "terms": "Payment terms",
+        "termsValue": "30 days",
+        "address": "Site address",
+        "addressValue": "Rampura, Tehsil Chomu, District Jaipur, Rajasthan 303702",
+        "village": "Village",
+        "villageValue": "Shri Ramdev Ji Ki Dhani, Khatu Shyamji",
+        "email": "Email",
+        "emailValue": "solar.pump.installations.rajasthan@shaktiprime.com"
+      },
+      "figures": "Figures",
+      "figure": {
+        "due": "Past due",
+        "dueValue": "₹1,24,56,789",
+        "dueThan": "₹12,40,000 more than last month",
+        "orders": "Orders this week",
+        "ordersValue": "14",
+        "ordersThan": "3 more than last week",
+        "visits": "Visits this week",
+        "visitsValue": "9",
+        "visitsThan": "As many as last week",
+        "unpriced": "Items without a price",
+        "unpricedValue": "3",
+        "setPrices": "Set the prices",
+        "book": "Open orders in all companies",
+        "bookValue": "₹21,40,00,000",
+        "bookThan": "₹3,20,00,000 more than last month"
+      },
+      "todo": "Things to do",
+      "todoLabel": "Waits for you",
+      "todoItem": {
+        "call": "Call the enquiry from Phagi",
+        "callLate": "Late by 2 hours",
+        "callDetail": "Asked for a price on a 5 HP pump",
+        "callAction": "Call",
+        "papers": "Check the papers of project P-0412 at Shri Ramdev Ji Ki Dhani",
+        "papersDetail": "Two files came in today",
+        "papersAction": "Check the papers"
+      },
+      "steps": "The steps of a record",
+      "stepsLabel": "Steps of project P-0412",
+      "step": {
+        "survey": "Survey",
+        "surveyDay": "12-12-2026",
+        "dispatch": "Dispatch",
+        "dispatchDay": "18-12-2026",
+        "install": "Installation",
+        "check": "Quality check",
+        "handover": "Handover",
+        "done": "Done",
+        "now": "Now",
+        "next": "To come",
+        "progress": "Step 3 of 5: Installation",
+        "nextUp": "Next: Quality check",
+        "all": "See every step"
+      },
+      "day": "The day line",
+      "dayLabel": "The day at a glance",
+      "dayEmptyLabel": "A day with nothing in it",
+      "dayLine": {
+        "now": "Now 11:20",
+        "visits": "Visits",
+        "dispatch": "Dispatch",
+        "papers": "Papers",
+        "done": "Done",
+        "next": "To come",
+        "late": "Late",
+        "survey": "Survey at Chomu",
+        "surveyTime": "9:00 to 10:30",
+        "install": "Installation at Shri Ramdev Ji Ki Dhani",
+        "installTime": "12:00 to 15:30",
+        "pumps": "Pumps for Dudu",
+        "pumpsTime": "10:00 to 11:00",
+        "panels": "Panels for Phagi",
+        "panelsTime": "10:30 to 12:00",
+        "pack": "Send the pack for P-0412",
+        "packTime": "All day",
+        "call": "Call about P-0388",
+        "callTime": "16:00",
+        "more": "and 3 more",
+        "empty": "Nothing has a time today.",
+        "checks": "Quality checks"
+      },
+      "table": "A small table",
+      "tableCaption": "Orders by village",
+      "tableCol": {
+        "order": "Order",
+        "village": "Village",
+        "amount": "Amount",
+        "open": "Open",
+        "decide": "Decide on the credit limit"
+      },
+      "tableTotal": "In all",
+      "tableTotalValue": "₹2,19,10,750",
+      "tableRow": {
+        "a": {
+          "order": "SO-1184",
+          "village": "Chomu",
+          "amount": "₹1,24,750"
+        },
+        "b": {
+          "order": "SO-1186",
+          "village": "Kishangarh Renwal",
+          "amount": "₹2,18,250"
+        },
+        "c": {
+          "order": "SO-1190",
+          "village": "Dudu",
+          "amount": "₹92,750"
+        },
+        "d": {
+          "order": "SO-1192",
+          "village": "Shri Ramdev Ji Ki Dhani, Khatu Shyamji",
+          "amount": "₹2,14,75,000"
+        }
+      },
+      "companiesCaption": "Companies this month",
+      "companyCol": {
+        "company": "Company",
+        "orders": "Orders",
+        "confirmed": "Confirmed",
+        "due": "Past due",
+        "visits": "Visits"
+      },
+      "company": {
+        "supreme": "Shakti Supreme",
+        "motor": "Shakti Motor Pumps",
+        "agro": "Agro Solar Hub",
+        "rcref": "RCREF"
+      },
+      "chartParts": "Charts",
+      "line": {
+        "caption": "Orders by company, in lakh rupees",
+        "summary": "Shakti Motor Pumps rose from ₹38 lakh in July to ₹49 lakh in December. Shakti Supreme more than doubled.",
+        "month": "Month",
+        "figures": "See the figures",
+        "value": "₹{value} lakh",
+        "empty": "No orders in these months yet."
+      },
+      "compare": {
+        "caption": "Orders against last year",
+        "summary": "Every month but August beat last year. December is not over yet.",
+        "thisYear": "This year",
+        "lastYear": "Last year"
+      },
+      "month": {
+        "jul": "Jul",
+        "aug": "Aug",
+        "sep": "Sep",
+        "oct": "Oct",
+        "nov": "Nov",
+        "dec": "Dec"
+      },
+      "bar": {
+        "caption": "Past due by village",
+        "summary": "Bagru owes the most, ₹14.2 lakh, up from ₹11 lakh last month.",
+        "village": "Village",
+        "due": "Past due",
+        "bagru": "Bagru",
+        "chomu": "Chomu",
+        "dausa": "Dausa",
+        "sikar": "Sikar",
+        "ramdev": "Shri Ramdev Ji Ki Dhani",
+        "dudu": "Dudu",
+        "empty": "Nobody owes anything past its day.",
+        "before": "₹{value} lakh last month"
+      },
+      "states": "Empty, failed and loading",
+      "emptyName": "No quotes yet",
+      "emptyDetail": "Make the first one from a lead.",
+      "emptyAction": "Make a quote",
+      "failedName": "This order is not here",
+      "failedDetail": "It may have been cancelled, or the link is an old one.",
+      "failedAction": "Go to Orders",
+      "loading": {
+        "list": "Getting the list",
+        "record": "Getting the order",
+        "form": "Getting the form",
+        "board": "Getting the board"
+      }
+    },
+    "controls": {
+      "choices": "Choices",
+      "tick": "Send a copy to the customer",
+      "tickDetail": "By WhatsApp, once the order is released",
+      "tickWrong": "I have read the price list",
+      "tickError": "Tick this to go on.",
+      "radio": "How the pump is paid for",
+      "radioCash": "Cash",
+      "radioLoan": "Loan",
+      "radioLoanDetail": "The lender pays after the installation",
+      "period": "Period",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "switchName": "Taking new leads",
+      "switchDetail": "New leads come to you while this is on.",
+      "switchFixed": "Alerts outside working hours",
+      "switchFixedDetail": "Only an Executive can change this.",
+      "filtersName": "Filters",
+      "filterDue": "Past due",
+      "filterDueCount": "4",
+      "filterMine": "Mine",
+      "quantity": "Pumps",
+      "quantityHint": "From 1 to 20.",
+      "quantityUnit": "pumps",
+      "less": "One less",
+      "more": "One more",
+      "actions": "More actions, and a question before a serious one",
+      "moreActions": "More actions for SO-1184",
+      "printIt": "Print the order",
+      "releaseIt": "Release the order",
+      "releaseWhy": "An Executive releases it",
+      "cancelIt": "Cancel the order",
+      "ask": "Cancel order SO-1184 for Shri Ramdev Ji Ki Dhani, Khatu Shyamji?",
+      "askDetail": "The pumps go back to stock and the customer is told. This cannot be taken back.",
+      "askYes": "Cancel the order",
+      "askNo": "Keep the order",
+      "askWhy": "Reason",
+      "askWhyHint": "The customer does not see it.",
+      "askWhyMissing": "Write the reason first.",
+      "askRefused": "The order left the store a minute ago, so it can no longer be cancelled.",
+      "printed": "The order is on its way to the printer.",
+      "didNotOpen": "This did not open. Check your connection and try again.",
+      "sort": "Sort by",
+      "sortOwn": "Newest first",
+      "sortName": "Village, A to Z",
+      "sortNameBack": "Village, Z to A",
+      "failedName": "The orders did not open",
+      "failedDetail": "Check your connection and try again.",
+      "failedCode": "If it stays like this, give the code 7F3A to the office.",
+      "tryAgain": "Try again"
     }
   },
   "errorPage": {
@@ -1871,6 +2174,13 @@
     "addressLine2": "Address line 2",
     "addressLine2Helper": "Area or landmark, if there is one",
     "city": "Town or city",
+    "contactHeading": "How to reach the company",
+    "contactIntro": "Printed on quotes, proformas, challans and every other paper from now on. Leave a box empty to leave it off.",
+    "phone": "Phone",
+    "phoneHelper": "Ten digits, a mobile or an office line with its area code, such as 0141 and the number",
+    "email": "Email",
+    "website": "Website",
+    "websiteHelper": "The site's address, such as shaktiprime.com",
     "pin": "PIN code",
     "pinHelper": "Six digits",
     "submit": "Save changes",
@@ -1941,7 +2251,25 @@
       "dltHeaderHelper": "Optional. The header registered for this number on DLT.",
       "verifiedCheck": "I have checked that this number works",
       "save": "Save number",
-      "saved": "{kind} saved."
+      "saved": "{kind} saved.",
+      "outOfUse": "Numbers out of use",
+      "outOfUseIntro": "Bring a number back as it was. If another number is in use in its place, take that one out of use first.",
+      "restore": "Bring back",
+      "restoreLabel": "Bring back {number}",
+      "restored": "{number} is in use again.",
+      "clickToDial": {
+        "heading": "Calling from the screen",
+        "on": "Turned on",
+        "off": "Turned off",
+        "onNote": "Callers press Call, and their own phone rings first. Turn this off when the calling service has a problem.",
+        "offNote": "Callers see that calling from the screen is off. They dial each number by hand and save the call as usual.",
+        "turnOn": "Turn on",
+        "turnOnLabel": "Turn on calling from the screen",
+        "turnOff": "Turn off",
+        "turnOffLabel": "Turn off calling from the screen",
+        "turnedOn": "Calling from the screen is on.",
+        "turnedOff": "Calling from the screen is off. Callers now dial by hand."
+      }
     }
   },
   "priceMaster": {
@@ -2633,6 +2961,7 @@
       "playbookDraftFromFile": "Playbook rules drafted from a Knowledge Vault file",
       "channelSet": "Company number set",
       "channelArchive": "Company number taken out of use",
+      "channelRestore": "Company number brought back into use",
       "phoneDndRecord": "Do-not-disturb list checked",
       "webhookClaim": "A message from another system taken up",
       "webhookMark": "A message from another system handled",
@@ -2653,6 +2982,9 @@
       "whatsappClaim": "WhatsApp message taken up for sending",
       "whatsappSendRecorded": "WhatsApp sending result recorded",
       "whatsappMediaAttach": "File from a WhatsApp chat kept for checking",
+      "whatsappVideoNotKept": "Video on WhatsApp noted, not kept",
+      "whatsappVoiceNotePlay": "WhatsApp voice note played",
+      "whatsappVoiceNoteDelete": "Old WhatsApp voice note removed",
       "leadIngest": "Lead came in from an ad, form, website or WhatsApp",
       "leadQualificationSet": "Lead details recorded",
       "sourceSet": "Lead source connected or changed",
@@ -2674,6 +3006,9 @@
       "copilotBriefRequest": "Co-pilot brief asked for",
       "whatsappTemplateRequest": "Suggested WhatsApp follow-up sent",
       "callTranscriptAttach": "Call transcript kept",
+      "callSummaryHold": "Call set aside for its summary",
+      "callTranscriptFailure": "Call transcript failed",
+      "callTranscriptRetry": "Call transcript asked for again",
       "callTranscriptReserve": "Call transcript started",
       "quoteAcceptRemote": "Quote accepted by the customer on WhatsApp",
       "whatsappMilestoneSet": "WhatsApp customer update set up",
@@ -2682,6 +3017,7 @@
       "inboundCallRecord": "Customer's call to the company recorded",
       "ringingSignal": "Incoming call sent to the caller's screen",
       "voiceSessionStart": "Talk to Shakti started",
+      "voiceStopSet": "Talk to Shakti stopped or let start again",
       "voiceSessionToken": "Talk to Shakti kept going",
       "voiceSessionRecord": "Talk to Shakti length and spend recorded",
       "whatsappMediaExpire": "Old WhatsApp files removed",
@@ -2777,6 +3113,7 @@
       "slotDone": "Visit done",
       "crewSave": "Crew saved",
       "unavailabilityRecord": "Time away recorded",
+      "unavailabilityRecordLeave": "Time away recorded for approved leave",
       "unavailabilityRemove": "Time away removed",
       "tallyBatchIngest": "Records received from Tally",
       "tallySnapshotRecord": "Daily Tally check received",
@@ -2848,7 +3185,7 @@
       "costReverse": "Project cost reversed",
       "expenseClaimManagerApprove": "Expense claim approved by the manager",
       "expenseClaimAccountsApprove": "Expense claim approved by Accounts",
-      "expenseClaimReject": "Expense claim rejected",
+      "expenseClaimReject": "Expense claim turned down",
       "expenseReimburse": "Month's expense claims paid",
       "expenseReimbursementExport": "Expense payments downloaded",
       "visitBind": "Visit times tied to the assistant's reply",
@@ -2990,6 +3327,7 @@
       "whatsappReceived": "WhatsApp message received",
       "whatsappButtonPressed": "WhatsApp button pressed",
       "dialCompleted": "Call from the screen ended",
+      "callTranscriptRequested": "Call transcript asked for again",
       "copilotBriefRequested": "Co-pilot brief asked for",
       "inboundRinging": "Customer's call ringing a team member",
       "missedCallRecorded": "Missed call recorded",
@@ -3115,6 +3453,7 @@
       "addressLine2": "Address line 2",
       "city": "Town or city",
       "pin": "PIN code",
+      "website": "Website",
       "price": "Price",
       "reason": "Reason given",
       "revokedAt": "Signed out at",
@@ -3265,7 +3604,9 @@
       "autonomy": "Autonomy",
       "edited": "Changed before approving",
       "dailySpendCap": "Daily spending limit",
+      "feature": "Feature",
       "enabled": "May run",
+      "voiceStopped": "Talking to Shakti stopped",
       "sensitivity": "Who can find it",
       "sourceType": "Kind of file",
       "wholeGroup": "For every company",
@@ -3368,6 +3709,8 @@
       "callPurpose": "Kind of call",
       "numberSeries": "Calling line",
       "callStatus": "Call status",
+      "transcriptFailure": "Why there is no transcript",
+      "transcriptRetried": "Transcript asked for again",
       "endedAt": "Ended",
       "listenedAt": "Played",
       "dialPhone": "Own calling phone",
@@ -3755,6 +4098,9 @@
         "no_assistant": "The assistant was not available",
         "question": "A question only the team can answer"
       },
+      "feature": {
+        "clickToDial": "Calling from the screen"
+      },
       "whatsappTemplateCategory": {
         "utility": "Updates",
         "marketing": "Offers",
@@ -3811,6 +4157,16 @@
         "busy": "Line busy",
         "failed": "Did not go through",
         "canceled": "Stopped before answered"
+      },
+      "transcriptFailure": {
+        "service_unavailable": "The speech service did not answer",
+        "timed_out": "It took too long",
+        "unreadable": "The words could not be made out",
+        "day_limit": "The day's spending limit was reached",
+        "switched_off": "Call transcripts were switched off",
+        "too_long": "The call was too long",
+        "not_wav": "The recording's format cannot be read",
+        "recording_gone": "The recording is no longer kept"
       },
       "copilotNoteKind": {
         "brief": "Brief before the call",
@@ -4238,7 +4594,7 @@
       "serial": "Serial number",
       "item": "Item code",
       "hub": "Hub",
-      "dispatch": "Dispatch number",
+      "challan": "Challan number",
       "package": "Package",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
@@ -4246,6 +4602,9 @@
     },
     "company": {
       "gstin": "GSTIN",
+      "phone": "Phone",
+      "email": "Email",
+      "website": "Website",
       "logo": "Logo of {name}",
       "bankHeading": "Bank account for payment",
       "bankName": "Bank",
@@ -4257,7 +4616,7 @@
     "proof": {
       "title": "Proof page of {name}",
       "heading": "Proof page",
-      "intro": "This page shows the letterhead, logo, address, GSTIN and bank account exactly as the company's documents print them. Check each line before quotes go out. Anything not recorded yet can be added on Settings, Companies.",
+      "intro": "This page shows the letterhead, logo, address, GSTIN, phone, email, website, UPI ID and bank account exactly as the company's documents print them. Check each line before quotes go out. Anything not recorded yet can be added on Settings, Companies.",
       "missing": "Not recorded yet",
       "letterhead": "Letterhead",
       "printedAbove": "Printed at the top of this page",
@@ -4391,6 +4750,7 @@
         "rate": "Rate",
         "amount": "Amount"
       },
+      "note": "Note",
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
       "cancelled": "Cancelled",
@@ -4419,6 +4779,7 @@
         "variance": "Difference",
         "value": "Value"
       },
+      "empty": "The records held no stock here when this count started.",
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
       "printedOn": "Printed on {date}",
@@ -4436,6 +4797,7 @@
       "dispatch": "Dispatch number",
       "to": "Deliver to",
       "collect": "Collected at",
+      "collectedBy": "Collected by",
       "from": "Sent from",
       "transferTo": "Sent to",
       "gstin": "GSTIN",
@@ -4570,9 +4932,6 @@
         "net_meter_certificate": "Net meter certificate",
         "bank_proof": "Bank proof"
       },
-      "missingHeading": "Not recorded yet",
-      "missingIntro": "Correct these records on the project, then prepare the pack again.",
-      "nothingMissing": "Every fact in this pack is recorded.",
       "sldHeading": "Single-line diagram",
       "sldNote": "Drawn from the system recorded for this project. Only the parts and ratings on record are shown.",
       "sld": {
@@ -4618,8 +4977,7 @@
       "holdsTitle": "What this kit holds",
       "holds": {
         "cards": "A warranty card for each product with a serial number",
-        "items": "The other items delivered",
-        "certificates": "The commissioning report and the net meter certificate"
+        "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
@@ -4640,9 +4998,16 @@
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "notRecorded": "Not recorded yet",
       "printed": "Printed on {date}",
       "fileName": "Handover kit {number}.pdf"
+    },
+    "paperGaps": {
+      "address": "registered address",
+      "gstin": "GSTIN",
+      "bank": "bank account",
+      "sizing": "the system size worked out for the customer",
+      "warranty": "warranty months of {product}",
+      "warrantyDates": "warranty dates of {product}"
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",
@@ -5176,7 +5541,21 @@
       "sizingInBounds": "{kind} sizing, within limits",
       "sizingOutOfBounds": "{kind} sizing, outside limits",
       "play": "Play recording",
-      "recordingLabel": "Recording of the call"
+      "recordingLabel": "Recording of the call",
+      "transcript": {
+        "failed": {
+          "service_unavailable": "No transcript yet: the speech service did not answer.",
+          "timed_out": "No transcript yet: it took too long.",
+          "unreadable": "No transcript: the words could not be made out.",
+          "day_limit": "No transcript yet: the day's spending limit was reached. Try again tomorrow.",
+          "switched_off": "No transcript: call transcripts are switched off.",
+          "too_long": "No transcript: the call was too long.",
+          "not_wav": "No transcript: the recording's format cannot be read.",
+          "recording_gone": "No transcript: the recording is no longer kept."
+        },
+        "requested": "The transcript is being made again. Refresh the page in a few minutes.",
+        "retry": "Try again"
+      }
     },
     "dialogs": {
       "accountTitle": "Edit customer details",
@@ -5358,7 +5737,9 @@
       "noLimit": "No limit, so it makes no calls",
       "reached": "Reached",
       "notReached": "Not reached",
-      "otherCompany": "Another company"
+      "otherCompany": "Another company",
+      "voiceHeading": "Talk to Shakti",
+      "voice": "Spent today: {today} in {talksToday, plural, one {# talk} other {# talks}}. This month so far: {month} in {talksMonth, plural, one {# talk} other {# talks}}. The totals above leave this out."
     },
     "jobs": {
       "heading": "Scheduled upkeep",
@@ -5560,7 +5941,14 @@
       "csv": "CSV file",
       "xlsx": "Excel workbook",
       "docx": "Word document",
-      "wav": "WAV recording"
+      "wav": "WAV recording",
+      "aac": "AAC sound",
+      "amr": "AMR voice note",
+      "mp3": "MP3 sound",
+      "m4a": "M4A sound",
+      "ogg": "WhatsApp voice note",
+      "mp4": "MP4 video",
+      "threeGp": "3GP video"
     },
     "shortTypes": {
       "jpeg": "JPEG",
@@ -5570,7 +5958,14 @@
       "csv": "CSV",
       "xlsx": "XLSX",
       "docx": "DOCX",
-      "wav": "WAV"
+      "wav": "WAV",
+      "aac": "AAC",
+      "amr": "AMR",
+      "mp3": "MP3",
+      "m4a": "M4A",
+      "ogg": "OGG",
+      "mp4": "MP4",
+      "threeGp": "3GP"
     },
     "size": {
       "kb": "{value} KB",
@@ -5586,7 +5981,8 @@
       "masked": "Numbers on the photo covered",
       "sheet_checked": "Spreadsheet checked before reading",
       "document_checked": "Word document opened and its text read",
-      "audio_checked": "Recording checked and saved again without hidden details"
+      "audio_checked": "Recording checked and saved again without hidden details",
+      "recording_checked": "Voice note or video checked to be the kind it says it is"
     },
     "scanStatus": {
       "NO_THREATS_FOUND": "No harmful content found",
@@ -6153,6 +6549,7 @@
       "hr_attendance_read": "See the attendance of their team or company",
       "hr_incentive_read": "See incentive statements",
       "hr_incentives_process": "Work out incentives when a month closes and release them when confirmed",
+      "projects_unavailability_process": "Show approved leave as time away on the visit schedule",
       "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
       "help_feedback_read": "Read the feedback people send from the help panel",
       "agents_briefing_write": "Write the morning briefing"
@@ -6612,7 +7009,9 @@
       "logNow": "The call has ended. Choose its outcome to save it.",
       "refused": "This call cannot be placed now:",
       "noOwnPhone": "To call from the screen, add the phone you take calls on.",
-      "addOwnPhone": "Add it on your profile"
+      "addOwnPhone": "Add it on your profile",
+      "turnedOff": "Calling from the screen is turned off for this company.",
+      "dialByHand": "Press Show number, dial it on your own phone, then choose the outcome to save the call."
     }
   },
   "duplicates": {
@@ -6986,6 +7385,19 @@
         "trip": "Trip from the visit before",
         "minutes": "{count, plural, one {# minute} other {# minutes}}"
       }
+    },
+    "voice": {
+      "heading": "Talk to Shakti",
+      "spend": "Spent today: {today} in {talksToday, plural, one {# talk} other {# talks}}. This month so far: {month} in {talksMonth, plural, one {# talk} other {# talks}}.",
+      "running": "New talks may start.",
+      "stopped": "New talks are stopped for everyone.",
+      "stop": "Stop new talks",
+      "letRun": "Let talks start",
+      "stoppedToast": "New talks are stopped. A talk under way ends at its own limit.",
+      "runningToast": "Talks may start again.",
+      "chooseAll": "Choose All companies at the top to change this. It covers every company.",
+      "acrossCompanies": "Talks across several companies are counted only under All companies.",
+      "readOnly": "Only an Executive stops talks or lets them start again."
     },
     "admin": {
       "title": "Agents",
@@ -7629,8 +8041,25 @@
       "templateUnnamed": "a template no longer listed",
       "templateValues": "Filled in: {values}",
       "mediaNotKept": "The customer sent something this chat cannot show.",
+      "videoNotKept": "The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.",
+      "fileChecking": "It is being checked. Open the chat again in a few minutes.",
+      "fileRefused": "It did not pass the file checks, so it was not kept. Ask the customer to send it again, or another way.",
       "file": "File from the customer",
       "open": "Open",
+      "play": "Play",
+      "saveFile": "Save the file",
+      "playStopped": "The file stopped loading. Check your connection and press Play again.",
+      "cannotPlay": "This browser cannot play the file. Save it and play it on your device.",
+      "fileKind": {
+        "photo": "Photo from the customer",
+        "pdf": "PDF from the customer",
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer",
+        "sticker": "Sticker from the customer"
+      },
+      "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
+      "offerWaiting": "This offer was held back and does not go out by itself. Send it again if it still suits the customer.",
+      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way.",
       "removed": {
         "summary": "{type} · {size} · {verdict}",
         "notice": "This file was removed after {years, plural, one {# year} other {# years}}. The message stays.",
@@ -7638,6 +8067,8 @@
         "photo": "Photo from the customer",
         "pdf": "PDF from the customer",
         "other": "File from the customer",
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer",
         "kb": "{value} KB",
         "mb": "{value} MB",
         "verdict": {
@@ -8598,7 +9029,7 @@
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
       "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
     },
-    "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
+    "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
     "notApprovedOption": "{template} ({status})",
     "active": "Send this update to customers",
@@ -8615,7 +9046,56 @@
       "use": "Used for",
       "status": "Review"
     },
-    "sentByPeople": "Sent by people and updates"
+    "sentByPeople": "Sent by people and updates",
+    "register": {
+      "open": "Register a template",
+      "openLabel": "Register a template for {company}",
+      "title": "Register a template",
+      "intro": "For {company}. Register the template here first, then send it for review in WhatsApp Manager, so WhatsApp's answer shows on this page. Nothing is sent to WhatsApp from here. Templates are in English.",
+      "name": "Name in WhatsApp Manager",
+      "nameHelper": "Exactly as it is there: small letters, digits and underscores, with no spaces. If the name is already registered, you are asked before it is changed.",
+      "label": "Name your team sees",
+      "labelHelper": "Staff choose the template by this name in a chat.",
+      "kind": "Kind",
+      "kindHelper": "As chosen in WhatsApp Manager. Offers wait when a number's rating is Low or the daily limit is near.",
+      "chooseKind": "Choose a kind",
+      "message": "Message",
+      "messageHelper": "Paste the message with its blanks, written {first}, {second}. It is read for its blanks only and is not kept here.",
+      "messageBlanks": "Number the blanks {first}, {second} and so on, up to 20, with none left out.",
+      "messageMissing": "Paste the message, so its blanks can be counted.",
+      "blanks": "Blanks",
+      "blank": "What {mark} stands for",
+      "blankHelper": "What staff fill in, such as the quote number or the visit date.",
+      "header": "Picture or document at the top",
+      "headerHelper": "Staff can send only a template with nothing at the top. The others are for updates the system sends.",
+      "headers": {
+        "none": "Nothing",
+        "document": "A document",
+        "image": "A picture"
+      },
+      "buttons": "Buttons under the message",
+      "noButtons": "No buttons.",
+      "addButton": "Add a button",
+      "buttonKind": "Button {number}: what it does",
+      "buttonKinds": {
+        "quick_reply": "Sends a reply",
+        "url": "Opens a link or copies a code"
+      },
+      "buttonText": "Button {number}: its words",
+      "removeButton": "Remove",
+      "removeButtonLabel": "Remove button {number}",
+      "use": "Sent by the system as",
+      "useHelper": "Only for a message the system sends by itself. A company has one template for each.",
+      "useNone": "None: staff or a customer update sends it",
+      "save": "Register",
+      "saved": "{template} is registered. It can be sent once WhatsApp approves it.",
+      "changed": "{template} is changed.",
+      "changeTitle": "This name is already registered",
+      "changeIntro": "{name} is registered for {company} as shown here. Changing it puts what you filled in in its place at once, and it stays as WhatsApp last reviewed it. Change it only when it was changed the same way in WhatsApp Manager.",
+      "blanksNone": "None",
+      "changeBack": "Go back to the form",
+      "changeIt": "Change it"
+    }
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",
@@ -8675,7 +9155,12 @@
   "voice": {
     "title": "Talk to Shakti",
     "intro": "Ask about the business, or teach Shakti how you work, by speaking. Shakti answers aloud and shows what it hears.",
-    "notSetUp": "Talking to Shakti is not set up yet. You can type your questions in Ask the Business for now.",
+    "notSetUp": "Talking to Shakti is not set up yet.",
+    "stopped": "Talking to Shakti is stopped for everyone right now.",
+    "typed": {
+      "heading": "Type your question instead",
+      "intro": "Shakti answers in writing from the records you can see, and shows where each answer comes from."
+    },
     "minutesLeft": "{minutes, plural, =0 {No minutes left today} one {# minute left today} other {# minutes left today}}",
     "sessionLength": "A talk lasts at most {minutes, plural, one {# minute} other {# minutes}}.",
     "start": {
@@ -8707,8 +9192,16 @@
       "shakti": "Shakti",
       "noCaptions": "Start speaking. Your words and Shakti's answers appear here.",
       "holdToTalk": "Hold to talk",
-      "weakConnection": "The connection is weak. Hold the button to speak, or type below.",
+      "holdOrType": "Hold the button to speak, or type below.",
+      "fault": {
+        "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection.",
+        "voice": "Shakti cannot speak right now, so read the answers here.",
+        "reply": "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes.",
+        "network": "Your connection has been weak in this talk."
+      },
       "typeLabel": "Type instead",
+      "typeRequest": "Type what to set up",
+      "typeRequestHint": "What you type here is a task for Shakti, just like what you say. Nothing is done until you tap Confirm.",
       "send": "Send",
       "makeDrafts": "Make drafts",
       "end": "End talk",
@@ -8740,7 +9233,7 @@
     },
     "command": {
       "heading": "Waiting for you to confirm",
-      "intro": "Shakti set these up from what you said. Nothing is done until you tap Confirm.",
+      "intro": "Shakti set these up from what you said or typed. Nothing is done until you tap Confirm.",
       "cardLabel": "Spoken task",
       "chooseLabel": "Spoken task with a choice",
       "choose": "Which one did you mean?",
@@ -9050,7 +9543,7 @@
       "byHand": "by hand",
       "cancelReason": "Why it was cancelled",
       "closeReason": "Why it was closed",
-      "notes": "Notes",
+      "notes": "Note to the vendor",
       "overdue": "Overdue",
       "linesCaption": "Lines of the order",
       "item": "Item",
@@ -9114,7 +9607,8 @@
       "hub": "Deliver to",
       "expected": "Expected on",
       "expectedHelper": "The order shows as overdue a week after this date.",
-      "notes": "Notes",
+      "notes": "Note to the vendor",
+      "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it.",
       "lines": "Lines",
       "vendorFirst": "Choose the vendor first: its items are listed here.",
       "noItems": "This vendor supplies no items yet. Add the items it supplies on the vendor’s page.",
@@ -9461,6 +9955,12 @@
       "reprintBinIntro": "A new label for this bin of {hub}. Say why it needs one; the reason is kept with the bin's history.",
       "reprintSerialTitle": "New label for {serial}",
       "reprintSerialIntro": "A new label for this serial number. Say why it needs one; the reason is kept with the serial's history.",
+      "packages": "{count, plural, one {Print the label} other {Print labels}}",
+      "packagesAgain": "{count, plural, one {Print the label again} other {Print labels again}}",
+      "printPackagesTitle": "Package labels for dispatch {number}",
+      "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
+      "reprintPackagesTitle": "New package labels for dispatch {number}",
+      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log.",
       "note": "Why it needs a new label",
       "noteHelper": "Such as a torn, faded or lost label. 3 to 300 characters.",
       "noteInvalid": "Say why in 3 to 300 characters.",
@@ -10363,7 +10863,8 @@
         "office": "Office",
         "joined": "Joined on",
         "status": "Status"
-      }
+      },
+      "tryAgain": "Try again"
     },
     "form": {
       "addTitle": "Add a person to the staff",
@@ -10405,6 +10906,7 @@
       "joinedOn": "Joined on",
       "signsIn": "Uses the system",
       "edit": "Change details",
+      "askLeave": "Ask for leave",
       "changeBalance": "Change leave balance",
       "markLeft": "Mark as left",
       "balances": "Leave balance",
@@ -10434,6 +10936,10 @@
         "leftOnMissing": "Type the day the person left.",
         "submit": "Mark as left",
         "saved": "Marked as left."
+      },
+      "askForm": {
+        "title": "Ask for leave for {name}",
+        "intro": "Their approver decides it, as if they had asked themselves. Approved days come off their balance."
       },
       "balanceForm": {
         "title": "Change {name}'s leave balance",
@@ -10492,7 +10998,7 @@
         "dateHelper": "As DD-MM-YYYY.",
         "dateMissing": "Type a date as DD-MM-YYYY.",
         "note": "Note",
-        "noteHelper": "Optional. Your approver sees it.",
+        "noteHelper": "Optional. The approver sees it.",
         "submit": "Ask for leave",
         "saved": "{days, plural, one {Leave asked for: # working day.} other {Leave asked for: # working days.}}"
       },
@@ -10580,10 +11086,21 @@
         "name": "Name",
         "nameMissing": "Type the holiday's name.",
         "submit": "Save",
-        "saved": "Holiday saved."
+        "saved": "Holiday saved.",
+        "companyChoose": "Choose who it is for",
+        "companyMissing": "Choose who the holiday is for."
       },
       "renameLabel": "Rename the holiday on {date}",
-      "removeLabel": "Remove the holiday on {date}"
+      "removeLabel": "Remove the holiday on {date}",
+      "removeDialog": {
+        "title": "Remove this holiday",
+        "intro": "{name} on {date} is a day off for everyone in {who, select, group {all companies} other {{company}}}.",
+        "effect": "Once it is removed, that day counts like any other for them, in attendance and in leave they ask for after this.",
+        "groupStays": "The whole group has a holiday on that day too, so it stays a day off for them.",
+        "companiesStay": "It stays a day off in {companies}, where it is on the company's own list too.",
+        "submit": "Remove holiday"
+      },
+      "tryAgain": "Try again"
     },
     "leaveTypes": {
       "title": "Leave types",
@@ -10832,6 +11349,12 @@
           "radiusInvalid": "Give a whole number of metres in the range shown.",
           "submit": "Save",
           "saved": "Office saved."
+        },
+        "archiveDialog": {
+          "title": "{kind, select, hub {Archive this hub} other {Archive this office}}",
+          "intro": "Check-ins of the people of {company} are no longer measured from {name}.",
+          "effect": "An office check-in there then waits for review, unless another office or hub is near enough. Check-ins already made stay as they are.",
+          "submit": "Archive"
         }
       }
     },
@@ -11179,7 +11702,7 @@
     },
     "expenses": {
       "title": "Expense claims",
-      "intro": "Claims sent for approval in this company. Approve or reject the ones waiting for you, and see where each claim stands.",
+      "intro": "Claims sent for approval in this company. Approve or turn down the ones waiting for you, and see where each claim stands.",
       "company": "Company",
       "openPayments": "Monthly payments",
       "payments": {
@@ -11224,11 +11747,11 @@
       "views": "Which claims to show",
       "viewNames": {
         "waiting": "Waiting for me",
-        "submitted": "Sent",
-        "manager_approved": "Approved by manager",
+        "submitted": "Waiting for approval",
+        "manager_approved": "Approved by the manager",
         "approved": "Approved",
-        "rejected": "Rejected",
-        "reimbursed": "Paid"
+        "rejected": "Turned down",
+        "reimbursed": "Paid back"
       },
       "caption": "Expense claims: {view}",
       "columns": {
@@ -11246,12 +11769,12 @@
       "firstPage": "First page",
       "nextPage": "Next page",
       "states": {
-        "draft": "Draft",
-        "submitted": "Waiting for the manager",
-        "manager_approved": "Waiting for Accounts",
-        "approved": "Approved, to be paid",
-        "rejected": "Rejected",
-        "reimbursed": "Paid"
+        "draft": "Not sent yet",
+        "submitted": "Waiting for approval",
+        "manager_approved": "Approved by the manager",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "reimbursed": "Paid back"
       },
       "lineColumns": {
         "category": "Spend",
@@ -11278,10 +11801,10 @@
       "backToList": "Back to claims",
       "approveManager": "Approve as manager",
       "approveAccounts": "Approve for payment",
-      "reject": "Reject",
+      "reject": "Turn down",
       "managerApproved": "Claim approved. It now waits for Accounts.",
       "accountsApproved": "Claim approved. It will be paid with its month.",
-      "rejected": "Claim rejected. The person can see your reason.",
+      "rejected": "Claim turned down. The person can see your reason.",
       "notYet": "Not yet",
       "stepBy": "{name}, {when}",
       "claimTitle": "Expense claim of {person}",
@@ -11292,24 +11815,28 @@
         "sent": "Sent",
         "manager": "Manager's approval",
         "accounts": "Accounts' approval",
-        "rejected": "Rejected",
-        "paid": "Paid"
+        "rejected": "Turned down",
+        "paid": "Paid back"
       },
       "rejectedBy": "{name}, {when}: {reason}",
       "linesCaption": "Spends on this claim",
       "noLines": "This claim has no spends.",
       "rejectDialog": {
-        "title": "Reject this claim",
-        "intro": "The whole claim of {person} is rejected. To be paid, they make a new claim.",
+        "title": "Turn down this claim",
+        "intro": "The whole claim of {person} is turned down. To be paid, they make a new claim.",
         "reason": "Reason",
         "reasonHelper": "The person reads this on their expenses page.",
         "reasonInvalid": "Write a reason of 3 to 300 characters.",
-        "submit": "Reject claim"
+        "submit": "Turn down claim"
       },
       "payDialog": {
         "title": "Pay {month}",
         "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
         "submit": "Mark as paid"
+      },
+      "yourTurn": {
+        "submitted": "Your turn, as the manager",
+        "manager_approved": "Your turn, for Accounts"
       }
     },
     "jobCosts": {
@@ -11661,6 +12188,7 @@
       "note": "Note",
       "actions": "Actions",
       "someone": "Someone",
+      "approvedLeave": "Approved leave",
       "kinds": {
         "leave": "Leave",
         "training": "Training",
@@ -11764,7 +12292,7 @@
   },
   "tallyChecks": {
     "title": "Tally checks",
-    "intro": "Each day the connector lists every record in Tally. A check that would mark many records as removed waits here, because it is more likely a wrong company or an empty list than a real removal. Confirm it only after checking Tally.",
+    "intro": "Each day the connector lists every record in Tally. A check that would mark many records as removed waits here, because it is more likely a wrong company or an empty list than a real removal. See its records, find them in Tally, and only then confirm it.",
     "caption": "Daily Tally checks waiting for you",
     "empty": "No check is waiting.",
     "otherCompany": "A company you are not working in",
@@ -11778,7 +12306,7 @@
     "confirmCheck": "Confirm",
     "confirmLabel": "Confirm the check of {company}",
     "seeRecords": "See records",
-    "seeRecordsLabel": "See the records the check of {company} would mark removed",
+    "seeRecordsLabel": "See records the check of {company} would mark removed",
     "voucherType": {
       "sales": "Sale",
       "receipt": "Receipt",
@@ -11799,7 +12327,13 @@
       "type": "Type",
       "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
     },
-    "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}"
+    "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}",
+    "confirmDialog": {
+      "title": "Confirm the check of {company}",
+      "records": "{count, plural, one {# record will be marked removed.} other {# records will be marked removed.}}",
+      "payments": "{count, plural, =0 {None of them pays an order, so no payment changes.} one {# payment made by them will be taken off its order.} other {# payments made by them will be taken off their orders.}}",
+      "submit": "Mark as removed"
+    }
   },
   "collections": {
     "ageing": {
@@ -12780,6 +13314,29 @@
       "rejected": "Turned down on {date}: {reason}",
       "reimbursed": "Paid back on {date}",
       "column": "Progress"
+    },
+    "aJob": "A job",
+    "openReceipt": "Open receipt",
+    "openReceiptLabel": "Open receipt for {spend} on {day}",
+    "copyClaim": "Copy to a new claim",
+    "sentClaim": {
+      "title": "Claim started on {day}",
+      "sentOn": "Sent on",
+      "spends": "Spends on this claim",
+      "noSpends": "This claim has no spends.",
+      "spend": "Spend",
+      "amount": "Amount",
+      "for": "For",
+      "copyHelp": "To be paid for these spends, copy them to a new claim. The receipts come with them, so you can put right what was wrong and send it again.",
+      "copiedHelp": "These spends are already on your claim of {total}, started on {day}, so they can't be copied again. The same bill can't be claimed twice.",
+      "open": "Open that claim"
+    },
+    "leaveDialog": {
+      "title": "Leave without saving?",
+      "intro": "What you changed on this claim since it was last saved will be lost. To keep it, go back to the claim and choose Save for later.",
+      "submit": "Leave",
+      "keep": "Keep editing",
+      "close": "Close"
     }
   },
   "checklists": {
@@ -12870,7 +13427,19 @@
     "findNumber": "Order or proforma number",
     "findHint": "As printed on the order or proforma, such as its company code, year and number.",
     "find": "Find",
-    "findNone": "No order or proforma of this company has that number."
+    "findNone": "No order or proforma of this company has that number.",
+    "linkDialog": {
+      "title": "Link to order {order}",
+      "intro": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} will be linked to order {order} of {customer}.",
+      "effect": "{type, select, receipt {The receipt then pays what is owed on that order.} credit_note {The credit note then lowers what is owed on that order.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
+      "submit": "Link"
+    },
+    "unlinkDialog": {
+      "title": "Unlink this record",
+      "intro": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is linked to {hasOrder, select, yes {order {order}} other {an order you can't see}}.",
+      "effect": "{type, select, receipt {Unlinking takes the {applied} it paid back off the order, so that is owed again.} credit_note {Unlinking takes back the {applied} it lowered, so that is owed again.} sales {Unlinking takes this invoice off the order.} other {}} The record then waits to be linked again.",
+      "submit": "Unlink"
+    }
   },
   "tallyReleases": {
     "heading": "Connector versions",
@@ -13566,6 +14135,20 @@
     "contactsHeading": "Grievance officers",
     "contactLine": "{company}: {name}, {email}, {phone}",
     "home": "Shakti Prime home"
+  },
+  "paperGaps": {
+    "intro": "{paper, select, quote {This quote} proforma {This proforma} handover_kit {The handover kit} other {This pack}} will print without these details, which are not recorded yet:",
+    "places": {
+      "company": "In Settings, Companies: {names}.",
+      "customer": "On the customer's page: {names}.",
+      "connection": "In Portal and electricity details on this page: {names}.",
+      "order": "On the order: {names}.",
+      "item": "On the item in the Catalogue: {names}.",
+      "handover": "Set on the handover day, so they can't be added now: {names}.",
+      "sizing": "On the quote this order came from: {names}.",
+      "documents": "In the project's documents: {names}."
+    },
+    "next": "Record what you can first, or go on without it."
   },
   "discomPacks": {
     "title": "Packs for the electricity company",
