@@ -316,7 +316,7 @@ describe('a day at a job', () => {
       await screen.findByText(t('checklist.photos', { count: 1 }));
       await press(t('checklist.submit'));
       await press(t('checklist.sendYes'));
-      await screen.findByText(t('checklist.answersSent'));
+      await screen.findByText(t('checklist.answersKept'));
       await sendNow();
 
       const inspections = () =>
@@ -357,7 +357,7 @@ describe('a day at a job', () => {
       const sends = office.sends.length;
       await press(t('checklist.again'));
       await press(t('checklist.sendYes'));
-      await screen.findByText(t('checklist.answersSent'));
+      await screen.findByText(t('checklist.answersKept'));
       await sendNow();
       expect(office.sends).toHaveLength(sends);
       const second = inspections().find((i) => i.id !== first?.id);

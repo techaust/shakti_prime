@@ -53,6 +53,18 @@ export function surveyShown(survey: LocalSurvey, typed: SurveyDraft, field: stri
   return typeof answer === 'string' || typeof answer === 'number' ? String(answer) : '';
 }
 
+/** An answer to be read, with what it is counted in, or that there is none. */
+export function surveyWords(field: string, text: string): string {
+  if (text === '') return t('survey.notAnswered');
+  if (SURVEY_CHOICES[field] !== undefined) {
+    return t(`survey.choices.${field}.${text}` as MessageKey);
+  }
+  const value = Number(text);
+  return [Number.isFinite(value) ? amount(value) : text, surveyUnit(field)]
+    .filter((part) => part !== undefined)
+    .join(' ');
+}
+
 const amount = (value: number) => value.toLocaleString('en-IN');
 
 /**

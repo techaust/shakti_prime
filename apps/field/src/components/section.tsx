@@ -9,7 +9,7 @@ export function Section({
 }: {
   title: string;
   /** A few words beside the heading, only where they are news: "2 of 5 photos"; never a count of its own rows. */
-  note?: string;
+  note?: string | undefined;
   children: ReactNode;
 }) {
   return (

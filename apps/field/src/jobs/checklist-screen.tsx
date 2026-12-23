@@ -252,7 +252,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
                   })}
           </Body>
         )}
-        <Section title={t('checklist.answersSent')}>
+        <Section title={t(waiting ? 'checklist.answersKept' : 'checklist.answersSent')}>
           <SentAnswers items={checklist.items} answers={answers ?? []} now={now} />
         </Section>
         {earlierReasons}

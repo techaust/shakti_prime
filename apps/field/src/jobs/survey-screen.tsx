@@ -24,7 +24,7 @@ import {
   Wrong,
   type Part,
 } from '../components/ui';
-import { savedAt } from '../dates';
+import { savedAt, saidWhen } from '../dates';
 import { t, type MessageKey } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
 import { PhotoTiles } from '../uploads/photo-tiles';
@@ -43,6 +43,7 @@ import {
   surveyReady,
   surveyShown,
   surveyUnit,
+  surveyWords,
 } from './survey-answers';
 import { WellPicture } from './well-picture';
 import { WorkPage } from './work-page';
@@ -231,6 +232,9 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
     note: photo.sitePhoto ? t('survey.sitePhoto') : undefined,
   }));
 
+  const photosTaken =
+    photos.length === 0 ? undefined : t('checklist.photos', { count: photos.length });
+
   if (closed) {
     return (
       <WorkPage
@@ -247,13 +251,13 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
         }
       >
         <Body muted>
-          {t(
-            survey.submitWaiting
-              ? 'survey.submittedWaiting'
-              : submitted
-                ? 'survey.submitted'
-                : 'survey.readOnly',
-          )}
+          {survey.submitWaiting
+            ? t('survey.submittedWaiting')
+            : !submitted
+              ? t('survey.readOnly')
+              : survey.submittedAt === null
+                ? t('survey.submitted')
+                : t('survey.submittedAt', { when: saidWhen(survey.submittedAt, now) })}
         </Body>
         {page.depths.length === 0 ? null : (
           <Section title={t('survey.depths')}>
@@ -263,7 +267,7 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
         <Section title={t(survey.kind === 'pump' ? 'survey.pump' : 'survey.roof')}>
           <Answers fields={page.rest} read={(f) => surveyShown(survey, typed, f)} />
         </Section>
-        <Section title={t('survey.photosTitle')}>
+        <Section title={t('survey.photosTitle')} note={photosTaken}>
           {photos.length === 0 ? (
             <Body muted>{t('survey.noPhotos')}</Body>
           ) : (
@@ -406,7 +410,7 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
       <Section title={t(survey.kind === 'pump' ? 'survey.pump' : 'survey.roof')}>
         <View className="gap-5">{page.rest.map((field) => box(field))}</View>
       </Section>
-      <Section title={t('survey.photosTitle')}>
+      <Section title={t('survey.photosTitle')} note={photosTaken}>
         {started ? (
           <>
             {photos.length === 0 ? <Body muted>{t('survey.noPhotos')}</Body> : null}
@@ -495,21 +499,11 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
 function Answers({ fields, read }: { fields: readonly string[]; read: (field: string) => string }) {
   return (
     <Facts>
-      {fields.map((field) => {
-        const text = read(field);
-        const unit = surveyUnit(field);
-        return (
-          <Fact key={field} label={surveyLabel(field)}>
-            {text === ''
-              ? t('survey.notAnswered')
-              : SURVEY_CHOICES[field] !== undefined
-                ? t(`survey.choices.${field}.${text}` as MessageKey)
-                : unit === undefined
-                  ? text
-                  : `${text} ${unit}`}
-          </Fact>
-        );
-      })}
+      {fields.map((field) => (
+        <Fact key={field} label={surveyLabel(field)}>
+          {surveyWords(field, read(field))}
+        </Fact>
+      ))}
     </Facts>
   );
 }

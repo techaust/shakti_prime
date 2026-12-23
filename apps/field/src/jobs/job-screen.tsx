@@ -485,7 +485,7 @@ function NextBand({
       return (
         <Band
           tone={next.state === 'on_hold' ? 'others' : 'plain'}
-          title={t(next.state === 'on_hold' ? 'nextWork.onHoldPlain' : `nextWork.${next.state}`)}
+          title={t(`jobs.band.${next.state}`)}
           detail={next.reason ?? undefined}
         />
       );

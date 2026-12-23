@@ -13,7 +13,7 @@ import {
 } from './checklist-answers';
 import type { checklistOf, JobRecords, LocalSurvey } from './job-records';
 import { forgetSignerNames, noteSigned, notSigned, readSigned } from './signed';
-import { surveyLeft, surveyProblem, surveyReady, surveyShown } from './survey-answers';
+import { surveyLeft, surveyProblem, surveyReady, surveyShown, surveyWords } from './survey-answers';
 
 // What a form holds and what is wrong with it: the rules behind the survey's and the checklist's
 // boxes, and the phone's note of the jobs that are signed.
@@ -132,6 +132,13 @@ describe('a survey’s answers', () => {
     expect(surveyShown(survey, {}, 'staticLevelM')).toBe('42');
     expect(surveyShown(survey, { staticLevelM: typed('') }, 'staticLevelM')).toBe('');
     expect(surveyShown(survey, {}, 'flowLph')).toBe('');
+  });
+
+  it('are read with what each is counted in, a large number with its comma', () => {
+    expect(surveyWords('flowLph', '9000')).toBe('9,000 litres an hour');
+    expect(surveyWords('staticLevelM', '42.5')).toBe('42.5 metres');
+    expect(surveyWords('drive', 'solar')).toBe(t('survey.choices.drive.solar'));
+    expect(surveyWords('drawdownM', '')).toBe(t('survey.notAnswered'));
   });
 
   it('still missing are the empty ones and those the survey does not take', () => {

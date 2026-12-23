@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { scale } from '@shakti/tokens';
+import { Text, useWindowDimensions, View } from 'react-native';
 import { Icon } from './icon';
 import { useTextSize } from './text-size';
 
@@ -35,12 +36,18 @@ export function Step({
   children?: ReactNode;
 }) {
   const { stacked } = useTextSize();
+  const { fontScale } = useWindowDimensions();
+  // In the middle of the title's first line, at any size of it.
+  const down = Math.max(0, (scale.font['body-phone'].line * fontScale - DOT) / 2);
   const beside = state === 'done' && !stacked;
   return (
     <View className="flex-row gap-3">
-      <View className="items-center pt-1" style={{ width: DOT }}>
+      <View className="items-center" style={{ width: DOT, paddingTop: down }}>
         {last ? null : (
-          <View className="absolute top-4 -bottom-1 bg-border" style={{ width: LINE }} />
+          <View
+            className="absolute bg-border"
+            style={{ width: LINE, top: down + DOT / 2, bottom: -down - DOT / 2 }}
+          />
         )}
         <View
           className={`h-5 w-5 items-center justify-center rounded-full ${
