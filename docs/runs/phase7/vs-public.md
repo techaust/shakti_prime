@@ -6,8 +6,9 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted, for the lead to read and edit |
-| Next step | the lead settles the points marked "(lead to confirm)"; the build waits for `vs-kit`, fu-page-weight and fu-papers |
+| Built by | seat 12 (lane 699), Opus 5.6 at high, 23-12-2026 |
+| State | the early check is written; the build goes on to `done` without a stop, as the lead asked |
+| Next step | the lead reads the Report below |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
@@ -144,5 +145,16 @@ The owner approved the design on 23-12-2026. This slice builds the seven pages a
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 12 (lane 699), cloud
+
+The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 3, 6 and 9 work:
+
+- **The frame (1):** `(public)/layout.tsx`, server text only: a link past the top, the logo, one main region, the foot. The pages with a form have a layout of their own, `(public)/(forms)/layout.tsx`, which alone sends the browser the words of the forms. No address changes by it.
+- **No script (3):** the landing page, the notice and the frame reach no client file of ours; `first-load.test.ts` holds it, and its walk now follows the kit's own entries (`@shakti/ui/<part>`) too.
+- **The robot check (6):** `robot-check-wait.ts` (the wait, pure), `useRobotCheck()` and the setting `ROBOT_CHECK_LOOK` in `turnstile-widget.tsx`. The form waits inside its own sending, so the button is busy; after 10 seconds it goes without an answer and `verifyTurnstile()`, unchanged, refuses it.
+- **The set-up (9):** `enrol-form.tsx`: password, app, codes, with the code asked for last, after the tick. `beginTwoFactor()` answers with one thing more, `appLink`, the same link that is inside the square.
+- **From the kit:** `day-line`, `section`, `facts`, `notice-band`, `checkbox` (`CheckField`, `ChoiceError`), `password-input` and `icons`. `StepLine` is not used: the drawing has three small bars beside "Step 1 of 3", where `StepLine` draws the named stages of a record.
+- **Unit tests:** the wait (4 cases), the band's two lines for every sentence a public page can show (2), an answer that never arrives (3), the heading of each state and the sign-in's refusals (15), the notice (4), the officers (3), the first load (1 more); in the suite on Postgres the way back after signing in and the key inside the app's link.
 
 ## Review
