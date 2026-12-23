@@ -132,8 +132,8 @@ create or replace function app.match_key(p_value text) returns text
 $$;
 --> statement-breakpoint
 -- 2. The stored keys take the new rule. Each statement writes its table again, with its indexes,
---    under a lock nobody reads through: 6 s
---    for 200,000 contacts and as many sites.
+--    under a lock nobody reads through:
+--    about 5 s for each 200,000 names.
 ALTER TABLE "contacts" ALTER COLUMN "name_key" SET EXPRESSION AS (app.match_key(name));--> statement-breakpoint
 ALTER TABLE "customer_sites" ALTER COLUMN "village_key" SET EXPRESSION AS (app.match_key(village));--> statement-breakpoint
 -- 3. The mark an undo leaves on the row of a record it kept.
