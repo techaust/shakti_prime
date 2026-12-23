@@ -310,10 +310,57 @@ Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none (the bri
 
 ## Review
 
-### 23-12-2026, seat 4 (lane 753): the findings so far (WIP)
+### 23-12-2026, seat 4 (lane 753): the first of two reviews
+Opus 5.6 at high, on `f5aab2da7` (the commits after it change this file only). **The high finding blocks the merge.** Seat 14's unfinished notes were taken over and replaced: each of its claims was tried again here and holds, but "the guard holds" does not (1 and 2). I did not read the other review.
 
-1. **High, confirmed.** `LOCK_KEYS` takes `peerDependencies` for a plain field and a snapshot's dependency at a plain version for an ordinary one. pnpm 12.10.1 puts the commands of a direct dependency's own (not optional) peer into `node_modules/.bin` of the workspace package that holds it. So a change of the lockfile alone can add a registry package as such a peer, and its command, named for example as the program that runs every tool, then runs in the place of the real one, in the root's scripts and in every package's. The look merges it, before a label and after one. SECURITY §8's "it is only installed" is untrue for it.
-2. **Medium, confirmed.** A package of the scope `@jsr` counts as a plain registry package, but pnpm takes that scope from another registry, `npm.jsr.io`, with no setting. The look merges it, before a label and after one.
-3. **Low, confirmed.** A snapshot's dependency may stand at any version, outside the range its package asks for too, or be left out; SECURITY §8 says "inside its range".
+| # | Severity | Where | What is wrong | Seen |
+|---|---|---|---|---|
+| 1 | High | `LOCK_KEYS` (`automerge.yml`), the fields that count as plain; SECURITY §8 | A change of the lockfile alone puts a new registry package's command first on the path of the scripts, with no label | Confirmed, pnpm and both looks |
+| 2 | Medium | `LOCK_KEYS`, `$name` | A package of the scope `@jsr` counts as the registry's, but pnpm takes it from another registry | Confirmed, pnpm and both looks |
+| 3 | Medium | `LOCK_KEYS`, a document before the last | pnpm's own binary may stand at another version than pnpm's | The guard's half confirmed; that pnpm runs it is plausible |
+| 4 | Low | `LOCK_KEYS`, `dependency`; SECURITY §8 | A dependency may stand outside its range, be left out, or name a version that has no entry | Confirmed |
+| 5 | Low | `LOCK_KEYS`, `key_line` | Three forms that pnpm writes itself are not known, so an ordinary bump waits | Confirmed |
 
-Still open: the first document's pnpm (another version of its binary), long and hostile lines, the size at which a look runs out of time, more trials of the reader, the test file read against its claims, the documents.
+**1. A peer brought along by the lockfile.** With `autoInstallPeers` on (as here), pnpm 12.10.1 puts the commands of the peers of a direct dependency into `node_modules/.bin` of the workspace package that holds it, by the lockfile's own word. The peer is one that its entry names under `peerDependencies`, that its snapshot holds, that is not marked optional and is no direct dependency itself.
+- Scenario: a pull request changes only `pnpm-lock.yaml`. It adds a package with its sha512 integrity and names it as a peer of a tool that is there. Every line is ordinary, so CI runs with it. When that package's command bears the name of a program the scripts call but no direct dependency supplies (the runtime every tool starts with is one), it runs in its place, answers 0 for each check, and the pull request merges itself.
+- Seen: `pnpm install --frozen-lockfile` took it, with and without `--ignore-scripts`, and the made-up command then ran in place of the runtime, in the root's scripts and in a package's; in a package's alone when only that package holds the dependency. The look answers `merge`: with no label, on a copy of the repository's own lockfile, and for a push after the label. A command that a direct dependency supplies is not displaced.
+- So SECURITY §8 is untrue where it says that such a package "is only installed" and "runs if something asks for it by name", and the owner's question 2 rests on that.
+- Fix: put each such pair on the list by its names alone, as an alias is ("`vitest` brings `vite`"), so that a bump stays ordinary: for each direct dependency of a workspace package, each peer of its entry that its snapshot holds under `dependencies` or `optionalDependencies`, unless it is a direct dependency of the same workspace package or `peerDependenciesMeta` marks it optional. Tried on a scratch copy: each form of the attack waits; today's lockfile has 10 such pairs, the same in all 11 versions this clone holds (03-12 to 22-12-2026), so no pull request of that time would have waited for it; a read takes about as long as before. Add cases to the tests: the peer in each of the two sections, with and without the version's brackets, after the label, and a bump of `vite` that merges. Correct the point in SECURITY §8.
+
+**2. Another registry by its scope.** pnpm has a route of its own for the scope `@jsr`: with no setting it asks `npm.jsr.io`. The slice's title says that a package from outside the registry waits.
+- Scenario: a lockfile with one such package inside another's snapshot, at a plain version with its integrity. Seen: pnpm fetched its metadata and archive from a stand-in under that host's name, and the look merged it with no label and after one. It is installed and, by itself, not run; with 1 it could be. Written as a plain range in a `package.json` it is ordinary there too (`PACKAGE_KEYS`, not this slice's).
+- Of the scopes tried (`@npm`, `@gh`, `@npmjs`, `@pnpm`, `@node`, `@jsr`) only that one goes elsewhere; pnpm's own list of built-in routes names no other scope.
+- Fix: a name in the scope `@jsr`, in any capitals, is not plain, for an entry, a snapshot and a dependency; one line in `plain`, and a case for each. Tried for the dependency and the entry: both wait.
+
+**3. pnpm's own binary.** The first document is held to a plain version of `pnpm`, and pnpm refuses one that is not `packageManager`'s. The version of the binary under it (`@pnpm/exe.…`) is held to nothing: a copy of our lockfile with an older one there is ordinary.
+- pnpm 12.6.0 and 12.10.1, when they have to change to the pinned pnpm, asked npm for the signature of the binary at the version the lockfile gives, not at the pin's. An older genuine release would have one. There is no signature in the stand-in, so both refused, and I did not see an older one run; nor do I know whether CI's `pnpm/action-setup` reads this document.
+- Why it matters: what this slice leaves to pnpm (its refused rows) is what 12.10.1 refuses.
+- Fix: in a document before the last, list every dependency whose version is not that of the `pnpm` beside it, and every package that is neither `pnpm` nor `@pnpm/exe.…` (one more there is ordinary today).
+
+**4. Versions the range does not cover.** In a snapshot, a helper asked for as `^1.0.0` was taken at 0.1.0 and at 3.0.0, and its line could be taken out. A direct dependency at its own version with build text added (`1.0.0+x`), with no entry, was taken too: pnpm answers 0 and leaves a link that points nowhere, so the tool is missing and its script fails. All are ordinary to the guard.
+- Fix: list a dependency whose version has no snapshot in its own document (none of the three versions I counted, first, middle and last, has one), and write in SECURITY §8 "another version of a package, outside its range too, or one left out" in place of "an older version of a package inside its range".
+
+**5. Ordinary text the reader does not know.** I let pnpm write 81 lockfiles for a package with odd but allowed metadata. Five cannot be read, of three kinds: an `engines` name with a hyphen, a deprecation that starts with a letter outside ASCII, and one with a line break (the Report names the last). Such a bump waits with "it cannot be read whole", and once it is on `main` so does every later change of the lockfile.
+- Fix: let a flow value's name hold a hyphen and a digit, and let a plain value start with any letter; the line break can stay as the Report has it. The first two are one line each; run the reader against a YAML reader again after it.
+
+**For the owner, beside the slice.** The same place in front of the scripts is open to a new direct dependency written in a `package.json` at a plain range: seen to merge with no label, as every added dependency does today. That change can at least be read in the `package.json`. Whether a new direct dependency should wait for the label too is the owner's to say; question 2 of the Report should be asked again with this and 1 in it.
+
+**How it was tried.** The step and its definitions were read out of `automerge.yml` and run unchanged against a stand-in `gh` over a throwaway git repository. pnpm 12.10.1 ran in a network namespace with loopback only, a stand-in registry, and a store, cache and home of its own; a second stand-in answered as `npm.jsr.io`. Nothing was tried against GitHub or a real registry.
+
+| Tried | Answer |
+|---|---|
+| The reader against PyYAML: 60,000 lockfiles changed at random (quotes, escapes, tags, anchors, merge keys, blocks, flow text, odd spaces and characters, indentation, document marks) | 7,853 read, each with PyYAML's names, order and values; 10 more read that PyYAML refuses (a question mark inside a flow list of a plain field); the rest stopped |
+| The guard against pnpm: 28,930 random changes of names, versions and fields | 2,063 ordinary, of which pnpm took 486. In each of them it asked only the one registry, no committed folder came in, and the real tool ran or, in 18, was missing from a `.bin` |
+| About 110 lockfiles by hand | Links, the escaped and quoted forms, conflict marks, two documents, a missing line end, `time`, `catalogs`, a checksum: each that pnpm takes waits. Another package's integrity is refused by pnpm, also with that package in the store |
+| Files beside the lockfile | `pnpm-lock.<branch>.yaml`, a lockfile in a package's folder, `pyproject.toml` and `Cargo.toml`: pnpm reads none of them with our settings |
+| The look, about 45 scenes | Moved, renamed, in capitals, in an oddly named folder, a line break in the name, deleted, a link: each waits. Over 1 MiB: read from the blob, judged alike before and after the label; a blob cut short waits, a failed read is left to the next look with the label on |
+| After the label | Another link, a deleted, unreadable or new lockfile, a dropped override: the label goes. An ordinary bump, `main`'s override added or taken out: it stays |
+| Hostile lines (13, up to 800,000 characters) | None slow; none crashed |
+| Time | The repository's file about 2.5 seconds a read here, a labelled look with it 18; 5 MiB 15 and 21 MiB 54 seconds a read. A file near GitHub's 100 MiB would use up the job's 10 minutes at each look; only someone who can push a branch can bring one |
+| The other side | The lockfile changes of the 11 versions: all ordinary but one override; two of them as Dependabot's pull requests merge |
+| `merge-workflows.test.ts` | 461 passed, 102 seconds. Its cases run the real definitions; none is skipped where jq is there, none waits on a clock |
+| `CHECKS_PATH`, `PACKAGE_KEYS`, `EVAL_PATHS`, `APPROVED_COMMIT` | The same as `main`'s; the branch merges with `main` (`809114a64`) without a conflict |
+
+**Sound:** what judges comes from the workflow file and nothing of the pull request is run; both lockfiles go in as input; names in a summary are short, on one line and cleaned; the five documents name the same kinds, but for the points of SECURITY §8 above.
+
+**Not tried:** GitHub itself, the real registries and pnpm's signature check with a real release; `pnpm/action-setup`; installs that run scripts (so what `allowBuilds` holds back); Windows and another pnpm; GitHub's jq, whose version is not known here (1.7 here); the history before 03-12-2026, which this clone does not hold, so the count of 28 pull requests is the builder's; the builder's 34 faults, taken from the Report. The slice has no screen, so no journey applies.
