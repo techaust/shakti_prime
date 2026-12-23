@@ -309,3 +309,9 @@ Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none (the bri
 2. Is it acceptable that one more registry package inside another package's entry, at a plain version with its integrity, merges on green with no label (SECURITY §8)? Recommended in the brief: yes, as every added dependency does today.
 
 ## Review
+
+### 23-12-2026, seat 14 (lane 714): in progress (WIP notes)
+
+Reviewer on the VM, Opus at high, in a network namespace with loopback only, against pnpm 12.10.1 (`/root/.local/share/pnpm/.tools/pnpm/12.10.1`, the version `package.json` names; the one on `PATH` is 12.6.0). Trials in `/tmp/claude-0/s/153558679516/scratchpad/lockfile-review`, a stand-in npm registry on 127.0.0.1 serving made-up packages, nothing in the repository, no database.
+
+WIP state (to be finalised): the guard's `LOCK_KEYS` holds against the brief's attack table. Of every lockfile I crafted that pnpm 12.10.1 accepts with no `package.json` change and that pulls a `link:`, a flow-style link, a `tarball` resolution, a non-sha512 integrity, `overrides`, `patchedDependencies`, an anchor, a comment, a tab, CRLF, a repeated name, no trailing newline, or a second document without `lockfileVersion`, the look reported *waits for checks-ok* (fail-closed) both before the merge and after the label. The repository's own lockfile and a plain registry bump merge with no label (normal work is not blocked). Still finalising: the new-registry-package residual gap characterisation and running the test file through the lock.
