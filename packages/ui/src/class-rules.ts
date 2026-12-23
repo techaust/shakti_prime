@@ -70,3 +70,26 @@ const OFF_SCALE_WEIGHT = /(?<=^|[\s"'`:])font-(?:thin|extralight|light|bold|extr
 export function tokenBypasses(source: string): string[] {
   return [...(source.match(ARBITRARY) ?? []), ...(source.match(OFF_SCALE_WEIGHT) ?? [])];
 }
+
+/** The sun as a class or as its variable; `Sun` in a word, or a weekday, is not it. */
+const SUN =
+  /(?<=[\s"'`:])(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke)-sun\b|--sun\b/g;
+
+/**
+ * Every use of the sun in `source`. It marks the present hour on the day line and nothing else
+ * (docs/08-design-system.md §2.4), so only that part may have one.
+ */
+export function sunUses(source: string): string[] {
+  return [...(source.match(SUN) ?? [])];
+}
+
+/** Tailwind's own text sizes; docs/08-design-system.md §3 names the roles used in their place. */
+const TAILWIND_SIZE = /(?<=^|[\s"'`:])text-(?:xs|sm|base|lg|xl|[2-9]xl)\b(?!-)/g;
+
+/**
+ * Every Tailwind text size in `source`. A role (`text-body`, `text-caption`) carries its line and
+ * its phone size with it, and Tailwind's sizes do not, so they are not used.
+ */
+export function tailwindSizes(source: string): string[] {
+  return [...(source.match(TAILWIND_SIZE) ?? [])];
+}

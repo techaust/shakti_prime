@@ -35,6 +35,7 @@ import {
   type PaletteGroup,
   type StatusTone,
 } from '@shakti/ui';
+import { join, roomForButtons } from '@shakti/ui/join';
 import { CalendarCheck, Inbox, Plus, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -65,7 +66,7 @@ const PAGE_SIZE = 8;
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-text-muted text-sm font-semibold">{title}</h3>
+      <h3 className="text-text-muted text-body font-semibold">{title}</h3>
       {children}
     </div>
   );
@@ -73,7 +74,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Swatch({ hex }: { hex: string }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-2">
       <span
         aria-hidden
         className="border-border size-4 shrink-0 rounded-sm border"
@@ -136,7 +137,7 @@ export function ComponentGallery({
       align: 'end',
       numeric: true,
       cell: (r) => (
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex flex-wrap items-center gap-2">
           <Swatch hex={r.fgHex} />
           {ratioText(r.ratio)}
         </span>
@@ -256,7 +257,7 @@ export function ComponentGallery({
               : undefined
           }
         />
-        <h4 className="text-text-subtle text-xs font-medium">{copy.loadingTitle}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{copy.loadingTitle}</h4>
         <DataGrid
           caption={copy.loadingCaption}
           columns={columns}
@@ -267,7 +268,7 @@ export function ComponentGallery({
           density="compact"
           empty={null}
         />
-        <h4 className="text-text-subtle text-xs font-medium">{copy.failingTitle}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{copy.failingTitle}</h4>
         <DataGrid
           caption={copy.failingCaption}
           columns={columns}
@@ -282,7 +283,7 @@ export function ComponentGallery({
       </Section>
 
       <Section title={copy.overlays}>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={join('flex flex-wrap items-center gap-3', roomForButtons)}>
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="secondary">{copy.openDialog}</Button>
