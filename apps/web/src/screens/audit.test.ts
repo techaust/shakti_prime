@@ -148,6 +148,19 @@ describe('what changed', () => {
     ]);
   });
 
+  it('says which feature was switched, not only that one was', () => {
+    const rows = auditChanges(
+      { feature: 'calls.click_to_dial', enabled: true },
+      { feature: 'calls.click_to_dial', enabled: false },
+    );
+    const feature = { kind: 'code', group: 'feature', value: 'calls.click_to_dial' };
+    expect(rows.map((r) => [r.field, r.before, r.after])).toEqual([
+      ['feature', feature, feature],
+      ['enabled', { kind: 'yesNo', value: true }, { kind: 'yesNo', value: false }],
+    ]);
+    expect(en.activity.values.feature.clickToDial).toBe('Calling from the screen');
+  });
+
   it("reads a voice session's spend, kept in paise, as rupees", () => {
     const rows = auditChanges(null, { minutes: 4, costPaise: 1250 });
     expect(rows.map((r) => [r.field, r.after])).toEqual([

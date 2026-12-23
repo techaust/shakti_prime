@@ -120,6 +120,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `whatsapp.messagesPerThreadHour` | 20 |
 | `whatsapp.replyWaitMinutes` | 10 |
 | `whatsapp.linkHosts` | none |
+| `whatsapp.keepVideos` | false |
 | `whatsapp.promiseWords` | discount, guarantee, gaurantee, free, free of cost, cashback, cash back, lowest price, best price, cheapest, promise, assured, waiver, muft, chhoot, chhut, pakka |
 | `whatsapp.handoffWords.complaint` | complaint, complain, not working, stopped working, broken, damaged, faulty, refund, cheated, fraud, shikayat, kharab, band ho gaya, kaam nahi kar raha, dhokha |
 | `whatsapp.handoffWords.legal` | legal, lawyer, advocate, court, police, consumer forum, legal notice, vakil, kanooni, adalat |

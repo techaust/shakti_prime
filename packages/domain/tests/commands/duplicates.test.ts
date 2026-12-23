@@ -1,4 +1,5 @@
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import { withRequestContext } from '@shakti/db';
 import {
   AGENT_PRINCIPAL_SEED,
   asMigrator,
@@ -431,6 +432,35 @@ describe('crm.customer.merge and crm.customer.unmerge', () => {
       reason('duplicate_missing'),
     );
     expect((await cardOf(kept.account.id, merged.account.id))?.state).toBe('open');
+  });
+
+  it('merges away no customer whose lead is another team’s, under All companies as in the one', async () => {
+    // A team lead of two companies who views both carries no team, so no team's rows are theirs.
+    const everywhere = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: [{ entityId: 1, teamId: teamA }],
+    });
+    const name = `Two teams ${RUN}`;
+    const kept = await importedCustomer({ name, owner: everywhere, team: teamA });
+    const merged = await importedCustomer({ name, owner: everywhere, team: teamA, lead: {} });
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${leadB.id}, team_id = ${teamB}
+                where id = ${merged.leadId}`,
+    );
+    const input = { entityId: 1, keptAccountId: kept.accountId, mergedAccountId: merged.accountId };
+    for (const entityIds of [[1, 2], [1]]) {
+      const attempt = withRequestContext(everywhere, { entityIds }, (context) =>
+        runCommand(mergeCustomers, { context, audit, outbox }, input),
+      );
+      expect(await refusal(attempt)).toMatchObject({
+        code: 'conflict',
+        ...reason('customer_held_by_colleague'),
+      });
+    }
+    const [lead] = await asMigrator(
+      (m) => m<{ account_id: string }[]>`
+        select account_id from opportunities where id = ${merged.leadId}`,
+    );
+    expect(lead?.account_id).toBe(merged.accountId);
   });
 
   it('moves everything to the kept customer, archives the other and undoes it all', async () => {

@@ -378,6 +378,12 @@ export interface WhatsAppDefaults {
    */
   readonly linkHosts: readonly string[];
   /**
+   * Whether a video a customer sends is kept. Off until the owner decides (docs/07-security.md §8):
+   * nothing can find or cover an identity number in a film. While off, no video is fetched, and
+   * its chat says one came and that staff can ask for a photo or a call.
+   */
+  readonly keepVideos: boolean;
+  /**
    * Words that make a promise or an offer, which no reply the WhatsApp Concierge drafts may hold
    * (docs/03-roadmap-appendix/phase2.md §7.2, its output filter), in English and Roman Hindi, each
    * matched as a whole word in any case, with its plural and past forms. Flagged for the sales
@@ -751,6 +757,7 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     messagesPerThreadHour: 20,
     replyWaitMinutes: 10,
     linkHosts: [],
+    keepVideos: false,
     promiseWords: [
       'discount',
       'guarantee',

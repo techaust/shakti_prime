@@ -48,6 +48,8 @@ import {
   loadSizingShadowReport,
 } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readVoiceSpend } from '../../src/queries/voice/spend';
+import { readVoiceStopped } from '../../src/queries/voice/stop';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';
 import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
@@ -101,6 +103,7 @@ import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-i
 import { listVoiceCommands } from '../../src/queries/voice/commands';
 // U1 vendors and supplier quotes.
 import {
+  findVendorsNamed,
   getVendor,
   listVendors,
   readQuoteComparison,
@@ -184,7 +187,10 @@ import {
 } from '../../src/queries/crm/loans';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
-import { listEntityChannels } from '../../src/queries/org/list-channels';
+import {
+  listEntityChannels,
+  listOutOfUseEntityChannels,
+} from '../../src/queries/org/list-channels';
 import { dialFacts } from '../../src/queries/calls/dial-plan';
 import {
   listIngestSources,
@@ -342,6 +348,8 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
+import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
+import { recordIsHere } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
 import {
   cmcRegisterCounts,
@@ -596,6 +604,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listImportTemplates: (ctx) => listImportTemplates(ctx, { entityId: 1, kind: 'leads' }),
   listEntities: (ctx) => listEntities(ctx),
   listEntityChannels: (ctx) => listEntityChannels(ctx, { entityId: 1 }),
+  listOutOfUseEntityChannels: (ctx) => listOutOfUseEntityChannels(ctx, { entityId: 1 }),
   // Settings › Lead sources, Integration health's leads with no owner and the qualification card (I1).
   listIngestSources: (ctx) => listIngestSources(ctx, { entityId: 1 }),
   listUnownedIngestLeads: (ctx) => listUnownedIngestLeads(ctx),
@@ -670,6 +679,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadOrchestratorSample: (ctx) =>
     loadOrchestratorSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
+  readVoiceSpend: (ctx) => readVoiceSpend(ctx, new Date(NOW)),
+  readVoiceStopped: (ctx) => readVoiceStopped(ctx),
   readTriageFacts: (ctx) =>
     readTriageFacts(
       ctx.tx,
@@ -733,6 +744,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readPurchaseOrderReport: (ctx) =>
     readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
   searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
+  searchRecords: (ctx) => searchRecords(ctx, { q: 'zz9' }, QUOTES_AT),
+  searchRecordsAcross: (ctx) =>
+    searchRecordsAcross(ctx.principal, (_, read) => read(ctx), { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
   readOrderDispatchGates: (ctx) => readOrderDispatchGates(ctx, { entityId: 1, orderId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
@@ -956,6 +970,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // Whether a record of an address is in the caller's companies (the not-found page).
+  recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
+  // P45: the vendors of a name, asked before one without a GSTIN is added.
+  findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
   // J11: the CMC register's counts by state.
   cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
