@@ -407,6 +407,17 @@ export {
   listVendors,
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
+// vs-buying: purchase orders as work, what they come to, what came in, and the vendors
+export {
+  listPurchaseWork,
+  purchaseWorkOnly,
+  purchaseWorkOpensOn,
+  purchaseWorkRows,
+  readPurchaseTabs,
+} from './queries/procurement/purchase-work';
+export { readPurchaseOrderWorth } from './queries/procurement/purchase-worth';
+export { readPurchaseArrivals } from './queries/procurement/purchase-arrivals';
+export { listVendorWork, readVendorTabs } from './queries/procurement/vendor-work';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export {
   fileDocument,
@@ -556,6 +567,8 @@ export {
   listImportRows,
   listImportTemplates,
 } from './queries/imports/import-queries';
+// vs-buying: the kinds of file a person may bring in
+export { listImportKinds } from './queries/imports/import-kinds';
 export {
   parseImportFile,
   detectHeaderRow,

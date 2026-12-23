@@ -244,11 +244,22 @@ export interface MappingDraft {
 
 const normalise = (text: string) => text.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
 
-/** Headings people give each field in their spreadsheets, compared without case or spaces. */
+/**
+ * Headings people give each field in their spreadsheets, compared without case or spaces, and the
+ * field's own name in the catalogue, which heads its column in the ready-made file
+ * (`import-ready-file.ts`), so that file is matched as it stands.
+ */
 const HEADINGS: Record<ImportField, readonly string[]> = {
   contactName: ['name', 'customername', 'customer', 'contactname', 'contact', 'farmername'],
   phone: ['mobile', 'mobileno', 'mobilenumber', 'phone', 'phoneno', 'phonenumber', 'contactno'],
-  accountName: ['farmname', 'businessname', 'firmname', 'company', 'accountname'],
+  accountName: [
+    'farmname',
+    'businessname',
+    'firmname',
+    'company',
+    'accountname',
+    'farmorbusinessname',
+  ],
   accountType: ['customertype', 'type', 'accounttype'],
   preferredLanguage: ['language', 'preferredlanguage'],
   village: ['village', 'town', 'villagetown', 'city', 'place'],
@@ -267,13 +278,33 @@ const HEADINGS: Record<ImportField, readonly string[]> = {
   gstin: ['gstin', 'gst', 'gstno', 'gstnumber', 'gstinno'],
   pan: ['pan', 'panno', 'pannumber'],
   addressLine: ['address', 'addressline', 'address1', 'street'],
-  city: ['city', 'town', 'citytown'],
-  paymentTermsDays: ['paymentterms', 'paymenttermsdays', 'creditdays', 'credit'],
-  leadTimeDays: ['leadtime', 'leadtimedays', 'deliverydays', 'deliverytime'],
-  personName: ['contactperson', 'person', 'personname', 'contactname'],
-  personRole: ['designation', 'role', 'personrole'],
-  personPhone: ['mobile', 'mobileno', 'mobilenumber', 'phone', 'phoneno', 'contactno'],
-  personEmail: ['email', 'emailid', 'mail'],
+  city: ['city', 'town', 'citytown', 'townorcity'],
+  paymentTermsDays: [
+    'paymentterms',
+    'paymenttermsdays',
+    'paymenttermsindays',
+    'creditdays',
+    'credit',
+  ],
+  leadTimeDays: [
+    'leadtime',
+    'leadtimedays',
+    'deliverydays',
+    'deliverytime',
+    'deliverytimeindays',
+  ],
+  personName: ['contactperson', 'person', 'personname', 'contactname', 'personsname'],
+  personRole: ['designation', 'role', 'personrole', 'personsrole'],
+  personPhone: [
+    'mobile',
+    'mobileno',
+    'mobilenumber',
+    'phone',
+    'phoneno',
+    'contactno',
+    'personsmobilenumber',
+  ],
+  personEmail: ['email', 'emailid', 'mail', 'personsemail'],
   // H1 opening stock
   hub: ['hub', 'hubcode', 'godown', 'warehouse', 'site'],
   bin: ['bin', 'bincode', 'rack', 'location'],
@@ -303,23 +334,34 @@ const HEADINGS: Record<ImportField, readonly string[]> = {
   category: ['category', 'itemcategory', 'productcategory'],
   hsn: ['hsn', 'hsncode', 'hsnsac'],
   unit: ['unit', 'uom', 'stockunit', 'units'],
-  purchaseUnit: ['purchaseunit', 'buyingunit', 'purchaseuom'],
+  purchaseUnit: ['purchaseunit', 'buyingunit', 'purchaseuom', 'unititisboughtin'],
   purchaseUnitFactor: [
     'purchaseunitfactor',
     'factor',
     'conversion',
     'conversionfactor',
     'perpurchaseunit',
+    'stockunitsinoneboughtunit',
   ],
   // Not "Serial" or "Serial number": price sheets head their row count so, and a column of
   // serial numbers is no yes or no.
-  isSerialTracked: ['serialtracked', 'serialised', 'serialized'],
-  isDcr: ['dcr'],
+  isSerialTracked: ['serialtracked', 'serialised', 'serialized', 'serialnumberoneachpiece'],
+  isDcr: ['dcr', 'madewithindiancellsdcr'],
   almmRef: ['almm', 'almmref', 'almmlisting'],
-  warrantyMonths: ['warranty', 'warrantymonths', 'customerwarranty'],
-  supplierWarrantyMonths: ['supplierwarranty', 'supplierwarrantymonths', 'vendorwarranty'],
+  warrantyMonths: [
+    'warranty',
+    'warrantymonths',
+    'customerwarranty',
+    'monthsofwarrantytothecustomer',
+  ],
+  supplierWarrantyMonths: [
+    'supplierwarranty',
+    'supplierwarrantymonths',
+    'vendorwarranty',
+    'monthsofthesupplierswarranty',
+  ],
   barcode: ['barcode', 'ean', 'upc', 'gtin'],
-  serialPattern: ['serialpattern', 'serialformat'],
+  serialPattern: ['serialpattern', 'serialformat', 'shapeofitsserialnumbers'],
 };
 
 /**

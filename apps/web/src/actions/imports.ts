@@ -2,8 +2,10 @@
 
 import {
   CommitImportJobInput,
+  DiscardImportJobInput,
   DomainError,
   GetImportJobInput,
+  ImportReadyFileInput,
   isGroupImportKind,
   ListImportJobsInput,
   ListImportRowsInput,
@@ -12,6 +14,7 @@ import {
   PreviewImportJobInput,
   RollbackImportJobInput,
   StartImportInput,
+  type ImplementedImportKind,
   type ImportJobDto,
   type ImportJobPage,
   type ImportKind,
@@ -24,12 +27,14 @@ import {
   checkPermission,
   commitImportJob as commitImportJobCommand,
   createImportJob,
+  discardImportJob as discardImportJobCommand,
   executeCommand,
   executeQuery,
   getImportJob as getImportJobQuery,
   getImportReconciliation as getImportReconciliationQuery,
   getStoredFile,
   listImportJobs as listImportJobsQuery,
+  listImportKinds as listImportKindsQuery,
   listImportRows as listImportRowsQuery,
   listImportTemplates as listImportTemplatesQuery,
   mapImportJob as mapImportJobCommand,
@@ -38,6 +43,8 @@ import {
   rollbackImportJob as rollbackImportJobCommand,
   sha256Hex,
 } from '@shakti/domain';
+import { getTranslations } from 'next-intl/server';
+import { readyFileCsv } from '../screens/import-ready-file';
 import { requireFileStore } from '../files/uploads';
 import { logger } from '../log';
 import { scheduleImportCommit } from '../workers/imports';
@@ -247,6 +254,67 @@ export async function rollbackImportJob(
       input,
       commandOptions(meta, idempotencyKey),
     );
+  });
+}
+
+/**
+ * Throws an import away before anything is added from it (vs-buying): what its rows said is cleared
+ * with this call, and its file with the next hourly import purge.
+ */
+export async function discardImportJob(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<ImportJobDto>> {
+  return toResult('discardImportJob', async () => {
+    const principal = await signedIn();
+    const input = parseInput(DiscardImportJobInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: await jobScope(principal, input, meta.requestId), requestId: meta.requestId },
+      discardImportJobCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** The kinds of file the person may bring in, working in the companies they are viewing. */
+export async function listImportKinds(): Promise<ActionResult<ImplementedImportKind[]>> {
+  return toResult('listImportKinds', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => listImportKindsQuery(ctx), {
+      name: 'listImportKinds',
+    });
+  });
+}
+
+/**
+ * The ready-made file of one kind (vs-buying): the headings the import matches by itself, with no
+ * example row, for a kind the person may bring in; any other is refused.
+ */
+export async function getImportReadyFile(
+  rawInput: unknown,
+): Promise<ActionResult<{ fileName: string; csv: string }>> {
+  return toResult('getImportReadyFile', async () => {
+    const principal = await signedIn();
+    const { kind } = parseInput(ImportReadyFileInput, rawInput);
+    const { requestId } = await requestMeta();
+    const kinds = await executeQuery(
+      principal,
+      { requestId },
+      (ctx) => listImportKindsQuery(ctx),
+      { name: 'getImportReadyFile' },
+    );
+    if (!kinds.includes(kind)) {
+      throw new DomainError('forbidden', `no import of ${kind} for this person`, { kind });
+    }
+    const t = await getTranslations('imports');
+    return {
+      fileName: t(`readyFile.names.${kind}`),
+      csv: readyFileCsv(kind, (field) => t(`fields.${field}`)),
+    };
   });
 }
 

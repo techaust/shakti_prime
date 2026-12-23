@@ -1,39 +1,16 @@
 import { DiscardImportJobInput, ImportJobDto } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
-import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { checkPermission } from '../../command/run-command';
 import { transition } from '../../state-machines/define-machine';
 import { importJobMachine } from '../../state-machines/machines/import-job';
+import { assertImportKindRights } from './kind-rights';
 import {
   assertEntityInScope,
-  assertGroupImport,
-  assertInstalledBaseImport,
-  assertItemImport,
-  assertVendorImport,
   implementedKind,
   jobState,
   loadJob,
   toImportJobDto,
 } from './shared';
-
-/**
- * What the kind asks of the person beside `imports.write`: whoever may bring a file of the kind in
- * may throw one away, and nobody else, as every other step of an import asks.
- */
-async function assertKindRights(
-  ctx: CommandContext,
-  kind: ReturnType<typeof implementedKind>,
-): Promise<void> {
-  if (kind === 'pin_codes') await assertGroupImport(ctx);
-  if (kind === 'items') await assertItemImport(ctx);
-  if (kind === 'vendors') assertVendorImport(ctx.principal);
-  if (kind === 'installed_base') assertInstalledBaseImport(ctx.principal);
-  if (kind === 'opening_stock') {
-    checkPermission(ctx.principal, 'finance.cost.read', 'entity');
-    checkPermission(ctx.principal, 'inventory.stock.adjust', 'entity');
-  }
-}
 
 /**
  * `imports.job.discard` (vs-buying, audit P32): an import nothing was added from yet is thrown
@@ -65,7 +42,7 @@ export const discardImportJob = defineCommand({
     assertEntityInScope(ctx.entityIds, input.entityId);
     const { job } = await loadJob(ctx.tx, input.entityId, input.jobId, true);
     const kind = implementedKind(job);
-    await assertKindRights(ctx, kind);
+    await assertImportKindRights(ctx, kind);
     const before = jobState(job);
     transition(importJobMachine, { state: before }, 'discard', {
       actor: { kind: 'principal', principal: ctx.principal },

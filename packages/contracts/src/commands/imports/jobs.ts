@@ -362,6 +362,10 @@ export type RollbackImportJobInput = z.infer<typeof RollbackImportJobInput>;
 export const DiscardImportJobInput = z.object(JobRef).strict();
 export type DiscardImportJobInput = z.infer<typeof DiscardImportJobInput>;
 
+/** The ready-made file of one kind (vs-buying): its headings only, for a kind the person may bring in. */
+export const ImportReadyFileInput = z.object({ kind: z.enum(IMPLEMENTED_IMPORT_KINDS) }).strict();
+export type ImportReadyFileInput = z.infer<typeof ImportReadyFileInput>;
+
 /** Reads for the import screens. */
 export const GetImportJobInput = z.object(JobRef).strict();
 export type GetImportJobInput = z.infer<typeof GetImportJobInput>;

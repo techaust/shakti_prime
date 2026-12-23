@@ -5202,6 +5202,17 @@
       "failed": "Stopped",
       "discarded": "Thrown away"
     },
+    "readyFile": {
+      "names": {
+        "leads": "Leads to fill in.csv",
+        "accounts": "Customers to fill in.csv",
+        "vendors": "Vendors to fill in.csv",
+        "items": "Items to fill in.csv",
+        "opening_stock": "Opening stock to fill in.csv",
+        "installed_base": "Products sold earlier to fill in.csv",
+        "pin_codes": "PIN codes to fill in.csv"
+      }
+    },
     "formerMember": "A former team member",
     "fileSize": {
       "kb": "{value} KB",
