@@ -118,6 +118,47 @@ describe('inventory.hub.* and inventory.bin.*', () => {
     }
   });
 
+  it('are refused to an Executive acting for fewer than every company, who holds the grant everywhere', async () => {
+    const hub = await run<HubOut>(exec, createHub, godown());
+    const bin = await run<{ id: string }>(exec, createBin, {
+      hubId: hub.id,
+      code: 'N-01',
+      kind: 'storage',
+    });
+    const site = { code: hub.code, name: 'Renamed', stateCode: '08', pinCode: '302022' };
+    const inputs: [AnyCommand, unknown][] = [
+      [createHub, godown()],
+      [updateHub, { hubId: hub.id, ...site }],
+      [archiveHub, { hubId: hub.id }],
+      [createBin, { hubId: hub.id, code: 'N-02', kind: 'storage' }],
+      [updateBin, { binId: bin.id, code: 'N-03' }],
+      [archiveBin, { binId: bin.id }],
+    ];
+    for (const who of [
+      { ...exec, entityIds: [2] },
+      { ...exec, entityIds: [1, 2, 3] },
+    ]) {
+      for (const [command, input] of inputs) {
+        await expect(run(who, command, input), command.name).rejects.toMatchObject({
+          code: 'forbidden',
+          details: { reason: 'hub_needs_all_companies' },
+        });
+      }
+    }
+    const [left] = await asMigrator(
+      (m) => m<{ name: string; archived: boolean; bins: string[] }[]>`
+        select w.name, w.archived_at is not null as archived,
+               array(select b.code from bins b
+                      where b.warehouse_id = w.id and b.archived_at is null order by b.code) as bins
+          from warehouses w where w.id = ${hub.id}`,
+    );
+    expect(left).toEqual({
+      name: 'Jaipur godown',
+      archived: false,
+      bins: ['DISPATCH', 'N-01', 'RECEIVING'],
+    });
+  });
+
   it('make a godown with its receiving and dispatch bins, audited for no one company', async () => {
     const recorded = memoryAuditSink();
     const input = godown();
@@ -291,11 +332,10 @@ describe('inventory.hub.* and inventory.bin.*', () => {
       },
       [3],
     );
-    // Acting for company 1, whose stock this is not.
-    await expect(run(exec, archiveBin, { binId: bin.id }, [1])).rejects.toMatchObject({
+    await expect(run(exec, archiveBin, { binId: bin.id })).rejects.toMatchObject({
       details: { reason: 'bin_holds_stock' },
     });
-    await expect(run(exec, archiveHub, { hubId: hub.id }, [1])).rejects.toMatchObject({
+    await expect(run(exec, archiveHub, { hubId: hub.id })).rejects.toMatchObject({
       details: { reason: 'hub_holds_stock' },
     });
   });

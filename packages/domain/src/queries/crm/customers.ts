@@ -45,6 +45,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { accountSalesOrders } from '../sales/list-orders';
 import { accountQuotes } from '../sales/list-quotes';
 import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
+import { requestCoversAllCompanies } from '../tax/tax-settings';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -635,6 +636,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     callOptOut(ctx.tx, accountId),
   ]);
 
+  const coversGroup = await requestCoversAllCompanies(ctx);
   const perms = ctx.principal.permissions;
   const covers = (key: 'crm.account.write' | 'crm.lead.write' | 'sales.order.create') =>
     hasGrant(perms, key, 'entity') ||
@@ -663,6 +665,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     canEdit: covers('crm.account.write'),
     canWorkLeads: hasGrant(perms, 'crm.lead.write', 'own'),
     canManageTags: hasGrant(perms, 'crm.lead.assign', 'own'),
+    canArchiveGroupTags: hasGrant(perms, 'crm.lead.assign', 'own') && coversGroup,
     // A tier decides every price the customer is quoted: an Executive's (`crm.account.tier.set`).
     canSetTier: hasGrant(perms, 'pricing.write', 'all') && covers('crm.account.write'),
     // Whether a customer is a dealer decides their credit check: the Executive's (owner, 13-10-2026).

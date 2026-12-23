@@ -88,6 +88,18 @@ export {
 } from './sweep';
 // G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
 export * from './phase5';
+// Who may write a record that more than one company uses.
+export {
+  SHARED_WRITE_DEFINERS,
+  SHARED_WRITE_KEYS,
+  SHARED_WRITE_TABLES,
+  SHARED_WRITE_TRIGGERS,
+  type SharedWrite,
+  type SharedWriteRule,
+  type SharedWriteTrigger,
+} from './shared-writes';
+export { judge, type Known, type Verdict } from './policy-logic';
+export { sqlTokens, sqlUse, type SqlUse } from './sql-writes';
 export * from './sweep-records';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
