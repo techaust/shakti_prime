@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { LucideIcon, LucideIconData, LucideIconNode } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { HOME, MENU_AREAS, REPORTS, SETTINGS } from '../../menu';
 import { NAV_ITEMS, type NavItem } from '../../nav';
+import { areaIconId, entryIconId } from './menu-icon';
 
 // The menu's icons as one SVG sprite, read on the server only: `app/menu-icons.svg/route.ts`
 // serves it, and the shell draws each entry's icon with `<use href="…#<entry id>">`
@@ -70,17 +72,27 @@ export function menuSpriteHref(sprite: string): string {
   return `${MENU_ICONS_PATH}?v=${version}`;
 }
 
+/** Every icon the shell draws: each screen's, and those of the menu's entries and areas. */
+export const SPRITE_ICONS: readonly Pick<NavItem, 'id' | 'icon'>[] = [
+  ...NAV_ITEMS,
+  ...[HOME, ...MENU_AREAS.flatMap((area) => area.entries), REPORTS, SETTINGS].map((entry) => ({
+    id: entryIconId(entry.key),
+    icon: entry.icon,
+  })),
+  ...MENU_AREAS.map((area) => ({ id: areaIconId(area.key), icon: area.icon })),
+];
+
 let built: { sprite: string; href: string } | undefined;
 
 function menuIcons(): { sprite: string; href: string } {
   if (built === undefined) {
-    const sprite = buildMenuSprite(NAV_ITEMS);
+    const sprite = buildMenuSprite(SPRITE_ICONS);
     built = { sprite, href: menuSpriteHref(sprite) };
   }
   return built;
 }
 
-/** The sprite of every menu entry's icon, built once per server. */
+/** The sprite of every icon of the menu and the screens, built once per server. */
 export function menuIconSprite(): string {
   return menuIcons().sprite;
 }

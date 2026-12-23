@@ -72,6 +72,7 @@
   --spacing-sidebar: var(--sidebar-width);
   --spacing-sidebar-collapsed: var(--sidebar-collapsed);
   --spacing-topbar: var(--topbar-height);
+  --spacing-phone-bar: calc(var(--phone-bar-height) + env(safe-area-inset-bottom, 0px));
   --spacing-control: var(--control-desktop);
   --spacing-control-phone: var(--control-phone);
   --spacing-row: var(--row-comfortable);

@@ -51,6 +51,7 @@ function staticBlock(indent: string): string {
   lines.push(`${indent}--sidebar-width: ${rem(scale.shell.sidebar)};`);
   lines.push(`${indent}--sidebar-collapsed: ${rem(scale.shell.sidebarCollapsed)};`);
   lines.push(`${indent}--topbar-height: ${rem(scale.shell.topbar)};`);
+  lines.push(`${indent}--phone-bar-height: ${rem(scale.shell.phoneBar)};`);
   lines.push(`${indent}--content-form: ${rem(scale.content.form)};`);
   lines.push(`${indent}--content-detail: ${rem(scale.content.detail)};`);
   return lines.join('\n');
@@ -180,6 +181,10 @@ export function renderTailwindCss(): string {
   lines.push('  --spacing-sidebar: var(--sidebar-width);');
   lines.push('  --spacing-sidebar-collapsed: var(--sidebar-collapsed);');
   lines.push('  --spacing-topbar: var(--topbar-height);');
+  // With the part of the screen a phone keeps for its own gestures.
+  lines.push(
+    '  --spacing-phone-bar: calc(var(--phone-bar-height) + env(safe-area-inset-bottom, 0px));',
+  );
   lines.push('  --spacing-control: var(--control-desktop);');
   lines.push('  --spacing-control-phone: var(--control-phone);');
   lines.push('  --spacing-row: var(--row-comfortable);');

@@ -1,24 +1,18 @@
 'use client';
 
-import { Button, cn, type ButtonProps } from '@shakti/ui';
-import { ChevronsUpDown, Layers, UserRound } from 'lucide-react';
+import { Avatar, Button, cn, type ButtonProps } from '@shakti/ui';
+import { CompanyIcon, OpenDownIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import { entityDotClass } from './sidebar-state';
 
 export interface CompanyOption {
   entityId: number;
   label: string;
 }
 
-export function Dot({ entityId }: { entityId: number }) {
-  return (
-    <span aria-hidden className={cn('size-2 shrink-0 rounded-full', entityDotClass(entityId))} />
-  );
-}
-
 /**
  * The company switcher's button, without the menu: the shell draws it at once, and the menu
  * (Radix) arrives on first use (`deferred-menus.tsx`). The menu's own trigger is this same button.
+ * On a phone it gives way to the icons beside it: a long name is cut short, never over them.
  */
 export function CompanyTriggerButton({
   current,
@@ -30,32 +24,45 @@ export function CompanyTriggerButton({
     <Button
       variant="ghost"
       aria-label={shell('companyMenu', { company: current?.label ?? t('allCompanies') })}
-      className="max-w-[min(16rem,45vw)] min-w-0 justify-start px-2"
+      className="max-w-64 min-w-0 shrink justify-start px-2.5 max-md:px-1.5 [&>span]:min-w-0"
       {...props}
     >
-      {current === undefined ? (
-        <Layers aria-hidden className="text-text-muted" />
-      ) : (
-        <Dot entityId={current.entityId} />
-      )}
+      <CompanyIcon aria-hidden />
       <span className="truncate">{current?.label ?? t('allCompanies')}</span>
-      <ChevronsUpDown aria-hidden className="text-text-muted" />
+      <OpenDownIcon aria-hidden />
     </Button>
   );
 }
 
-/** The profile menu's button, likewise drawn at once while the menu arrives on first use. */
-export function ProfileTriggerButton(props: ButtonProps) {
+/**
+ * The person's button at the foot of the menu, likewise drawn at once while its menu arrives on
+ * first use: whose account is open, in sight on every page.
+ */
+export function PersonTriggerButton({
+  name,
+  role,
+  collapsed = false,
+  ...props
+}: { name: string; role: string; collapsed?: boolean } & ButtonProps) {
   const t = useTranslations('shell');
   return (
     <Button
       variant="ghost"
-      size="icon"
-      aria-label={t('profileMenu')}
-      className="rounded-full"
+      aria-label={t('profileMenu', { name, role })}
+      data-name={collapsed ? name : undefined}
+      className={cn(
+        'h-11.5 w-full justify-start px-2 text-left max-md:h-13 [&>span]:min-w-0 [&>span]:gap-2.5',
+        collapsed && 'justify-center px-0',
+      )}
       {...props}
     >
-      <UserRound aria-hidden />
+      <Avatar name={name} className="size-7" />
+      {collapsed ? null : (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{name}</span>
+          <span className="text-text-muted text-caption truncate">{role}</span>
+        </span>
+      )}
     </Button>
   );
 }

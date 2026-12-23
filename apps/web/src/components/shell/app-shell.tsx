@@ -1,24 +1,33 @@
 'use client';
 
-import type { Theme } from '@shakti/contracts';
 import { Button, cn, Toaster, usePaletteShortcut } from '@shakti/ui';
-import { Inbox, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { HelpIcon, InboxIcon, SearchIcon, TalkIcon } from '@shakti/ui/icons';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { DeferredScreenPop } from '../calls/deferred-screen-pop';
-import { HelpButton } from '../help/help-button';
-import { NotificationBell } from '../notifications/notification-bell';
-import type { ScreenPopSettings } from '../calls/screen-pop';
-import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
-import type { CompanyOption } from './menu-triggers';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SearchReach } from '../../screens/palette';
+import { Logo } from '../brand/logo';
+import { DeferredScreenPop } from '../calls/deferred-screen-pop';
+import type { ScreenPopSettings } from '../calls/screen-pop';
+import { HelpButton } from '../help/help-button';
+import { openHelp } from '../help/open-help';
+import { NotificationBell } from '../notifications/notification-bell';
+import { CountBadge } from './count-badge';
+import { DeferredCompanySwitcher, DeferredProfileMenu, type ShellPerson } from './deferred-menus';
+import type { CompanyOption } from './menu-triggers';
 import type { ShellNavEntry } from './nav-entry';
+import { PhoneBar } from './phone-bar';
+import { SettingsBeside } from './settings-beside';
+import { ShellMenuProvider } from './shell-menu';
 import { preload, useShellPart } from './shell-part';
+import { SideMenu } from './side-menu';
+import { SideNames } from './side-names';
 import { rememberSidebar } from './sidebar-state';
-import { SidebarNav } from './sidebar-nav';
+import type { ShellSettings, StaffMenu } from './staff-menu';
 
 const noSubscribe = () => () => undefined;
 
@@ -42,24 +51,18 @@ function useIsMac(): boolean {
   );
 }
 
+/** The way home: the approved logo, or its mark alone while the menu is folded. */
 function Brand({ collapsed }: { collapsed: boolean }) {
   const app = useTranslations('app');
-  const name = app('name');
   return (
     <Link
       href="/home"
       className={cn(
-        'text-text flex h-topbar shrink-0 items-center gap-2 px-4 font-semibold',
+        'h-topbar mb-1 flex shrink-0 items-center px-4.5',
         collapsed && 'justify-center px-0',
       )}
     >
-      <span
-        aria-hidden
-        className="bg-accent text-accent-fg inline-flex size-6 shrink-0 items-center justify-center rounded-md text-xs"
-      >
-        {name.charAt(0)}
-      </span>
-      <span className={cn('truncate', collapsed && 'sr-only')}>{name}</span>
+      <Logo label={app('name')} small={collapsed} className={collapsed ? 'size-6' : 'h-6 w-auto'} />
     </Link>
   );
 }
@@ -72,37 +75,58 @@ function InboxLink({ count }: { count: number | null }) {
   return (
     <Button asChild variant="ghost" size="icon" className="relative">
       <Link href="/inbox" aria-label={label} title={label}>
-        <Inbox aria-hidden />
+        <InboxIcon aria-hidden />
         {count === null || count === 0 ? null : (
-          // data-dynamic: the count moves as suggestions arrive, so screenshots mask it.
-          <span
-            aria-hidden
-            data-dynamic
-            className="bg-accent text-accent-fg absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs leading-none font-medium"
-          >
-            {count >= 100 ? t('inboxMore') : count}
-          </span>
+          <CountBadge>{count >= 100 ? t('inboxMore') : String(count)}</CountBadge>
         )}
       </Link>
     </Button>
   );
 }
 
+/** Talk to Shakti, for whoever may use the voice; in the phone's sheet it stands with its words. */
+function TalkLink({ href, words = false }: { href: Route; words?: boolean }) {
+  const t = useTranslations('shell');
+  if (words) {
+    return (
+      <Button asChild variant="ghost" className={sheetRow}>
+        <Link href={href}>
+          <TalkIcon aria-hidden />
+          {t('talk')}
+        </Link>
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="ghost" size="icon" className="max-md:hidden">
+      <Link href={href} aria-label={t('talk')} title={t('talk')}>
+        <TalkIcon aria-hidden />
+      </Link>
+    </Button>
+  );
+}
+
+/** A line of the phone's sheet below the menu. */
+const sheetRow = 'text-text-muted w-full justify-start gap-2.5 px-2 [&_svg]:size-4.5';
+
 /**
- * The BOS app shell (docs/08-design-system.md §5): a 240 px sidebar that collapses to 56 px icons and remembers
- * the choice on this device, a 48 px top bar with the company switcher, the ⌘K palette, Help, the
- * notification bell, the Agent Inbox and the profile menu, and the page below. Under `md` the sidebar opens as a sheet from the top bar.
- * Everything shown is decided on the server: the screens come from the principal's grants.
+ * The BOS app shell (docs/08-design-system.md §5): on the tinted ground, the menu at the left with
+ * the person at its foot, and the top bar with the company, the search box, Talk to Shakti, the
+ * Agent Inbox, the notices and Help; the page lies on white. The menu folds to icons and remembers
+ * it on this device. Under `md` the bar at the foot holds the day's screens and opens the whole
+ * menu as a sheet. Everything shown is decided on the server, from the principal's grants.
  */
 export function AppShell({
-  user,
+  person,
   companies,
   activeCompany,
+  menu,
+  settings,
+  talk,
   nav,
   iconSprite,
   actionIds,
   reach,
-  theme,
   sidebarCollapsed,
   inboxCount,
   noticeCount,
@@ -110,10 +134,16 @@ export function AppShell({
   screenPop,
   children,
 }: {
-  user: { name: string; role: string };
+  person: ShellPerson;
   companies: readonly CompanyOption[];
   activeCompany: number | undefined;
-  /** The menu entries the principal's grants open, from `shellNav()`. */
+  /** The menu the principal's grants open, from `staffMenu()`. */
+  menu: StaffMenu;
+  /** The settings they open, with their names, from `staffSettings()`. */
+  settings: ShellSettings;
+  /** Where Talk to Shakti is, for a person who may use the voice. */
+  talk: Route | undefined;
+  /** The screens they open, for the search box, from `shellNav()`. */
   nav: readonly ShellNavEntry[];
   /** The versioned address of the menu's icon sprite, from `menuIconsHref()`. */
   iconSprite: string;
@@ -121,7 +151,6 @@ export function AppShell({
   actionIds: readonly string[];
   /** What the palette finds for this person besides pages, from `searchReach()`. */
   reach: SearchReach;
-  theme: Theme;
   sidebarCollapsed: boolean;
   /**
    * The open items of the caller's Agent Inbox, up to 100; null when the count could not be read,
@@ -143,13 +172,17 @@ export function AppShell({
 
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
   const [menuPath, setMenuPath] = useState(pathname);
-  const menu = useShellPart('menu', loadPhoneMenu);
+  const sheet = useShellPart('menu', loadPhoneMenu);
   const palette = useShellPart('search', loadPalette);
+  const shellMenu = useMemo(() => ({ menu, settings }), [menu, settings]);
+  const inView = companies.filter(
+    (c) => activeCompany === undefined || c.entityId === activeCompany,
+  );
 
   // A followed link closes the phone menu, including the browser's back and forward buttons.
   if (menuPath !== pathname) {
     setMenuPath(pathname);
-    menu.setOpen(false);
+    sheet.setOpen(false);
   }
 
   const togglePalette = () => {
@@ -158,14 +191,16 @@ export function AppShell({
   };
   usePaletteShortcut(togglePalette);
 
-  function toggleSidebar() {
-    const next = !collapsed;
+  function fold(next: boolean) {
     setCollapsed(next);
     rememberSidebar(next);
   }
+  const closeSheet = () => {
+    sheet.setOpen(false);
+  };
 
   return (
-    <div className="flex min-h-dvh">
+    <div data-shell className="bg-ground flex min-h-dvh">
       <a
         href="#main-content"
         className="bg-surface text-text border-border-strong shadow-1 sr-only z-50 rounded-md border px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -173,103 +208,115 @@ export function AppShell({
         {t('skipToContent')}
       </a>
 
-      <aside
+      <SideNames
+        on={collapsed}
         className={cn(
-          'bg-surface-2 border-border sticky top-0 hidden h-dvh shrink-0 flex-col border-r md:flex',
+          'sticky top-0 hidden h-dvh shrink-0 flex-col md:flex',
           'transition-[width] duration-(--motion-panel) ease-out',
           collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
         )}
       >
         <Brand collapsed={collapsed} />
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
-          <SidebarNav items={nav} iconSprite={iconSprite} collapsed={collapsed} />
-        </div>
-        <div className={cn('border-border border-t p-2', collapsed && 'flex justify-center')}>
+        <SideMenu
+          menu={menu}
+          iconSprite={iconSprite}
+          collapsed={collapsed}
+          onExpand={() => {
+            fold(false);
+          }}
+        />
+        <div className="flex flex-col gap-0.5 px-2.5 pb-3">
           <Button
             variant="ghost"
-            size={collapsed ? 'icon' : 'sm'}
             aria-expanded={!collapsed}
             aria-label={collapsed ? t('expand') : undefined}
-            title={collapsed ? t('expand') : undefined}
-            onClick={toggleSidebar}
-            className={cn('text-text-muted', !collapsed && 'w-full justify-start px-2')}
+            data-name={collapsed ? t('expand') : undefined}
+            onClick={() => {
+              fold(!collapsed);
+            }}
+            className={cn(
+              'text-text-muted h-8.5 w-full justify-start gap-2.5 px-2 [&_svg]:size-4.5',
+              collapsed && 'justify-center px-0',
+            )}
           >
             {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
             {collapsed ? null : t('collapse')}
           </Button>
+          <DeferredProfileMenu person={person} companies={inView} collapsed={collapsed} />
         </div>
-      </aside>
+      </SideNames>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-bg border-border sticky top-0 z-30 flex h-topbar shrink-0 items-center gap-2 border-b px-4 md:px-6">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('openMenu')}
-            aria-expanded={menu.open}
-            onClick={menu.show}
-            className="-ml-2 md:hidden"
-          >
-            <Menu aria-hidden />
-          </Button>
-          {menu.draw({
-            open: menu.open,
-            onOpenChange: menu.setOpen,
-            title: t('mainMenu'),
-            closeLabel: t('closeMenu'),
-            children: (
-              <>
-                <Brand collapsed={false} />
-                <SidebarNav
-                  items={nav}
-                  iconSprite={iconSprite}
-                  onNavigate={() => {
-                    menu.setOpen(false);
-                  }}
-                />
-              </>
-            ),
-          })}
-
+      <div className="max-md:pb-phone-bar flex min-w-0 flex-1 flex-col">
+        <header className="bg-ground h-topbar sticky top-0 z-30 flex shrink-0 items-center gap-2 pr-4 pl-1 max-md:gap-0.5 max-md:px-2">
           <DeferredCompanySwitcher companies={companies} active={activeCompany} />
 
-          <div className="flex min-w-0 flex-1 justify-end md:justify-center">
-            <Button
-              variant="secondary"
-              aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
-              onClick={togglePalette}
-              onPointerEnter={preloadPalette}
-              onFocus={preloadPalette}
-              className="text-text-muted h-8 w-full max-w-72 justify-start gap-2 px-2.5 font-normal max-md:size-control-phone max-md:w-auto max-md:justify-center max-md:border-0 max-md:bg-transparent"
+          <Button
+            variant="secondary"
+            aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+            onClick={togglePalette}
+            onPointerEnter={preloadPalette}
+            onFocus={preloadPalette}
+            className="text-text-muted border-border max-md:size-control-phone h-8.5 max-w-110 min-w-0 flex-1 justify-start px-2.5 font-normal max-md:ml-auto max-md:flex-none max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
+          >
+            <SearchIcon aria-hidden />
+            {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone. */}
+            <span className="flex-1 truncate text-left max-md:sr-only">{t('search')}</span>
+            {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
+            <kbd
+              aria-hidden
+              className="border-border text-text-muted text-caption rounded-sm border px-1.5 font-sans max-md:hidden"
             >
-              <Search aria-hidden />
-              {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone. */}
-              <span className="flex-1 text-left max-md:sr-only">{t('search')}</span>
-              {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
-              <kbd
-                aria-hidden
-                className="border-border bg-surface-2 text-text-muted rounded-sm border px-1.5 font-sans text-xs max-md:hidden"
-              >
-                {isMac ? t('shortcutMac') : t('shortcutOther')}
-              </kbd>
-            </Button>
-          </div>
+              {isMac ? t('shortcutMac') : t('shortcutOther')}
+            </kbd>
+          </Button>
 
-          {/* HP1: the help of this screen, its feedback form and the role's guide. */}
-          <HelpButton />
-          <NotificationBell initial={noticeCount} pushKey={pushKey} />
-          {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
-          <DeferredProfileMenu name={user.name} role={user.role} theme={theme} />
+          <div className="flex items-center gap-2 max-md:gap-0.5 md:ml-auto">
+            {talk === undefined ? null : <TalkLink href={talk} />}
+            {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
+            <NotificationBell initial={noticeCount} pushKey={pushKey} />
+            {/* HP1: the help of this screen, its feedback form and the role's guide. */}
+            <HelpButton />
+          </div>
         </header>
 
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 px-4 py-6 focus:outline-none md:px-6"
+          className="bg-surface border-border flex-1 border-t px-4 pt-4 pb-6 focus:outline-none md:rounded-tl-lg md:border-l md:px-7 md:pt-5.5 md:pb-14"
         >
-          {children}
+          <ShellMenuProvider value={shellMenu}>
+            <SettingsBeside settings={settings}>{children}</SettingsBeside>
+          </ShellMenuProvider>
         </main>
       </div>
+
+      <PhoneBar menu={menu} iconSprite={iconSprite} menuOpen={sheet.open} onMenu={sheet.show} />
+      {sheet.draw({
+        open: sheet.open,
+        onOpenChange: sheet.setOpen,
+        title: t('phoneBar.menu'),
+        closeLabel: t('closeMenu'),
+        children: (
+          <>
+            <SideMenu menu={menu} iconSprite={iconSprite} onNavigate={closeSheet} />
+            <div className="border-border mx-2.5 flex flex-col gap-0.5 border-t pt-2">
+              {talk === undefined ? null : <TalkLink href={talk} words />}
+              <Button
+                variant="ghost"
+                className={sheetRow}
+                onClick={() => {
+                  closeSheet();
+                  openHelp();
+                }}
+              >
+                <HelpIcon aria-hidden />
+                {t('helpForScreen')}
+              </Button>
+              <DeferredProfileMenu person={person} companies={inView} />
+            </div>
+          </>
+        ),
+      })}
 
       {palette.draw({
         open: palette.open,

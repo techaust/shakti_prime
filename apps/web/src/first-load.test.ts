@@ -150,6 +150,9 @@ describe('the import walk itself', () => {
     expect(shell).toContain('packages/ui/src/button.tsx');
     expect(shell).not.toContain('packages/ui/src/board.tsx');
     expect(shell).not.toContain('apps/web/src/components/help/help-panel.tsx');
+    // The person's menu and the phone's sheet come with their first press.
+    expect(shell).not.toContain('apps/web/src/components/shell/profile-menu.tsx');
+    expect(shell).not.toContain('apps/web/src/components/shell/phone-menu.tsx');
     expect(PAGES.length).toBeGreaterThan(100);
   });
 });
@@ -159,6 +162,7 @@ describe('the first load of every signed-in page', () => {
     const shell = firstLoad(SHELL);
     expect(shell).not.toContain('apps/web/src/nav.ts');
     expect(shell).not.toContain('apps/web/src/menu.ts');
+    expect(shell).not.toContain('apps/web/src/screens/menu-access.ts');
     expect(shell).not.toContain('apps/web/src/help/registry.ts');
     // The bell loads beside every page, so the table must not hide in its code either.
     const bell = firstLoad([join(src, 'components', 'notifications', 'notification-bell.tsx')]);

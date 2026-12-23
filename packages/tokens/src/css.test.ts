@@ -130,9 +130,10 @@ describe('generated CSS', () => {
 
   it('sizes the app shell and content widths from docs/08-design-system.md §5', () => {
     const tokens = renderTokensCss();
-    expect(tokens).toContain('--sidebar-width: 15rem;');
+    expect(tokens).toContain('--sidebar-width: 14.5rem;');
     expect(tokens).toContain('--sidebar-collapsed: 3.5rem;');
-    expect(tokens).toContain('--topbar-height: 3rem;');
+    expect(tokens).toContain('--topbar-height: 3.25rem;');
+    expect(tokens).toContain('--phone-bar-height: 3.75rem;');
     expect(tokens).toContain('--content-form: 45rem;');
     expect(tokens).toContain('--content-detail: 75rem;');
     const tw = renderTailwindCss();

@@ -10,6 +10,7 @@ import {
   HOME,
   MENU_AREAS,
   MY_WORK,
+  PHONE_BAR_PINS,
   PINS,
   REPORTS,
   SETTINGS,
@@ -87,6 +88,7 @@ export function staffMenu(grants: readonly PermissionGrant[], roleKey: RoleKey):
     home: staffEntry(grants, open, HOME) ?? { key: 'home', href: '/home', screens: [], at: [] },
     lines: flat ? [...pins, ...entries.filter((entry) => !pins.includes(entry))] : pins,
     areas: flat ? [] : areas,
+    bar: pins.slice(0, PHONE_BAR_PINS),
     reports: staffEntry(grants, open, REPORTS),
     settings:
       settings.length === 0

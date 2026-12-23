@@ -220,8 +220,11 @@ export const scale = {
   row: { comfortable: 40, compact: 32 },
   control: { desktop: 36, phone: 44 },
   focusRing: { width: 2, offset: 2 },
-  /** The app shell (docs/08-design-system.md §5): sidebar open and collapsed to icons, and the top bar. */
-  shell: { sidebar: 240, sidebarCollapsed: 56, topbar: 48 },
+  /**
+   * The app shell (docs/08-design-system.md §5): the side menu open and folded to icons, the top bar,
+   * and the bar at a phone's foot.
+   */
+  shell: { sidebar: 232, sidebarCollapsed: 56, topbar: 52, phoneBar: 60 },
   /** Content widths (docs/08-design-system.md §5): forms and detail pages; grids and boards use the full width. */
   content: { form: 720, detail: 1200 },
 } as const;

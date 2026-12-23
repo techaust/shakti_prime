@@ -119,9 +119,10 @@
   --control-phone: 2.75rem;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
-  --sidebar-width: 15rem;
+  --sidebar-width: 14.5rem;
   --sidebar-collapsed: 3.5rem;
-  --topbar-height: 3rem;
+  --topbar-height: 3.25rem;
+  --phone-bar-height: 3.75rem;
   --content-form: 45rem;
   --content-detail: 75rem;
 }

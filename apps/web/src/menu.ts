@@ -295,6 +295,9 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
 /** With this many entries or fewer the menu is one list, with no area to open. */
 export const FLAT_MENU_ENTRIES = 9;
 
+/** How many pins stand between Home and Menu in the bar at a phone's foot. */
+export const PHONE_BAR_PINS = 3;
+
 /**
  * The screens each role works in every day, which stand on top of its menu and in the bar at a
  * phone's foot. An order, not a right: a pin shows only when the person's own grants open it. A

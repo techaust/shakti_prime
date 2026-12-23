@@ -29,6 +29,23 @@ h3 {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* The shell's bars stay in place while the page moves under them: whatever the keyboard or a link
+   brings into sight stops clear of them (WCAG 2.4.11). */
+html:has([data-shell]) {
+  scroll-padding-top: calc(var(--topbar-height) + 0.5rem);
+}
+
+@media (max-width: 767px) {
+  html:has([data-shell]) {
+    scroll-padding-bottom: calc(var(--spacing-phone-bar) + 0.5rem);
+  }
+
+  /* A page with its own bar of actions (`Page`) has it above the shell's. */
+  html:has([data-action-bar]) {
+    scroll-padding-bottom: calc(var(--spacing-phone-bar) + var(--control-phone) + 2rem);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -4,8 +4,9 @@ import { Sheet, SheetContent, SheetTitle } from '@shakti/ui';
 import type { ReactNode } from 'react';
 
 /**
- * The phone menu's sheet (docs/08-design-system.md §5), loaded by the shell when the menu is first opened, so
- * the dialog code is not part of a screen's first load. The shell draws the button and the menu.
+ * The phone menu's sheet (docs/08-design-system.md §5), loaded by the shell when the menu is first
+ * opened, so the dialog code is not part of a screen's first load. It takes the whole screen; the
+ * shell draws what is in it.
  */
 export function PhoneMenu({
   open,
@@ -16,15 +17,19 @@ export function PhoneMenu({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The sheet's name for screen readers. */
+  /** The sheet's name, and its heading. */
   title: string;
   closeLabel: string;
   children: ReactNode;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" closeLabel={closeLabel} className="w-72 gap-2 p-2">
-        <SheetTitle className="sr-only">{title}</SheetTitle>
+      <SheetContent
+        side="left"
+        closeLabel={closeLabel}
+        className="bg-ground w-full gap-2 border-r-0 px-1.5 pt-4 pb-4"
+      >
+        <SheetTitle className="px-4.5 pb-2">{title}</SheetTitle>
         {children}
       </SheetContent>
     </Sheet>

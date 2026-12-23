@@ -16,6 +16,7 @@ import {
   menuIconSprite,
   menuIconsHref,
   menuSpriteHref,
+  SPRITE_ICONS,
 } from './menu-icons';
 import { shellNav } from './nav-entries';
 import { activeNavId } from './nav-entry';
@@ -34,15 +35,15 @@ describe('shellNav', () => {
     (role) => {
       const grants = grantsForRole(role);
       const entries = shellNav(grants);
-      expect(entries.map(({ id, href, group, label }) => ({ id, href, group, label }))).toEqual(
-        clientFiltered(grants).map(({ id, href, group, label }) => ({ id, href, group, label })),
+      expect(entries.map(({ id, href, label }) => ({ id, href, label }))).toEqual(
+        clientFiltered(grants).map(({ id, href, label }) => ({ id, href, label })),
       );
     },
   );
 
   it('hands the shell only what it draws, never the grants or the icon behind an entry', () => {
     for (const entry of shellNav(EVERYTHING)) {
-      expect(Object.keys(entry).sort()).toEqual(['group', 'href', 'id', 'label']);
+      expect(Object.keys(entry).sort()).toEqual(['href', 'id', 'label']);
     }
     expect(shellNav(EVERYTHING).map((e) => e.id)).toEqual(NAV_ITEMS.map((i) => i.id));
   });
@@ -83,10 +84,11 @@ describe('the menu icon sprite', () => {
     ),
   );
 
-  it("holds every menu entry's own icon, named by the entry's id, drawn as lucide draws it", () => {
+  it('holds the icon of every screen, entry and area by its name, drawn as lucide draws it', () => {
     expect(sprite.startsWith('<svg xmlns="http://www.w3.org/2000/svg">')).toBe(true);
-    expect([...symbols.keys()]).toEqual(NAV_ITEMS.map((i) => i.id));
-    for (const item of NAV_ITEMS) {
+    expect([...symbols.keys()]).toEqual(SPRITE_ICONS.map((i) => i.id));
+    expect(symbols.size).toBe(SPRITE_ICONS.length);
+    for (const item of SPRITE_ICONS) {
       const drawn = symbols.get(item.id);
       const lucide = lucideMarkup(item.icon);
       expect(drawn?.shapes, item.id).toBe(lucide.shapes);
@@ -104,10 +106,10 @@ describe('the menu icon sprite', () => {
   it('is addressed by a version of its own markup, so a new entry or icon gets a new address', () => {
     expect(menuIconsHref()).toBe(menuSpriteHref(sprite));
     expect(menuIconsHref()).toMatch(new RegExp(`^${MENU_ICONS_PATH}\\?v=[0-9a-f]{12}$`));
-    const withNewEntry = buildMenuSprite([...NAV_ITEMS, { id: 'new-screen', icon: Rocket }]);
+    const withNewEntry = buildMenuSprite([...SPRITE_ICONS, { id: 'new-screen', icon: Rocket }]);
     expect(menuSpriteHref(withNewEntry)).not.toBe(menuIconsHref());
     const otherIcon = buildMenuSprite(
-      NAV_ITEMS.map((item, n) => (n === 0 ? { ...item, icon: Rocket } : item)),
+      SPRITE_ICONS.map((item, n) => (n === 0 ? { ...item, icon: Rocket } : item)),
     );
     expect(menuSpriteHref(otherIcon)).not.toBe(menuIconsHref());
   });

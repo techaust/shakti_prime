@@ -2,6 +2,7 @@
 
 import type { Theme } from '@shakti/contracts';
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -9,68 +10,175 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   toast,
-  useIsPhone,
 } from '@shakti/ui';
-import {
-  BellRing,
-  CircleHelp,
-  KeyRound,
-  LogOut,
-  Monitor,
-  Moon,
-  Sun,
-  UserRound,
-} from 'lucide-react';
+import { NotificationsIcon, NotYoursIcon, SignOutIcon, TryAgainIcon } from '@shakti/ui/icons';
+import { CalendarCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
+import type { Route } from 'next';
 import Link from 'next/link';
-import { openHelp } from '../help/open-help';
+import { type ComponentProps, type ReactNode } from 'react';
+import type { ErrorKey } from '../../i18n/types';
 import { isTheme, THEMES } from '../../screens/theme-values';
-import { useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
+import { useContrastChoice, useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
+import type { CompanyOption } from './menu-triggers';
+import { useOwnPresences } from './own-presences';
 
-const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
+/** A choice that is on or off, with a line that says which: the tick alone is easy to miss. */
+function OnOff({
+  label,
+  detail,
+  ...props
+}: {
+  label: string;
+  detail: ReactNode;
+} & ComponentProps<typeof DropdownMenuCheckboxItem>) {
+  return (
+    <DropdownMenuCheckboxItem
+      {...props}
+      className="h-auto min-h-9 py-1.5 max-md:h-auto max-md:min-h-control-phone"
+      // Keeps the menu open, so the person sees the change they made.
+      onSelect={(event) => {
+        event.preventDefault();
+      }}
+    >
+      <span className="min-w-0">
+        <span className="block font-medium">{label}</span>
+        <span className="text-text-muted text-caption block">{detail}</span>
+      </span>
+    </DropdownMenuCheckboxItem>
+  );
+}
+
+/** "Taking new leads", once for each company in view: read when the menu opens, saved at once. */
+function TakingLeads({ companies }: { companies: readonly CompanyOption[] }) {
+  const t = useTranslations('shell.person');
+  const { rows, failed, read, set } = useOwnPresences();
+  const several = companies.length > 1;
+  if (failed) {
+    return (
+      <DropdownMenuItem
+        className="h-auto py-1.5 max-md:h-auto max-md:min-h-control-phone"
+        onSelect={(event) => {
+          event.preventDefault();
+          read();
+        }}
+      >
+        <TryAgainIcon aria-hidden />
+        <span className="min-w-0">{t('leadsFailed')}</span>
+      </DropdownMenuItem>
+    );
+  }
+  return (
+    <DropdownMenuGroup aria-busy={rows === undefined || undefined}>
+      {several ? <DropdownMenuLabel>{t('takingLeads')}</DropdownMenuLabel> : null}
+      {companies.map((company) => {
+        const taking = rows?.find((row) => row.entityId === company.entityId)?.presence;
+        return (
+          <OnOff
+            key={company.entityId}
+            label={several ? company.label : t('takingLeads')}
+            detail={
+              taking === undefined
+                ? t('leadsLoading')
+                : t(taking === 'present' ? 'taking' : 'notTaking')
+            }
+            checked={taking === 'present'}
+            disabled={taking === undefined}
+            onCheckedChange={(on) => {
+              set(company.entityId, on ? 'present' : 'away');
+            }}
+          />
+        );
+      })}
+    </DropdownMenuGroup>
+  );
+}
 
 /**
- * The items of the profile menu at the right of the top bar (docs/08-design-system.md §5, §7): who is signed in and in which
- * role, the System / Light / Dark switch saved on the profile, the profile screen with the
- * password change, and sign out. On a phone it also opens the help of the screen (HP1), whose
- * button the top bar has no room for there.
+ * What the person's button at the foot of the menu opens (docs/08-design-system.md §5, §7): whose
+ * account is open, taking new leads, their own work, how they are told, the password and devices,
+ * light or dark, the stronger contrast, and sign out. A switch and radio buttons cannot stand in a
+ * menu for a screen reader, so the choices are the menu's own ticks and dots.
  */
 export function ProfileItems({
   name,
   role,
+  companies,
+  takesLeads,
+  myWork,
   theme,
   onSignOut,
 }: {
   name: string;
   role: string;
+  /** The companies in view, by the switcher. */
+  companies: readonly CompanyOption[];
+  /** The person holds `crm.lead.write`, and so may be given new leads. */
+  takesLeads: boolean;
+  /** Where the person's own screens start; undefined for a person with none. */
+  myWork: Route | undefined;
   theme: Theme;
   onSignOut: () => void;
 }) {
   const t = useTranslations('shell');
+  const person = useTranslations('shell.person');
   const themes = useTranslations('theme');
   const home = useTranslations('auth.home');
   const errors = useTranslations('errors');
   const app = useTranslations('app');
+  const refused = (key: ErrorKey, reference?: string) => {
+    toast.error(errors(key), {
+      ...(reference === undefined ? {} : { description: app('reference', { reference }) }),
+    });
+  };
   // The items start afresh at each opening, and a choice made since the page loaded is on the screen.
   const { theme: onScreen } = useTheme();
   const { chosen, choose } = useThemeChoice(
     onScreen !== undefined && isTheme(onScreen) ? onScreen : theme,
-    (key, reference) => {
-      toast.error(errors(key), {
-        ...(reference === undefined ? {} : { description: app('reference', { reference }) }),
-      });
-    },
+    refused,
   );
+  const contrast = useContrastChoice(undefined, refused);
   const forgetTheme = useForgetThemeOnThisDevice();
-  const isPhone = useIsPhone();
+  const only = companies.length === 1 ? companies[0] : undefined;
 
   return (
     <>
       <div className="flex flex-col px-2 py-1.5">
-        <span className="truncate font-medium">{name}</span>
-        <span className="text-text-muted truncate text-xs">{role}</span>
+        <span className="font-semibold break-words">{name}</span>
+        <span className="text-text-muted text-caption break-words">
+          {only === undefined
+            ? person('companies', { role, count: companies.length })
+            : person('company', { role, company: only.label })}
+        </span>
       </div>
+      <DropdownMenuSeparator />
+      {takesLeads ? (
+        <>
+          <TakingLeads companies={companies} />
+          <DropdownMenuSeparator />
+        </>
+      ) : null}
+      {myWork === undefined ? null : (
+        <DropdownMenuItem asChild>
+          <Link href={myWork}>
+            <CalendarCheck aria-hidden />
+            {t('menu.myWork')}
+          </Link>
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem asChild>
+        <Link href="/settings/notifications">
+          <NotificationsIcon aria-hidden />
+          {t('notificationSettings')}
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <Link href="/settings/profile">
+          <NotYoursIcon aria-hidden />
+          {person('password')}
+        </Link>
+      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
         <DropdownMenuLabel>{themes('label')}</DropdownMenuLabel>
@@ -80,50 +188,26 @@ export function ProfileItems({
             if (isTheme(value)) choose(value);
           }}
         >
-          {THEMES.map((option) => {
-            const Icon = THEME_ICONS[option];
-            return (
-              <DropdownMenuRadioItem
-                key={option}
-                value={option}
-                // Keeps the menu open, so the person sees the screen change behind it.
-                onSelect={(e) => {
-                  e.preventDefault();
-                }}
-              >
-                <Icon aria-hidden />
-                {themes(option)}
-              </DropdownMenuRadioItem>
-            );
-          })}
+          {THEMES.map((option) => (
+            <DropdownMenuRadioItem
+              key={option}
+              value={option}
+              // Keeps the menu open, so the person sees the screen change behind it.
+              onSelect={(event) => {
+                event.preventDefault();
+              }}
+            >
+              {themes(option)}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
+        <OnOff
+          label={themes('highContrast')}
+          detail={person('contrastHint')}
+          checked={contrast.high}
+          onCheckedChange={contrast.choose}
+        />
       </DropdownMenuGroup>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link href="/settings/profile">
-          <UserRound aria-hidden />
-          {t('profile')}
-        </Link>
-      </DropdownMenuItem>
-      <DropdownMenuItem asChild>
-        <Link href="/settings/profile#change-password">
-          <KeyRound aria-hidden />
-          {t('changePassword')}
-        </Link>
-      </DropdownMenuItem>
-      <DropdownMenuItem asChild>
-        <Link href="/settings/notifications">
-          <BellRing aria-hidden />
-          {t('notificationSettings')}
-        </Link>
-      </DropdownMenuItem>
-      {isPhone ? (
-        // HP1: the Help button is not in a phone's top bar.
-        <DropdownMenuItem onSelect={openHelp}>
-          <CircleHelp aria-hidden />
-          {t('helpForScreen')}
-        </DropdownMenuItem>
-      ) : null}
       <DropdownMenuSeparator />
       <DropdownMenuItem
         onSelect={() => {
@@ -132,7 +216,7 @@ export function ProfileItems({
           onSignOut();
         }}
       >
-        <LogOut aria-hidden />
+        <SignOutIcon aria-hidden />
         {home('signOut')}
       </DropdownMenuItem>
     </>

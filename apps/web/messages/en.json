@@ -1162,8 +1162,6 @@
   "shell": {
     "skipToContent": "Skip to main content",
     "mainMenu": "Main menu",
-    "adminHeading": "Admin",
-    "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
@@ -1189,7 +1187,7 @@
       "invite": "Invite a person"
     },
     "companyMenu": "Showing {company}. Choose a company",
-    "profileMenu": "Your account",
+    "profileMenu": "Your account: {name}, {role}",
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",
@@ -1264,6 +1262,50 @@
       "money": "Money",
       "people": "People",
       "knowledge": "Knowledge"
+    },
+    "allWork": "All work",
+    "phoneBarLabel": "Main screens",
+    "phoneBar": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "purchaseOrders": "Buying",
+      "projects": "Projects",
+      "visitSchedule": "Visits",
+      "papersAndApprovals": "Papers",
+      "paymentsDue": "Payments",
+      "expenseClaims": "Claims",
+      "tallyWork": "Tally",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave",
+      "staff": "Staff",
+      "menu": "Menu"
+    },
+    "pageTabs": "Pages of {name}",
+    "talk": "Talk to Shakti",
+    "moreFailed": "The list of actions didn't open. Check your connection and try again.",
+    "person": {
+      "companies": "{role}, {count, plural, one {# company} other {# companies}}",
+      "company": "{role}, {company}",
+      "takingLeads": "Taking new leads",
+      "taking": "On. New leads can come to you.",
+      "notTaking": "Off. No new leads come to you.",
+      "leadsLoading": "Checking if you take new leads",
+      "leadsFailed": "We couldn't check if you take new leads. Press to try again.",
+      "password": "Password and devices",
+      "contrastHint": "For a phone in the sun."
+    },
+    "filters": {
+      "clear": "Clear them",
+      "tooShort": "Type {least} letters or more to search."
     }
   },
   "home": {
@@ -1561,7 +1603,7 @@
     },
     "signInAttempts": {
       "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: open \"Your account\" at the top right of any screen and choose \"Change password\".\n\nShakti Prime"
+      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: press your name at the foot of the menu on any screen and choose \"Password and devices\".\n\nShakti Prime"
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
@@ -1606,11 +1648,11 @@
     "hr_admin": "HR Admin"
   },
   "theme": {
-    "label": "Appearance",
-    "system": "Same as device",
+    "label": "Light or dark",
+    "system": "As the device",
     "light": "Light",
     "dark": "Dark",
-    "highContrast": "Higher contrast",
+    "highContrast": "Stronger contrast",
     "highContrastHint": "Sharper text and stronger outlines, easier to read on a phone in sunlight. Kept on your profile, so it follows you to every device."
   },
   "design": {
@@ -1828,6 +1870,17 @@
         "dispatch": "Dispatch",
         "papers": "Papers",
         "papersUrgent": "2 need you"
+      },
+      "filters": "Search and filters of a list",
+      "filter": {
+        "label": "Find orders",
+        "search": "Find an order",
+        "company": "Company",
+        "allCompanies": "All companies",
+        "supreme": "Shakti Supreme",
+        "agro": "Agro Solar Hub",
+        "waiting": "Waiting for payment",
+        "mine": "My orders"
       },
       "bands": "What a record waits for, and notices",
       "band": {
