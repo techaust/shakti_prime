@@ -221,6 +221,7 @@ import { listHubs } from '../../src/queries/inventory/hubs';
 // F4 expense capture
 import { getMyExpenses } from '../../src/queries/finance/expenses';
 import {
+  countExpenseClaims,
   listExpenseClaims,
   listExpenseReimbursements,
   previewExpenseReimbursement,
@@ -291,9 +292,11 @@ import { quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
 import {
+  searchReconOrders,
   searchReconTargets,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
 } from '../../src/queries/finance/reconciliation';
 // HR3 incentives
 import {
@@ -312,13 +315,25 @@ import {
 } from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
+  readMonthStockValue,
   readStockValuationHistory,
 } from '../../src/queries/finance/stock-valuation';
 // FN6 job costing.
-import { getJobCost, listJobCosts, readJobCostSummary } from '../../src/queries/finance/job-costs';
+import {
+  getJobCost,
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from '../../src/queries/finance/job-costs';
 // FN3 collections.
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 import { readAgeing } from '../../src/queries/finance/ageing';
+import {
+  listPaymentsDue,
+  readCustomerDues,
+  readCustomerReach,
+} from '../../src/queries/finance/payments-due';
+import { readTallyLastRead, readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
 // D2 dispatch
 import {
@@ -728,8 +743,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listStockValuationChecks: (ctx) => listStockValuationChecks(ctx, { entityId: 1 }),
   readStockValuationHistory: (ctx) =>
     readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
+  readMonthStockValue: (ctx) =>
+    readMonthStockValue(ctx, { entityId: 1, month: '2026-01' }, new Date(NOW)),
   // FN6 job costing: a fixed period, so both pools read the same jobs whatever the day.
   listJobCosts: (ctx) => listJobCosts(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }),
+  listJobsOverBudget: (ctx) =>
+    listJobsOverBudget(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }),
   getJobCost: (ctx) => getJobCost(ctx, { entityId: 1, orderId: newId() }),
   readJobCostSummary: (ctx) =>
     readJobCostSummary(ctx, { by: 'segment', from: '2026-01-01', to: '2026-12-31' }),
@@ -770,6 +789,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
   readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
   readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
+  listPaymentsDue: (ctx) =>
+    listPaymentsDue(ctx, { entityId: 1, view: 'all', q: 'farm' }, new Date(NOW)),
+  readCustomerDues: (ctx) =>
+    readCustomerDues(ctx, { entityId: 1, accountId: newId() }, new Date(NOW)),
+  readCustomerReach: (ctx) => readCustomerReach(ctx, { entityId: 1, accountIds: [NO_DEALER] }),
+  readTallyWorkCounts: (ctx) => readTallyWorkCounts(ctx, { entityId: 1 }, new Date(NOW)),
+  readTallyLastRead: (ctx) => readTallyLastRead(ctx, { entityId: 1 }),
   // RP1a the report library: each report of company 1 over a year to the clock.
   readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
   // RP1b: the job-cost variance over FN6's fixed period, and a month's incentive statements.
@@ -885,6 +911,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
+  searchReconOrders: (ctx) => searchReconOrders(ctx, { entityId: 1, q: 'SO/20' }),
+  readReconVoucher: (ctx) => readReconVoucher(ctx, { entityId: 1, voucherId: newId() }),
   // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
   // receiving and its PDF asked for an order that does not exist.
   listPurchaseOrders: (ctx) =>
@@ -897,6 +925,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // F4 expense capture
   getMyExpenses: (ctx) => getMyExpenses(ctx),
   // FN5 expense approval and reimbursement
+  countExpenseClaims: (ctx) => countExpenseClaims(ctx, { entityId: 1 }),
   listExpenseClaims: (ctx) =>
     listExpenseClaims(ctx, { entityId: 1, view: 'waiting', cursor: null }),
   readExpenseClaim: (ctx) => readExpenseClaim(ctx, { id: newId(), entityId: 1 }),

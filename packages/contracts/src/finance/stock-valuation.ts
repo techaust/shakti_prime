@@ -106,3 +106,24 @@ export const StockValuationHistoryDto = z
   })
   .strict();
 export type StockValuationHistoryDto = z.infer<typeof StockValuationHistoryDto>;
+
+/** `/finance/stock-valuation/new`: the stock's value here at the close of a month that is over. */
+export const ReadMonthStockValueInput = z
+  .object({ entityId: EntityIdSchema, month: StockCheckMonthSchema })
+  .strict();
+export type ReadMonthStockValueInput = z.input<typeof ReadMonthStockValueInput>;
+
+/**
+ * What `finance.stock_valuation.record` would store as the BOS value if it ran now; the command
+ * works it out again and stores its own. `recorded` says the month already has its check.
+ */
+export const MonthStockValueDto = z
+  .object({
+    entityId: EntityIdSchema,
+    month: StockCheckMonthSchema,
+    monthEnd: CalendarDateSchema,
+    bosValue: MoneySchema,
+    recorded: z.boolean(),
+  })
+  .strict();
+export type MonthStockValueDto = z.infer<typeof MonthStockValueDto>;

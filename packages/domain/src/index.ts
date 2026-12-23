@@ -1447,12 +1447,15 @@ export {
 } from './commands/finance/index';
 // TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
 export {
+  searchReconOrders,
   searchReconTargets,
   linkedVouchersQuery,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
   reconQueueQuery,
 } from './queries/finance/reconciliation';
+export { readTallyLastRead, readTallyWorkCounts } from './queries/finance/tally-work';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1471,6 +1474,11 @@ export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/p
 export { sendPaymentReminder } from './commands/finance/reminders';
 export { exportAgeing } from './commands/finance/ageing-export';
 export { readAgeing } from './queries/finance/ageing';
+export {
+  listPaymentsDue,
+  readCustomerDues,
+  readCustomerReach,
+} from './queries/finance/payments-due';
 export { upiIntentLink, type UpiPayment } from './finance/upi';
 export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
@@ -1519,13 +1527,20 @@ export { recordStockValuation, reviseStockValuation } from './commands/finance/s
 export {
   listStockValuationChecks,
   monthEndOf,
+  readMonthStockValue,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
 // FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
-export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  getJobCost,
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from './queries/finance/job-costs';
 export {
   isGstLedger,
   marginShareBp,
+  overBudget,
   rollupJobCost,
   rollupJobCosts,
   voucherTaxableValue,
