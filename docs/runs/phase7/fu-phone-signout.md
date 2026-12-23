@@ -172,4 +172,10 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 ## Review
 
 ### 23-12-2026, seat 9, second review: the phone's side
-Under way: the table of findings follows.
+Under way. Settled so far, each shown by a test I ran:
+- Work made after a sign-in whose PIN was typed with no signal is kept under nobody's name and never leaves the phone (older than this slice; `main` has it).
+- `start()` compares the owed token with the held one, so an app closed as a refresh's answer crosses a sign-out starts signed in again.
+- An app closed while the store is cleared keeps the person's name, email and PIN until the next sign-in.
+- A push the office took as the person signed out stays on the phone as unsent.
+- 48,000 random days on seeds of my own: no promise broken.
+The table, the join with `main` and the faults follow.
