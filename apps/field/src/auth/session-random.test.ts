@@ -18,7 +18,8 @@ const SHORT = '1-2000';
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [
   [2574, 'a code due heard after a lock opened the code screen with no PIN'],
   [5545, 'a Sign out still waiting for the office ended the next sign-in'],
-  [6562, 'an access token that ran out on its way signed the phone out'],
+  [6562, 'an access token that ran out on its way to the phone signed it out'],
+  [19329, 'an access token that ran out on its way to the office signed the phone out'],
   [8514, 'coming back as the sign-in ended showed the unlock screen'],
 ];
 

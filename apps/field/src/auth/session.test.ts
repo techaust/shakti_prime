@@ -342,6 +342,24 @@ describe('the session', () => {
     expect(await s.accessToken()).toBe(tokenPair(3).accessToken);
   });
 
+  it('refreshes again, signing nobody out, when the new token ran out on its way to the office', async () => {
+    const clock = phoneClock();
+    const api = fakeApi();
+    const s = session(api, { now: clock.now });
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await s.choosePin('2468');
+    let n = 2;
+    api.refresh.mockImplementation(() => ok(tokenPair(n++)));
+    const send = jest.fn((token: string) => {
+      if (token === tokenPair(3).accessToken) return ok(me());
+      clock.pass(ACCESS_MS);
+      return no('unauthorized');
+    });
+    expect(await s.withBearer((token) => send(token as never))).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(s.getState()).toMatchObject({ status: 'ready' });
+  });
+
   it('refreshes before signing out with an old token, so the server ends the phone’s sign-in', async () => {
     const clock = phoneClock();
     const api = fakeApi();
