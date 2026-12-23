@@ -55,6 +55,7 @@ The slice comes from `fu-late-finds` ("Tests that fail on a database used before
 
 ### Likely, to look into
 12. **The second whole run may show more.** The reading followed the known failures, the random picks and the one-page reads of the three suites; it did not follow every test. What point 15's second run turns up is this slice's to trace.
+12b. **`ownMoment()` of `promotion-path.test.ts` and `agent-autonomy.test.ts`** failed on 23-12-2026 (fu-messaging-controls, lane 604): two cases of one run drew the same of 10,000 far-future days, so 9 of 11 demotions were found. These two leave point 13's list: each run takes one random start and every case the next free day after it, so that no two cases of a run can meet.
 12a. **`search.test.ts`, "searchPeople puts the exact name first"** (found by fu-scope-null): the misspelt name scores the same as the right one when the random tag repeats a letter (19 of 20,000 tags). Mend: a misspelling that always changes the letters.
 13. **Random picks with long odds stay** (the lead confirms it): the domain `expense-approval.test.ts:530` and `:831` (about 1 in 10,000), and `query-audit.test.ts:21`, `agent-autonomy.test.ts:54` and `promotion-path.test.ts:112`. `fix/fu-money-confirm` changes both expense approval files, so this slice touches neither.
 
