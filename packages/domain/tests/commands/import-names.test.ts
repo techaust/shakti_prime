@@ -55,41 +55,41 @@ const roman = LETTERS.map((n) => String.fromCharCode(97 + n)).join('');
 const hindi = LETTERS.map((n) => String.fromCharCode(0x0915 + n)).join('');
 
 /** What a name is compared as; the names after the first are the same name typed another way. */
-const NAMES: readonly { key: string; names: readonly string[] }[] = [
-  { key: 'ramlal', names: ['Ram Lal', ' RAMLAL ', 'Ram-Lal.', 'ram  lal', 'R\u200Bam Lal'] },
-  { key: 'ramlal2', names: ['Ram Lal 2', 'RAM LAL (2)'] },
-  { key: 'dsouza', names: ["D'Souza", 'D\u2019SOUZA', 'd souza'] },
-  { key: '', names: ['', '  ', '-- . --', '\u0964', '\u20B9 /'] },
+const NAMES: readonly { same: string; names: readonly string[] }[] = [
+  { same: 'ramlal', names: ['Ram Lal', ' RAMLAL ', 'Ram-Lal.', 'ram  lal', 'R\u200Bam Lal'] },
+  { same: 'ramlal2', names: ['Ram Lal 2', 'RAM LAL (2)'] },
+  { same: 'dsouza', names: ["D'Souza", 'D\u2019SOUZA', 'd souza'] },
+  { same: '', names: ['', '  ', '-- . --', '\u0964', '\u20B9 /'] },
   // The letters, vowel signs and digits of Hindi script; the danda and the spaces drop out.
-  { key: 'रामलालमीणा', names: ['रामलाल मीणा', ' रामलाल  मीणा। ', 'रामलाल-मीणा'] },
+  { same: 'रामलालमीणा', names: ['रामलाल मीणा', ' रामलाल  मीणा। ', 'रामलाल-मीणा'] },
   // A digit is one digit in every script: Sector 5, whichever way it is typed.
-  { key: 'राम12', names: ['राम १२', 'राम 12', 'राम \uFF11\uFF12'] },
-  { key: 'सेक्टर5', names: ['सेक्टर ५', 'सेक्टर 5', 'सेक्टर-\u0665'] },
-  { key: 'ward1234567890', names: ['Ward ੧੨੩੪੫੬੭੮੯੦', 'WARD \u{1D7CF}\u{1D7D0}\u{1D7D1}4567890'] },
+  { same: 'राम12', names: ['राम १२', 'राम 12', 'राम \uFF11\uFF12'] },
+  { same: 'सेक्टर5', names: ['सेक्टर ५', 'सेक्टर 5', 'सेक्टर-\u0665'] },
+  { same: 'ward1234567890', names: ['Ward ੧੨੩੪੫੬੭੮੯੦', 'WARD \u{1D7CF}\u{1D7D0}\u{1D7D1}4567890'] },
   // Vowel signs tell names apart: Ram, Rama and Rami are three.
-  { key: 'राम', names: ['राम'] },
-  { key: 'रामा', names: ['रामा'] },
-  { key: 'रमी', names: ['रमी'] },
+  { same: 'राम', names: ['राम'] },
+  { same: 'रामा', names: ['रामा'] },
+  { same: 'रमी', names: ['रमी'] },
   // Joined letters: the joiners a keyboard adds make no difference, the halant does.
-  { key: 'क्षत्रिय', names: ['क्षत्रिय', 'क्\u200Dषत्रिय', 'क्\u200Cषत्रिय'] },
-  { key: 'कषतरिय', names: ['कषतरिय'] },
+  { same: 'क्षत्रिय', names: ['क्षत्रिय', 'क्\u200Dषत्रिय', 'क्\u200Cषत्रिय'] },
+  { same: 'कषतरिय', names: ['कषतरिय'] },
   // A letter with its dot below, as one character and as two.
-  { key: '\u091C\u093Cाकिर', names: ['\u095Bाकिर', '\u091C\u093Cाकिर'] },
+  { same: '\u091C\u093Cाकिर', names: ['\u095Bाकिर', '\u091C\u093Cाकिर'] },
   // Accents, joined and apart.
-  { key: 'jos\u00E9', names: ['Jos\u00E9', 'JOSE\u0301', 'jose\u0301'] },
-  { key: 'gurpreetਸਿੰਘ', names: ['Gurpreet ਸਿੰਘ', 'GURPREET-ਸਿੰਘ'] },
-  { key: 'பாண்டியன்', names: ['பாண்டியன்'] },
-  { key: 'محمد', names: ['محمد', ' محمد،'] },
+  { same: 'jos\u00E9', names: ['Jos\u00E9', 'JOSE\u0301', 'jose\u0301'] },
+  { same: 'gurpreetਸਿੰਘ', names: ['Gurpreet ਸਿੰਘ', 'GURPREET-ਸਿੰਘ'] },
+  { same: 'பாண்டியன்', names: ['பாண்டியன்'] },
+  { same: 'محمد', names: ['محمد', ' محمد،'] },
   // Capitals whose small letter depends on where it stands.
-  { key: '\u03BD\u03B9\u03BA\u03BF\u03C3', names: ['\u039D\u0399\u039A\u039F\u03A3'] },
-  { key: 'i\u0307zmir', names: ['\u0130zmir'] },
+  { same: '\u03BD\u03B9\u03BA\u03BF\u03C3', names: ['\u039D\u0399\u039A\u039F\u03A3'] },
+  { same: 'i\u0307zmir', names: ['\u0130zmir'] },
 ];
 
 describe('the name an import compares', () => {
-  const listed = NAMES.flatMap(({ key, names }) => names.map((name) => ({ name, key })));
+  const listed = NAMES.flatMap(({ same, names }) => names.map((name) => ({ name, same })));
 
-  it.each(listed)('is $key for "$name" in the code', ({ name, key }) => {
-    expect(matchKey(name)).toBe(key);
+  it.each(listed)('is $same for "$name" in the code', ({ name, same }) => {
+    expect(matchKey(name)).toBe(same);
   });
 
   it('is the same in the database, where a contact and a site keep it', async () => {
@@ -117,8 +117,8 @@ describe('the name an import compares', () => {
       return answer;
     });
     const byName = new Map(kept.map((k) => [k.name, k]));
-    for (const { name, key } of listed) {
-      expect(byName.get(name), JSON.stringify(name)).toMatchObject({ contact: key, site: key });
+    for (const { name, same } of listed) {
+      expect(byName.get(name), JSON.stringify(name)).toMatchObject({ contact: same, site: same });
     }
   });
 
