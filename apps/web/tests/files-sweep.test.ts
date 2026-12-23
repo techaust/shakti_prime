@@ -494,7 +494,7 @@ describe('the sweep of package labels', () => {
   it('counts the refusals of each kind of file apart, and of each company', async () => {
     // Five replaced proof pages of company 1, and four sheets of labels in each of two companies.
     for (let i = 0; i < 3; i += 1) await replacedProofIn(store, 1);
-    const sheets = [];
+    const sheets: { id: string; key: string }[] = [];
     for (let i = 0; i < 4; i += 1) {
       sheets.push(await packageLabelsIn(store, 1), await packageLabelsIn(store, 2));
     }
