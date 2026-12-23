@@ -5,9 +5,9 @@
 | Branch | `fix/fu-stock-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock changes, dispatch gates, purchase approval |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026 |
-| State | points 4 to 10 built; checks still to finish (see the second report) |
-| Next step | the journeys in one pass on a fresh database, then the done report |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026; checked, mended and finished by seat 11 (lane 612), Opus 5.6 at high, 23-12-2026 |
+| State | points 1 to 10 built and read again; the static checks pass (see the third report) |
+| Next step | the journeys in one pass on a fresh database, then the whole security suite on another, then the done report |
 
 ## Brief
 Actions that change stock or commit money too easily, and lists that lose their oldest rows. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-inventory:docs/14-reviews/2026-12-ux-audit/inventory.md`, `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -150,5 +150,32 @@ Built in the same worktree (lane 532). No migration, no new permission; the ledg
 **Tests added:** `receive-goods.test.ts` 7, `receive-screen.test.tsx` 1, `order-form.test.tsx` 4, `leave-guard.test.ts` 3, `companies.test.ts` 4, `purchase-orders.test.ts` (screens) 5, `order-actions.test.tsx` 2, `dialog-way-out.test.ts` 2, `approval-holds.test.ts` 4, `commands/purchase-orders.test.ts` 1 more; three journeys (the order form's questions, an Executive's approval and Mark sent, a reorder rule).
 
 **Tests changed because the behaviour changed:** `purchase-orders.spec.ts` (its drafter pressed Approve to read the refusal; Approve is now absent and the sentence is on the sheet, and the command's refusal stays tested in the domain suite; the receipt types its count), `dispatch-gates.spec.ts` (types its count), `returns.spec.ts` (also checks the keyboard's place), `stock-counts.spec.ts` (Not now).
+
+### 23-12-2026, seat 11: the whole diff read again, mended and checked
+
+Lane 612, in the same worktree. I read the whole diff against the ten points, the "Do not touch" list and the review checklist. No gate, ledger, definer or approval rule is changed, there is no migration, and the total and `approvalHolds` reach only a reader of rates. No skill was loaded.
+
+**Mended**
+- A sentence on what is missing stayed on the order form and on Receive goods after the person had put it right ("Choose the hub the goods go to." beside a chosen hub; "1 more than the order still expects" beside a corrected count). It now goes at the next change. `purchase-orders.spec.ts` checks both.
+- A reorder rule's failed removal was shown in the next rule's dialog, and its key was sent again with the other rule. The removal is now named by its rule. No test of its own: it needs two rules and a failing command, and the web suite renders no clicks.
+- On the counts list, Count stood higher than Cancel count beside it. They are now on one line.
+- One lint error in the orders page, and four comments wrapped.
+
+**Failing before the fix.** I put the old source back (`98cfe7873`), ran the new tests and restored it.
+
+| Point | What failed on the old code |
+|---|---|
+| 1 | seat 8's run (6 of 11 cases); on the old build the Returns list shows 50 rows of 51 and no Load more |
+| 2 | `dispatch.spec` ("Nothing is picked yet") and `dispatch-gates.spec` ("What it waits for") |
+| 3 | `stock-counts.spec`: no Cancel count on the list; and, run on its own, no question after Post count |
+| 4 | `receive-screen.test.tsx`; `purchase-orders.spec`, receiving |
+| 5 | `order-form.test.tsx`; `purchase-orders.spec`, drafting |
+| 6 | `order-form.test.tsx` (company); `purchase-orders.spec` (company). Lines lost: its journey stops earlier, at point 10's check, so I drove the old build by hand: another vendor took the line away and Back left, neither with a question |
+| 7 | `order-actions.test.tsx`, `purchase-orders.test.ts` (screens); on the old build one press approved and one press marked sent |
+| 8 | `inventory.spec` (no dialog); `purchase-orders.test.ts` (the reorder card's words) |
+| 9 | `dialog-way-out.test.ts`, 14 files |
+| 10 | `returns.spec` (Decide not focused), `purchase-orders.spec` (Remove not focused) |
+
+Not shown: `leave-guard`, `receive-goods`, `companies`, `approval-holds` and `departure-holds` test modules the old code does not have, so against it they can only fail to load.
 
 ## Review
