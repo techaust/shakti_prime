@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 /**
  * CI runs each project's journeys in two parts at once (docs/09-testing.md §6), each on a database,
@@ -21,10 +21,14 @@ export function partOf(file: string): JourneyPart {
   return file < SECOND_PART_STARTS ? '1' : '2';
 }
 
-/** Every spec file under the journeys' folder, by its path from there, in order. */
+/**
+ * Every spec file under the journeys' folder, by its path from there, in order. The folders of the
+ * screenshot baselines are named after the specs, so only files count.
+ */
 export function specFiles(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
-    .map((path) => path.split(sep).join('/'))
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .filter((path) => path.endsWith('.spec.ts'))
     .sort();
 }
