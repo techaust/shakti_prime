@@ -68,9 +68,7 @@ export function ViewsMenu({
   const [activeId, setActiveId] = useState<string | undefined>();
   const [open, setOpen] = useState<ViewDialog | undefined>();
   const [Dialogs, setDialogs] = useState<ComponentType<ComponentProps<typeof ViewsDialogs>>>();
-  const dialogs = useDeferredPart(loadDialogs, () => {
-    toast.error(common('openFailed'));
-  });
+  const dialogs = useDeferredPart(loadDialogs);
   const { load, pending, failure } = useQuery<SavedViewDto[]>();
   const active = views?.find((v) => v.id === activeId);
   // The dialogs open from menu items that have gone when they close: focus goes back to the
@@ -86,10 +84,17 @@ export function ViewsMenu({
   }
 
   const openDialog = (dialog: ViewDialog) => {
-    dialogs.request((part) => {
-      setDialogs(() => part);
-      setOpen(dialog);
-    });
+    // The menu gives the focus back to the Views button as it closes, so that is where they are.
+    dialogs.request(
+      trigger.get('views'),
+      (part) => {
+        setDialogs(() => part);
+        setOpen(dialog);
+      },
+      () => {
+        toast.error(common('openFailed'));
+      },
+    );
   };
   const stored = (view: SavedViewDto) => {
     setViews((all) =>
@@ -104,6 +109,7 @@ export function ViewsMenu({
     <>
       <DeferredMenu
         modal={false}
+        pending={dialogs.pending}
         onOpenChange={menuOpened}
         className="max-w-72"
         failed={common('openFailed')}

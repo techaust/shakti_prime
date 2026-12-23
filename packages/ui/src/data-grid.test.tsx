@@ -204,7 +204,7 @@ describe('DataGrid options', () => {
         label: 'Columns',
         hidden: ['village'],
         onHiddenChange: () => undefined,
-        failed: 'This did not open. Check your connection and try again.',
+        failed: 'This did not open. Check your connection, then try again or refresh the page.',
       },
     });
     expect(html).not.toContain('Pump 10');

@@ -56,7 +56,8 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-export { DeferredMenu, useDeferredPart, type DropdownMenuParts } from './deferred-menu';
+export { DeferredMenu, type DropdownMenuParts } from './deferred-menu';
+export { useDeferredPart } from './deferred-part';
 export {
   DataGrid,
   type ColumnChooser,

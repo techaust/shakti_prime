@@ -1,35 +1,20 @@
 'use client';
 
 import { Slot } from '@radix-ui/react-slot';
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  cloneElement,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { useDeferredPart } from './deferred-part';
 import type * as MenuParts from './dropdown-menu';
 import { toast } from './toast';
 
 /** The parts of `dropdown-menu.tsx`, handed to a menu's content once they have loaded. */
 export type DropdownMenuParts = typeof MenuParts;
-
-/**
- * Loads a part of a screen on its first use. `preload` starts the download early and keeps quiet
- * about a failure, since nobody asked yet; `request` runs `then` with the part, or `onFailed` when
- * it cannot be fetched, and the next request tries again.
- */
-export function useDeferredPart<T>(load: () => Promise<T>, onFailed: () => void) {
-  const [pending, setPending] = useState(false);
-  return {
-    pending,
-    preload: () => {
-      load().catch(() => undefined);
-    },
-    request: (then: (part: T) => void) => {
-      setPending(true);
-      load()
-        .then(then, onFailed)
-        .finally(() => {
-          setPending(false);
-        });
-    },
-  };
-}
 
 const loadMenu = () => import('./dropdown-menu');
 
@@ -49,21 +34,25 @@ function focusFirstItem(event: Event): void {
 /**
  * A dropdown menu whose code (Radix's menu and its positioning, 19 kB) is not part of a page's first
  * load. Its button is drawn at once; the menu is fetched when the pointer reaches the button, or
- * the button takes focus or is pressed, and opens as soon as it has arrived. When it cannot be
- * fetched the button stays as it was, `failed` is shown as a toast, and the next press tries again.
+ * the button takes focus or is pressed, and opens as soon as it has arrived, unless the person has
+ * gone elsewhere by then. A pressed button shows the kit's waiting look meanwhile. When the menu
+ * cannot be fetched, `failed` is shown as a toast, and the next press tries again.
  */
 export function DeferredMenu({
   trigger,
   failed,
+  pending = false,
   onOpenChange,
   modal = true,
   className,
   children,
 }: {
-  /** The button that opens the menu: one element that takes a button's props. */
-  trigger: ReactNode;
+  /** The button that opens the menu: the kit's `Button`, or one that takes its `pending`. */
+  trigger: ReactElement<{ pending?: boolean }>;
   /** The sentence for a menu that could not be fetched, from the catalogue. */
   failed: string;
+  /** What an item of the menu opens is on its way: the button waits, and the menu stays shut. */
+  pending?: boolean;
   /** Told of every opening, the first one included, and every closing. */
   onOpenChange?: (open: boolean) => void;
   /** As Radix's `modal`: false for a menu whose items open a dialog. */
@@ -73,24 +62,32 @@ export function DeferredMenu({
   /** The menu's items, drawn with the loaded parts. */
   children: (menu: DropdownMenuParts) => ReactNode;
 }) {
-  const [loaded, setLoaded] = useState<{ menu: DropdownMenuParts; fromKeyboard: boolean }>();
-  const { pending, preload, request } = useDeferredPart(loadMenu, () => {
-    toast.error(failed);
-  });
+  const [loaded, setLoaded] = useState<{
+    menu: DropdownMenuParts;
+    open: boolean;
+    /** This opening is the first one, by a key: Radix, not there yet, did not see the key. */
+    firstByKey: boolean;
+  }>();
+  const code = useDeferredPart(loadMenu);
+  const button = cloneElement(trigger, { pending: pending || code.pending });
 
   if (loaded !== undefined) {
-    const { menu, fromKeyboard } = loaded;
+    const { menu, open, firstByKey } = loaded;
     return (
       <menu.DropdownMenu
-        defaultOpen
+        open={open}
+        onOpenChange={(next) => {
+          if (next && pending) return;
+          setLoaded({ menu, open: next, firstByKey: false });
+          onOpenChange?.(next);
+        }}
         modal={modal}
-        {...(onOpenChange === undefined ? {} : { onOpenChange })}
       >
-        <menu.DropdownMenuTrigger asChild>{trigger}</menu.DropdownMenuTrigger>
+        <menu.DropdownMenuTrigger asChild>{button}</menu.DropdownMenuTrigger>
         <menu.DropdownMenuContent
           align="end"
           {...(className === undefined ? {} : { className })}
-          {...(fromKeyboard ? { onOpenAutoFocus: focusFirstItem } : {})}
+          {...(firstByKey ? { onOpenAutoFocus: focusFirstItem } : {})}
         >
           {children(menu)}
         </menu.DropdownMenuContent>
@@ -98,29 +95,34 @@ export function DeferredMenu({
     );
   }
 
-  const open = (fromKeyboard: boolean) => {
-    request((menu) => {
-      setLoaded({ menu, fromKeyboard });
-      onOpenChange?.(true);
-    });
+  const open = (pressed: HTMLElement, byKey: boolean) => {
+    code.request(
+      [pressed],
+      (menu) => {
+        setLoaded({ menu, open: true, firstByKey: byKey });
+        onOpenChange?.(true);
+      },
+      () => {
+        toast.error(failed);
+      },
+    );
   };
   return (
     <Slot
       aria-haspopup="menu"
       aria-expanded={false}
-      aria-busy={pending || undefined}
-      onPointerEnter={preload}
-      onFocus={preload}
-      onClick={() => {
-        open(false);
+      onPointerEnter={code.preload}
+      onFocus={code.preload}
+      onClick={(event: MouseEvent<HTMLElement>) => {
+        open(event.currentTarget, false);
       }}
-      onKeyDown={(event: KeyboardEvent) => {
+      onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         if (!OPENING_KEYS.includes(event.key)) return;
         event.preventDefault();
-        open(true);
+        open(event.currentTarget, true);
       }}
     >
-      {trigger}
+      {button}
     </Slot>
   );
 }

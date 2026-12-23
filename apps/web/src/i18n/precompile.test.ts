@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import nextConfig from '../../next.config';
+import { lenient, type CompiledFormat } from './lenient-format';
 
 // The build compiles the message catalogue (`next.config.ts`), and the browser and the server format
 // the result with next-intl's small formatter instead of the full one. The setting is next-intl's
@@ -14,12 +15,6 @@ import nextConfig from '../../next.config';
 // tests read the catalogue as it is written and use the full formatter.
 
 type Values = Record<string, unknown>;
-type FormatMessage = (
-  key: string,
-  message: unknown,
-  values: Values | undefined,
-  o: object,
-) => unknown;
 type Catalogue = string | { [key: string]: Catalogue };
 
 const app = join(import.meta.dirname, '..', '..');
@@ -30,8 +25,8 @@ const load = async <T>(path: string) =>
   ((await import(pathToFileURL(path).href)) as { default: T }).default;
 
 let compiled: Record<string, unknown>;
-let full: FormatMessage;
-let small: FormatMessage;
+let full: CompiledFormat;
+let small: CompiledFormat;
 
 /** The rule of the build that turns `messages/en.json` into its compiled form. */
 function catalogueRule() {
@@ -44,12 +39,13 @@ function catalogueRule() {
 
 beforeAll(async () => {
   const rule = catalogueRule();
-  const alias = nextConfig.turbopack?.resolveAlias?.['use-intl/format-message'];
+  const alias = nextConfig.turbopack?.resolveAlias?.['next-intl-compiled-format'];
   if (rule === undefined || typeof alias !== 'string') {
     throw new Error('next-intl no longer sets up the compiled catalogue (see next.config.ts)');
   }
   full = await load(fromNextIntl.resolve('use-intl/format-message'));
-  small = await load(join(app, alias));
+  // As `format-message.ts` puts them together, which the build finds under next-intl's own name.
+  small = lenient(await load(join(app, alias)));
   const loader = await load<(this: object, source: string) => void>(fromApp.resolve(rule.loader));
   const file = join(app, 'messages', 'en.json');
   const code = await new Promise<string>((done, fail) => {
@@ -82,15 +78,22 @@ const MESSAGES = messages(en);
 const at = (root: unknown, path: readonly string[]): unknown =>
   path.reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], root);
 
+/** The names a message takes values for, and which of them are counts and dates. */
+function namesOf(message: string) {
+  const found = (pattern: RegExp) => [...message.matchAll(pattern)].map((m) => m[1] ?? '');
+  return {
+    names: found(/\{\s*(\w+)\s*[,}]/g),
+    counts: new Set(found(/\{\s*(\w+)\s*,\s*(?:number|plural|selectordinal)/g)),
+    moments: new Set(found(/\{\s*(\w+)\s*,\s*(?:date|time)/g)),
+    tags: Object.fromEntries(
+      found(/<(\w+)>/g).map((tag) => [tag, (chunks: unknown) => ({ tag, chunks })]),
+    ),
+  };
+}
+
 /** Values to fill a message with: text a pattern could trip over, several counts, every choice. */
 function valueSets(message: string): (Values | undefined)[] {
-  const found = (pattern: RegExp) => [...message.matchAll(pattern)].map((m) => m[1] ?? '');
-  const names = found(/\{\s*(\w+)\s*[,}]/g);
-  const counts = new Set(found(/\{\s*(\w+)\s*,\s*(?:number|plural|selectordinal)/g));
-  const moments = new Set(found(/\{\s*(\w+)\s*,\s*(?:date|time)/g));
-  const tags = Object.fromEntries(
-    found(/<(\w+)>/g).map((tag) => [tag, (chunks: unknown) => ({ tag, chunks })]),
-  );
+  const { names, counts, moments, tags } = namesOf(message);
   const sets: Values[] = [0, 1, 2, 11, 1_234_567.5].map((count) => ({
     ...Object.fromEntries(
       names.map((name) => [
@@ -134,6 +137,15 @@ describe('the catalogue compiled in the build', () => {
     expect(JSON.stringify(rule?.condition)).toContain('messages');
   });
 
+  it("is formatted by the app's reading of next-intl's formatter", () => {
+    expect(nextConfig.turbopack?.resolveAlias?.['use-intl/format-message']).toBe(
+      './src/i18n/format-message.ts',
+    );
+    expect(readFileSync(join(app, 'src/i18n/format-message.ts'), 'utf8')).toContain(
+      'export default lenient(formatCompiled);',
+    );
+  });
+
   it('holds every message, and only those', () => {
     const missing = MESSAGES.filter(([key]) => at(compiled, key.split('.')) === undefined);
     expect(missing).toEqual([]);
@@ -153,6 +165,74 @@ describe('the catalogue compiled in the build', () => {
     }
     expect(differences).toEqual([]);
     expect(compared).toBeGreaterThan(MESSAGES.length);
+  });
+});
+
+describe('a value the types would refuse', () => {
+  /**
+   * What a person sees: a sentence that cannot be made shows nothing (`request.ts`), and a tag
+   * around nothing looks the same whether it is handed no text or an empty one.
+   */
+  const shown = (format: CompiledFormat, key: string, message: unknown, values: Values) => {
+    try {
+      return JSON.stringify(format(key, message, values, options())).replaceAll(
+        '"chunks":[""]',
+        '"chunks":[]',
+      );
+    } catch {
+      return 'nothing';
+    }
+  };
+  /** Every message with values, each time with one kind of odd value in some of its places. */
+  const differences = (odd: (name: string, count: boolean) => unknown) => {
+    const found: unknown[] = [];
+    let compared = 0;
+    for (const [key, message] of MESSAGES) {
+      const { names, counts, moments, tags } = namesOf(message);
+      if (names.length === 0) continue;
+      const values = {
+        ...Object.fromEntries(
+          names
+            .map((name) => [
+              name,
+              moments.has(name) ? new Date('2026-12-22T19:30:00Z') : odd(name, counts.has(name)),
+            ])
+            .filter(([, value]) => value !== LEFT_OUT),
+        ),
+        ...tags,
+      };
+      const before = shown(full, key, message, values);
+      const after = shown(small, key, at(compiled, key.split('.')), values);
+      compared += 1;
+      if (before !== after) found.push({ key, before, after });
+    }
+    expect(compared).toBeGreaterThan(1_000);
+    return found;
+  };
+  const LEFT_OUT = Symbol('left out');
+
+  it.each(['3', '1', '0', '1234567.5', ''])('reads a count given as the text "%s"', (count) => {
+    expect(differences((_, isCount) => (isCount ? count : 'pump'))).toEqual([]);
+  });
+
+  it.each([null, undefined, false])('reads %s as it did, in every place', (empty) => {
+    expect(differences(() => empty)).toEqual([]);
+  });
+
+  it('shows no sentence with a value left out', () => {
+    expect(differences(() => LEFT_OUT)).toEqual([]);
+  });
+
+  it('says the sentences a person would read', () => {
+    const say = (message: unknown, values?: Values) => small('k', message, values, options());
+    const leads = ['v', 2, { '=0': 'No leads', one: [0, ' lead'], other: [0, ' leads'] }];
+    expect(say([leads], { v: '3' })).toBe('3 leads');
+    expect(say([leads], { v: '1' })).toBe('1 lead');
+    expect(say([leads], { v: '0' })).toBe('No leads');
+    expect(say([leads], { v: null })).toBe('0 leads');
+    expect(say(['For ', ['name'], '.'], { name: null })).toBe('For .');
+    expect(() => say(['For ', ['name'], '.'], {})).toThrow('name');
+    expect(() => say(['For ', ['name'], '.'])).toThrow('name');
   });
 });
 
