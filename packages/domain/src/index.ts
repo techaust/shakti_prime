@@ -705,6 +705,15 @@ export {
   searchOrderItems,
 } from './queries/sales/order-facts';
 export { readDealerOrderCredit } from './queries/sales/order-credit';
+// An order without its prices, for whoever dispatches it.
+export {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  orderPageQuery,
+  orderSearchWithoutPricesQuery,
+  searchOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from './queries/sales/orders-without-prices';
 export {
   dealerCreditHistory,
   dealerCreditQuery,
@@ -747,6 +756,7 @@ export {
   IST_OFFSET_MS,
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
+export { readsNoOrderAmounts } from './privacy/order-amounts';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -932,12 +942,14 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { expirePackageLabels } from './commands/files/expire-package-labels';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
   listCompanyFiles,
+  packageLabelsDue,
   retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
@@ -1597,7 +1609,12 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
-export { projectVisits, projectVisitsQuery, visitContact } from './queries/projects/project-visits';
+export {
+  projectVisits,
+  projectVisitsQuery,
+  visitContact,
+  visitsToCome,
+} from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';

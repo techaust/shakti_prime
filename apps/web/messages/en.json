@@ -287,6 +287,7 @@
     "consent_evidence_refused": "The proof file was refused by the safety check. Upload another copy of the proof.",
     "event_in_progress": "This update is already being handled. It will be tried again shortly.",
     "file_missing": "We could not find this file. It may have been removed, or it belongs to a company you do not work in.",
+    "package_labels_deleted": "This label sheet was deleted 30 days after it was printed. Print it again from its record.",
     "file_type_not_allowed": "This kind of file cannot be used here. Choose one of the kinds listed.",
     "file_too_large": "This file is too large. Choose a smaller file.",
     "file_upload_mismatch": "The file did not arrive whole. Upload it again.",
@@ -377,6 +378,8 @@
     "merge_customers_first": "These leads belong to two different customers. Merge the customers first, then the leads.",
     "merge_other_company": "One of these customers is also with a company of the group you aren't working in now. Switch to all companies, or ask someone who works for both.",
     "merge_undo_later_first": "Someone has since merged this customer into another one. Undo that later merge first.",
+    "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
+    "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
     "merge_leads_other_segment": "These leads are for different kinds of work, so you can't merge them.",
     "merge_leads_two_partners": "Each lead came from a different referral partner, so you can't merge them. Close the lead that shouldn't count instead.",
     "merge_leads_keep_open": "Keep the open lead, and merge the lead set to follow up later into it.",
@@ -701,9 +704,12 @@
     "schedule_conflict": "This visit clashes with another booking or someone's time away. Give a reason to book it anyway, or choose another time.",
     "slot_missing": "We couldn't find this visit. It may have been cancelled, or belong to another company.",
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
-    "slot_project_not_active": "Visits can only be booked for a project in progress. Resume the project first.",
+    "slot_project_not_active": "Visits can only be booked for a project in progress.",
+    "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
+    "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
+    "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
     "slot_not_started": "A visit can be marked done only once it has started.",
     "schedule_slot_transition_not_allowed": "This visit can't do that in its current status. Refresh the board to see where it stands.",
     "schedule_slot_person_outside": "The engineer must work for this project's company. Choose someone from this company.",
@@ -857,6 +863,7 @@
     "visit_offer_missing": "We couldn't find the visit times offered in this chat. Offer new times.",
     "visit_offer_taken": "The customer already picked one of these visit times. Check the scheduling board.",
     "visit_offer_lapsed": "These visit times are no longer open. Offer the customer new times.",
+    "visit_reply_project_ended": "This reply is about a visit to a project that has ended, so it was not sent. Write to the customer yourself if they still wait for an answer.",
     "visit_offer_unsent": "The visit times were never sent to the customer. Send them first, then the customer can pick one.",
     "milestone_slot_mismatch": "A message about a site visit must name the visit, and no other message may.",
     "reconciliation_voucher_missing": "We couldn't find this Tally entry. It may belong to another company.",
@@ -3052,6 +3059,7 @@
       "commissionRuleSet": "Commission rule set",
       "fileRendered": "Document printed to a file",
       "fileRetired": "Earlier proof page or guide replaced",
+      "packageLabelsExpired": "Package label file removed from storage",
       "printProofRequest": "Proof page asked for",
       "sizingRecord": "Lead sized",
       "callLog": "Call saved",
@@ -3750,6 +3758,14 @@
       "movedTags": "Tags moved",
       "movedConsents": "Consents moved",
       "movedActivities": "History entries moved",
+      "movedOrders": "Orders moved",
+      "movedPayments": "Payments moved",
+      "movedLoans": "Loans moved",
+      "movedProjects": "Projects moved",
+      "movedDocuments": "Papers moved",
+      "movedIdentityDocuments": "Identity papers moved",
+      "movedProducts": "Products moved",
+      "movedClaims": "Warranty claims moved",
       "quoteNo": "Quote number",
       "lineCount": "Items on the quote",
       "grandTotal": "Total",
@@ -5620,6 +5636,7 @@
       "billingState": "Billing state code",
       "alsoWith": "Also a customer of",
       "edit": "Edit details",
+      "readOnlyNoLeads": "You can see this customer but not change their details. Ask the person who looks after them to change anything.",
       "readOnly": "You can see this customer through your leads. Ask the person who looks after them to change their details.",
       "tier": "Price tier",
       "tierNone": "Not set",
@@ -5802,6 +5819,7 @@
       "sectionTitle": "Orders",
       "empty": "No orders for this customer in this company yet.",
       "summary": "{total}, made on {date}",
+      "madeOn": "Made on {date}",
       "new": "New dealer order"
     },
     "searchTooShort": "Type at least 3 letters of a name or village, or the last 4 digits of a phone number."
@@ -6079,6 +6097,7 @@
       "call_transcript": "Call transcript",
       "vendor_quote": "Supplier quote",
       "label_sheet": "Labels to print",
+      "package_label_sheet": "Package labels to print",
       "proforma_pdf": "Proforma",
       "purchase_order_pdf": "Purchase order PDF",
       "arrival_photo": "Photo of the material at the site",
@@ -7222,11 +7241,12 @@
     "dialog": {
       "customerTitle": "Merge customers",
       "leadTitle": "Merge leads",
-      "customerIntro": "Choose the customer to keep. Everything recorded for the other customer moves to it, and the other customer is closed. You can undo this from the kept customer's page.",
+      "customerIntro": "Choose the customer to keep. The other customer's leads, orders, payments, projects, documents and products move to it, and the other customer is closed. You can undo this from the kept customer's page.",
       "leadIntro": "Choose the lead to keep. The other lead's open tasks and tags move to it, and the other lead is closed. Its history stays with the customer. If only the other lead came from a referral partner, the partner moves to the kept lead.",
       "leadIntroKeepOpen": "You keep the open lead, because it's the one being worked on. The lead set to follow up later is closed, and its open tasks and tags move to the open lead. Its history stays with the customer. If only the closed lead came from a referral partner, the partner moves to the open lead.",
       "keepLegend": "Which one to keep",
       "moves": "What moves to the kept customer",
+      "movesNote": "These numbers count what you can see. Anything you can't see moves too.",
       "counts": {
         "contacts": "Contacts",
         "sites": "Sites",
@@ -7236,6 +7256,12 @@
         "tags": "Tags",
         "consents": "Consents",
         "activities": "History entries",
+        "quotes": "Quotes",
+        "orders": "Orders",
+        "projects": "Projects",
+        "documents": "Documents",
+        "products": "Products",
+        "claims": "Warranty claims",
         "archivedLeads": "Archived leads"
       },
       "submitCustomers": "Merge customers",
@@ -7548,6 +7574,7 @@
         "quote_expiry": "Reminder before the quote expires"
       },
       "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:",
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Write to the customer yourself if they still wait for an answer.",
       "forProject": "For project {project}",
       "forUnknownProject": "For a project you cannot open",
       "openProject": "Open project",
@@ -8218,6 +8245,7 @@
       "template": "Template: {name}",
       "templateUnnamed": "a template no longer listed",
       "templateValues": "Filled in: {values}",
+      "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
       "file": "File from the customer",
       "open": "Open",
@@ -8297,7 +8325,8 @@
       "discarded": "The draft was set aside. Write your own reply if the customer needs one.",
       "drafted": "Drafted {when}",
       "suggestHelper": "The assistant only suggests this reply. Nothing goes to the customer from here. Decide on it in your Agent Inbox.",
-      "openInbox": "Open the Agent Inbox"
+      "openInbox": "Open the Agent Inbox",
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Discard it, and write to the customer yourself if they still wait for an answer."
     },
     "visitOffers": {
       "label": "Visit times offered by the assistant",
@@ -8496,6 +8525,7 @@
     "page": {
       "back": "All orders",
       "madeOn": "Made on",
+      "goesTo": "Goes to",
       "madeBy": "Made by",
       "tier": "Price list",
       "confirmedOn": "Confirmed on",
@@ -8513,6 +8543,15 @@
       "cancelled": "Order cancelled.",
       "holdLifted": "The dealer's credit is in order now, so this order can be confirmed."
     },
+    "waits": {
+      "heading": "What this order waits for",
+      "confirmation": "The order is not confirmed yet. The goods can be sent once it is.",
+      "credit": "The order is held for the customer's credit. Ask Accounts about it. It can be confirmed once the credit is in order, or an Executive releases it.",
+      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it.",
+      "loan": "The customer's loan has not reached the agreed stage. The goods can leave once it has.",
+      "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
+      "stock": "Some of the goods are not in stock yet. The items below show which."
+    },
     "release": {
       "title": "Release the credit hold",
       "intro": "The order can then be confirmed once, even though it is over the credit check. Your name and reason are kept.",
@@ -8521,7 +8560,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If no step of its project is done, the project and its visits still to come are cancelled too, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -8570,6 +8609,7 @@
     "search": "Search",
     "clearSearch": "Show all",
     "emptySearch": "No orders have a number like this. Check the number and try again.",
+    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders.",
     "searchTooShort": "Type at least 2 characters of the order number.",
     "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one."
   },
@@ -10723,7 +10763,7 @@
       "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
       "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
       "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
-      "visitEnded": "This project has ended, but its visits stay until they are cancelled on the visit schedule.",
+      "visitEnded": "{count, plural, one {This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going.} other {This project has ended, but these visits are still on the visit schedule. Cancel them there if nobody is going.}}",
       "visitNone": "No visit is booked.",
       "visitSomeone": "someone"
     },
@@ -10766,13 +10806,13 @@
     },
     "dialogs": {
       "holdTitle": "Put {projectNo} on hold",
-      "holdIntro": "Say why the work is waiting. Everyone on the project sees it.",
+      "holdIntro": "Say why the work is waiting. Everyone on the project sees it. The project keeps its visits while it is on hold.",
       "reason": "Reason",
       "reasonHelper": "Up to 300 characters.",
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project, unless the order is cancelled too.",
       "cancelSubmit": "Cancel project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
@@ -10784,6 +10824,14 @@
       "people": "People on the project",
       "assignSubmit": "Save people",
       "keep": "Keep the project"
+    },
+    "endVisits": {
+      "reading": "Checking which visits are still to come.",
+      "none": "The project has no visits still to come.",
+      "allTold": "{count, plural, one {The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.} other {The # visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.}}",
+      "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
+      "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
+      "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
     },
     "account": {
       "sectionTitle": "Projects",
@@ -13224,7 +13272,7 @@
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again.",
       "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },
@@ -14086,7 +14134,8 @@
       "privacy_requests": "Other privacy cases about the person",
       "attendance": "Attendance records",
       "expenses": "Expense claims",
-      "incentives": "Incentive records"
+      "incentives": "Incentive records",
+      "shared_customer": "The customer this person was on, with its sites, leads, papers and notes"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
@@ -14100,7 +14149,8 @@
       "pay_records": "records of what we paid",
       "job_costs": "needed to show what the work cost",
       "reconciliation": "needed to match payments with the accounts",
-      "handover_proof": "proof that the work was handed over"
+      "handover_proof": "proof that the work was handed over",
+      "other_people": "other people are on the same customer, so it stays for them"
     },
     "parts": {
       "people": "People",
@@ -14237,6 +14287,8 @@
       "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
       "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
+      "eraseJoined": "{count, plural, one {Another customer was merged into this person's customer. That customer's details are erased too.} other {# other customers were merged into this person's customer. Their details are erased too.}}",
+      "eraseJoinedFirst": "If a customer was merged by mistake, undo that merge on the customer's page first. It can't be undone after this.",
       "eraseConfirmLabel": "Confirm",
       "eraseConfirm": "I understand the records can't be brought back.",
       "eraseConfirmMissing": "Tick the box to confirm.",

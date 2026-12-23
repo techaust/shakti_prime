@@ -6,7 +6,8 @@
 // 400 made-up PM Surya Ghar projects of company 1 across the flow's stages, half with a visit for
 // their stage, and some time away; then prints `EXPLAIN (ANALYZE, BUFFERS)` under the policies, as a Project
 // Manager, of the board's visits for the week of 02-03-2099 and for one day, of the steps waiting
-// for a visit, of the visits of the project with the most, and of the busy times the conflict check reads (`app.schedule_busy()`'s body, as
+// for a visit, of the visits of the project with the most, of those its end cancels, of whether a
+// step has a visit, and of the busy times the conflict check reads (`app.schedule_busy()`'s body, as
 // its owner runs it), and times the whole board read. Removes what it made at the end. Local
 // database only (prepareDatabase refuses any other host). Not part of CI.
 import {
@@ -25,7 +26,7 @@ import {
   scheduleBoard,
   scheduleQueueQuery,
 } from '../../src/queries/projects/schedule-board';
-import { projectVisitsQuery } from '../../src/queries/projects/project-visits';
+import { projectVisitsQuery, visitsToComeQuery } from '../../src/queries/projects/project-visits';
 import { istMidnight } from '../../src/projects/schedule';
 
 const PREFIX = 'SCX/';
@@ -241,6 +242,10 @@ async function main(): Promise<void> {
       sql`explain (analyze, buffers, costs off) ${own}`,
     )) as unknown as Record<string, string>[];
     print("Project Manager, one project's visits, for its page", ownRows);
+    const toCome = (await ctx.tx.execute(
+      sql`explain (analyze, buffers, costs off) ${visitsToComeQuery(ctx, 1, busiest?.projectId ?? '')}`,
+    )) as unknown as Record<string, string>[];
+    print("Project Manager, how many visits a project's end cancels, for its question", toCome);
   });
   await explainAs('Project Manager, the steps waiting for a visit', scheduleQueueQuery(1));
   // app.schedule_busy()'s body as its owner runs it (a definer), for the board's 30 engineers over
@@ -282,6 +287,39 @@ async function main(): Promise<void> {
     ),
   );
   print("app.schedule_busy() for the board's 30 engineers over 9 days", busy as never);
+  // app.cancel_visits_of_ended_project()'s look-up as its owner runs it: the visits still to come of
+  // the project with the most.
+  const [most] = await asMigrator(
+    (m) => m<{ id: string; visits: number }[]>`
+      select project_id::text as id, count(*)::int as visits from schedule_slots
+       where entity_id = 1 group by project_id order by count(*) desc limit 1`,
+  );
+  const due = await asMigrator((m) =>
+    m.unsafe(
+      `explain (analyze, buffers, costs off)
+       select s.id, s.state, s.starts_at, s.confirmed_at, s.confirmed_by
+         from public.schedule_slots s
+        where s.project_id = $1::uuid and s.entity_id = 1
+          and s.state in ('proposed', 'confirmed') and s.starts_at > now()`,
+      [most?.id ?? ''],
+    ),
+  );
+  print(
+    `app.cancel_visits_of_ended_project()'s visits, a project with ${String(most?.visits)}`,
+    due as never,
+  );
+  // An agent's proposal: whether the step has a visit (`stepHasVisit()`).
+  const [step] = await asMigrator(
+    (m) => m<{ project_id: string; milestone_id: string }[]>`
+      select project_id::text as project_id, milestone_id::text as milestone_id from schedule_slots
+       where project_id = ${most?.id ?? null} and milestone_id is not null limit 1`,
+  );
+  await explainAs(
+    'Project Manager, whether a step has a visit',
+    sql`select id from schedule_slots
+         where entity_id = 1 and project_id = ${step?.project_id ?? null}::uuid
+           and milestone_id = ${step?.milestone_id ?? null}::uuid and state <> 'cancelled' limit 1`,
+  );
   // The whole board read, as the screen asks for it: visits, rows, busy times, conflicts.
   for (const run of [1, 2, 3]) {
     await asPrincipal(manager, async (ctx) => {
