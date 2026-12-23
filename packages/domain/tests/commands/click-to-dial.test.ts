@@ -617,7 +617,7 @@ describe('click-to-dial turned off for a company', () => {
       );
       expect(audited).toMatchObject({
         command: 'admin.flag.set',
-        after: { enabled: false },
+        after: { feature: CLICK_TO_DIAL_FLAG, enabled: false },
         actor: exec.id,
       });
       expect(await offered(caller)).toMatchObject({ available: false, switchedOff: true });

@@ -31,6 +31,7 @@ import {
   setEntityChannel,
   sendWhatsAppMessage,
   type KeyValue,
+  WORKSHOP_DEFAULTS,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
@@ -517,6 +518,8 @@ describe('the meta_whatsapp handler', () => {
     const handle = whatsappHandler(
       deps({
         store,
+        // As once the owner decides that videos are kept.
+        keepVideos: true,
         downloadMedia: (mediaId) => {
           downloads.push(mediaId);
           return Promise.resolve({ bytes, contentType: mimeType.split(';')[0] ?? '' });
@@ -602,6 +605,55 @@ describe('the meta_whatsapp handler', () => {
     // The copy without the place it was filmed at replaces the original, which is deleted.
     expect([...video.store.objects.keys()]).toEqual([video.file?.key]);
     expect(video.file?.key).toMatch(/-checked\.mp4$/);
+  });
+
+  it('fetches and keeps no video until that is decided, and its chat says one came', async () => {
+    expect(WORKSHOP_DEFAULTS.whatsapp.keepVideos).toBe(false);
+    const customer = await whatsappCustomer(1);
+    const store = memoryFileStore();
+    const downloads: string[] = [];
+    const handle = whatsappHandler(
+      deps({
+        store,
+        downloadMedia: (mediaId) => {
+          downloads.push(mediaId);
+          // Whatever the message said, this is a video by the type it came with.
+          return Promise.resolve({ bytes: mp4(), contentType: 'video/mp4' });
+        },
+      }),
+    );
+    const sent = (type: string, media: Record<string, unknown>) => ({
+      from: customer.waId,
+      id: `wamid.${newId()}`,
+      timestamp: seconds(),
+      type,
+      [type]: media,
+    });
+    const messages = [
+      sent('video', { id: 'v1', mime_type: 'video/mp4', caption: 'Pump noise' }),
+      sent('video', { id: 'v2' }),
+      sent('document', { id: 'v3', mime_type: 'video/3gpp', filename: 'Pump.3gp' }),
+      sent('document', { id: 'v4', mime_type: 'application/pdf', filename: 'Pump.pdf' }),
+    ];
+    // Delivered twice, as Meta repeats a delivery.
+    await handle(delivery(one.phoneNumberId, { messages }), context());
+    await handle(delivery(one.phoneNumberId, { messages }), context());
+    // Only the file said to be a PDF was fetched, and it was a video, so it was not kept either.
+    expect(new Set(downloads)).toEqual(new Set(['v4']));
+    expect(store.objects.size).toBe(0);
+    const [thread] = await threadsOf(customer.waId);
+    const view = await readThreadView(
+      customer.owner,
+      newId(),
+      { entityId: 1, threadId: thread?.id },
+      memoryKeyValue(),
+    );
+    const inbound = view.messages.filter((m) => m.direction === 'inbound');
+    expect(inbound).toHaveLength(4);
+    for (const m of inbound) {
+      expect(m).toMatchObject({ fileId: null, mediaSummary: { verdict: 'not_kept' } });
+    }
+    expect(inbound.map((m) => m.body)).toContain('Pump noise');
   });
 
   it('keeps a sticker as a photo is kept, and never offers it as a document', async () => {

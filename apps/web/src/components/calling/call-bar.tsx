@@ -93,25 +93,42 @@ export function elapsedSeconds(call: ProviderCallDto, now: number): number {
 }
 
 /**
+ * In the bar's place where an Executive turned calling from the screen off. How to dial by hand is
+ * said only where the call's plan allows the call: a rule that stops a call stops one by hand too.
+ */
+export function CallingOff({ allowed }: { allowed: boolean }) {
+  const t = useTranslations('calling.bar');
+  return (
+    <p className="border-border border-t pt-3 text-sm" data-testid="call-bar-off">
+      {t('turnedOff')}
+      {allowed ? ` ${t('dialByHand')}` : null}
+    </p>
+  );
+}
+
+/**
  * The call bar (docs/03-roadmap-appendix/phase2.md §6.3, PRD TEL-01): Call from screen, with `C`
  * where the workspace gives the key, which has the provider ring the caller's own phone and then
  * the customer's from the company's number; then the call as the provider reports it (ringing, on
  * the line, ended) with its time. It is offered only where the runtime has a provider and the
  * lead's company has a calling number, and asks the caller to add their own phone first; the
  * manual flow beside it stays for every other case, and a company whose calling from the screen an
- * Executive turned off says so in the bar's place. A refused dial lists every rule it broke.
+ * Executive turned off says so in the bar's place (`CallingOff`). A refused dial lists every rule it broke.
  * `onCall` hands the call to the workspace, whose log of it takes the provider call's start and
  * length; once that log is saved the workspace mounts the bar afresh (a new `key`), so the next
  * call on the lead starts from Call again.
  */
 export function CallBar({
   lead,
+  allowed,
   dialKey = false,
   onCall,
 }: {
   lead: CallLeadDto;
+  /** The call's plan was read, and every calling rule is met. */
+  allowed: boolean;
   /** Whether `C` dials (the Cold Caller workspace; Converting keeps `C` for a callback). */
-  dialKey?: boolean;
+  dialKey?: boolean | undefined;
   onCall: (call: DialledCall | undefined) => void;
 }) {
   const t = useTranslations('calling.bar');
@@ -216,11 +233,7 @@ export function CallBar({
   }, [dialKey, press]);
 
   if (ok?.switchedOff === true && lead.phoneLast4 !== null && !lead.consentWithdrawn) {
-    return (
-      <p className="border-border border-t pt-3 text-sm" data-testid="call-bar-off">
-        {t('turnedOff')}
-      </p>
-    );
+    return <CallingOff allowed={allowed} />;
   }
   if (!offered) return null;
   const refused: Refusals | [] = refusals?.lead === opportunityId ? refusals.reasons : [];

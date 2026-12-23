@@ -99,6 +99,26 @@ test.describe('as an Executive, Settings › WhatsApp templates', () => {
     await expect(row).toContainText('Offers');
     await expect(row).toContainText('Waiting for review');
     await expectNoAxeViolations(page);
+
+    // The same name again: what is registered now is shown first, and going back keeps the form.
+    await open.click();
+    await name.fill(`monsoon_${run}`);
+    await dialog.getByLabel('Name your team sees').fill(`Monsoon update ${run}`);
+    await dialog.getByLabel('Kind', { exact: true }).selectOption({ label: 'Updates' });
+    await message.fill('Your pump is ready.');
+    await dialog.getByRole('button', { name: 'Register', exact: true }).click();
+    const asked = dialog.getByRole('region', { name: 'This name is already registered' });
+    await expect(asked.getByText('{{1}} Village, {{2}} Last date')).toBeVisible();
+    await expect(asked.getByText('Talk to us (Sends a reply)')).toBeVisible();
+    await expect(asked.getByText('Offers', { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await asked.getByRole('button', { name: 'Go back to the form' }).click();
+    await expect(name).toHaveValue(`monsoon_${run}`);
+    await expect(row).toContainText('Offers');
+    await dialog.getByRole('button', { name: 'Register', exact: true }).click();
+    await asked.getByRole('button', { name: 'Change it' }).click();
+    await expect(page.getByText(`Monsoon update ${run} is changed.`)).toBeVisible();
+    await expect(row).toContainText('Updates');
   });
 });
 

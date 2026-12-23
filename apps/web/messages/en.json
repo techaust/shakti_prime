@@ -3275,6 +3275,7 @@
       "autonomy": "Autonomy",
       "edited": "Changed before approving",
       "dailySpendCap": "Daily spending limit",
+      "feature": "Feature",
       "enabled": "May run",
       "sensitivity": "Who can find it",
       "sourceType": "Kind of file",
@@ -3764,6 +3765,9 @@
         "complaint": "A complaint",
         "no_assistant": "The assistant was not available",
         "question": "A question only the team can answer"
+      },
+      "feature": {
+        "clickToDial": "Calling from the screen"
       },
       "whatsappTemplateCategory": {
         "utility": "Updates",
@@ -6619,7 +6623,8 @@
       "refused": "This call cannot be placed now:",
       "noOwnPhone": "To call from the screen, add the phone you take calls on.",
       "addOwnPhone": "Add it on your profile",
-      "turnedOff": "Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the outcome to save the call."
+      "turnedOff": "Calling from the screen is turned off for this company.",
+      "dialByHand": "Press Show number, dial it on your own phone, then choose the outcome to save the call."
     }
   },
   "duplicates": {
@@ -8644,7 +8649,7 @@
       "title": "Register a template",
       "intro": "For {company}. Register the template here first, then send it for review in WhatsApp Manager, so WhatsApp's answer shows on this page. Nothing is sent to WhatsApp from here. Templates are in English.",
       "name": "Name in WhatsApp Manager",
-      "nameHelper": "Exactly as it is there: small letters, digits and underscores, with no spaces. A name already registered is changed, not added again.",
+      "nameHelper": "Exactly as it is there: small letters, digits and underscores, with no spaces. If the name is already registered, you are asked before it is changed.",
       "label": "Name your team sees",
       "labelHelper": "Staff choose the template by this name in a chat.",
       "kind": "Kind",
@@ -8654,6 +8659,7 @@
       "messageHelper": "Paste the message with its blanks, written {first}, {second}. It is read for its blanks only and is not kept here.",
       "messageBlanks": "Number the blanks {first}, {second} and so on, up to 20, with none left out.",
       "messageMissing": "Paste the message, so its blanks can be counted.",
+      "blanks": "Blanks",
       "blank": "What {mark} stands for",
       "blankHelper": "What staff fill in, such as the quote number or the visit date.",
       "header": "Picture or document at the top",
@@ -8678,7 +8684,13 @@
       "useHelper": "Only for a message the system sends by itself. A company has one template for each.",
       "useNone": "None: staff or a customer update sends it",
       "save": "Register",
-      "saved": "{template} is registered. It can be sent once WhatsApp approves it."
+      "saved": "{template} is registered. It can be sent once WhatsApp approves it.",
+      "changed": "{template} is changed.",
+      "changeTitle": "This name is already registered",
+      "changeIntro": "{name} is registered for {company} as shown here. Changing it puts what you filled in in its place at once, and it stays as WhatsApp last reviewed it. Change it only when it was changed the same way in WhatsApp Manager.",
+      "blanksNone": "None",
+      "changeBack": "Go back to the form",
+      "changeIt": "Change it"
     }
   },
   "whatsappAnswers": {

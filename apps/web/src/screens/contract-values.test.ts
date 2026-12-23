@@ -276,6 +276,7 @@ import {
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
+  CLICK_TO_DIAL_FLAG as contractClickToDialFlag,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -311,6 +312,7 @@ import {
   MESSAGING_REFUSALS,
   WHATSAPP_HANDOFF_REASONS,
   WHATSAPP_MESSAGE_DIRECTIONS,
+  CLICK_TO_DIAL_FLAG,
   WHATSAPP_MESSAGE_KINDS,
   WHATSAPP_BUTTON_KINDS,
   WHATSAPP_MESSAGE_STATUSES,
@@ -638,6 +640,7 @@ describe('the contract values copied for the browser', () => {
     expect(WHATSAPP_THREAD_HANDLERS).toEqual(WhatsAppThreadHandlerSchema.options);
     expect(WHATSAPP_HANDOFF_REASONS).toEqual(WhatsAppHandoffReasonSchema.options);
     expect(WHATSAPP_MESSAGE_DIRECTIONS).toEqual(WhatsAppMessageDirectionSchema.options);
+    expect(CLICK_TO_DIAL_FLAG).toBe(contractClickToDialFlag);
     expect(WHATSAPP_MESSAGE_KINDS).toEqual(WhatsAppMessageKindSchema.options);
     expect(WHATSAPP_MESSAGE_STATUSES).toEqual(WhatsAppMessageStatusSchema.options);
     expect(WHATSAPP_TEMPLATE_CATEGORIES).toEqual(WhatsAppTemplateCategorySchema.options);

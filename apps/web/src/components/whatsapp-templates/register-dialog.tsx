@@ -17,7 +17,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { registerWhatsAppTemplate } from '../../actions/whatsapp-templates';
 import {
   WHATSAPP_BUTTON_KINDS,
@@ -33,6 +33,82 @@ import { useCommand } from '../screens/use-command';
 /** WhatsApp's own limit on a template's buttons. */
 const MAX_BUTTONS = 10;
 
+/** The company's template already registered under a name, as the server matches it. */
+export function registeredAs(
+  registered: readonly WhatsAppTemplateDto[],
+  name: string,
+): WhatsAppTemplateDto | undefined {
+  return registered.find((tpl) => tpl.name === name.trim() && tpl.language === 'en');
+}
+
+/**
+ * Asked before a registered template is changed: what is registered under the name now, so a form
+ * filled in from nothing never takes the buttons or the kind of an approved template by mistake.
+ */
+export function ChangeRegistered({
+  company,
+  current,
+  onBack,
+  onChange,
+}: {
+  company: string;
+  current: WhatsAppTemplateDto;
+  onBack: () => void;
+  onChange: () => void;
+}) {
+  const t = useTranslations('whatsappTemplates.register');
+  const values = useTranslations('activity.values');
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  const details: [string, string][] = [
+    [t('label'), current.label],
+    [t('kind'), values(`whatsappTemplateCategory.${current.category}`)],
+    [
+      t('blanks'),
+      current.params.length === 0
+        ? t('blanksNone')
+        : current.params.map((param, i) => `${blankMark(i + 1)} ${param}`).join(', '),
+    ],
+    [t('header'), t(`headers.${current.header}`)],
+    [
+      t('buttons'),
+      current.buttons.length === 0
+        ? t('blanksNone')
+        : current.buttons.map((b) => `${b.text} (${t(`buttonKinds.${b.kind}`)})`).join(', '),
+    ],
+    [
+      t('use'),
+      current.purpose === null
+        ? t('useNone')
+        : values(`whatsappTemplatePurpose.${current.purpose}`),
+    ],
+  ];
+  return (
+    <section aria-labelledby="template-change" className="flex flex-col gap-4">
+      <h3 id="template-change" ref={heading} tabIndex={-1} className="font-medium">
+        {t('changeTitle')}
+      </h3>
+      <p className="text-sm">{t('changeIntro', { name: current.name, company })}</p>
+      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+        {details.map(([term, detail]) => (
+          <div key={term} className="contents">
+            <dt className="text-text-muted">{term}</dt>
+            <dd className="min-w-0 break-words">{detail}</dd>
+          </div>
+        ))}
+      </dl>
+      <DialogFooter>
+        <Button variant="secondary" onClick={onBack}>
+          {t('changeBack')}
+        </Button>
+        <Button onClick={onChange}>{t('changeIt')}</Button>
+      </DialogFooter>
+    </section>
+  );
+}
+
 /**
  * Settings › WhatsApp templates, Register a template: a company's template recorded as it was sent
  * to WhatsApp for review (`messaging.template.register`): its name, what staff read for it, its
@@ -42,11 +118,14 @@ const MAX_BUTTONS = 10;
  */
 export function RegisterDialog({
   company,
+  registered,
   returnFocusTo,
   onClose,
   onSaved,
 }: {
   company: { id: number; name: string };
+  /** The company's templates now: one of the same name is changed only once the person agrees. */
+  registered: readonly WhatsAppTemplateDto[];
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onSaved: (template: WhatsAppTemplateDto) => void;
@@ -60,6 +139,11 @@ export function RegisterDialog({
   const [buttons, setButtons] = useState<number[]>([]);
   const [nextButton, setNextButton] = useState(1);
   const [checked, setChecked] = useState(false);
+  // The change of a registered name, waiting for the person to agree to it.
+  const [asking, setAsking] = useState<{
+    current: WhatsAppTemplateDto;
+    input: Record<string, unknown>;
+  }>();
   const blanks = countBlanks(message);
   const marks = { first: blankMark(1), second: blankMark(2) };
   const failures = useFieldFailure(failure, [
@@ -76,25 +160,29 @@ export function RegisterDialog({
     if (pending || blanks === undefined || message.trim() === '') return;
     const form = new FormData(e.currentTarget);
     const purpose = formText(form, 'purpose');
-    run(
-      {
-        entityId: company.id,
-        name: formText(form, 'name'),
-        label: formText(form, 'label'),
-        category: formText(form, 'category'),
-        header: formText(form, 'header'),
-        purpose: purpose === '' ? null : purpose,
-        params: Array.from({ length: blanks }, (_, i) => formText(form, `blank-${String(i + 1)}`)),
-        buttons: buttons.map((row) => ({
-          kind: formText(form, `button-kind-${String(row)}`),
-          text: formText(form, `button-text-${String(row)}`),
-        })),
-      },
-      (saved) => {
-        toast.success(t('saved', { template: saved.label }));
-        onSaved(saved);
-      },
-    );
+    const input = {
+      entityId: company.id,
+      name: formText(form, 'name'),
+      label: formText(form, 'label'),
+      category: formText(form, 'category'),
+      header: formText(form, 'header'),
+      purpose: purpose === '' ? null : purpose,
+      params: Array.from({ length: blanks }, (_, i) => formText(form, `blank-${String(i + 1)}`)),
+      buttons: buttons.map((row) => ({
+        kind: formText(form, `button-kind-${String(row)}`),
+        text: formText(form, `button-text-${String(row)}`),
+      })),
+    };
+    const current = registeredAs(registered, input.name);
+    if (current === undefined) save(input, false);
+    else setAsking({ current, input });
+  }
+
+  function save(input: Record<string, unknown>, change: boolean) {
+    run({ ...input, change }, (saved) => {
+      toast.success(t(change ? 'changed' : 'saved', { template: saved.label }));
+      onSaved(saved);
+    });
   }
 
   return (
@@ -109,7 +197,25 @@ export function RegisterDialog({
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>{t('intro', { company: company.name })}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        {asking === undefined ? null : (
+          <ChangeRegistered
+            company={company.name}
+            current={asking.current}
+            onBack={() => {
+              setAsking(undefined);
+            }}
+            onChange={() => {
+              setAsking(undefined);
+              save(asking.input, true);
+            }}
+          />
+        )}
+        {/* Kept while the question is asked, so going back finds what was filled in. */}
+        <form
+          onSubmit={submit}
+          className={asking === undefined ? 'flex flex-col gap-4' : 'hidden'}
+          noValidate
+        >
           <Field
             id="template-name"
             label={t('name')}

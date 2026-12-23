@@ -12,8 +12,7 @@ import { orderHref } from '../../screens/orders';
 import { QUOTE_STATE_TONE } from '../../screens/quotes';
 import { nextTab } from '../../screens/sizing';
 import { panelsFor, sizingKindFor } from '../../screens/converting';
-import { CallBar } from '../calling/call-bar';
-import { CallPlan } from '../calling/call-plan';
+import { LeadCall } from '../calling/call-plan';
 import { DialNumber, Outcomes, Panel } from '../calling/calling-parts';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
@@ -124,8 +123,7 @@ function CallsPanel({
         pending={dial.pending}
         onShow={calling.showNumber}
       />
-      <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
-      <CallBar key={calling.barKey} lead={lead} onCall={calling.onDialled} />
+      <LeadCall lead={lead} barKey={calling.barKey} onCall={calling.onDialled} />
       <Outcomes
         lead={lead}
         pending={save.pending}

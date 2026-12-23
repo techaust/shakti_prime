@@ -404,6 +404,8 @@ const PAIRS: Record<string, readonly string[]> = {
     'object',
     ...WHATSAPP_MESSAGE_KINDS.filter((k) => k === 'media'),
     ...MEDIA_SUMMARY_VERDICTS.filter((v) => v === 'not_kept'),
+    // The summary's field the check reads.
+    'verdict',
   ],
   whatsapp_templates_language_check: WHATSAPP_TEMPLATE_LANGUAGES,
   whatsapp_templates_category_check: WHATSAPP_TEMPLATE_CATEGORIES,

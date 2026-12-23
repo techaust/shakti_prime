@@ -381,6 +381,9 @@ export const WHATSAPP_MESSAGE_KINDS = [
   'system',
 ] as const satisfies readonly WhatsAppMessageKind[];
 
+/** The flag that turns calling from the screen on or off (`admin.flag.set`). */
+export const CLICK_TO_DIAL_FLAG = 'calls.click_to_dial';
+
 export const WHATSAPP_MESSAGE_STATUSES = [
   'queued',
   'sent',

@@ -177,6 +177,7 @@ export function TemplatesScreen({
       {registering === undefined ? null : (
         <RegisterDialog
           company={registering}
+          registered={initial.templates.filter((tpl) => tpl.entityId === registering.id)}
           returnFocusTo={() => [registerButtons.current.get(registering.id)]}
           onClose={() => {
             setRegistering(undefined);

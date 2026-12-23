@@ -15,7 +15,7 @@ export const setFeatureFlag = defineCommand({
   peopleOnly: true,
   input: SetFeatureFlagInput,
   output: FeatureFlagDto,
-  auditFields: ['enabled'],
+  auditFields: ['feature', 'enabled'],
   async handler(ctx, input) {
     if (input.entityId !== null && !ctx.entityIds.includes(input.entityId)) {
       throw new DomainError('forbidden', 'the company is outside the request', {
@@ -56,8 +56,9 @@ export const setFeatureFlag = defineCommand({
       aggregateType: 'feature_flag',
       aggregateId: row.id,
       entityId: row.entityId,
-      before: before === undefined ? null : { enabled: before.enabled },
-      after: { enabled: row.enabled },
+      // The key, so the Activity log says which feature it was.
+      before: before === undefined ? null : { feature: row.key, enabled: before.enabled },
+      after: { feature: row.key, enabled: row.enabled },
     });
     return {
       id: row.id,

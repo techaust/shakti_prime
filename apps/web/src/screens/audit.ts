@@ -872,6 +872,7 @@ const CODE_GROUPS = [
   'whatsappMessageKind',
   'whatsappHandler',
   'whatsappHandoffReason',
+  'feature',
   'whatsappTemplateCategory',
   'whatsappTemplateStatus',
   'whatsappTemplatePurpose',
@@ -1347,6 +1348,8 @@ const FIELD_KINDS = [
   ['filterReason', 'agentFilterReason'],
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
+  // The feature switched on or off (admin.flag.set)
+  ['feature', 'feature'],
   ['enabled', 'yesNo'],
   // AU1 promotion, Automatic and demotion
   ['decided', 'number'],
