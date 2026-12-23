@@ -64,6 +64,8 @@ function lead(over: Partial<ConvertingLeadDto>): ConvertingLeadDto {
     nextCall: null,
     sizing: 'none',
     size: null,
+    sizeGap: 'size_missing',
+    quoteReady: false,
     quote: null,
     heldOrder: null,
     ...over,

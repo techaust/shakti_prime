@@ -805,7 +805,7 @@ export type {
 } from './sizing';
 export { creditCheck } from './sales/credit-check';
 export { quoteReadiness } from './sales/ready-to-quote';
-export type { QuoteGap, QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
+export type { QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
 export { commissionAmount } from './sales/commission';
 export type { Commission, CommissionFacts } from './sales/commission';
 export type { CreditFacts, CreditOutcome, CreditRelease } from './sales/credit-check';

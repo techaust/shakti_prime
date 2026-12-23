@@ -28,6 +28,20 @@ export type ConvertingBoardInput = z.input<typeof ConvertingBoardInput>;
 export const ConvertingSizingStateSchema = z.enum(['none', 'stale', 'current']);
 export type ConvertingSizingState = z.infer<typeof ConvertingSizingStateSchema>;
 
+/**
+ * What a lead still lacks before its quote can be made: its size, or a price for it
+ * (`quoteReadiness()` in the domain decides).
+ */
+export const QuoteGapSchema = z.enum([
+  'size_missing',
+  'size_old',
+  'size_out_of_bounds',
+  'pump_not_chosen',
+  'price_tier_missing',
+  'price_list_missing',
+]);
+export type QuoteGap = z.infer<typeof QuoteGapSchema>;
+
 /** The lead's newest live quote (a draft or a sent one), or its newest quote of any state. */
 export const ConvertingQuoteDto = z
   .object({
@@ -80,7 +94,11 @@ export const ConvertingLeadDto = z
       .object({ kind: SizingKindSchema, hp: z.number().nullable(), kwp: z.number().nullable() })
       .strict()
       .nullable(),
+    /** What the size still lacks for a quote of this kind of work; null when it lacks nothing. */
+    sizeGap: QuoteGapSchema.nullable(),
     quote: ConvertingQuoteDto.nullable(),
+    /** A quote can be made now by the person who reads the board; false when they may not quote. */
+    quoteReady: z.boolean(),
     heldOrder: ConvertingOrderDto.nullable(),
   })
   .strict();
@@ -91,6 +109,7 @@ export const NextActionRuleSchema = z.enum([
   'callback_due',
   'quote_expiring',
   'order_held',
+  'quote_ready',
   'sizing_missing',
 ]);
 export type NextActionRule = z.infer<typeof NextActionRuleSchema>;
@@ -107,7 +126,7 @@ export const NextActionDto = z
     customerName: z.string(),
     rule: NextActionRuleSchema,
     panel: ConvertingPanelSchema,
-    /** The callback's due time, the quote's last day or the hold's time; null for a missing sizing. */
+    /** The callback's due time, the quote's last day or the hold's time; null for a lead that waits for its quote or its size. */
     at: z.iso.datetime().nullable(),
   })
   .strict();

@@ -8625,6 +8625,7 @@
         "callback_due": "Call back due",
         "quote_expiring": "Quote runs out",
         "order_held": "Order held for credit since",
+        "quote_ready": "Ready for a quote",
         "sizing_missing": "Sizing needed before a quote"
       }
     },

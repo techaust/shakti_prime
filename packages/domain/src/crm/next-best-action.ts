@@ -14,18 +14,23 @@ import { QUOTE_EXPIRY_NOTICE_MS } from '../notifications/push-plan';
  *   notice (`QUOTE_EXPIRY_NOTICE_MS`, one day); a quote that has already lapsed is expired, not
  *   about to expire, and an accepted, withdrawn or replaced one is settled;
  * - `order_held`: an order of the lead waits on the dealer credit check;
- * - `sizing_missing`: the lead is at Qualified or past it (it needs a quote) in a business line
- *   that is sized, and has no sizing from today's engine (an older one must be done again).
+ * - `quote_ready`: nothing is missing for the lead's quote and none stands (`quoteReadiness()`),
+ *   for a person who may make it;
+ * - `sizing_missing`: the lead is at Qualified or past it (it needs a quote) and lacks the size
+ *   that a quote of its kind of work needs (`sizeGap()`, the same rule's part for the size, so a
+ *   lead is never on the list both as ready and as waiting for its size).
  *
  * Rows come most urgent rule first (the order of `RULE_ORDER`: a customer waiting for a call, a
- * quote about to lapse, money held, then housekeeping), within a rule the earliest time first
- * (the longest wait first for a missing sizing), and ties by customer name, then lead, so the
- * list never reshuffles between two reads of the same facts.
+ * quote about to lapse, money held, a quote to make, then a size to work out), within a rule the
+ * earliest time first (the longest wait at its stage first for a quote or a size to make), and
+ * ties by customer name, then lead, so the list never reshuffles between two reads of the same
+ * facts.
  */
 export const RULE_ORDER: readonly NextActionRule[] = [
   'callback_due',
   'quote_expiring',
   'order_held',
+  'quote_ready',
   'sizing_missing',
 ];
 
@@ -34,28 +39,26 @@ export const RULE_PANEL: Record<NextActionRule, ConvertingPanel> = {
   callback_due: 'calls',
   quote_expiring: 'quote',
   order_held: 'order',
+  quote_ready: 'quote',
   sizing_missing: 'sizing',
 };
-
-/** Business lines that are not sized: a dealer orders from the price list, not from a sizing. */
-const UNSIZED_SEGMENTS: readonly string[] = ['dealer_wholesale'];
 
 type Facts = Pick<
   ConvertingLeadDto,
   | 'opportunityId'
   | 'entityId'
   | 'customerName'
-  | 'segment'
   | 'state'
   | 'needsQuote'
   | 'stageSince'
   | 'nextCall'
-  | 'sizing'
+  | 'sizeGap'
   | 'quote'
+  | 'quoteReady'
   | 'heldOrder'
 >;
 
-/** The time a rule is about, as epoch milliseconds, or null for the sizing rule. */
+/** The time a rule is about, as epoch milliseconds, or null for a quote or a size to make. */
 function when(lead: Facts, rule: NextActionRule): number | null {
   switch (rule) {
     case 'callback_due':
@@ -64,6 +67,7 @@ function when(lead: Facts, rule: NextActionRule): number | null {
       return lead.quote === null ? null : Date.parse(lead.quote.validUntil);
     case 'order_held':
       return lead.heldOrder === null ? null : Date.parse(lead.heldOrder.heldAt);
+    case 'quote_ready':
     case 'sizing_missing':
       return null;
   }
@@ -87,26 +91,24 @@ export function rulesMet(lead: Facts, now: Date): NextActionRule[] {
     met.push('quote_expiring');
   }
   if (lead.heldOrder !== null) met.push('order_held');
-  if (lead.needsQuote && !UNSIZED_SEGMENTS.includes(lead.segment) && lead.sizing !== 'current') {
-    met.push('sizing_missing');
-  }
+  if (lead.quoteReady) met.push('quote_ready');
+  if (lead.needsQuote && lead.sizeGap !== null) met.push('sizing_missing');
   return met;
 }
 
 /** The converter's list for these leads at `now`. */
 export function nextBestActions(leads: readonly Facts[], now: Date): NextActionDto[] {
   const rows = leads.flatMap((lead) =>
-    rulesMet(lead, now).map((rule) => ({
-      lead,
-      rule,
-      // A missing sizing waits from when the lead reached its stage.
-      at: when(lead, rule) ?? (rule === 'sizing_missing' ? Date.parse(lead.stageSince) : null),
-    })),
+    rulesMet(lead, now).map((rule) => {
+      const at = when(lead, rule);
+      // A quote or a size to make waits from when the lead reached its stage.
+      return { lead, rule, at, since: at ?? Date.parse(lead.stageSince) };
+    }),
   );
   rows.sort(
     (a, b) =>
       RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule) ||
-      (a.at ?? 0) - (b.at ?? 0) ||
+      a.since - b.since ||
       a.lead.customerName.localeCompare(b.lead.customerName, 'en') ||
       (a.lead.opportunityId < b.lead.opportunityId
         ? -1
@@ -114,12 +116,12 @@ export function nextBestActions(leads: readonly Facts[], now: Date): NextActionD
           ? 1
           : 0),
   );
-  return rows.map(({ lead, rule }) => ({
+  return rows.map(({ lead, rule, at }) => ({
     opportunityId: lead.opportunityId,
     entityId: lead.entityId,
     customerName: lead.customerName,
     rule,
     panel: RULE_PANEL[rule],
-    at: rule === 'sizing_missing' ? null : new Date(when(lead, rule) ?? 0).toISOString(),
+    at: at === null ? null : new Date(at).toISOString(),
   }));
 }

@@ -1,16 +1,7 @@
-import type { OpportunityState, Segment } from '@shakti/contracts';
+import type { OpportunityState, QuoteGap, Segment } from '@shakti/contracts';
 import { shownQuoteState } from '../queries/sales/quote-dto';
 import { SIZED_KIND } from '../sizing/quote-facts';
 import { SIZING_ENGINE_VERSION } from '../sizing/size';
-
-/** What a lead still lacks before its quote can be made: its size, or a price for it. */
-export type QuoteGap =
-  | 'size_missing'
-  | 'size_old'
-  | 'size_out_of_bounds'
-  | 'pump_not_chosen'
-  | 'price_tier_missing'
-  | 'price_list_missing';
 
 export type QuoteReadiness =
   | { state: 'ready' }
@@ -76,8 +67,14 @@ function stands(quote: QuoteReadinessFacts['quotes'][number], now: Date): boolea
   );
 }
 
-/** What the size lacks, one thing at a time: sizing the lead again answers whichever it is. */
-function sizeGap({ segment, size }: QuoteReadinessFacts): QuoteGap | null {
+/**
+ * What the size lacks for a quote of this kind of work, one thing at a time: sizing the lead again
+ * answers whichever it is. Null too for the kinds that are quoted without a size.
+ */
+export function sizeGap({
+  segment,
+  size,
+}: Pick<QuoteReadinessFacts, 'segment' | 'size'>): QuoteGap | null {
   const kind = SIZED_KIND[segment];
   if (kind === undefined) return null;
   if (size === null) return 'size_missing';

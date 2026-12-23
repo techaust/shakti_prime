@@ -41,7 +41,9 @@ function lead(over: Partial<ConvertingLeadDto> = {}): ConvertingLeadDto {
     nextCall: null,
     sizing: 'none',
     size: null,
+    sizeGap: 'size_missing',
     quote: null,
+    quoteReady: false,
     heldOrder: null,
     ...over,
   };
@@ -76,6 +78,7 @@ describe('NextActions', () => {
           action('callback_due', NOW),
           action('quote_expiring', NOW),
           action('order_held', NOW),
+          action('quote_ready', null),
           action('sizing_missing', null),
         ]}
         onOpen={() => undefined}
@@ -84,7 +87,7 @@ describe('NextActions', () => {
     for (const sentence of Object.values(en.converting.next.rule)) {
       expect(html).toContain(sentence);
     }
-    // The three with a time show it as a time; the missing sizing shows none.
+    // The three with a time show it as a time; a quote or a size to make shows none.
     expect(html.match(/<time /g)).toHaveLength(3);
   });
 });
@@ -139,6 +142,7 @@ describe('StageBoard', () => {
           opportunityId: '01990000-0000-7000-8000-00000000c005',
           customerName: 'Bhanwari Devi Choudhary',
           sizing: 'current',
+          sizeGap: null,
           size: { kind: 'rooftop', hp: null, kwp: 3 },
           heldOrder: { id: ID, soNo: 'SO/1', heldAt: NOW, grandTotal: '5.00' },
         }),

@@ -37,6 +37,8 @@ afterAll(async () => {
       await tx`delete from quotes where price_list_id = ${LIST}`;
       await tx`alter table quote_lines enable trigger quote_lines_append_only`;
       await tx`alter table quote_versions enable trigger quote_versions_append_only`;
+      await tx`update price_lists set archived_at = coalesce(archived_at, now()) where tier_id = ${TIER}`;
+      await tx`update price_tiers set is_active = false, archived_at = now() where id = ${TIER}`;
     }),
   );
   await asMigrator((m) =>
@@ -54,6 +56,8 @@ const ENTITY = 4;
 const tag = testTag(8);
 /** An archived list the fixture quotes and orders name, so it prices nothing anywhere. */
 const LIST = '01990000-0000-7000-8000-000000a70001';
+/** A price tier of this run's own, with no price list until a test gives it one. */
+const TIER = newId();
 const NOW = new Date();
 const HOUR = 3_600_000;
 const phone = () => testPhone();
@@ -88,12 +92,36 @@ async function newLead(owner: Principal, name: string, pipelineKey = 'farmer_pum
   return made.id;
 }
 
-const qualify = (owner: Principal, id: string) =>
+const PIPELINE = {
+  farmer_pumps: 1,
+  residential_rooftop: 2,
+  commercial_epc: 3,
+  dealer_wholesale: 4,
+} as const;
+
+const qualify = (
+  owner: Principal,
+  id: string,
+  pipelineKey: keyof typeof PIPELINE = 'farmer_pumps',
+) =>
   run(owner, moveOpportunityStage, {
     entityId: ENTITY,
     opportunityId: id,
-    stageId: stageId(1, 3),
+    stageId: stageId(PIPELINE[pipelineKey], 3),
   });
+
+const sizeRoof = (owner: Principal, id: string) =>
+  run(owner, recordSizing, {
+    entityId: ENTITY,
+    opportunityId: id,
+    sizing: { kind: 'rooftop', inputs: rooftop },
+  });
+
+const onTier = (id: string) =>
+  asMigrator(
+    (m) => m`update accounts set tier_id = ${TIER}
+              where id = (select account_id from opportunities where id = ${id})`,
+  );
 
 const rooftop = { monthlyUnitsKwh: 300, roofAreaSqm: 40, sanctionedLoadKw: 5 };
 
@@ -137,17 +165,24 @@ beforeAll(async () => {
              values (${LIST}, ${tierId('retail')}, ${ENTITY}, 9300, '2090-01-01', now())
              on conflict (id) do nothing`,
   );
+  await asMigrator(
+    (m) => m`insert into price_tiers (id, code, name)
+             values (${TIER}, ${`t_converting_${tag}`}, 'Converting test tier')`,
+  );
 
   lead.call = await newLead(converter, 'Callback');
-  lead.quote = await newLead(converter, 'Quoted');
-  lead.held = await newLead(converter, 'Held');
+  lead.quote = await newLead(converter, 'Quoted', 'residential_rooftop');
+  lead.held = await newLead(converter, 'Held', 'residential_rooftop');
   lead.early = await newLead(converter, 'Early');
   lead.lost = await newLead(converter, 'Lost');
-  lead.sized = await newLead(converter, 'Sized');
-  lead.stale = await newLead(converter, 'Stale');
+  lead.sized = await newLead(converter, 'Sized', 'residential_rooftop');
+  lead.stale = await newLead(converter, 'Stale', 'residential_rooftop');
   lead.theirs = await newLead(colleague, 'Colleague');
-  for (const id of [lead.call, lead.quote, lead.held, lead.sized, lead.stale]) {
-    await qualify(converter, id);
+  await qualify(converter, lead.call);
+  for (const id of [lead.quote, lead.held, lead.sized, lead.stale]) {
+    await qualify(converter, id, 'residential_rooftop');
+    // No price list is on their tier, so none of them is ready for a quote.
+    await onTier(id);
   }
   await qualify(colleague, lead.theirs);
   await run(converter, loseOpportunity, {
@@ -155,17 +190,8 @@ beforeAll(async () => {
     opportunityId: lead.lost,
     reasonCode: 'not_interested',
   });
-  for (const [owner, id] of [
-    [converter, lead.quote],
-    [converter, lead.held],
-    [converter, lead.sized],
-    [converter, lead.stale],
-  ] as const) {
-    await run(owner, recordSizing, {
-      entityId: ENTITY,
-      opportunityId: id,
-      sizing: { kind: 'rooftop', inputs: rooftop },
-    });
+  for (const id of [lead.quote, lead.held, lead.sized, lead.stale]) {
+    await sizeRoof(converter, id);
   }
   // The stale lead's sizing is from an older engine and must be done again.
   await asMigrator((m) =>
@@ -236,6 +262,8 @@ describe('loadConvertingBoard (PRD TEL-03)', () => {
       needsQuote: true,
       sizing: 'none',
       size: null,
+      sizeGap: 'size_missing',
+      quoteReady: false,
       quote: null,
       heldOrder: null,
       nextCall: { kind: 'callback' },
@@ -245,6 +273,7 @@ describe('loadConvertingBoard (PRD TEL-03)', () => {
     expect(by(lead.quote)).toMatchObject({
       sizing: 'current',
       size: { kind: 'rooftop' },
+      sizeGap: null,
       quote: { state: 'sent', grandTotal: '1180.00' },
     });
     expect(by(lead.held)).toMatchObject({
@@ -252,7 +281,11 @@ describe('loadConvertingBoard (PRD TEL-03)', () => {
       // Its quote is sent with days left, so the quote rule is not met.
       quote: { state: 'sent' },
     });
-    expect(by(lead.stale)).toMatchObject({ sizing: 'stale', size: null });
+    expect(by(lead.stale)).toMatchObject({
+      sizing: 'stale',
+      size: null,
+      sizeGap: 'size_old',
+    });
     expect(by(lead.sized)?.nextCall?.dueAt).toBe(new Date(NOW.getTime() + 24 * HOUR).toISOString());
   });
 
@@ -348,5 +381,59 @@ describe('loadConvertingBoard (PRD TEL-03)', () => {
     const exact = await board(crowd);
     expect(exact.leads).toHaveLength(CONVERTING_BOARD_LIMIT);
     expect(exact.truncated).toBe(false);
+  });
+});
+
+describe('who the board says is ready for a quote', () => {
+  it('names a lead once nothing is missing, to people who may quote, until a quote stands', async () => {
+    const owner = await createTestPrincipal('tele_caller_lc', [ENTITY], { teamId: team });
+    const rules = async (who: Principal, id: string) => {
+      const { actions } = await board(who, { ownerId: owner.id });
+      return actions.filter((a) => a.opportunityId === id).map((a) => [a.rule, a.panel, a.at]);
+    };
+    const roof = await newLead(owner, 'Ready roof', 'residential_rooftop');
+    const office = await newLead(owner, 'Ready office', 'commercial_epc');
+    const pump = await newLead(owner, 'Pump sized as a roof');
+    for (const id of [roof, office, pump]) await onTier(id);
+    await sizeRoof(owner, roof);
+    await sizeRoof(owner, pump);
+
+    // Sized, and not at Qualified yet.
+    expect(await rules(owner, roof)).toEqual([]);
+    await qualify(owner, roof, 'residential_rooftop');
+    await qualify(owner, office, 'commercial_epc');
+    await qualify(owner, pump);
+    // The customers' tier has no price list, which no size answers.
+    expect(await rules(owner, roof)).toEqual([]);
+    expect(await rules(owner, office)).toEqual([]);
+
+    await asMigrator(
+      (m) => m`insert into price_lists (id, tier_id, entity_id, version, effective_from,
+                                        approved_by, approved_at)
+               values (${newId()}, ${TIER}, ${ENTITY}, 1, '2026-04-01', ${gm.id}, now())`,
+    );
+    const ready = [['quote_ready', 'quote', null]];
+    expect(await rules(owner, roof)).toEqual(ready);
+    // An office's work is quoted without a size, so it is ready and nobody is asked to size it.
+    expect(await rules(owner, office)).toEqual(ready);
+    // A roof's size says nothing of a pump.
+    expect(await rules(owner, pump)).toEqual([['sizing_missing', 'sizing', null]]);
+
+    expect(await rules(teamLead, roof)).toEqual(ready);
+    expect(await rules(gm, roof)).toEqual(ready);
+    // The same board without the right to make a quote: the lead is there, and not as ready.
+    const caller = {
+      ...teamLead,
+      permissions: teamLead.permissions.filter((grant) => grant.key !== 'sales.quote.create'),
+    };
+    const seen = await board(caller, { ownerId: owner.id });
+    expect(seen.leads.find((l) => l.opportunityId === roof)).toMatchObject({ quoteReady: false });
+    expect(seen.actions.some((a) => a.rule === 'quote_ready')).toBe(false);
+
+    await quoteFor(roof, 'draft', new Date(NOW.getTime() + 10 * 24 * HOUR));
+    expect(await rules(owner, roof)).toEqual([]);
+    expect((await board(owner)).leads.find((l) => l.opportunityId === roof)?.quoteReady).toBe(
+      false,
+    );
   });
 });

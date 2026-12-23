@@ -24,8 +24,8 @@ import {
   heldOrdersQuery,
   loadConvertingBoard,
   quotesQuery,
-  sizedLeadsQuery,
 } from '../../src/queries/crm/converting-board';
+import { newestSizesQuery } from '../../src/queries/sales/quote-readiness';
 
 const ENTITY = 2;
 const LEADS = 20_000;
@@ -171,7 +171,9 @@ async function main(): Promise<void> {
     callbacksQuery(ctx, ids, lc.id),
   );
   await explain('quotes of 150 leads, Lead Converter', lc, (ctx) => quotesQuery(ctx, ids));
-  await explain('sized leads of 150 leads, Lead Converter', lc, (ctx) => sizedLeadsQuery(ctx, ids));
+  await explain('newest sizes of 150 leads, Lead Converter', lc, (ctx) =>
+    newestSizesQuery(ctx, ids),
+  );
   await explain('held orders of 150 leads, Lead Converter', lc, (ctx) => heldOrdersQuery(ctx, ids));
   const started = performance.now();
   const board = await asPrincipal(lc, (ctx) => loadConvertingBoard(ctx, {}, now));

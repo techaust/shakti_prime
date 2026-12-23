@@ -125,7 +125,7 @@ function LeadCard({
         )}
         {size !== undefined ? (
           <StatusBadge tone="neutral">{size}</StatusBadge>
-        ) : lead.needsQuote && lead.segment !== 'dealer_wholesale' ? (
+        ) : lead.needsQuote && lead.sizeGap !== null ? (
           <StatusBadge tone="neutral">{t('notSized')}</StatusBadge>
         ) : null}
       </span>
