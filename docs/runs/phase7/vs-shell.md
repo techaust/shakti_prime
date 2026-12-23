@@ -472,3 +472,17 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | `pnpm test:security`, whole, on a fresh database, on `b92c5aeac` | db 3,799, domain 3,007, web 832 passed; 3 skipped (none of them mine) |
 
 ## Review
+
+### 23-12-2026, seat 11, lane 781: second review (in progress)
+Read at `bf9e771aa`, against `main` `809114a64` and fu-settings-safety `e2886ba98`. Written without reading the other review. The findings confirmed so far; the rest, with what was found sound, follows.
+
+| # | Severity | Where | What is wrong | What happens | Mend |
+|---|---|---|---|---|---|
+| 1 | Medium, confirmed | `components/shell/page.tsx` (`stays`), `app/globals.css` (`scroll-padding-top`) | The header that stays in sight covers the keyboard's place: the room kept at the top is the top bar's alone (WCAG 2.4.11) | A trial form of 30 boxes at 1280 px, walked with Shift+Tab: 5 boxes stand wholly behind the header, and 10 with a title of three lines | Keep room for the header's own height, measured or by a marker as `data-action-bar` has |
+| 2 | Medium, confirmed | `components/shell/page.tsx` | Border 30 is half there. The header stays from `md` only, and the bar at a phone's foot holds the buttons without the count | On a phone "2 changes not saved" scrolls away with the title. `vs-settings`, `vs-settings-work`, `vs-sales` and `vs-insight` wait for this part | The count in the bar on a phone, and a journey or a place on `/design`: `stays`, `back`, `badge` and `tabs` have no user and no test |
+| 3 | Medium, confirmed | `components/shell/page.tsx:52` | `primary !== undefined` takes `false` and `null` for a button | `primary={may && <Button/>}` for a person who may not: an empty strip of 21 px above the phone's bar and 72 px of empty page | Test for something to draw |
+| 4 | Medium, confirmed by reading | `components/calls/screen-pop.tsx:247` | "Add as new lead" on the card of an incoming call leaves by `router.push` and does not ask | A caller with an expense claim half filled presses it, and the claim is lost with no question; the card's own link beside it does ask | `leavePage()` round it |
+| 5 | Low, confirmed by reading | `e2e/project-handover.spec.ts` | "CMC register" is no longer a line of any menu, so its count of 0 cannot fail | The journey no longer proves that a Field Engineer has no way to the register | Look for the tab on Papers and approvals |
+| 6 | Low, confirmed | `screens/menu-access.ts`, `menuWords()` | Whoever reads the Activity log gets the names of every screen on every page | The page source of a General Manager names 26 screens they may not open, and of Accounts 36 | Send them with the Activity log alone |
+| 7 | Low, confirmed, older than this slice | `help/registry.ts`, taken in by `notification-panel.tsx` | The first press on the bell fetches the whole of `nav.ts`, with addresses and grants, for every role, while `menu.ts` and the design system say that the table stays on the server | A Field Engineer's browser holds it | Have the server name the screen of a feedback notice |
+| 8 | Low, confirmed | `docs/08-design-system.md` §5 | It says that `stays` puts the main action above the phone's bar; `stays` keeps the header in sight from `md`, and `primary` or `secondary` makes the bar | A builder of an area follows the wrong word | One sentence |
