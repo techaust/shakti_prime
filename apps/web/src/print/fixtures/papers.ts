@@ -1,7 +1,8 @@
 // The papers the print tests make, each kind in every state a reader can meet: an ordinary one, one
 // of many pages, the longest names the records allow, a company and a customer with nothing
 // recorded, and a cancelled one. The records are what the print definers answer, and the amounts are
-// worked out by the tax engine itself, so a figure on a paper here is one the product would print.
+// worked out by the tax engine itself, so a figure on a paper here is one the product would print;
+// only a challan's values are fixed strings, which do not add up to its total.
 // Used by the figures' test and by the seed for the journeys (`e2e/setup/print-pages.ts`); never on
 // a document. The names, places and numbers are made up, and the rates are the golden set's.
 import type {

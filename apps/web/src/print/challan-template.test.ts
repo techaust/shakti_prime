@@ -93,15 +93,21 @@ const words = (html: string) =>
 describe('the delivery challan', () => {
   it('names the hub a delivery left from, with its address, and where it goes', () => {
     const page = words(renderChallan(delivery, company, '2026-11-29').html);
-    expect(page).toContain('Leaves from Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(page).toContain('Leaves from Jaipur hub (JPR) Plot 9, Sitapura, 302022');
     expect(page).toContain('Deliver to Test farm Bassi Jaipur, 303301');
+  });
+
+  it('ties each PIN code to the word before it, so that none stands on a line alone', () => {
+    const { html } = renderChallan(delivery, company, '2026-11-29');
+    expect(html).toContain('Sitapura,\u00a0302022');
+    expect(html).toContain('Jaipur,\u00a0303301');
   });
 
   it('names the hub of a collection as the place, and the customer as who collects', () => {
     const page = words(
       renderChallan({ ...delivery, kind: 'collect', site: null }, company, '2026-11-29').html,
     );
-    expect(page).toContain('Collected from Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(page).toContain('Collected from Jaipur hub (JPR) Plot 9, Sitapura, 302022');
     expect(page).toContain('Collected by Test farm');
     expect(page).not.toContain('Deliver to');
   });
@@ -185,8 +191,8 @@ describe('the delivery challan', () => {
     };
     const { html } = renderChallan(transfer, company, '2026-11-29');
     expect(html).toContain('Delivery challan, stock transfer');
-    expect(words(html)).toContain('Leaves from Jaipur hub Plot 9, Sitapura, 302022 JPR');
-    expect(words(html)).toContain('Goes to Kota factory Road No. 5, Kota KTA');
+    expect(words(html)).toContain('Leaves from Jaipur hub (JPR) Plot 9, Sitapura, 302022');
+    expect(words(html)).toContain('Goes to Kota factory (KTA) Road No. 5, Kota');
     expect(html).toContain('This is not a sale');
     expect(html).not.toContain('Value with GST');
     expect(html).not.toMatch(/₹/);

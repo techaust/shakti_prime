@@ -81,6 +81,14 @@ describe('proformaAsk: what a proforma asks its reader to pay', () => {
     expect(ask([])).toEqual({ kind: 'total', amount: '100000.00' });
   });
 
+  it('asks for nothing when the total is zero, with a payment plan or without one', () => {
+    const free = { cancelled: false, grandTotal: '0.00' };
+    expect(proformaAsk({ ...free, payments: [] })).toEqual({ kind: 'settled' });
+    expect(proformaAsk({ ...free, payments: [payment({ ...DUE, amount: '0.00' })] })).toEqual({
+      kind: 'settled',
+    });
+  });
+
   it('asks for nothing at all on a cancelled proforma, whatever is due', () => {
     expect(ask([payment(DUE)], true)).toEqual({ kind: 'cancelled' });
     expect(ask([], true)).toEqual({ kind: 'cancelled' });

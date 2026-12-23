@@ -13,6 +13,7 @@ import { html, type Html } from './html';
 import {
   answer,
   answerBand,
+  datesUnbroken,
   footWords,
   linesTable,
   paperDocument,
@@ -141,11 +142,13 @@ export function renderHandoverKit(
               t('handoverKit.cmcTitle'),
               t('handoverKit.cmcUntil', { end: formatDate(kit.cmc.endsOn) }),
               [
-                t('handoverKit.cmc', {
-                  company: company.brandName,
-                  start: formatDate(kit.cmc.startsOn),
-                  end: formatDate(kit.cmc.endsOn),
-                }),
+                datesUnbroken(
+                  t('handoverKit.cmc', {
+                    company: company.brandName,
+                    start: formatDate(kit.cmc.startsOn),
+                    end: formatDate(kit.cmc.endsOn),
+                  }),
+                ),
               ],
             ),
           ]),

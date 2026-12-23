@@ -4784,6 +4784,7 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
+      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
       "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
       "dueRule": {
@@ -4849,7 +4850,7 @@
       "empty": "The records held no stock here when this count started.",
       "scopeOf": "Counted: {scope}",
       "differ": "Lines that differ from the records",
-      "differOf": "{count} of {total}",
+      "differOf": "{total, plural, =0 {None} other {{count} of {total}}}",
       "notCountedLines": "{count, plural, one {# line was not counted} other {# lines were not counted}}",
       "groups": {
         "differ": "Lines with a difference",
@@ -4861,6 +4862,7 @@
     "challan": {
       "title": "Delivery challan",
       "titleTransfer": "Delivery challan, stock transfer",
+      "hub": "{name} ({code})",
       "dispatch": "Dispatch number",
       "from": "Leaves from",
       "to": "Deliver to",

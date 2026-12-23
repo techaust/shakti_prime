@@ -22,7 +22,7 @@ export type ProformaAsk =
   | { kind: 'next'; amount: Money; position: number; of: number }
   /** The order has no payment plan: its total. */
   | { kind: 'total'; amount: Money }
-  /** Every payment is settled. */
+  /** Every payment is settled, or the order's total is zero. */
   | { kind: 'settled' }
   /** Nobody is to pay against a cancelled proforma. */
   | { kind: 'cancelled' };
@@ -42,7 +42,11 @@ export function proformaAsk(proforma: {
   payments: readonly AskedPayment[];
 }): ProformaAsk {
   if (proforma.cancelled) return { kind: 'cancelled' };
-  if (proforma.payments.length === 0) return { kind: 'total', amount: proforma.grandTotal };
+  if (proforma.payments.length === 0) {
+    return toPaise(proforma.grandTotal) > 0n
+      ? { kind: 'total', amount: proforma.grandTotal }
+      : { kind: 'settled' };
+  }
   const listed = proforma.payments.filter(isListedPayment);
   const open = listed
     .map((payment, index) => ({

@@ -57,6 +57,7 @@ table.lines>tbody>tr{break-inside:avoid;}
 table.lines>tbody>tr>td.no{text-align:left;}
 table.lines .detail{color:var(--text-muted);font-size:12px;line-height:16px;}
 .whole{display:inline-block;max-width:100%;overflow-wrap:anywhere;}
+.day{white-space:nowrap;}
 table.lines>tbody>tr.ending{break-before:avoid;}
 table.lines>tbody>tr.ending>td{padding:0;border:0;}
 /* What closes the paper has no say in the widths of the columns above it. */
@@ -317,6 +318,12 @@ export const unbroken = (codes: readonly string[]): Html =>
 
 /** A phone number inside a sentence, which no line end may break in two. */
 export const phoneInWords = (phone: string): string => phone.replace(/ /g, '\u00a0');
+
+/** A sentence whose dates no line end may break in two: Chromium breaks after a hyphen. */
+export const datesUnbroken = (sentence: string): Html =>
+  html`${sentence
+    .split(/(\b\d{2}-\d{2}-\d{4}\b)/)
+    .map((part, index) => (index % 2 === 1 ? html`<span class="day">${part}</span>` : part))}`;
 
 /** The totals, in rows of one height: before GST, each tax, the rounding and the total. */
 export function totalsTable(totals: TotalsPrint, t: PrintCopy): Html {

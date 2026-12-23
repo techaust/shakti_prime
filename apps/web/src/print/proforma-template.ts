@@ -217,11 +217,19 @@ export async function renderProforma(
   const t = printCopy();
   const { company } = proforma;
   const title = t('proforma.title');
+  // It says that it asks for payment only when it does.
+  const note = {
+    now: t('proforma.note'),
+    total: t('proforma.note'),
+    next: t('proforma.noteNothingDue'),
+    settled: t('proforma.noteNothingDue'),
+    cancelled: '',
+  }[proforma.ask.kind];
   const ending = html`<div class="sum">
     <div>
       ${taxRatesTable(proforma.taxRates, proforma.totals.taxes, t)} ${paymentsTable(proforma, t)}
       ${totalInWords(proforma.totals.totalInWords, t)}
-      ${proforma.ask.kind === 'cancelled' ? '' : html`<p class="last">${t('proforma.note')}</p>`}
+      ${note === '' ? '' : html`<p class="last">${note}</p>`}
     </div>
     <div>
       ${totalsTable(proforma.totals, t)}

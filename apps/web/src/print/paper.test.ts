@@ -10,6 +10,7 @@ import { wordsOf } from './fixtures/figures';
 import { html, type Html } from './html';
 import {
   answer,
+  datesUnbroken,
   answerBand,
   cancelledBox,
   companySigns,
@@ -134,6 +135,13 @@ describe('the lines and the totals', () => {
   it('keep each code whole, with a comma after all but the last', () => {
     expect(words(unbroken(['A-1', 'A-2']))).toBe('A-1, A-2');
     expect(unbroken([]).value).toBe('');
+  });
+
+  it('keep a date inside a sentence on one line, and escape the words around it', () => {
+    expect(datesUnbroken('<b> from 28-11-2026 until 27-11-2031.').value).toBe(
+      '&lt;b&gt; from <span class="day">28-11-2026</span> until <span class="day">27-11-2031</span>.',
+    );
+    expect(datesUnbroken('SMP-28-11').value).toBe('SMP-28-11');
   });
 
   it('name the taxes of the totals, and only those, in the tax for each rate', () => {

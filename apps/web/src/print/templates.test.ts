@@ -185,6 +185,13 @@ describe('proforma template (FN1)', () => {
       const page = shown((await renderProforma({ ...proforma, ask })).html);
       expect(page, ask.kind).not.toContain('<svg');
       expect(page, ask.kind).not.toContain('Pay now');
+      // It says that it asks for payment only when it does.
+      expect(page.includes(escapeHtml(en.print.proforma.note)), ask.kind).toBe(
+        ask.kind === 'total',
+      );
+      expect(page.includes(escapeHtml(en.print.proforma.noteNothingDue)), ask.kind).toBe(
+        ask.kind === 'next' || ask.kind === 'settled',
+      );
     }
     // Nothing to pay is said in words, with the payment that comes next and when.
     const { html: next } = await renderProforma({
@@ -416,6 +423,7 @@ describe('the stock count sheet', () => {
   it('says so when the records held no stock where it was counted', () => {
     const { html: page } = renderStockCountSheet({ ...sheet(true), lines: [], netValue: '0.00' });
     expect(page).toContain(en.print.stockCount.empty);
+    expect(page).toContain('<strong class="value">None</strong>');
     expect(page).toContain('<td colspan="8">');
     expect(page).not.toContain(en.print.stockCount.netValue);
     expect(renderStockCountSheet(sheet(true)).html).not.toContain(en.print.stockCount.empty);

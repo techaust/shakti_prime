@@ -9,8 +9,8 @@
 // amount arrives computed by the domain; this only places it. Only the render worker prints it
 // (ADR 0009).
 import type { ChallanForPrint } from '@shakti/contracts';
-import type { CompanyPrint } from './company';
-import { printCopy } from './copy';
+import { addressLine, type CompanyPrint } from './company';
+import { printCopy, type PrintCopy } from './copy';
 import { formatAmount, formatDate } from './format';
 import { html, type Html } from './html';
 import {
@@ -43,7 +43,7 @@ const plainQty = (qty: string) => (qty.includes('.') ? qty.replace(/\.?0+$/, '')
 function siteLines(site: ChallanForPrint['site']): string[] {
   if (site === null) return [];
   const join = (parts: (string | null)[]) =>
-    parts.filter((p): p is string => p !== null && p !== '').join(', ');
+    addressLine(parts.filter((p): p is string => p !== null && p !== ''));
   return [
     join([site.address]),
     join([site.village, site.tehsil]),
@@ -52,9 +52,13 @@ function siteLines(site: ChallanForPrint['site']): string[] {
 }
 
 /** A hub of the challan: where the goods left from, or go to in a transfer. */
-function hubAnswer(label: string, hub: ChallanForPrint['fromHub']): Html {
+function hubAnswer(label: string, hub: ChallanForPrint['fromHub'], t: PrintCopy): Html {
   const address = [hub.address, hub.pin].filter((p): p is string => p !== null && p !== '');
-  return answer(label, hub.name, [...(address.length === 0 ? [] : [address.join(', ')]), hub.code]);
+  return answer(
+    label,
+    t('challan.hub', { name: hub.name, code: hub.code }),
+    address.length === 0 ? [] : [addressLine(address)],
+  );
 }
 
 /**
@@ -91,7 +95,7 @@ export function renderChallan(
   const to = transfer
     ? data.toHub === null
       ? []
-      : [hubAnswer(t('challan.goesTo'), data.toHub)]
+      : [hubAnswer(t('challan.goesTo'), data.toHub, t)]
     : [
         answer(collected ? t('challan.collectedBy') : t('challan.to'), data.customerName ?? '', [
           ...siteLines(data.site),
@@ -170,7 +174,7 @@ export function renderChallan(
   const body = html`${paperHead({ company, title, facts }, t)}
   ${data.state === 'cancelled' ? cancelledBox(null, t('challan.cancelledNote'), t) : ''}
   ${answerBand([
-    hubAnswer(collected ? t('challan.collectedFrom') : t('challan.from'), data.fromHub),
+    hubAnswer(collected ? t('challan.collectedFrom') : t('challan.from'), data.fromHub, t),
     ...to,
     pairs([
       [t('challan.vehicle'), data.vehicleNo],
