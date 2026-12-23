@@ -111,15 +111,14 @@ beforeAll(async () => {
   });
 });
 
-const COMPANIES = /app\.entity_ids\(\)/;
-const GROUP = /app\.request_covers_group\(\)/;
+const COMPANIES = 'app.entity_ids()';
+const GROUP = 'app.request_covers_group()';
 
 /** The policies that let a write of the table through, each with the texts that decide it. */
 function writePolicies(table: TableRow): { policy: string; insert: boolean; texts: string[] }[] {
   return policies
     .filter(
-      (p) =>
-        p.table_name === table.name && (p.command === '*' || table.writes.includes(p.command)),
+      (p) => p.table_name === table.name && (p.command === '*' || table.writes.includes(p.command)),
     )
     .map((p) => {
       const texts = [p.using];
@@ -135,19 +134,20 @@ function writePolicies(table: TableRow): { policy: string; insert: boolean; text
 
 /** What each rule's policies ask for, in the words PostgreSQL prints them in. */
 const ASKS: Record<SharedWriteRule, (text: string) => boolean> = {
-  group: (t) => GROUP.test(t),
-  group_or_company: (t) => GROUP.test(t) || (COMPANIES.test(t) && !/entity_id IS NULL/i.test(t)),
-  company: (t) => /FROM projects p/.test(t) && /project_id/.test(t),
+  group: (t) => t.includes(GROUP),
+  group_or_company: (t) =>
+    t.includes(GROUP) || (t.includes(COMPANIES) && !/entity_id IS NULL/i.test(t)),
+  company: (t) => t.includes('FROM projects p') && t.includes('project_id'),
   person: (t) =>
-    /app\.user_roles_outside_request\(/.test(t) ||
-    /= \( SELECT app\.user_id\(\)/.test(t) ||
-    (/user_entity_roles/.test(t) && COMPANIES.test(t)) ||
-    GROUP.test(t),
-  own: (t) => /= \( SELECT app\.user_id\(\)/.test(t),
+    t.includes('app.user_roles_outside_request(') ||
+    t.includes('= ( SELECT app.user_id()') ||
+    (t.includes('user_entity_roles') && t.includes(COMPANIES)) ||
+    t.includes(GROUP),
+  own: (t) => t.includes('= ( SELECT app.user_id()'),
   customer: (t) =>
     /app\.(account|contact)_in_scope\(/.test(t) ||
-    (/FROM account_entities/.test(t) && COMPANIES.test(t)),
-  supplier: (t) => COMPANIES.test(t),
+    (t.includes('FROM account_entities') && t.includes(COMPANIES)),
+  supplier: (t) => t.includes(COMPANIES),
   platform: () => false,
 };
 
@@ -194,7 +194,9 @@ describe('the list, made by the database', () => {
       .filter(
         (t) =>
           !t.company ||
-          writePolicies(t).some((p) => p.texts.some((x) => !COMPANIES.test(x) && !GROUP.test(x))),
+          writePolicies(t).some((p) =>
+            p.texts.some((x) => !x.includes(COMPANIES) && !x.includes(GROUP)),
+          ),
       )
       .map((t) => t.name);
     expect(found).toEqual(Object.keys(SHARED_WRITE_TABLES).sort());
@@ -207,7 +209,7 @@ describe('the list, made by the database', () => {
         const bodies = reached(f.name);
         const writes = written(bodies);
         if (writes.length === 0) return false;
-        const looks = bodies.some((b) => COMPANIES.test(b) || GROUP.test(b));
+        const looks = bodies.some((b) => b.includes(COMPANIES) || b.includes(GROUP));
         return !looks || writes.some((t) => shared.has(t));
       })
       .map((f) => f.name);
@@ -224,9 +226,9 @@ describe('the list, made by the database', () => {
         expect(statement).not.toMatch(/\b(insert|update|delete|merge|truncate)\b/i);
       }
     }
-    expect(functions.filter((f) => /\bexecute\s+/i.test(f.body) && f.definer).map((f) => f.name)).toEqual(
-      ['stock_move', 'whatsapp_media_files_in_use'],
-    );
+    expect(
+      functions.filter((f) => /\bexecute\s+/i.test(f.body) && f.definer).map((f) => f.name),
+    ).toEqual(['stock_move', 'whatsapp_media_files_in_use']);
   });
 
   it.each(Object.entries(SHARED_WRITE_TABLES))(
@@ -247,11 +249,13 @@ describe('the list, made by the database', () => {
     (name, entry) => {
       if (entry.closedBy !== undefined) return;
       const bodies = reached(name).join('\n');
-      const permissions = [...bodies.matchAll(/has_perm\(\s*'([a-z_.]+):[a-z]+'/g)].map((m) => m[1]);
+      const permissions = [...bodies.matchAll(/has_perm\(\s*'([a-z_.]+):[a-z]+'/g)].map(
+        (m) => m[1],
+      );
       switch (entry.rule) {
         case 'group':
         case 'group_or_company':
-          expect(bodies).toMatch(GROUP);
+          expect(bodies).toContain(GROUP);
           break;
         case 'person':
           expect(bodies).toMatch(/app\.user_roles_outside_request\(/);
@@ -263,7 +267,7 @@ describe('the list, made by the database', () => {
           expect(permissions.some((p) => PLATFORM_ONLY_PERMISSIONS.includes(p ?? ''))).toBe(true);
           break;
         default:
-          expect(bodies).toMatch(COMPANIES);
+          expect(bodies).toContain(COMPANIES);
       }
     },
   );
@@ -376,10 +380,7 @@ describe('a record of the whole group is written only for every active company',
         sql`insert into bins (id, warehouse_id, code, kind, created_by)
             values (${newId()}, ${hub}, 'B-1', 'storage', ${actor}) returning id`,
     ],
-    [
-      'bins: a new code',
-      () => sql`update bins set code = 'A-2' where id = ${bin} returning id`,
-    ],
+    ['bins: a new code', () => sql`update bins set code = 'A-2' where id = ${bin} returning id`],
     [
       'principals: an agent of its own',
       () =>
@@ -437,7 +438,8 @@ describe("a company's team is written only by a request that holds the company",
     two = await createTestTeam(2, `SW two ${tag}`);
     group = await createTestTeam(null, `SW group ${tag}`);
   });
-  const rename = (id: string) => sql`update teams set name = 'Renamed' where id = ${id} returning id`;
+  const rename = (id: string) =>
+    sql`update teams set name = 'Renamed' where id = ${id} returning id`;
   const move = (id: string, to: number | null) =>
     sql`update teams set entity_id = ${to} where id = ${id} returning id`;
   const add = (entityId: number) =>

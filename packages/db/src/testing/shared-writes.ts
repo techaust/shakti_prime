@@ -48,7 +48,8 @@ const CUSTOMER = 'One customer record for the group; the relationship says whose
 const UNSEEN = 'Nobody sees the row until its relationship or link is written, under its own rule.';
 const SUPPLIERS =
   'One supplier list for the group (phase3.md §2 question 6), kept by any holder of procurement.po.write.';
-const GROUP_SETTING = "The group's row shapes every company's work; a company's own row wins there.";
+const GROUP_SETTING =
+  "The group's row shapes every company's work; a company's own row wins there.";
 const TALLY = 'A Tally connector and its releases serve every company.';
 const RETENTION = 'The record of a retention job, filed under the company it ran for, or none.';
 
@@ -94,7 +95,10 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
   pipeline_stages: { rule: 'group_or_company', reason: 'A stage follows its pipeline.' },
   pipelines: { rule: 'group_or_company', reason: GROUP_SETTING },
   playbook_conflict_checks: { rule: 'group_or_company', reason: 'A check follows its directive.' },
-  playbook_directives: { rule: 'group_or_company', reason: 'A playbook rule of the group, or one.' },
+  playbook_directives: {
+    rule: 'group_or_company',
+    reason: 'A playbook rule of the group, or one.',
+  },
   price_list_items: { rule: 'group_or_company', reason: 'A price follows its price list.' },
   price_lists: { rule: 'group_or_company', reason: "The group's price list, or a company's own." },
   shifts: { rule: 'group_or_company', reason: GROUP_SETTING },

@@ -86,19 +86,22 @@ describe('the commands that write a record several companies use', () => {
   });
 });
 
-/** The code and reason the call was refused with. */
+/** The code and reason the call was refused with, or `allowed`; always rolled back. */
 async function refusal(principal: Principal, name: string, input: unknown): Promise<unknown> {
   const command = registry[name];
   if (command === undefined) throw new Error(`${name} is not in the registry`);
+  const rollback = new Error('rollback');
   try {
-    await asPrincipal(principal, (context) =>
-      runCommand(command, { context, audit, outbox }, input),
-    );
+    // Never kept: a call the rule allows would change the GST rates and roles every suite reads.
+    await asPrincipal(principal, async (context) => {
+      await runCommand(command, { context, audit, outbox }, input);
+      throw rollback;
+    });
   } catch (e) {
+    if (e === rollback) return 'allowed';
     const { code, details } = e as { code?: string; details?: { reason?: string } };
     return { code, reason: details?.reason };
   }
-  return 'allowed';
 }
 
 describe('a command on a record of the whole group', () => {

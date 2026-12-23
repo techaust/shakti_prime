@@ -56,7 +56,12 @@ function schemaTable(node: ts.Expression): string | undefined {
 }
 
 function readModule(file: string, files: ReadonlySet<string>): SourceModule {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
   const found: SourceModule = {
     names: new Map(),
     exports: new Map(),
@@ -115,7 +120,11 @@ function commandName(node: ts.Expression | undefined): string | undefined {
   const [declared] = node.arguments;
   if (!declared || !ts.isObjectLiteralExpression(declared)) return undefined;
   for (const p of declared.properties) {
-    if (ts.isPropertyAssignment(p) && p.name.getText() === 'name' && ts.isStringLiteral(p.initializer)) {
+    if (
+      ts.isPropertyAssignment(p) &&
+      p.name.getText() === 'name' &&
+      ts.isStringLiteral(p.initializer)
+    ) {
       return p.initializer.text;
     }
   }
