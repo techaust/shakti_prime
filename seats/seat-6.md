@@ -1,12 +1,12 @@
 seat: 6
 max_agents: 2
-updated: 23-12-2026 15:51 UTC
+updated: 23-12-2026 16:21 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 672
+lane: 705
 role: build
-branch: feat/vs-shared
-run_file: docs/runs/phase7/vs-shared.md
+branch: feat/vs-leads
+run_file: docs/runs/phase7/vs-leads.md
 wait_for: none
-done_when: report: vs-shared done
-note: continue. The lead read your early check: very good; the names stand, and the readiness at 65 ms for 200 leads is accepted, its growth with the leads table noted for the next look at policies. Go on: the picture viewer and useHeld() whole, with their tests, the content-policy journey, leads and converting, and the whole-repository lint. main holds pull request 454 now, and origin/fix/fu-sales-truth is in its checks (pull request 456): take main in, and that branch until it merges. The seat session makes the database fresh. Your phone fixes (669) come first when both want the machine.
+done_when: report: vs-leads early check
+note: vs-shared is done and very good: thank you. You know its names, so the leads area is yours, part 1 alone; part 2 is feat/vs-customers on another seat later. Every mark (lead to confirm) and the questions at the end are answered by visual-borders.md section 2, rows leads and leads Q1 to Q6 (on main): it holds where the brief says otherwise. The early check only: R1 to R7 with their tests by role and company and their plans at volume, the index's migration, the step quote_ready on vs-shared's rule, leadPageHref() and the two lists of props. No screen: those wait for vs-shell. Start from feat/vs-shared with origin/main (the line to 0438) and origin/fix/fu-voice-fallbacks (0439, 0440; its pull request runs) taken in; number after 0440. The builder's first commit moves part 2 whole to docs/runs/phase7/vs-customers.md, so the lead can give it its branch.
