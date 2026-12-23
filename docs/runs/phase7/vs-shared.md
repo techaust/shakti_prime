@@ -5,9 +5,9 @@
 | Branch | `feat/vs-shared` on GitHub, from `main` once `fix/fu-sales-truth` has merged. It adds no migration |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as the lead confirmed: it loosens a security header, and two of its reads cross companies |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026; built to the early check by seat 6 (lane 648), Opus 5.6 at high |
-| State | built to the early check, 23-12-2026; every choice of the brief confirmed by the lead |
-| Next step | the lead reads the early check; then a build lane with the note `continue`, on a fresh database |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026; built by seat 6 (lanes 648 and 672), Opus 5.6 at high |
+| State | built whole, 23-12-2026; every check has passed but the journeys; every choice of the brief confirmed by the lead |
+| Next step | a fresh database on 54331, then the journeys `leads`, `converting` and `content-policy`, and the report `done` |
 
 ## Brief
 Four small things that several area slices would otherwise each build: pictures from the file store drawn on a page, the rule for a lead that is ready to quote, an action that waits ten seconds before it is sent, and the count of open leads. **No screen, menu, word on a screen or right changes here.** Each user takes its part by the names below.
@@ -336,5 +336,70 @@ The board's one pipeline, as the Executive: 8.6 ms by plan, 9.4 (33.1) ms by rea
 - Beyond point 9, the rule does not promise that the sized pump is still on sale or has a price and a tax rate; the comment says so.
 
 **Next lane:** the hold, the viewer with its words, `content-policy.spec.ts`, point 14's check in the installed Next.js, and the last whole run.
+
+### 23-12-2026 (UTC), seat 6, lane 672: built; the journeys wait for a fresh database
+In a cloud VM, in the worktree `vs-shared`, Postgres on 54331. Skills as in lane 648: `vercel-react-best-practices`, and `web-design-guidelines` without the page it fetches.
+
+**Taken in,** no conflict and no migration to move:
+
+| What | Commit |
+|---|---|
+| `fix/fu-sales-truth` 1519a9934, with `main` 04af8a9dd (#454) and fu-sales-assistants | `87c1b4226` |
+| `main` dbef41625 (#463), which holds `fix/fu-sales-truth` 94164a7a4: that branch need not be taken in again | `9174fae06` |
+
+`main` moved again after the checks below, to a5540043c (#465, vs-kit). It is not taken in here.
+
+**Built**
+
+| Part | Files | Tests |
+|---|---|---|
+| The hold: the rules apart from React, and `useHeld()` | `apps/web/src/components/screens/held-action.ts`, `use-held.ts` | 46 and 5 |
+| The viewer: the rules of one picture's place, its frame and steps, the dialog fetched on See it larger, `Picture` and `PictureViewer` | `apps/web/src/components/files/picture.ts`, `picture-frame.tsx`, `picture-dialog.tsx`, `picture-viewer.tsx`; the group `pictureViewer` in `en.json`; three button keys in `copy-lint.config.json` | 25 and 14 |
+| The browser proof of the policy | `apps/web/e2e/content-policy.spec.ts`: part 1 by its name, on desktop light | 1 journey |
+
+**Checks,** all on `9174fae06`
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, on the empty database | db 3,594, domain 2,846, web 799 (3 skipped); 4 of 4 tasks, 29 min 52 s |
+| `pnpm typecheck` | 12 of 12 |
+| `pnpm lint`, whole repository | clean |
+| Unit tests | web 2,104 (1 skipped), domain 4,379 |
+| `pnpm copy-lint`; `pnpm format:check` | clean |
+| `pnpm build`; `js-budget` | passed; 137 pages within budget |
+| `db:generate`, `db:docs`, `machines:docs` | no change |
+| `check-doc-links.py` | one finding: no page links to this run file |
+
+A first run of the web unit tests failed one (`style-rules.test.ts`: the dialog's height was a bracketed value). The dialog now takes its size from the kit's classes; no exception was added.
+
+**The proof of the policy,** run alone, without the app or the database (`--no-deps`): passed. It was run three more times with `img-src` changed by hand and failed each time, as it should: today's line on `main` (its own bucket refused), `https:` and `https://*.s3.ap-south-1.amazonaws.com` (another bucket drawn).
+
+**The two parts in a real browser.** No page draws them, so a page of my own, never committed, drew them in the development server at 1,100 and 400 px, in both themes:
+- See it larger opens the dialog; Left and Right turn the pictures; Escape gives the focus back to the button, or to the frame when the dialog closed on a document.
+- Only the picture shown was signed. A broken picture was signed once more and then said so. The picture is 6% darker in the dark theme alone. The viewer's buttons are 44 px.
+- The hold drew its page no more often in three seconds of waiting. The clock stood still under the pointer and the keyboard. Undo sent nothing.
+- **Leaving by a link sent the press and told of the refusal with `gone: true`. Closing the tab sent it, and the browser asked its question once.** The action there was a stand-in on the page, not a server action.
+- React's double mount signs a picture twice in development, never in production. For a customer's paper that would record two openings on a developer's machine.
+
+**Point 14, by reading Next.js 16.5.3** (`app-router-instance.js`, `sequential-call-server.js`, `server-action-reducer.js`), not by a test:
+- An action called when the page is left is still sent. It joins the router's queue, and a navigation overtakes the queue without emptying it.
+- A navigation past a running action drops only the router state it brings. Its request goes on and its answer still arrives, so `onRefused` is told.
+- Actions go one after the other. A press behind a slow action has not left the browser yet, and closing the tab loses it. The words must therefore not say "sent" before the answer.
+
+**Different from the brief**
+- **Open the file does not use `useOpenFile()`.** That hook opens by `openFile` alone, so a customer's paper would be refused with "We could not find this file". `openInTab()` in `picture.ts` does the same by the viewer's own `sign`. fu-inbox-knowledge gives the hook a `sign` of its own; once it has merged, `openInTab()` can go.
+- **A file whose kind nobody gave is not signed a second time while its address is young.** It is offered at once, with Try again and Open the file. A second signing would record a second opening of a customer's paper.
+- **An ended sign-in waits for the other presses.** One still held is sent and given back too, and only then does the page go to sign-in, so none is lost without a word.
+- `picture.ts` and `picture-frame.tsx` are two files more than the brief names. The names and types of "What each later slice takes" are unchanged.
+
+**For the users of these parts**
+- Two presses of one button are two presses with two keys, as the brief has it. A screen must take the button away while its press is held or in `sending`; otherwise a double press saves twice.
+- `hold(input, again)` with the same input keeps the key and the time of the first press. Pressed twice, it is ignored the second time.
+- `Picture` signs its file when it is put on the page, also below the fold. For a customer's paper, put it there only when the person asked to see it.
+- A page that draws the viewer adds `pictureViewer` to its line of `client-namespaces.ts`, and needs `common`.
+
+**Not run:** the journeys `leads`, `converting` and `content-policy` with the app's own set-up.
+
+**Next:** the database on 54331 holds the suite's rows. **Make it fresh**, then take `main` in, build, and run the three journeys on a fresh seed.
 
 ## Review
