@@ -219,16 +219,40 @@ describe('money beside the orders', () => {
     expect(await seen(enters)).toEqual([LIMIT, OWED]);
   });
 
-  it('the price list opens for the Inventory Manager, by the grant that waits for the owner', async () => {
-    // The one line to change if `pricing.read` is taken from the role.
-    const READS_PRICES = true;
-    const opened = await asPrincipal(manager, (ctx) => listPriceLists(ctx)).then(
-      () => true,
-      (e: unknown) => {
-        expect(e).toMatchObject({ code: 'forbidden' });
-        return false;
-      },
+  it('the price lists are refused, and give no row on either pool', async () => {
+    await expect(asPrincipal(manager, (ctx) => listPriceLists(ctx))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    const [list, tier] = [newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into price_tiers (id, code, name) values (${tier}, ${`none_${tier.slice(-8)}`}, 'No amounts')`;
+        await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from)
+          values (${list}, ${tier}, ${E}, 1, '2026-04-01')`;
+        await tx`insert into price_list_items (id, price_list_id, item_id, price)
+          values (${newId()}, ${list}, ${item}, ${LIMIT})`;
+      }),
     );
-    expect(opened).toBe(READS_PRICES);
+    for (const pool of SWEEP_POOLS) {
+      const seen = async (who: Principal) =>
+        (await asPrincipalOn(who, pool, ({ tx }) =>
+          tx.execute(sql`
+            select (select count(*)::int from price_lists where id = ${list}) as lists,
+                   (select count(*)::int from price_list_items where price_list_id = ${list}) as items`),
+        )) as unknown as unknown[];
+      expect([...(await seen(manager))]).toEqual([{ lists: 0, items: 0 }]);
+      expect([...(await seen(exec))]).toEqual([{ lists: 1, items: 1 }]);
+    }
+  });
+
+  it('a customer’s page does not name the price tier', async () => {
+    await asMigrator(
+      (m) =>
+        m`update accounts set tier_id = (select id from price_tiers where code = 'retail') where id = ${dealer}`,
+    );
+    const page = (who: Principal) =>
+      asPrincipal(who, (ctx) => loadAccount360(ctx, { entityId: E, accountId: dealer }));
+    expect((await page(manager)).account.tierName).toBeNull();
+    expect((await page(exec)).account.tierName).not.toBeNull();
   });
 });

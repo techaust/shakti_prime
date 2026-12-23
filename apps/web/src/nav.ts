@@ -309,9 +309,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'catalogue',
     icon: Package,
     group: 'work',
-    // Items are shared and readable with any context; the screen sits beside the price lists,
-    // and changes need catalogue.write, which the commands check.
-    requires: [{ key: 'pricing.read', scope: 'entity' }],
+    // Items are shared, carry no price and are readable with any context; the screen opens for
+    // whoever reads prices, and for whoever keeps the catalogue, whose changes the commands check.
+    requires: [],
+    anyOf: [
+      { key: 'pricing.read', scope: 'entity' },
+      { key: 'catalogue.write', scope: 'entity' },
+    ],
   },
   // U1: the group's vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
   {

@@ -7,7 +7,13 @@ import {
 } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  reminderCustomer,
+  type ReminderCustomer,
+} from '@shakti/db/testing';
 import { upiIntentLink, visitMilestoneValues, type MilestoneSubject } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
