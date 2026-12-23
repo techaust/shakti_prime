@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests only, no product code |
 | Usage | brief drafted by seat 17 (lane 611), Opus 5.6 at high, 23-12-2026; build by seat 20 (lane 716), Opus 5.6 at high, 23-12-2026 |
-| State | built; blocked on a fresh database for the proof of point 15, 23-12-2026 |
-| Next step | the seat makes a fresh database on 54331; then the journeys' seed and the whole security suite twice |
+| State | built; point 15 proven at `f624ead2a` (two green whole runs on one database); later runs found more cases, all mended but the subsidy suite's; no whole run on the final tree yet, 23-12-2026 |
+| Next step | the lead says whether a sixth whole run is wanted; then the review |
 
 ## Brief
 CI starts from an empty database, so none of these fails there. On a slot's database that has run the suites or the journeys' seed before, they fail for rows somebody else left, and each lane spends a run finding that out. After this slice, each test reads only what it made, or removes it, or reads to the end of a shared list. Read [TESTING](../../09-testing.md) first.
@@ -120,7 +120,7 @@ The slice comes from `fu-late-finds` ("Tests that fail on a database used before
 ### 23-12-2026, seat 20 (lane 716), a cloud VM, database on 54331: every point built, the proof of point 15 waits for a fresh database
 **Asked of the seat:** a fresh database on 54331. On it, in this order and with nothing removed by hand: `pnpm --filter web e2e:seed`, then the whole security suite twice, never stopped. The database used so far can no longer give that proof ("The whole runs" below says why).
 
-**No whole run has been green yet.** Each mended file has passed at least twice on the used database, and each has failed once with the product rule it checks broken.
+**No whole run had been green when this was written;** two have been since (the later report below). Each mended file has passed at least twice on the used database, and each has failed once with the product rule it checks broken.
 
 **Base.** `origin/fix/fu-test-suites` at `5887eabae`, taken by the merge commit `addd2f81f`, without a conflict. It holds `fu-ci-journeys`, `fu-projects-truth` and `fu-hr-leave`, so points 4 and 10 could be built. The lead's note names points 1 to 10; it was read as "nothing blocks point 10 any more", and the whole brief was built. No point was already mended. Tests only: no product code, no migration. The brief names no skill, and none was loaded.
 
@@ -238,5 +238,60 @@ Every point stands as built. **The seat session makes the fresh database on 5433
 ### 24-12-2026, the lead: one more, found by GitHub's run
 
 `packages/domain/tests/queries/search-records.test.ts` (`DIGITS`, five random digits; the case "a customer by a name spelt differently, a contact, a village or the end of a phone") expects one customer alone, and another suite's phone can end the same (run 51439581679 on `feat/vs-leads`). Draw digits that no phone in the database ends with, or judge by the ids the file made, and keep what the case proves: a customer whose number does not end so is not found.
+
+### 23-12-2026, seat 20 (lane 716), a cloud VM: the proof of point 15, the two gaps, `main`, and five whole runs on one database
+
+**Where it stands.** Point 15 holds for the tree it was run on. Three more runs on the same database then each found new cases that fail with age. All are mended but the subsidy suite's, which waits for `fix/fu-visits-end`. **The final tree has no whole run of its own yet:** the coordinator asked for a stop here instead of a sixth.
+
+**Five whole runs on the one database** made fresh on 54331, after the migrations, `pnpm db:seed` and `pnpm --filter web e2e:seed` (exit 0). None was stopped.
+
+| Run | Tree | db | domain | web |
+|---|---|---|---|---|
+| 1 | `f624ead2a` | 115 files, 3652 passed (3652) | 186 files, 2895 passed (2895) | 73 files, 815 passed, 3 skipped (818) |
+| 2 | `f624ead2a` | 115 files, 3652 passed (3652) | 186 files, 2895 passed (2895) | 73 files, 815 passed, 3 skipped (818) |
+| 3 | `07618ba18`, with `main` | 1 failed, 3798 passed (3799) | 1 failed, 2993 passed (2994) | 822 passed, 3 skipped (825) |
+| 4 | `cbff545b0` | 117 files, 3799 passed (3799) | 1 failed, 2993 passed (2994) | 822 passed, 3 skipped (825) |
+| 5 | `e6693ff30` | 1 failed, 3798 passed (3799) | 5 failed, 2989 passed (2994) | 74 files, 822 passed, 3 skipped (825) |
+
+Runs 1 and 2 are the proof of point 15: nothing was changed or removed by hand between them. Between runs 3 and 4 the database was changed by hand once: the 33 closes and 2,456 accruals that the unmended `incentive-close` had left were taken out. So run 4 shows that the mended file leaves none, not that the old rows are harmless. Single files, and the breaks below, also ran between runs 2 and 5, so the database is somewhat older than five runs.
+
+**What runs 3 to 5 found, and the mends.** Each file was seen failing on this database, then passed twice on it, and failed with its rule broken. Each source file and database function was checked to be the original again. No case was added or taken out.
+
+| Found by | File and case | Cause | Mend | Shown failing by |
+|---|---|---|---|---|
+| Run 3 | db `phase5-isolation`, the control of `app.incentive_months_due` | `apps/web/tests/incentive-close.test.ts` closes up to 12 months a company each run, so none of company 1's was left due | `incentive-close` removes the closes and accruals its case makes. `phase5-isolation` is `fix/fu-leave-cancel`'s and is not changed | archived closes not passed over: 2 failed |
+| Run 3 | `queries/admin-lists`, the user list | an earlier run's people were read as this run's | reads the people of its own tag | the access rule: 1 failed |
+| Run 4 | `commands/document-collection`, "are listed oldest first…" | the queue is oldest first, and the new document was past its first page | reads the queue to its end | the order: 1 failed; whether a paper may be opened: 1 failed |
+| Run 5 | `commands/collections`, "queues the reminder on the due date…" and "sends a late milestone…" | 200 due milestones a page, by id, and more than 200 stood due | reads the day's list to its end | the due day: 1 failed; the step: 1 failed |
+| Run 5 | db `attendance-review`, "the roster answers only the people…" | 200 people a page, by name, and company 2 had 324 | reads the roster to its end | the Project Manager's grant: 1 failed; the team's scope: 1 failed |
+| Run 5 | `commands/projects`, "reads the checklists, the filter choices and the people…" (point 7's file) | the list holds the first 300 people by name, with no next page, and company 2 had about 1,500 | the file's engineers get a name that comes first; they leave the company at the end, as before | engineers left out: 1 failed |
+| Run 5 | `commands/subsidy`, 2 cases | cause 1 of the earlier report: its projects fall off the queue | **not mended, `fix/fu-visits-end` changes it** | the patch above, put in for one run on this database: 22 passed; without it 2 failed, 20 passed |
+
+If the close case of `incentive-close` is stopped half way, its closes stay.
+
+**The lead's `search-records` point.** `DIGITS` is now drawn from the endings no phone in the database has, and the case still expects one customer alone. Shown with a customer made by hand in company 1 and removed afterwards:
+- The file as it was, its digits set to that customer's: 1 failed, 39 passed. It found four customers; the others were left by two earlier tries of this demonstration.
+- Mended, with only a taken and a free ending to draw from: 40 passed.
+- Mended, beside a phone that shares only the last four digits: 40 passed. With the search cut to the last four digits, 3 failed, this case among them.
+
+Two earlier tries proved nothing and are not counted: one had an id of the wrong kind, one had no free ending left to draw. The file passed twice more as committed. `feat/vs-projects`, `feat/vs-visits`, `fix/fu-orders-without-prices` and `fix/fu-stock-lists` change the same file, on other lines.
+
+**The same pattern elsewhere, by one reading** of the random digits and short tags in the three suites:
+- `apps/web/tests/actions.test.ts:929` searches everything by the last 6 letters of a tag and expects no customer. About 0.02 % a run on this database, growing with age. Not changed: `feat/vs-labels-mail`, `feat/vs-leads`, `fix/fu-team-day` and `fix/fu-teams` change the file. Mend: search by the whole tag.
+- `customer-search-candidates`, `catalogue-scope`, `search-equivalence`, `customers` and `search` draw short values too, but judge by their own ids or from their own first number. They stay.
+- The capped lists read without a cursor were looked over too: those checked come newest first. That was a reading, not a proof; runs 3 to 5 each found one the reading before had missed.
+
+**The two gaps of `shadow-pack` have a case each**, so the file has 16 cases in place of 14:
+- "counts a draft of the period's last minute, and none of the day after", on two free days of the 1990s. With the report's end ignored, 2 cases fail.
+- "takes a reply sent after the customer wrote again for the later draft alone". With that rule taken out, it fails and the other 15 pass. Its rows are on the day after the file's period, so a run of the two shadow files now uses 61 days, and 2011 to 2017 hold about 37 runs.
+
+**`main` taken in** at `809114a64` by the merge commit `07618ba18`, without a conflict. Pull request 468 (this slice's base) and 470 are in it. `main` has moved since. Against that commit the branch holds 29 test files, `packages/domain/tests/fixtures/free-period.ts` and this run file: no product code, no migration.
+
+**Checks:** `pnpm typecheck` 12 of 12 tasks and `pnpm lint` exit 0 while the last mend, `projects.test.ts`, was being written; after it, the typecheck of `@shakti/domain` and the lint of `packages/domain/tests`, exit 0, and `pnpm format:check`, clean. `pnpm test` exit 0 at `07618ba18` (db 240, domain 4,302, web 2,541 passed and 1 skipped); only suite files changed after it, so it was not run again. `pnpm build` and `js-budget` were not run: only test files of `apps/web` changed.
+
+**For the lead to decide:** whether a sixth whole run is wanted, and where.
+- On this database it will fail the 2 subsidy cases until `fix/fu-visits-end` takes the patch, and it may find another case of this kind.
+- On a fresh database it should be green, but it would say little about age: runs 1 and 2 were green too.
+- The lane's proposal: merge on the evidence here and GitHub's run, and make a later whole run on this database once the subsidy patch is on `main`.
 
 ## Review
