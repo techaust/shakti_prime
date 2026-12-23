@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for all three parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the lists read across a person's companies, and part B has a new write (lead to confirm) |
 | Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lane 746), Opus 5.6 at high |
-| State | the early check of part A is being built; no screen |
+| State | the early check of part A is built and reported (24-12-2026); no screen |
 | Next step | the lead reads the early check; the screens wait for vs-shell |
 
 ## Brief
@@ -225,5 +225,91 @@ The three of this brief are in [vs-returns](vs-returns.md) (1) and [vs-buying](v
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 24-12-2026, seat 17 (lane 746), in the cloud: early check
+The reads of part A (S1 to S11 and S16), with their contracts, tests and figures. **No screen and no command.** One new definer, three indexes, no policy changed. The returns and buying parts moved word for word to [vs-returns](vs-returns.md) and [vs-buying](vs-buying.md). `feat/vs-kit-more` (da57d56f3) is merged in; the migrations are 0451 and 0452.
+
+**For the lead first**
+1. **Running low misses 300 ms for one reader:** a Store Manager over four companies with 6,000 reorder levels in each waits 688 ms at p95. In one company he waits 199 ms; with 2,000 levels a company, 268 ms over all four. The policy that keeps counts blind asks a function of every balance it reads. Asking it only where a hub has a live count should take most of that away. It is a policy of the ledger, so I left it for you to decide.
+2. **The rule of what is below its level is written another way in `queries/inventory/reports.ts`** (`belowReorder`), with the same answers. The stock reports and the overview use it too, and get faster with it.
+3. **The index of deliveries by day (I1 of `vs-home`) is made here.** Nobody had made it, and the plan sorted every delivery of a company.
+4. **An older report may call an item low for a counter while its hub is counted**, because the hub's stock is hidden from him. The new lists leave those levels out. I did not change the report.
+
+**The reads** (`packages/domain/src/queries`; contracts in `packages/contracts/src/inventory/{stock,dispatch,count}-work.ts`; actions in `apps/web/src/actions/stock-work.ts`)
+
+| # | Read | Where | p95 at volume, worst of the pools and roles measured |
+|---|---|---|---|
+| S1 | `listStockItems` | `inventory/stock-lists.ts` | 33 ms; a word searched 74 ms |
+| S2 | `listRunningLow` | the same | 201 ms over four companies, 73 ms over one; a Store Manager as in 1 above |
+| S3 | `readStockTabs`; the first page of S2 carries its own number | the same | 21 ms |
+| S4 | `readItemOrders` | `inventory/item-orders.ts` | 16 ms |
+| S5 | `listItemVendors`; `listItemVendorRates` | `procurement/vendor-queries.ts` | 3 ms; 4 ms |
+| S6 | `readItemValue` | `inventory/stock.ts` | 4 ms |
+| S7 | `listDispatchWork`, To do | `inventory/dispatch-work.ts` | 72 ms for 50 ready ones with every hold |
+| S8 | the same, On the road and Delivered; `readDispatchTabs` | the same | 53 ms; 34 ms; 14 ms |
+| S9 | `findDispatches`, through `app.dispatch_find_ids()` | the same | 67 ms by a name, 162 ms by a common word, 280 ms by a part 68,000 numbers hold (302 ms in a shorter measure, so it is at the limit) |
+| S10 | `readPickBins` | the same | 18 ms |
+| S11 | `listCountWork`; `readCountTabs`; `readCountDifferences` | `inventory/count-work.ts` | 19 ms; 2 ms; 105 ms |
+| S16 | `listHubNames`; `getHub`, one hub with paged bins | `inventory/hubs.ts` | 2 ms; 3 ms |
+
+The method, the data and the full table are in [stock](../../04-architecture-appendix/stock.md#the-stock-dispatch-and-count-screens-reads-vs-stock). The figures were taken on 8b416f8d7; since then only the server actions, a test and the documents changed.
+
+**The three indexes, each asked for by a plan:** `items (name, id)`; `dispatches (entity_id, delivered_at, id)` where delivered; and `stock_balances (entity_id, item_id, warehouse_id)`, which replaces the index without the hub under the same name.
+
+**What each role is told**
+- **No plain answer has a field for a rate or a value.** The rates ask for `procurement.rate.read` and the value for `finance.cost.read`; every staff role without the grant is tested as refused. The Phase 3 sweep takes all sixteen reads.
+- **A counter** is told neither what the ledger expects nor how many items differ. That number is a read of its own for `inventory.stock.adjust`, and no contract of the list has a field for it.
+- **What a dispatch waits for** is `departureHolds()` and nothing else. The tests compare every ready dispatch of the list with `readDispatchHolds()`, for every role that opens the list; all eight holds occur in them, three of them (a loan turned down, panels not checked, a bill that lapsed) for the Inventory Manager and the Store Manager only. A Store Manager is told of the e-way bill and the panels, and of no loan and no payment.
+- **An order's number and customer are empty** where the viewer may not read the order. Among them is the Inventory Manager, for orders that came from a lead.
+
+**Tests added:** `tests/queries/stock-work.test.ts` (22), `dispatch-work.test.ts` (19) and `count-work.test.ts` (12); `apps/web/tests/stock-work-actions.test.ts` (4); the definer in `record-search-candidates.test.ts` (6 more), and in the lists of `grants.test.ts`. Each read has its place in the reader parity and in the Phase 3 sweep.
+- **The Phase 3 sweep reads more than before.** Its staff had no row in `principals`, so every read that answers people alone refused them, and only agents were swept for some dispatch reads. They have rows now, and no leak was found.
+
+**Checks**
+
+| Check | On | Result |
+|---|---|---|
+| `pnpm test:security`, whole, on the fresh database, once | 234307cff | passed: db 3,853 in 117 files, domain 3,092 in 195, web 866 in 76 (3 skipped, the ones that need the real OCR) |
+| `dispatch-work.test.ts` alone, after the one test added since | 7c763e949 | 19 passed |
+| Unit tests of contracts, db, domain, copy-lint | 8b416f8d7 | 382, 240, 4,311 and 20 passed |
+| Unit tests of web | 234307cff | 2,640 passed, 1 skipped. The first run failed one, the rule that every `executeQuery` names itself; I changed the actions, not the test |
+| Typecheck of contracts, db | 8b416f8d7 | clean |
+| Typecheck of web | 234307cff | clean |
+| Typecheck of domain; `pnpm lint`, whole; `pnpm format:check`; `pnpm copy-lint` | 7c763e949 | clean |
+| `pnpm build`; `js-budget` | 7c763e949 | passed; every page within its budget (137 pages) |
+| `check-doc-links.py` | 7c763e949 | one orphan, `vs-kit.md`, which was there before |
+
+**After the whole suite ran, one thing changed in the code:** a test in `dispatch-work.test.ts` (a loan turned down, unchecked panels, a lapsed bill). No source file changed. It ran on the database the suite had used, and passed.
+
+**How it was measured, so that nothing surprises you:** the volume rows were never in the database the suites run on. I made two more databases on this slot's own Postgres (`vs_dev` for single test files, `vs_vol` for the volume), changed the addresses only in my own shell, and dropped both. `pg_cron` works in one database of a server, so its functions were stand-ins there. I changed migration 0451 after I had applied it to this slot's database, so there I dropped the function and the index and let the migrator apply both migrations again. Nobody else has that database.
+
+**Assumptions**
+- **All items** lists an item only where the company has some on hand or held. An item is one row in each company.
+- **What an item needs,** the first that is true: an order waits; nothing is ordered; the order is late; an order is only drafted; it is due in. A draft is never counted as due in. What is on order is the company's, or the hub's when one is chosen.
+- **With a hub chosen,** an item an order waits for is listed at every hub, since its stock may come from any.
+- **While someone pages,** a row whose own need changes may move to another page. No other row is lost or repeated.
+- **The number of Running low** on a first page follows the filters; the numbers of the tabs do not.
+- **A vendor who gave a quote but is not linked to the item** is in the rates and not in the plain list, since a quote is not for everyone to know of.
+- **Dispatch:** the hub filter is the hub it leaves from. A dispatch still to be picked shows no holds, as today. On the road keeps the order of its first page while someone pages.
+- **Stock counts:** the open ones go by when they started, the finished ones by when they ended. What a posted count corrected is empty for a counter while another count hides the hub's movements.
+- **The draft order of an item** says its number and day. Whether it waits for its rates or for an Executive is not told, as the drawing has it, because no read says so to everyone who sees the item.
+
+**Files changed that were there before:** `queries/inventory/{hubs,stock,reports,dispatch,dispatch-gates,dispatch-holds,counts}.ts`, `queries/procurement/{vendor-queries,order-queries}.ts` and `commands/inventory/dispatch-shared.ts`: parts taken out so that one rule serves one record and a page of them. `listHubs()` adds to its lists in place. Its two callers that stay (`vs-sales`, `vs-insight`) can take `listHubNames()` where they need no bin.
+
+**The kit's parts, and what lacks**
+
+| Screen | Parts of `packages/ui` | What lacks |
+|---|---|---|
+| Stock, both lists | page tabs with a count, field, filter toggle, plain table with its phone form, plain band (a hub is being counted), empty and failed states, list skeleton | nothing |
+| An item's page | wait band, figures, section with its link, facts, plain table, More, question | nothing |
+| A serial's page | plain band, facts, More, question with a reason | nothing |
+| Dispatch, the list | page tabs, suggest box, card list with one button a row, list skeleton | nothing |
+| A dispatch | wait band, step line, facts, card list, More, record skeleton | *Send off* asks for the vehicle, the driver and the bill; a question has room for one box, so this is a dialog with a form |
+| Picking | number stepper, wait band, question with one box (the weight) | a large figure for the bin's code, a style of the page |
+| Stock counts, the count, the review | page tabs, card list, number stepper, plain table, More, question with a reason | nothing |
+
+The question with a box of its own, which the borders gave to the kit, is there (`field`). The parts were read, not tried on a screen.
+
+**Not done:** the screens, journeys and pictures (they wait for vs-shell). **Skills:** none was loaded; the brief names none for the reads, and the slice adds no table and no command.
 
 ## Review
