@@ -12,7 +12,7 @@ import { AppShell } from '../../components/shell/app-shell';
 import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
-import { ContrastSync, ThemeSync } from '../../components/theme';
+import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
 import { canSearch, visibleActions } from '../../screens/menu-access';

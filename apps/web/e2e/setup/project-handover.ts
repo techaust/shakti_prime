@@ -6,7 +6,10 @@
 //   completes it;
 // - per journey project, a PM Surya Ghar project handed over five years ago whose maintenance
 //   contract ends in 19 days (due for renewal), which the General Manager renews;
-// - one PM Surya Ghar project whose contract ended 40 days ago, only ever shown.
+// - one PM Surya Ghar project whose contract ended 40 days ago, only ever shown;
+// - one PM Surya Ghar project whose net meter's approval was sent, with a panel delivered by serial
+//   whose item records no warranty months and no commissioning report filed, and one past that
+//   approval that waits for the subsidy: the dialogs of both are opened and closed again.
 // Fixed ids, so a run replaces the last with what a journey made; the guards are set aside only for
 // these rows, which no command could write in one go. Every name here is a test value for these
 // journeys alone.
@@ -18,6 +21,8 @@ const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
 const STEPS = ['survey', 'dispatch', 'install', 'commission', 'handover'];
 /** Dispatch numbers well above any a journey reaches; the next one a journey makes follows. */
 const DISPATCH_NO = 960_100;
+/** Before every other journey's rows, as the visit journeys' projects are (`project-visits.ts`). */
+const SEEDED_AT = '2026-04-01T04:30:00Z';
 
 /** Makes the handover fixtures again. */
 export async function ensureHandoverJourneys(people: {
@@ -34,6 +39,10 @@ export async function ensureHandoverJourneys(people: {
       await tx`delete from cmc_register where project_id in (${projects})`;
       await tx`delete from project_handovers where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
+      await tx`delete from discom_packs where project_id in (${projects})`;
+      await tx`delete from subsidy_gate_events where project_id in (${projects})`;
+      await tx`delete from subsidy_gates where project_id in (${projects})`;
+      await tx`delete from subsidy_applications where project_id in (${projects})`;
       await tx`delete from projects where id::text like ${like}`;
       await tx`delete from dispatch_serials where id::text like ${like}`;
       await tx`delete from dispatch_lines where id::text like ${like}`;
@@ -161,6 +170,70 @@ export async function ensureHandoverJourneys(people: {
         HANDOVER_JOURNEY.endedCustomer,
         -40,
         'expired',
+      );
+
+      /**
+       * A PM Surya Ghar project whose flow is at `stage`, its earlier gates approved. It is dated
+       * long ago, so it pushes no other journey's project off the first page of the Projects list.
+       */
+      const applied = async (
+        n: number,
+        projectId: string,
+        projectNo: string,
+        stage: 'net_metering' | 'dbt_tracking',
+      ) => {
+        const c = await customer(
+          n,
+          HANDOVER_JOURNEY.customer,
+          'rooftop',
+          projectNo.replace('/PRJ/', '/SO/'),
+        );
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
+                   segment, scheme, flow, state, owner_id, created_by, created_at, updated_at)
+          values (${projectId}, ${e}, ${projectNo}, '2098-99', ${c.order}, ${c.account}, ${c.site},
+                  'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', 'active', ${by}, ${by},
+                  ${SEEDED_AT}, ${SEEDED_AT})`;
+        const application = id(n + 6);
+        await tx`insert into subsidy_applications (id, entity_id, project_id, state, portal_application_no,
+                   consumer_no, discom, sanctioned_load_kw, sanctioned_load_locked_at, registered_on, created_by)
+          values (${application}, ${e}, ${projectId}, ${stage}, ${`JRN-RJ-${projectNo.slice(-4)}`},
+                  ${`JRN${projectNo.slice(-4)}`}, 'Journey electricity company', '3.00',
+                  '2026-04-10T05:00:00Z', '2026-04-02', ${by})`;
+        for (const [i, gate] of ['portal_registration', 'feasibility', 'net_metering'].entries()) {
+          const waits = gate === stage;
+          await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
+                     submitted_at, submitted_by, decided_at, decided_by)
+            values (${id(n + 7 + i)}, ${e}, ${application}, ${projectId}, ${gate}, ${i + 1},
+                    ${waits ? 'submitted' : 'approved'}, '2026-04-02T05:00:00Z', ${by},
+                    ${waits ? null : '2026-04-10T05:00:00Z'}, ${waits ? null : people.executive})`;
+        }
+        return c;
+      };
+
+      const net = await applied(
+        0x0820,
+        HANDOVER_JOURNEY.netMeterId,
+        HANDOVER_JOURNEY.netMeter,
+        'net_metering',
+      );
+      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
+                 state, consignment_value, departed_at, delivered_at, arrival_photo_file_id, created_by)
+        values (${id(0x0830)}, ${e}, ${DISPATCH_NO + PROJECTS.length}, 'delivery', ${net.order}, ${hub.id},
+                'delivered', 1.00, now() - interval '3 days', now() - interval '3 days', ${id(0x0001)}, ${by})`;
+      await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, item_id, qty, qty_picked,
+                 created_by)
+        values (${id(0x0831)}, ${e}, ${id(0x0830)}, 1, ${DISPATCH_IDS.panel}, 1, 1, ${by})`;
+      await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, delivered_at,
+                 warranty_until, created_by)
+        values (${id(0x0832)}, ${e}, ${DISPATCH_IDS.panel}, 'JHS-NM-1', 'with_customer', ${net.account},
+                now() - interval '3 days', null, ${by})`;
+      await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)
+        values (${id(0x0833)}, ${e}, ${id(0x0830)}, ${id(0x0831)}, ${id(0x0832)}, ${by})`;
+      await applied(
+        0x0840,
+        HANDOVER_JOURNEY.creditWaitsId,
+        HANDOVER_JOURNEY.creditWaits,
+        'dbt_tracking',
       );
     }),
   );

@@ -1,14 +1,17 @@
 'use server';
 
 import {
+  RegisterWhatsAppTemplateInput,
   SetWhatsAppMilestoneInput,
   type WhatsAppMilestoneDto,
+  type WhatsAppTemplateDto,
   type WhatsAppTemplateSettingsDto,
 } from '@shakti/contracts';
 import {
   executeCommand,
   executeQuery,
   listWhatsAppTemplateSettings,
+  registerWhatsAppTemplate as registerWhatsAppTemplateCommand,
   setWhatsAppMilestone as setWhatsAppMilestoneCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -48,6 +51,25 @@ export async function setWhatsAppMilestone(
       principal,
       { entityIds: [input.entityId], requestId: meta.requestId },
       setWhatsAppMilestoneCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** Records a template of a company as it goes to WhatsApp for review. Nothing is sent to Meta. */
+export async function registerWhatsAppTemplate(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<WhatsAppTemplateDto>> {
+  return toResult('registerWhatsAppTemplate', async () => {
+    const principal = await signedIn();
+    const input = parseInput(RegisterWhatsAppTemplateInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      registerWhatsAppTemplateCommand,
       input,
       commandOptions(meta, idempotencyKey),
     );

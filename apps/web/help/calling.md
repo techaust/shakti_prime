@@ -13,5 +13,6 @@ Your leads to call, the most urgent first: callbacks that are due, then new lead
 
 - Press **/** to search for a lead in your queue.
 - Calls are made only in the allowed calling hours, and numbers that asked for no calls are kept out.
+- When your company's calling from the screen is turned off, see the number and dial it on your own phone.
 - A lead you qualify goes to a Lead Converter who is present and has room.
 - Your progress against your targets shows on [Home](/home).

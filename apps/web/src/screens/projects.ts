@@ -11,6 +11,11 @@ export function projectHref(entityId: number, projectId: string): Route {
   return `/projects/${String(entityId)}/${projectId}` as Route;
 }
 
+/** Documents to check of one company: the choice stays in the address. */
+export function documentQueueHref(entityId: number): Route {
+  return `/projects/documents?company=${String(entityId)}` as Route;
+}
+
 /** How each state of a project reads as a badge. */
 export const PROJECT_STATE_TONE: Record<ProjectState, StatusTone> = {
   active: 'accent',

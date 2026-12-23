@@ -1,5 +1,3 @@
-'use client';
-
 import { useTranslations } from 'next-intl';
 import { wordsOf } from '../../screens/words';
 import { DEFAULT_PROJECT_STEPS } from '../../screens/contract-values';

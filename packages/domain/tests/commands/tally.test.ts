@@ -562,6 +562,8 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
     const gm = await createTestPrincipal('general_manager', [1]);
     const gmPage = await pageOf(gm);
     expect(gmPage.total).toBe(31);
+    // What a confirmation marks is the whole check, the purchase he cannot read included.
+    expect([first.recordsMarked, gmPage.recordsMarked]).toEqual([32, 32]);
 
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     expect(
