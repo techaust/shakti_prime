@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
-| State | done: all four points built, the whole security suite and the slice's journeys green on the final code |
-| Next step | the review; then the prep (the `integration-health` pictures, and the `closedBy` lines once fu-test-suites is on `main`) |
+| State | done: both reviews' findings fixed, the whole security suite and the journeys green; the lead's lines for `AGENTS.md` and the skills, and the `closedBy` lines, are open |
+| Next step | the prep (the migrations after `main`'s last, the pictures, `integrate.sh`, and the `closedBy` lines once fu-test-suites is on `main` or prepped) |
 
 ## Brief
 fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
@@ -46,7 +46,7 @@ fu-test-suites found that a request for one company could change the group's Tal
 
 ### Fix round, 23-12-2026, seat 1 (lane 655, cloud, Opus 5.6 at high): both reviews
 
-Every finding of both reviews has its fix below, but two parts are the lead's (finding 10 and the `closedBy` lines, at the end). For each I made the reviewer's break, saw the named test fail, and undid it; after the database breaks a digest of every policy, function, constraint and trigger was the same as before them.
+Every finding of both reviews has its fix below, but two parts are the lead's (finding 10 and the `closedBy` lines, at the end). For each finding with a test I made the reviewer's break, saw the named test fail, and undid it; the three findings of words alone (the notes, the erasure reasons, the documents) have no test, and their rows say why. After the database breaks a digest of every policy, function, constraint and trigger was the same as before them.
 
 | Finding | What changed | The break, and what failed |
 |---|---|---|
@@ -55,18 +55,32 @@ Every finding of both reviews has its fix below, but two parts are the lead's (f
 | Seat 3's 3 (medium): the scan of the commands | `command-writes.ts` reads a table put into SQL by its name, quotes, `import * as`, dynamic `import()` and any transaction whatever its name; a write whose table it cannot name is unread and fails | `` sql`update ${schema.leadSources}` ``, a quoted name, both imports: four commands named; a table picked at run time through `conn`, and through `sql.identifier()`: both unread |
 | Seat 3's 4: a command's rule against its record's | a command that reaches a record of another rule is named in `SHARED_WRITES_BESIDE` with its reason (10 commands) | `inventory.hub.create` without its refusal, filed under `supplier`: named |
 | Seat 3's 5: `own` and `platform` | the four `own` definers run as one person with every row of another watched, on each table they write; a `platform` definer may take no permission a person can hold | `app.set_own_theme()` writing everyone's row; `app.webhook_mark()` also taking an Executive's permission: both failed |
-| Seat 3's 6: people | `UserDto.canChangeAccess`, from `app.user_roles_outside_request()`; without it Change roles, Suspend, Reactivate, Reset authenticator app and the end of a sign-in are not offered, and a note says what to choose | the answer always true: `admin-lists`; the menu ignoring it: `user-roles.test.ts` |
-| Seat 8's 2, seat 3's 7: the notes | both notes and both guides say whom to ask | copy, no test |
-| Seat 8's 3: erasure | the two erasure definers, and the two triggers of an erasure, have a reason of their own that names the leads of every company | a reason, no test |
+| Seat 3's 6: people | `UserDto.canChangeAccess`, from `app.user_roles_outside_request()`; without it Change roles, Suspend, Reactivate, Reset authenticator app and the end of a sign-in are not offered, and a note says what to choose | the answer always true: `admin-lists`; the menu ignoring it: `user-roles.test.ts`; Sign out always shown: the new journey "changes a person only while every company they work in is viewed" |
+| Seat 8's 2, seat 3's 7: the notes | both notes and both guides say whom to ask | no test: the sentence is wording, and which rows show the note is unchanged; a test would only repeat the sentence. `copy-lint` checks its style, not its advice |
+| Seat 8's 3: erasure | the two erasure definers, and the two triggers of an erasure, have a reason of their own that names the leads of every company | no test for the wording: a reason explains and nothing runs on it, so a test can only ask that there is one of at least four words, which "says why for each" does; whether it is true is for the reviewer |
 | Seat 3's 8: group tags | made and archived with `assertConfigScope()` first; Archive is offered on a group tag only while every company is viewed (`canArchiveGroupTags`) | both checks out: `tags.test.ts`, two cases; the offer: `customers.test.ts` in domain and in `web` |
 | Seat 3's 9: a bin's menu | the journey opens one bin's menu from one company | Edit offered to everyone: the journey failed on "Edit DISPATCH" |
-| Seat 3's 10: documents | the failing tests say where to add the entry and what else to do | see below |
+| Seat 3's 10: documents | the failing tests say where to add the entry and what else to do; the rest is the lead's or the prep's, below | no test of its own: it is the message the list tests print, seen in the breaks above |
 
 **The list lost one table:** `project_milestones` no longer stands in it. It has a company, and `judge()` shows that its write policy is false for a project of another company; the `or` break brings it back.
 
 **What the lists still cannot see,** which ADR 0016, SECURITY §3.2 and TESTING now say: whether a definer's condition is the right one (only that it compares), SQL a function or a command builds while it runs from more than its own words, a write made by a package other than `packages/domain`, and whether the rule in the list is the right rule. `judge()` takes a parent row to be of the row's own company, when the sub-select is tied to the row.
 
 **New:** the migration `fu_group_writes_people`, one grant: `app_reader` may execute `app.user_roles_outside_request()`, since the people list is read on that pool. `EXPLAIN (ANALYZE)` as `app_reader` with 2,124 people, 51 asked for: 7.9 ms, the definer called for the 51 rows only, after the sort and the limit.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, one run on a fresh database, started by the seat session on `41596d88f` | green in 28 min 5 s: db 3,679, domain 2,772, web 750 with 3 skipped; none cached. After it only `apps/web/e2e/admin.spec.ts` and this file changed |
+| The journeys inventory, admin, integrations, field phones, customers, handover, labels and help, one project at a time, on a fresh database seeded once | `desktop-light` 68 passed, 1 skipped; `desktop-dark` 65 and 4; `phone` 66 and 3; none failed, none retried |
+| `admin.spec.ts`'s people journey again, with its sign-in step added after that run | passed in all three projects |
+| `pnpm typecheck`; eslint on `packages/db`, `packages/domain`, `packages/contracts`, `apps/web`; `format:check`; `copy-lint` | clean |
+| Unit tests | contracts 377, db 239, domain 4,252, web 1,750 with 1 skipped |
+| `pnpm build`, `js-budget` | passed, 137 pages |
+| `check-doc-links.py` | one finding, as before: no document links this run file; the list of runs is the lead's |
+
+The skipped cases are the specs' own per-project conditions. Pictures were not compared (`--ignore-snapshots`) and none was written.
 
 **For the lead**
 - `closedBy` stays on its six entries and two groups of commands: `origin/fix/fu-test-suites` does not carry its "prepped" report (its head is `23084d5c5`).
