@@ -64,6 +64,10 @@ export const toast = Object.assign(
     error: (message: Message, options?: ExternalToast) => {
       withSonner((t) => t.error(message, options));
     },
+    /** Takes back a toast that stays until it is answered. */
+    dismiss: (id: string) => {
+      withSonner((t) => t.dismiss(id));
+    },
   },
 );
 

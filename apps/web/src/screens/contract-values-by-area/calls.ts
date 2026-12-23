@@ -1,4 +1,5 @@
 import type {
+  CallTranscriptFailure,
   CopilotFact,
   CopilotNoteKind,
   CopilotOutcomeAgreement,
@@ -80,6 +81,18 @@ export const VOICE_COMMAND_STATE_VALUES = [
   'confirmed',
   'discarded',
 ] as const satisfies readonly VoiceCommandState[];
+
+/** Why a call has no transcript (`CALL_TRANSCRIPT_FAILURES`). */
+export const CALL_TRANSCRIPT_FAILURE_VALUES = [
+  'service_unavailable',
+  'timed_out',
+  'unreadable',
+  'day_limit',
+  'switched_off',
+  'too_long',
+  'not_wav',
+  'recording_gone',
+] as const satisfies readonly CallTranscriptFailure[];
 
 /** The flag that turns calling from the screen on or off (`admin.flag.set`). */
 export const CLICK_TO_DIAL_FLAG = 'calls.click_to_dial';

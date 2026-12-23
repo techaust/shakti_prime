@@ -58,6 +58,17 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await expect(contrast).toHaveAttribute('aria-checked', 'true');
   await expectNoAxeViolations(page);
 
+  // The account menu draws its items afresh at each opening: it shows the choice made in it before.
+  const account = page.getByRole('button', { name: 'Your account' });
+  await account.click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(html).toHaveAttribute('data-theme', /dark/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
+  await page.keyboard.press('Escape');
+
   // Back to the defaults, so the next run starts from the same screen.
   await contrast.click();
   await expect(contrast).toHaveAttribute('aria-checked', 'false');

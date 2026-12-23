@@ -260,3 +260,48 @@ test.describe('the menus of a grid', () => {
     await expect(menu.getByRole('menuitemcheckbox', { disabled: false }).first()).toBeFocused();
   });
 });
+
+test.describe('the menus of the top bar', () => {
+  test.use(signedInAs('executive'));
+
+  const MENUS = [
+    { name: 'the company list', button: /Choose a company$/, first: 'All companies' },
+    { name: 'the account menu', button: 'Your account', first: 'Same as device' },
+  ] as const;
+
+  for (const { name, button, first } of MENUS) {
+    test(`${name} stays shut when it arrives after the person went elsewhere`, async ({ page }) => {
+      await page.goto('/leads/new');
+      const field = await hydrated(page.getByLabel('Customer name'));
+      const opener = await hydrated(page.getByRole('button', { name: button }));
+      const arrive = await holdDownloads(page);
+      await opener.click();
+      await expect(opener).toHaveAttribute('aria-busy', 'true');
+      await field.click();
+      await page.keyboard.type('Half');
+      await arrive();
+      await expect(opener).not.toHaveAttribute('aria-busy');
+      await page.keyboard.type(' a name');
+      await expect(field).toHaveValue('Half a name');
+      await expect(field).toBeFocused();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      // It is there for the next press.
+      await opener.click();
+      await expect(page.getByRole('menuitemradio', { name: first })).toBeVisible();
+    });
+
+    test(`${name} opens from the keyboard on its first item and gives the focus back`, async ({
+      page,
+    }) => {
+      await page.goto('/leads/new');
+      const opener = await hydrated(page.getByRole('button', { name: button }));
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menuitemradio', { name: first })).toBeFocused();
+      await expectNoAxeViolations(page, { include: '[role="menu"]' });
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+  }
+});

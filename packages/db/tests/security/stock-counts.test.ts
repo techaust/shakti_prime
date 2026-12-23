@@ -437,6 +437,106 @@ describe('a count’s state', () => {
   });
 });
 
+describe('a serial a count found in another bin, on every review that reads its movements', () => {
+  // A count posts the find as two movements of one transaction, out of the old bin and into the new
+  // one, so both carry one time, and two ids made in one millisecond stand in no order: a review
+  // reads the same whichever id is lower.
+  const posted = newId();
+  const live = newId();
+  const otherHub = newId();
+  const otherBin = newId();
+  const find = (no: string, from: string, inIsLower: boolean) => {
+    const lower = newId();
+    const higher = newId();
+    expect(lower < higher).toBe(true);
+    const [outId, inId] = inIsLower ? [higher, lower] : [lower, higher];
+    return { serial: newId(), no: `${no}-${tag}`, from, outId, inId };
+  };
+  // Two serials that left this hub's A1, and two that left the other hub's bin; all found in B1.
+  const own = [find('SCF1', binA, false), find('SCF2', binA, true)];
+  const others = [find('SCF3', otherBin, false), find('SCF4', otherBin, true)];
+
+  /** The finds' lines on a count's review, as the Inventory Manager reads them. */
+  function lines(count: string, reader: boolean) {
+    return as(
+      manager,
+      reader,
+      sql`select r.serial_no, b.code as bin, r.expected_at_count::text as expected,
+                 r.final_qty::text as counted, r.serial_moved_since as moved
+            from app.stock_count_review(${count}::uuid) r join bins b on b.id = r.bin_id
+           order by r.serial_no, b.code`,
+    );
+  }
+
+  beforeAll(async () => {
+    // Two counts, each counted a minute ago: this hub's, posted, which found all four in B1, and
+    // the other hub's, still live, which missed the two the ledger had in its bin.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
+          values (${otherHub}, ${`SD${tag}`}, 'count test hub two', 'godown', '08', '302001', ${owner.id})`;
+        await tx`insert into bins (id, warehouse_id, code, kind, created_by)
+          values (${otherBin}, ${otherHub}, 'SD-A1', 'storage', ${owner.id})`;
+        await tx`insert into stock_counts (id, entity_id, warehouse_id, scope, state, started_at, started_by,
+                                           posted_at, posted_by, post_note) values
+          (${posted}, 1, ${hub}, 'hub', 'posted', now() - interval '2 minutes', ${manager.id},
+           now(), ${manager.id}, 'Quarterly count'),
+          (${live}, 1, ${otherHub}, 'hub', 'counting', now() - interval '2 minutes', ${manager.id},
+           null, null, null)`;
+        const line = (count: string, bin: string, serialId: string, expected: 0 | 1) =>
+          tx`insert into stock_count_lines (id, entity_id, count_id, bin_id, item_id, serial_id,
+                                            expected_qty, counted_qty, counted_by, counted_at)
+             values (${newId()}, 1, ${count}, ${bin}, ${pump}, ${serialId}, ${expected}, ${1 - expected},
+                     ${manager.id}, now() - interval '1 minute')`;
+        for (const f of [...own, ...others]) {
+          await tx`insert into serials (id, entity_id, item_id, serial_no, state, bin_id, created_by)
+            values (${f.serial}, 1, ${pump}, ${f.no}, 'in_stock', ${f.from}, ${owner.id})`;
+          await line(f.from === binA ? posted : live, f.from, f.serial, 1);
+          await line(posted, binB, f.serial, 0);
+          await tx`insert into stock_movements (id, entity_id, item_id, serial_id, from_bin_id, to_bin_id,
+                                                qty, reason, ref_type, ref_id, batch_id, moved_by) values
+            (${f.outId}, 1, ${pump}, ${f.serial}, ${f.from}, null, 1, 'count', 'stock_count', ${posted}, ${posted}, ${manager.id}),
+            (${f.inId}, 1, ${pump}, ${f.serial}, null, ${binB}, 1, 'count', 'stock_count', ${posted}, ${posted}, ${manager.id})`;
+          // Every movement has its cost, as app.stock_move() writes it.
+          await tx`insert into stock_movement_costs (movement_id, entity_id, unit_cost) values
+            (${f.outId}, 1, 10), (${f.inId}, 1, 10)`;
+          await tx`update serials set bin_id = ${binB} where id = ${f.serial}`;
+        }
+      }),
+    );
+  });
+
+  it('is gone from its old bin and found in the new one, on the review of the count that posted it', async () => {
+    const wanted = [...own, ...others].flatMap((f) => [
+      ...(f.from === binA
+        ? [{ serial_no: f.no, bin: 'SC-A1', expected: '1', counted: '0.000', moved: false }]
+        : []),
+      { serial_no: f.no, bin: 'SC-B1', expected: '0', counted: '1.000', moved: false },
+    ]);
+    for (const reader of POOLS) expect(await lines(posted, reader)).toEqual(wanted);
+  });
+
+  it('was in its old bin and has moved since, on the review of the live count that missed it', async () => {
+    const wanted = others.map((f) => ({
+      serial_no: f.no,
+      bin: 'SD-A1',
+      expected: '1',
+      counted: '0.000',
+      moved: true,
+    }));
+    for (const reader of POOLS) expect(await lines(live, reader)).toEqual(wanted);
+  });
+
+  afterAll(async () => {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`delete from stock_count_lines where count_id in (${posted}, ${live})`;
+        await tx`delete from stock_counts where id in (${posted}, ${live})`;
+      }),
+    );
+  });
+});
+
 describe('blind counting (owner, question B)', () => {
   it('hides a counted bin’s stock from a counter who cannot adjust, while the count is live', async () => {
     const t = inLetters(newId().slice(-6)).toUpperCase();

@@ -46,17 +46,20 @@ export interface DispatchActions {
  * The moves of the dispatch machine the person may make now: picking, readying, departing,
  * delivering and cancelling with `inventory.dispatch.write`, recording an e-way bill with
  * `inventory.eway.write` (Accounts or the Inventory Manager), each in the states the machine has;
- * and printing its packages' labels with `inventory.stock.move`, as every other label.
+ * and printing its packages' labels with `inventory.stock.move`, as every other label. Mark ready
+ * waits for something picked, and Send off for nothing to hold the dispatch: the sheet says what is
+ * missing in their place, and the commands check both again.
  */
 export function dispatchActions(
   state: DispatchStateView,
   can: { dispatch: boolean; eway: boolean; labels: boolean },
+  now: { picked: boolean; held: boolean },
 ): DispatchActions {
   return {
     pick: can.dispatch && state === 'draft',
-    ready: can.dispatch && state === 'draft',
+    ready: can.dispatch && state === 'draft' && now.picked,
     eway: can.eway && (state === 'draft' || state === 'ready' || state === 'in_transit'),
-    depart: can.dispatch && state === 'ready',
+    depart: can.dispatch && state === 'ready' && !now.held,
     deliver: can.dispatch && state === 'in_transit',
     cancel: can.dispatch && (state === 'draft' || state === 'ready'),
     // Packed, and not yet there: a label is stuck on before it leaves, or put back on the way.

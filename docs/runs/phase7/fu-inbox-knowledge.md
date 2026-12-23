@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who decides an agent's suggestion, and reading a knowledge file |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 16, reviewed and fixed by seat 15, all Opus 5.6 at high |
-| State | prepped: the queue and `main` taken in, every part and journey passed, the pictures made |
-| Next step | the lead's number for the migration and the merge |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migration is 0446 there) |
+| Next step | none |
 
 ## Brief
 The inbox offers work a role may not do, and a knowledge file cannot be read. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-public-knowledge:docs/14-reviews/2026-12-ux-audit/public-knowledge.md`, `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
