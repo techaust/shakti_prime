@@ -198,3 +198,11 @@ The first unit run found that `docs/data/data-dictionary.md` had been stale sinc
 
 ### 23-12-2026, seat 11 (lane 643): the review of `1ec46f0d8`, going on
 - **The whole security suite is green in one run on the empty database of this lane** (54332, `pnpm test:security`, one package at a time, nothing run before it, no rerun): db 3,554 passed in 110 files; domain 2,746 in 180; web 750 passed and 3 skipped in 70. The builder's failures were rows of the stopped run.
+- **Confirmed so far**, on the built app in Chromium, desktop and phone (a full table follows):
+  - **Medium:** the leave guard holds one Back only. A second Back with nothing pressed between, or Back, Escape, Back, leaves unasked and the role's changes are lost: Chrome lets a page hold Back once for each press on it (`use-leave-guard.ts`). The journey cannot see it, because Playwright's `evaluate` counts as a press.
+  - **Medium:** with no signal, the question's own code does not arrive, the error page shows and the role's changes are lost.
+  - **Medium:** choosing another company at the top drops a role's changes unasked.
+  - **Medium:** Cancel or Escape while a strong action runs closes the question, and the action still happens; its answer then closes whichever question is open (`confirm-dialog.tsx`).
+  - **Medium:** *Turn old key off* turns off another key than the one shown, when a colleague has turned that one off and made a new key meanwhile.
+  - **Medium:** unsaved outcomes and score rules are lost by a link or a reload with no question; the report above says they ask.
+  - **Low:** after *Keep editing* on a phone the menu still covers the page; *Try again* leaves the keyboard nowhere; words typed during a slow save of the outcomes are replaced.
