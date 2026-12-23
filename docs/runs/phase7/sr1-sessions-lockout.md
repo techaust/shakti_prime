@@ -6,8 +6,8 @@
 | Runs on | the PC, worktree `D:/shakti-wt/sr1-sessions-lockout`, Postgres on 54333, the app on 3013 (a PC day, 22-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the sign-in lock, how long a website session and a phone's sign-in last, the second factor on the phone, and a column only the auth module writes |
 | Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC; build Opus 5.5 high, 5h 5→2 (the window reset at 19:10 IST), 22-12-2026 10:57 to 14:16 UTC; fix round Opus 5.6 high on seat 3, 22-12-2026 (VM clock) 21:00 to 21:50 UTC |
-| State | the fix round of the triage's points A to J is done (seat 3, lane 462); K is accepted and L is another slice's |
-| Next step | both reviewers read the fixes again, then prep takes `main` in (Better Auth 1.7.31: run `auth.test.ts` and `mobile-auth.test.ts` again) on a fresh database (the journeys, the build, `js-budget`, the Linux baselines, `listHubs` on a fresh database), the migration's number after `main`'s last, and the lead's line: the phase 7 index |
+| State | prepped by seat 14 (lane 495) on `main` `6c3badf55`: every part, the journeys and the baselines pass, no picture changed; the triage's points A to J are fixed, K is accepted and L is another slice's |
+| Next step | both reviewers' second look at the fixes (a fix lane follows if they find something), then the lead integrates and adds the phase 7 index line |
 
 ## Brief
 Build the owner's decisions of 01-12-2026 on two findings of SR1 part one, with two follow-ups of SR1 part two:
@@ -419,3 +419,17 @@ Also add the case seat 1 found missing: an unknown email and a real one answer a
   - `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0. db 3555 (110 files), domain 2743 (180 files), web 778 and 3 skipped (70 files); `db:verify`: "every migration is applied as it is on disk".
   - `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0. Audit: 7 ignored (5 moderate, 2 high), all already reviewed; build "Tasks: 2 successful, 2 total" (0 cached); "Every page is within its budget (137 pages)"; gitleaks "21 commits scanned … no leaks found".
 - **Fixed:** nothing; the merge broke nothing.
+- **Journeys and Linux baselines** (`e2e:snap`, one project at a time, `fresh-db.sh` on 54333 before each run, on the build of the last part above; every run rc=0, with no failed and no retried journey):
+
+  | Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+  |---|---|---|
+  | desktop-light | 415 passed, 2 skipped (15.7 min) | 415 passed, 2 skipped (16.2 min) |
+  | desktop-dark | 394 passed, 23 skipped (16.1 min) | 394 passed, 23 skipped (17.8 min) |
+  | phone | 395 passed, 22 skipped (14.4 min) | 395 passed, 22 skipped (14.2 min) |
+
+- **Pictures:** none is new or changed, so there is none to look at and no baselines commit. That fits the slice: it adds no menu entry, seed row or website screen. Its one changed label on the website ("Signed in for 12 hours") is on the sessions screen, which no journey opens, so no picture shows it.
+- **Not covered here:** the field app's code screen has run under Jest only, never on a phone. No journey waits out the 12 hours or reaches the cap of 50; the suites cover both.
+- **For the lead:**
+  - `main` moved during the prep to `0bdb8d685` (#443, fu-dev-scripts: `tools/`, `AGENTS.md` and documents only, no migration, no app code or package). It is not taken in; `git merge-tree` finds no conflict.
+  - Both reviewers' second look at the fixes is not on this branch yet. A fix that touches code needs its suites again, and the journeys if it touches a website screen.
+  - Three read-only `docker` commands were run by the prep agent against its own rule (`docker ps`, `docker images`, and one table count by `docker exec` on this slot's database); nothing was changed by them.
