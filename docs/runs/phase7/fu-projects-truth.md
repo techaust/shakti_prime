@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the visit schedule and a project's end |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
 | State | built, reviewed (seat 7) and its seven findings fixed, seat 11, Opus 5.6 at high |
-| Next step | the lead confirms finding 3, then prep |
+| Next step | the lead answers the question on finding 3 (end of the Report section), then prep |
 
 ## Brief
 A PM Surya Ghar project cannot be given a visit, and several steps cannot be taken back. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-projects:docs/14-reviews/2026-12-ux-audit/projects.md`. **Needs:** nothing unmerged.
@@ -240,6 +240,20 @@ By Opus 5.6 at high, in the seat's cloud VM. **All seven findings are fixed. One
 **Follow-up, for both kinds of project:** the end of a project should cancel its open visits, with the event that tells the engineer. Until then they stay booked. The Complete project question does not mention visits; only the two Cancel questions do.
 
 **Also decided.** An ended project's page names the visits still to come, not a passed one nobody recorded.
+
+### Prep not started, 23-12-2026, seat 11 (lane 564): one question for the lead
+The lane's note says to stop if the review's fixes left something open. They left one thing, finding 3 (see *Fixes* above). `main` has not been taken in and no prep step has run.
+
+**The question: may the phone hold only a person's own visits and their crew's?** The fix does that. It takes back F3's own choice, "or a project they are on", so a project's manager no longer has the project's visits on their phone.
+
+| Answer | What it needs before prep |
+|---|---|
+| **Yes, keep it** (the seat's recommendation) | One line of copy in `apps/field/messages/en.json`: `jobs.noVisits`, "No visits booked.", becomes "You have no visits booked for this job.", because the job may have a colleague's visit. `today.noVisits` stays |
+| **No, managers see the project's visits** | A fix lane: the record says whether a visit is the person's own, the collection takes that shape, and Today and Mark visit done keep to their own |
+
+With a yes, the prep lane can make the copy change itself, if the answer says so.
+
+**Seen in a trial merge** with `main` at `abe37e9fa`, nothing kept: the only conflicts are the migration journal, the 0414 snapshot and the two generated documents in `docs/data/`. `main` has a 0414 of its own, so this slice's two migrations become 0415 and 0416 today.
 
 ## Review
 
