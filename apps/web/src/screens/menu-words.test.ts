@@ -50,4 +50,15 @@ describe('the names of screens and lines a staff page sends', () => {
       expect(kept(role).nav, role).toEqual(en.nav);
     }
   });
+
+  it('leave a sentence as the build compiled it, in a group that is cut and beside one', () => {
+    // `{count} waiting`, as next-intl's compiler writes it.
+    const compiled = [['count'], ' waiting'];
+    const messages = { shell: { inboxWaiting: compiled, menu: { home: 'Home', leads: compiled } } };
+    expect(
+      keepMessages(messages as unknown as Parameters<typeof keepMessages>[0], {
+        'shell.menu': ['leads'],
+      }),
+    ).toEqual({ shell: { inboxWaiting: compiled, menu: { leads: compiled } } });
+  });
 });

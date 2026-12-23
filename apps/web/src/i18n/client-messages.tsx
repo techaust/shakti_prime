@@ -8,26 +8,23 @@ import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
 /** For a group of names, by its place in the catalogue (`shell.menu`), the names to send. */
 export type KeptMessages = Readonly<Record<string, readonly string[]>>;
 
-/** The messages with only the names kept of each group named; the others are as they were. */
+/**
+ * The messages with only the names kept of each group named. Everything else is passed on as it is,
+ * since the build has compiled a sentence with a value in it into a list (`next.config.ts`).
+ */
 export function keepMessages(
   messages: AbstractIntlMessages,
   keep: KeptMessages,
-  under = '',
 ): AbstractIntlMessages {
-  const kept: AbstractIntlMessages = {};
-  for (const [key, value] of Object.entries(messages)) {
-    const place = `${under}${key}`;
-    const names = keep[place];
-    if (typeof value === 'string') kept[key] = value;
-    else if (names === undefined) kept[key] = keepMessages(value, keep, `${place}.`);
-    else {
-      const group: AbstractIntlMessages = {};
-      for (const name of names) {
-        const word = value[name];
-        if (word !== undefined) group[name] = word;
-      }
-      kept[key] = group;
-    }
+  const kept: AbstractIntlMessages = { ...messages };
+  for (const [place, names] of Object.entries(keep)) {
+    const [key = '', ...below] = place.split('.');
+    const group = kept[key];
+    if (group === undefined || typeof group === 'string') continue;
+    kept[key] =
+      below.length > 0
+        ? keepMessages(group, { [below.join('.')]: names })
+        : Object.fromEntries(Object.entries(group).filter(([name]) => names.includes(name)));
   }
   return kept;
 }
