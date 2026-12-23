@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who reads an order, and what of it |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | point 3 built; the whole security suite passed on an empty database, 23-12-2026 (seat 7); not yet reported done |
-| Next step | a fresh database on 54331 for the journeys, then the done report |
+| State | point 3 built; the whole security suite and the seven journeys beside this one passed on empty databases, 23-12-2026 (seat 7); this slice's own journey waits for one clean run |
+| Next step | a fresh database on 54331 for `e2e/orders-without-prices.spec.ts`, then the done report |
 
 ## Brief
 The Inventory Manager packs and sends every order, but can open only dealers' orders: one made from a quote is read through its lead, which the role does not read. The lead's advice, told to the owner on 23-12-2026, is that they open every order of their companies, without a price they may not see. Read ADR 0008, SECURITY §3, the policies of `sales_orders` and its lines, and fu-sales-truth's report (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`) first. **Needs:** nothing unmerged; fu-sales-truth merges first.
@@ -122,6 +122,15 @@ The two filtered lists grow with the table. They are fine at this size; an index
 | domain | 182 passed | 2,792 passed |
 | web | 71 passed | 786 passed, 3 skipped (none this slice's) |
 
-The journeys follow on a fresh database.
+**Journeys on an empty database, at `0fee1f249`**, one project after another (desktop-light, desktop-dark, phone), pictures not compared: `loans`, `dispatch`, `dispatch-gates`, `leads`, `projects`, `orders` and `reservations` passed in all three projects, 35 tests in each, with no retry. This slice's own journey failed in all three: its check for the order's whole rupees, 7531, met the same digits inside a stock bin's random id. No amount was in the page.
+
+**The journey, corrected in `68d5ef733`** (only the spec file changed):
+- the whole rupees count only as a number standing alone, and the General Manager's control must find them so;
+- it waits for every answer in flight before it judges, since one test in one run ended while an answer was being read;
+- it looks for the dispatch it made, by its number, so an earlier cancelled one does not stop it.
+
+It then passed twice in each project with no retry, but on records already used, after three draft dispatches left by its own failed runs were cancelled through the app. **That is not counted as the clean run.**
+
+**`/leads`** passed its 55 kB limit in all three projects. It weighs 50.3 kB with the tele-caller's 19 leads and 46.4 kB for a caller with 3, about 0.24 kB a lead, and holds none of this slice's words. A full page of 50 would be about 58 kB by that sum, near the 58.6 kB seen once on a database the suites had filled. `js-budget.json` says the limit leaves room for a full page; it no longer seems to. Not from this slice, and the limit is not touched.
 
 ## Review
