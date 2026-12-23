@@ -219,11 +219,46 @@ Earlier runs, not counted as the pass: dark and phone, 135 passed, on `27034d76a
 
 ## Review
 
-### 23-12-2026, seat 16 (lane 649): the review so far
+### 23-12-2026, seat 16 (lane 649): the review
 
-Opus 5.6 at high. Under review: `430bc7372` against `main` `fcae5097c` (they merge without a conflict). Still to finish: the screens' behaviour on a double press and a switched company.
+Opus 5.6 at high. Reviewed: `430bc7372` against `main` `fcae5097c`; the two merge without a conflict. **No critical or high finding: nothing here blocks the merge.** Three medium and five low.
 
-- **Approve names one total and approves another** (confirmed on the real commands). The approver's page read ₹1,120.00; the drafter changed the draft; the approval went through at ₹4,480.00.
-- **Cancel count from the list also cancels a count under way** (confirmed). The list still read Not started; two lines were already counted; the count was cancelled.
-- **Another company chosen in the top bar while a new order is being written**: the form keeps the first company (read in the code, being reproduced).
-- **Sound so far:** the ledger, summed by hand, matches the balances, the stock list and the stock card after every step below; every command pressed twice moved stock once.
+"Run" below means the real commands and queries on this slot's own new database, or the real components in a throwaway DOM with the server actions stood in for. Both scripts were kept outside the repository. Nothing was seen in a browser.
+
+| # | Severity | Where | What is wrong | What happens to the person | Fix |
+|---|---|---|---|---|---|
+| 1 | Medium, confirmed (component run; that the top bar's switch keeps the form's state is read in the code) | `apps/web/src/components/procurement/order-form.tsx:87`, `:228` | The company is copied into the form's state once. Before this slice the form sent the page's company. | Someone fills an order in company 1 and changes the top bar to company 2: the form still sends company 1 and is refused with "You don't have access to this". From All companies to company 2 the Company box goes, the form sends company 0, and says "Some details are missing". Neither can be put right without starting again. No order is made in a wrong company. | Send `companies === undefined ? entityId : Number(companyId)` |
+| 2 | Medium, confirmed (run) | `apps/web/src/components/procurement/order-actions.tsx:144`, `:246`; `ApprovePurchaseOrderInput` | Approve now names a total, but it is the total from when the page loaded, and the command is not told which total was seen. | The approver's page read ₹1,120.00; the drafter changed the quantity; one Approve order approved ₹4,480.00. The approver's own limit is still checked on the real total. The gap is older than this slice; the sentence that states the figure is new. | Read the order again when the dialog opens (narrows it). To close it, send the total or `updated_at` seen and refuse when it differs: a change to the command, so the lead's word |
+| 3 | Medium, confirmed (run) | `apps/web/src/components/inventory/counts/counts-screen.tsx` (Cancel count); `en.json` `cancel.intro` | The list offers Cancel count on a row that read Not started when the page loaded. The command also cancels a count under way or in review, and the dialog does not say counted lines are lost. | The list was open; the store counted two lines; Cancel count went through and the counting was thrown away. Stock did not move. | Read the count again when the dialog opens and stop if it has started; or say in the dialog that anything already counted is lost |
+| 4 | Low, confirmed (component run) | `order-form.tsx:427` | Save draft is not held after it succeeds, while the order's page opens. Receive goods is (`post.pending` or `saved`). Older than this slice. | A second press in that moment sends a second key and makes a second draft. | The same `saved` flag as Receive goods; one line and a state |
+| 5 | Low, plausible | `apps/web/src/components/inventory/counts/review-screen.tsx:404` | The number of lines that change stock is the loaded page's. | If the count is sent back, recounted and handed in again meanwhile, the question names the old number. In my run it said 3 and 2 lines moved. | As 3 |
+| 6 | Low, plausible (the sentence is confirmed, the person is not) | `order-actions.tsx:144` | With no total, the question reads "for  with GST". | Under All companies, a person who may approve in this company but reads no rates in another is offered Approve with no figure, and is then refused. Send off can likewise be offered with its payment hold untold. | Offer Approve only when `approvalHolds` was answered |
+| 7 | Low, confirmed (component run) | `order-actions.tsx:422` | A refused Approve is still shown when the dialog is closed and opened again, and the page is not read again. | The person reads an old refusal as a new one. | Clear the failure when the dialog closes |
+| 8 | Low, confirmed (run) | `en.json` `po_approval_limit`, `needsExecutive` | The rule holds a total at the limit too; the words say "above". | At exactly ₹2,00,000 the sentence is untrue. | "at or above" |
+
+**The ledger, added up by hand.** For each bin I summed the movements in SQL and compared them with the balance, the stock list and the stock card. Over the whole database, 75 bin and item pairs, none differs and none is negative.
+
+| Step | Pressed twice, then again on a new form | Refused half-way | Stock after |
+|---|---|---|---|
+| Dispatch of 4 from 10 | made, picked, readied, sent and delivered once each; the new form is refused | Send off with no e-way bill, and with another vehicle: nothing moved | 6 left |
+| Another dispatch, 3 picked, cancelled | once | | the 3 back in their bin, still held for the order |
+| Count posted | once | Post with stock set aside for orders: none of the three lines moved | 10 to 7, 10 to 12, 10 unchanged |
+| Count cancelled | once | | unchanged |
+| Goods received short, 6 of 10 | once | over the order, a serial missing, a serial already in stock: nothing received, on any line | 6, order part received |
+| The rest, then that receipt reversed | once | the old page's 10 again: refused | 10, then 6 again |
+| Bin to bin, 9 | once | | 9 in the new bin |
+| Hub to hub, 5 of 9 | once | | 4 left, 5 on the way, then 5 at the other hub |
+
+**What the lists hid and show now** (115 dispatches to pick and 115 open returns in each of two companies). Before, the newest 50 only, with no word of the other 65. Now every row once, over three pages, oldest first, and the number shown is the number reached, for Executive, General Manager, Inventory Manager, Store Manager, Project Manager and Accounts. A sales team lead, a tele-caller and a field engineer reach none and are told 0. The other company is refused to all nine roles.
+
+**The approval and its three holds.** Drafter, another Inventory Manager and an Executive, each on a small order, one rupee below the limit, at the limit, with no rate and with no GST rate: the sheet's first hold is the command's refusal in all 15, and where it says nothing the command approves. The total and the holds reach Accounts and no figure reaches the General Manager or Store Manager; another company finds no order.
+
+**The questions.** Two presses inside one dialog send once (Approve, Post count, Save receipt). An answer lost on Receive goods is sent again under the same key, so it is received once. Post count asks only after a reason is written, and says how many lines. The vendor and leave questions keep the lines on Not now.
+
+**Read and found sound.** The gate, ledger, definers and approval rule are unchanged; no migration, table, permission or event. `readDispatchHolds` answers reasons only. Paging is by keyset and keeps its order. The words on who records each thing match the roles' seeded permissions. The changed tests follow changed behaviour; none is weakened. The design's Built record matches the code; API, DATABASE and SECURITY need no line.
+
+**The store's day on a phone** was judged from the code and the specs only: no new layout, and the boxes stack in one column. Tables cut at that width are the visual build's. While a dispatch is held, its only strongly coloured button is Cancel dispatch, as the builder says; the visual build should take that first.
+
+**Not run by me**
+- No journey: this session may not sign in. Specs read, not run: `dispatch`, `dispatch-gates`, `inventory`, `purchase-orders`, `returns`, `stock-counts`. No screenshot was compared.
+- Resting on the builder's report: the journeys, the three security suites, lint, typecheck, format, copy lint, build, `js-budget` and the `EXPLAIN` figures.
