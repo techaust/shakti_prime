@@ -82,7 +82,7 @@ function withAnswers(items: InboxItemDto[], read: ReadonlyMap<string, Answers>):
  */
 export function useWroteAgain(
   items: readonly InboxItemDto[],
-  opened: string | undefined,
+  opened: InboxItemDto | undefined,
   update: (change: (items: InboxItemDto[]) => InboxItemDto[]) => void,
 ): void {
   const waiting = items.some((item) => item.answers !== null);
@@ -103,7 +103,8 @@ export function useWroteAgain(
       document.removeEventListener('visibilitychange', ask);
     };
   }, [waiting]);
+  const replying = opened === undefined || opened.answers === null ? undefined : opened.id;
   useEffect(() => {
-    if (opened !== undefined) void again();
-  }, [opened]);
+    if (replying !== undefined) void again();
+  }, [replying]);
 }

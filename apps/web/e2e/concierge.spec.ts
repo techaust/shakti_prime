@@ -130,7 +130,9 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     const signature = signatureOf(delivery, JOURNEY_SERVER_ENV.WHATSAPP_APP_SECRET);
     expect((await postDelivery(request, delivery, signature)).status()).toBe(200);
     // The page asks every 15 seconds.
-    await expect(dialog.getByRole('status')).toContainText(WROTE_AGAIN, { timeout: 40_000 });
+    await expect(dialog.getByRole('status').getByText(WROTE_AGAIN)).toBeVisible({
+      timeout: 40_000,
+    });
     await expect(words).toHaveValue(CONCIERGE_JOURNEY.edited);
     await expect(dialog.getByRole('link', { name: /^Open the chat/ })).toHaveAttribute(
       'target',

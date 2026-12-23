@@ -49,6 +49,9 @@ function before(month: string): string {
 
 const thisMonth = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
 
+/** The button of a spend's receipt, which the keyboard reaches; the file box it opens is hidden. */
+const RECEIPT_BUTTON = 'button[aria-controls$="-receipt"]';
+
 /** Opens a claim of `total` from the list's view `view`. */
 async function openClaim(page: Page, view: string, total: string) {
   await page.goto(`/finance/expenses?company=${String(J.entityId)}&view=${view}`);
@@ -209,7 +212,7 @@ test.describe('the person', () => {
     await expect(refusedSpend.getByRole('alert')).toHaveText(
       'A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.',
     );
-    await expect(refusedSpend.getByRole('button', { name: /^Receipt/ })).toBeFocused();
+    await expect(refusedSpend.locator(RECEIPT_BUTTON)).toBeFocused();
     await expect(
       other.getByText('A receipt is already saved for this spend. Upload another to replace it.'),
     ).toHaveCount(0);
@@ -248,7 +251,7 @@ test.describe('the copy of a claim with a receipt that cannot be used', () => {
     await page.getByRole('button', { name: 'Save for later' }).click();
     const sentence = "We couldn't find this receipt photo. Add the photo again.";
     await expect(spend(2).getByRole('alert')).toHaveText(sentence);
-    await expect(spend(2).getByRole('button', { name: /^Receipt/ })).toBeFocused();
+    await expect(spend(2).locator(RECEIPT_BUTTON)).toBeFocused();
     await expect(page.getByText(sentence)).toHaveCount(1);
     await expect(page.getByText(saved)).toHaveCount(2);
     await expect(spend(2).getByText(saved)).toHaveCount(0);

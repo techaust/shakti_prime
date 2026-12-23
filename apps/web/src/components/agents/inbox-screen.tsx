@@ -193,7 +193,7 @@ export function InboxScreen({
   const listed = (item: InboxItemDto | undefined) => items.find((i) => i.id === item?.id);
   const asked = listed(asking?.item);
   const edited = listed(editing);
-  useWroteAgain(items, asked?.id ?? edited?.id, (change) => {
+  useWroteAgain(items, asked ?? edited, (change) => {
     setList((now) => {
       const next = change(now.items);
       return next === now.items ? now : { ...now, items: next };

@@ -233,9 +233,13 @@ describe('a message that comes after the page was read', () => {
     expect(card(1).textContent).not.toContain(words.answers);
   });
 
-  it('is asked for only while a drafted reply is listed', async () => {
-    await open([reply(1, null, { agent: 'agent:copilot', actionType: 'crm.task.create' })]);
+  it('is asked for only while a drafted reply is listed, and at once only for one opened', async () => {
+    const task = reply(1, null, { agent: 'agent:copilot', actionType: 'crm.task.create' });
+    await open([task]);
     await poll();
+    expect(read()).toBe(0);
+    await unmount();
+    await open([task, reply(2, asked)]);
     await ask(1, 'a');
     expect(read()).toBe(0);
   });
