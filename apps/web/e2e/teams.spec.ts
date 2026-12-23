@@ -25,7 +25,7 @@ import { E2E_PASSWORD, SNAPSHOT_COMPANY, SNAPSHOT_TEAM } from './support/users';
 
 const COMPANY = 'RCREF';
 
-/** The team and the people of one run, named by the first journey for the second. */
+/** The team and the people of one run, named by the first journey for the ones after it. */
 interface Run {
   team: string;
   lead: string;
@@ -92,7 +92,7 @@ async function addLead(page: Page, name: string): Promise<void> {
 }
 
 test.describe('a company’s first team, made through the screens alone', () => {
-  // The second journey goes on with the first one's team; a mailed link works once.
+  // Each journey goes on with the first one's team; a mailed link works once.
   test.describe.configure({ mode: 'serial', retries: 0 });
   test.use(signedInAs('executive'));
 
@@ -126,7 +126,8 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await invite(page, run.lead, 'Sales Team Lead', run.team);
     await invite(page, run.caller, 'Tele-Caller (Cold Calling)', run.team);
     await openAdmin(page, '/admin/teams');
-    await expect(rowOf(teams, run.team)).toContainText(run.lead);
+    // Nobody leads the team until the invited team lead has signed in.
+    await expect(rowOf(teams, run.team)).toContainText(`${run.lead} (invited)`);
     await rowOf(teams, run.team)
       .getByRole('button', { name: /2 people in/ })
       .click();
@@ -223,6 +224,79 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await lead.goto('/leads');
     await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
     await context.close();
+  });
+
+  test('a team is archived once the leads somebody left on it are moved', async ({ page }) => {
+    test.setTimeout(180_000);
+    const second = `Second ${run.team}`;
+    await openAdmin(page, '/admin/teams');
+    await page.getByRole('button', { name: 'Add a team' }).first().click();
+    const add = page.getByRole('dialog', { name: 'Add a team' });
+    await expect(add.getByText(`The team will belong to ${COMPANY}.`)).toBeVisible();
+    await add.getByLabel('Team name').fill(second);
+    await add.getByRole('button', { name: 'Add team' }).click();
+    await expect(page.getByText(`${second} is added.`)).toBeVisible();
+
+    // The caller goes to it with their lead, and then to another company without it.
+    const rolesOf = async () => {
+      await page.getByRole('button', { name: `Actions for ${run.caller}` }).click();
+      await page.getByRole('menuitem', { name: 'Change roles' }).click();
+      return page.getByRole('dialog', { name: `Change roles for ${run.caller}` });
+    };
+    const people = (team: string) => page.getByRole('dialog', { name: `People in ${team}` });
+    const openPeople = async (team: string, count: RegExp) => {
+      await openAdmin(page, '/admin/teams');
+      await rowOf(dataGrid(page, 'Teams'), team).getByRole('button', { name: count }).click();
+    };
+    await openPeople(run.team, /3 people in/);
+    await people(run.team).getByRole('link', { name: run.caller }).click();
+    await page.waitForURL('**/admin/users?person=*');
+    let dialog = await rolesOf();
+    await dialog.getByLabel(`Team in ${COMPANY}`).selectOption({ label: second });
+    await expect(dialog.getByText('This team has no team lead yet')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save roles' }).click();
+    await expect(dialog).toBeHidden();
+    await showCompany(page, 'All companies');
+    dialog = await rolesOf();
+    await dialog
+      .getByLabel('Shakti Supreme', { exact: true })
+      .selectOption({ label: 'Tele-Caller (Cold Calling)' });
+    await dialog.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'No access' });
+    await dialog.getByRole('button', { name: 'Save roles' }).click();
+    await expect(dialog).toBeHidden();
+
+    // The lead is in the way of the archive, which says so and what to do.
+    await openAdmin(page, '/admin/teams');
+    const row = rowOf(dataGrid(page, 'Teams'), second);
+    await expect(row).toContainText('1 open lead left behind');
+    const archive = page.getByRole('dialog', { name: `Archive ${second}` });
+    const openArchive = async () => {
+      await page.getByRole('button', { name: `Actions for ${second}` }).click();
+      await page.getByRole('menuitem', { name: 'Archive' }).click();
+      await archive.getByRole('button', { name: 'Archive team' }).click();
+    };
+    await openArchive();
+    await expect(archive.getByText('1 open lead is still on this team.')).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await page.keyboard.press('Escape');
+
+    // Moved from the people of the team, though the person works in another company now.
+    await row.getByRole('button', { name: `No one in ${second}` }).click();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await people(second)
+      .getByRole('button', { name: `Move all leads of ${run.caller}` })
+      .click();
+    const move = page.getByRole('dialog', { name: `Move all leads from ${run.caller}` });
+    await move.getByLabel('Give the leads to').selectOption({ label: run.later });
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await move.getByRole('button', { name: 'Move leads' }).click();
+    await expect(page.getByText(`1 lead moved from ${run.caller}.`)).toBeVisible();
+    await expect(row).not.toContainText('left behind');
+
+    // Archived, and focus is where the next team is added.
+    await openArchive();
+    await expect(page.getByText(`${second} is archived.`)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a team' }).first()).toBeFocused();
   });
 });
 
