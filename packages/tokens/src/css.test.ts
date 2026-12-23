@@ -81,6 +81,20 @@ describe('generated CSS', () => {
     expect(css).not.toMatch(/--font-[a-z0-9-]+-size: \d+px/);
   });
 
+  it('draws the page title smaller and the body larger on a phone, after the sizes of a page', () => {
+    const css = renderTokensCss();
+    const phone = css.slice(css.indexOf('@media (max-width: 767.98px) {'));
+    expect(css.indexOf('--font-h1-size: 1.5rem;')).toBeLessThan(css.length - phone.length);
+    for (const line of [
+      '--font-h1-size: 1.375rem;',
+      '--font-h1-line: 1.75rem;',
+      '--font-body-size: 0.9375rem;',
+      '--font-body-line: 1.375rem;',
+      '--font-numeric-size: 0.9375rem;',
+    ])
+      expect(phone.slice(0, phone.indexOf('\n}\n'))).toContain(line);
+  });
+
   it('contains no raw hex outside the theme blocks of tailwind.css', () => {
     expect(renderTailwindCss()).not.toMatch(/#[0-9a-f]{6}/i);
   });

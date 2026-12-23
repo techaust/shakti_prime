@@ -41,7 +41,6 @@ import {
   MessageSquareText,
   Package,
   PhoneCall,
-  Palette,
   Percent,
   Plug,
   // FN4 stock valuation reconciliation
@@ -832,7 +831,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     requires: [{ key: 'privacy.read', scope: 'entity' }],
   },
-  { id: 'design', href: '/design', label: 'design', icon: Palette, group: 'more', requires: [] },
 ];
 
 /**

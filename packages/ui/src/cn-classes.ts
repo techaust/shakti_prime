@@ -145,6 +145,7 @@ export const classConfig = (): Config<string, string> => ({
           'figure',
           'h1',
           'h2',
+          'question',
           'h3',
           'body',
           'body-dense',

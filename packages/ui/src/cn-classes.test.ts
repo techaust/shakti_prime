@@ -16,6 +16,7 @@ const full = extendTailwindMerge({
         'figure',
         'h1',
         'h2',
+        'question',
         'h3',
         'body',
         'body-dense',
