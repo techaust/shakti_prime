@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): parts every screen will use |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, reviewed and fixed on seat 8, Opus 5.6 at high |
-| State | reviewed, its findings fixed |
-| Next step | the prep, after `vs-kit` |
+| State | reviewed, its findings fixed, and prepped on `vs-kit` and the `main` of 458 |
+| Next step | the lead: takes today's `main` (one conflict, with 470) and opens the pull request |
 
 ## Brief
 Section 5 of [the borders between the visual briefs](visual-borders.md) gives the kit what two or more areas ask and `vs-kit` did not build. Read it with [the visual build's rules](visual-build.md), vs-kit's run file with its report, and the brief of each area named, for how it will use the part. **Needs:** `feat/vs-kit`; its review may change a part: take the branch in again when it does.
@@ -174,7 +174,57 @@ After the whole typecheck, one line of `theme-frame.tsx` changed; the build, `js
 **Not run:** the whole-repository lint; the security suite (no schema, command or query changed); the other areas' journeys; pictures were not made or compared; a real screen reader, phone, Safari or Firefox.
 
 ### Integration prep, 23-12-2026, seat 5 (lane 675), in the cloud
-Under way: every part of integrate.sh passes; desktop-light and desktop-dark are done; phone part 1 is nearly through
+The branch passes every part of `integrate.sh` and every journey on `main` as it was when I started. **`main` has moved since, and it now conflicts in one file** (point 1 of "For the lead").
+
+#### 1. The review
+All 13 findings were checked in the code before the merge, and each fix is there. Open is only the half of finding 11 that the fix report names: amounts that break in `card-list.tsx`, which is the app's and a follow-up. The merge broke nothing, so no code was changed here.
+
+#### 2. The merge
+- **Merged:** `feat/vs-kit` at `607dd4b17` by `e721700bf`, then `main` at `9c6bf2371` (454, 458 and 463) by `2f1ff0053`. Neither had a conflict.
+- **`en.json`** is the only file both sides changed. It is `main`'s with exactly the keys of the two kit slices. No key stands twice in it, in `packages/ui/package.json`, in `js-budget.json` or in the copy-lint list.
+- **Migrations:** the slice has none, so `renumber-migrations.mjs` was not run, and there is no function, check or foreign key to compare. `packages/db`, `domain` and `contracts` are `main`'s. `db:generate` reports no changes, and `db:docs` changed no file.
+- **The kit's rules on the new screens of 454, 458 and 463** (classes, text sizes, who reads the catalogue whole) pass as they are.
+
+#### 3. integrate.sh, on a fresh database on 54340
+| Part | Verdict | What it counted |
+|---|---|---|
+| install lint format copylint generated typecheck | INTEGRATION PARTIAL | every step 0; typecheck 12 tasks |
+| unit | INTEGRATION PARTIAL | `web` 2,233 and 1 skipped, `domain` 4,292, `contracts` 381, `ui` 246, `tokens` 209, `db` 208, `tally-connector` 148 and 1 skipped, `voice-agent` 62, `voice` 51, `copy-lint` 20, `field` 250 |
+| security dbverify, first run | INTEGRATION FAILED | `db` 1 failed, 3,593 passed; `domain` and `web` did not run |
+| security dbverify, run again whole | INTEGRATION PARTIAL | `db` 3,594, `domain` 2,810, `web` 799 and 3 skipped; every migration applied as on disk |
+| audit build jsbudget gitleaks | INTEGRATION PARTIAL | 137 pages within their limits, none raised: `/design` 232.0 of 243 kB, `/quotes/new` 182.8 of 191. 24 commits scanned, no leak |
+
+**The failed run was chance, and nothing was changed for the second one.** `handover-cmc.test.ts:698` ("prints from records only…") asks that the printed kit does not hold the digits `4821`, and the kit's own random id was `01a2a397-2574-75d9-af11-0274821b1a30`. The test is `main`'s and can fail again on any branch, in CI too: it should leave the ids out first.
+
+#### 4. The journeys and the pictures
+One project and one part at a time (`E2E_PART`), each on a fresh database on 54332, with `--update-snapshots=changed`. The comparing run is CI's.
+
+| Project | Part | Passed | Skipped | Failed or flaky | Pictures |
+|---|---|---|---|---|---|
+| desktop-light | 1 | 261 | 2 | 0 | 1 changed, 1 new |
+| desktop-light | 2 | 238 | 0 | 0 | none |
+| desktop-dark | 1 | 254 | 9 | 0 | 1 changed, 1 new |
+| desktop-dark | 2 | 217 | 21 | 0 | none |
+| phone | 1 | 254 | 9 | 0 | 2 changed, 1 new |
+| phone | 2 | 217 | 21 | 0 | none |
+
+I opened every one of them, and compared each changed one with its old one row by row:
+- **`design-more`, new in the three projects:** the further parts at a page's width and in the four themes.
+- **`design-parts`, changed in the three projects:** the third tab, and 4 px more between the choices and between the questions. The slice gives both galleries one `Shelf`, whose gap is 24 px where that gallery had 20. Everything else is the same but for faint edges of lines and curves.
+- **`design`, changed on the phone:** the third tab, half in sight at the edge, since the row of tabs slides. Nothing else.
+- No other picture changed.
+
+**The phone's `design-more` shows a line that a phone does not:** "The clock stands still while you are here." The fix of finding 10 is right, and its journey passes on the phone. For the moment of a full-page picture, Playwright's browser says it has a mouse; a bare page of my own did the same, both times I tried.
+
+The pictures went in as each project's part ended, in three commits "test(e2e): vs-kit-more's Linux baselines (…)": `e628aceac`, `5965e5683` and `a71316815`.
+
+#### 5. For the lead
+1. **`main` moved while this ran:** at `809114a64` it holds `vs-kit` (465), 466, 467, 468 and 470. As told, I kept to the commits I had named, and nothing here ran on that `main`.
+   - **470 conflicts in `(bos)/design/page.tsx`,** in one place. Keep this slice's three lines (`view, reply, sort`, `one`, `shown`) and `main`'s `const screens = shellNav(principal.permissions);`, and drop `main`'s `const parts = …`. The other four merge without a conflict.
+   - They bring 63 pictures of other screens, so the pictures here should be compared again after that merge.
+2. **`design` on the computer, light and dark, still shows two tabs.** The third is a smaller change than the 300 pixels a picture may differ by, so `--update-snapshots=changed` kept the old ones, and their journey passes with them. To have them right: `--update-snapshots=all --grep "the design preview"` in both projects.
+3. The chance failure of `handover-cmc.test.ts` in part 3 above wants a small fix of its own.
+4. As in `vs-kit`'s prep: on a phone the company switcher's arrows run into the search button. The old pictures have it too.
 
 ## Review
 
