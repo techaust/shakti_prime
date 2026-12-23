@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   AGENT_FORBIDDEN_PERMISSIONS,
   hasGrant,
@@ -443,9 +444,9 @@ describe('the completeness check asked with a project answers only for that cust
 
   type Answer = string[] | { code: string | undefined; message: string };
   interface Ask {
-    account: string;
+    account: string | null;
     project: string | null;
-    entityId?: number;
+    entityId?: number | null;
   }
 
   /** The person who owns both customers and no project, and is asked nothing. */
@@ -667,6 +668,36 @@ describe('the completeness check asked with a project answers only for that cust
     const inTwo = principalFor('project_manager', [2]);
     expect(await ask(inTwo, { account, project: theirs })).toEqual(REFUSAL);
     expect(await askStep(inTwo, theirs)).toMatchObject({ code: '42501' });
+  });
+
+  it('refuses a call that names no company, whatever else it names and whoever asks', async () => {
+    const askers = {
+      documents: principalFor('project_manager', [1]),
+      projects: holding([{ key: 'projects.read', scope: 'entity' }]),
+      engineer,
+      seller: holding([{ key: 'documents.read', scope: 'own' }], { id: seller.id }),
+    };
+    const answers: unknown[] = [];
+    for (const [who, principal] of Object.entries(askers)) {
+      for (const a of [account, null]) {
+        for (const p of [theirs, null]) {
+          const answer = await ask(principal, { account: a, project: p, entityId: null });
+          if (!isDeepStrictEqual(answer, REFUSAL)) {
+            answers.push({ who, customer: a !== null, project: p !== null, answer });
+          }
+        }
+      }
+    }
+    expect(answers).toEqual([]);
+  });
+
+  it('refuses a project with no customer named, and own scope with neither', async () => {
+    const manager = principalFor('project_manager', [1]);
+    expect(await ask(manager, { account: null, project: theirs })).toEqual(REFUSAL);
+    expect(await ask(engineer, { account: null, project: theirs })).toEqual(REFUSAL);
+    expect(await ask(engineer, { account: null, project: null })).toEqual(REFUSAL);
+    // A reader of the whole company's documents may ask: of no customer, no paper is filed.
+    expect(await ask(manager, { account: null, project: null })).toEqual(SURVEY);
   });
 
   it('answers an agent only for a project it reads, with that project’s customer', async () => {

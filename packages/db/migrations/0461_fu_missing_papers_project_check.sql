@@ -4,7 +4,8 @@
 -- Now a project it is given must be of the company and the customer named, for every caller, and a
 -- caller without documents.read over the customer must read it, as app.project_missing_documents()
 -- asks before it calls this: a step's guard and a subsidy stage's answer as before. projects.write
--- alone opens nothing. Every other line, the signature, the owner and the grants stand.
+-- alone opens nothing. A call that names no company is refused too: its right was null, and a null
+-- raised nothing (SECURITY §4). Every other line, the signature, the owner and the grants stand.
 create or replace function app.documents_missing(
   p_entity_id smallint, p_account_id uuid, p_project_id uuid, p_flow text, p_step_key text
 ) returns text[]
@@ -15,22 +16,23 @@ begin
   -- reads the project: projects.read for the whole company, or own on a project of theirs. A project
   -- named is always one of this company and this customer. One refusal for every reason, so it tells
   -- no project that exists from one that does not.
-  if not (p_entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
-          and (p_project_id is null
-               or exists (select 1 from public.projects p
-                           where p.id = p_project_id
-                             and p.entity_id = p_entity_id
-                             and p.account_id = p_account_id))
-          and (app.has_perm('documents.read:entity')
-               or (app.has_perm('documents.read:own')
-                   and exists (select 1 from public.account_entities ae
-                                where ae.account_id = p_account_id
-                                  and ae.entity_id = p_entity_id
-                                  and ae.owner_id = app.user_id()))
-               or (p_project_id is not null
-                   and (app.has_perm('projects.read:entity')
-                        or (app.has_perm('projects.read:own')
-                            and app.project_is_mine(p_project_id)))))) then
+  -- `is true`: a call that names no company has no right to decide, and is refused like the rest.
+  if not ((p_entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+           and (p_project_id is null
+                or exists (select 1 from public.projects p
+                            where p.id = p_project_id
+                              and p.entity_id = p_entity_id
+                              and p.account_id = p_account_id))
+           and (app.has_perm('documents.read:entity')
+                or (app.has_perm('documents.read:own')
+                    and exists (select 1 from public.account_entities ae
+                                 where ae.account_id = p_account_id
+                                   and ae.entity_id = p_entity_id
+                                   and ae.owner_id = app.user_id()))
+                or (p_project_id is not null
+                    and (app.has_perm('projects.read:entity')
+                         or (app.has_perm('projects.read:own')
+                             and app.project_is_mine(p_project_id)))))) is true) then
     raise exception 'documents_missing needs documents.read over the customer, or a project'
       using errcode = 'insufficient_privilege';
   end if;

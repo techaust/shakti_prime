@@ -66,26 +66,38 @@ One migration; `packages/db/tests/security/documents.test.ts`; the one entry of 
 ### 23-12-2026, seat 19 (lane 779), points 1 and 2, before the full suite
 
 **Built**
-- `packages/db/migrations/0461_fu_missing_papers_project_check.sql` (journal place 452, snapshot 0452, so it moves at the merge like any other): `app.documents_missing()` from its latest text, which is still 0365's. A project it is given must be of the company and the customer named, for every caller. Without `documents.read` over the customer the caller must read the project: `projects.read:entity`, or `projects.read:own` and `app.project_is_mine()`. `projects.write` opens nothing. The signature, owner, `search_path`, grants, refusal wording and the survey photo clause stand.
+- `packages/db/migrations/0461_fu_missing_papers_project_check.sql` (journal place 452, snapshot 0452, so it moves at the merge like any other): `app.documents_missing()` from its latest text, which is still 0365's. A project it is given must be of the company and the customer named, for every caller. Without `documents.read` over the customer the caller must read the project: `projects.read:entity`, or `projects.read:own` and `app.project_is_mine()`. `projects.write` opens nothing. A call that names no company is refused: its right was null, so nothing was raised and the answer was "nothing is missing" (the old text had this too, and it told nothing of a customer); the condition is now asked with `is true`, as `app.scope_ok()` is (SECURITY §4). The signature, owner, `search_path`, grants, refusal wording and the survey photo clause stand.
 - `packages/db/tests/security/phase4-sweep.test.ts`: the function's `engineers` line is gone, and nothing else in the file changed.
-- `packages/db/tests/security/documents.test.ts`: 24 new cases (37 before, 61 now), each asked on `app_user` and `app_reader`, and beside `app.project_missing_documents()` where the brief asks.
+- `packages/db/tests/security/documents.test.ts`: 26 new cases (37 before, 63 now), each asked on `app_user` and `app_reader`, and beside `app.project_missing_documents()` where the brief asks.
 - `docs/05-database.md` §4.1, the function's row; `docs/data` made again.
 
 **Who calls it.** In SQL only `app.project_missing_documents()`, which reads the project first and passes its own company and customer, so each condition added is already true there. The step's guard (`move-project.ts:43`), the subsidy triggers (0340, 0359), the request, the queue and the Orchestrator all go through it. In TypeScript only `missingDocuments()` (`queries/documents/documents.ts:136`), whose one caller passes no project (`actions/documents.ts:62`). No branch on GitHub writes the function again (searched 23-12-2026).
 
 **The tests on the function as it was** (`69a998263`): 14 failed and 118 passed, 12 in `documents.test.ts` and 2 in the sweep, each because the call was answered. With the migration (`37861dac5`), the six files documents, phase4-sweep, projects, subsidy, grants and right-deciders: 668 passed.
 
-**Each condition taken out alone**, on the two files (132 cases); the function was put back and its hash compared:
+**A call that names nothing,** on both pools, for a reader of the whole company's documents, a reader of the whole company's projects, the engineer on the project and the customer's owner:
+
+| Company | Customer | Project | Before `is true` | Now |
+|---|---|---|---|---|
+| none | named or not | none | "nothing is missing" to `documents.read:entity`; the others refused | refused |
+| none | named or not | named | refused | refused |
+| named | none | named | refused | refused |
+| named | none | none | every paper to `documents.read:entity`, refused at own scope | the same: that right is decided, and no customer has no papers |
+
+`right-deciders.test.ts` asks only functions that answer yes or no, so this one has its own case, which failed on the first text of the migration.
+
+**Each condition taken out alone**, on `documents.test.ts` and the sweep (134 cases), on the final text; the function was put back and its hash compared:
 
 | Taken out | Cases that fail |
 |---|---|
-| the company in the request | 4 |
-| no project given is allowed | 4 |
+| `is true` | 1 |
+| the company in the request | 5 |
+| no project given is allowed | 5 |
 | the project's id | 8 |
 | the project's company | 1 |
-| the project's customer | 7 |
-| the whole project clause | 8 |
-| `documents.read:entity` | 4 |
+| the project's customer | 8 |
+| the whole project clause | 9 |
+| `documents.read:entity` | 5 |
 | `documents.read:own` | 1 |
 | the customer's owner: customer, company, person | 1, 1, 8 |
 | a project must be given for `projects.read` | 1 |
@@ -93,9 +105,9 @@ One migration; `packages/db/tests/security/documents.test.ts`; the one entry of 
 | `projects.read:own` | 2 |
 | `app.project_is_mine()` | 6 |
 
-The first round showed no case for the owner's customer, so one was added (`3cc9ed515`). The survey photo clause is held by `packages/domain/tests/commands/field-jobs.test.ts`; taking it out waits until after the full run, since the db suite may not follow the domain suite.
+An earlier round showed no case for the owner's customer, so one was added (`3cc9ed515`). These probes ran without the suite's set-up, which rightly refuses a database whose applied migration differs from the file. The survey photo clause is held by `packages/domain/tests/commands/field-jobs.test.ts`; taking it out waits until after the full run, since the db suite may not follow the domain suite.
 
-**Checks on `3cc9ed515`:** typecheck 12 of 12; eslint on `packages/db/tests` and `packages/db/src` clean; `format:check` clean; `@shakti/db` unit tests 240 passed; `db:generate` finds no change; `db:verify` passes. `check-doc-links.py` names two lines, both on `main` and not of this slice (`fu-label-files.md`, `vs-kit.md`).
+**Checks on the commit of this text:** typecheck 12 of 12; eslint on `packages/db/tests` and `packages/db/src` clean; `format:check` clean; `@shakti/db` unit tests 240 passed; `db:generate` finds no change. `check-doc-links.py` names two lines, both on `main` and not of this slice (`fu-label-files.md`, `vs-kit.md`).
 
 **Not run yet:** `pnpm test:security` in full. The runs above left rows in the database, so it needs a fresh one.
 
