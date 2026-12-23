@@ -25,8 +25,11 @@ export type PictureView =
   | { step: 'picture'; url: string; drawn: boolean }
   /** A file that is no picture, a PDF: it opens in a tab of its own. */
   | { step: 'document' }
-  /** `failure` when the action refused; `mayBeDocument` when nobody said what the file is. */
-  | { step: 'failed'; failure?: CommandFailure; mayBeDocument: boolean };
+  /**
+   * `failure` when the action refused, `lost` when no answer came from it, `mayBeDocument` when
+   * nobody said what the file is and it was never drawn; else the picture is damaged or gone.
+   */
+  | { step: 'failed'; failure?: CommandFailure; lost?: true; mayBeDocument: boolean };
 
 const SIGNING: PictureView = { step: 'signing' };
 
@@ -56,6 +59,8 @@ export function createPicture(
   let state: PictureShown = { id: undefined, view: SIGNING };
   let signedAt = 0;
   let kind: string | undefined;
+  /** The browser drew this file before, so it is a picture whoever named its kind. */
+  let wasDrawn = false;
   /** The address was signed again for a failure: the next failure is the file's own. */
   let signedAgain = false;
   let refusals = 0;
@@ -81,8 +86,13 @@ export function createPicture(
     const result = await settle(() => sign(id));
     if (mine !== turn) return;
     if (!result.ok) {
-      refusals += 1;
       const { error, reference } = result;
+      // The server never fails without a reference: this is `settle()`'s word for a lost answer.
+      if (error === 'internal' && reference === undefined) {
+        change({ step: 'failed', lost: true, mayBeDocument: false });
+        return;
+      }
+      refusals += 1;
       change({
         step: 'failed',
         failure: { error, reference, attempt: refusals },
@@ -117,6 +127,7 @@ export function createPicture(
     /** Shows a file; answers what takes it away again, its address with it. */
     show: (id: string) => {
       signedAgain = false;
+      wasDrawn = false;
       void signNow(id);
       return close;
     },
@@ -129,19 +140,21 @@ export function createPicture(
       const { view } = state;
       if (view.step !== 'picture' || view.url !== url || view.drawn) return;
       signedAgain = false;
+      wasDrawn = true;
       change({ ...view, drawn: true });
     },
     /**
      * The browser could not draw what is behind this address. It is signed again once, as the
-     * address may have lapsed. A fresh address of a file nobody named the kind of is most likely a
-     * document, so that one is offered at once: each signing of a customer's paper is recorded.
+     * address may have lapsed. A fresh address of a file nobody named the kind of fails at once,
+     * since each signing of a customer's paper is recorded: it is most likely a document, unless
+     * it was drawn before.
      */
     broken: (url: string) => {
       const { view } = state;
       if (view.step !== 'picture' || view.url !== url) return;
       const fresh = now() - signedAt < RESIGN_AFTER_MS;
       if (signedAgain || (kind === undefined && fresh)) {
-        change({ step: 'failed', mayBeDocument: kind === undefined });
+        change({ step: 'failed', mayBeDocument: kind === undefined && !wasDrawn });
         return;
       }
       signedAgain = true;

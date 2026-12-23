@@ -1,14 +1,20 @@
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { PictureView } from './picture';
 import { PictureFrame, PictureSteps } from './picture-frame';
-import { Picture, PictureViewer } from './picture-viewer';
+import type { SignFile } from './picture';
+import { Picture, PictureViewer, usePicture } from './picture-viewer';
+import { mountHook } from '../screens/mount-hook';
 
 const openFile = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/files', () => ({ openFile }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const words = en.pictureViewer;
 const ADDRESS = 'https://bucket.s3.ap-south-1.amazonaws.com/a.jpg?X-Amz-Signature=abc';
@@ -95,6 +101,15 @@ describe('a picture’s frame', () => {
     expect(out).not.toContain(words.open);
   });
 
+  it('speaks of the connection when no answer came, and of the picture when it is damaged', () => {
+    const out = frame({ step: 'failed', lost: true, mayBeDocument: false });
+    expect(out).toContain(`role="alert">${words.noAnswer}`);
+    expect(out).toContain(words.tryAgain);
+    expect(words.noAnswer).toContain('connection');
+    expect(words.notDrawn).not.toContain('connection');
+    expect(words.notDrawn).toContain('damaged or removed');
+  });
+
   it('offers both ways when nobody named the file’s kind', () => {
     const out = frame({ step: 'failed', mayBeDocument: true });
     expect(out).toContain(`role="alert">${words.mayBeDocument}`);
@@ -165,5 +180,58 @@ describe('Picture and PictureViewer', () => {
 
   it('draw nothing for a place with no file', () => {
     expect(html(<PictureViewer files={[]} shown={0} onShow={vi.fn()} />)).toBe('');
+  });
+});
+
+describe('usePicture on a page', () => {
+  interface Shown {
+    id: string | undefined;
+    sign: SignFile;
+  }
+  const use = ({ id, sign }: Shown) => usePicture(id, sign);
+  /** An action that gives each file an address, and tells which were asked for. */
+  function signer(name = 'files') {
+    const ids: string[] = [];
+    const sign: SignFile = (id) => {
+      ids.push(id);
+      return Promise.resolve({
+        ok: true,
+        data: { url: `https://${name}/${id}`, contentType: 'image/jpeg' },
+      });
+    };
+    return { ids, sign };
+  }
+
+  it('signs the file shown, then the next one asked for, and nothing at another render', async () => {
+    const { ids, sign } = signer();
+    const page = await mountHook(use, { id: 'one', sign });
+    expect(page.current().view).toMatchObject({ step: 'picture', url: 'https://files/one' });
+    // React mounts a page twice in development, and so signs the first file twice there.
+    expect(ids).toEqual(['one', 'one']);
+    await page.render({ id: 'one', sign: (id) => sign(id) });
+    expect(ids).toHaveLength(2);
+    await page.render({ id: 'two', sign });
+    expect(ids).toEqual(['one', 'one', 'two']);
+    expect(page.current().view).toMatchObject({ url: 'https://files/two' });
+  });
+
+  it('signs by the action of the last render', async () => {
+    const page = await mountHook(use, { id: 'one', sign: signer().sign });
+    const later = signer('later');
+    await page.render({ id: 'two', sign: later.sign });
+    expect(later.ids).toEqual(['two']);
+  });
+
+  it('forgets the address when the page is left, and when no file is shown', async () => {
+    const { sign } = signer();
+    const page = await mountHook(use, { id: 'one', sign });
+    const { picture } = page.current();
+    expect(JSON.stringify(picture.shown())).toContain('https://');
+    await page.render({ id: undefined, sign });
+    expect(JSON.stringify(picture.shown())).not.toContain('https://');
+    await page.render({ id: 'one', sign });
+    expect(JSON.stringify(picture.shown())).toContain('https://');
+    await page.leave();
+    expect(JSON.stringify(picture.shown())).not.toContain('https://');
   });
 });
