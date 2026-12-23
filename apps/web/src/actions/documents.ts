@@ -126,9 +126,12 @@ export async function unfileDocument(
 /**
  * Opens a document's masked copy in a new tab through a short-lived address. Opening an identity
  * or bank paper is audited (`documents.document.view`); a customer document never opens through
- * `openFile`.
+ * `openFile`. The file's kind comes with the address, as there: a page that draws a picture opens
+ * a PDF without trying it as one first, so one look is one opening on record.
  */
-export async function openDocument(rawInput: unknown): Promise<ActionResult<{ url: string }>> {
+export async function openDocument(
+  rawInput: unknown,
+): Promise<ActionResult<{ url: string; contentType: string }>> {
   return toResult('openDocument', async () => {
     const principal = await signedIn();
     const input = parseInput(ViewDocumentInput, rawInput);
@@ -146,7 +149,7 @@ export async function openDocument(rawInput: unknown): Promise<ActionResult<{ ur
       throw new DomainError('not_found', 'file kept in another store', { reason: 'file_missing' });
     }
     const get = await store.presignGet(file.key, { filename: file.name, disposition: 'inline' });
-    return { url: get.url };
+    return { url: get.url, contentType: file.contentType };
   });
 }
 

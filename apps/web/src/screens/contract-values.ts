@@ -71,6 +71,7 @@ export {
   WHATSAPP_LIVE_MILESTONE_VALUES,
   WHATSAPP_TEMPLATE_HEADERS,
   WHATSAPP_BUTTON_KINDS,
+  HIDDEN_AMOUNT_MARK,
 } from './contract-values-by-area/messaging';
 
 // Quotes, orders, targets and commission.
@@ -155,6 +156,7 @@ export {
   ITEM_SORT_COLUMNS,
   KIT_SORT_COLUMNS,
   KIT_PRICE_SORT_COLUMNS,
+  SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   CUSTOMER_SEARCH_MIN_CHARS,
 } from './contract-values-by-area/lists';

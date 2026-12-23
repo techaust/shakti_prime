@@ -42,8 +42,12 @@ export const FILE_PURPOSES = [
   // U1: a supplier's quote document, read only with procurement.rate.read
   // (docs/03-roadmap-appendix/phase3.md §6.3).
   'vendor_quote',
-  // Q1: a sheet of QR labels the render worker printed (docs/03-roadmap-appendix/phase3.md §7.4).
+  // Q1: a sheet of serials' or bins' QR labels the render worker printed
+  // (docs/03-roadmap-appendix/phase3.md §7.4).
   'label_sheet',
+  // The labels of a dispatch's packages, which name the customer and the place: stored under a
+  // purpose of their own because their files are deleted 30 days after they were printed.
+  'package_label_sheet',
   // U2: a purchase order's PDF the render worker printed with its rates, read only with
   // procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2).
   'purchase_order_pdf',

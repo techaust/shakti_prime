@@ -44,7 +44,7 @@ export function ProjectVisits({
     return (
       <>
         {open}
-        {open.length === 0 ? null : <p>{t('visitEnded')}</p>}
+        {open.length === 0 ? null : <p>{t('visitEnded', { count: open.length })}</p>}
       </>
     );
   }

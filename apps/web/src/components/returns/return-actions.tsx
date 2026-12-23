@@ -10,6 +10,7 @@ import { dueFromLocal } from '../../screens/customers';
 import { plainQty } from '../../screens/dispatch';
 import { typedQty, undecided, type ReturnActions } from '../../screens/returns';
 import { FormDialog } from '../dispatch/dispatch-actions';
+import { useKeptPlace } from '../dispatch/use-kept-place';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
@@ -35,11 +36,13 @@ export function ReturnActionsBar({ ret, allowed }: { ret: ReturnFacts; allowed: 
   const t = useTranslations('returns.actions');
   const router = useRouter();
   const [open, setOpen] = useState<Open>();
+  const { bar, acted } = useKeptPlace(ret);
   const close = () => {
     setOpen(undefined);
   };
   const done = (message: string) => {
     toast.success(message);
+    acted();
     setOpen(undefined);
     router.refresh();
   };
@@ -48,7 +51,13 @@ export function ReturnActionsBar({ ret, allowed }: { ret: ReturnFacts; allowed: 
     typeof open === 'object' ? ret.lines.find((l) => l.id === open.decide) : undefined;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
+      <div
+        ref={bar}
+        role="group"
+        aria-label={t('bar', { number: ret.returnNo })}
+        tabIndex={-1}
+        className="flex flex-wrap gap-2"
+      >
         {allowed.receive ? (
           <Button
             onClick={() => {

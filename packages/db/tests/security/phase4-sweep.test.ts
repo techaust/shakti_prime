@@ -593,6 +593,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrderProject) }),
   },
+  'app.cancel_visits_of_ended_project(smallint,uuid)': {
+    of: 'fu-visits-end',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /the project has not ended/ },
+    },
+  },
   'app.cmc_reminders_run(smallint,date,integer,uuid,integer)': {
     of: 'J11',
     control: { by: 'system:workers' },
@@ -765,6 +772,17 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:project_manager' },
     args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
   },
+  'app.merge_customers(uuid,uuid,uuid,smallint,uuid)': {
+    of: 'D1, the customer merge, which moves projects and papers too',
+    people: true,
+    control: { by: 'owner:executive' },
+    // The sweep's customer, with its orders, projects and payments, into the fixture's.
+    args: () => ({
+      1: uuid(matrixId(1, 0x02)),
+      2: uuid(SWEEP_RECORDS.account),
+      4: sql`null::uuid`,
+    }),
+  },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
     open: 'the next number of a series, read by whoever issues one in the company',
@@ -823,12 +841,36 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /a standard project has no subsidy flow/ },
     },
   },
+  'app.hold_visit_project(smallint,uuid)': {
+    of: 'fu-visits-end',
+    control: { by: 'owner:project_manager' },
+  },
+  'app.hold_visit_reply_project(uuid)': {
+    of: 'fu-visits-end',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.endedReply) }),
+  },
   'app.order_cancelled_project(smallint,uuid)': {
     of: 'J1',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrder) }),
   },
   'app.order_loan_gate(uuid)': { of: 'J2' },
+  'app.package_labels_due(text,timestamp with time zone,integer)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it answers where a company’s package labels past their days are kept',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 0: sql`'matrix'`, 2: sql`50` }),
+  },
+  'app.package_labels_gone(smallint,uuid[],timestamp with time zone)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it writes that a company’s package labels are deleted',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.labelSheet)}]` }),
+  },
   'app.privacy_export_records(smallint,uuid,uuid)': {
     of: 'DP1',
     control: { by: 'system:workers' },
@@ -859,6 +901,17 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.project_qc_signed_off(uuid,text)': {
     of: 'J6',
     args: () => ({ 0: uuid(SWEEP_RECORDS.project), 1: sql`'no_checklist'` }),
+  },
+  // The record search's projects, by their number. The control is the fixture's owner, who has a
+  // person's `principals` row (as for HR4's month below).
+  'app.project_search_ids(text,real,integer)': {
+    of: 'the record search',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: (r) => ({
+      0: sql`${`MX1/PRJ/2098-99/000${r.project === ids.projectA ? '1' : '2'}`}::text`,
+      1: sql`null::real`,
+    }),
   },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',
@@ -962,6 +1015,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.subsidy_module_lines(uuid)': { of: 'J4', args: () => ({ 0: uuid(SWEEP_RECORDS.project) }) },
   'app.sync_project_sites(uuid[])': { of: 'F2' },
+  'app.unmerge_customers(uuid)': {
+    of: 'D1, the undoing of a customer merge',
+    people: true,
+    control: { by: 'owner:executive' },
+    // The fixture's own merge of company 1.
+    args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
+  },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
     control: {
@@ -985,6 +1045,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /the offer is not of the chat/ },
     },
   },
+  'app.visit_pick_bind(uuid,uuid)': {
+    of: 'fu-visits-end',
+    control: {
+      by: 'agent:concierge',
+      refused: { code: '23514', message: /not the assistant's on this chat/ },
+    },
+  },
   'app.visit_project_open(uuid,uuid)': {
     of: 'J9',
     control: { by: 'agent:concierge', onChat: true },
@@ -995,6 +1062,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J9',
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`null::timestamptz`, 2: sql`null::uuid`, 3: sql`50` }),
+  },
+  'app.visit_replies_of_ended_projects(uuid[])': {
+    of: 'fu-visits-end',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.endedReply)}]` }),
   },
   'app.voice_notes_due(timestamp with time zone,integer)': {
     of: 'the voice notes’ hourly sweep',

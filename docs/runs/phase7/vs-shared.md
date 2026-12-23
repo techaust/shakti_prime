@@ -5,9 +5,9 @@
 | Branch | `feat/vs-shared` on GitHub, from `main` once `fix/fu-sales-truth` has merged. It adds no migration |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as the lead confirmed: it loosens a security header, and two of its reads cross companies |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026; built by seat 6 (lanes 648 and 672), Opus 5.6 at high |
-| State | built whole, 23-12-2026; every choice of the brief confirmed by the lead |
-| Next step | the review (Tier A), then the prep: `main` has moved, with one conflict in the copy-lint key list |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026; built by seat 6 (lanes 648 and 672) and its one fix round (lane 725), Opus 5.6 at high |
+| State | built whole, reviewed twice and every finding mended; in the merge queue |
+| Next step | none; `vs-leads`, `vs-projects`, `vs-money` and the settings stand on it |
 
 ## Brief
 Four small things that several area slices would otherwise each build: pictures from the file store drawn on a page, the rule for a lead that is ready to quote, an action that waits ten seconds before it is sent, and the count of open leads. **No screen, menu, word on a screen or right changes here.** Each user takes its part by the names below.
@@ -53,10 +53,11 @@ The two briefs say it differently. `leads`: at Qualified or past it, sized by to
 
 | Asked in this order | Else | From |
 |---|---|---|
-| The lead is open and not archived | `closed` | `opportunities.state`, `archived_at` |
+| The lead is open and not archived | `closed`, or `later` for one set to follow up later | `opportunities.state`, `archived_at` |
 | No quote stands: none accepted, and none in draft or sent that has not run out | `quoted` | `shownQuoteState()`, so a quote past its day no longer counts, even before the daily job has marked it |
 | It is at its pipeline's Qualified stage or past it | `too_early` | `needsQuote` of the converters' board, taken out as a function they share. A pipeline with no live Qualified stage is always `too_early`, as today |
 | Farmer pumps and home rooftop only: the newest size of the kind that work needs, recorded by a person, is from today's engine and within bounds; for a pump, a pump was chosen | `missing`: `size_missing`, `size_old`, `size_out_of_bounds` or `pump_not_chosen` | `SIZED_KIND` (`sizing/quote-facts.ts:32`), `SIZING_ENGINE_VERSION`, `sizings.in_bounds`, `item_id` |
+| Farmer pumps only, once the size holds: the sized pump is on sale, priced on the list below and has a tax rate today | `missing`: `pump_unavailable` | `items`, `price_list_items`, `tax_rates`, as `loadQuoteSources()` and `resolveRate()` ask (the lead's word on the first review) |
 | The customer has a price tier, and an approved list of that tier is in use today for the company, else for the group | `missing`: `price_tier_missing` or `price_list_missing` | `quoteTier()`, `livePriceList()`, the day in India |
 | Everything holds | `ready` | |
 
@@ -72,9 +73,9 @@ The two briefs say it differently. `leads`: at Qualified or past it, sized by to
 ### (c) The hold of an action
 11. **`apps/web/src/components/screens/use-held.ts`:** the press is kept on the page for ten seconds and then sent once, by the action that exists. **Nothing is ever taken back:** Undo means it was never sent. The logic stands apart from React in `held-action.ts`, with its clock and its page handed in, because the web tests run without a browser (`apps/web/vitest.config.ts`).
 12. **The rules, for both users:**
-    - The idempotency key and the time of the press are made at the press. A key is sent once by the hold; the action of a second press gets its own.
+    - The idempotency key and the time of the press are made at the press. A key is sent once by the hold; the action of a second press gets its own. The same details pressed again while they are held are one press.
     - It is sent when the ten seconds end, when something else is held, when the page is left by a link, and when the tab is hidden, even while the clock stands still. Never twice.
-    - The clock stops while the pointer or the keyboard is on the notice and goes on with what was left. Undo works until the send begins, and answers `null` after that.
+    - The clock stops while the pointer or the keyboard is on the notice and goes on with what was left, also when a second press takes the place of the first on the same notice. Undo works until the send begins, and answers `null` after that.
     - **Two held one after the other:** the first is sent at once and the second waits its own ten seconds.
     - **Closing the tab: the two briefs differ.** `leads` sends at once, `insight` says nothing has run. Here (the lead confirms it) it is sent at once, and the browser asks its own question while something is held or on its way. A browser on a phone may ask nothing and a closing page may lose the request, so the words never say more than "goes in 10 seconds", and "sent" only after the answer.
     - **A refusal gives the press back** with its input and its key, also when the page that held it is gone (`gone: true`, for a toast). **An answer that never came may have been saved:** sending the same input again uses the same key, so a call is not recorded twice. A changed input gets a new key.
@@ -108,12 +109,12 @@ Import from `@shakti/domain` for (b) and (d). The names are fixed at the early c
 ```ts
 // packages/domain/src/sales/ready-to-quote.ts
 export type QuoteGap =
-  | 'size_missing' | 'size_old' | 'size_out_of_bounds' | 'pump_not_chosen'
+  | 'size_missing' | 'size_old' | 'size_out_of_bounds' | 'pump_not_chosen' | 'pump_unavailable'
   | 'price_tier_missing' | 'price_list_missing';
 export type QuoteReadiness =
   | { state: 'ready' }
   | { state: 'missing'; gaps: readonly QuoteGap[] }
-  | { state: 'too_early' | 'quoted' | 'closed' };
+  | { state: 'too_early' | 'quoted' | 'later' | 'closed' };
 export function quoteReadiness(facts: QuoteReadinessFacts, now: Date): QuoteReadiness;
 
 // packages/domain/src/queries/sales/quote-readiness.ts
@@ -143,7 +144,7 @@ export function PictureViewer(props: {
 export const HOLD_MS = 10_000;
 export interface HeldAction<I> { input: I; key: string; pressedAt: Date }
 export function useHeld<I, T>(options: {
-  send: (input: I, idempotencyKey: string) => Promise<ActionResult<T>>;
+  send: (press: HeldAction<I>) => Promise<ActionResult<T>>; // the time is in `pressedAt`, never in `input`
   onSent: (action: HeldAction<I>, data: T) => void;
   onRefused: (action: HeldAction<I>, failure: CommandFailure, page: { gone: boolean }) => void;
 }): {
@@ -439,6 +440,72 @@ On 54331, made fresh by the seat's lead before this part.
 - **A signed address** stays in the component's memory and the picture's `src`. Nothing is signed ahead.
 - **The hold:** no way found to send a key twice by itself, or after Undo. A press is lost without a word only when the tab closes before its call has left, which point 14 explains.
 - No agent file, migration, policy, limit or baseline changed.
+
+### 23-12-2026 (UTC), seat 6, lane 725: the fix round
+Every finding of both reviews is mended, as the lead's note answers them. The second review was copied in word for word below. Each change of code has a test that failed before it or with the change taken out again. No migration, right, policy, limit, baseline or content policy changed, and no page that exists.
+
+| Finding | What it is now | Its test, and how it was seen to fail |
+|---|---|---|
+| Seat 16's 1 | A farmer's lead is `ready` only when its sized pump is on sale, has a price on the list the customer gets and a tax rate today (its own, else its HSN code's). Else `missing` with `pump_unavailable`, asked once the size itself holds, and named beside a missing tier or list | `ready-to-quote.test.ts` (one new case), before the code. `quote-readiness.test.ts` (four new): six ways a pump cannot be sold, each refused by `sales.quote.create` for its reason, and five that are quoted. Seen to fail after the whole suite with each condition of the read taken out in turn |
+| Seat 16's 2 | The same details pressed again while they are held are one press, with one key, and its clock runs on. Other details send the first at once and wait their own ten seconds, as before | `held-action.test.ts`, before the code. The old case "has a key of its own for the same details" went, as the lead decided |
+| Seat 16's 3 | Done as the review proposes, in words alone: the hook's comment says that a `tel:` or `mailto:` link counts as closing the page, so a page that holds a press has none or opens it in a new window | none, a comment |
+| Seat 16's 4 and seat 7's 4 | The pointer **and the keyboard** stay counted when one press takes the place of another; Undo, the end and leaving forget them. The comment at `pauseProps` says that one notice stays from press to press **and takes no key of the press**, see below | two cases and one against a stale stop, before the code; and in Chromium |
+| Seat 16's 5 | `notDrawn`: "This picture did not open. It may be damaged or removed. Try again, or tell your manager." No answer from the server: the sentence about the connection, now `noAnswer`. A refusal and a fault of our side say their own sentence, as before | `picture.test.ts` and `picture-viewer.test.tsx`, before the code; and in Chromium at 1,100 and 400 px |
+| Seat 16's 6 | `openDocument` answers `contentType`, so a customer's PDF is signed, and recorded, once | `files.test.ts`; failed to compile before, and failed with an empty kind |
+| Seat 16's 7 | `mount-hook.ts`, a small stand-in for the browser's page, lets the tests mount a hook with its effects and React's double mount, with no new package. Three cases for `useHeld`, three for `usePicture` | each effect taken out in turn: leaving, `follow`, `enter`, the picture's clean-up, `signWith`. One to three cases failed each time |
+| Seat 16's 8 and seat 7's 6 | The comment names `open-leads-explain.ts`; SECURITY §8 names `data:` too | none |
+| Seat 7's 1 | `send` gets the whole press: `input`, `key`, `pressedAt`. The key goes with `input` alone, whatever the order of its fields; the comments say that no time belongs in `input`, and that Send again holds `press.input` | `held-action.test.ts`, before the code |
+| Seat 7's 2 | One case: a ready customer's paper its reader may see gets no address from `openFile`, and no record; through `openDocument` it opens with one | `files.test.ts`; failed with that condition of `openFile` taken out |
+| Seat 7's 3 | What is left is never more than there was | a case with the device's time put back an hour, before the code |
+| Seat 7's 5 | The type says what `closed` is, and a lead set to follow up later is `later` (one line) | a case of the rule, before the code |
+| Seat 7's 7 | A picture of unknown kind that was drawn and then fails says `notDrawn`, and is not signed again | `picture.test.ts`, before the code |
+
+**One point to look at: the key on the notice.** Seat 7 proposed that the notice may take `key={held.key}`; seat 16, and the lead, that the pointer stays counted. The two do not go together: a notice drawn anew under the pointer may never tell that the pointer left, and the clock would then stand still until the page is left. So the comment asks for one notice without a key.
+
+**What changes for who builds on this, first `vs-leads`** (read on `525a8918f`, not touched)
+
+| Name | Change | What `vs-leads` does |
+|---|---|---|
+| `QuoteGap` | one more: `pump_unavailable` | Adds it to `QuoteGapSchema` (`packages/contracts/src/dto/converting.ts`), where it moved the type, with its words. **Without it the lead's page fails when it checks its own answer** |
+| `QuoteReadiness` | one more state: `later` | Adds it to `LeadQuoteReadinessDto.state` (`dto/lead-page.ts`), for the same reason, and its words if it has any |
+| `quoteReadiness()` | reads `[sizeGap(facts) ?? pumpGap(facts), priceGap(facts)]` | Keeps this line when it takes the branch in, with its own export of `sizeGap`. **`sizeGap` and `size` are as they were**, so `converting-board.ts` and `converting-team.ts` need nothing |
+| `QuoteReadinessFacts` | one more: `pumpAvailable: boolean` | Adds it to facts written by hand in a test |
+| a sized pump lead whose pump cannot be sold | was `ready`, is `missing` | Its `sizeGap` is null, so the converters' list says neither "ready" nor "size it": decide what it says. Its own test leads need a pump with a price and a tax rate to be `ready` |
+| `useHeld`'s `send` | `send(press)`, was `send(input, key)` | Takes `startedAt` from `press.pressedAt`, not from `input` as its brief has it |
+| `hold()` | the same details twice, one press | Still takes the button away while the press is `sending`: pressed again then, it is a second press with its own key |
+| `pauseProps` | one notice from press to press, with no key of the press | Draws it so |
+| `openDocument` | `{ url, contentType }`, was `{ url }` | Nothing: `useOpenDocument()` reads the address alone |
+| `pictureViewer` | one more sentence, `noAnswer`; `notDrawn` has new words | Nothing |
+
+**Readiness of 200 leads at 50,000 leads, measured again,** with 300 pumps on each of 100 price lists: five reads now, the fifth of the sized pumps. Middle (longest) of 20 runs, as `app_user`; the reads by `EXPLAIN (ANALYZE, BUFFERS)`.
+
+| | Executive | General Manager | Team lead | Lead Converter |
+|---|---|---|---|---|
+| Place and tier | 9.2 ms | 6.3 ms | 6.6 ms | 4.3 ms |
+| Quotes | 23.7 ms | 12.1 ms | 9.5 ms | 6.3 ms |
+| Sizes | 23.7 ms | 12.7 ms | 11.3 ms | 7.2 ms |
+| Lists | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms |
+| **Pumps, new** (135 to 151 of them) | 6.1 ms | 4.0 ms | 3.9 ms | 3.7 ms |
+| **All, now** | **74.9 (85.9) ms** | 54.5 (73.6) ms | 47.7 (64.9) ms | 46.7 (92.2) ms |
+| All, before | 65.6 (91.8) ms | 46.2 (76.2) ms | 44.0 (63.3) ms | 38.1 (53.3) ms |
+
+Still under the brief's 100 ms. The pumps come by `items_pkey`, their prices by `price_list_items_list_item_unique`; `tax_rates` is read whole, a dozen rows here.
+
+**Checks.** `main` was not taken in: no fix needed it.
+
+| Check | Ran on | Result |
+|---|---|---|
+| `pnpm test:security`, whole, on the empty database, before any single file | `5272a293e` | db 3,594, domain 2,850, web 800 (3 skipped), all passed |
+| `quote-readiness` (23) and `files` (35) again, with a condition taken out each time | `464388bd4` | each of the nine failed as it should |
+| `pnpm typecheck`; whole `pnpm lint`; unit tests of web 2,349 (1 skipped) and domain 4,380; `copy-lint`; `db:generate`; `build`; `js-budget` | `c007ea569` | 12 of 12; clean; passed; clean; no schema change; passed; 137 pages within budget |
+| `pnpm format:check` | the commit of this report | passed. On `c007ea569` it named one test file, since formatted (`00c56b701`) |
+| The hold and the viewer in Chromium, on a page of my own in the development server, removed again | `00c56b701` | The same key twice sent nothing twice. A second press with the pointer on the notice stood still for 11 seconds, and went ten seconds after the pointer had gone. The same with the focus on Undo. Both sentences read, nothing cut off |
+
+After `5272a293e` only documents, the measuring script and the layout of one test file changed, so the suites were not run again.
+
+**Not run: the journeys** `content-policy`, `leads` and `converting`. No page draws the viewer or the hold, the content policy is untouched, and the one action a screen calls that changed gives a field more, which that screen does not read.
+
+**For the prep:** the database on 54331 holds the 50,000 made-up leads: make it fresh before any suite or journey. A trial merge with `main` 809114a64 (#470) still finds the one conflict, in `tools/copy-lint/copy-lint.config.json`; keep both sides' keys.
 
 ## Review
 ### 23-12-2026 (UTC), seat 16, lane 702: the review

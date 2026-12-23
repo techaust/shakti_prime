@@ -22,7 +22,7 @@ import {
 import { countRequest } from '../auth/request-cap';
 import { defaultAuthDeps } from '../auth/deps';
 import { FILE_ROUTE_CAP } from '../files/routes';
-import { completeUploadFor, presignUpload, requireFileStore } from '../files/uploads';
+import { completeUploadFor, presignUpload, signUpload } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -117,27 +117,28 @@ export async function openFile(
     const file = await executeQuery(principal, { requestId }, (ctx) => getStoredFile(ctx, fileId), {
       name: 'openFile',
     });
+    // Its days are over (`files.package_label.expire`): the person is told so, and what to do.
+    if (file?.purpose === 'package_label_sheet' && file.deletedAt !== null) {
+      throw new DomainError('not_found', 'package labels deleted after their days', {
+        reason: 'package_labels_deleted',
+      });
+    }
     // A customer document opens only through its document (`documents.document.view`), so the opening of
     // an identity or bank paper is audited (J3, DATABASE §4.3); a customer's voice note plays only
-    // through its message (`messaging.voice_note.play`), which audits each listen.
+    // through its message (`messaging.voice_note.play`), which audits each listen; and a vault file
+    // only through its page's actions (`openKnowledgeFile`, `playKnowledgeRecording`), which keep
+    // the vault's rules.
     if (
       file?.status !== 'ready' ||
       file.deletedAt !== null ||
       file.purpose === 'customer_document' ||
+      file.purpose === 'knowledge' ||
       (file.purpose === 'whatsapp_media' && file.contentType.startsWith('audio/'))
     ) {
       throw new DomainError('not_found', 'file not visible', { reason: 'file_missing' });
     }
-    // Signed by the store that holds the file's bucket; a file kept elsewhere is not opened here.
-    const store = requireFileStore();
-    if (store.bucket !== file.bucket) {
-      throw new DomainError('not_found', 'file kept in another store', { reason: 'file_missing' });
-    }
-    const get = await store.presignGet(file.key, {
-      filename: file.name,
-      disposition: download ? 'attachment' : 'inline',
-    });
-    return { url: get.url, contentType: file.contentType };
+    const { url } = await signUpload(file, download);
+    return { url, contentType: file.contentType };
   });
 }
 
