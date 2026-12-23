@@ -118,12 +118,11 @@ describe('a sign-out the office has not heard of', () => {
         });
         const s = await open(api);
         // The app is closed at this write of the store: it and every later one never happen.
-        let written = 0;
-        let closed = false;
+        const app = { written: 0, closed: false };
         writeStore(() => {
-          closed ||= written === step;
-          written += 1;
-          return closed;
+          app.closed ||= app.written === step;
+          app.written += 1;
+          return app.closed;
         });
         void s.signOut();
         await settle();
@@ -145,7 +144,7 @@ describe('a sign-out the office has not heard of', () => {
         expect(await next.sendOwedSignOut()).toEqual({ kind: 'done' });
         expect(office.row).toEqual({ live: false, told: 1 });
         expect([...values.values()].join(' ')).not.toContain(TOKEN);
-        if (!closed) break;
+        if (!app.closed) break;
         closedDuringSignOut += 1;
       }
     }

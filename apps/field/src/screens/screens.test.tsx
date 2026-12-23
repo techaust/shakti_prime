@@ -208,11 +208,13 @@ describe('the authenticator code asked again (SR1-M1)', () => {
     expect(await screen.findByText(t('errors.totp_invalid'))).toBeTruthy();
 
     // And while the phone signs out, the code cannot be sent.
-    api.refresh.mockImplementation(() => new Promise(() => undefined));
+    const clear = jest.spyOn(tokenStore, 'clear');
+    clear.mockImplementation(() => new Promise(() => undefined));
     await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '492039');
     await fireEvent.press(button(t('settings.signOut')));
     expect(button(t('codeAgain.submit'))).toBeDisabled();
     expect(session.getState()).toEqual({ status: 'codeDue' });
+    clear.mockRestore();
   });
 
   it('closes the keyboard and takes Android’s Back, so neither reaches the app beneath', async () => {

@@ -34,6 +34,7 @@ interface MockAlerts {
   token: string | undefined;
   dropped: number;
   dropFails: string | undefined;
+  dropAfter: Promise<void> | undefined;
 }
 const alerts = (Notifications as unknown as { __alerts: MockAlerts }).__alerts;
 const values = (SecureStore as unknown as { __values: Map<string, string> }).__values;
@@ -50,6 +51,8 @@ beforeEach(() => {
   alerts.token = 'fcm-token-of-this-phone';
   alerts.dropped = 0;
   alerts.dropFails = undefined;
+  alerts.dropAfter = undefined;
+  jest.clearAllMocks();
 });
 
 const rows = (database: Database, table: string) => database.get(table).query().fetchCount();
@@ -57,9 +60,8 @@ const pulled = async (database: Database) =>
   (await Promise.all(PULLED.map((table) => rows(database, table)))).reduce((a, b) => a + b, 0);
 
 /** A phone signed in, synced, with a step, a photo and a signature made with no signal. */
-async function workingPhone(api = fakeApi()) {
+async function workingPhone(api = fakeApi(), office = fakeOffice()) {
   n += 1;
-  const office = fakeOffice();
   const siteId = officeId();
   const projectId = officeId();
   const stepId = officeId();
@@ -246,10 +248,11 @@ describe('a phone signed out', () => {
   });
 
   it('writes nothing of a sync still on its way into the emptied store', async () => {
-    const { database, office, engine: open } = await workingPhone();
+    // Three records in pages of two: the phone is emptied as the first page comes, or the last.
+    const { database, office } = await workingPhone(fakeApi(), fakeOffice({ pageSize: 2 }));
     const transport = office.transport();
-    // Each answer of the pull, and the push between them, comes just after the phone was emptied.
     for (const at of [1, 2]) {
+      await forgetRecords(database);
       let calls = 0;
       const engine = createSyncEngine(
         database,
@@ -264,22 +267,12 @@ describe('a phone signed out', () => {
         },
         { now: office.now, owner: FIRST },
       );
-      if (at === 2) await open.enqueue(stepAgain());
-      const outcome = await engine.syncOnce();
-      expect(outcome).toEqual({ kind: 'refused', reason: 'sign_in_gone' });
+      expect(await engine.syncOnce()).toEqual({ kind: 'refused', reason: 'sign_in_gone' });
+      expect(calls).toBe(at);
       expect(await pulled(database)).toBe(0);
       // Nor the place in the office's changes: the next sync brings everything.
       expect(await engine.syncOnce()).toMatchObject({ kind: 'done' });
       expect(await pulled(database)).toBe(3);
-    }
-
-    function stepAgain() {
-      return {
-        recordId: officeId(),
-        collection: 'project_milestones' as const,
-        name: 'projects.milestone.complete',
-        input: { entityId: ENTITY, projectId: officeId(), milestoneKey: 'step_1' },
-      };
     }
   });
 });
@@ -331,17 +324,13 @@ describe('the Firebase token at a sign-out', () => {
   it('is waited for by the next sign-in while it is being dropped', async () => {
     const { database, session } = await workingPhone();
     let done: () => void = () => undefined;
-    const dropping = jest.spyOn(Notifications, 'unregisterForNotificationsAsync');
-    dropping.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          done = resolve;
-        }),
-    );
+    alerts.dropAfter = new Promise<void>((resolve) => {
+      done = resolve;
+    });
     await session.signOut();
     const working = signedOutWork(session, database);
     await waitFor(() => {
-      expect(dropping).toHaveBeenCalled();
+      expect(Notifications.unregisterForNotificationsAsync).toHaveBeenCalledTimes(1);
     });
     const office = sender();
     const started = startAlerts(office);
@@ -351,7 +340,6 @@ describe('the Firebase token at a sign-out', () => {
     done();
     await working;
     await started;
-    dropping.mockRestore();
     expect(office.sent).toEqual(['fcm-token-made-after']);
   });
 

@@ -237,13 +237,17 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   /** Counts the app's starts: nothing a closed app had under way ever happens. */
   let life = 0;
   const never = () => new Promise<never>(() => undefined);
+  /** What a step of the app's start `mine` came to, or nothing once that app was closed. */
+  const inLife =
+    (mine: number) =>
+    <V>(value: V): V | Promise<never> =>
+      life === mine ? value : never();
   /** The sign-ins whose sign-out the phone wrote down for the office. */
   const owed = new Set<number>();
   let last: Promise<unknown> = Promise.resolve();
   const stored = <T>(run: () => T): Promise<T> => {
     const took = upTo(4);
-    const mine = life;
-    const alive = <V>(value: V) => (life === mine ? value : never());
+    const alive = inLife(life);
     const step = (inOrder ? last : Promise.resolve())
       .then(() => clock.wait(took))
       .then(alive)
@@ -284,9 +288,8 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   };
   const lost = () => trouble && random() < 0.08;
   async function call<T>(name: string, answer: () => ApiResult<T>): Promise<ApiResult<T>> {
-    const mine = life;
-    const heard = await callOffice(name, answer);
-    return life === mine ? heard : never();
+    const alive = inLife(life);
+    return alive(await callOffice(name, answer));
   }
   async function callOffice<T>(name: string, answer: () => ApiResult<T>): Promise<ApiResult<T>> {
     note(`${name}: sent`);
@@ -320,8 +323,13 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     me: (token: string) => call(`me ${token}`, () => office.me(token)),
     revoke: (token: string) => call(`sign out ${token}`, () => office.revoke(token)),
   };
-  const startApp = () =>
-    createSession(api as unknown as Api, tokenStore, { now: clock.now, pause: clock.wait });
+  const startApp = () => {
+    const alive = inLife(life);
+    return createSession(api as unknown as Api, tokenStore, {
+      now: clock.now,
+      pause: (ms) => clock.wait(ms).then(alive),
+    });
+  };
   let session = startApp();
   const status = () => session.getState().status;
 
@@ -438,8 +446,9 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
           return false;
         }
         return start(() => {
+          const alive = inLife(life);
           const confirm = async () => {
-            await clock.wait(upTo(2 * SECOND));
+            await clock.wait(upTo(2 * SECOND)).then(alive);
             // The phone's own prompt goes when the app is left or another screen comes up.
             const now = session.getState();
             if (away || now.status !== 'locked' || !now.hasPin) return false;
