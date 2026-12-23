@@ -16,6 +16,7 @@ import { formatDateTime } from '../../screens/format';
 import {
   formatCount,
   isCommitting,
+  isPartlyAdded,
   JOB_STATE_TONE,
   type RowView,
 } from '../../screens/import-wizard';
@@ -29,7 +30,7 @@ import { RowsGrid } from './rows-grid';
 /**
  * One import at the step it waits at. Every change is a command; after it the page is read again
  * and the step starts afresh from the job's new state. What has to outlast that is kept here: that
- * adding sent the rows back to be looked at.
+ * adding sent the rows back to be looked at with none added.
  */
 export function JobScreen(props: Omit<ComponentProps<typeof JobStep>, 'sentBack' | 'onSentBack'>) {
   const [sentBack, setSentBack] = useState(false);
@@ -84,13 +85,24 @@ function JobStep({
     });
   }, [router]);
 
+  /** What a look at the progress found once adding ended: added, stopped, or back at the check. */
+  const moved = useCallback(
+    (next: ImportJobDto) => {
+      onSentBack(next.state === 'previewed');
+      refresh();
+    },
+    [onSentBack, refresh],
+  );
+
   // An import left before adding whose rows were cleared has nothing left to match, check or add.
+  const partlyAdded = isPartlyAdded(job);
   const purgedOpen =
     job.purgedAt !== null &&
+    !partlyAdded &&
     (job.state === 'uploaded' || job.state === 'mapped' || job.state === 'previewed');
   const suggested = reconciliation?.suggested ?? 0;
   // Nothing has happened to a row until adding starts: the check step shows its counts only.
-  const happened = job.state !== 'previewed' && !isCommitting(job.state);
+  const happened = partlyAdded || (job.state !== 'previewed' && !isCommitting(job.state));
   const mapping = !purgedOpen && (job.state === 'uploaded' || remapping);
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -144,7 +156,7 @@ function JobStep({
         />
       ) : (
         <>
-          {job.state === 'previewed' ? (
+          {job.state === 'previewed' && job.purgedAt === null ? (
             <CommitPanel
               job={job}
               suggested={suggested}
@@ -153,13 +165,11 @@ function JobStep({
               onRemap={() => {
                 setRemapping(true);
               }}
-              onDone={(next) => {
-                onSentBack(next.state === 'previewed');
-                refresh();
-              }}
+              onDone={moved}
+              onUndone={refresh}
             />
           ) : isCommitting(job.state) ? (
-            <ProgressPanel job={job} refreshing={refreshing} onChanged={refresh} />
+            <ProgressPanel job={job} refreshing={refreshing} onChanged={moved} />
           ) : (
             <OutcomePanel job={job} batchSize={batchSize} seeAdded={seeAdded} onDone={refresh} />
           )}

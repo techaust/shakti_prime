@@ -142,16 +142,17 @@ const PEOPLE = {
 /** A file checked by one person: its job, ready to add. */
 async function checked(
   principal: Principal,
-  kind: 'leads' | 'accounts' | 'vendors',
+  kind: Kind,
   lines: readonly string[],
+  entityId = 1,
 ): Promise<ImportJobDto> {
   const header = kind === 'vendors' ? 'Supplier' : 'Name,Mobile,Village';
   const parsed = await parseImportFile(
     new TextEncoder().encode(`${[header, ...lines].join('\n')}\n`),
   );
-  const fileId = await createReadyImportFile(1, principal.id, { name: 'names.csv' });
+  const fileId = await createReadyImportFile(entityId, principal.id, { name: 'names.csv' });
   const job = await run(principal, createImportJob, {
-    entityId: 1,
+    entityId,
     kind,
     fileId,
     format: parsed.format,
@@ -164,22 +165,25 @@ async function checked(
       : kind === 'leads'
         ? PEOPLE
         : { ...PEOPLE, defaults: { accountType: 'farm', siteType: 'borewell' } };
-  const ref = { entityId: 1, jobId: job.id };
+  const ref = { entityId, jobId: job.id };
   await run(principal, mapImportJob, { ...ref, mapping });
   return run(principal, previewImportJob, ref);
 }
 
 /** Presses Add, and adds the rows to the end when the job lets it. */
 async function add(principal: Principal, job: ImportJobDto): Promise<ImportJobDto> {
-  const ref = { entityId: 1, jobId: job.id };
+  const ref = { entityId: job.entityId, jobId: job.id };
   let current = await run(principal, commitImportJob, ref);
   while (current.state === 'committing') current = await run(principal, commitImportBatch, ref);
   return current;
 }
 
 const rowsOf = async (job: ImportJobDto) =>
-  (await asPrincipal(exec, (ctx) => listImportRows(ctx, { entityId: 1, jobId: job.id, limit: 50 })))
-    .rows;
+  (
+    await asPrincipal(exec, (ctx) =>
+      listImportRows(ctx, { entityId: job.entityId, jobId: job.id, limit: 50 }),
+    )
+  ).rows;
 const matchesOf = (row: ImportRowDto | undefined) =>
   row?.dedupe?.vendors ?? row?.dedupe?.existing.map((m) => m.accountId) ?? [];
 const countsOf = (job: ImportJobDto) =>
@@ -281,36 +285,59 @@ describe('two people who add the same new name', () => {
   });
 });
 
+type Kind = 'leads' | 'accounts' | 'vendors';
+interface Twins {
+  kinds: [Kind, Kind];
+  /** The company each file is added in; the first by default. */
+  companies?: [number, number];
+  /** The row of each file. */
+  lines: (word: string) => string[];
+}
+
 /** What two people type at once: the same person, or the same firm, in two files. */
 const TWINS = {
   'leads of one name and village': {
-    kind: 'leads',
+    kinds: ['leads', 'leads'],
     lines: (n: string) => [0, 1].map(() => `Atonce ${n},${testPhone()},Atonce Village ${n}`),
   },
   'leads of one mobile number': {
-    kind: 'leads',
+    kinds: ['leads', 'leads'],
     lines: (n: string) => {
       const phone = testPhone();
       return [`Mine ${n},${phone},North ${n}`, `Theirs ${n},${phone},South ${n}`];
     },
   },
   'customers of one name and village': {
-    kind: 'accounts',
+    kinds: ['accounts', 'accounts'],
     lines: (n: string) => [0, 1].map(() => `Together ${n},${testPhone()},Together Village ${n}`),
   },
   'customers of one mobile number': {
-    kind: 'accounts',
+    kinds: ['accounts', 'accounts'],
     lines: (n: string) => {
       const phone = testPhone();
       return [`Ours ${n},${phone},East ${n}`, `Yours ${n},${phone},West ${n}`];
     },
   },
+  'a lead and a customer of one name and village': {
+    kinds: ['leads', 'accounts'],
+    lines: (n: string) => [0, 1].map(() => `Mixed ${n},${testPhone()},Mixed Village ${n}`),
+  },
+  'vendors of one name, from two companies': {
+    kinds: ['vendors', 'vendors'],
+    companies: [1, 2],
+    lines: (n: string) => [`Group Pumps ${n}`, `GROUP-PUMPS ${n}.`],
+  },
   'vendors of one name': {
-    kind: 'vendors',
+    kinds: ['vendors', 'vendors'],
     lines: (n: string) => [`Atonce Pumps ${n}`, `ATONCE-PUMPS ${n}.`],
   },
-} as const;
+} satisfies Record<string, Twins>;
 
+/*
+ * The same name in two files whose batches run at once, as the review found it: two records in each
+ * of its 25 rounds. The look for a twin is made again as each batch goes in, under a lock one job
+ * at a time holds, so in every round one file adds its row and the other is shown it.
+ */
 describe('two people who press Add at the same moment', () => {
   const ROUNDS = 25;
   const word = (round: number) => `${roman}${String.fromCharCode(97 + round)}`;
@@ -318,14 +345,14 @@ describe('two people who press Add at the same moment', () => {
   it.each(Object.keys(TWINS) as (keyof typeof TWINS)[])(
     `add one record of two %s, ${String(ROUNDS)} times in ${String(ROUNDS)}`,
     async (name) => {
-      const { kind, lines } = TWINS[name];
+      const { kinds, lines, companies = [1, 1] }: Twins = TWINS[name];
       const outcomes: unknown[] = [];
       for (let round = 0; round < ROUNDS; round += 1) {
         const [mine = '', theirs = ''] = lines(word(round));
         // Both checked, and nothing found, before either adds.
-        const jobs = [await checked(exec, kind, [mine]), await checked(colleague, kind, [theirs])];
+        const first = await checked(exec, kinds[0], [mine], companies[0]);
+        const second = await checked(colleague, kinds[1], [theirs], companies[1]);
         // Each on a connection of its own.
-        const [first, second] = jobs as [ImportJobDto, ImportJobDto];
         const ends = await Promise.all([add(exec, first), add(colleague, second)]);
         const waiting = ends.filter((job) => job.state === 'previewed');
         const [shown] = waiting[0] === undefined ? [] : await rowsOf(waiting[0]);

@@ -146,7 +146,9 @@ export async function vendorsNamed(
        where (v.is_active or ${options.archivedToo === true})
          and not exists (select 1 from import_rows r
                           where r.created_id = v.id and r.job_id = ${options.exceptJob ?? null}::uuid)
-       order by w.key, v.is_active desc, v.name, v.id`)) as unknown as (VendorNamesakeDto & { key: string })[];
+       order by w.key, v.is_active desc, v.name, v.id`)) as unknown as (VendorNamesakeDto & {
+      key: string;
+    })[];
     for (const { key, ...vendor } of rows) {
       const list = found.get(key) ?? [];
       if (list.length < MAX_NAMESAKES) list.push(vendor);

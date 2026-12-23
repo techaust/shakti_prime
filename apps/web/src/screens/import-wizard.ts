@@ -578,13 +578,17 @@ export function rowProblemKey(
   return `fileErrors.${code}`;
 }
 
-/** The rows worth looking at first: where adding stopped, the rows to correct, or all of them. */
+/**
+ * The rows worth looking at first: where adding stopped, the rows adding left out for a match, the
+ * rows to correct, or all of them.
+ */
 export function initialRowView(
   job: Pick<ImportJobDto, 'state' | 'invalidRows' | 'committedRows'>,
 ): RowView {
   if (job.state === 'failed') return 'valid';
   if (job.state === 'committed') return 'committed';
   if (job.state === 'rolled_back') return 'all';
+  if (isPartlyAdded(job)) return 'suggested';
   return job.invalidRows > 0 ? 'attention' : 'all';
 }
 
@@ -699,9 +703,17 @@ export function failedBatchRange(
   return { from: (failedBatch - 1) * batchSize + 1, to: failedBatch * batchSize };
 }
 
-/** A job can be undone once, after its leads went in or adding stopped. */
-export function canRollBack(state: ImportJobState): boolean {
-  return state === 'committed' || state === 'failed';
+/**
+ * A job back at its check with some of its rows added: the others were left out while they went in,
+ * since a customer or vendor they may be came onto the list.
+ */
+export function isPartlyAdded(job: Pick<ImportJobDto, 'state' | 'committedRows'>): boolean {
+  return job.state === 'previewed' && job.committedRows > 0;
+}
+
+/** A job can be undone once, after its rows went in, or some of them did, or adding stopped. */
+export function canRollBack(job: Pick<ImportJobDto, 'state' | 'committedRows'>): boolean {
+  return job.state === 'committed' || job.state === 'failed' || isPartlyAdded(job);
 }
 
 /** The limits of one file, as the upload form states them and checks them first. */

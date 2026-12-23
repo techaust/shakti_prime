@@ -174,7 +174,11 @@ describe('planItemRow', () => {
   });
 
   it('brings back an item an undo took out of sale, with the fields given over what it has', () => {
-    const undone: ExistingItem = { ...existing, archivedAt: new Date(), archivedByImport: UNDONE_BY };
+    const undone: ExistingItem = {
+      ...existing,
+      archivedAt: new Date(),
+      archivedByImport: UNDONE_BY,
+    };
     expect(planItemRow({ sku: 'A1', given: { warrantyMonths: 12 } }, undone)).toMatchObject({
       kind: 'restore',
       input: { itemId: existing.id, name: 'Existing cable', warrantyMonths: 12 },

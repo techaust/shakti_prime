@@ -133,7 +133,10 @@ async function existingByPhone(
       .innerJoin(ac, eq(ac.contactId, cp.contactId))
       .innerJoin(a, and(eq(a.id, ac.accountId), isNull(a.archivedAt)))
       .where(
-        and(inArray(cp.e164, unique.slice(start, start + CHUNK)), notAddedBy(sql`${a.id}`, exceptJob)),
+        and(
+          inArray(cp.e164, unique.slice(start, start + CHUNK)),
+          notAddedBy(sql`${a.id}`, exceptJob),
+        ),
       )
       .orderBy(asc(cp.e164), asc(ac.accountId));
     for (const row of rows) {

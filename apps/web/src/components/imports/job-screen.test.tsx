@@ -90,7 +90,7 @@ const html = (text: string) => text.replaceAll("'", '&#x27;');
 
 function render(
   over: Partial<ImportJobDto> = {},
-  props: { suggested?: number; to?: string; rows?: ImportRowDto[] } = {},
+  props: { suggested?: number; to?: string; rows?: ImportRowDto[]; archived?: boolean } = {},
 ) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
@@ -105,7 +105,15 @@ function render(
           rows: props.rows ?? rows,
           nextAfter: null,
           customers: {},
-          vendors: { [VENDOR]: { id: VENDOR, name: 'BALAJI PIPES', gstin: null, city: 'Ajmer' } },
+          vendors: {
+            [VENDOR]: {
+              id: VENDOR,
+              name: 'BALAJI PIPES',
+              gstin: null,
+              city: 'Ajmer',
+              archived: props.archived ?? false,
+            },
+          },
         }}
         initialView="all"
         batchSize={500}
@@ -138,6 +146,12 @@ describe('the check step of a vendor list', () => {
     expect(page).toContain(`<option value="suggested">${check.views.suggested}</option>`);
     // The person decides: every ready row can still be added.
     expect(page).toContain('Add 2 vendors');
+  });
+
+  it('says that the vendor of the name was archived, and what the row does', () => {
+    const page = render({}, { archived: true });
+    expect(page).toContain('Same name as an archived vendor: BALAJI PIPES, Ajmer. This row adds a');
+    expect(page).not.toContain('Same name as a vendor on your list');
   });
 
   it('says nothing of the list when no ready row may be on it', () => {
