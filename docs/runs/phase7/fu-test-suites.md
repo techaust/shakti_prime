@@ -282,3 +282,7 @@ The three security suites ran as `pnpm test:security` runs them, each in a turn 
 Skills loaded: `add-command` (its checklist, read from the file).
 
 ## Review
+
+### 23-12-2026, seat 17 (lane 518), the second review (the tests): in progress
+
+First results; the full table follows with the last runs. The clean db suite passes (110 files, 3,564 cases). One finding so far, confirmed: 18 Phase 5 definers lost their role check in one run and all 352 cases of the three sweeps still passed, because a definer whose control answers nothing may also answer nothing to those it should refuse.
