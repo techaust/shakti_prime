@@ -5,8 +5,8 @@
 | Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`) |
 | Tier | B: the call log, the import worker and its undo |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built to the early check by seat 15 (lane 695), Opus 5.6 at high |
-| State | points 3 to 7 built; a fresh database is needed for the full security suite, then the early check |
-| Next step | the lead replaces the database on 54331; the builder runs `pnpm test:security` and reports |
+| State | early check: points 3 to 7 built and tested, below the screens |
+| Next step | the lead reads this diff; then points 8 to 10, the screens and the journeys (note "continue") |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -72,7 +72,7 @@
 
 ### 23-12-2026, seat 15 (lane 695), cloud: points 3 to 7, below the screens
 
-**Not done yet: the full `pnpm test:security`.** It needs an empty database, and the slot's holds rows of the test runs below. Everything else is run and listed.
+**One line of the review checklist is not met for vendors:** "An import never brings back what a person took out of sale" holds for items, not for vendors. The fault was there before this slice; see "Found, not built", first.
 
 **Built**
 - **3. An items file after its undo.** The undo keeps on each row when it took the item out of sale (`import_rows.undo_json`, `archivedAt`). A later file brings back an item whose own archive time is that one, through the new command `catalogue.item.restore` (`commands/catalogue/items.ts`, `imports/item-restore.ts`), then gives it what the row says. The command refuses anyone outside an import row, a request for one company, an agent, and an item no undo took out. An item a person took out, before or after an undo, is still refused.
@@ -87,10 +87,13 @@
 | File | Cases | On the old code |
 |---|---|---|
 | `tests/commands/import-names.test.ts` (new) | 46 | 31 failed: the keys were empty, `app.match_key` was missing, no twin was suggested, the second Add answered `committed` |
-| `tests/commands/item-import.test.ts` | 5 new of 11 | 3 failed (`item_archived`); the 2 of the new command were written with it |
+| `tests/commands/item-import.test.ts` | 5 new of 11 | 3 failed (`item_archived`). The 2 of the new command were written with it; with its guards taken out for one run, both failed |
 | `tests/commands/import-counts.test.ts` | extended | 12 failed: no `kept` count, and no mark on kept rows |
 | `tests/commands/import-vendors.test.ts` | 1 new | failed with the index dropped (`serials`) |
-| `imports/leads.test.ts`, `imports/items.test.ts` | 1 extended, 1 new | written after the code |
+| `imports/leads.test.ts`, `imports/items.test.ts` | 1 extended, 1 new | written after the code; with the old rule put back for one run, both failed |
+| `enum-sync.test.ts` | 1 value list added | failed in the full run without it |
+
+The denied half of the new command's first test (a caller without `catalogue.write`) rests on the command runner's own guard, which was not taken out.
 
 Expectations changed in existing tests, none loosened: `installed-base-remove.test.ts` reads the ids kept instead of a count; the reconciliation fixtures and the CSV have the new line; the refusal lists have the new command.
 
@@ -100,13 +103,15 @@ Expectations changed in existing tests, none loosened: `installed-base-remove.te
 |---|---|
 | `pnpm typecheck` | 12 of 12 |
 | Unit tests | contracts and db 382 and 209 passed, domain 4,300 passed, web 2,128 passed and 1 skipped |
-| Imports, items, catalogue and refusal suites (domain) | 289 cases run: 279 passed and 10 failed for the new command's missing input in the refusal list; with it, `agent-refusals.test.ts` 110 passed |
-| `installed-base-remove.test.ts` (db), `tests/imports.test.ts` (web) | 2 passed, 38 passed |
+| `pnpm test:security` on an empty database: db | 3,600 passed, 1 failed of 3,601 (111 files), and the run stopped there |
+| The same: domain, then web, started by hand on the same database | domain 2,926 passed (185 files); web 815 passed and 3 skipped (73 files) |
 | ESLint on db, contracts, domain, and web's `screens` and `components/imports` | exit 0 |
 | `pnpm format:check`, `pnpm copy-lint`, `pnpm db:generate` | clean, clean, no changes |
 | `pnpm build`, `js-budget` | passed; all 137 pages within budget |
 | `check-doc-links.py` | one orphan, this run file |
-| Full `pnpm test:security`, journeys, screenshots | **not run** |
+| Journeys, screenshots | **not run**: the screens' lane |
+
+The one failure was this slice's: `enum-sync.test.ts` lists every check that names a value, and `import_rows_kept_in_use_check` was missing from it. I added that line, changed nothing else, and ran the file alone: 4 passed. The rest of the db suite was not run again. The 3 skipped web cases need the real text reader and were skipped before this slice.
 
 **Evidence at volume** (this VM; made-up rows, taken out again)
 - Migration, 200,000 contacts and 200,000 sites: 3.3 s and 2.7 s, each under a lock on its table.
@@ -121,18 +126,24 @@ Expectations changed in existing tests, none loosened: `installed-base-remove.te
 - The row's own label still says it was undone; use `kept` to say "Kept, because it is in use".
 - Points 8 to 10, and the journeys.
 
-**Assumptions (the lead confirms)**
+**For the lead to confirm**
 1. The new command `catalogue.item.restore`, for an import's rows only.
 2. Point 6 sends the list back once per new match, and compares by the person pressing Add, who may see customers the first checker could not.
 3. A new vendor the undo archived, because something names it, counts as taken back: it is out of use. A vendor's update left alone counts as kept.
-4. The mark is also set when the kept thing is a change to a vendor, not a new record.
 
-**Known limits and finds, not built**
-- Two people who press Add at the same moment can still both add a twin.
+**Found, not built**
+1. **An import can bring back a vendor a person archived.** `vendorsByGstin()` (`imports/vendors.ts`) takes any archived vendor that an undone row names for one the undo archived. So a vendor a person archived before the undo, or after a later import brought it back, comes back with the next file. Read from the code, not shown by a test. The vendor has no archive time to compare, as an item has. What it takes:
+   - a column `vendors.archived_by_import` (the job's id, null otherwise), in a migration;
+   - one more value in the last `update` of `app.import_vendors_undo()`, which already touches only vendors still in use: `archived_by_import = p_job`;
+   - `vendorsByGstin()` reads `not v.is_active and v.archived_by_import is not null` in place of its look at the rows;
+   - bringing the vendor back clears the column, so a person's archive afterwards leaves it null;
+   - two tests: archived by a person before the undo, and archived by a person after a file brought it back; both refused with `vendor_archived`.
+2. Two people who press Add at the same moment can still both add a twin.
+3. A corrected items file that gives an undone item's barcode to a new code is refused `barcode_taken`, by the existing rule.
+
+**Also to know**
 - Items undone before this change carry no time, so they stay refused. Nothing is hosted, so only local data has any.
-- `vendorsByGstin()` still brings back a vendor a person archived, if an undo had archived it earlier. Items avoid this; vendors need the same time check.
-- A corrected items file that gives an undone item's barcode to a new code is refused `barcode_taken`.
-- `fix/fu-calling-lead` had not reported its preparation when last fetched (tip `cf77f63a2`, `wip:`), so it was not taken in again.
+- `fix/fu-calling-lead` had not reported its preparation when fetched after the suite (tip `426d025a9`, a merge of `main`), so it was not taken in again.
 
 **Skill used:** `add-command`.
 
