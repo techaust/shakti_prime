@@ -414,6 +414,32 @@ describe('the queue of Papers and approvals', () => {
       ]);
     });
 
+    it(`whoever reads the company's projects and writes their own is offered their own alone (${pool})`, async () => {
+      // A role an Executive changed: the policies then show every project, so the queue narrows.
+      const reads = (who: Principal): Principal => ({
+        ...who,
+        permissions: [
+          ...who.permissions.filter((g) => g.key !== 'projects.read'),
+          { key: 'projects.read', scope: 'entity' },
+        ],
+      });
+      for (const [who, side] of [
+        [engineer, 'todo'],
+        [engineer, 'waiting'],
+        [colleague, 'todo'],
+        [colleague, 'waiting'],
+      ] as const) {
+        expect(said((await queue(reads(who), { side }, pool)).rows)).toEqual(
+          said((await queue(who, { side }, pool)).rows),
+        );
+      }
+      await expect(
+        asPrincipalOn(reads(engineer), pool, (ctx) =>
+          readPaperToCheck(ctx, { entityId: E, intakeId: paperIds.colleagues }),
+        ),
+      ).rejects.toMatchObject({ code: 'not_found' });
+    });
+
     it(`every seeded role: whole, one's own, or refused; and another company's is never read (${pool})`, async () => {
       const whole = new Set<RoleKey>(['executive', 'general_manager', 'project_manager']);
       for (const role of ROLE_KEYS) {
