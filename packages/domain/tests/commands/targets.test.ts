@@ -1,4 +1,4 @@
-import { hasGrant, newId, type Principal, type TargetDto } from '@shakti/contracts';
+import { hasGrant, newId, type Principal, type TargetDto, type TargetsGridDto } from '@shakti/contracts';
 import { loadUserGrants } from '@shakti/db/grants';
 import {
   asMigrator,
@@ -24,6 +24,7 @@ import { homeCaller } from '../../src/queries/home/home';
 import {
   currentStarts,
   myProgress,
+  targetsGrid,
   targetsScreen,
   teamProgress,
 } from '../../src/queries/sales/targets';
@@ -504,5 +505,200 @@ describe('a person with a different role in each company', () => {
     if (!there) throw new Error('no role in the company');
     expect(hasGrant(there.permissions, 'sales.targets.write', 'team')).toBe(false);
     expect(principalForEntity(everywhere, access, 3)).toBeUndefined();
+  });
+});
+
+// docs/runs/phase7/vs-insight.md point 9: the page as one grid, for a company none of whose
+// holidays or shifts another test here reads.
+describe('the grid of the Targets page', () => {
+  // The 20th, so a month has working days gone and to come, and last month is a whole one.
+  const AT = new Date('2031-05-20T09:00:00+05:30');
+  const APRIL = '2031-04-01';
+  const MAY = '2031-05-01';
+  let team: string;
+  let lead: Principal;
+  let ahead: Principal;
+  let slow: Principal;
+  let elsewhere: string;
+
+  const grid = (who: Principal, extra: Record<string, unknown> = {}) =>
+    asPrincipal(who, (ctx) => targetsGrid(ctx, { entityId: E, ...extra }, AT));
+  const cell = (dto: TargetsGridDto, id: string, metric = 'calls') =>
+    dto.rows.find((r) => r.id === id)?.cells.find((c) => c.metric === metric);
+
+  beforeAll(async () => {
+    team = await createTestTeam(E, 'grid team');
+    const make = async (role: Parameters<typeof principalFor>[0], name: string) => {
+      const user = await createTestUser([{ entityId: E, roleKey: role, teamId: team }], { name });
+      return createTestPrincipal(role, [E], { id: user.id, teamId: team });
+    };
+    lead = await make('sales_team_lead', 'Grid Lead');
+    ahead = await make('tele_caller_cc', 'Grid Ahead');
+    slow = await make('tele_caller_cc', 'Grid Slow');
+    elsewhere = await createTestTeam(E, 'grid team elsewhere');
+    const month = (subject: Principal | string, startsOn: string, value: number) =>
+      run(lead, setTarget, input(subject, { period: 'month', startsOn, value }), AT);
+    await month(ahead, APRIL, 8);
+    await month(ahead, MAY, 10);
+    await month(slow, APRIL, 40);
+    await run(
+      lead,
+      setTarget,
+      input(team, { scope: 'team', period: 'month', startsOn: MAY, value: 50 }),
+      AT,
+    );
+    const contact = await run<{ id: string }>(ahead, createLead, {
+      entityId: E,
+      pipelineKey: 'farmer_pumps',
+      contact: { name: 'Grid customer', phone: testPhone() },
+      account: { type: 'farm' },
+      site: { type: 'borewell', village: 'Phulera', pin: '303338' },
+    });
+    await asMigrator(async (m) => {
+      for (const [caller, on, n] of [
+        [ahead, '2031-05-10', 9],
+        [slow, '2031-05-12', 2],
+        // April's calls are no part of May.
+        [slow, '2031-04-30', 5],
+      ] as const) {
+        for (let i = 0; i < n; i += 1) {
+          await m`insert into calls (id, entity_id, opportunity_id, caller_id, direction, number_series, disposition_id, attempt_no, started_at)
+            values (${newId()}, ${E}, ${contact.id}, ${caller.id}, 'outbound', 'manual', ${outcome}, 1, ${`${on}T12:00:00+05:30`})`;
+        }
+      }
+    });
+  });
+
+  it('gives each person and team their target, what was done, and what stood last month', async () => {
+    const dto = await grid(lead);
+    expect(dto).toMatchObject({
+      entityId: E,
+      period: 'month',
+      startsOn: MAY,
+      endsOn: '2031-05-31',
+      lastStartsOn: APRIL,
+      truncated: false,
+    });
+    expect(dto.rows.map((r) => [r.scope, r.name])).toEqual([
+      ['team', 'grid team'],
+      ['caller', 'Grid Ahead'],
+      ['caller', 'Grid Lead'],
+      ['caller', 'Grid Slow'],
+    ]);
+    expect(dto.rows.every((r) => r.cells.map((c) => c.metric).join() === 'calls,qualified,orders,kw')).toBe(true);
+    // Nine of ten is past the 19 days of 31 gone by yesterday; two of 40, carried over from April, is not.
+    expect(cell(dto, ahead.id)).toEqual({
+      metric: 'calls',
+      target: 10,
+      actual: 9,
+      fraction: 0.9,
+      behind: false,
+      lastTarget: 8,
+    });
+    expect(cell(dto, slow.id)).toEqual({
+      metric: 'calls',
+      target: 40,
+      actual: 2,
+      fraction: 0.05,
+      behind: true,
+      lastTarget: 40,
+    });
+    // The team's figure is its callers' together, and it had no target last month.
+    expect(cell(dto, team)).toMatchObject({ target: 50, actual: 11, behind: true, lastTarget: null });
+    expect(cell(dto, lead.id)).toMatchObject({ target: null, actual: 0, fraction: null, behind: false });
+    expect(dto.history[0]).toMatchObject({ setByName: 'Grid Lead' });
+  });
+
+  it('agrees with the leaderboard on every figure', async () => {
+    const dto = await grid(lead);
+    const [progress] = await asPrincipal(lead, (ctx) => teamProgress(ctx, { period: 'month' }, AT));
+    for (const row of progress?.leaderboard ?? []) {
+      for (const m of row.metrics) {
+        expect(cell(dto, row.callerId, m.metric), row.callerName).toMatchObject(m);
+      }
+    }
+    for (const m of progress?.team ?? []) expect(cell(dto, team, m.metric)).toMatchObject(m);
+  });
+
+  it('counts the calendar days until the company records a holiday or a day off', async () => {
+    const recorded = async () =>
+      asMigrator(
+        (m) => m<{ n: number }[]>`
+          select (select count(*) from holidays where on_date between ${MAY} and '2031-05-31'
+                    and (entity_id is null or entity_id = ${E}))::int
+               + (select count(*) from shifts where archived_at is null
+                    and (entity_id is null or entity_id = ${E}))::int as n`,
+      );
+    expect((await recorded())[0]?.n, 'a fresh company').toBe(0);
+    expect((await grid(lead)).gone).toEqual({
+      rule: 'calendar_days',
+      byToday: 20 / 31,
+      byYesterday: 19 / 31,
+    });
+    const rows = { shift: newId(), group: newId(), holiday: newId(), other: newId() };
+    await asMigrator(async (m) => {
+      await m`insert into shifts (id, entity_id, name, start_time, end_time, weekly_off_days, created_by)
+        values (${rows.shift}, ${E}, ${`Grid shift ${rows.shift}`}, '09:00', '18:00', '{7}', ${lead.id})`;
+      // A holiday of the group, one of the company, and another company's, which is not theirs.
+      await m`insert into holidays (id, entity_id, on_date, name, created_by) values
+        (${rows.group}, null, '2031-05-01', 'Labour Day', ${lead.id}),
+        (${rows.holiday}, ${E}, '2031-05-26', 'Company day', ${lead.id}),
+        (${rows.other}, 1, '2031-05-13', 'Another company', ${lead.id})`;
+    });
+    try {
+      // May 2031 has Sundays on 4, 11, 18 and 25: 27 other days, less the two holidays.
+      const dto = await grid(lead);
+      expect(dto.gone).toEqual({
+        rule: 'working_days',
+        byToday: 16 / 25,
+        byYesterday: 15 / 25,
+      });
+      // The Executive acts in every company, and the other company's holiday is still not counted.
+      const everywhere = await createTestPrincipal('executive', [1, 2, 3, 4], { id: exec.id });
+      expect((await grid(everywhere)).gone).toEqual(dto.gone);
+    } finally {
+      await asMigrator(async (m) => {
+        await m`delete from holidays where id in (${rows.group}, ${rows.holiday}, ${rows.other})`;
+        await m`delete from shifts where id = ${rows.shift}`;
+      });
+    }
+  });
+
+  it('says of nobody that they are behind today, nor in a period that has not begun', async () => {
+    await run(lead, setTarget, input(slow, { startsOn: '2031-05-20', value: 30 }), AT);
+    const day = await grid(lead, { period: 'day' });
+    expect(day).toMatchObject({ startsOn: '2031-05-20', lastStartsOn: '2031-05-19', gone: null });
+    expect(cell(day, slow.id)).toMatchObject({ target: 30, actual: 0, behind: false });
+    const next = await grid(lead, { which: 'next' });
+    expect(next).toMatchObject({ startsOn: '2031-06-01', lastStartsOn: MAY, gone: null });
+    // What holds next month carries over, and this month's stands beside it.
+    expect(cell(next, ahead.id)).toEqual({
+      metric: 'calls',
+      target: 10,
+      actual: null,
+      fraction: null,
+      behind: false,
+      lastTarget: 10,
+    });
+  });
+
+  it('shows a lead their team only and a manager every team, and is refused to the rest', async () => {
+    const mine = await grid(lead);
+    expect(mine.rows.filter((r) => r.scope === 'team').map((r) => r.id)).toEqual([team]);
+    expect(mine.history.every((h) => h.teamId === team)).toBe(true);
+    const theirs = await grid(leadB);
+    expect(theirs.rows.map((r) => r.id)).not.toContain(slow.id);
+    for (const who of [gm, exec]) {
+      const all = await grid(who);
+      expect(all.rows.filter((r) => r.scope === 'team').map((r) => r.id)).toEqual(
+        expect.arrayContaining([team, teamA, teamB, elsewhere]),
+      );
+      expect(cell(all, slow.id)).toEqual(cell(mine, slow.id));
+      expect(cell(all, team)).toEqual(cell(mine, team));
+    }
+    for (const who of [slow, accountsUser]) {
+      await expect(grid(who)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(grid(lead, { entityId: 1 })).rejects.toMatchObject({ code: 'forbidden' });
   });
 });

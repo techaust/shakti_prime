@@ -87,6 +87,15 @@ export function rollupJobCost(input: JobCostInput): JobCostRollup {
   };
 }
 
+/**
+ * Whether a job used more material than its budget. A job without a full budget (none, or items
+ * that had no cost when it was taken) is never over: its budget is smaller than the job, so being
+ * past it says nothing.
+ */
+export function overBudget(rollup: Pick<JobCostRollup, 'variance' | 'budgetIncomplete'>): boolean {
+  return !rollup.budgetIncomplete && rollup.variance !== null && rollup.variance > 0n;
+}
+
 /** Jobs added up: each job counted once in every group it names. */
 export interface JobCostGroup {
   readonly key: string;
