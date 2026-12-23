@@ -287,6 +287,7 @@ function Flow({
         <DecideDialog
           kind={asking.kind}
           entityId={project.entityId}
+          projectId={project.id}
           gate={asking.gate}
           load={flow.sanctionedLoadKw}
           onClose={() => {
@@ -851,6 +852,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function DecideDialog({
   kind,
   entityId,
+  projectId,
   gate,
   load,
   onClose,
@@ -858,6 +860,7 @@ function DecideDialog({
 }: {
   kind: 'approve' | 'return';
   entityId: number;
+  projectId: string;
   gate: SubsidyGateDto;
   load: string | null;
   onClose: () => void;
@@ -905,7 +908,7 @@ function DecideDialog({
         ) : null}
         {/* The net meter's approval hands the project over, which makes the kit and sends it once. */}
         {kind === 'approve' && gate.gate === 'net_metering' ? (
-          <PaperGaps paper={{ paper: 'handover_kit', entityId, projectId: gate.projectId }} />
+          <PaperGaps paper={{ paper: 'handover_kit', entityId, projectId }} />
         ) : null}
         {kind === 'return' ? (
           <Field
