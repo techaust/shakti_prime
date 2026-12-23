@@ -365,7 +365,7 @@ describe('Admin › Integrations › Tally', () => {
           for (let i = 0; i < 100; i += 1) {
             const [blocked] = await tx<{ n: number }[]>`
               select count(*)::int as n from pg_stat_activity
-               where wait_event_type = 'Lock' and query like '%tally_connector_retire_key%'`;
+               where pg_backend_pid() = any (pg_blocking_pids(pid))`;
             if ((blocked?.n ?? 0) > 0) break;
             await new Promise((resolve) => setTimeout(resolve, 50));
           }
