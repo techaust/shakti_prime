@@ -313,59 +313,59 @@ function KeepStep({
           <CopyButton text={text} label={t('copyCodes')} className="flex-1" />
         </div>
       </div>
-      <form
-        ref={formRef}
-        action={action}
-        onSubmit={blockWhilePending(pending)}
-        className="flex flex-col gap-4 print:hidden"
-      >
-        <ReturnTo path={returnTo} />
-        {wrong ? null : (
-          <FormNotice
-            id={errorId}
-            attempt={attempt}
-            errorKey={state.error}
-            reference={state.reference}
-          />
-        )}
-        <CheckField
-          label={t('kept')}
-          checked={kept}
-          onChange={(e) => {
-            e.currentTarget.setCustomValidity('');
-            setKept(e.currentTarget.checked);
-          }}
-          onInvalid={(e) => {
-            e.currentTarget.setCustomValidity(t('keptFirst'));
-          }}
-          required
-        />
-        <FormField
-          label={t('enrolCode')}
-          id="code"
-          error={wrong ? errors(state.error as ErrorKey) : undefined}
-          errorId={errorId}
+      <div className="flex flex-col gap-1 print:hidden">
+        <form
+          ref={formRef}
+          action={action}
+          onSubmit={blockWhilePending(pending)}
+          className="flex flex-col gap-4"
         >
-          <TextInput
-            id="code"
-            name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9 ]{6,7}"
-            invalid={wrong}
-            errorId={errorId}
-            size="code"
+          <ReturnTo path={returnTo} />
+          {wrong ? null : (
+            <FormNotice
+              id={errorId}
+              attempt={attempt}
+              errorKey={state.error}
+              reference={state.reference}
+            />
+          )}
+          <CheckField
+            label={t('kept')}
+            checked={kept}
+            onChange={(e) => {
+              e.currentTarget.setCustomValidity('');
+              setKept(e.currentTarget.checked);
+            }}
+            onInvalid={(e) => {
+              e.currentTarget.setCustomValidity(t('keptFirst'));
+            }}
             required
           />
-        </FormField>
-        <Button type="submit" size="large" pending={pending}>
-          {t('finish')}
-        </Button>
-        <Button type="button" variant="link" onClick={onBack}>
-          {t('back')}
-        </Button>
-      </form>
-      <div className="print:hidden">
+          <FormField
+            label={t('enrolCode')}
+            id="code"
+            error={wrong ? errors(state.error as ErrorKey) : undefined}
+            errorId={errorId}
+          >
+            <TextInput
+              id="code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]{6,7}"
+              invalid={wrong}
+              errorId={errorId}
+              size="code"
+              required
+            />
+          </FormField>
+          <Button type="submit" size="large" pending={pending}>
+            {t('finish')}
+          </Button>
+          <Button type="button" variant="link" onClick={onBack}>
+            {t('back')}
+          </Button>
+        </form>
         <SignOut />
       </div>
     </>
