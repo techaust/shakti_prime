@@ -14,7 +14,7 @@ import { firstFailure } from '../../../../screens/result';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('leads-new'), (await getTranslations('leads.new'))('title'));
+  return screenTitle(navRequires('leads-new'), (await getTranslations('leadNew'))('title'));
 }
 
 /**
@@ -29,7 +29,7 @@ export default async function NewLeadPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { principal, access } = await screenAccess(navRequires('leads-new'));
-  const t = await getTranslations('leads.new');
+  const t = await getTranslations('leadNew');
   const companies = access.entities
     .filter(
       (e) =>

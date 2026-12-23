@@ -19,7 +19,11 @@ const nameOf = (n: number): string =>
 function scoreOf(n: number) {
   const reasons = [0, 1, 2].map((k) => {
     const factor = FACTORS[(n + k) % FACTORS.length] ?? 'source';
-    return { factor, points: ((n * 7 + k * 5) % 30) - 10, labelKey: `leads.score.reasons.${factor}` };
+    return {
+      factor,
+      points: ((n * 7 + k * 5) % 30) - 10,
+      labelKey: `leads.score.reasons.${factor}`,
+    };
   });
   const score = 50 + reasons.reduce((sum, r) => sum + r.points, 0);
   return { reasons, score: Math.min(100, Math.max(0, score)) };

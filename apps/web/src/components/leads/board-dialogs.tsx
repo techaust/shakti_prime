@@ -137,7 +137,7 @@ export function MoveForm({
 }: DialogProps & {
   stages: readonly PipelineStageDto[];
 }) {
-  const t = useTranslations('leads.board.moveDialog');
+  const t = useTranslations('leadBoard.moveDialog');
   const { run, pending, failure } = useCommand(moveOpportunityStage);
   const { fieldError, formFailure } = useFieldFailure(failure, ['stageId']);
   const choices = stages.filter((s) => s.kind === 'open' && s.id !== lead.stageId);
@@ -179,8 +179,8 @@ export function MoveForm({
 
 /** Assign: to a person who works on leads in the lead's company (`crm.opportunity.assign`). */
 export function AssignForm({ lead, onDone, onCancel }: DialogProps) {
-  const t = useTranslations('leads.board.assignDialog');
-  const board = useTranslations('leads.board');
+  const t = useTranslations('leadBoard.assignDialog');
+  const board = useTranslations('leadBoard');
   const { run, pending, failure } = useCommand(assignOpportunity);
   const { fieldError, formFailure } = useFieldFailure(failure, ['ownerId']);
   const people = useQuery<LeadAssigneeDto[]>();
@@ -253,9 +253,9 @@ export function AssignForm({ lead, onDone, onCancel }: DialogProps) {
 /** A reason picked from a fixed list: parking a lead or losing it. */
 function ReasonForm({ lead, onDone, onCancel, kind }: DialogProps & { kind: 'nurture' | 'lose' }) {
   const t = useTranslations(
-    kind === 'nurture' ? 'leads.board.nurtureDialog' : 'leads.board.loseDialog',
+    kind === 'nurture' ? 'leadBoard.nurtureDialog' : 'leadBoard.loseDialog',
   );
-  const board = useTranslations('leads.board');
+  const board = useTranslations('leadBoard');
   const { run, pending, failure } = useCommand(
     kind === 'nurture' ? nurtureOpportunity : loseOpportunity,
   );
@@ -331,9 +331,7 @@ export function ConfirmForm({
   onCancel,
   kind,
 }: DialogProps & { kind: 'reopen' | 'win' }) {
-  const t = useTranslations(
-    kind === 'reopen' ? 'leads.board.reopenDialog' : 'leads.board.winDialog',
-  );
+  const t = useTranslations(kind === 'reopen' ? 'leadBoard.reopenDialog' : 'leadBoard.winDialog');
   const { run, pending, failure } = useCommand(
     kind === 'reopen' ? reopenOpportunity : winOpportunity,
   );

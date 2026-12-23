@@ -471,6 +471,7 @@ function useLeadFieldName(): (field: string) => string {
 function useCodeText(): (group: CodeGroup, value: string) => string {
   const t = useTranslations('activity');
   const leads = useTranslations('leads');
+  const leadBoard = useTranslations('leadBoard');
   const imports = useTranslations('imports');
   const errors = useTranslations('errors');
   const settings = useTranslations('pipelineSettings');
@@ -534,11 +535,11 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
           : wordsOf(value);
       case 'lostReason':
         return oneOf(OPPORTUNITY_LOST_REASONS, value)
-          ? leads(`board.lostReason.${value}`)
+          ? leadBoard(`lostReason.${value}`)
           : wordsOf(value);
       case 'nurtureReason':
         return oneOf(OPPORTUNITY_NURTURE_REASONS, value)
-          ? leads(`board.nurtureReason.${value}`)
+          ? leadBoard(`nurtureReason.${value}`)
           : wordsOf(value);
       case 'importKind':
         return oneOf(IMPLEMENTED_IMPORT_KINDS, value)

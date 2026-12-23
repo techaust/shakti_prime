@@ -21,9 +21,11 @@ export async function ClientMessages({
   if (namespaces.length === 0) return children;
   const all = (await getMessages()) as AbstractIntlMessages;
   const picked: AbstractIntlMessages = Object.fromEntries(
-    namespaces.flatMap((ns) => {
-      const group = all[ns];
-      return group === undefined ? [] : [[ns, group]];
+    namespaces.flatMap((name) => {
+      const [ns = '', part] = name.split('.');
+      const group = all[ns] as AbstractIntlMessages | undefined;
+      if (group === undefined) return [];
+      return [[ns, part === undefined ? group : { [part]: group[part] ?? {} }]];
     }),
   );
   if (scope === 'public') {

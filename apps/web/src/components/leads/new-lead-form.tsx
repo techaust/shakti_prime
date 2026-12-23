@@ -53,7 +53,7 @@ export function NewLeadForm({
   /** The company to start with when the person may choose it (the screen-pop's call's). */
   initialEntityId?: number | undefined;
 }) {
-  const t = useTranslations('leads.new');
+  const t = useTranslations('leadNew');
   const leads = useTranslations('leads');
   const router = useRouter();
   const { run, pending, failure } = useCommand(takeEnquiry);

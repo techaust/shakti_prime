@@ -29,6 +29,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 export default async function LeadsBoardPage({ searchParams }: { searchParams: SearchParams }) {
   const { principal, access, can } = await screenAccess(navRequires('leads'));
   const t = await getTranslations('leads');
+  const words = await getTranslations('leadBoard');
   const params = await searchParams;
   const canAdd = can('crm.lead.write', 'own') && can('crm.account.write', 'own');
   const actions = (
@@ -45,7 +46,7 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
   const options = await leadFormOptions();
   if (!options.ok) {
     return (
-      <Page title={t('title')} description={t('board.intro')} actions={actions}>
+      <Page title={t('title')} description={words('intro')} actions={actions}>
         <FailureMessage failure={firstFailure(options)} />
       </Page>
     );
@@ -69,9 +70,9 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
         });
 
   return (
-    <Page title={t('title')} description={t('board.intro')} actions={actions}>
+    <Page title={t('title')} description={words('intro')} actions={actions}>
       {pipeline === undefined || board === undefined ? (
-        <EmptyState message={t('board.noPipelines')} />
+        <EmptyState message={words('noPipelines')} />
       ) : board.ok ? (
         <LeadBoardScreen
           // A new company, pipeline or filter is a new board: its state starts afresh.

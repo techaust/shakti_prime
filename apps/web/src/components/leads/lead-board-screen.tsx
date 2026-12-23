@@ -92,7 +92,7 @@ export function LeadBoardScreen({
   show: BoardShow;
   can: { write: boolean; assign: boolean };
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
   const router = useRouter();
   // One clock for every card's age, read when the board opens.
@@ -421,7 +421,7 @@ function Column({
   sectionRef: ComponentProps<'section'>['ref'];
   children: ReactNode;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
   const { stage, count, cards } = column;
   const loadMore: BoardLoadMore | undefined =
@@ -478,7 +478,7 @@ function Card({
   onDragEnd: () => void;
   menu: ReactNode;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const leads = useTranslations('leads');
   const days = daysSince(lead.stateChangedAt, now);
   const inStage = daysSince(lead.stageSince, now);
@@ -552,7 +552,7 @@ function CardMenu({
   /** Opens the lead's qualification details, which anyone who sees the card may read. */
   onDetails: () => void;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
   const qualification = useTranslations('qualification');
   const actions = cardActions(lead, can);

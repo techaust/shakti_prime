@@ -83,12 +83,12 @@ const screens: [name: string, empty: string, screen: ReactElement][] = [
   [
     'Leads',
     en.leads.empty,
-    <LeadsScreen key="l" initial={nothing} pipelines={[]} canAdd {...many} />,
+    <LeadsScreen key="l" initial={nothing} stages={{}} canAdd {...many} />,
   ],
   [
     'Leads, read only',
     en.leads.emptyReadOnly,
-    <LeadsScreen key="r" initial={nothing} pipelines={[]} canAdd={false} {...many} />,
+    <LeadsScreen key="r" initial={nothing} stages={{}} canAdd={false} {...many} />,
   ],
   [
     'Duplicates',

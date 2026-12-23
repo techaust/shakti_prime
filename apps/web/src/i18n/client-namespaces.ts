@@ -3,11 +3,16 @@ import type en from '../../messages/en.json';
 /** A top-level group of the message catalogue. */
 export type Namespace = keyof typeof en;
 
+/** A group, or one part of it (`auth.home`) where a screen uses no other. */
+type GroupOrPart =
+  Namespace | { [N in Namespace]: `${N}.${keyof (typeof en)[N] & string}` }[Namespace];
+
 /**
  * The message groups the browser gets, by where the page is (AUDIT L12, WEB-1): only what the
  * client components of that part of the app translate, and each group once. A provider adds its
  * groups to the ones above it (`ClientMessages`): the root layout's go to every page, a route
- * group's to its pages, and a `(bos)` screen's own to that screen alone. Everything else (mail,
+ * group's to its pages, and a `(bos)` screen's own to that screen alone. A group most of which a
+ * screen never shows is named by its part. Everything else (mail,
  * print, the home page's server text, role names) stays on the server.
  * `client-namespaces.test.ts` follows each scope's imports and checks this list against them.
  */
@@ -18,7 +23,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['auth', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['auth.home', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -33,6 +38,7 @@ export const CLIENT_SCOPES = {
     'imports',
     'integrations',
     'knowledge',
+    'leadBoard',
     'leads',
     // J2: a loan's status and what its dispatch waits for, in the Activity log's details.
     'loans',
@@ -61,6 +67,7 @@ export const CLIENT_SCOPES = {
     'calling',
     'common',
     'customers',
+    'leadBoard',
     'leads',
     'pipelineSettings',
     'qualification',
@@ -99,7 +106,7 @@ export const CLIENT_SCOPES = {
     'converting',
     'customers',
     'holds',
-    'leads',
+    'leadBoard',
     'messaging',
     'paperGaps',
     'qualification',
@@ -128,7 +135,7 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'design', 'leads'],
+  '/design': ['common', 'design', 'leadBoard'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
@@ -136,7 +143,12 @@ export const CLIENT_SCOPES = {
   // AG2: a suggested document request names the documents it asks for.
   '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
-  '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
+  // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
+  // board and the two forms add their own.
+  '/leads': ['common', 'leads'],
+  '/leads/board': ['leadBoard', 'qualification'],
+  '/leads/new': ['leadNew', 'pinLookup'],
+  '/leads/walk-in': ['leadWalkIn', 'pinLookup'],
   '/messages': ['messaging'],
   '/orders': [
     'common',
@@ -174,6 +186,7 @@ export const CLIENT_SCOPES = {
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
     'activity',
+    'auth.changePassword',
     // J6: Settings › Checklists.
     'checklists',
     'common',
@@ -194,6 +207,6 @@ export const CLIENT_SCOPES = {
   '/targets': ['targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
-} as const satisfies Record<string, readonly Namespace[]>;
+} as const satisfies Record<string, readonly GroupOrPart[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

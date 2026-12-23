@@ -50,7 +50,7 @@ export function OutcomeDialog({
   onCancel: () => void;
 }) {
   const t = useTranslations('calling.dialog');
-  const leadsT = useTranslations('leads.board');
+  const leadsT = useTranslations('leadBoard');
   const common = useTranslations('common');
   const [startAt] = useState(() => defaultCallbackLocal(new Date()));
   const { fieldError, formFailure } = useFieldFailure(failure, [
