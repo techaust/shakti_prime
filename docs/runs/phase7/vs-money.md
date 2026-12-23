@@ -208,6 +208,8 @@ What counts as owed is now one rule, `OPEN_PAYMENT` (`finance/open-payments.ts`)
 | `check-doc-links.py` | the report's commit | one orphan, `vs-kit.md`, there before this slice |
 
 **The whole security suite has not passed in one run on the final code (ca1536cae). It needs one run on a fresh database, in the lead's hands or CI's.**
+
+**Settled by the seat (24-12-2026, seat 17):** one whole `pnpm test:security` on `47093bb64` (code as at `ca1536cae`), on a fresh database, exit 0: db 3,652, domain 2,971 and web 815 passed, 3 skipped.
 - **The first run's two failures were this slice's fault, and are fixed.** The new last-read test left its Tally book marked as gone back, so the hourly check in the web suite raised one alert more. The test now puts the book back as it found it. That test file is the only change between the two commits. The two rows my earlier runs had left were set back by hand in this slot's database.
 - **The later failures come from the database's age, not from the code.** Each of these files passed in the first run, and I deleted no rows to make them pass:
   - `lead-anonymise` (db) could not delete its price list: `duplicates.test.ts` and `dcr-loan-gates.test.ts` take any price list (`limit 1`), and had put quotes on it.
