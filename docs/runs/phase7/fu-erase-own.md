@@ -5,8 +5,8 @@
 | Branch | `fix/fu-erase-own` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by a definer |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed; production waits for it |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026 |
+| State | early check being built (seat 1); production waits for it |
 | Next step | the build lane, from `fix/fu-joined-customers` |
 
 ## Brief
@@ -44,5 +44,39 @@ A person asks for their data to be erased. When theirs is the only person on the
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 1 (cloud worktree): the early check, before its whole security run
+**State:** the list, the definers, the commands and their tests are written and pushed, with no screen. The whole `pnpm test:security` has **not** run on the final code: taking the joins in rewrote a migration this slot's database already had, so it needs a fresh one. Until that run is green this is not the `early check` report.
+
+**Base:** `fix/fu-joined-customers` at `167189a58`, by merge commits. `main` past it (`fu-group-writes`, `fu-shell-search`, migrations 0442 to 0445) is not in; those redefine none of the functions of this slice, by name. This slice's migrations are 0444 and 0445: the journal check wants each number to be its place, so "after 0450" was not possible.
+
+**Skills loaded:** `add-table`, `add-command`.
+
+**Built**
+- Point 1: `packages/contracts/src/privacy/shared.ts` (`PRIVACY_SHARED`), held to the database's catalogue by `packages/db/tests/security/privacy-shared.test.ts`.
+- Points 2, 3, 5, 6 and 4's command: the table `privacy_request_items`; `app.privacy_shared_records()` with its helpers, `app.privacy_erasure_items()`, `app.choose_privacy_item()`, `app.erase_privacy_left()`; the changed `app.erase_privacy_subject()`, `app.erase_privacy_projects()`, `app.erase_privacy_finance()`, `app.privacy_export_records()` and the request's guard; the command `privacy.request.item.choose` and the query `privacy.request.items`; a second run of `privacy.request.erase` settles what waited.
+- The register had no way to keep a remainder: the request stays in hand with what is left and the order it waits for.
+
+**Proven** (each case reads every text, list and JSON column of the database back)
+- `shared-erasure.test.ts`, 21 cases: two people typed on one customer, joined, in a chain; a family on one phone; the same name twice; an order cancelled, kept for tax, and followed by another; a tax record; two requests at once; a request during a join; the choice; the other person's copy.
+- `privacy-items.test.ts`, 5 cases: who may run each definer, no writing around them, and no closing while something waits.
+- Seen to fail first: with the old functions put back in the database (their answer given an empty `waiting`, so that no case failed on its shape alone), 17 of the 21 and 2 updated cases of `joined-erasure.test.ts` failed on what was erased or told. The four that passed on the old functions hold what must not change or the choice's own refusals.
+- Found by the tests and fixed: a copy listed an enquiry of a person erased before, on a customer joined into the reader's.
+- Expectations changed by intent, none dropped: `joined-erasure.test.ts` (6), `privacy.test.ts` (1), `privacy-coverage.test.ts` (1), and the register's `coverage.test.ts` (1).
+
+**Plans:** `privacy-explain.ts`, a customer with 100 leads, 500 notes and 200 tasks beside about 15,000 other notes: 800 records asked about in 324 ms. The classification reads by index wherever one is needed; with sequential scans off, none is left.
+
+**Assumptions**
+- The order of proof: the number of a chat or a call, the customer a record was made for before a join, the step that saved it with the person, its lead. Words never prove, they only turn a proof into a question.
+- A kept chat on a shared number goes on under the other person's number.
+- *Erase* on a customer's name calls the customer by the person who has been on it longest, and clears its GSTIN.
+- The asker's own copy does not yet hold their records on a customer others share (the brief asks only that the other person's copy holds none of them). An undecided chat on a shared number stays in the copy of the person whose record it names.
+
+**Questions for the lead**
+1. BLUEPRINT §7.9 keeps a project's identity copies, bills and subsidy papers for its life and 8 years (field photos 5); point 3 says they are erased when it closes. Built: a project's papers stay as today, with their reason, and only an order under way is waited for. Which holds?
+2. Stop trigger, not recorded at the source: a lead has no "who asked", and a note, a task and an upload no "about whom". One nullable `contact_id` on `opportunities`, set where a lead is made, would answer for most of what is asked now.
+3. An erasure asked for by lead still erases every person of the customer, as documented. Proposal: refuse it and ask for the person when there are several.
+4. An order has no planned closing day, so the request names the order, and the handler runs Erase again when it closes. Is a nightly look wanted?
+5. Outside this slice, and so even for a person alone on a customer: the text of agent drafts and of a lead's facts in `agent_actions`, and the words of outbound WhatsApp messages, stay after an erasure.
 
 ## Review

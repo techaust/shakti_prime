@@ -227,8 +227,7 @@ describe('a request something of waits for an order', () => {
     const both = await createTestPrincipal('executive', [1, 2]);
     expect(await as(both, choice(erasure, 'note', noteElsewhere))).toEqual([{ left: 0 }]);
     const [done] = await as(exec, eraseAll(erasure));
-    const answer = (done?.answer as { result?: unknown; waiting?: unknown }) ?? {};
-    expect(JSON.stringify(answer)).toContain(order);
+    expect(JSON.stringify(done?.answer)).toContain(order);
     for (const [state, column] of [
       ['answered', 'answer'],
       ['refused', 'refused_reason'],
