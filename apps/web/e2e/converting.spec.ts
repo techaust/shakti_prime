@@ -438,6 +438,8 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       await expect(numberShown).toBeVisible({ timeout: 1_000 });
     });
     expect(sends.outcomes()).toEqual([]);
+    // One lead's number was asked for: the second's, and not the first's while it was being left.
+    expect(await sends.numbers()).toHaveLength(1);
 
     // Two leads asked for one after the other: only the last one opens.
     const opened: string[] = [];

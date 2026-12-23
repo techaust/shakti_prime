@@ -10,10 +10,24 @@ export async function heldSends(page: Page, path: '/calling' | '/converting') {
   let waiting: Route[] = [];
   // The lead named by the page's last send: the open one, once its parts are read.
   let latest = '';
-  const sent: string[] = [];
+  const sent: { body: string; action: string | undefined }[] = [];
+  // Asking for a number carries only the lead, as reading it does, so its sends are told by their
+  // action's id: the one whose answer gives the moment a number was shown.
+  let numberAction: string | undefined;
+  page.on('response', (response) => {
+    const action = response.request().headers()['next-action'];
+    if (action === undefined) return;
+    response.text().then(
+      (answer) => {
+        if (answer.includes('"dialledAt"')) numberAction = action;
+      },
+      // A dropped send, or the page went away.
+      () => undefined,
+    );
+  });
   await page.route(`**${path}*`, async (route) => {
     const body = route.request().method() === 'POST' ? (route.request().postData() ?? '') : '';
-    if (body !== '') sent.push(body);
+    if (body !== '') sent.push({ body, action: route.request().headers()['next-action'] });
     latest = /"opportunityId":"([^"]+)"/.exec(body)?.[1] ?? latest;
     if (matches?.(body) === true) waiting.push(route);
     else await route.fallback();
@@ -24,11 +38,24 @@ export async function heldSends(page: Page, path: '/calling' | '/converting') {
     waiting = [];
     await Promise.all(held.map(each));
   };
+  const withField = (name: string) =>
+    sent.filter(({ body }) => body.includes(`"${name}"`)).map(({ body }) => body);
   return {
     /** The outcomes sent to be saved. */
-    outcomes: () => sent.filter((body) => body.includes('"dispositionId"')),
+    outcomes: () => withField('dispositionId'),
     /** The suggestions sent to be approved, rejected or dismissed. */
-    decisions: () => sent.filter((body) => body.includes('"itemId"')),
+    decisions: () => withField('itemId'),
+    /**
+     * The leads a number was asked for, each named once, in the order asked. Read it once a number
+     * has been shown: until then no send is known to ask for one.
+     */
+    numbers: async (): Promise<string[]> => {
+      await expect.poll(() => numberAction).toBeDefined();
+      const leads = sent
+        .filter(({ action }) => action === numberAction)
+        .map(({ body }) => /"opportunityId":"([^"]+)"/.exec(body)?.[1] ?? '');
+      return [...new Set(leads)];
+    },
     /** Holds the outcomes sent from now on. */
     holdOutcomes: () => {
       matches = (body) => body.includes('"dispositionId"');

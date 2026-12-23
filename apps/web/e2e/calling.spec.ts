@@ -224,6 +224,8 @@ test.describe('calling as a tele-caller', () => {
     await showNumber();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(sends.outcomes()).toEqual([]);
+    // One lead's number was asked for: the second's, and not the first's while it was being left.
+    expect(await sends.numbers()).toHaveLength(1);
 
     // The second lead's own save is slow, and the caller goes on to the third meanwhile: the save's
     // answer does not bring the second back over it.
