@@ -1119,7 +1119,7 @@ describe('a phone signed out by its own refresh token', () => {
   it('counts one phone once however its id is spelled, here, at the refresh and at the code', async () => {
     const id = newId();
     const spelled = (n: number) =>
-      [...id].map((c, i) => (((n >> (i % 5)) & 1) === 1 ? c.toUpperCase() : c)).join('');
+      id.replace(/[a-f]/g, (c, i: number) => (((n >> (i % 5)) & 1) === 1 ? c.toUpperCase() : c));
     const token = 'A'.repeat(43);
     for (const [send, cap] of [
       [(as: string) => signOutByToken(token, as), MOBILE_AUTH_CAPS.revokePerDevice],
