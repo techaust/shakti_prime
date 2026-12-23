@@ -200,7 +200,7 @@ const valuesOf = (c: Customer) => [
   c.personName,
   c.personName.toLowerCase().replace(/[^a-z0-9]+/g, ''),
   c.phone.slice(-10),
-  [...c.phone.slice(-10)].reverse().join(''),
+  Array.from(c.phone.slice(-10)).reverse().join(''),
   c.gstin,
 ];
 
