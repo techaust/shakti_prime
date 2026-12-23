@@ -1776,6 +1776,7 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
+    "notNow": "Not now",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",
@@ -9119,7 +9120,15 @@
       "posted": "Goods received under {number}.",
       "certificate": "DCR certificate number",
       "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page.",
-      "certificateWrongPattern": "{code} does not look like a DCR certificate number"
+      "certificateWrongPattern": "{code} does not look like a DCR certificate number",
+      "toCome": "{left} still to come, of {ordered} ordered.",
+      "countFirst": "Enter how many came in, then scan each serial.",
+      "countMissing": "Enter how many of {item} came in.",
+      "qtyWrong": "What came in of {item} is a number, with up to three decimals.",
+      "over": "{item} is {over} more than the order still expects. Count it again, and enter no more than is still to come.",
+      "shortTitle": "Less came in than was ordered",
+      "shortIntro": "Check the count. What is short stays on the order, and is received when it comes.",
+      "shortLine": "{item}: {came} came in, {expected} expected, {short} short"
     },
     "receipts": {
       "title": "Goods received",
