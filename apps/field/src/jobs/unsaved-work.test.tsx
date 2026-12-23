@@ -5,12 +5,7 @@ import { SURVEY_CHOICES } from '../capture/draft-kinds';
 import { closeDrafts, KEEP_RETRY_MS, keptDrafts as allDrafts } from '../capture/drafts';
 import { AppState, type AppStateStatus } from 'react-native';
 import { t } from '../i18n';
-import {
-  createSyncEngine,
-  forgetRecords,
-  type EngineOptions,
-  type SyncEngine,
-} from '../sync/engine';
+import { createSyncEngine, type EngineOptions, type SyncEngine } from '../sync/engine';
 import type { OutboxModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { SyncEngineProvider } from '../sync/sync-context';
@@ -28,12 +23,11 @@ import { memoryDatabase } from '../test/memory-database';
 import { ChecklistScreen } from './checklist-screen';
 import { recordSignature, saveSurveyAnswers, submitSurvey } from './job-actions';
 import { SURVEY_FIELDS, SurveyScreen } from './survey-screen';
-import { TodayScreen } from './today-screen';
 import { unsavedWork } from './unsaved-work';
 
 // What a person typed for a job and did not save (`capture/drafts.ts`): kept on the phone when the
-// app is closed, each person's apart, gone with its job or 30 days after a sign-out, and never shown
-// to another or sent under them.
+// app is closed, each person's apart, gone with its job or with the person's records, and never sent
+// under another.
 
 logger.silence();
 const COLD_START_MS = 20_000;
@@ -52,7 +46,7 @@ function phone() {
   office.put('checklists', officeId(), checklistRecord(officeId(), 'install'));
   n += 1;
   const database = memoryDatabase(`unsaved-${String(n)}`);
-  const open = async (owner = OWNER, options: Partial<EngineOptions> = {}): Promise<SyncEngine> => {
+  const open = async (owner = OWNER, options: EngineOptions = {}): Promise<SyncEngine> => {
     const engine = createSyncEngine(database, office.transport(PERSON), {
       now: office.now,
       owner,
@@ -150,7 +144,7 @@ describe('work typed and not saved', () => {
     expect(await unsavedWork(engine)).toEqual([`${t('survey.title')}, SS/PRJ/2026-27/0001`]);
   });
 
-  it('is never shown to another person on the same phone, and waits for its own', async () => {
+  it('is never shown to another person on the same phone, and leaves it with the records', async () => {
     const { database, a, open } = phone();
     const first = await render(survey(await open(), a));
     await typeLevel(database, '120');
@@ -158,83 +152,25 @@ describe('work typed and not saved', () => {
     closeDrafts(database);
     const second = await render(survey(await open('other@shakti.test'), a));
     expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
-    expect(await unsavedWork(await open('other@shakti.test'))).toEqual([]);
+    expect(await keptDrafts(database)).toBeUndefined();
     await second.unmount();
     closeDrafts(database);
     await render(survey(await open(), a));
-    expect(await screen.findByDisplayValue('120')).toBeTruthy();
+    expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
   });
 
-  it('waits for its person while the app stays open, a write on its way included', async () => {
+  it('leaves with the records while the app stays open, a write on its way included', async () => {
     const { database, a, open } = phone();
     const first = await render(survey(await open(), a));
     await fireEvent.changeText(await screen.findByLabelText(LEVEL), '120');
     await first.unmount();
-    // The same app, never closed: signed out, someone else signs in, then the first person again.
-    await forgetRecords(database);
-    const other = await render(survey(await open('other@shakti.test'), a));
-    expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
-    await other.unmount();
-    await forgetRecords(database);
-    const engine = await open();
-    await render(survey(engine, a));
-    expect(await screen.findByDisplayValue('120')).toBeTruthy();
-    expect(JSON.stringify(await keptDrafts(database))).toContain('"120"');
-    expect(await unsavedWork(engine)).toEqual([`${t('survey.title')}, SS/PRJ/2026-27/0001`]);
-  });
-
-  it('of a job that left while its person was away counts from their first sync back', async () => {
-    const { office, database, a, open } = phone();
-    const first = await render(survey(await open(), a));
-    await typeLevel(database, '120');
-    await first.unmount();
-    await forgetRecords(database);
-    office.remove(a);
-    await open();
-    await waitFor(async () => {
-      expect((await keptDrafts(database))?.[`survey:${a}`]).toMatchObject({ goneAt: office.now() });
-    });
-  });
-
-  it('goes 30 days after the sign-out, and its person is told once when they come back', async () => {
-    const DAY = 24 * 60 * 60_000;
-    const { office, database, a, open } = phone();
-    const first = await render(survey(await open(), a));
-    await typeLevel(database, '120');
-    await first.unmount();
-    // Signed in all along, they are never signed out by the days alone.
-    office.advance(40 * DAY);
-    await open();
-    await forgetRecords(database, office.now());
-    office.advance(30 * DAY - 1);
+    // The same app, never closed: someone else signs in, then the first person again.
     await open('other@shakti.test');
-    expect(JSON.stringify(await keptDrafts(database))).toContain('"120"');
-    office.advance(1);
-    const other = await open('other@shakti.test');
-    expect(await keptDrafts(database)).toBeUndefined();
-    const today = (engine: SyncEngine) => (
-      <SyncEngineProvider value={engine}>
-        <TodayScreen onOpenJob={() => undefined} />
-      </SyncEngineProvider>
-    );
-    // Nobody else hears of it.
-    const theirs = await render(today(other));
-    await screen.findByText(t('today.visitsTitle'));
-    expect(screen.queryByText(t('drafts.lost'))).toBeNull();
-    await theirs.unmount();
-    // The app was never closed, and what it held in memory is gone too.
     const engine = await open();
-    const back = await render(today(engine));
-    expect(await screen.findByText(t('drafts.lost'))).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: t('drafts.lostRead') }));
-    expect(screen.queryByText(t('drafts.lost'))).toBeNull();
-    await back.unmount();
-    const again = await render(today(await open()));
-    await screen.findByText(t('today.visitsTitle'));
-    expect(screen.queryByText(t('drafts.lost'))).toBeNull();
-    await again.unmount();
     await render(survey(engine, a));
     expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
+    expect(await keptDrafts(database)).toBeUndefined();
+    expect(await unsavedWork(engine)).toEqual([]);
   });
 
   it('is named by its form and its job', async () => {
@@ -439,7 +375,7 @@ describe('the work named before a sign-out', () => {
     const colleague = createSyncEngine(
       memoryDatabase(`colleague-${String(n)}`),
       office.transport(officeId()),
-      { owner: PERSON, now: office.now },
+      { now: office.now },
     );
     const surveyId = colleague.newRecordId();
     const answers = Object.fromEntries(
@@ -494,6 +430,7 @@ describe('the app closed between keeping a change and clearing its draft', () =>
         signerName: 'Bhanwar Lal',
         position: undefined,
         at: new Date(office.now()).toISOString(),
+        owner: OWNER,
       },
     );
     const surveyId = engine.newRecordId();

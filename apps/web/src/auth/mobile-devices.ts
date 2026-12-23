@@ -39,11 +39,9 @@ export type RotateOutcome =
   | { kind: 'expired' }
   /**
    * Not the installation's live token: one already rotated away (presented a second time), or a
-   * live token sent with another installation's id. A refresh ends the family it belongs to
-   * (`refresh_reused`); a sign-out ends the phone it names only when the token is that phone's
-   * own, replaced since, and `ended` says whether it did.
+   * live token sent with another installation's id. The live row is revoked (`refresh_reused`).
    */
-  | { kind: 'reused'; userId: string; ended: boolean }
+  | { kind: 'reused'; userId: string }
   /** The token of a phone already signed out. */
   | { kind: 'revoked' }
   /** Nothing is known of the token or the installation. */
@@ -95,18 +93,6 @@ export type DevicePresentation = Pick<
   'deviceId' | 'presentedHash' | 'newHash' | 'now'
 >;
 
-/** A sign-out by refresh token. */
-export interface DeviceTokenSignOut extends DevicePresentation {
-  /** Whether rotations led from the presented token to the live one with this hash. */
-  ledTo: (liveHash: string) => boolean;
-}
-
-/** What a sign-out with the phone's refresh token came to. */
-export type TokenSignOutOutcome =
-  | { kind: 'signedOut'; userId: string; deviceId: string }
-  /** Not the phone's live token, or its sign-in had ended. */
-  | Exclude<NotLive, { kind: 'retried' }>;
-
 /**
  * G4: what a sync call's answer says of the phone's sync, and what the phone reported waiting on it
  * (`x-field-status`), when it did:
@@ -140,15 +126,6 @@ export interface DeviceStore {
     reason: MobileDeviceRevokeReason,
     now: Date,
   ): Promise<boolean>;
-  /**
-   * Signs the phone out with its own refresh token, for one that holds no access token: the live
-   * one, or the one the last rotation replaced within the retry's time, which the refresh takes as
-   * the phone's own too. Any other token is named as `rotate` names it. One of the phone's own
-   * that was replaced longer ago ends the phone as it does there, since someone else may hold the
-   * live one; a token of another phone or of nobody ends nothing: a sign-out reaches the phone that
-   * sent its own token and no other.
-   */
-  signOutByToken(input: DeviceTokenSignOut): Promise<TokenSignOutOutcome>;
   standing(userId: string, deviceId: string): Promise<DeviceStanding>;
   /**
    * F5: the live phone's FCM token now, or none; a token is held by one phone at a time, so it is
@@ -189,12 +166,11 @@ interface LiveRow {
 /**
  * Where a presented token stands: the installation's live token (its row, locked), or the
  * outcome `rotate` answers for any other. A token that is not the installation's own (one already
- * rotated away, or a live one sent with another installation's id) ends its family here. For a
- * sign-out (`ledTo` given) only a token rotated away from this very installation does.
+ * rotated away, or a live one sent with another installation's id) ends its family here.
  */
 async function classify(
   tx: Tx,
-  input: DevicePresentation & Partial<DeviceTokenSignOut>,
+  input: DevicePresentation,
 ): Promise<{ kind: 'live'; live: LiveRow } | { kind: 'other'; outcome: NotLive }> {
   const u = authSchema.users;
   // The installation's live row, locked (not its person's): a second refresh with the same token
@@ -235,14 +211,12 @@ async function classify(
       },
     };
   }
-  const held = tx
+  const [holder] = await tx
     .select({ id: d.id, userId: d.userId, revokedAt: d.revokedAt })
     .from(d)
     .where(eq(d.refreshTokenHash, input.presentedHash))
-    .limit(1);
-  // A sign-out never changes the holder's row, so it does not lock it either: two phones sending
-  // each other's tokens at once would each wait for the row the other holds.
-  const [holder] = await (input.ledTo === undefined ? held.for('update') : held);
+    .limit(1)
+    .for('update');
   if (holder !== undefined && holder.revokedAt !== null) {
     return { kind: 'other', outcome: { kind: 'revoked' } };
   }
@@ -250,14 +224,11 @@ async function classify(
   // someone else may hold it, so the family it belongs to ends.
   const target = holder ?? live;
   if (target !== undefined) {
-    const ended = input.ledTo === undefined || (target === live && input.ledTo(live.hash));
-    if (ended) {
-      await tx
-        .update(d)
-        .set({ revokedAt: input.now, revokedReason: 'refresh_reused' })
-        .where(and(eq(d.id, target.id), isNull(d.revokedAt)));
-    }
-    return { kind: 'other', outcome: { kind: 'reused', userId: target.userId, ended } };
+    await tx
+      .update(d)
+      .set({ revokedAt: input.now, revokedReason: 'refresh_reused' })
+      .where(and(eq(d.id, target.id), isNull(d.revokedAt)));
+    return { kind: 'other', outcome: { kind: 'reused', userId: target.userId } };
   }
   const [signedOut] = await tx
     .select({ id: d.id })
@@ -364,26 +335,6 @@ export const authDeviceStore: DeviceStore = {
       .where(and(eq(d.userId, userId), eq(d.deviceId, deviceId), isNull(d.revokedAt)))
       .returning({ id: d.id });
     return rows.length > 0;
-  },
-
-  async signOutByToken(input) {
-    return authDb().transaction(async (tx) => {
-      const found = await classify(tx, input);
-      let userId: string;
-      if (found.kind === 'live') {
-        if (found.live.expiresAt.getTime() <= input.now.getTime()) return { kind: 'expired' };
-        userId = found.live.userId;
-      } else {
-        if (found.outcome.kind !== 'retried') return found.outcome;
-        userId = found.outcome.userId;
-      }
-      // The row `classify` locked: the installation has one live row at most.
-      await tx
-        .update(d)
-        .set({ revokedAt: input.now, revokedReason: 'signed_out' })
-        .where(and(eq(d.userId, userId), eq(d.deviceId, input.deviceId), isNull(d.revokedAt)));
-      return { kind: 'signedOut', userId, deviceId: input.deviceId };
-    });
   },
 
   async signOutEverywhere(userId, reason, now) {
