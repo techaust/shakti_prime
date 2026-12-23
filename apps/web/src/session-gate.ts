@@ -131,7 +131,7 @@ export function safeReturnPath(raw: string | undefined): string {
  */
 export function safeReturnAddress(raw: string | undefined): string {
   const path = safeReturnPath(raw);
-  if (raw === undefined || raw.split(/[?#]/)[0] !== path) return path;
+  if (raw?.split(/[?#]/)[0] !== path) return path;
   const query = new URLSearchParams(/\?([^#]*)/.exec(raw)?.[1] ?? '').toString();
   return query === '' ? path : `${path}?${query}`;
 }
