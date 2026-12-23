@@ -64,7 +64,6 @@ export async function ReviewBand({
         tone="failed"
         title={t('refused', { count: refused })}
         detail={t('refusedNote')}
-        action={undefined}
       />
     );
   }

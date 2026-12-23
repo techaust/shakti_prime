@@ -10,7 +10,7 @@ import { useQuery } from '../screens/use-command';
 const PAGES_MAX = 20;
 
 /** Every bin in use of one hub that a person puts stock in, by code. */
-async function readBins(hubId: string): Promise<ActionResult<BinDto[]>> {
+export async function readBins(hubId: string): Promise<ActionResult<BinDto[]>> {
   const bins: BinDto[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < PAGES_MAX; page += 1) {
