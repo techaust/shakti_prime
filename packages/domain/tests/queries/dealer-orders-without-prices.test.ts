@@ -473,9 +473,15 @@ describe('the Inventory Manager’s work on an order with no lead goes on', () =
     const sheet = await asPrincipal(w.manager, (ctx) =>
       readDispatchSheet(ctx, { entityId: E, dispatchId }),
     );
-    // The delivery's value stays on its sheet: the e-way bill needs it.
+    // The delivery's value stays on its sheet, since the e-way bill needs it; each line's does not.
     expect(sheet).toMatchObject({ state: 'in_transit', salesOrderId: orderId, soNo });
     expect(sheet.consignmentValue).toBe('100.00');
+    expect(sheet.lines.map((l) => [l.qty, l.value])).toEqual([['2.000', null]]);
+    const inFull = await asPrincipal(w.exec, (ctx) =>
+      readDispatchSheet(ctx, { entityId: E, dispatchId }),
+    );
+    expect(inFull.lines.map((l) => l.value)).toEqual(['100.00']);
+    expect({ ...inFull, lines: [] }).toEqual({ ...sheet, lines: [] });
 
     await asMigrator((m) => m`update accounts set type = 'farm' where id = ${w.f.account}`);
     const sent = await deliveredOrder(w, [{ itemId: pump, qty: '1', unitCost: '10' }]);

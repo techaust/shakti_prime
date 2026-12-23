@@ -370,14 +370,14 @@ const RULES: Record<MatrixTable, TableRule> = {
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
-  // A dealer's credit entries: by Accounts (sales.credit.write) and with the customer.
+  // A dealer's credit entries: by Accounts (sales.credit.write) and as the dealer's order is.
   dealer_terms: {
-    read: { kind: 'any', rules: [ACCOUNT_READ, grant('sales.credit.write', 'entity')] },
+    read: { kind: 'any', rules: [DEALER_ORDER_READ, grant('sales.credit.write', 'entity')] },
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
   dealer_outstanding: {
-    read: { kind: 'any', rules: [ACCOUNT_READ, grant('sales.credit.write', 'entity')] },
+    read: { kind: 'any', rules: [DEALER_ORDER_READ, grant('sales.credit.write', 'entity')] },
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
