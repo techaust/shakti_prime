@@ -133,3 +133,43 @@ Tried and **not read**: `package.yml`, `package.jsonc`, `package.toml`, `package
 **For the lead:** `main` is 36 commits ahead at this report; it merges without a conflict and changed no checks file, so the merge workflow can take it in under the label. Otherwise nothing may be pushed after this report. The owner's label counts from 15 minutes after this push.
 
 ## Review
+
+### 23-12-2026, seat 10 (lane 625): second of the two Tier A reviews, the ordinary day
+Reviewed at `5ade70104`, Opus 5.6 at high; the other review not read. **Verdict: the owner's `checks-ok` may be asked for.** Nothing critical or high; one medium and one low follow-up, neither worth a push before the label.
+
+| # | Severity | Where | Finding | Status |
+|---|---|---|---|---|
+| 1 | Medium, the lead's to decide (the builder names it) | `automerge.yml:85-87` and `EVAL_PATHS` | The comment says a change of the default model waits for the owner, "who reads the live evals first". For `default-model.ts` none run: `EVAL_PATHS` answers false for it and true for `models.ts`, and `agent-evals.yml` does not name it. So a pull request that moves every agent to another model merges on the label alone, unmeasured, while the comment tells the reader otherwise. Still better than `main`, where it merges with no label | Confirmed in the definitions |
+| 2 | Low | `merge-workflows.test.ts:145`, `:209` | No look runs a checks file in capitals. With the small letters taken out, all the looks still pass; the four cases that fail do so on the text of the definition's first line, and the predicate they use lowers the path in JavaScript, not in jq. The jq itself is right (below) | Confirmed |
+
+**Fixes**
+1. Add the path to both lists of eval paths in the slice that waits for `ANTHROPIC_API_KEY` anyway (`feat/ai-held`), as the builder proposes. Until then, tell the owner with the label's request that this one file gets no live run.
+2. One path in the looks' list, such as `packages/new/PACKAGE.YAML`, with the next change to that file.
+
+**The ordinary day.** All 217 pull requests merged from 26-10-2026 (the first since 22-10) to 23-12-2026, their files and `scripts` read from GitHub by GET, judged by the old and the new `CHECKS_PATH` and `MERGE_RULE` side by side, unlabelled:
+
+| Answer | Pull requests |
+|---|---|
+| merges before and now | 132 |
+| waited before and waits now | 84 |
+| merged before, **waits now** | 1: #449, for `apps/field/jest.config.js` |
+| waited before, merges now | 0 |
+
+- **#449 should wait.** It added one package to `transformIgnorePatterns`, harmless in itself, but that file decides which of the field app's tests run and on what. That is the one extra wait in two months. #306 and #359 also hold a new name (the jest config, `default-model.ts`) and waited already for others.
+- **Dependabot:** the nine groups answer as before: eight merge, and #224 waits for `packages/ui/vitest.config.ts`, as it did. #223, an Actions bump, waits as it did.
+- **Now:** none of the 157 other branches on GitHub, the open pull requests among them, changes its answer by path.
+- Whole looks with a stand-in `gh` over a scratch repository agree: a Dependabot group and an ordinary slice merge unlabelled, also when `main` changed the jest config and `.gitattributes` since; a labelled jest change keeps its label through `main`'s own change to another line and loses it to a push.
+
+**Checked and sound**
+- **Small letters over the old names:** no name of the list holds a capital, so none stops being held. Over 6,191 paths (every tracked file and every path of those pull requests) the new list holds all 72 the old one held, and four more: `.gitattributes`, `.node-version`, the jest config and `default-model.ts`. All 72 written in capitals are held now; none was before.
+- **A `package.json` in capitals,** in whole looks: a version bump merges; a changed script waits; after the label an added script takes the label off, a version bump does not, and `main`'s own change to another script stands; `package.json` renamed to `Package.JSON` waits; one under `node_modules` waits whole. The definitions of `main` merge the changed script, the script added after the label and the one under `node_modules` unread.
+- **The documents:** AGENTS §8, `CLAUDE.md`, TESTING §6 and slice-integration §8 each give every new file name. As before, slice-integration leaves out the agents' files; only TESTING says that capitals do not matter, and the other three link to it.
+- **The tests:** 48 copies of the workflow with one fault each (every line out, each new half of a line out, each new name held at the root only, `node_modules` loosened, a capital in a name, the small letters out, each of the two flags out). Every one failed a case, and the case names the fault: a new name's line out fails its own four waits, its push after the label and the list's case; each flag fails exactly its one case. The unbroken copy: 263 passed (263).
+- **Nothing else changed:** beside `CHECKS_PATH` the parsed workflow differs from `main`'s in the two flags only. `main`, 22 commits ahead, merges cleanly and changes no checks file.
+
+**Not run**
+- Nothing ran on GitHub, and no Windows runner was tried. What pnpm, vitest and jest read is the builder's evidence.
+- The web suite, typecheck, lint, build and `test:security`: the builder's figures stand. Points 1 to 7 and 9 of the reviewer's list do not apply (no table, command, screen or copy).
+- Of the 48 faults, four ran the two whole files; the rest ran the list's, the evals' and the capitals' cases, with the looks of the name at fault.
+
+**For the lead:** any push to `fix/fu-close-out-ci`, this entry copied there included, starts the owner's 15 minutes again.
