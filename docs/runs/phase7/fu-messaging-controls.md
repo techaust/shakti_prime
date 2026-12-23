@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026; who may play a voice note by seat 14 (lane 604), Opus 5.6 at high, 23-12-2026; prepared by seat 14 (lanes 605 and 662), Opus 5.6 at high, 23-12-2026 |
-| State | built and reviewed; every finding marked to fix is fixed, and M6 is as the lead answered it: whoever may read a chat may play its voice notes; prepared for integration on the queue behind pull request 454 (fu-imports-truth), its baselines remade |
-| Next step | the lead checks the prep and opens the pull request, whose CI makes the comparing run of the pictures |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0430 to 0432 there) |
+| Next step | none |
 
 ## Brief
 INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or calling goes wrong. Build the ones the code can do now. Read the W1, S3, T3, T4 and E1 run files and INCIDENTS §13 to §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.

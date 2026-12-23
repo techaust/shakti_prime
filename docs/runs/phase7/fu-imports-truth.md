@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, fixed by seat 15, both Opus 5.6 at high |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migration is 0424 there) |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migration is 0429 there) |
 | Next step | none; the names in Hindi script and an items file after its undo are fu-calls-lists |
 
 ## Brief
@@ -272,3 +272,7 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
   - `main` was still `fcae5097c` when the last journey ended.
   - `check-doc-links.py` finds this run file linked from no document: its line in `docs/runs/phase7/readme.md` is the lead's.
   - The prep ran `docker images` by hand, once, against its rule never to run docker. It only lists images; nothing was changed by it.
+
+### 23-12-2026 (UTC), seat 15, lane 657, on the queue (`fix/fu-sales-truth`, pull request 454), Opus 5.6 at high: in progress
+- **The joined tree:** the lead's merge `17d712372`, its migration 0424, the SQL byte for byte the slice's; nothing the queue added names the function or adds a foreign key to `vendors`.
+- **Picture:** `uat.spec.ts` scrolls to the page's top before `imports-row-counts`, as `projects.spec.ts` does before its hold question.

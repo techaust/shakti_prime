@@ -435,6 +435,9 @@ import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 // J10 DISCOM packs
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
 import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-print';
+import { handoverKitGaps, loadDiscomPackPreview } from '../../src/queries/projects/paper-gaps';
+import { companyPaperGaps } from '../../src/queries/org/paper-gaps';
+import { invitationFacts } from '../../src/queries/admin/invitation';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -926,6 +929,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J10: a project's packs for the electricity company, and the render worker's print loader.
   listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
   loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
+  loadDiscomPackPreview: (ctx) => loadDiscomPackPreview(ctx, newId()),
   // J6 QC checklists, inspections and cost lines
   getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
   listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),
@@ -1040,6 +1044,10 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so
   // listed here rather than among the exported `list…` and `read…` queries).
   checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
+  // What a paper would print without, and an invitation's words.
+  companyPaperGaps: (ctx) => companyPaperGaps(ctx, 1),
+  handoverKitGaps: (ctx) => handoverKitGaps(ctx, newId()),
+  invitationFacts: (ctx) => invitationFacts(ctx, ctx.principal.id),
   checkScheduleVisit: (ctx) =>
     checkScheduleVisit(ctx, {
       entityId: 1,

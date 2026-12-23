@@ -1,6 +1,6 @@
 {
-  "id": "6ca81f38-fc8d-4438-9971-d69a1ce8c40a",
-  "prevId": "9eebd251-b6f8-4c8d-b954-642dabfbc988",
+  "id": "b7f914de-d14d-4231-a75b-968bc6d426d9",
+  "prevId": "9253ac4b-f3b2-4efd-8f10-f6591624b011",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -46677,7 +46677,7 @@
         },
         "whatsapp_messages_media_summary_check": {
           "name": "whatsapp_messages_media_summary_check",
-          "value": "\"whatsapp_messages\".\"media_summary\" is null\n          or (jsonb_typeof(\"whatsapp_messages\".\"media_summary\") = 'object' and \"whatsapp_messages\".\"kind\" = 'media'\n              and (\"whatsapp_messages\".\"file_id\" is not null) = (\"whatsapp_messages\".\"media_summary\" ->> 'verdict' is distinct from 'not_kept')\n              and octet_length(\"whatsapp_messages\".\"media_summary\"::text) <= 1000)"
+          "value": "\"whatsapp_messages\".\"media_summary\" is null\n          or (jsonb_typeof(\"whatsapp_messages\".\"media_summary\") = 'object' and \"whatsapp_messages\".\"kind\" = 'media'\n              and \"whatsapp_messages\".\"file_id\" is not null and octet_length(\"whatsapp_messages\".\"media_summary\"::text) <= 1000)"
         }
       },
       "isRLSEnabled": false
