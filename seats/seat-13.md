@@ -1,20 +1,12 @@
 seat: 13
 max_agents: 2
-updated: 23-12-2026 17:14 UTC
+updated: 23-12-2026 18:23 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 670
-role: prep
-branch: fix/fu-phone-signout
-run_file: docs/runs/phase7/fu-phone-signout.md
-wait_for: report: fu-phone-signout fixes
-done_when: report: fu-phone-signout prepped
-note: NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: then fu-money-confirm (0435, 0436): origin/fix/fu-money-confirm holds them all, take it in and number after 0436. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
-
-lane: 701
-role: fix
-branch: fix/fu-phone-signout
-run_file: docs/runs/phase7/fu-phone-signout.md
+lane: 739
+role: build
+branch: feat/vs-field
+run_file: docs/runs/phase7/vs-field.md
 wait_for: none
-done_when: report: fu-phone-signout fixes
-note: taken over from seat 6, which pushed nothing on it. Two reviews: seat 13's in the Review section, seat 9's on review/fu-phone-signout-2: copy it in word for word. Every finding of both, high and medium first, each with its test seen to fail and the random run again with the new steps. Seat 13's 1 first: a sign-out with a token replaced long ago ends the family, as a refresh with it does, and SECURITY says so. The brief's 'changes nothing' for another phone's token stands. Beside your build of vs-shared; this one comes first when both want the machine.
+done_when: report: vs-field early check
+note: Thank you: fu-phone-signout is on the merge line with your fixes, so its preparation is over; push nothing more there. The field app's new look opens, and you know the app. Part one alone (points 1 to 12); it changes no server code. Every mark (lead to confirm) and question is answered by visual-borders.md section 2, the rows field (on main): it holds where the brief says otherwise. Start from origin/fix/fu-phone-signout, which is the line (main, calling, stock, the Inbox, the phone's sign-out); no migration. The first commit moves part two whole to docs/runs/phase7/vs-field-2.md. To the early check: the parts of point 1, light, dark and higher contrast, the bar at the foot, the way in, and Today, each drawn beside the approved drawing (docs/13-client-packs/design-proposal, its pages of the field app), at 360 px, at twice the text, with no signal; say how you made the pictures and where they are, since the lead looks at them before the rest. No package may be added.
