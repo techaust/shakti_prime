@@ -9,8 +9,9 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
  * Tally work's tabs (docs/runs/phase7/vs-money.md point 8): what each of its four screens holds for
- * one company, counted as its own list reads it, under the caller's own policies. `at` is the
- * clock: a month is over once the next has begun in India.
+ * one company, counted as its own list reads it, under the caller's own policies. A matched record
+ * is counted by its state alone: only linking gives it that state, and unlinking takes it away. `at`
+ * is the clock: a month is over once the next has begun in India.
  */
 export async function readTallyWorkCounts(
   ctx: Ctx,
@@ -40,11 +41,7 @@ export async function readTallyWorkCounts(
                ? months
                : sql`null::jsonb`
            } as "monthsToRecord",
-           (select count(*)::int
-              from tally_vouchers v
-              join reconciliation_links l
-                on l.tally_voucher_id = v.id and l.reverses_id is null
-               and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id)
+           (select count(*)::int from tally_vouchers v
              where v.entity_id = ${input.entityId} and v.state = 'linked') as matched`)) as unknown as Omit<
     TallyWorkCountsDto,
     'entityId'
