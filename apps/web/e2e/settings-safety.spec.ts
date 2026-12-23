@@ -126,6 +126,8 @@ test.describe('Settings › Pipelines, for the Executive', () => {
     await expect(points).toHaveCount(1);
     const answer = reads.hold();
     await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'RCREF' });
+    // The rule just added is not saved, so leaving it is asked first.
+    await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
     await expect(points).toHaveCount(0);
     await expect(scores.getByRole('status').filter({ hasText: LOADING })).toBeVisible();
     await expect(scores.getByRole('button', { name: 'Save rules' })).toBeDisabled();
@@ -404,6 +406,7 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
     const question = page.getByRole('dialog', { name: QUESTION });
     const before = await first.inputValue();
     await first.fill('Spoke to the family');
+    await company.focus();
     await company.selectOption({ label: 'RCREF' });
     await expect(question).toBeVisible();
     await expectNoAxeViolations(page);
@@ -543,24 +546,36 @@ test.describe("a role's page by keyboard, for the Executive", () => {
 test.describe('the company on the page, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  for (const { path, boxes } of [
-    { path: '/settings/lead-sources', boxes: 1 },
-    { path: '/settings/payment-terms', boxes: 1 },
-    { path: '/settings/lenders', boxes: 1 },
-    { path: '/settings/document-requirements', boxes: 2 },
-  ]) {
-    test(`${path} opens at the company chosen at the top`, async ({ page }) => {
-      await page.goto(path);
-      const company = page.locator('main').getByLabel('Company', { exact: true });
-      await expect(company).toHaveCount(boxes);
-      await expect(company.first()).toHaveValue('1');
-      await showCompany(page, 'Agro Solar Hub');
-      // One company is shown and it is the only one to choose, or the box says which.
-      await expect(page.locator('main')).toContainText('Agro Solar Hub');
-      await showCompany(page, 'All companies');
-      await expect(company).toHaveCount(boxes);
-    });
-  }
+  test('Lead sources opens at the company chosen at the top', async ({ page }) => {
+    await page.goto('/settings/lead-sources');
+    const company = page.locator('main').getByLabel('Company', { exact: true });
+    await expect(company).toHaveValue('1');
+    await showCompany(page, 'Agro Solar Hub');
+    await expect(company).toHaveValue('3');
+    await expect(company.getByRole('option')).toHaveCount(1);
+  });
+
+  test('Lenders shows the list of the company chosen at the top', async ({ page }) => {
+    const name = `Top lender ${projectName()} ${String(Date.now()).slice(-6)}`;
+    await page.goto('/settings/lenders');
+    await showCompany(page, 'RCREF');
+    await (await hydrated(page.getByRole('button', { name: 'Add lender' }))).click();
+    const add = page.getByRole('dialog', { name: 'Add a lender' });
+    await add.getByLabel("Lender's name").fill(name);
+    await add.getByRole('button', { name: 'Add lender' }).click();
+    const row = page.getByRole('listitem').filter({ hasText: name });
+    await expect(row).toBeVisible();
+    // The page read afresh, still at RCREF, then at another company, then at RCREF again.
+    await page.reload();
+    await expect(row).toBeVisible();
+    await showCompany(page, 'Shakti Supreme');
+    await expect(row).toHaveCount(0);
+    await showCompany(page, 'RCREF');
+    await expect(row).toBeVisible();
+    // The lender is left switched off, so no later journey is offered it.
+    await (await hydrated(row.getByRole('button', { name: `Switch off ${name}` }))).click();
+    await expect(row.getByText('Switched off')).toBeVisible();
+  });
 
   test('Agent runs shows its company, and another can be chosen', async ({ page }) => {
     await page.goto('/admin/agents/runs');

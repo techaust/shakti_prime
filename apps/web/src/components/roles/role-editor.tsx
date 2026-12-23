@@ -25,8 +25,9 @@ import {
 /** The save dialog, fetched when the Executive first saves rather than with the page. */
 const SaveRoleDialog = dynamic(() => import('./save-role-dialog').then((m) => m.SaveRoleDialog));
 /** The question before unsaved changes are left, fetched when it is first asked. */
-const LeaveQuestion = dynamic(() =>
-  import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
+const LeaveQuestion = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
+  { loading: () => null },
 );
 
 /**

@@ -32,8 +32,9 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { ReadAgainButton } from './read-again-button';
 
 /** The question before a key, a link or a connector is turned off, fetched when first asked. */
-const ConfirmCommand = dynamic(() =>
-  import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
+const ConfirmCommand = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
+  { loading: () => null },
 ) as typeof ConfirmCommandType;
 
 interface Company {

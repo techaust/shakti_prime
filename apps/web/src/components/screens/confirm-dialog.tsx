@@ -1,5 +1,10 @@
 'use client';
 
+// The questions a screen asks before it does what cannot be taken back. A screen fetches one when
+// it is first asked, with `dynamic(..., { loading: () => null })`: without that empty loading
+// state the part of the screen that asks is hidden while the question is fetched, and the button
+// or box pressed loses the keyboard's place.
+
 import {
   Button,
   Dialog,

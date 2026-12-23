@@ -33,8 +33,9 @@ import { ScopePicker } from './scope-picker';
 import { useEditedScope } from './use-edited-scope';
 
 /** The question before unsaved rows are left, fetched when it is first asked. */
-const LeaveQuestion = dynamic(() =>
-  import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
+const LeaveQuestion = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
+  { loading: () => null },
 );
 
 const checkbox = 'accent-accent size-4 shrink-0 cursor-pointer';

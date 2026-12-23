@@ -38,8 +38,9 @@ import { useScopedList } from '../screens/use-scoped-list';
 /** The source form, fetched when an Executive first opens it rather than with the page. */
 const SourceDialog = dynamic(() => import('./source-dialog').then((m) => m.SourceDialog));
 /** The question before a form is disconnected or a key turned off, fetched when first asked. */
-const ConfirmCommand = dynamic(() =>
-  import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
+const ConfirmCommand = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
+  { loading: () => null },
 ) as typeof ConfirmCommandType;
 
 /**
