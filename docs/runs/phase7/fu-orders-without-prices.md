@@ -87,7 +87,16 @@ Points 1 and 2 are built with their tests. No screen is touched; point 3 waits f
 
 **`apps/web/tests/orchestrator-scan.test.ts` needs the suites before it, and always did.** "Hands on from the start when its time is spent before any project" expects the scan to stop in company 1. `scanCompany()` asks whether time is up only when a company has a project in progress, so a company with none is passed over. The test's own project is in company 4: on a database where only some domain files had run, company 1 had none and the scan stopped in company 2. After the whole db and domain suites company 1 has 12 projects in progress, and the test passes. Neither the scan nor the test is this slice's, so nothing was changed; giving the test a project of its own in company 1 would end the dependence.
 
-**Checks:** the full suite and the journeys on the last form of the rule are still to run, each on an empty database.
+**Checks**
+
+| Check | Commit | Result |
+|---|---|---|
+| `pnpm test:security` in full, on an empty database | `5e3c6fd5c` | failed: 1 domain test, the fault above |
+| `pnpm test:security` in full, on an empty database, the corrected rule | `172ba2a9e` | passed: db 3,560, domain 2,822, web 786 with 3 skipped (none this slice's); `orchestrator-scan` among them |
+| Typecheck, whole `pnpm lint` (Node's heap at 9,000 MB), `format:check` | `14192ffca` | 12 of 12 tasks; clean; clean |
+| Unit tests | `14192ffca` | web 1,915 with 1 skipped, db 208, domain 4,273 |
+| `pnpm build`, `js-budget` | `14192ffca` | passed; 137 pages within budget |
+| The journeys | | still to run, on an empty database |
 
 **Questions for the owner**
 1. The Inventory Manager reads some amounts that are not an order's, by the policies as they were, since they are read with the customer: a customer's loan amounts (on the customer's page), a dealer's credit limit and outstanding, and WhatsApp messages: a payment reminder writes the amount due, and the answer to a customer who asks for the status writes the total, so an order's figure can be read there. Should any of these close? Nothing was changed.
