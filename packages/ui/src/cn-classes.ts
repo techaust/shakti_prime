@@ -77,6 +77,7 @@ export const classConfig = (): Config<string, string> => ({
     ...named(['aspect'], ['auto', 'square', isFraction, ...any, 'video']),
     'break-inside': [{ 'break-inside': ['auto', 'avoid', 'avoid-page', 'avoid-column'] }],
     container: ['container'],
+    'container-type': [{ '@container': ['', 'normal', 'size', ...any] }],
     display: [
       'block',
       'inline-block',
@@ -109,18 +110,21 @@ export const classConfig = (): Config<string, string> => ({
     visibility: ['visible', 'invisible', 'collapse'],
     ...named(['z'], [isInteger, 'auto', ...any]),
     // Flexbox and grid
+    ...named(['basis'], [isFraction, 'full', 'auto', isTshirtSize, 'form', 'detail', ...space]),
     'flex-direction': [{ flex: ['row', 'row-reverse', 'col', 'col-reverse'] }],
     'flex-wrap': [{ flex: ['nowrap', 'wrap', 'wrap-reverse'] }],
     flex: [{ flex: [isNumber, isFraction, 'auto', 'initial', 'none', ...any] }],
     ...named(['grow', 'shrink'], grow),
     ...named(['grid-cols', 'grid-rows'], track),
     'col-start-end': [{ col: span }],
+    ...named(['col-start'], [isInteger, 'auto', ...any]),
     'row-start-end': [{ row: span }],
     ...named(['gap', 'gap-x', 'gap-y'], space),
     'justify-content': [
       { justify: [...align, 'between', 'around', 'evenly', 'baseline', 'normal'] },
     ],
     'align-items': [{ items: [...align, { baseline: ['', 'last'] }] }],
+    ...named(['place-items'], [...align, 'baseline']),
     'align-self': [{ self: ['auto', ...align, { baseline: ['', 'last'] }] }],
     // Space and size
     ...named(['p', 'px', 'py', 'ps', 'pe', 'pt', 'pr', 'pb', 'pl', 'scroll-mt'], space),
@@ -136,7 +140,9 @@ export const classConfig = (): Config<string, string> => ({
       {
         text: [
           'base',
+          'hero',
           'display',
+          'figure',
           'h1',
           'h2',
           'h3',
@@ -202,7 +208,7 @@ export const classConfig = (): Config<string, string> => ({
     ...named(['wrap'], ['break-word', 'anywhere', 'normal']),
     // Colour, borders and effects
     'bg-color': [{ bg: color }],
-    ...named(['rounded', 'rounded-t'], radius),
+    ...named(['rounded', 'rounded-t', 'rounded-r', 'rounded-l'], radius),
     'border-w': [{ border: borderWidth }],
     'border-w-y': [{ 'border-y': borderWidth }],
     'border-w-t': [{ 'border-t': borderWidth }],
@@ -257,6 +263,7 @@ export const classConfig = (): Config<string, string> => ({
       },
     ],
     ...named(['translate', 'translate-x', 'translate-y'], shift),
+    ...named(['rotate'], ['none', ...numbered]),
     'table-layout': [{ table: ['auto', 'fixed'] }],
     ...named(['appearance'], ['none', 'auto']),
     ...named(
@@ -278,6 +285,7 @@ export const classConfig = (): Config<string, string> => ({
     ),
     ...named(['pointer-events'], ['auto', 'none']),
     ...named(['select'], ['none', 'text', 'all', 'auto']),
+    ...named(['forced-color-adjust'], ['auto', 'none']),
   },
   /** For each kind, the kinds a later class of it wins over besides its own. */
   conflictingClassGroups: {
@@ -285,8 +293,9 @@ export const classConfig = (): Config<string, string> => ({
     inset: ['inset-x', 'inset-y', 'top', 'right', 'bottom', 'left'],
     'inset-x': ['right', 'left'],
     'inset-y': ['top', 'bottom'],
-    flex: ['grow', 'shrink'],
+    flex: ['basis', 'grow', 'shrink'],
     gap: ['gap-x', 'gap-y'],
+    'place-items': ['align-items'],
     p: ['px', 'py', 'ps', 'pe', 'pt', 'pr', 'pb', 'pl'],
     px: ['ps', 'pe', 'pr', 'pl'],
     py: ['pt', 'pb'],
@@ -327,7 +336,7 @@ export const classConfig = (): Config<string, string> => ({
       'whitespace',
     ],
     'not-sr': ['sr'],
-    rounded: ['rounded-t'],
+    rounded: ['rounded-t', 'rounded-r', 'rounded-l'],
     'border-w': ['border-w-y', 'border-w-t', 'border-w-r', 'border-w-b', 'border-w-l'],
     'border-w-y': ['border-w-t', 'border-w-b'],
     translate: ['translate-x', 'translate-y'],

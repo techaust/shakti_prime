@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A from the lead's answer of 23-12-2026, with two reviews ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the security suites' own truth, and the group rule in five definers |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026; the fix round (lane 599) and the prep (lane 600) and the queue's line (lane 686) by seat 20, Opus 5.6 at high, 23-12-2026 |
-| State | on the merge queue's line (`fix/fu-money-confirm` `16adcd644`, `main` with pull requests to 463): its migration is 0437, and the sweeps, the whole security suite and the static checks pass there (Integration prep, lane 686) |
-| Next step | `fix/fu-group-writes` takes this branch in; the lead confirms the voice-session point (Integration prep, lane 686, For the lead 1) |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migration is 0441 there) |
+| Next step | none; `fix/fu-group-writes` goes after it |
 
 ## Brief
 Some suites pass for the wrong reason, and some fail for one. Read TESTING first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
