@@ -1,20 +1,20 @@
-# Stock, dispatch, returns, buying and imports (vs-stock)
+# Stock, dispatch and stock counts (vs-stock)
 
 | | |
 |---|---|
 | Branch | `feat/vs-stock` on GitHub, from `main`; the parts split off on `feat/vs-returns` and `feat/vs-buying` (lead to confirm) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for all three parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the lists read across a person's companies, and part B has a new write (lead to confirm) |
-| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads and edits the brief |
+| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lane 746), Opus 5.6 at high |
+| State | the early check of part A is being built; no screen |
+| Next step | the lead reads the early check; the screens wait for vs-shell |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives the stock area its drawn screens. It is work done standing up, with a phone in one hand: picking, counting and receiving come before the desk.
 
 **Read first:** `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), its language and its 10/10 checklist; the drawing's `pages/stock.js` and `pages/rest.js` with the reports of the lanes `stock` and `rest` (`origin/docs/design-proposal`; `design-proposal.md` of this folder there); the audits `inventory.md` and `procurement.md` in `docs/14-reviews/2026-12-ux-audit/` ("inventory 4" and "P13" below are findings there); [the Phase 3 design](../../03-roadmap-appendix/phase3.md) §6 to §9 for what each command checks; the measures in [stock](../../04-architecture-appendix/stock.md).
 
-**A mark on each point.** "New" is a function the product does not have. "(lead to confirm)" is a choice of this brief that no approved document settles.
+**A mark on each point.** "New" is a function the product does not have. "(lead to confirm)" is a choice of this brief that no approved document settles; the marks are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
 
 ### Split in three (lead to confirm)
 There are 29 screens and 21 missing reads. Cut in two, the first half would still hold 19 screens, among them four the drawing leaves out and the other briefs count on (Hubs and bins, the overview, the value of the stock, a serial's page). So it is cut twice, where no screen is shared.
@@ -25,7 +25,7 @@ There are 29 screens and 21 missing reads. Cut in two, the first half would stil
 | A2 | `vs-returns` (`feat/vs-returns`) | Returns and leftovers, Warranty claims | 6, 7 | 7 |
 | B | `vs-buying` (`feat/vs-buying`) | Purchase orders, the order form, receiving, Vendors and a vendor's page, the comparison, Imports | 9 to 14 | 10 |
 
-The lead moves the points of A2 and B to run files of their own; what is said for all parts goes with them.
+The points of A2 and B, with their reads, journeys, files and questions, are in [vs-returns](vs-returns.md) and [vs-buying](vs-buying.md); what is said for all parts stays here and binds them too.
 - **Between A and B** there is one address: *Order* on an item's page opens `/procurement/orders/new?company=<id>&vendor=<id>&item=<id>`, which part B reads. Until B merges the form opens without them, so either may merge first.
 - **A2 starts after A's early check:** it uses the search of dispatches (S9) and the leftovers part of the dispatch page stays A's.
 - If the lead wants two slices, A2 goes with A, as a second build lane on the same branch.
@@ -54,7 +54,7 @@ None of these is on `main` on 23-12-2026. What this brief says of their work was
 7. **Addresses that others use keep their meaning.** Home opens `/inventory/dispatch?company=&view=` (`to_pick`, `ready`, `in_transit`), and `/inventory/counts` and `/inventory/warranty` with `?company=&state=`. Each still opens exactly the rows it named, also where a tab now holds two states: *To do* takes `to_pick` or `ready` as a filter. `/procurement/orders?view=approve`, `late` and `due` are new, and `vs-home` is told of them, since today it can only open the report.
 8. **Words** follow the design system's §11. No paper number, state or role is written as code. The help pages of the screens (`apps/web/help/inventory-*.md`, `procurement.md`, `imports.md`) say the screen as it becomes.
 
-### Parts A and A2, screen by screen
+### Part A, screen by screen
 
 1. **Stock** (`/inventory/stock`). Inventory 16, 17, 34, 35.
    - **For the person:** the page opens on what runs low for a holder of `procurement.po.write` (the Executive and the Inventory Manager), and on all items for the others. The drawing opens it on what runs low for the General Manager too, who may not order; he has the tab beside it. (lead to confirm) *Running low* says per item what it needs: an order waits for it, nothing is ordered, the order is late, an order is drafted; with free, held for orders and due in. *All items* shows an item once, with where it stands (a hub and its quantity), in place of a row per bin.
@@ -99,71 +99,11 @@ None of these is on `main` on 23-12-2026. What this brief says of their work was
    - **Kit:** tabs with counts, a number with minus and plus, the band, More, the question with a reason, the plain table's phone form.
    - **Reads:** S11.
 
-6. **Returns and leftovers** (`/inventory/returns`, `/[id]`, `/new`, `/inventory/surplus`, `/surplus/log`). Inventory 1 to 3, 12, 24, 27, 30, 37, 39.
-   - **One page, three tabs:** *To do*, *Leftovers*, *Finished*. `/inventory/surplus` leads to its tab, so old links hold. A return's row says from whom, why, since when and what it waits for, with one button.
-   - **Record a return**, started here. **New:** the last deliveries to choose from, with a search, in place of a delivery's number known by heart; and from a purchase receipt for goods that go back to a vendor.
-   - **The return:** items are decided one at a time: back on the shelf (and its bin), to leftovers, or written off (and why), for a part of the quantity too. `DisposeReturnInput` already takes this line by line, so nothing is written in a new way. A wrong number is answered beside its box. Finished lines fold up.
-   - **New:** a tip on a line when an order waits for the same item in that hub. It says so and links to the item; it sets nothing aside.
-   - **Leftovers:** where each came from, what is left, and **new:** which dispatch being picked could use it. *Write off* is under the row's menu, with a question. Logging leftovers uses the same form as a return's lines.
-   - **Kit:** tabs with counts, the list with one button a row, radio buttons, number with minus and plus, the question.
-   - **Reads:** S9, S12 to S14.
-
-7. **Warranty claims** (`/inventory/warranty`, `/[id]`). Inventory 11, 12, 14, 16.
-   - **The list:** *With us*, *With the vendor*, *Finished*; the oldest first; what each waits for, what is wrong, since when.
-   - **Start a claim** from here. **New:** today it starts on a customer or a serial. The customer is searched, then their products with the last day of each warranty; one out of warranty is shown with its date and cannot be chosen; *I do not know which one yet* is a choice, as the command allows (`RaiseWarrantyClaimInput`).
-   - **The claim:** the band with its next step, the steps bar, what happened as a log, the product. Costs for a cost reader. *Turn down* is under More, with its reason.
-   - The vendor's answer is a credit note with its amount, the one settlement the command takes (`SettleWarrantyClaimInput`). The drawing's "a new one in its place" is not built: a replacement comes in as a goods receipt, and the form says so. (lead to confirm)
-   - The drawing turns the band yellow after ten days without an answer. Nobody set that limit, so the page shows the days and no colour. The number is a question for the owner. (lead to confirm)
-   - **Reads:** S15.
-
 8. **The other tabs of Stock**, which no lane drew. Inventory 10, 18, 19, 23, 29. The other briefs leave them to this slice. They get the header, the tabs and the kit's parts, and no new function. (lead to confirm)
    - **Hubs and bins** (`/inventory/hubs`): one hub at a time, chosen from the light list (S16), its bins as a plain table, its actions under More, so that the page no longer opens every bin of every hub. It reads one hub with `readHub()` (`queries/inventory/hubs.ts:36`). A transit hub's bins, one for each pair of hubs, are paged. Who may change a hub stays as it is.
    - **The overview** (`/inventory`) stays, since the Store Manager, the Project Manager and Accounts read it. What waits for a person comes first; a figure opens the list where the work is done, not a report (19); figures of zero are folded in one line. Its parts are shown on Home's *Stock* view too, so their props stay.
    - **The value of the stock** (`/inventory/valuation`): the header, the filters at once, the figures in line. The same part is shown on `/finance/stock-valuation` (`vs-money`), so its props stay.
    - The stock reports move to `/reports` and are `vs-insight`'s; the links here follow.
-
-### Part B, screen by screen
-
-9. **Purchase orders** (`/procurement/orders`, `/procurement/receipts`). P5 to P10, P12, P20, P21, P33 to P35, P39.
-   - **For the person:** *Needs attention* (to approve, rates missing, to send, late), *Due in*, *Received*. Who may approve, rate or send opens on the first, the others on *Due in*. The vendor's name comes first and the order's number under it; the first item and how many more; the day it is due; the total with GST for a rate reader. One button a row: Review, Add rates, Send, Receive. Filters: hub and vendor; the search takes a vendor, an item or a number.
-   - *Goods received* is no longer a list of its own: the *Received* tab and the order say it, and `/procurement/receipts` leads there. (lead to confirm)
-   - **Kit:** tabs with counts, the list with one button a row, the filter row. **Reads:** B1, B2.
-
-10. **A purchase order** (`/procurement/orders/[id]`). P10, P11, P13, P19, P36, P37.
-    - **For the person:** a band by its state with one button: *Approve*, whose question names the total for a rate reader; *Send by email*; *Receive the goods*. *What came in* shows each receipt with its serial numbers and bins. Delivery, and who to call, a `tel:` link as the vendor's sheet has today.
-    - **More:** *Mark as sent by hand*, *Change the draft*, *Download the PDF*, *Return to the vendor*, *Reverse a receipt*, *Close*, *Cancel*, each as fu-stock-truth leaves its question. Who drafted it sees who can approve, as fu-stock-truth builds it.
-    - **Reads:** B3.
-
-11. **The order form** (`/procurement/orders/new`, `/[id]/edit`). P3 to P5, P14 to P16, P21 to P24, P41 to P43.
-    - **For the person:** the vendor is found by a search; *Change the vendor* asks, since the lines go with it; *Deliver to* starts empty; the unit and the quoted rate stand by each line's boxes; a wrong value is answered beside its box; the page says that the amounts, GST and the total are shown when it is saved. The form's foot stays in view on a phone.
-    - The drawing's running total before GST is not built: no screen computes a price, a tax or a total (`screens/format.ts:2`, and the form's own note). If the lead wants it, the server answers it as a read, with the tax engine and the rounding of the saved order. (lead to confirm)
-    - It reads `company`, `vendor` and `item` from its address (the seam). Today it takes the first 200 vendors by name (`order-form-data.ts`), so the 201st cannot be chosen; the search removes that limit.
-    - **Reads:** `listVendors()` with its search; `getVendor()`.
-
-12. **Receiving** (`/procurement/orders/[id]/receive`), a phone first. P2, P24, P42, P43.
-    - **For the person:** the invoice's number and date; every box empty; the bin as a chip that can be changed; "Scan 1 more serial number" on the line that waits. *Scan* is the main button until everything entered is scanned, then *Save the receipt*. The question says what goes into stock and what is still to come, short or over.
-    - No new read: `getReceiveGoods()` has the lines and bins. `PostGoodsReceiptInput` stays.
-
-13. **Vendors and a vendor's page** (`/procurement/vendors`; **new address** `/procurement/vendors/[id]`). P16, P18, P33, P39, P40; the comparison P17, P38.
-    - **The list:** *Suppliers*, *Contractors*, *Archived*; who to call, what they supply, delivers in, open orders with the late ones named. *Add a vendor* opens the form with fu-imports-truth's notice of a vendor of the same name. **New:** the open orders and the kind of goods on the list.
-    - **The page** takes what the side sheet holds and gives it an address, a way back and its open orders. *New purchase order* and *Add a quote*; under More: *Change details*, *People*, *Archive*. A band when a quote ended. A vendor with no items says what to do next (P16). *Take off the list* for an item keeps its place (P18). Rates only for a rate reader.
-    - `/procurement` and `/procurement/compare` keep working: the first leads to the orders, the second is under Vendors' More (point 2).
-    - **Reads:** B4, B5.
-
-14. **Imports** (`/imports`, `/new`, `/[entityId]/[jobId]`). P1, P25 to P32, P45; fu-imports-truth answers P1, P27, P30 and P45 before.
-    - **The way in:** Settings › Connections, as `vs-shell` places it, and More of each list whose rows can be imported. The links on lists other slices own are theirs to place; this slice gives them the address `/imports/new?kind=<kind>`, which the page already reads. Who may import does not change (P31 is the owner's question).
-    - **For the person:** *To finish* and *Added*, the kind first. A new import begins with what is being brought in, of the kinds the person may bring; the page names the columns that are needed and those that help. Matching is one table with a row per column of the file, also those that go nowhere. A column with identity numbers is shown as left out and cannot be matched, as today.
-    - **The check:** *To correct*, *On the list already?*, *Ready*, *Repeated*, as tabs with counts, then *Add 41 vendors* in a question that says what will happen. The end says what was added, with a link to the list.
-    - **New writes of the drawing, in this order** (lead to confirm which are built now):
-
-      | New | What it needs | Recommendation |
-      |---|---|---|
-      | *Throw this import away* before anything is added | a command `imports.job.discard`; a state after `uploaded`, `mapped` and `previewed` (`job-state.ts` has none, so a new migration of the state check); the purge clears its rows at once | build it (P32): a wrong file with people's numbers should not wait for the purge |
-      | *A row on the list already: the same, or another* | a command that stores the choice, and a preview and a commit that respect it, for each kind that finds twins | not now; it changes how every kind is added. The tab lists the rows and says what will happen to them; the person leaves one out by correcting the file |
-      | *Correct a row here* | a command that writes a cell of `import_rows.raw_json` and checks the row again; the identity-number rule must run on what is typed | not now; fu-imports-truth's download of the rows to correct does the work |
-      | *A ready-made file per kind* | a file of headings made from the import fields, no example rows | build it: no write, no invented data |
-
-    - **Reads:** none missing for what is recommended. `getImportReconciliation()`, `listImportRows()` and `listImportJobs()` have it, the last across the person's companies already.
 
 ### The reads that are missing
 Costs are **estimates**, not measured here, except where a measure is named. Each read is a domain query with the caller's rights, keyset paged where it lists, on both pools (the app's and the read-only one), with an `EXPLAIN (ANALYZE)` at the volumes of [stock](../../04-architecture-appendix/stock.md) in the early check. The target is 300 ms at p95. A tab's count stops at 99 and shows "99+", so that no tab counts a whole table. (lead to confirm)
@@ -181,16 +121,7 @@ Costs are **estimates**, not measured here, except where a measure is named. Eac
 | S9 search | a dispatch by number, order or customer | fu-shell-search's `app.dispatch_search_ids()` finds by dispatch and challan number only; the customer's name and the order's number are missing and need `app.customer_search_ranked()` or a definer of their own, with the read rule of dispatches | 50 to 150 ms by name; also the search of recent deliveries for a return |
 | S10 bins to pick from | a line's bins with quantities | `reservations.bin_id`; a transfer's from `stock_balances` | under 10 ms |
 | S11 counts with progress and result | counted of all, and the corrected lines of a posted one | `countProgress` for a page; the ledger's movements of a posted count | under 50 ms; the number of differences before posting only for `inventory.stock.adjust` |
-| S12 returns with names and what they wait for | customer or vendor, reason, lines to decide | `listReturns()` | under 20 ms (open returns were 5.7 ms on fu-stock-truth's branch) |
-| S13 deliveries and receipts to start a return from | the last ones with customer and first item | S9 | under 50 ms |
-| S14 leftovers that a dispatch can use; an order waiting for a returned item | a link, never a hold | `listSurplusSuggestions()` turned round; `reservation_needs` | under 50 ms |
-| S15 claims of several states, oldest first; products of a customer with ended warranties | the list and *Start a claim* | `listWarrantyClaims()`, `listClaimSerials()` | under 20 ms |
 | S16 `listHubNames` | id, code, name of the hubs in use, no bins | `warehouses` | under 5 ms |
-| B1 `listPurchaseWork` | the three views with first item, hub, vendor, search | `listPurchaseOrders()`; `app.purchase_order_search_ids()` finds by the order's number only, so vendor and item are missing | 20 to 60 ms; 50 to 150 ms with a search |
-| B2 totals of a page of orders | with GST, for a rate reader, a DTO of its own | `purchaseOrderTotals`, the tax engine per order | 50 orders of a page in one read of lines; under 50 ms |
-| B3 what came in, and who to call | receipts with serials and bins; the vendor's first person | `goods_receipts`, `serials`, `vendor_contacts` | under 20 ms |
-| B4 vendors with what the list shows | person, goods, days, open and late orders, kind, counts | `listVendors()` | 20 to 60 ms |
-| B5 a vendor's open orders | for the page | B1 with a vendor | under 20 ms |
 
 The product's own reads of names go through row security: where a viewer may not read a customer or an order, the row says so in plain words and does not fail.
 
@@ -224,11 +155,6 @@ Each in light, dark and on a phone (`apps/web/e2e/__screenshots__`), every pictu
 | A | `labels.spec` | a serial's label, a bin's, a dispatch's, at their new places |
 | A | `inventory-home.spec`, `stock-valuation.spec` | the overview's figures open the work they count; the value of the stock (their stock report steps are `vs-insight`'s, `/finance/stock-valuation` is `vs-money`'s) |
 | A | `stock-counts.spec` | counted blind on a phone, sent, one line counted again, posted, the sheet's link shown only then |
-| A2 | `returns.spec` | started from the last deliveries, each item decided, leftovers logged and used; back to a vendor |
-| A2 | `warranty.spec` | started from the list, to the vendor, credited; turned down |
-| B | `purchase-orders.spec` | drafted from an item's *Order*, approved, sent, received by scan with one short, seen in *Received*; the same screens with no rate anywhere |
-| B | `procurement.spec` | a vendor added, its page, a quote, the comparison; a role without rates |
-| B | `imports.spec` | a file matched, checked, added; rows to correct downloaded; an identity column left out; thrown away when that is built |
 
 Empty, loading and failed states are seen on each list. The old addresses that lead elsewhere (`/inventory/surplus`, `/procurement/receipts`, `/procurement`) are opened once each.
 
@@ -238,13 +164,13 @@ The limits are the lowered ones of fu-page-weight and none rises: on its branch 
 ### Files owned
 Paths under `apps/web/src` unless they start with `packages` or `apps`.
 
-| | A (`vs-stock`) | A2 (`vs-returns`) | B (`vs-buying`) |
-|---|---|---|---|
-| Pages, `app/(bos)/` | `inventory/` `page.tsx`, `stock`, `serials`, `hubs`, `valuation`, `dispatch`, `counts` (not `[id]/sheet`) | `inventory/` `returns`, `surplus`, `warranty` | `procurement`, `imports` |
-| Components, `components/` | `dispatch`; `inventory/counts` (not `count-sheet-frame`); `inventory/` `stock-*`, `movements-table`, `serial-*`, `hubs-screen`, `home*`, `valuation-*`, `labels-dialog`; `procurement/reorder-rules`; `returns/` `leftover-stock`, `use-leftovers-dialog` | the rest of `returns`; `inventory/` `warranty-*`, `raise-claim-button` | the rest of `procurement`; `imports` |
-| `screens/` and `actions/` | `inventory`, `inventory-home`, `dispatch`, `dispatch-gates`, `stock-counts`, `stock-valuation` (`screens` only), `reservations`, `labels` | `returns`, `warranty` | `procurement`, `purchase-orders`, `imports`, `screens/import-*` |
-| `packages/domain/src/` and the contracts beside them | new files in `queries/inventory`; the one line of `queries/inventory/hubs.ts` | new files in `queries/inventory` | new files in `queries/procurement` and `queries/imports`; `commands/imports/discard.ts` |
-| Journeys and help, `apps/web/` | the specs of the table above; `help/inventory-{home,stock,hubs,valuation,dispatch,counts}.md` | its specs; `help/inventory-{returns,surplus,warranty}.md` | its specs; `help/procurement.md`, `help/imports.md` |
+| | A (`vs-stock`) |
+|---|---|
+| Pages, `app/(bos)/` | `inventory/` `page.tsx`, `stock`, `serials`, `hubs`, `valuation`, `dispatch`, `counts` (not `[id]/sheet`) |
+| Components, `components/` | `dispatch`; `inventory/counts` (not `count-sheet-frame`); `inventory/` `stock-*`, `movements-table`, `serial-*`, `hubs-screen`, `home*`, `valuation-*`, `labels-dialog`; `procurement/reorder-rules`; `returns/` `leftover-stock`, `use-leftovers-dialog` |
+| `screens/` and `actions/` | `inventory`, `inventory-home`, `dispatch`, `dispatch-gates`, `stock-counts`, `stock-valuation` (`screens` only), `reservations`, `labels` |
+| `packages/domain/src/` and the contracts beside them | new files in `queries/inventory`; the one line of `queries/inventory/hubs.ts` |
+| Journeys and help, `apps/web/` | the specs of the table above; `help/inventory-{home,stock,hubs,valuation,dispatch,counts}.md` |
 
 **Files two slices use** (lead to confirm):
 
@@ -282,9 +208,7 @@ Paths under `apps/web/src` unless they start with `packages` or `apps`.
 - **Borders read on 23-12-2026** against the drafts of `vs-shell`, `vs-home`, `vs-insight`, `vs-print` and `vs-field`: they agree with this file, apart from the split. **Not read, still outlines:** `vs-leads`, `vs-sales`, `vs-projects`, `vs-money`, `vs-settings`. What this file asks of them (`reservations-panel.tsx`, the three parts on the order's page, *Raise a claim* on the customer's page, `/finance/stock-valuation`, the import links on their lists) is a proposal for the lead to settle.
 
 ### Questions for the owner
-1. After how many days without an answer from a vendor does a warranty claim need a person? The drawing shows ten; nothing is set.
-2. Does the comparison of quotes across a category stay, now that an item's page shows its own vendors?
-3. Who may import (P31), as the audit asks. Nothing changes here until it is answered.
+The three of this brief are in [vs-returns](vs-returns.md) (1) and [vs-buying](vs-buying.md) (2 and 3).
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
