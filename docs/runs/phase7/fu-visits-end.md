@@ -263,7 +263,7 @@ The probes can fail: with the `for share` taken out of `app.hold_visit_project()
 - Point 2: the number is read when the question opens, compared in the ending transaction, and the end is rolled back when it differs. The number and the definer use one rule. Whoever may end a project may read the number, by the seeded roles.
 - Point 3: a refused pick, no free time and words that fail the check record no reply; a second delivery hands the chat over and does not try the pick again. A repeat of a run that rightly said nothing now hands the chat to people too: the safe side, and only when a first answer was lost.
 - Point 4: the approval names the agent's action, so the rule holds although a person runs it. No prompt, agent setting or eval path changed.
-- The pictures (cancel and hold questions, light, dark and phone): nothing cut off, out of line or overlapping.
+- The pictures (cancel and hold questions, light, dark and phone): nothing cut off, out of line or overlapping. The reviewer looked at four; the hold question in light and dark was looked at after the review, by the seat session.
 - The four older tests that changed describe what the brief changes; none is weakened. The race tests wait on the lock, not on a timer.
 
 **Full security suite** on a fresh database: db 112 files, 3,602 passed; domain 183 files, 2,880 passed; web 71 files, 800 passed and 3 skipped (as many as in the builder's run; not looked into). It ended with no failure.
