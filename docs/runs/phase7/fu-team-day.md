@@ -5,20 +5,249 @@
 | Branch | `fix/fu-team-day` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: figures people are measured by ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | outline, to be drafted into a brief |
-| Next step | the brief lane; the build waits for `fix/fu-teams` on `main` |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 12 (lane 738), Opus 5.6 at high, 23-12-2026 |
+| State | brief drafted, for the lead to read and edit |
+| Next step | the lead settles "For the lead"; the build waits for `fix/fu-teams` on `main` |
 
 ## Brief
 **The owner, 23-12-2026:** a team's figures and targets count work for the team a person was in on the day they did it, not for the team they are in now. **Needs:** `fix/fu-teams`, which lets an Executive move people between teams.
 
-1. **What counts by team today,** the whole list from the code: targets and their progress (`queries/sales/targets.ts`, `teamProgress()`), the leaderboard, Home, reports, the Chief of Staff's morning note, Ask's lookups. For each: what it sums, and how it finds the team.
-2. **Where a person's team on a day is known.** Work that already carries its team (a lead, an order, a call) and whether that team is the one of the day or moves with the person; if a day's team is not recorded, the smallest record that gives it: from when to when a person was in a team, written by the commands that change it, append-only, by India's day. A change in the middle of a day counts from the moment it was made.
-3. **The rule in one place,** used by every figure of point 1, so that no two pages answer differently. A person's own figure does not change by it. Past days before the record began count as today.
-4. **What people read:** the help's sentence of `fu-teams` that says otherwise goes, and a team's page of figures says when somebody joined or left within the period.
+**The code read:** `origin/fix/fu-teams` at `0496bb65f`. Every `file:line` below is that tip's, found by reading alone: nothing was run for this draft. `main` has none of the commands that move a person, so start from a `main` that holds `fix/fu-teams` and check each line again. Migrations are named by the number they have there.
 
-**Early check:** points 1 to 3 with their tests and plans at volume.
-**Review checklist:** the sum of the teams and of those in no team equals the company's, for a day of a change, a month with several, a person of two companies, a team archived since; no team lead reads a person's work of a team they do not lead; incentives, which are paid, are named and not changed without the lead's word.
+**Skills to load:** `add-table`, `writing-guidelines`.
+
+**In one paragraph.** One read adds up work by team, `teamProgress()`, and it finds the team by who is in it now. Nothing records which team a person was in on a past day. So: one append-only table of team changes, written by one trigger on `user_entity_roles`; one definer that answers a team's figures for a period from it; `teamProgress()` asks that definer; and the leaderboard says who joined or left. A person's own figures, the reports, who sees what, and incentives stay as they are.
+
+### 1. What counts by team today
+Searched: the queries and commands of `packages/domain`, Ask's tools, the Chief of Staff, reports and exports, scheduled jobs and alerts, the latest text of every `app` definer, view and policy, and `apps/web` with its workers and prints.
+
+**One read counts by team; four places show it.**
+
+| Where | What it sums | How it finds the team | The day of the work (IST) | What changes |
+|---|---|---|---|---|
+| `teamProgress()`, `packages/domain/src/queries/sales/targets.ts:255-325` | Calls, qualified leads, orders and kW of the team's callers, against the team's target (:280-289), and ranks the callers (:290-307) | The reader's own team (`teamIn()`, :269), then `teamCallers()` (:233-247): people whose role names the team **now**, are active and hold `calls.log` | `periodBounds()`, midnight to midnight in India | Asks the new definer (point 3) |
+| Home of the Sales Team Lead, the meters: `apps/web/src/components/home/sections.tsx:138-147` | Shows the sum | From `teamProgress()` | the same | The figure only |
+| Home, the leaderboard: `sections.tsx:171` (cards and table, :233) | Shows and ranks the callers | the same | the same | Figure, and the line "Joined on" or "Left on" (point 4) |
+| Ask's lookup `targets_progress`: `packages/domain/src/ai/ask/tools.ts:434-470` | The team's totals this month, and `callers`, the length of the leaderboard (:464) | the same | the same | The totals follow. `callers` must count those in the team now, since the leaderboard will also hold people who left. The tool's description stays word for word |
+| Help: `apps/web/help/targets.md:13` | Says how it counts | | | The sentence (point 4) |
+
+**What is wrong today, beyond the move itself:** when a caller moves, their whole period leaves the old team and joins the new one. When a caller is suspended, leaves, or changes to a role that logs no calls, their work leaves the team's total altogether.
+
+**Looked at, and not a team's figure. None of these changes:**
+
+| Where | Why it stays |
+|---|---|
+| `listTeamQueues()`, `queries/calls/call-queue.ts:529-640` | A work list of now: a row per person, no team sum. Its "calls today" is the person's own (:577-592) |
+| Reports and their downloads (`queries/reports/`, `commands/reports/export-report.ts`), Ask's `pipeline_by_stage`, `list_leads`, `list_quotes`, `list_orders` and `sales_this_month` (`tools.ts:218-430`) | None groups by team. A team lead's report adds up the records they may read, which are those of the team now (`queries/reports/shared.ts:60-64`). That is sight; see "For the lead" 1 |
+| Home of the General Manager, the Executive and Accounts (`queries/home/home.ts`), the Chief of Staff's note (`ai/chief/facts.ts`) | By company or by person. The outline named the note; it holds no team figure |
+| `queries/admin/teams.ts:94-245`, `app.team_work_left()` (0446:147-168) | People and open leads in a team now |
+| Attendance, leave, expenses | By `employees.manager_id`, not by team |
+| Scheduled jobs, alerts, prints, `/api/v1` | None uses a team's figure |
+| `targetsScreen()` (`targets.ts:381-470`) | Lists targets and adds up nothing |
+
+**Row-level policies that use a team for sight** (43 of them, on 25 tables, `targets_read` at 0127:65 among them) are a different matter. The owner's decision is about figures. A person's open work still follows them into their team as `fix/fu-teams` built it, and their new team lead still reads it.
+
+### 2. Where a person's team on a day is known: nowhere
+| Work counted | Its row | Whose it is, and when | Its team |
+|---|---|---|---|
+| Calls | `calls` | `caller_id`, `started_at` | Not recorded |
+| Qualified leads | `activities`, `stage_moved` to the stage keyed `qualified` | `actor_principal_id`, `created_at` | Not recorded |
+| Orders | `sales_orders`, not cancelled | `confirmed_by`, `confirmed_at` | Not recorded |
+| kW | the sizing of the order's lead | as the order | Not recorded |
+
+`opportunities.team_id` and `account_entities.team_id` are no answer: `app.move_work_to_team()` (0446:64-140) rewrites them when the owner moves. `targets.team_id` is the team when the target was set. `user_entity_roles` holds only now, and its `created_at` is the last save, since `admin.user.role.set` deletes and writes the rows again at each save (`packages/domain/src/commands/admin/set-user-roles.ts`).
+
+**The record (lead to confirm):** a new table, `team_membership_changes`, in `packages/db/src/schema/team-memberships.ts`. A row says "from this moment this person is in this team, or in none".
+
+| Column | Kind |
+|---|---|
+| `id` | `uuid`, primary key |
+| `entity_id` | `smallint not null`, to `entities` |
+| `user_id` | `uuid not null`, to `users` |
+| `team_id` | `uuid null`, to `teams`; empty means in no team |
+| `from_at` | `timestamptz not null` |
+| `changed_by` | `uuid null`, to `principals`; empty for a seed or the migration |
+
+- **Unique** `(entity_id, user_id, from_at)`. **Index** `(entity_id, team_id, from_at)`, and one on each foreign key that a filter or join uses.
+- **A stay runs from its row to the person's next row in that company.** So two stays cannot overlap and exactly one is open, without a constraint that could be got wrong, and no row is ever changed. The trigger `app.raise_append_only()` (0006:5) refuses update and delete.
+- **Who reads:** row-level security enabled and forced; one read policy, the company in the request and `admin.users.write:all`. A team lead reads no row, so learns of no other team from it. No request role writes it.
+
+| Other ways | Why not |
+|---|---|
+| Rows with a start and an end, and an exclusion constraint | A change must update the open row, so it is not append-only, and a save that deletes and rewrites the role would cut a stay in two |
+| The team stamped on each call, stage move and order | Three tables (one of them the timeline) and every path that writes them, imports and provider calls included, for the same answer |
+| The audit trail | It holds the team only since `fix/fu-teams`, as JSON, and is read with `audit.read` alone. It is evidence, not a source for figures |
+
+**The one writer (lead to confirm): a trigger on `user_entity_roles`,** after insert, update of `team_id`, `entity_id` or `user_id`, and delete, `security definer`, `search_path = ''`. It is a constraint trigger, `deferrable initially deferred` (0074:96 is the pattern), so it runs once the whole save is done. A trigger and not the commands, because the invitation and Change roles share `commands/admin/shared.ts:233`, while the first Executive (`packages/db/src/bootstrap.ts:47`), the seeds and the tests write in SQL. For the person and company of the changed row it:
+1. returns when the person no longer exists in `users` (the fixtures remove people);
+2. takes the lock `app.move_work_to_team()` takes, `pg_advisory_xact_lock` on `team-of:<company>:<person>` (0446), then reads the person's team now and their latest row;
+3. writes a row only when the two differ, or when there is none yet; no role in the company reads as no team;
+4. dates it `clock_timestamp()`, read under the lock, and always later than the latest row. Not `now()`: that is the start of the transaction, so of two changes that waited for each other the second could be dated first.
+
+| What happens | What is written |
+|---|---|
+| An invitation | The first row, with the team or with none |
+| Change roles, another team | One row |
+| Change roles, same team (the role rows are deleted and written again) | Nothing |
+| A company's role taken away | A row with no team |
+| Suspended, or somebody who left | Nothing: the role row stays, and there is no new work to count |
+| A team renamed or archived | Nothing: a team is archived only when empty (0444), and keeps its past |
+| A person of two companies | A row for each company on its own |
+
+**The start (lead to confirm).** The owner's outline says that days before the record began count as today. Built so:
+- The migration writes one row for each role that exists, with its team or none, dated `-infinity`.
+- **A person's first row in a company also covers everything before it.** So work done before the record began counts for the team they were in when it began, and stays there when they move later. It does not mean "the team at the time of reading": the past would then move again at each change.
+- The first row of somebody invited later keeps its real moment, so the page can say "Joined on".
+- `-infinity` never leaves the database: it reads as no joining date.
+- Nothing is deployed, so on production the record begins with each person's first role.
+
+### 3. The rule in one place
+**In words:** a piece of work counts for the team its person was in at the moment of the work, `[from_at, next from_at)`, and for no team when they were in none. The moments are those of point 2's table. A call that began before the change counts for the old team, though it was saved after.
+
+**Built as three functions, in the custom migration:**
+1. `app.team_stays(entity, from, to)`: each person's stays that touch the period. A helper no request role may run.
+2. `app.team_actuals_figures(entity, team, from, to)`: for each person in that team during the period, the four figures of the work done in it, and when they joined and left. An empty team answers the work of those in no team. A helper no request role may run; the tests call it.
+3. `app.team_actuals(entity, team, from, to)`: the definer the application calls. It refuses an agent, a system principal, a company outside the request, an empty team and a team of another company. A holder of `sales.targets.write:team` gets their own team alone (`app.team_id()`); a holder at company scope or wider any team of the company. Grants to `app_user` and `app_reader`, as `app.target_actuals()` has.
+
+**The meaning of the work does not change** (0357:180-245). Orders and kW come from `app.target_counted_orders()`, which already answers each order with its moment. Calls and qualified leads are counted again with the same conditions. Leave `app.target_actuals_figures()` and `app.target_counted_orders()` as they are: `app.incentive_actuals()` pays from them (0357:389-407). A test holds the two countings together (early check, 8).
+- **A lead qualified twice by one person in a period** counts once, for the team of the first time. kW counts on the person's first counted order of that lead in the period, as today. So a person's parts add up to their own figure.
+- **kW** is added unrounded and rounded to two decimals once, at each figure shown. Today the team adds figures already rounded, so a team's kW can differ from today's by a hundredth or so.
+
+**What `teamProgress()` does with it:**
+- **The team's sum** is all the work done in the team in the period, whoever did it and whether or not they still log calls, are active or are in it.
+- **The leaderboard (lead to confirm)** lists the callers in the team now, as today, and everyone else with work counted for the team in the period. Each row shows the work done **in this team**, so the rows add up to the sum.
+- **A caller's own target (lead to confirm)** stays beside the figure of somebody in the team now, with "Joined on" to explain a low share. Somebody who left shows figures and no target: their target is their new team lead's to read (`targets_read`).
+- **The 200 limit** (`MAX_CALLERS`, :30) stays for the callers listed. The sum must not be cut by it.
+- `app.target_actuals()` is then asked for the person alone. **Take its team branch out (lead to confirm):** today a new team lead reads a joiner's whole period through it (0357:266-277), work of a team they do not lead.
+
+**What stays:**
+- **A person's own figure and target:** `myProgress()` (:196-225) and `homeCaller()`, across every team they were in.
+- **Who is credited between two people:** whoever logged the call, moved the lead or confirmed the order, not the lead's owner, also after a handover. Not touched.
+- **A team's target (lead to confirm):** it belongs to the team, and does not follow people or change when somebody moves. A caller's own target follows the caller, as today (`app.target_caller_in_team()`, 0127:24).
+- **An archived team** keeps its figures. Nobody leads it, so only a holder at company scope can ask for them, and no screen does yet.
+
+**Incentives are paid, and are not changed.** They count by person and by the caller's monthly target alone (`app.incentive_close_facts()`, 0357:423-472). A team touches them in two places: a caller's target can be set only while they are in a team (`packages/domain/src/commands/sales/set-target.ts:77-81`), so somebody in no team can earn nothing by a target; and `app.incentive_payees()` (0357:1106) uses the team to decide who sees a partner's whole number. See "For the lead" 2.
+
+### 4. What people read
+**Help,** `apps/web/help/targets.md:13`. This goes: "A team's progress counts the work of the people who are in it now, so a caller's calls move with them to a new team." In its place: "A team's progress counts the work people did while they were in it. When a caller changes team, their earlier work stays with the old team, and their work from that moment counts for the new one."
+
+**The page of a team's figures** is Home of the Sales Team Lead; there is no other. The line stands under the person's name in the leaderboard, in the table and on the phone's cards, in the muted small text the section already uses. New keys under `home.lead` in `en.json`:
+
+| When | Words |
+|---|---|
+| Came within the period, still there | Joined on {date} |
+| There at some time in the period, gone now | Left on {date} |
+| Both within the period | In the team from {from} to {to} |
+| Left and came back within the period | Came back on {date} |
+
+- Under the team's name, when any row has such a line: "Each person's figures here are for the time they were in this team."
+- `leaderboardCaption` and `noCallers` stay true. The words of Change roles on open work (`users.rolesField.note.moves`) are about what moves, and stay.
+- `LeaderboardRowDto` (`packages/contracts/src/commands/sales/targets.ts:156-163`) gains the moments joined and left, empty when outside the period, and whether the person is in the team now. `MyProgressDto` does not change.
+
+### Reads and their cost
+No time below is a promise: each is **to be measured** at the early check.
+
+| Read | Rows | Indexes it can use today | Added |
+|---|---|---|---|
+| Stays of a team in a period | People of the company times their changes: hundreds to a few thousand | none, a new table | The unique key and the team's index above |
+| Calls | A team's calls in the period: 30,000 a company in the spike | `calls_caller_started_idx` | A join to the stay by moment |
+| Qualified | 4,000 stage moves in the spike | `activities_stage_actor_idx` | the same |
+| Orders and kW | 3,000 orders in the spike | `sales_orders_confirmed_by_idx` | the same, on `confirmed_at` |
+
+- **No new index on the work tables is expected.** Find the team's people first, then their work by person and moment: a plan that reads the company's calls whole is wrong.
+- **For comparison,** R1 recorded `app.target_actuals()` for 25 callers at 3.9 ms for today and 15.8 ms for the month (`docs/runs/phase1/r1-targets.md:64-75`).
+- **Measure** by extending `packages/domain/tests/spike/targets-explain.ts` (`pnpm --filter @shakti/domain spike:targets`): its rows, and 40 teams, 700 people and five changes a person in the year. `EXPLAIN (ANALYZE, BUFFERS)` for a day, a week and a month, as a team lead and as an Executive; the whole `teamProgress()` before and after; and the trigger's own time in a role change (`team-move-explain.ts` measures that command). The spike writes past the triggers, so it must write the changes itself. The bar is 300 ms at the 95th percentile (NFR-01).
+
+### Early check (Tier B)
+Points 1 to 3 with their tests and plans, before any copy or screen. Then stop and report. Commit the tests first and show which fail. New files: **D** is `packages/domain/tests/commands/team-day.test.ts`, **S** is `packages/db/tests/security/team-membership.test.ts`.
+
+| # | Case | File | Today |
+|---|---|---|---|
+| 1 | A move in the middle of a month: each team keeps its own days, for day, week and month | D | fails |
+| 2 | A move in the middle of a day: a call a second before and one a second after; a call begun before and saved after | D | fails |
+| 3 | Two moves in a day, back to the first team included; and two saves at once, dated in the order they were saved | D | fails |
+| 4 | Somebody suspended, gone, or whose role no longer logs calls still counts for their days | D | fails |
+| 5 | A team archived since keeps its figures, for an Executive through the definer | S | fails (no definer) |
+| 6 | A person of two companies: a move in one changes nothing in the other | D | passes; keep it |
+| 7 | Work before the first row counts for the first row's team, before and after a later move | D | fails |
+| 8 | **The sums:** every team and "no team" added up equal `app.target_actuals_figures()` over every person of the company, for a day of a change, a month with several, two companies, an archived team, a lead qualified in both teams, a cancelled order | S | fails (no definer) |
+| 9 | The new team lead reads none of a joiner's earlier work as a figure, by `teamProgress()`, `app.team_actuals()` and `app.target_actuals()`; the old one reads their days in the team and none after | D, S | fails |
+| 10 | A person's own figure is the same before and after a move | D | passes; keep it |
+| 11 | An incentive close gives the same amounts with and without moves | `packages/domain/tests/commands/incentives-close*.test.ts` or its nearest neighbour | passes; keep it |
+| 12 | The writer: each row of point 2's table of what is written, and nothing for a save that changes nothing | D | fails |
+
+**What the new table needs** ([AGENTS §6](../../../AGENTS.md#6-database-changes)):
+- `ENTITY_TABLES` in `packages/db/src/testing/index.ts:411`; a row per company in `entity-matrix-fixture.ts`; its rule in `role-entity-matrix.test.ts` (Executive alone).
+- `grants.test.ts`: `NARROWER` with no insert and no update; the select grant to `app_reader`; the definer in the list of what the reader may run (beside :866).
+- `shared-writes.ts:221`: the trigger function writes the table, in the role's own company.
+- `PRIVACY_COVERAGE` (`packages/contracts/src/privacy/coverage.ts`): `staffRecord()`, as `user_entity_roles`; its row in `privacy-subjects.ts`.
+- S also proves: update and delete refused; a direct insert refused; each definer refused to an agent, a system principal, a caller, a team lead of another team, another company, and a request with no context; the two helpers refused to every request role.
+
+**Traps found while reading:**
+- **`targets.test.ts:39` takes its `NOW` when the file loads,** before its people are made, and logs their calls at `NOW`. "The first row covers what came before" keeps those tests as they are.
+- **`targets.test.ts:441-444`** expects a mover with no work in the old team to be off the old leaderboard. The rule above keeps it true. Do not loosen it.
+- **The seed of the journeys** makes a person with no team and adds the team in a second transaction (`apps/web/e2e/setup/seed.ts:233-238`, :782, :800, :879), and logs their calls at 10 AM today (:367). The new record would put those calls in no team on a seed that runs later in the day. Give the team when the role is written.
+- **Fixtures that delete people or teams** meet the new foreign keys: clear the person's changes first, as `entity-matrix-fixture.ts:555` does for `targets` (also `catalogue-fixture.ts:110-113`, `packages/db/tests/fixtures/crm.ts:99`, and any suite that then fails).
+- **A write under `session_replication_role = replica`** records nothing.
+- Tests that need dated changes write them through one new helper in `packages/db/src/testing`, never by changing the clock of the trigger.
+
+### Files you own
+- `packages/db/src/schema/team-memberships.ts` (new) and its line in `schema/index.ts`; the generated and the custom migration.
+- `packages/domain/src/queries/sales/targets.ts`: `teamCallers()`, `teamProgress()` and what they need.
+- `packages/contracts/src/commands/sales/targets.ts`: `LeaderboardRowDto` alone.
+- `packages/domain/src/ai/ask/tools.ts`: line 464 alone, never a description or a prompt.
+- `apps/web/src/components/home/sections.tsx`: `LeadSection`, `Leaderboard`, `LeaderboardTable`; the new `home.lead` keys of `apps/web/messages/en.json`; `apps/web/help/targets.md`.
+- Tests: D and S; the parts of `targets.test.ts`, `packages/db/tests/security/targets.test.ts`, `reader-parity.test.ts`, `ask.test.ts` and `apps/web/e2e/targets.spec.ts` that meet the change; the testing lists above; the seed's team lines; `targets-explain.ts`.
+- **Documents:** DATABASE (the new table and functions, and the rows of `app.target_actuals`, `user_entity_roles` and `targets`); SECURITY, the lines on targets; PRD TEL-06, one line for the rule; `docs/03-roadmap-appendix/phase1.md` §9, "Built (R1)"; TESTING §1's list of spikes if its text changes; `docs/data` by `pnpm db:docs`; `docs/13-client-packs/uat/sales-team-lead.md` steps 1 and 2, only if a word is no longer true.
+
+### Do not touch
+| What | Whose |
+|---|---|
+| The Teams page, the invitation, Change roles, `packages/domain/src/commands/admin/`, `app.move_work_to_team()` and the triggers of 0444 and 0446 | `fix/fu-teams`, then `feat/vs-settings` |
+| Incentives: `app.incentive_*`, `app.target_actuals_figures()`, `app.target_counted_orders()`, `commands/hr/incentives-close.ts` | nobody's without the owner's word |
+| Reports and `queries/reports/` | `feat/vs-insight` |
+| The Targets page, `components/targets`, `actions/targets.ts`, `targetsScreen()` | `feat/vs-insight` |
+| The rest of Home, `queries/home/`, `listTeamQueues()` | `feat/vs-home` |
+| Every policy that uses a team for sight | not in this slice |
+
+### Built beside you
+**Needs:** `fix/fu-teams` on `main`. **Should merge before (lead to confirm)** the two slices below that redraw what it feeds.
+
+| Branch, as read | Where it meets this slice |
+|---|---|
+| `feat/vs-insight`, `2cb78807c` | Owns `queries/sales/targets.ts` in its Part 1, and `help/targets.md`. Its point 9 draws "what was done" for each person and says `teamProgress` must not change what it returns. A team lead's grid must take a person's figure from `app.team_actuals()` |
+| `feat/vs-home`, `22b2a3cf8` | Redraws the team lead's Home (its point 11) from `teamProgress()`. It must carry the lines of point 4 |
+| `feat/vs-settings`, `540100431` | Takes over the Teams page and Change roles. The trigger works whatever the screen |
+| `feat/vs-leads`, `525a8918f` | Reads `teamProgress()` for Calling's team and changes nothing of it |
+| `feat/vs-shared` `5272a293e`, `feat/vs-settings-people` `3157f4b87` | Do not meet it: open leads now, and incentives by person |
+
+### Size
+One lane to the early check, one for the screen and `done`. **If it grows, cut here:** points 1 to 3 with the help's sentence are whole by themselves and may merge alone; the "Joined on" lines then go into `feat/vs-home`, with the DTO's moments already there. Never cut the table from the figures.
+
+### Review checklist
+- The sum of the teams and of those in no team equals the company's, for a day of a change, a month with several, a person of two companies, a team archived since.
+- No team lead reads a person's work of a team they do not lead.
+- Incentives, which are paid, are named and not changed without the lead's word.
+- A person's own figure and own target are the same before and after.
+- Nothing but the trigger writes the record; no row is changed or deleted; two saves at once leave it in the order they were saved; a save that changes nothing writes nothing.
+- No page answers a team's figure in another way: search again for new callers since this draft.
+- The new table stands in every list of AGENTS §6, and the definers refuse whom they must.
+- The plans are recorded at the volumes named, and no work table is read whole.
+- No existing test was loosened. The words are final, plain English.
+
+### For the lead
+Each with what the draft recommends. 1 to 3 change or may change what people are measured by.
+1. **A team lead's reports (for the owner).** The decision reads "a team's figures". A team lead's report adds up the records they may read today, so past leads and orders come and go with a person's move, and the same month can differ from Home. **Recommend: leave it.** The help says a report counts the records you can see, and changing it means showing a team lead records that are no longer theirs. If the owner means reports too, that is a slice of its own.
+2. **Incentives (for the owner).** Nothing is paid by team. A person in no team can have no target, so earns nothing by one. **Recommend: leave it, and ask.**
+3. **A team's target** belongs to the team and does not change when somebody moves in the middle of a period. **Recommend: yes;** the team lead sets another if they wish.
+4. **The record:** a table of changes, not of stays with an end, and not a team on each piece of work. **Recommend: as drafted.**
+5. **The writer:** one deferred trigger, not the commands. **Recommend: as drafted.** AGENTS §1 asks that writes go through commands; this is the record of one, as the history of a price is.
+6. **Before the record began:** the team at the moment the record begins, fixed from then on; a person's first row covers what came before it. **Recommend: as drafted.** The other reading, the team of the day of reading, moves the past again.
+7. **Who is on the leaderboard:** the callers of now, and those who left with work to show. Somebody who left with none is not listed. **Recommend: as drafted;** listing them too needs a change to `targets.test.ts:444`.
+8. **A joiner's own target** stands whole beside a part of the period. **Recommend: keep it, with "Joined on";** a share of the target would be a number nobody set.
+9. **`app.target_actuals()` loses its team branch.** **Recommend: yes.** It changes what the tests at `packages/db/tests/security/targets.test.ts:335-475` expect of a team lead, to a stricter answer, and `feat/vs-insight` must know.
+10. **The order:** this slice before `feat/vs-insight` and `feat/vs-home`. **Recommend: yes.** Its file is in `feat/vs-insight`'s list.
+11. **Who reads the record:** the Executive alone, though no screen shows it. **Recommend: as drafted,** since the suites hold every company table to a read rule.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
