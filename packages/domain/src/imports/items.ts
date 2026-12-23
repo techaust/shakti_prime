@@ -43,8 +43,8 @@ export interface ExistingItem {
   serialPattern: string | null;
   isStocked: boolean;
   archivedAt: Date | null;
-  /** Out of sale because the undo of an items file took it out (`archivedByUndo`). */
-  archivedByUndo: boolean;
+  /** The import whose undo took it out of sale; null when a person did, or it is sold. */
+  archivedByImport: string | null;
 }
 
 const fold = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -236,7 +236,7 @@ export function planItemRow(
 ): ItemRowPlan {
   const g = row.given;
   const archived = existing !== undefined && existing.archivedAt !== null;
-  if (archived && !existing.archivedByUndo) {
+  if (archived && existing.archivedByImport === null) {
     return { kind: 'refused', errors: [{ field: 'sku', code: 'item_archived' }] };
   }
   if (existing === undefined) {

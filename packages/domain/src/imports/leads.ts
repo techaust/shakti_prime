@@ -171,10 +171,21 @@ export function checkLeadRow(
 /** What a compared name leaves out: all but letters, marks and digits, and what nobody sees. */
 const NOT_COMPARED = /(?:\p{Default_Ignorable_Code_Point}|[^\p{Alphabetic}\p{M}\p{Nd}])+/gu;
 
+const DIGIT = /^\p{Nd}$/u;
+
+/** A digit of any script as 0 to 9: Unicode keeps the ten of a script together, from its zero. */
+function romanDigit(digit: string): string {
+  const at = digit.codePointAt(0) ?? 0;
+  let first = at;
+  while (DIGIT.test(String.fromCodePoint(first - 1))) first -= 1;
+  return String((at - first) % 10);
+}
+
 /**
  * A name or village as the dedupe compares it: small letters, with spaces and punctuation dropped,
  * so `Ram Lal`, `RAMLAL` and `Ram-Lal.` agree. The letters, vowel signs and digits of every script
- * stay, in one Unicode form, so a name in Hindi script is compared as well. The database side keeps
+ * stay, in one Unicode form and each digit as 0 to 9, so a name in Hindi script is compared as
+ * well, and Sector 5 is one village whichever way its 5 is typed. The database side keeps
  * the same (`app.match_key()`, which the stored `contacts.name_key` and `customer_sites.village_key`
  * use), and `import-names.test.ts` compares the two; a value with nothing left is not compared.
  *
@@ -183,6 +194,7 @@ const NOT_COMPARED = /(?:\p{Default_Ignorable_Code_Point}|[^\p{Alphabetic}\p{M}\
  */
 export function matchKey(value: string | undefined | null): string {
   return (value ?? '')
+    .replace(/[^\P{Nd}0-9]/gu, romanDigit)
     .normalize('NFD')
     .replace(/\p{Changes_When_Lowercased}/gu, (capital) => capital.toLowerCase())
     .replace(NOT_COMPARED, '')

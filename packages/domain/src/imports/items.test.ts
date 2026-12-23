@@ -99,6 +99,9 @@ describe('readItemRow', () => {
   });
 });
 
+/** The import whose undo took an item out of sale. */
+const UNDONE_BY = '01990000-0000-7000-8000-0000000000f1';
+
 const existing: ExistingItem = {
   id: '01990000-0000-7000-8000-00000000c501',
   sku: 'A1',
@@ -118,7 +121,7 @@ const existing: ExistingItem = {
   serialPattern: null,
   isStocked: true,
   archivedAt: null,
-  archivedByUndo: false,
+  archivedByImport: null,
 };
 
 describe('planItemRow', () => {
@@ -171,7 +174,7 @@ describe('planItemRow', () => {
   });
 
   it('brings back an item an undo took out of sale, with the fields given over what it has', () => {
-    const undone: ExistingItem = { ...existing, archivedAt: new Date(), archivedByUndo: true };
+    const undone: ExistingItem = { ...existing, archivedAt: new Date(), archivedByImport: UNDONE_BY };
     expect(planItemRow({ sku: 'A1', given: { warrantyMonths: 12 } }, undone)).toMatchObject({
       kind: 'restore',
       input: { itemId: existing.id, name: 'Existing cable', warrantyMonths: 12 },

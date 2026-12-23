@@ -9,7 +9,6 @@ import { eq, inArray } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 import { createItem, restoreItem, updateItem } from '../commands/catalogue/items';
 import type { BatchRow } from './commit-leads';
-import { archivedByUndo } from './item-restore';
 import { planItemRow, type ExistingItem } from './items';
 
 /** Codes and barcodes looked up per statement. */
@@ -57,11 +56,7 @@ export async function itemsBySku(
       .select()
       .from(schema.items)
       .where(inArray(schema.items.sku, unique.slice(start, start + CHUNK)));
-    const undone = await archivedByUndo(
-      tx,
-      rows.flatMap((row) => (row.archivedAt === null ? [] : [row.id])),
-    );
-    for (const row of rows) found.set(row.sku, { ...row, archivedByUndo: undone.has(row.id) });
+    for (const row of rows) found.set(row.sku, row);
   }
   return found;
 }
@@ -98,20 +93,12 @@ export async function commitItemRow(
   row: BatchRow,
 ): Promise<{ id: string | null }> {
   const input: ItemImportRow = ItemImportRowInput.parse(row.input);
-  const [item] = await tx
+  const [existing] = await tx
     .select()
     .from(schema.items)
     .where(eq(schema.items.sku, input.sku))
     .limit(1)
     .for('update');
-  const existing: ExistingItem | undefined =
-    item === undefined
-      ? undefined
-      : {
-          ...item,
-          archivedByUndo:
-            item.archivedAt !== null && (await archivedByUndo(tx, [item.id])).has(item.id),
-        };
   const plan = planItemRow(input, existing);
   if (plan.kind === 'refused') {
     throw new ItemRowRefused(plan.errors[0] ?? { field: 'row', code: 'invalid' });

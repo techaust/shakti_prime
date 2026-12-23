@@ -9,11 +9,10 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { assertImportJobMove } from '../../imports/job-state';
+import { assertImportJobMove, notAtThisStep } from '../../imports/job-state';
 import { rollbackChunks } from '../../imports/row-key';
 import { restoreVendorUpdates } from '../../imports/vendor-restore';
 import { undoVendorRows } from '../../imports/vendor-rows';
-import { keepWhenArchived } from '../../imports/item-restore';
 import { recheckSitePins } from '../../imports/commit-pin-codes';
 import { reverseOpeningStock } from '../../imports/opening-stock';
 import { undoInstalledBase } from '../../imports/installed-base';
@@ -154,7 +153,8 @@ async function undo(
  * holds; the items it changed keep the change. Every row whose record, or whose change to one, is
  * kept because it is in use is marked (`import_rows.kept_in_use`), so the counts and the rows say
  * it stayed. A record the caller can no longer change stops the whole rollback, so nothing is half
- * undone.
+ * undone. A job sent back to its check part way (`imports.job.commit_batch`) may be undone too; the
+ * rows still waiting stay unadded.
  */
 export const rollbackImportJob = defineCommand({
   name: 'imports.job.rollback',
@@ -178,6 +178,8 @@ export const rollbackImportJob = defineCommand({
     assertEntityInScope(ctx.entityIds, input.entityId);
     const loaded = await loadJob(ctx.tx, input.entityId, input.jobId, true);
     const before = jobState(loaded.job);
+    // A job back at its check has something to undo only once some of its rows were added.
+    if (before === 'previewed' && loaded.job.committedRows === 0) throw notAtThisStep(before);
     assertImportJobMove(before, 'rolled_back');
     const job = loaded.job;
     const kind = implementedKind(job);
@@ -295,8 +297,8 @@ export const rollbackImportJob = defineCommand({
 /**
  * Takes the items an items file added out of sale (C5), one chunk at a time: the chunk's items
  * are locked first, so no kit takes one on meanwhile; an item a kit still sold holds is kept, and
- * one already out of sale is left as it is. The row of each item taken out keeps the moment, which
- * tells it from one a person takes out (`archivedByUndo`). The items a file changed keep the
+ * one already out of sale is left as it is. Each item taken out names the job, which tells it from
+ * one a person takes out (`items.archived_by_import`). The items a file changed keep the
  * change, whose before and after the Activity log holds. The job's own audit row counts what was archived and kept, as
  * a leads rollback does, rather than a row per item (a file of thousands of items in one
  * transaction). The write policies of `items` allow it only in a request for every company.
@@ -325,14 +327,13 @@ async function undoItems(
   if (free.length === 0) return { archived: 0, kept: inKit };
   const changed = await tx
     .update(i)
-    .set({ isActive: false, archivedAt: ctx.now, updatedBy: ctx.principal.id })
+    .set({
+      isActive: false,
+      archivedAt: ctx.now,
+      archivedByImport: jobId,
+      updatedBy: ctx.principal.id,
+    })
     .where(and(inArray(i.id, free), isNull(i.archivedAt)))
     .returning({ id: i.id });
-  await keepWhenArchived(
-    tx,
-    jobId,
-    changed.map((item) => item.id),
-    ctx.now,
-  );
   return { archived: changed.length, kept: inKit };
 }

@@ -94,7 +94,7 @@ export const ImportDedupeDto = z
      * customer's sites stay as they are.
      */
     site: z.enum(['added', 'same', 'too_many', 'kept']).optional(),
-    /** A vendors row with no GSTIN: the active vendors of the list with its name. */
+    /** A vendors row with no GSTIN: the vendors with its name, archived ones too. */
     vendors: z.array(IdSchema).min(1).max(5).optional(),
     /** A vendors row with no GSTIN: the first other row of the file that adds a vendor of its name. */
     sameNameRowNo: z.number().int().min(1).optional(),

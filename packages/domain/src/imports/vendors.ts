@@ -7,7 +7,7 @@ import {
   type VendorImportMapping,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 import { setVendorContacts } from '../commands/procurement/vendor-links';
 import { createVendor, updateVendor } from '../commands/procurement/vendors';
@@ -156,6 +156,13 @@ export async function vendorsByGstin(
   return found;
 }
 
+/** The refusal of a GSTIN whose vendor a person archived. */
+function vendorArchived(): DomainError {
+  return new DomainError('conflict', 'the GSTIN is an archived vendor\u2019s', {
+    reason: 'vendor_archived',
+  });
+}
+
 /**
  * Commits one row of a vendor list: a new vendor, or the vendor with the row's GSTIN updated with
  * what the row gives, field by field (a blank cell, an address line among them, keeps what the
@@ -177,9 +184,7 @@ export async function commitVendorRow(
   const existing =
     v.gstin === undefined ? undefined : (await vendorsByGstin(tx, [v.gstin])).get(v.gstin);
   if (existing !== undefined && !existing.isActive && !existing.archivedByRollback) {
-    throw new DomainError('conflict', 'the GSTIN is an archived vendor\u2019s', {
-      reason: 'vendor_archived',
-    });
+    throw vendorArchived();
   }
 
   let vendorId: string;
@@ -193,10 +198,13 @@ export async function commitVendorRow(
     if (!existing.isActive) {
       // Archived by an earlier import's rollback: the job adds it again, and its own rollback
       // archives it again.
-      await tx
+      const back = await tx
         .update(schema.vendors)
         .set({ isActive: true, archivedByImport: null, updatedBy: ctx.principal.id })
-        .where(eq(schema.vendors.id, existing.id));
+        .where(and(eq(schema.vendors.id, existing.id), isNotNull(schema.vendors.archivedByImport)))
+        .returning({ id: schema.vendors.id });
+      // A person archived it meanwhile, so it stays archived.
+      if (back.length === 0) throw vendorArchived();
     }
     const [current] = await tx
       .select()

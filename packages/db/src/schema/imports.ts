@@ -178,9 +178,7 @@ export const importRows = pgTable(
     dedupeJson: jsonb('dedupe_json'),
     /**
      * U1: what a rollback restores of the record the row changed: a vendors row that updated a
-     * vendor keeps the vendor as it was before and the time of its change (review M5). An items row
-     * undone keeps when the undo took its item out of sale, so a later file brings back that item
-     * and never one a person took out.
+     * vendor keeps the vendor as it was before and the time of its change (review M5).
      */
     undoJson: jsonb('undo_json'),
     /**
@@ -188,6 +186,11 @@ export const importRows = pgTable(
      * the counts and the row say so, where every other row undone was taken back.
      */
     keptInUse: boolean('kept_in_use').notNull().default(false),
+    /**
+     * A ready row the adding left out, since a customer or vendor it may be came onto the list
+     * after the rows were checked; the job goes back to its check with the match shown on it.
+     */
+    heldBack: boolean('held_back').notNull().default(false),
     state: text('state').notNull().default('pending'),
     createdType: text('created_type'),
     createdId: uuid('created_id'),
@@ -215,6 +218,7 @@ export const importRows = pgTable(
       'import_rows_kept_in_use_check',
       sql`not ${t.keptInUse} or (${t.state} = 'rolled_back' and ${t.createdId} is not null)`,
     ),
+    check('import_rows_held_back_check', sql`not ${t.heldBack} or ${t.state} = 'valid'`),
     check('import_rows_created_check', sql`(${t.createdType} is null) = (${t.createdId} is null)`),
     // The commit worker's claim: the next valid rows of a job in file order.
     index('import_rows_job_state_idx').on(t.jobId, t.state, t.rowNo),

@@ -6,8 +6,9 @@ ALTER TABLE "vendors" ADD COLUMN "archived_by_import" uuid;--> statement-breakpo
 ALTER TABLE "vendors" ADD CONSTRAINT "vendors_archived_by_import_check" CHECK ("vendors"."archived_by_import" is null or not "vendors"."is_active");--> statement-breakpoint
 grant update (archived_by_import) on vendors to app_user;
 --> statement-breakpoint
--- 2. app.import_vendors_undo(): the body it had, with two changes. It names its job on the vendors it
---    archives, and it answers a person only, as the undo has always been one's own: a voice session,
+-- 2. app.import_vendors_undo(): the body it had, with three changes. It names its job on the vendors
+--    it archives; it leaves a vendor a person archived as it is, also one nothing refers to, which it
+--    would otherwise remove and a later file add anew; and it answers a person only, as the undo has always been one's own: a voice session,
 --    which carries its speaker's grants, is refused.
 create or replace function app.import_vendors_undo(p_entity smallint, p_job uuid, p_ids uuid[])
   returns table (removed integer, archived integer)
@@ -40,6 +41,7 @@ begin
   select coalesce(array_agg(v.id), '{}'::uuid[]) into v_free
     from public.vendors v
    where v.id = any (v_ids)
+     and v.is_active
      and not exists (select 1 from public.vendor_quotes q where q.vendor_id = v.id)
      and not exists (select 1 from public.item_vendors iv where iv.vendor_id = v.id)
      and not exists (select 1 from public.purchase_orders po where po.vendor_id = v.id)
