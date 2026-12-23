@@ -288,7 +288,7 @@ The journey for 16 also found three things the review did not name, at 320 px wi
 3. **The preview is near its longest.** On a phone `/design?view=parts` is 43,257 px and its picture is whole; the first build saw one go blank below about 49,000. `vs-kit-more` adds parts to it, so measure there, and split the view if needed.
 4. **`vs-kit-more` must follow:** `emptyText` is required on both charts; `ChartValue` lives in `empty-chart.tsx` (still exported from the line chart); `before` goes with one line only; `within` is no longer exported. A trial merge clashes in `parts-gallery.tsx`, `plain-table.tsx`, `question.tsx` and the design system. Its orders above the cards are `md:hidden` and must go by the table's own width, as the cards do now.
 5. **Other trial merges:** `feat/vs-kit-looks` clashes in `question-dialog.tsx` (the title's classes: keep both). `fix/fu-page-weight` clashes in `cn.ts` alone, a file this round did not touch; its `cn-classes.ts` will also ask for the kinds of `basis-*`, `@container`, `forced-color-adjust-none`, `rounded-l-*`, `rounded-r-*`, `col-start-*`, `rotate-*` and `place-items-*`. `main` merges clean.
-6. **`docs/design-approved` is not on GitHub.** I read the drawing from `docs/design-proposal`; if the approved one differs, finding 13 needs another look.
+6. **The branch "design-approved" that the brief names is not on GitHub.** I read the drawing from the branch "design-proposal"; if the approved one differs, finding 13 needs another look.
 
 **Decided here:** the thresholds of 448 px (table), 320 px (names above a chart) and 13 rem (figures); words on the amber band in the full text colour, because the muted one is 4.43:1 there in dark. **Skills:** the brief names none and none was loaded in this round.
 
