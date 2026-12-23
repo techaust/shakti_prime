@@ -7,6 +7,15 @@
    "run_file": "docs/runs/phase7/fu-group-writes.md",
    "done_when": "report: fu-group-writes early check",
    "note": "Tier A. You reviewed the slice that found this, so you know where it stands. Stop at the early check."
+  },
+  {
+   "lane": 580,
+   "role": "prep",
+   "branch": "fix/fu-sales-truth",
+   "run_file": "docs/runs/phase7/fu-sales-truth.md",
+   "wait_for": "report: fu-sales-truth fixes",
+   "done_when": "report: fu-sales-truth prepped",
+   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "2": [
@@ -32,33 +41,35 @@
  ],
  "4": [
   {
-   "lane": 530,
+   "lane": 571,
+   "role": "fix",
+   "branch": "fix/fu-page-weight",
+   "run_file": "docs/runs/phase7/fu-page-weight.md",
+   "done_when": "report: fu-page-weight fixes",
+   "note": "The review is on review/fu-page-weight: copy it into the Review section first. Fix 1 to 7, each with its test; 1, 2 and 4 are the ones a person feels. On 2, a menu that arrives late opens only if the person is still where they pressed. On 7, a count given as text and an empty value read as they did before. js-budget.json is a checks file: name every limit's old and new value in the report for the owner."
+  },
+  {
+   "lane": 572,
    "role": "prep",
    "branch": "fix/fu-page-weight",
    "run_file": "docs/runs/phase7/fu-page-weight.md",
+   "wait_for": "report: fu-page-weight fixes",
    "done_when": "report: fu-page-weight prepped",
-   "note": "The slice is built and held only for a fresh database, which a prep lane may make. Do the prep whole, with the security suite and every journey; say of the three red journeys whether they are green on a fresh database. If one is not, stop with its cause."
+   "note": "Two journeys' fixed facts: say whether the three journeys that stayed red are green on a fresh database; if one is not, stop with its cause. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "5": [
   {
-   "lane": 514,
-   "role": "fix",
-   "branch": "fix/fu-merge-guard",
-   "run_file": "docs/runs/phase7/fu-merge-guard.md",
-   "done_when": "report: fu-merge-guard fixes",
-   "note": "Both reviews are in: seat 10's in this file, seat 12's in the same file on review/fu-merge-guard-2 (copy it into the Review section first). Fix all of seat 10's 1, 2 and 4 to 9, and of seat 12's 1 to 6 and 8 to 10. Seat 10's 3, by the lead's word while the owner is asked: the minute before the label becomes 15 minutes, as a named number with its reason, and the run's summary tells the owner when to add the label again. Seat 12's 7: a red Dependabot pull request is not updated, so Dependabot keeps its own upkeep. SECURITY says what the label guards against and what it does not (seat 10's 4). Each fix with a case whose stand-in parses addresses as a real client does; run seat 10's attacks and random search again on the result."
+   "lane": 577,
+   "role": "prep",
+   "branch": "fix/fu-files-guides",
+   "run_file": "docs/runs/phase7/fu-files-guides.md",
+   "wait_for": "none",
+   "done_when": "report: fu-files-guides prepped",
+   "note": "Three migrations here move after main's last one; the index files_original_key_idx and the edited definer are checked on a database made from empty. fu-field-jobs and fu-finance-speed are being prepared at the same time and also carry a migration: whichever merges second is renumbered again, so say in the report which numbers you took. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "6": [
-  {
-   "lane": 523,
-   "role": "review",
-   "branch": "review/fu-page-weight",
-   "run_file": "docs/runs/phase7/fu-page-weight.md",
-   "done_when": "review: fu-page-weight done",
-   "note": "Tier B, one review, on a review branch while seat 4 preps the slice. Your time on what a person could notice: a menu whose code cannot be fetched, keyboard and screen reader on the parts that load late, a first frame that jumps, the compiled messages against the parsed ones with odd values, a class the short table does not know, the theme before paint; and that no limit rose."
-  },
   {
    "lane": 556,
    "role": "fix",
@@ -75,6 +86,14 @@
    "wait_for": "report: fu-ci-journeys fixes",
    "done_when": "report: fu-ci-journeys prepped",
    "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+  },
+  {
+   "lane": 573,
+   "role": "build",
+   "branch": "fix/fu-phone-signout",
+   "run_file": "docs/runs/phase7/fu-phone-signout.md",
+   "done_when": "report: fu-phone-signout early check",
+   "note": "Tier A. You wrote SR1's random run and its last fixes. Your CI lane comes first whenever both want the machine. Stop at the early check."
   }
  ],
  "7": [
@@ -85,17 +104,17 @@
    "run_file": "docs/runs/phase7/fu-orders-without-prices.md",
    "done_when": "report: fu-orders-without-prices early check",
    "note": "Tier A. Stop at the early check."
+  },
+  {
+   "lane": 579,
+   "role": "fix",
+   "branch": "fix/fu-sales-truth",
+   "run_file": "docs/runs/phase7/fu-sales-truth.md",
+   "done_when": "report: fu-sales-truth fixes",
+   "note": "Findings 1, 2 and 4, each with its test; this lane comes before your build. 1: when the address names a company and the reader is one readsTeamsApart() picks out, the customer's page reads that company alone; everyone else keeps the wide read; look at the page's other wide reads with it, and test that every row the lead list and the orders show that person opens. 2: the words say whose count it is, on the card and in the merge question. 4: one number, archived leads named apart. 3 and 5 are follow-ups of the lead's; 6 has its own slice, fu-scope-null: leave app.scope_ok() and app.merge_customers() alone."
   }
  ],
  "8": [
-  {
-   "lane": 525,
-   "role": "review",
-   "branch": "fix/fu-sales-truth",
-   "run_file": "docs/runs/phase7/fu-sales-truth.md",
-   "done_when": "review: fu-sales-truth done",
-   "note": "Tier B, one review. Your time on who sees which rows: leads, quotes and orders read once per company, for every role, a team in one company and not the other, paging and sorting across companies with equal keys; the credit hold and its button; the dispatch's reasons with no amount for those who may not see one; the merge question's counts."
-  },
   {
    "lane": 532,
    "role": "build",
@@ -103,6 +122,14 @@
    "run_file": "docs/runs/phase7/fu-stock-truth.md",
    "done_when": "report: fu-stock-truth done",
    "note": "continue. The early check is accepted, its assumptions too. Go on to points 4 to 10 and the journeys. The untrue comment in dispatch-gates.tsx is yours to correct once you have taken nothing else of that file."
+  },
+  {
+   "lane": 581,
+   "role": "build",
+   "branch": "fix/fu-scope-null",
+   "run_file": "docs/runs/phase7/fu-scope-null.md",
+   "done_when": "report: fu-scope-null early check",
+   "note": "Tier A. You found this one. It comes before fu-stock-truth whenever both want the machine. All four points, then stop at the early check."
   }
  ],
  "9": [
@@ -116,14 +143,6 @@
   }
  ],
  "10": [
-  {
-   "lane": 515,
-   "role": "fix",
-   "branch": "fix/fu-finance-speed",
-   "run_file": "docs/runs/phase7/fu-finance-speed.md",
-   "done_when": "report: fu-finance-speed fixes",
-   "note": "Both reviews are in: seat 3's in this file, seat 17's in the same file on review/fu-finance-speed-2 (copy it into the Review section first). Fix seat 3's 1 to 3 and seat 17's 2 to 4 (its 4 and seat 3's 2 are one test). Seat 17's 1, the Executive's job-cost summary at 311 to 324 ms: look once more at its plan for something that changes no row and loosens no rule (what it reads twice, a missing index, a join in the wrong order); if it comes under 300 ms on a fresh database in runs of 100, record it, and if not, finance.md says plainly that it misses, by how much and why. No cache."
-  },
   {
    "lane": 570,
    "role": "build",
@@ -170,6 +189,15 @@
    "run_file": "docs/runs/phase7/fu-settings-safety.md",
    "done_when": "report: fu-settings-safety done",
    "note": "continue. The early check is accepted, its assumptions too. Go on to points 3 to 10 with their journeys. One addition to point 5: fu-test-suites now refuses register, rotate, retire key, revoke and publish unless the person acts for all the companies (ADR 0016); the Tally connector screen offers them only then, and otherwise says in a sentence to choose All companies, or who can. The two races you met in handover.spec.ts: find the cause of the lost menu and of the missing notice, and fix them in the screen or the journey if each is a few lines, else report them."
+  },
+  {
+   "lane": 574,
+   "role": "prep",
+   "branch": "fix/fu-finance-speed",
+   "run_file": "docs/runs/phase7/fu-finance-speed.md",
+   "wait_for": "none",
+   "done_when": "report: fu-finance-speed prepped",
+   "note": "No screen changes, so run the journeys once a project and expect no changed picture; one that changes is a fault to report. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "14": [
@@ -284,14 +312,5 @@
    "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
- "20": [
-  {
-   "lane": 516,
-   "role": "fix",
-   "branch": "fix/fu-files-guides",
-   "run_file": "docs/runs/phase7/fu-files-guides.md",
-   "done_when": "report: fu-files-guides fixes",
-   "note": "Fix R1 to R7 of the review, each with its test. On R4 use the bucket and the key together so the unique index serves, and measure again."
-  }
- ]
+ "20": []
 }

@@ -3,3 +3,5 @@
 - A printed package label sheet names the customer. After how many days is the file deleted (it can be made again)? Advice: 30. (fu-papers)
 - A customer's WhatsApp VIDEO may show an Aadhaar card, which our masking cannot hide. Keep videos (as sent, with the same access and retention), or not keep them? Built: not kept, one switch. (fu-messaging-controls M6)
 Later slices: concierge keeps a pick's draft after a refused pick (run-concierge.ts:245,293); the Orchestrator proposes a visit beside a customer's (candidates.ts:189, schedule-slots.ts:88)
+Later slice after fu-sales-truth: Customers list (actions/crm.ts:367), Ctrl K and Duplicates read All companies per company for a team lead (fu-sales-truth review 3 and early check); waiting chats past 50 (review 5)
+Later slice: package.yaml and package.json5 as checks files in automerge.yml (fu-merge-guard, seat 10's finding 10); needs checks-ok
