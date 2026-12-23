@@ -266,6 +266,6 @@ The probes can fail: with the `for share` taken out of `app.hold_visit_project()
 - The pictures (cancel and hold questions, light, dark and phone): nothing cut off, out of line or overlapping.
 - The four older tests that changed describe what the brief changes; none is weakened. The race tests wait on the lock, not on a timer.
 
-**Full security suite** on a fresh database: db 112 files, 3,602 passed; domain 183 files, 2,880 passed; the web part still running.
+**Full security suite** on a fresh database: db 112 files, 3,602 passed; domain 183 files, 2,880 passed; web 71 files, 800 passed and 3 skipped (the same three as in the builder's run). It ended with no failure.
 
 **Not run:** the journeys (this session cannot sign in to them). I read `project-visits`, `projects`, `subsidy` and `project-handover`: they assert the new sentences, the refusal and the kept reason, the empty board and the crew's two notices. Nor the build, the page budget, lint, typecheck, the unit suites and the plans of the queries, which rest on the builder's report. My probes ran in a database of their own in the slot's Postgres (`pg_cron` stood in for), dropped at the end.
