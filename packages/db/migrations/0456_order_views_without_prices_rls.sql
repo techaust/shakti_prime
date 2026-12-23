@@ -45,9 +45,11 @@ create or replace function app.order_dispatch_payment_gate(p_order uuid) returns
 declare
   v_order record;
   v_steps jsonb;
+  -- Each asked only while the one before it does not settle the answer: the views ask of every order
+  -- still to send.
   v_sends boolean := app.has_perm('inventory.dispatch.write:entity');
-  v_pays boolean := app.has_perm('finance.read:own');
-  v_reads boolean := app.request_is_person() is true
+  v_pays boolean := not v_sends and app.has_perm('finance.read:own');
+  v_reads boolean := not v_sends and not v_pays and app.request_is_person() is true
                      and (app.has_perm('crm.lead.read:own') or app.has_perm('crm.account.read:own'));
 begin
   if not (v_sends or v_pays or v_reads) then
@@ -64,7 +66,8 @@ begin
   if not found
      or not (v_sends
              or (v_pays and app.order_finance_readable(p_order))
-             or (v_reads and app.order_person_reads(p_order))) then
+             -- A reader of payments may read an order whose payments they do not.
+             or app.order_person_reads(p_order)) then
     return null;
   end if;
   if exists (select 1 from public.payment_milestones m
@@ -133,8 +136,7 @@ create function app.order_view_without_prices(
     p_before timestamptz, p_before_id uuid, p_limit integer)
   returns table (order_id uuid, entity_id smallint, so_no text, state text, customer_name text,
                  wait text, since timestamptz, created_at timestamptz)
-  language plpgsql stable security definer set search_path = ''
-  set plan_cache_mode = force_custom_plan as $$
+  language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
   v_entities int[] := app.order_dispatcher_entities();
@@ -193,8 +195,7 @@ grant execute on function app.order_view_without_prices(
 create function app.order_view_counts_without_prices(
     p_entity smallint, p_state text, p_held boolean, p_accounts uuid[], p_text text)
   returns table (attention integer, on_the_way integer, delivered integer, all_orders integer)
-  language plpgsql stable security definer set search_path = ''
-  set plan_cache_mode = force_custom_plan as $$
+  language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
   v_entities int[] := app.order_dispatcher_entities();
