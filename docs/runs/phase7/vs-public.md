@@ -473,3 +473,80 @@ The old text is the same on this branch's base and on today's `main`. **No sente
 - The slot's database (54332) now holds the review's own people and three invented officers. The journeys need a fresh one.
 
 **The verdict: S1 blocks the merge.** With S1 fixed and tested the slice can go on; S2 is worth its fix in the same round, since it touches how every person signs in, and P1 to P5 cost little beside it. The rest are follow-ups.
+
+### The check of the fixes, 23-12-2026, seat 20 (lane 744), Opus 5.6 at high
+
+**The verdict: yes, it may be prepared for the merge.** S1 to S4 and P1 to P9 are closed for the cases the review named; S5 is left on purpose. No finding is High or Medium. Four are Low, N1 to N4, and none has to be mended first; N1 is worth its few lines while the branch is open.
+
+**What was read and run.** Run at `8099730fa` (the code of `d18ddcd32`), on its production build, with the slot's own database, stand-ins for the robot check and the leaked-password list, and nothing sent outside the machine. The lead's merge `3e5a33a7c` was only read, not run (below).
+
+#### Findings
+
+| # | Severity | Where | What goes wrong, and for whom | How confirmed | The smallest fix |
+|---|---|---|---|---|---|
+| N1 | Low | `components/auth/use-checked-form.ts:58-68` | **The sign-in form pressed more than once before the page's scripts arrive goes more than once** when the check answers at once. Two presses send two forms, and the first carries no answer. The right password still signs in. A wrong one, pressed three times or more, ends on "We couldn't confirm you're a person" and not on "That email and password don't match". The cause, by reading: one `ready` mark serves every form, so the next form waiting in line uses it up. The report's "goes once" holds for one press, which is all its journey tries; Send link went once however often it was pressed. | Running: 32 sign-ins of one to four presses, the same result each time, with a stand-in that takes an answer once, as the vendor says it does. No extra wrong try is counted then | Remember which form has waited (the form itself, not a yes or no) and drop any other that came before the scripts. Let the journey press three times |
+| N2 | Low, `main`'s | `session-gate.ts:108`, `(bos)/hr/salary-sheets/[month]/file/route.ts` | Someone signed out who opens a salary sheet's download address signs in and lands on an empty page: the address the app writes keeps the path without its query, and this file needs its query. | Running | Send that person to the month's page, not to the file |
+| N3 | Low | `(public)/page.tsx:127` | With officers named, an ordinary email on the landing page breaks before its last letters from 1024 px to somewhere under 1180 px ("privacy@shaktisupreme.exa", "mple"). It is P6 on the other page. | Running, 1024 and 1100 px; whole at 1180 | `xl:grid-cols-4` in place of `lg:` |
+| N4 | Low, `main`'s | `components/agents/print-sheet.tsx:9-15` | The assistants' review sheet, printed from the dark theme with backgrounds on, has a black edge round a white sheet. The sheet reads well. The rule is `main`'s; this round only moved its tokens. | Running, two PDFs; that it is `main`'s, by reading | Put `LightOnPaper` in the sheet as well |
+
+#### S1 to S5
+
+| # | Result | How |
+|---|---|---|
+| S1, the function | **Closed** | My own list, written before I read the builder's: 184 addresses, 19 things that are no text and 20 with another site inside the query or the fragment. None leaves our site or our screens, also when the answer is decoded up to three times. 159 of the 184 are not in the builder's list. 60,000 made at random (seed 744744): no fault. 10,919 answers given to Chromium itself: none leaves |
+| S1, wrongly refused | Nothing that matters | Filters, dates, a field twice, Hindi words, a coded space, slash, percent sign or backslash all come back. Only a space or a backslash left uncoded goes to Home, and a browser codes the space |
+| S1, the browser | **Closed** | 18 addresses, each with the hidden field put back by hand, for a person already signed in, and on the code page: always Home. Two each with a code and with a backup code, one through the set-up and six through the company switch: always Home. No request left the site. A real address with Hindi words, dates and a fragment came back whole on every way but the switch, where the query was tried and not the fragment |
+| The query and the fragment | They do nothing a direct link does not | No screen reads the fragment. A question in Ask's address is not asked. One address under our screens does act when opened: the salary sheet's file, which writes its download to the audit trail; it asks for the same grant as a direct link. A searched word stands in the addresses of `/sign-in` and `/two-factor` and in the referrer sent to our own site only; the server's log did not hold it, and error reports cut the query off (read) |
+| S2 | **Closed**, but for N1 | 20 trials: three forms, the check held back or blocked (Send it again only held back), leaving by a link, the logo, the foot's link and the browser's way back. The page was gone in under 0.1 s and nothing was sent, also when the check answered afterwards. Pressed six times while waiting: one form, on all three. One press before the scripts: one form. A check that never answers: refused after 10.4 s, and the next press works |
+| S2, no way past the check | Holds | The answer forged, taken out, emptied, doubled with a forged one, and the vendor unreachable: the server refused each |
+| S3 | **Closed** | Seven addresses with a field twice, as a list or empty: each opens its page |
+| S4 | **Closed** | With the session gone at step 3 the page says so and Sign out leads to sign-in; with a live session it ends it |
+| S5 | Left, as decided | `create-auth.ts` is as on `main` |
+
+**The other places that take an address.** I searched for them again and found none the table lacks that takes one from outside. Each verdict is right by reading. The push alert's `sitePath()`: 5 of my 184 pass it and would leave the site, a backslash and also a tab or a line break after the first slash, which the table does not name. Its text is made by `noticeHref()` from a notice's kind and ids, so nobody outside reaches it, and the follow-up stands.
+
+#### P1 to P9
+
+| # | Seen | |
+|---|---|---|
+| P1 | Closed | Twice the text size, a 70-letter address, after Send it again: 390 px of 390 |
+| P2 | Closed | No signal: the cursor is in the first box; two that differ: in the second; too short: in the first |
+| P3 | Closed | The glow stands clear of "12" at 768, 820 and 1280 px |
+| P4 | Closed | 16 px, and the ways on in one group, at three sizes |
+| P5 | Closed | 8 and 12 px of space inside the box, on the public pages and in the app |
+| P6 | Closed on the notice | Two, three and four officers, one with a 65-letter email: one in a row at 768, 820 and 1023 px, every ordinary email whole. See N3 for the landing page |
+| P7 | Closed | The notice and the codes from the dark theme, backgrounds on and off: dark on white, to the edge of the paper |
+| P8 | Closed | The credit's link is as high as its line and underlined |
+| P9 | Closed | The region is there and empty before, and the sentence comes into it. Not heard with a real screen reader |
+
+#### The pages, my own scores
+
+22 states looked at beside the drawing, in light and dark, at 1280, 820 and 390 px. axe found nothing in any of them, and no page is wider than its screen, also at 320 px and at twice the text size.
+
+| Point | Landing | Sign in | Forgotten password | New password | The code | The set-up | Privacy notice |
+|---|---|---|---|---|---|---|---|
+| 1 Tokens and shared parts | y | y | y | y | y | y | y |
+| 2 The layout of its kind | N3 | y | y | y | y | y | y |
+| 3 One place for actions | y | y | y | y | y | y | y |
+| 4 The way in and back | y | y | y | y | y | y | y |
+| 5 Plain words and states | y | N1 | y | y | y | y | P10, the adviser's |
+| 6 axe, targets, focus | y | y | y | y | y | y | y |
+| 7 Weight; Lighthouse | the report's figures; Lighthouse is CI's | the same | the same | the same | the same | the same | the same |
+| 8 Journeys and pictures | read, not run; the baselines are lane 800's | the same | the same | the same | the same | the same | the same |
+| 9 Beside the drawing | y | y | y | y | y | y | y |
+| **10 My score** | **8** | **9** | **9** | **9** | **9** | **9** | **9** |
+| What keeps it from 10 | On a phone the day is a long list that says "Done" or "To come" nine times (the kit's); N3 | The real check's look is not proven; N1 | The first step is long, as it names two emails | A leaked password is told only after sending | A lost phone with lost codes needs an Executive | Three things to do on step 3 | The wording, its day and P10 wait for the adviser |
+
+The landing page is at 9 on a computer and a tablet. Its 8 comes from the phone and is under the checklist's 9; the lead has already placed that change in the kit, so I do not hold the slice for it.
+
+#### The lead's merge, `3e5a33a7c`, by reading only
+
+**Nothing is lost.** Of the 35 files the fix round changed, `main` had changed three: `en.json`, SECURITY and the design system. The other 32 are the same to the letter after the merge. In `en.json` all 184 entries the slice changed and all 220 that `main` changed are there, and no entry was changed by both. Ten files of the whole slice were changed on both sides; in nine the slice's change is the same before and after, and the button list of the copy lint holds every key of both. Nothing on the merged branch uses the parts the slice removed. How the pages look with `main`'s newer kit was not seen.
+
+#### What was not checked
+
+- The merged code was not built, run or looked at; everything above was seen at `8099730fa`.
+- The journeys, `pnpm test:security`, `js-budget`, and the whole-repository lint and typecheck were not run. The unit tests of the slice's folders were: 214 passed in 16 files.
+- The real robot check, the real list of leaked passwords, Lighthouse, a real phone, an authenticator app opening from its link, and a real screen reader.
+- A link pressed after the wait, while the server is already answering a sign-in.
+- The slot's database (54332) holds the journeys' seed, the check's own people and four invented officers; the journeys and the pictures need a fresh one.
