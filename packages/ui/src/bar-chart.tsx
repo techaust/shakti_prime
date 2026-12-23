@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { chartScale } from './chart-scale';
 import { join } from './join';
-import type { ChartValue } from './line-chart';
+import { EmptyChart, type ChartValue } from './empty-chart';
 
 export interface ChartBar extends ChartValue {
   id: string;
@@ -24,6 +24,7 @@ export function BarChart({
   nameLabel,
   valueLabel,
   bars,
+  emptyText,
 }: {
   caption: string;
   /** What it says, in a sentence with its figures. */
@@ -32,10 +33,13 @@ export function BarChart({
   nameLabel: string;
   valueLabel: string;
   bars: readonly ChartBar[];
+  /** The sentence for a chart with no bar in it, in place of the summary. */
+  emptyText: ReactNode;
 }) {
   const { place } = chartScale(
     bars.flatMap((bar) => (bar.before === undefined ? [bar.value] : [bar.value, bar.before.value])),
   );
+  if (bars.length === 0) return <EmptyChart caption={caption}>{emptyText}</EmptyChart>;
   const nought = place(0);
   const stretch = (value: number) => ({
     left: percent(Math.min(place(value), nought)),
@@ -67,7 +71,9 @@ export function BarChart({
                     <span className="relative h-4">
                       <span
                         className={join(
-                          'bg-chart-1 absolute inset-y-0 min-w-0.5',
+                          'bg-chart-1 absolute inset-y-0 forced-color-adjust-none',
+                          // A small figure is still seen; nought has no bar.
+                          bar.value !== 0 && 'min-w-0.5',
                           bar.value < 0 ? 'rounded-l-sm' : 'rounded-r-sm',
                         )}
                         style={stretch(bar.value)}
@@ -76,7 +82,7 @@ export function BarChart({
                     {bar.before === undefined ? null : (
                       <span className="relative h-1">
                         <span
-                          className="bg-text-subtle absolute inset-y-0"
+                          className="bg-text-subtle absolute inset-y-0 forced-color-adjust-none"
                           style={stretch(bar.before.value)}
                         />
                       </span>

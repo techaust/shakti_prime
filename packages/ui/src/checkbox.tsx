@@ -10,7 +10,11 @@ export const tickClasses =
 export const tickLabelClasses =
   'flex cursor-pointer items-start gap-2.5 py-1 max-md:min-h-control-phone max-md:py-2.5';
 
-/** A tick box on its own, such as one in a row; it needs a name, `aria-label` or a label's. */
+/**
+ * A tick box on its own, such as one in a row; it needs a name, `aria-label` or a label's. The box
+ * is 16 px, too small for a finger: on a phone its caller puts a label of 44 px each way around
+ * it, as `DataGrid` does on its cards. One with words beside it is a `CheckField`, which has that.
+ */
 export function Checkbox(props: Omit<ComponentProps<'input'>, 'type' | 'className'>) {
   return <input {...props} type="checkbox" className={tickClasses} />;
 }

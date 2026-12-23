@@ -14,7 +14,7 @@ export type BandLook = 'you' | 'others' | 'plain' | 'done' | 'failed';
 
 const LOOK = {
   you: { box: 'bg-accent-soft', icon: 'text-accent-text', Icon: NeedsYouIcon },
-  others: { box: 'bg-surface-2', icon: 'text-text-muted', Icon: WaitsIcon },
+  others: { box: 'bg-warning-soft', icon: 'text-warning', Icon: WaitsIcon },
   plain: { box: 'bg-surface-2', icon: 'text-text-muted', Icon: GoodToKnowIcon },
   done: { box: 'bg-success-soft', icon: 'text-success', Icon: DoneIcon },
   failed: { box: 'bg-danger-soft', icon: 'text-danger', Icon: WentWrongIcon },
@@ -40,7 +40,7 @@ export function Band({
 }) {
   const { box, icon, Icon } = LOOK[look];
   // The muted grey is measured on the calm tints only (docs/08-design-system.md §2.5).
-  const second = look === 'failed' || look === 'done' ? 'text-text' : 'text-text-muted';
+  const second = look === 'you' || look === 'plain' ? 'text-text-muted' : 'text-text';
   return (
     <div
       role={look === 'failed' || look === 'done' ? ROLE[look] : undefined}
@@ -52,9 +52,12 @@ export function Band({
         <div className="min-w-0 grow basis-0 break-words max-md:basis-40">
           <p className="text-text font-semibold">{title}</p>
           {detail === undefined ? null : <p className={second}>{detail}</p>}
-          {who === undefined ? null : <p className={join('text-body-dense', second)}>{who}</p>}
         </div>
       </div>
+      {who === undefined ? null : (
+        // At the end of the line, where the button of one who may decide stands.
+        <p className="text-text min-w-0 break-words max-md:w-full max-md:pl-7">{who}</p>
+      )}
       {action === undefined ? null : (
         <div
           className={join(

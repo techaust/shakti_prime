@@ -4,12 +4,14 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './button';
 import { AddIcon, LessIcon } from './icons';
 import { Input } from './input';
-import { stepped, typedNumber, within } from './number-value';
+import { settled, stepped, typedNumber } from './number-value';
 
 /**
  * A number with a minus and a plus (docs/08-design-system.md §6), for a small count such as the pumps
- * on an order line. It can be typed, and the up and down arrows change it. A number outside the
- * range comes back into it when the box is left. It stands inside a `Field`, which names it.
+ * on an order line. It can be typed, and the up and down arrows change it. The caller is only ever
+ * given a number that is allowed: one outside the range or between two steps goes to the nearest
+ * when the box is left, or at Enter before the form is sent. It stands inside a `Field`, which
+ * names it.
  */
 export function NumberStepper({
   value,
@@ -37,13 +39,23 @@ export function NumberStepper({
 }) {
   // What is in the box while a person types: "7." is on its way to a number and must stay.
   const [typing, setTyping] = useState<string>();
-  // A press on a button changes a box that has no focus, so the new number is read out.
+  // A number that a button or Enter changed is read out: the box says only what is typed in it.
   const [said, setSaid] = useState('');
   const range = { min, max, step };
   const change = (direction: 1 | -1) => {
     const next = stepped(value, direction, range);
     setTyping(undefined);
     setSaid(String(next));
+    if (next !== value) onValueChange(next);
+  };
+  /** Ends the typing: the box shows the number the caller has, and it is one that is allowed. */
+  const settle = () => {
+    const typed = typing === undefined ? value : typedNumber(typing);
+    setTyping(undefined);
+    // What is no number is dropped, and the one before it stays.
+    const number = typed === undefined ? value : typed;
+    const next = number === null ? null : settled(number, range);
+    if (next !== number) setSaid(String(next));
     if (next !== value) onValueChange(next);
   };
   const button = (direction: 1 | -1) => {
@@ -76,13 +88,14 @@ export function NumberStepper({
         onChange={(event) => {
           setTyping(event.target.value);
           const number = typedNumber(event.target.value);
-          if (number !== undefined) onValueChange(number);
+          if (number === null || (number !== undefined && settled(number, range) === number)) {
+            onValueChange(number);
+          }
         }}
-        onBlur={() => {
-          setTyping(undefined);
-          if (value !== null && within(value, range) !== value) onValueChange(within(value, range));
-        }}
+        onBlur={settle}
         onKeyDown={(event: KeyboardEvent) => {
+          // The form goes after this key, so it takes the number that is allowed.
+          if (event.key === 'Enter') settle();
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
           event.preventDefault();
           change(event.key === 'ArrowUp' ? 1 : -1);

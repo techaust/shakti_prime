@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { CardList, type CardField } from './card-list';
-import { join } from './join';
+import { join, roomForButtons } from './join';
 
 /** A column of a plain table: a `DataGrid` column without its sorting and hiding. */
 export interface PlainTableColumn<T> {
@@ -25,8 +25,10 @@ export interface PlainTableFoot {
 
 /**
  * A small table (docs/08-design-system.md §6): a few columns that fit, no sorting, no paging and no
- * script, so a server component draws it. On a phone each row is a card (`CardList`). A list with
- * many columns, or one a person sorts, pages or ticks, is a `DataGrid`.
+ * script, so a server component draws it. Where it has less room than a small page, by its own
+ * width and not the screen's, each row is a card (`CardList`); one that is still too wide for its
+ * place slides inside itself instead of running into what is beside it. A list with many columns,
+ * or one a person sorts, pages or ticks, is a `DataGrid`.
  */
 export function PlainTable<T>({
   caption,
@@ -67,8 +69,9 @@ export function PlainTable<T>({
           },
         ];
   return (
-    <>
-      <div className="hidden md:block">
+    <div className="@container">
+      {/* The margin keeps the ring of a button at its edge, which the sliding box would cut. */}
+      <div className="relative -m-1 hidden overflow-x-auto p-1 @md:block">
         <table className="w-full border-collapse">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -146,16 +149,23 @@ export function PlainTable<T>({
       </div>
       <CardList
         label={caption}
+        className="md:flex @md:hidden"
         items={[
           ...rows.map((row) => ({
             key: rowKey(row),
             title: title?.cell(row),
             fields: lines.map((c) => field(c, c.cell(row))),
-            ...(actions === undefined ? {} : { actions: actions.cell(row) }),
+            ...(actions === undefined
+              ? {}
+              : {
+                  actions: (
+                    <div className={join('max-w-full', roomForButtons)}>{actions.cell(row)}</div>
+                  ),
+                }),
           })),
           ...totals,
         ]}
       />
-    </>
+    </div>
   );
 }

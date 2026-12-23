@@ -3,7 +3,9 @@ import { cn } from './cn';
 
 /**
  * Empty state (docs/08-design-system.md §6): one sentence and at most one primary action, under a
- * short title when the sentence needs one.
+ * short title when the sentence needs one. With a title it stands on the page without a box, as
+ * the approved design draws it; a screen that still passes only a sentence keeps its dashed box
+ * until it is rebuilt.
  */
 export function EmptyState({
   title,
@@ -21,7 +23,8 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'border-border flex flex-col items-center justify-center gap-4 rounded-lg border border-dashed px-6 py-12 text-center',
+        'flex flex-col items-center justify-center gap-4 px-6 py-12 text-center',
+        title === undefined && 'border-border rounded-lg border border-dashed',
         className,
       )}
     >

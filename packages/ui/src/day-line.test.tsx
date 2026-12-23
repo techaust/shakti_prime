@@ -139,6 +139,26 @@ describe('DayLine', () => {
     expect(wide).toContain(`<ul aria-labelledby="${id}"`);
   });
 
+  it('says the present hour once to a screen reader in each form', () => {
+    expect(wide.match(/<p class="sr-only">Now 11:20<\/p>/g)).toHaveLength(1);
+    // The one above the hours is for the eye.
+    expect(wide.match(/Now 11:20/g)).toHaveLength(2);
+    expect(phone.match(/Now 11:20/g)).toHaveLength(1);
+  });
+
+  it('has no list for a lane with nothing in it', () => {
+    const [form = ''] = draw({ lanes: [...lanes, { id: 'e', name: 'Checks', items: [] }] }).split(
+      '@2xl:hidden">',
+    );
+    expect(form).toContain('>Checks</p>');
+    expect(form).not.toMatch(/<ul[^>]*><\/ul>/);
+  });
+
+  it('makes the whole row the link on a phone, so that a finger finds it', () => {
+    const link = /<a href="\/projects\/2"[^>]*>.*?<\/a>/.exec(phone)?.[0] ?? '';
+    expect(words(link)).toBe('14:00 to 16:00 · Visits Install at Bassi To come');
+  });
+
   it('runs down the hours on a phone, with the sun between what has begun and what has not', () => {
     expect(words(phone)).toBe(
       [

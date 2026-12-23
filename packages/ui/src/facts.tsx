@@ -16,7 +16,7 @@ export function Facts({
 }) {
   const line = layout === 'line';
   return (
-    <dl className="grid gap-3">
+    <dl className="grid grid-cols-1 gap-3">
       {items.map((item) => (
         <div
           key={item.id}
