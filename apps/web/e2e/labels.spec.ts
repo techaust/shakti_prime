@@ -272,6 +272,15 @@ test.describe('labels as Chromium prints them (INV-07)', () => {
         },
         { words: 'longest', labels: Object.values(longest).flat() },
         { words: 'widest', labels: Object.values(widest).flat() },
+        {
+          // A hub whose name is cut has its code beside it.
+          words: 'long-hub',
+          labels: m.spikePackageLabels(1).map((label) => ({
+            ...label,
+            hubName: 'Jaipur godown, second gate on the Ajmer road, for solar panels',
+            hubCode: 'JPR-02',
+          })),
+        },
       ];
       for (const { words, labels } of sheets) {
         for (const [i, label] of labels.entries()) {
