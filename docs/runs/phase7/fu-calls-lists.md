@@ -5,8 +5,8 @@
 | Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`) |
 | Tier | B: the call log, the import worker and its undo |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built to the early check by seat 15 (lane 695), Opus 5.6 at high |
-| State | building, to the early check |
-| Next step | points 3 to 7, then the early check |
+| State | points 3 to 7 built; a fresh database is needed for the full security suite, then the early check |
+| Next step | the lead replaces the database on 54331; the builder runs `pnpm test:security` and reports |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -69,5 +69,71 @@
 - **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 ## Report
+
+### 23-12-2026, seat 15 (lane 695), cloud: points 3 to 7, below the screens
+
+**Not done yet: the full `pnpm test:security`.** It needs an empty database, and the slot's holds rows of the test runs below. Everything else is run and listed.
+
+**Built**
+- **3. An items file after its undo.** The undo keeps on each row when it took the item out of sale (`import_rows.undo_json`, `archivedAt`). A later file brings back an item whose own archive time is that one, through the new command `catalogue.item.restore` (`commands/catalogue/items.ts`, `imports/item-restore.ts`), then gives it what the row says. The command refuses anyone outside an import row, a request for one company, an agent, and an item no undo took out. An item a person took out, before or after an undo, is still refused.
+- **4. Kept rows.** New column `import_rows.kept_in_use`, set by the undo for leads, customers, vendors updated, items and the installed base. `app.installed_base_remove()` now answers the serials it kept. New count `kept` in the reconciliation and `kept` on each row; the job page and its CSV show "Kept, because it is in use".
+- **5. Names in any script.** `matchKey()` and the new `app.match_key()` keep letters, marks and digits of every script in one Unicode form; `contacts.name_key` and `customer_sites.village_key` use it (indexes kept), and so does the vendors' look-up.
+- **6. A fresh look when adding starts.** `imports.job.commit` looks the ready rows' names and numbers up again (`matchedSince()`). When there is a match nobody was shown, it runs the whole check again (`checkJobRows()`, shared with the preview) and answers the job still `previewed`, with the match on its row. Pressing Add again adds the rows. A customers row whose number a customer has by then is added to that customer.
+- **7. `serials_vendor_idx`**, partial: its plan needs it (below).
+- Migrations: `0439_fu_calls_lists_imports` and `0440_fu_calls_lists_imports_rls` (journal places 437 and 438, since the journal test refuses a gap).
+
+**Tests, and what they said on the old code**
+
+| File | Cases | On the old code |
+|---|---|---|
+| `tests/commands/import-names.test.ts` (new) | 46 | 31 failed: the keys were empty, `app.match_key` was missing, no twin was suggested, the second Add answered `committed` |
+| `tests/commands/item-import.test.ts` | 5 new of 11 | 3 failed (`item_archived`); the 2 of the new command were written with it |
+| `tests/commands/import-counts.test.ts` | extended | 12 failed: no `kept` count, and no mark on kept rows |
+| `tests/commands/import-vendors.test.ts` | 1 new | failed with the index dropped (`serials`) |
+| `imports/leads.test.ts`, `imports/items.test.ts` | 1 extended, 1 new | written after the code |
+
+Expectations changed in existing tests, none loosened: `installed-base-remove.test.ts` reads the ids kept instead of a count; the reconciliation fixtures and the CSV have the new line; the refusal lists have the new command.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 |
+| Unit tests | contracts and db 382 and 209 passed, domain 4,300 passed, web 2,128 passed and 1 skipped |
+| Imports, items, catalogue and refusal suites (domain) | 289 cases run: 279 passed and 10 failed for the new command's missing input in the refusal list; with it, `agent-refusals.test.ts` 110 passed |
+| `installed-base-remove.test.ts` (db), `tests/imports.test.ts` (web) | 2 passed, 38 passed |
+| ESLint on db, contracts, domain, and web's `screens` and `components/imports` | exit 0 |
+| `pnpm format:check`, `pnpm copy-lint`, `pnpm db:generate` | clean, clean, no changes |
+| `pnpm build`, `js-budget` | passed; all 137 pages within budget |
+| `check-doc-links.py` | one orphan, this run file |
+| Full `pnpm test:security`, journeys, screenshots | **not run** |
+
+**Evidence at volume** (this VM; made-up rows, taken out again)
+- Migration, 200,000 contacts and 200,000 sites: 3.3 s and 2.7 s, each under a lock on its table.
+- Name and village, 1,000 pairs among 200,000 customers, as an Executive under the policies: 73 ms, index scan on `contacts_name_key_idx`.
+- Vendors by name, 500 names among 2,000: 21 ms, one read of the list.
+- Pressing Add: 1.4 s for 10,000 leads, 1.2 s for 10,000 customers, 0.1 s for 500 vendors. By that rate about 7 s for 50,000 rows, not measured, and a check on top when a match sends the list back.
+- Point 7, 200,000 serials: removing 50 vendors spent 870 ms on the `serials` foreign key (17 ms each, a whole read), and 0.7 ms with the index (1 MB).
+- Which of 1,000 items an undo took out, among 200,000 import rows: 4 ms by `import_rows_created_idx`. This one ran as the owner, without the policies.
+
+**For the screens' lane**
+- After Add answers `previewed`, say why the list came back. Today the page only refreshes and shows the match on its row.
+- The row's own label still says it was undone; use `kept` to say "Kept, because it is in use".
+- Points 8 to 10, and the journeys.
+
+**Assumptions (the lead confirms)**
+1. The new command `catalogue.item.restore`, for an import's rows only.
+2. Point 6 sends the list back once per new match, and compares by the person pressing Add, who may see customers the first checker could not.
+3. A new vendor the undo archived, because something names it, counts as taken back: it is out of use. A vendor's update left alone counts as kept.
+4. The mark is also set when the kept thing is a change to a vendor, not a new record.
+
+**Known limits and finds, not built**
+- Two people who press Add at the same moment can still both add a twin.
+- Items undone before this change carry no time, so they stay refused. Nothing is hosted, so only local data has any.
+- `vendorsByGstin()` still brings back a vendor a person archived, if an undo had archived it earlier. Items avoid this; vendors need the same time check.
+- A corrected items file that gives an undone item's barcode to a new code is refused `barcode_taken`.
+- `fix/fu-calling-lead` had not reported its preparation when last fetched (tip `cf77f63a2`, `wip:`), so it was not taken in again.
+
+**Skill used:** `add-command`.
 
 ## Review

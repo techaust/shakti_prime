@@ -89,8 +89,8 @@ export async function skusByBarcode(
  * `catalogue.item.create` for a new code, as the caller, each with its own guard, audit row and
  * event. An item the undo of an earlier file took out of sale is put back first
  * (`catalogue.item.restore`), and is this row's own: its job's undo takes it out again. Answers the
- * item a row added, or none for an item changed. A row the catalogue no longer takes throws `ItemRowRefused` with its
- * finding, so the savepoint takes back anything it did.
+ * item a row added, or none for an item changed. A row the catalogue no longer takes throws
+ * `ItemRowRefused` with its finding, so the savepoint takes back anything it did.
  */
 export async function commitItemRow(
   ctx: CommandContext,

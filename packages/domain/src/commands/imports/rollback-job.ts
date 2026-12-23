@@ -153,8 +153,8 @@ async function undo(
  * correction. The items an items file added are taken out of sale, except one a kit still sold
  * holds; the items it changed keep the change. Every row whose record, or whose change to one, is
  * kept because it is in use is marked (`import_rows.kept_in_use`), so the counts and the rows say
- * it stayed. A record the caller can no longer change stops the
- * whole rollback, so nothing is half undone.
+ * it stayed. A record the caller can no longer change stops the whole rollback, so nothing is half
+ * undone.
  */
 export const rollbackImportJob = defineCommand({
   name: 'imports.job.rollback',
@@ -296,8 +296,8 @@ export const rollbackImportJob = defineCommand({
  * Takes the items an items file added out of sale (C5), one chunk at a time: the chunk's items
  * are locked first, so no kit takes one on meanwhile; an item a kit still sold holds is kept, and
  * one already out of sale is left as it is. The row of each item taken out keeps the moment, which
- * tells it from one a person takes out (`archivedByUndo`). The items a file changed keep the change, whose before
- * and after the Activity log holds. The job's own audit row counts what was archived and kept, as
+ * tells it from one a person takes out (`archivedByUndo`). The items a file changed keep the
+ * change, whose before and after the Activity log holds. The job's own audit row counts what was archived and kept, as
  * a leads rollback does, rather than a row per item (a file of thousands of items in one
  * transaction). The write policies of `items` allow it only in a request for every company.
  */
