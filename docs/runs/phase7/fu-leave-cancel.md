@@ -5,9 +5,9 @@
 | Branch | `fix/fu-leave-cancel` on GitHub, from `main` `5500b49a2`; the build starts by taking `main` in, once fu-hr-leave is on it |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
-| Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; the lead's choices confirmed and the owner's questions answered as recommended, 23-12-2026 |
-| Next step | the build lane, once fu-hr-leave is on `main`: take `main` in first |
+| Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026 |
+| State | early check: points 1 to 6a built below the screens, 23-12-2026 |
+| Next step | the lead reads the early check; then the screens (points 5 and 7) |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.
@@ -258,15 +258,54 @@ No other open branch redefined `app.leave_requests_guard()`, `app.unavailability
 
 ## Report
 
-### State, 23-12-2026, seat 19, lane 680 (not the early check yet)
-Points 1 to 6a below the screens are built. No screen has been changed. The code is as at `aa7164fed`; `2cda7bbf7` changes one test and one document. **It waits for a fresh database**, for one full security run on the present commit.
+### Early check, 23-12-2026, seat 19, lane 680
+Points 1 to 6a are built below the screens, with their tests. No screen is changed: the button of point 5 and all of point 7 wait for the lead's answer. The skill `add-command` was loaded.
 
-- **The full security suite ran on `aa7164fed`**, on a fresh database, every package, and **failed**: db 3611 passed; web 818 passed, 3 skipped; domain 2900 passed, 1 failed (`salary-sheets.test.ts`, "leave cancelled after the month's sheet was made": 3 paid leave days, 2 expected).
-- **Its cause, a fault of the test:** the file works in a random year. That run's was 1983, whose 31 January is a Monday, so the leave from the last two working days of January ran Saturday, Sunday, Monday. A day off inside a leave is a day of leave on the sheet (design §7.4), so 3 is right, and the test had 2 fixed. It would have failed in the 12 years of its 43 in which 31 January is a Sunday or a Monday.
-- **Proof:** the test as it was fails in 1955 (31 January a Monday) and passes in 1956 (a Tuesday). It now expects exactly the calendar days the leave has in the month, and passes for a 31 January on each of the seven weekdays (1946 to 1951 and 1954).
-- **Seen on the way:** in the last two of those seven runs an older case of the file, "marks the person changed once a correction lands", failed. Each run adds its people to company 3, and from the sixth year on its person is past the first page of 50 that the case reads. One run on a fresh database has 7 people there. The case is unchanged.
-- **The unit suites on `aa7164fed` failed too:** db's `permission-matrix.test.ts` could not read SECURITY §3.2, where an edit of mine had overwritten the grants row of `projects.unavailability.process` with the text meant for §3.3. Both rows are right in `2cda7bbf7`, and db's unit suite passes (209). Every other package passed: domain 4314, web 2077 with 1 skipped.
-- **Passed on `aa7164fed`:** the whole repository's typecheck (12 of 12) and lint, format check, copy-lint, `pnpm build` and the page budgets (137 pages).
-- **17:50 UTC:** the full security suite is running on `ce33e6a64`, on a fresh database: db 3611 and domain 2901 passed; web is running.
+**What was built**
+- **Schema** (`packages/db/src/schema/hr.ts`, migrations `0435_fu_leave_cancel`, `0436_fu_leave_cancel_rls`): `leave_requests` gains `withdrawn_by`, `withdrawn_at`, `withdraw_reason` and `approved_to_date`; `leave_balances` the kind `return` and an index by request. The guard of a request, the insert policy and a new trigger on the balance, the guard and the definers of the time away, `app.leave_sole_approver()`, and a person's copy of their data.
+- **Commands:** `hr.leave.withdraw` (new); `hr.leave.cancel` and `hr.leave.approve` (`commands/hr/leave.ts`); `projects.unavailability.record_leave`, and `projects.unavailability.record_person_leave` (new). The machine gains `withdraw` and `shorten`. The rules are in `hr/leave-rights.ts` and `hr/leave-withdrawal.ts`.
+- **Events:** `hr.leave.changed`, `hr.employee.sign_in_changed`, `projects.visit_people.changed`, with their workers in `apps/web/src/workers/projects`.
+- **Reads for the screens:** `getLeaveWithdrawal` (what cancelling would do, by the command's own function), `canTakeBack` and `canCancel` on each request, `canApprove` on each one to decide. None says who asked.
+- **Words** in `en.json` for the errors and the Activity log; DATABASE, SECURITY, the phase 4 and 5 designs and the generated documents.
+
+**Redefined, each compared with the latest text on the branch after the merge:** `app.leave_requests_guard()` and the policy `leave_balances_insert` (0270), `app.unavailability_guard()` and `app.record_leave_unavailability()` (0434), `app.privacy_export_records()` (0386), and the kind, days and source checks of `leave_balances` (the schema). `main` at `1d9eade01` has redefined none of them since.
+
+**Tests added: 55 cases.** `leave-withdrawal.test.ts` 35 (new); db `hr.test.ts` 8 and `schedule.test.ts` 3; domain `schedule.test.ts` 2, `salary-sheets.test.ts` 1, `attendance-review.test.ts` 2; web `leave-events.test.ts` 3 beside the 2 of `leave-approved-event.test.ts`, which it replaces; 1 unit case. They cover each role that may and may not, the other company, direct writes for each rule, two people at once held at one lock, both sides of 18:30 UTC, leave part gone by, the balance at both ends, and events late, twice and out of order. Each run of the sheet test takes one random year.
+
+**Checks**
+
+| Check | Commit | Result |
+|---|---|---|
+| Full security suite, fresh database, every package | `ce33e6a64` | **passed**: db 3611, domain 2901, web 818 with 3 skipped (they need the real OCR, `skipIf(!realOcr)`) |
+| Typecheck (12 of 12) and lint of the whole repository, copy-lint, `pnpm build`, page budgets (137 pages) | `aa7164fed` | passed |
+| Unit suites | `aa7164fed` | domain 4314, web 2077 with 1 skipped, and the others passed; db failed, see below |
+| Unit suite of db | `2cda7bbf7` | 209 passed |
+| Domain typecheck, lint of `packages/domain/tests/commands`, format check, document links | `2cda7bbf7` with the run file's text | passed |
+
+Between `aa7164fed` and `ce33e6a64` only `salary-sheets.test.ts`, SECURITY and this file changed; after `ce33e6a64`, only this file.
+
+**Failed runs before it**
+1. `c4fa3d83f`: db 3610 passed, 1 failed (the new definer was missing from `phase4-sweep.test.ts`); domain and web did not run. Two files were edited (layout and a comment) while it ran.
+2. `aa7164fed`: db and web passed; domain 2900 passed, 1 failed. My sheet test had 2 paid days fixed, and in the year drawn (1983) a Sunday lay inside the leave, which the sheet rightly counts (design §7.4). The old test fails in 1955 and passes in 1956; the corrected one expects the exact calendar days, and passed with 31 January on each of the seven weekdays.
+3. The unit suites on `aa7164fed`: `permission-matrix.test.ts` could not load, because an edit of mine had overwritten a grants row of SECURITY §3.2. Put right in `2cda7bbf7`.
+
+This file held part of the Brief twice in `ce33e6a64` and `99c0bfd9a`, by another edit of mine; put right in `5919e7e59`.
+
+**`EXPLAIN (ANALYZE)`**, 400 people, 20,000 requests and movements, as the table owner, so without the policies: the days still taken for one leave, index scan on `leave_balances_request_idx`, 0.05 ms; one person's balance of a type, `leave_balances_employee_idx`, 0.13 ms; one person's leaves, `leave_requests_employee_idx`, 0.16 ms. Not measured: `app.leave_sole_approver()`, which the list to decide asks once for each waiting request the caller typed.
+
+**For the lead**
+- **A weak older case:** "marks the person changed once a correction lands" (`salary-sheets.test.ts`) reads only the first page of 50 people. Each run of the file adds its people to company 3, and in my repeated runs on one database it failed once the sheet held 52. On a fresh database it held 7. It is unchanged.
+- **Until the screens are built,** `/hr/leave` still offers Approve to the person who typed the request; the command refuses it with a sentence that says who can.
+- **`main` moved** to `1d9eade01`. It holds fu-hr-leave's two migrations unchanged, but not the last commit of `fix/fu-hr-leave` (`3feb60a18`, a merge of `main`). Its numbers 0435 to 0441 collide with mine.
+
+**What the prep still owes:** `main` and `fix/fu-hr-leave` taken in (a trial merge with `main` conflicts in the phase 5 design, `docs/data` and the migrations' journal and snapshots; the one with `fix/fu-hr-leave` in none); the two migrations renumbered; every check again on the merged tree; the journeys, of which none has run, with the new ones of the Brief once the screens exist.
+
+**Assumptions, for the lead to confirm**
+1. "Goes on visits" is judged in the leave's own company: a Field Engineer, or a member of a crew still on the board. An engineer who changes role loses the leave from the schedule, and with it the clash on a visit still booked for them.
+2. A role or crew change reaches the schedule by an event, seconds later. For this I added `projects.visit_people.changed` and touched `set-user-roles.ts` and `schedule-crews.ts`, which the Brief does not list. A crew saved with a new member does not yet know that person's leave.
+3. Point 6a.2 changes `approveLeave`, which the Brief said not to touch.
+4. Whoever typed a request may still turn it down.
+5. The months with a sheet are null, not empty, for a caller without `hr.export`.
+6. The reason HR gives for a cancellation goes to the person too: in the read of their own leave, and in the copy of their data.
 
 ## Review
