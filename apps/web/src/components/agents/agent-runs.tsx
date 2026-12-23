@@ -49,7 +49,7 @@ function traceOf(w: Words, entityId: number, run: AgentRunRowDto) {
   );
 }
 
-/** One group of filter links: every value, then each one, the current one marked. */
+/** One group of filter links: every value (when `all` names it), then each one, the current one marked. */
 function FilterLinks({
   label,
   current,
@@ -63,9 +63,9 @@ function FilterLinks({
   values: readonly string[];
   name: (value: string) => string;
   href: (value: string | undefined) => string;
-  all: string;
+  all?: string;
 }) {
-  const options: (string | undefined)[] = [undefined, ...values];
+  const options: (string | undefined)[] = all === undefined ? [...values] : [undefined, ...values];
   return (
     <nav aria-label={label} className="flex flex-col gap-1">
       <span className="text-text-muted text-sm">{label}</span>
@@ -98,12 +98,15 @@ export async function AgentRuns({
   page,
   query,
   entityId,
+  companies,
   agents,
   outcomes,
 }: {
   page: AgentRunPageDto;
   query: RunsQuery;
   entityId: number;
+  /** The companies the viewer works for, one of which is shown at a time. */
+  companies: readonly { id: number; name: string }[];
   agents: readonly string[];
   outcomes: readonly string[];
 }) {
@@ -113,6 +116,15 @@ export async function AgentRuns({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
+        {companies.length > 1 ? (
+          <FilterLinks
+            label={t('companyFilter')}
+            current={String(entityId)}
+            values={companies.map((c) => String(c.id))}
+            name={(id) => companies.find((c) => String(c.id) === id)?.name ?? id}
+            href={(id) => runsHref(Number(id), filters)}
+          />
+        ) : null}
         <FilterLinks
           label={t('agentFilter')}
           current={query.agent}

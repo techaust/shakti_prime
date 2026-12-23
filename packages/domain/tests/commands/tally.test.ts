@@ -2,6 +2,7 @@ import {
   newId,
   SYSTEM_MATRIX,
   SYSTEM_WORKERS_PRINCIPAL_ID,
+  tallyConnectorReleaseUrl,
   type Principal,
   type TallyConnectorDto,
   type TallyLedger,
@@ -32,6 +33,7 @@ import {
   recordTallyHeartbeat,
   recordTallySnapshot,
 } from '../../src/commands/tally/ingest';
+import { publishTallyRelease } from '../../src/commands/tally/releases';
 import {
   findTallyConnector,
   listHeldTallyVouchers,
@@ -252,8 +254,11 @@ describe('Admin › Integrations › Tally', () => {
           { connectorId: connector.id, key: key.key },
           sealing,
         ),
+        // No new key waits and the pair is wrong, yet the company is what it is refused for.
         executeCommand(exec, { entityIds }, retireTallyConnectorKey, {
           connectorId: connector.id,
+          keyHint: connector.keyHint,
+          nextKeyHint: key.keyHint,
         }),
         executeCommand(exec, { entityIds }, revokeTallyConnector, { connectorId: connector.id }),
       ];
@@ -295,13 +300,16 @@ describe('Admin › Integrations › Tally', () => {
       firstKey,
       next.key,
     ]);
+    const shown = {
+      connectorId: connector.id,
+      keyHint: connector.keyHint,
+      nextKeyHint: next.keyHint,
+    };
     const retired = await executeCommand(
       exec,
       { entityIds: [1, 2, 3, 4] },
       retireTallyConnectorKey,
-      {
-        connectorId: connector.id,
-      },
+      shown,
     );
     expect(retired).toMatchObject({ keyHint: next.keyHint, nextKeyHint: null });
     const after = await withRequestContext(connectorPrincipal([]), { entityIds: [] }, (ctx) =>
@@ -312,11 +320,178 @@ describe('Admin › Integrations › Tally', () => {
     ]);
     expect(
       await failure(
-        executeCommand(exec, { entityIds: [1, 2, 3, 4] }, retireTallyConnectorKey, {
-          connectorId: connector.id,
-        }),
+        executeCommand(exec, { entityIds: [1, 2, 3, 4] }, retireTallyConnectorKey, shown),
       ),
     ).toMatchObject({ code: 'conflict', reason: 'tally_connector_no_next_key' });
+  });
+
+  describe('turning the old key off', () => {
+    // A connector serves the whole group, so the request is for every company.
+    const ALL = { entityIds: [1, 2, 3, 4] };
+    /** Makes the next key, as Make a new key does, and answers the pair a screen then shows. */
+    async function rotate(): Promise<{
+      connectorId: string;
+      keyHint: string;
+      nextKeyHint: string;
+    }> {
+      const made = await executeCommand(
+        exec,
+        ALL,
+        rotateTallyConnectorKey,
+        { connectorId: connector.id, key: newConnectorKey().key },
+        sealing,
+      );
+      return {
+        connectorId: connector.id,
+        keyHint: made.keyHint,
+        nextKeyHint: made.nextKeyHint ?? '',
+      };
+    }
+    const retire = (input: unknown, who: Principal = exec) =>
+      executeCommand(who, ALL, retireTallyConnectorKey, input);
+    const stored = () =>
+      asMigrator(
+        async (m) =>
+          (
+            await m<{ key_hint: string; next_key_hint: string | null }[]>`
+              select key_hint, next_key_hint from tally_connectors where id = ${connector.id}`
+          )[0],
+      );
+
+    it('refuses anyone without admin.integrations.write, and an agent, and changes nothing', async () => {
+      const shown = await rotate();
+      for (const who of [accounts, principalFor('agent:chief', [1])]) {
+        expect(await failure(retire(shown, who))).toMatchObject({ code: 'forbidden' });
+      }
+      expect(await stored()).toEqual({
+        key_hint: shown.keyHint,
+        next_key_hint: shown.nextKeyHint,
+      });
+    });
+
+    it('refuses an Executive of one company every shared action, before it looks at the keys', async () => {
+      const shown = await rotate();
+      // A person who works in one company, unlike the one who only chose it at the top.
+      const own = await createTestPrincipal('executive', [1]);
+      const version = '9999.0.1';
+      const one = { entityIds: [1] };
+      const newKey = newConnectorKey().key;
+      const actions: Record<string, () => Promise<unknown>> = {
+        register: () =>
+          executeCommand(own, one, registerTallyConnector, { name: 'own', key: newKey }, sealing),
+        rotate: () =>
+          executeCommand(
+            own,
+            one,
+            rotateTallyConnectorKey,
+            { connectorId: connector.id, key: newKey },
+            sealing,
+          ),
+        // The very pair on the screen, and a pair that no longer is: the same refusal.
+        retire: () => executeCommand(own, one, retireTallyConnectorKey, shown),
+        retireOther: () =>
+          executeCommand(own, one, retireTallyConnectorKey, { ...shown, nextKeyHint: 'zzzz' }),
+        revoke: () => executeCommand(own, one, revokeTallyConnector, { connectorId: connector.id }),
+        publish: () =>
+          executeCommand(own, one, publishTallyRelease, {
+            version,
+            url: tallyConnectorReleaseUrl(version),
+            sha256: 'ab'.repeat(32),
+            signature: Buffer.alloc(64, 3).toString('base64'),
+          }),
+      };
+      for (const [action, act] of Object.entries(actions)) {
+        expect({ action, ...(await failure(act())) }).toEqual({
+          action,
+          code: 'forbidden',
+          reason: 'tally_needs_all_companies',
+        });
+      }
+      expect(await stored()).toEqual({
+        key_hint: shown.keyHint,
+        next_key_hint: shown.nextKeyHint,
+      });
+      const [others] = await asMigrator(
+        (m) => m<{ n: number; revoked: boolean }[]>`
+          select (select count(*)::int from tally_connector_releases r where r.version = ${version}) as n,
+                 (select c.revoked_at is not null from tally_connectors c
+                   where c.id = ${connector.id}) as revoked`,
+      );
+      expect(others).toEqual({ n: 0, revoked: false });
+      // The same pair, from a request for every company, turns the old key off.
+      expect(await retire(shown)).toMatchObject({ keyHint: shown.nextKeyHint, nextKeyHint: null });
+    });
+
+    it('refuses a call that does not say which keys were shown', async () => {
+      const { connectorId, keyHint } = await rotate();
+      for (const input of [{ connectorId }, { connectorId, keyHint }]) {
+        expect(await failure(retire(input))).toMatchObject({ code: 'validation_failed' });
+      }
+    });
+
+    it('refuses the pair shown before a colleague turned the old key off and made another', async () => {
+      const shown = await rotate();
+      await retire(shown);
+      const now = await rotate();
+      // The key that would be turned off is the one the person was told would stay.
+      expect(now.keyHint).toBe(shown.nextKeyHint);
+      expect(await failure(retire(shown))).toMatchObject({
+        code: 'conflict',
+        reason: 'concurrent_change',
+      });
+      expect(await stored()).toEqual({ key_hint: now.keyHint, next_key_hint: now.nextKeyHint });
+      // The pair as it stands is turned over, and the row names the keys by their last four only.
+      expect(await retire(now)).toMatchObject({ keyHint: now.nextKeyHint, nextKeyHint: null });
+      const rows = await asMigrator(
+        (m) => m<{ before_json: unknown; after_json: unknown }[]>`
+          select before_json, after_json from audit_logs
+           where command = 'tally.connector.retire_key' and outcome = 'ok'
+             and aggregate_id = ${connector.id}
+           order by created_at desc limit 1`,
+      );
+      expect(rows).toEqual([
+        {
+          before_json: { keyHint: now.keyHint, nextKeyHint: now.nextKeyHint },
+          after_json: { keyHint: now.nextKeyHint, nextKeyHint: null },
+        },
+      ]);
+    });
+
+    it('refuses when another new key took the place of the one shown', async () => {
+      const shown = await rotate();
+      const now = await rotate();
+      expect(now.keyHint).toBe(shown.keyHint);
+      expect(await failure(retire(shown))).toMatchObject({
+        code: 'conflict',
+        reason: 'concurrent_change',
+      });
+      expect(await stored()).toEqual({ key_hint: now.keyHint, next_key_hint: now.nextKeyHint });
+    });
+
+    it('compares under the lock: a key made while it waits is refused too', async () => {
+      const shown = await rotate();
+      const refused = await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`select 1 from tally_connectors where id = ${connector.id} for update`;
+          const waiting = failure(retire(shown));
+          // Until the call waits for this row it has compared nothing under the lock.
+          for (let i = 0; i < 100; i += 1) {
+            const [blocked] = await tx<{ n: number }[]>`
+              select count(*)::int as n from pg_stat_activity
+               where pg_backend_pid() = any (pg_blocking_pids(pid))`;
+            if ((blocked?.n ?? 0) > 0) break;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          await tx`update tally_connectors set next_key_hint = 'zzzz' where id = ${connector.id}`;
+          return { waiting };
+        }),
+      );
+      expect(await refused.waiting).toMatchObject({
+        code: 'conflict',
+        reason: 'concurrent_change',
+      });
+      expect(await stored()).toEqual({ key_hint: shown.keyHint, next_key_hint: 'zzzz' });
+    });
   });
 });
 
