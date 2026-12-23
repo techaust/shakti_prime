@@ -285,7 +285,7 @@ Skills loaded: `add-command` (its checklist, read from the file).
 
 ### 23-12-2026, seat 1 (lane 517): first of two reviews, the leak
 
-Reviewed at `56eb032b1` against `main` `0bdb8d685`. **One high finding blocks the merge: the domain unit suite is red on this branch.** The leak itself is closed, in the five definers and in their commands.
+Reviewed at `56eb032b1` against `main` `ae5d8a047`. **One high finding blocks the merge: the domain unit suite is red on this branch.** The leak itself is closed, in the five definers and in their commands.
 
 | # | Severity | Where | What is wrong, and what happens | Fix |
 |---|---|---|---|---|
