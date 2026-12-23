@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; cut out of vs-insight on seat 12 (lane 742); the early check on seat 14 (lane 767), Opus 5.6 at high |
-| State | early check being built (lane 767, seat 14, 23-12-2026) |
-| Next step | the reads of the early check, then the lead reads them; one question stays with the owner (point 16) |
+| State | early check done (lane 767, seat 14, 23-12-2026) |
+| Next step | the lead reads the early check, then opens the screens; one question stays with the owner (point 16) |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings the Agent Inbox, Ask, Talk to Shakti, Files and the Playbook to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js`, `pages/insight.css` and `pages/rest.js` (its Talk, recording and Add a file pages) with the reports of the lanes `insight` and `rest`, and the audit's `home` and `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F, `public-knowledge` PK). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -126,7 +126,7 @@ Each point from 10 to 21 was checked against the code at 10fe7acdd. Every read r
 
 | # | Read | Serves | Today | Who may see | Cost |
 |---|---|---|---|---|---|
-| 1 | `listInbox` with a kind (`kind`: an action type, or `routed_work`), a company (`entityId`) and one item (`itemId`) | 11: the filters; the item the address names, when it is past the first 50 | filters by subject and by agent only | unchanged: the item's scope and `decidable()` | three conditions in the same statement |
+| 1 | `listInbox` with a kind (`group`: an action type, or `routed_work`), a company (`entityId`) and one item (`itemId`) | 11: the filters; the item the address names, when it is past the first 50 | filters by subject and by agent only | unchanged: the item's scope and `decidable()` | three conditions in the same statement |
 | 2 | `listInbox`: what a suggestion would do (`details`) for the two kinds whose card says nothing of it today: the customer details to be saved, and the two leads that may be one | 11: "what will happen", shown as read | `action-types.ts` gives both kinds an empty `summary` | who is offered the item **and** reads the lead; each lead under its own policy | the details from the row already read; the leads by primary key, one statement a page and none without that kind |
 | 3 | `countInboxWaiting`: the open items by company and kind | 11: the groups, the filters and the tab's count | only `countInbox`, which stops at 100 | as the list | one grouped statement over open items |
 | 4 | `listInboxDecided`: the last 30 days | 13 | nothing | the inbox's own scope, and of it what the caller may decide or decided themselves; never another company's or team's | keyset by `done_at`; an index only if the measure asks for one |
@@ -151,5 +151,75 @@ Each point from 10 to 21 was checked against the code at 10fe7acdd. Every read r
 **fix/fu-told-before** adds `visitEnded` to an inbox item and `threadId` and `wroteAgainAt` to the message it answers (read at 70165e936, not finished). Read 1 and 2 keep to other fields and other lines.
 
 ## Report
+### Early check, 23-12-2026, seat 14 (lane 767), Opus 5.6 at high
+**State:** the reads, their tests and one index are built; no screen, no server action, no command, no message text, and no path of `EVAL_PATHS`. The slice stays Tier B: no definer, no policy, and no read that takes one company's rows to another's. Skill loaded: `add-table`, for the index.
+
+**Built** (the numbers are the table's above; all in `packages/domain/src/queries`, contracts in `packages/contracts/src`):
+- 1, 2: `agents/inbox.ts` (`group`, `entityId`, `itemId`) and `agents/inbox-details.ts` (`details`, left out where the card says it all). The filter by kind is called `group`, since `kind` already means a suggestion or work passed on.
+- 3: `agents/inbox-waiting.ts`. 4: `agents/inbox-decided.ts`.
+- 5, 7: `knowledge/vault.ts`. 6: `knowledge/file-text.ts`, with `ownTexts()` in `src/knowledge/chunk.ts`, which takes off what a passage repeats.
+- 8, 9, 10: `knowledge/playbook-rules.ts`. 11: `voice/command-links.ts` and the contract `commands/voice/links.ts`.
+- One migration, `vs_assistants_decided_index`: `inbox_items (done_at, id) where state = 'done'`. `docs/05-database.md` has its two lines, and `pnpm db:docs` was run.
+
+**Tests, committed before the reads and seen to fail** (4 unit and 41 suite tests, commit 1d794696b; the reads were stubs that throw): `tests/queries/inbox-reads.test.ts` (27), `tests/queries/knowledge-reads.test.ts` (21), two in `voice-commands.test.ts`, four in `chunk.test.ts`; then ten entries in `reader-parity.test.ts`. They cover, for the Agent Inbox, five roles kind by kind with another company's rows beside, a caller, a team lead and another team, a person with a role of their own in each of two companies, and the refusal of a role without the inbox and of an agent. The 30 days are tested on both sides of midnight in India, and the cursor with three decided in one microsecond. For files: staff, Accounts, General Manager and Executive by sensitivity and company, by the file's address too, an archived file, every word once wherever the reading starts, and the search still giving passages as stored. Nine tests of the two new files passed before the reads were built, since the old code met them: the files each of six readers finds, the refusal without the vault, the search's passages as stored, and a card that needs no details.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `pnpm test:security`, in full, once, at commit 28eeb89d2 | passed: db 3,847 tests in 117 files; domain 3,130 in 196; web 831 in 75, 3 skipped as before |
+| After it, one block of `inbox.ts` was moved up a few lines, so that fu-told-before merges into it cleanly: the four suites of the inbox and the reader | 60 passed; the full suite was **not** run again |
+| Unit tests | contracts 382, db 240, domain 4,403, web 2,756 passed, 1 skipped as before |
+| `pnpm typecheck` | 12 of 12 |
+| ESLint, no warning | the folders touched, one at a time; all of `packages/domain` in one run ran out of memory at 4.6 GB, and its parts I did not touch were not linted |
+| `pnpm format:check` | passed |
+| `check-doc-links.py` | two findings, both there before this lane: this file's link to `vs-insight.md`, whose brief is not on this branch, and `vs-kit.md`, which no page links |
+| `pnpm build` and `js-budget` (the contracts reach the pages) | passed; every page within its budget |
+| Journeys, copy-lint, `machines:docs`, the whole-repository lint | not run: no screen, text or machine changed |
+
+**Plans at volume** (`tests/spike/assistants-explain.ts`; local Postgres on the VM, 4 processors). Made-up rows, removed at the end: 50,000 decided and 5,000 open items of every kind over the four companies (60, 20, 10 and 10 of every 100), decided evenly over 120 days, so 12,500 in the 30, each about a lead, customer or project of its own; 40 callers in 5 teams; 2,000 files, 20,390 passages, one file with 400; 500 rules, 40 from that file; 5,000 confirmed requests. `EXPLAIN (ANALYZE)` under row security, one run each:
+
+| Decided, first page of 50 | No index | With the index | The whole read, median and slowest twentieth |
+|---|---|---|---|
+| Executive, all companies | 171 ms | 3.0 ms | 21 and 30 ms |
+| General Manager, all companies | 608 ms | 28 ms | 23 and 28 ms |
+| General Manager, the largest company | 358 ms | 6.2 ms | 20 and 24 ms |
+| General Manager, the smallest | 16 ms | 3.4 ms | 17 and 32 ms |
+| Project Manager | 143 ms | 3.6 ms | 15 and 19 ms |
+| Accounts, one company | 24 ms | 3.5 ms | 15 and 17 ms |
+| A caller | 5.8 ms | 6.6 ms | 18 and 22 ms |
+| A team lead | 31 ms | 34 ms | 32 and 37 ms |
+| Executive without `crm.lead.write` | 153 ms | 2.1 ms | 20 and 26 ms |
+
+With all 50,000 decided within the 30 days no reader's slowest twentieth passed 44 ms. **The index is not the one the brief proposed.** With `entity_id` first, a request for all companies stayed at 134 to 136 ms (median), since it cannot be read in order over several companies; by time alone it serves both, and costs one large company 7 ms.
+
+| Other reads | Plan | The whole read, median and slowest twentieth |
+|---|---|---|
+| Waiting by kind | 1 to 25 ms; 46 ms for the Executive without the grant | 6 to 26 ms; 43 and 46 |
+| The list of one kind, with both leads | 12 ms | 27 and 31 ms (the list as before: 52 and 65) |
+| One item by its address | 0.8 ms | not timed |
+| Files by name | 1.1 to 2.5 ms | 4 to 7 ms, 9 at the slowest, none found included |
+| A file's text, from the start, the middle, the end | 0.1 to 0.2 ms | 7 to 8 ms, 10 at the slowest |
+| Rules from a file; the Playbook's counts | 0.2; 0.3 ms | 4 and 5; 3 and 4 ms |
+| A file's facts; a rule's people; twenty voice links | not explained | 4 and 5; 4 and 5; 13 and 23 ms |
+
+None of these needs an index.
+
+**Already there:** the ten-second hold. `held-action.test.ts` and `use-held.test.tsx` of `vs-shared` cover Undo, one send with one key, a second decision, leaving and hiding the tab, the clock that stops, and a refusal that gives back the input; nothing was added. Two things for the screens: the hold also sends when the page is put away, so a closed tab normally sends rather than leaves the item waiting; and putting the item back in its place in the list is the inbox's own work to test. `onPage` in `apps/voice-agent/src/session.ts` takes typed words at any time, as point 16 says. The kit has the list beside its item, the held notice, the tabs, More, the question and the loading shapes.
+
+**Assumptions**
+- Decided holds what the person may decide by today's rights, and what they decided themselves: giving a lead away takes it out of the giver's reach, and it would vanish from their own list. Both stay within the inbox's scope and policy, so nobody reads a row they could not read before.
+- "30 days" is today in India and the 29 days before it.
+- Who added a file is named only to who may change the vault, as the drawing has it.
+- A passage that does not start as expected is shown whole: a word may stand twice, never go missing.
+
+**Found, and left as it is**
+- A team lead of several companies has no team under All companies, so there the inbox, the counts and Decided show only their own items, as the inbox does today. `readAcrossCompanies()` would read company by company; the page can also ask one company at a time.
+- What cannot be read is listed above the report (the reason of a suggestion, a template's words, an Ask source's passage).
+- The assistants' plain names are not in the catalogue yet (`agents.names` has the old ones); `vs-settings-systems` writes them.
+- A heavy command that crashes on memory can end with exit code 0 (ESLint did): read its log.
+
+**fix/fu-told-before** was read at 9a9b664fc. It has no report of its present round, so it is not merged here. A trial merge joins `inbox.ts`, `agents.ts` and `index.ts` cleanly; only the generated files clash (the migration's snapshot, the journal, `docs/data`), as they do with `main`, which reached e3b147768 during the build. The lead's renumbering settles these.
+
+**Left for the screens:** the server actions of the new reads; every point's screens, words and journeys; the choice of company for `recheckKnowledgeFiles`; the owner's question of point 16.
 
 ## Review
