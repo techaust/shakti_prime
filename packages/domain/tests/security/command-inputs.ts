@@ -1375,6 +1375,7 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   // Approved leave written on the visit schedule, the platform's alone.
   'projects.unavailability.record_leave': { entityId: 1, leaveRequestId: newId() },
   'projects.unavailability.record_person_leave': { entityId: 1, employeeId: newId() },
+  'projects.unavailability.settle_leave': { entityId: 1 },
   // J9: the visit reminders the day before, the platform's alone.
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.

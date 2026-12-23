@@ -1557,6 +1557,7 @@ export {
 export {
   recordLeaveUnavailability,
   recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
 } from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,

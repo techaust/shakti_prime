@@ -263,6 +263,13 @@ export type RecordPersonLeaveUnavailabilityInput = z.input<
 >;
 
 /**
+ * `projects.unavailability.settle_leave` (the platform, once a day): the leave of everybody in the
+ * company who goes on no visits any more, since a visit passes with no event to say so.
+ */
+export const SettleLeaveUnavailabilityInput = z.object({ entityId: EntityIdSchema }).strict();
+export type SettleLeaveUnavailabilityInput = z.input<typeof SettleLeaveUnavailabilityInput>;
+
+/**
  * How many stretches of time away the call wrote (one for each 90 days of a leave) and took off:
  * none when the schedule already held the leave as it stands, or the leave belongs on none.
  */

@@ -238,9 +238,13 @@ create trigger leave_balances_return_guard before insert on leave_balances
   for each row when (new.kind = 'return') execute function app.leave_balances_return_guard();
 --> statement-breakpoint
 
--- 4. Whether the visit schedule of a company may give a person a visit: the rule its board lists
---    people by, a Field Engineer of the company or a member of a crew still on the board, and in
---    both cases with a role in the company. Only the definers below run it.
+-- 4. Whether a person goes on visits in a company: the rule its board lists people by, a Field
+--    Engineer of the company or a member of a crew still on the board, in both cases with a role
+--    in the company; or a visit of the company still ahead of them, by name or in its crew, on the
+--    board or archived, proposed or booked and not over, whatever their role is by now. So the
+--    clash of a visit with a leave stays named until the visit has passed or is somebody else's.
+--    A visit lasts at most 12 hours (schedule_slots_time_check), which bounds the two probes.
+--    Only the definers below run it.
 create or replace function app.goes_on_visits(p_entity smallint, p_person uuid) returns boolean
   language sql stable security definer set search_path = '' as $$
   select exists (
@@ -253,6 +257,18 @@ create or replace function app.goes_on_visits(p_entity smallint, p_person uuid) 
                          join public.crews c on c.id = cm.crew_id
                         where cm.person_id = p_person and c.entity_id = p_entity
                           and c.archived_at is null)))
+  or exists (
+    select 1 from public.schedule_slots s
+     where s.engineer_id = p_person and s.engineer_id is not null and s.entity_id = p_entity
+       and s.state <> 'cancelled' and s.state in ('proposed', 'confirmed')
+       and s.starts_at > pg_catalog.now() - interval '12 hours' and s.ends_at > pg_catalog.now())
+  or exists (
+    select 1
+      from public.crew_members cm
+      join public.schedule_slots s on s.crew_id = cm.crew_id
+     where cm.person_id = p_person and s.crew_id is not null and s.entity_id = p_entity
+       and s.state <> 'cancelled' and s.state in ('proposed', 'confirmed')
+       and s.starts_at > pg_catalog.now() - interval '12 hours' and s.ends_at > pg_catalog.now())
 $$;
 --> statement-breakpoint
 revoke execute on function app.goes_on_visits(smallint, uuid)
@@ -261,7 +277,8 @@ revoke execute on function app.goes_on_visits(smallint, uuid)
 
 -- 5. The guard on time away, the latest body with one case more: the platform, holding
 --    projects.unavailability.process, removes a row that names a leave. A person still removes no
---    such row, and the platform none that a person recorded.
+--    such row, and the platform none that a person recorded. A person who left the company with a
+--    visit there still ahead keeps the row of their leave.
 create or replace function app.unavailability_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
@@ -283,7 +300,9 @@ begin
     return old;
   end if;
   if not exists (select 1 from public.user_entity_roles r
-                  where r.user_id = new.person_id and r.entity_id = new.entity_id) then
+                  where r.user_id = new.person_id and r.entity_id = new.entity_id)
+     and not (new.leave_request_id is not null
+              and app.goes_on_visits(new.entity_id, new.person_id)) then
     raise exception 'the person is not of the company'
       using errcode = 'check_violation', constraint = 'unavailability_person_outside';
   end if;
@@ -321,7 +340,7 @@ revoke execute on function app.leave_stretches(smallint, uuid[])
 --    staff records by id, so a sign-in being changed is waited for; then the people's schedules in
 --    lockPeople()'s order, so a visit booked at that moment is checked against one truth. Each is
 --    read again in a statement of its own after its lock.
---    Only the two definers below run it.
+--    Only the three definers below run it.
 create or replace function app.sync_leave_unavailability(p_entity smallint, p_requests uuid[])
   returns table (change text, away_id uuid, away_leave uuid, away_person uuid,
                  away_from timestamptz, away_to timestamptz)
@@ -377,7 +396,7 @@ revoke execute on function app.sync_leave_unavailability(smallint, uuid[])
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
--- 8. The two ways in, for the platform's worker (projects.unavailability.process, platform-only),
+-- 8. The three ways in, for the platform's worker (projects.unavailability.process, platform-only),
 --    each for a company of the request.
 --    app.record_leave_unavailability(entity, leave): one leave, after its approval or its
 --    cancellation, in place of the definer that only added rows. Another company's leave, or none,
@@ -442,6 +461,41 @@ revoke execute on function app.record_person_leave_unavailability(smallint, uuid
   from public, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.record_person_leave_unavailability(smallint, uuid, uuid) to app_user;
+--> statement-breakpoint
+--    app.settle_leave_unavailability(entity): the leave of everybody on the company's schedule who
+--    goes on no visits any more, the daily run's, since a visit passes with no event to say so.
+create function app.settle_leave_unavailability(p_entity smallint)
+  returns table (change text, away_id uuid, away_leave uuid, away_person uuid,
+                 away_from timestamptz, away_to timestamptz)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_requests uuid[];
+begin
+  if app.user_id() is null or not app.has_perm('projects.unavailability.process:entity') then
+    raise exception 'projects.unavailability.process is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  v_requests := array(
+    with people as materialized (
+      select distinct u.person_id
+        from public.unavailability u
+       where u.entity_id = p_entity and u.leave_request_id is not null
+    ), settled as materialized (
+      select p.person_id from people p where not app.goes_on_visits(p_entity, p.person_id)
+    )
+    select distinct u.leave_request_id
+      from settled s
+      join public.unavailability u on u.person_id = s.person_id
+     where u.entity_id = p_entity and u.leave_request_id is not null);
+  return query select * from app.sync_leave_unavailability(p_entity, v_requests);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.settle_leave_unavailability(smallint) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.settle_leave_unavailability(smallint) to app_user;
 --> statement-breakpoint
 
 -- 9. The rows already written for people who do not go on visits come off the schedule.

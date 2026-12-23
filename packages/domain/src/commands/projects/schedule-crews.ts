@@ -10,7 +10,13 @@ import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import type { CommandContext } from '../../command/context';
-import { assessVisit, lockPeople, overrideFor, peopleOfCompany } from './schedule-shared';
+import {
+  assessVisit,
+  emitVisitPeopleChanged,
+  lockPeople,
+  overrideFor,
+  peopleOfCompany,
+} from './schedule-shared';
 
 /** The most visits still to come of one crew that a change of its people is checked against. */
 const CREW_VISITS_CHECKED = 200;
@@ -179,23 +185,14 @@ export const saveCrew = defineCommand({
         ...(conflicts.length === 0 ? {} : { overrideReason, conflicts }),
       },
     });
-    // Whoever joined or left a crew on the board may have started or stopped going on visits: the
-    // schedule holds the leave only of people who do.
-    const wasOnBoard = before === null || before.crewArchived ? [] : before.memberIds;
-    const isOnBoard = crew.archivedAt === null ? input.memberIds : [];
-    const changed = [
-      ...isOnBoard.filter((id) => !wasOnBoard.includes(id)),
-      ...wasOnBoard.filter((id) => !isOnBoard.includes(id)),
-    ];
-    for (const personId of new Set(changed)) {
-      ctx.emit({
-        type: 'projects.visit_people.changed',
-        entityId: crew.entityId,
-        aggregateType: 'user',
-        aggregateId: personId,
-        payload: { personId },
-      });
-    }
+    // Whoever joined or left the crew, or was in it when it left or came back to the board, may
+    // have started or stopped going on visits: the schedule holds the leave only of people who do.
+    const boardChanged = (before?.crewArchived ?? false) !== (crew.archivedAt !== null);
+    emitVisitPeopleChanged(ctx, crew.entityId, [
+      ...joining,
+      ...leaving,
+      ...(boardChanged ? input.memberIds : []),
+    ]);
     return CrewDto.parse({
       id: crew.id,
       entityId: crew.entityId,

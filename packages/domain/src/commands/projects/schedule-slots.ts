@@ -26,6 +26,7 @@ import {
   slotAudit,
   slotDto,
   slotState,
+  visitPeopleChanged,
   writeSlot,
 } from './schedule-shared';
 
@@ -130,6 +131,7 @@ export const proposeSlot = defineCommand({
         ...(row.subsidyStage === null ? {} : { subsidyStage: row.subsidyStage }),
       },
     });
+    await visitPeopleChanged(ctx, [row]);
     return slotDto(row, conflicts);
   },
 });
@@ -252,6 +254,9 @@ export const moveSlot = defineCommand({
       before: slotAudit(row),
       after: slotAudit(written, conflicts),
     });
+    if (written.engineerId !== row.engineerId || written.crewId !== row.crewId) {
+      await visitPeopleChanged(ctx, [row, written]);
+    }
     return slotDto(written, conflicts);
   },
 });
@@ -311,6 +316,7 @@ export const cancelSlot = defineCommand({
       },
       after: { slotState: written.state, cancelReason: written.cancelReason },
     });
+    await visitPeopleChanged(ctx, [row]);
     return slotDto(written);
   },
 });
@@ -350,6 +356,7 @@ export const doneSlot = defineCommand({
       before: { slotState: row.state },
       after: { slotState: written.state, doneNote: written.doneNote },
     });
+    await visitPeopleChanged(ctx, [row]);
     return slotDto(written);
   },
 });

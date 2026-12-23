@@ -511,6 +511,19 @@ describe("the time away of an approved leave is the platform's alone", () => {
       }
       expect(causeOf(await trial(manager, [byPerson(EMPLOYEE_A, null)])).code).toBe('42501');
       expect(causeOf(await trial(workers([2]), [byPerson(EMPLOYEE_A, null)])).code).toBe('42501');
+      // The daily run takes no person of the company's visits off, and is the platform's alone.
+      const settle = sql`select away_id from app.settle_leave_unavailability(1::smallint)`;
+      expect(
+        (
+          (await asPrincipal(workers(), ({ tx }) =>
+            tx.execute(
+              sql`select away_leave::text as leave from app.settle_leave_unavailability(1::smallint)`,
+            ),
+          )) as unknown as { leave: string }[]
+        ).filter((r) => r.leave === LEAVE_A),
+      ).toEqual([]);
+      expect(causeOf(await trial(manager, [settle])).code).toBe('42501');
+      expect(causeOf(await trial(workers([2]), [settle])).code).toBe('42501');
       // A row recorded by hand stays, whatever the platform tries.
       expect(
         await trial(workers(), [sql`delete from unavailability where id = ${AWAY_A} returning id`]),

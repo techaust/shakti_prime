@@ -680,7 +680,17 @@ describe("the days equal HR2's", () => {
       checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
     );
     expect(after.changedCount).toBe(1);
-    expect(after.lines.find((l) => l.employeeId === worker.employeeId)).toMatchObject({
+    // Every page of the check: the person may stand past its first fifty.
+    const checked = [...after.lines];
+    for (let cursor = after.nextCursor; cursor !== null;) {
+      const at: string = cursor;
+      const page = await asPrincipal(hr, (ctx) =>
+        checkSalarySheetMonth(ctx, { entityId: E, month: month(M), cursor: at }),
+      );
+      checked.push(...page.lines);
+      cursor = page.nextCursor;
+    }
+    expect(checked.find((l) => l.employeeId === worker.employeeId)).toMatchObject({
       changed: true,
       daysPresent: 4.5,
     });

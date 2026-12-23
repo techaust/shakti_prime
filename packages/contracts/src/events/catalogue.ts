@@ -381,8 +381,15 @@ const eventCatalogue = {
   // The schedule holds the leave only of people who go on visits.
   'projects.visit_people.changed': {
     meaning:
-      "A person's role in a company, or a crew they are in, changed, so they may have started or stopped going on visits there.",
-    emittedBy: ['admin.user.role.set', 'projects.crew.save'],
+      "A person's role in a company, a crew they are in, or the visits given to them changed, so they may have started or stopped going on visits there.",
+    emittedBy: [
+      'admin.user.role.set',
+      'projects.crew.save',
+      'projects.slot.propose',
+      'projects.slot.move',
+      'projects.slot.cancel',
+      'projects.slot.done',
+    ],
     subscribed: true,
     payload: z.object({ personId: IdSchema }).strict(),
   },

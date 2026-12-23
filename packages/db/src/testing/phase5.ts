@@ -1062,6 +1062,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     callers: grant('projects.unavailability.process', 'all'),
     with: { p_employee: 'managedEmployee' },
   },
+  'app.settle_leave_unavailability(smallint)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.unavailability.process', 'all'),
+  },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
   'app.attendance_leave_days(uuid[],date,date)': {

@@ -464,6 +464,7 @@ const ACTIONS = {
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.record_leave': 'unavailabilityRecordLeave',
   'projects.unavailability.record_person_leave': 'unavailabilityRecordLeave',
+  'projects.unavailability.settle_leave': 'unavailabilityRecordLeave',
   'projects.unavailability.remove': 'unavailabilityRemove',
   // F3 field jobs in the app
   'projects.survey.save': 'surveySave',

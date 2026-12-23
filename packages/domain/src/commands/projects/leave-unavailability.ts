@@ -2,6 +2,7 @@ import {
   RecordLeaveUnavailabilityDto,
   RecordLeaveUnavailabilityInput,
   RecordPersonLeaveUnavailabilityInput,
+  SettleLeaveUnavailabilityInput,
 } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
@@ -10,12 +11,13 @@ import { requireEntity } from '../crm/opportunity-shared';
 
 /**
  * The visit schedule follows HR's record of leave (docs/03-roadmap-appendix/phase4.md §2, phase5.md
- * §6.4). Both commands are the event workers', run as `system:workers` with the platform-only
- * `projects.unavailability.process`, and write only through a definer (ADR 0020) that reads the
- * person, the days and the state from the leave itself and makes the time away equal it: midnight
- * to midnight in India for approved leave of a person who signs in and goes on visits in the
- * company (a Field Engineer, or a member of a crew on the board), and nothing otherwise. So a
- * repeat delivery, or events in any order, end the same.
+ * §6.4). The commands are the platform's, two for the event workers and one for the daily run, as
+ * `system:workers` with the platform-only `projects.unavailability.process`, and write only through
+ * a definer (ADR 0020) that reads the person, the days and the state from the leave itself and
+ * makes the time away equal it: midnight to midnight in India for approved leave of a person who
+ * signs in and goes on visits in the company (a Field Engineer, a member of a crew on the board, or
+ * anybody with a visit there still ahead), and nothing otherwise. So a repeat delivery, or events
+ * in any order, end the same.
  *
  * No visit is moved: the board names one already booked on those days as a clash
  * (`findScheduleConflicts()`), and a cancelled leave's clash goes.
@@ -100,4 +102,21 @@ export const recordPersonLeaveUnavailability = defineCommand({
             ${'employeeId' in input ? input.employeeId : null}::uuid,
             ${'personId' in input ? input.personId : null}::uuid)`,
     ),
+});
+
+/**
+ * `projects.unavailability.settle_leave`: the daily run over a company. A visit passes with no
+ * event, so the leave of a person whose last visit is over, and who has no other reason to be on
+ * the board, comes off it here.
+ */
+export const settleLeaveUnavailability = defineCommand({
+  name: 'projects.unavailability.settle_leave',
+  permission: 'projects.unavailability.process',
+  minScope: 'entity',
+  input: SettleLeaveUnavailabilityInput,
+  output: RecordLeaveUnavailabilityDto,
+  auditFields: AUDIT_FIELDS,
+  auditWhen: 'changed',
+  handler: (ctx, input) =>
+    follow(ctx, input.entityId, sql`app.settle_leave_unavailability(${input.entityId}::smallint)`),
 });
