@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the function every right on a row goes through |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 581), Opus 5.6 at high, 23-12-2026 |
-| State | early check: all four points built |
-| Next step | the lead reads the early check; there is no screen |
+| State | reviewed once, its findings mended; the prep on the merged queue is under way |
+| Next step | the second review (seat 13), then the lead's integration; there is no screen |
 
 ## Brief
 The review of fu-sales-truth found (its finding 6, reproduced) that a team lead who views All companies can merge away a customer whose lead belongs to another team. `app.scope_ok()` answers null, not false, when the caller holds a permission for a team and the request carries no team; a definer that asks `if not app.scope_ok(...)` then refuses nothing. Row policies are not affected: null denies there. Read that finding first (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`), SECURITY §3 and the function's latest text. **Needs:** nothing unmerged.
@@ -219,3 +219,11 @@ It needs rows that have a team, and nothing in the product makes a team yet, onl
 - The journeys: this session cannot sign in to them. By reading, one meets the change, `duplicates.spec.ts` "finds a customer typed in twice, merges the two and undoes the merge", as a team lead of two companies under All companies, on their own customers, which merge and undo as before (by data). `handover.spec.ts`, `leads.spec.ts` and `calling.spec.ts` sign in as the same lead and were not read through.
 - The report's timings on 50,000 leads were not repeated; I checked the inlining, the estimate and the function's own time only.
 - Typecheck, lint and the unit tests, which the report gives: no code changed since.
+
+## Integration prep
+
+### 23-12-2026, seat 12 (lane 654): the findings, then the prep
+
+**The merge.** `origin/fix/fu-ci-journeys` at `40371372c` (pull request 454, which holds `main` at `fcae5097c`) taken in as `383efa225`. The migration moves from 0415 to **0422** (`0422_fu_scope_never_null.sql`, its SQL byte for byte the same); `pnpm db:generate` reports no changes and `pnpm db:docs` changed the migration's name alone. One conflict by hand, `docs/07-security.md` §4: the queue's own line kept, this slice's added after it.
+
+**Redefinitions.** The migration redefines `app.scope_ok()` and nothing else, no check and no foreign key. The queue's text of it is still the one of migration 0003, the text this slice started from. No key is used twice: the slice adds none to a shared list.
