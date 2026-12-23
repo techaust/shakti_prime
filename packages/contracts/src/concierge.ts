@@ -33,6 +33,8 @@ export const ConciergeDraftDto = z
          * Suggest it is only shown, and decided in the Agent Inbox.
          */
         decidable: z.boolean(),
+        /** The draft is about a visit whose project has ended since, so it is not sent. */
+        visitEnded: z.boolean(),
       })
       .strict()
       .nullable(),

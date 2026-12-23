@@ -22,7 +22,7 @@ describe('what the question before a project’s end says of its visits', () => 
     [
       'one, confirmed',
       { toCome: 1, told: 1 },
-      'The one visit still to come is cancelled, and its engineer or crew is told.',
+      'The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.',
     ],
     [
       'one, not confirmed',
@@ -32,7 +32,7 @@ describe('what the question before a project’s end says of its visits', () => 
     [
       'several, all confirmed',
       { toCome: 3, told: 3 },
-      'The 3 visits still to come are cancelled, and their engineers and crews are told.',
+      'The 3 visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.',
     ],
     [
       'several, none confirmed',
@@ -42,12 +42,12 @@ describe('what the question before a project’s end says of its visits', () => 
     [
       'several, one confirmed',
       { toCome: 3, told: 1 },
-      'The 3 visits still to come are cancelled. One is confirmed, and its engineer or crew is told.',
+      'The 3 visits still to come are cancelled. One is confirmed, and the people of that visit who can sign in are told.',
     ],
     [
       'several, some confirmed',
       { toCome: 4, told: 2 },
-      'The 4 visits still to come are cancelled. 2 are confirmed, and their engineers and crews are told.',
+      'The 4 visits still to come are cancelled. 2 are confirmed, and the people of those visits who can sign in are told.',
     ],
     [
       'a number that could not be read',

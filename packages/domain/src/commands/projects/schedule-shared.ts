@@ -243,7 +243,8 @@ export async function requireOpenStep(
   }
   if (step.projectState !== 'active') {
     throw new DomainError('conflict', 'the project is not in progress', {
-      reason: 'slot_project_not_active',
+      // Only a project on hold can be resumed; one that ended stays so.
+      reason: step.projectState === 'on_hold' ? 'slot_project_on_hold' : 'slot_project_not_active',
     });
   }
   if (!step.open) {

@@ -1,5 +1,15 @@
 -- A project's end cancels its visits still to come (docs/03-roadmap-appendix/phase4.md §7.2), and a
--- visit booked at the same moment is never left behind.
+-- visit booked at the same moment is never left behind. A reply about a visit is not
+-- sent once its project has ended, and a suggestion overtaken by a visit or by the project's end is
+-- left out of the agent's record.
+ALTER TABLE "agent_actions" ADD COLUMN "overtaken_by" text;--> statement-breakpoint
+ALTER TABLE "visit_offers" ADD COLUMN "thanks_action_id" uuid;--> statement-breakpoint
+ALTER TABLE "visit_offers" ADD CONSTRAINT "visit_offers_thanks_action_id_agent_actions_id_fk" FOREIGN KEY ("thanks_action_id") REFERENCES "public"."agent_actions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "visit_offers_thanks_action_idx" ON "visit_offers" USING btree ("thanks_action_id");--> statement-breakpoint
+ALTER TABLE "agent_actions" ADD CONSTRAINT "agent_actions_overtaken_by_check" CHECK ("agent_actions"."overtaken_by" in ('step_visit', 'project_end'));--> statement-breakpoint
+ALTER TABLE "agent_actions" ADD CONSTRAINT "agent_actions_overtaken_check" CHECK ("agent_actions"."overtaken_by" is null or ("agent_actions"."autonomy" <> 'suggest' and "agent_actions"."state" <> 'proposed' and "agent_actions"."state" <> 'shadowed' and "agent_actions"."state" <> 'executed' and "agent_actions"."state" <> 'approved' and "agent_actions"."state" <> 'dismissed'));--> statement-breakpoint
+ALTER TABLE "visit_offers" ADD CONSTRAINT "visit_offers_thanks_check" CHECK ("visit_offers"."thanks_action_id" is null or "visit_offers"."chosen_at" is not null);
+--> statement-breakpoint
 
 -- 1. app.hold_visit_project(company, project): holds the project's row until the transaction ends,
 --    against its end and its hold (both lock it for update) and never against another visit's
@@ -247,5 +257,158 @@ begin
   update public.visit_offers set chosen_at = pg_catalog.now(), slot_id = p_slot
    where id = v_offer.id;
   return p_slot;
+end
+$$;
+--> statement-breakpoint
+
+-- 5. The picked time bound to the assistant's reply that gives thanks for it, as
+--    app.visit_offer_bind() binds an offer to the reply that carries its times: the Concierge's own
+--    reply action on the bound chat, once. Answers how many times it bound (none when already bound
+--    or not this chat's).
+create or replace function app.visit_pick_bind(p_slot uuid, p_action uuid) returns integer
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_thread uuid := app.agent_thread_id();
+  v_bound integer;
+begin
+  if app.user_id() is null or not app.has_perm('projects.visit.propose:own') then
+    raise exception 'projects.visit.propose is required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.agent_actions a
+                  where a.id = p_action and a.agent = 'agent:concierge'
+                    and a.action_type = 'messaging.reply.send'
+                    and a.input_json ->> 'threadId' = v_thread::text) then
+    raise exception 'the reply is not the assistant''s on this chat'
+      using errcode = 'check_violation', constraint = 'visit_offer_missing';
+  end if;
+  update public.visit_offers o set thanks_action_id = p_action
+   where o.slot_id = p_slot and o.thread_id = v_thread and o.thanks_action_id is null
+     and o.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+  get diagnostics v_bound = row_count;
+  return v_bound;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.visit_pick_bind(uuid, uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.visit_pick_bind(uuid, uuid) to app_user;
+--> statement-breakpoint
+
+-- 6. app.hold_visit_reply_project(reply): for the person sending the assistant's reply about a
+--    visit, holds the visit's project until the transaction ends, as app.hold_visit_project()
+--    does, so its end waits for the reply or the reply finds it ended. Answers whether it has
+--    ended; no for a reply about no visit or outside the request's companies.
+create or replace function app.hold_visit_reply_project(p_action uuid) returns boolean
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_state text;
+begin
+  if app.user_id() is null or not app.request_is_person()
+     or not app.has_perm('messaging.send:own') then
+    raise exception 'messaging.send, by a person, is required' using errcode = '42501';
+  end if;
+  select p.state into v_state
+    from public.projects p
+   where p.id in (select o.project_id from public.visit_offers o
+                   where (o.action_id = p_action or o.thanks_action_id = p_action)
+                     and o.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])))
+     for share;
+  return coalesce(v_state in ('completed', 'cancelled'), false);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.hold_visit_reply_project(uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.hold_visit_reply_project(uuid) to app_user;
+--> statement-breakpoint
+
+-- 7. app.visit_replies_of_ended_projects(replies): which of the assistant's replies about a visit
+--    can no longer be sent, their project having ended, for whoever acts on an Agent Inbox: the
+--    card says so before anyone presses. Ids alone, of the request's companies.
+create or replace function app.visit_replies_of_ended_projects(p_actions uuid[])
+  returns table (action_id uuid)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.request_is_person()
+     or not app.has_perm('agents.inbox.act:own') then
+    raise exception 'agents.inbox.act, by a person, is required' using errcode = '42501';
+  end if;
+  return query
+    select asked.id from pg_catalog.unnest(p_actions) asked(id)
+     where exists (select 1 from public.visit_offers o
+                     join public.projects p on p.id = o.project_id and p.entity_id = o.entity_id
+                    where (o.action_id = asked.id or o.thanks_action_id = asked.id)
+                      and o.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+                      and p.state in ('completed', 'cancelled'));
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.visit_replies_of_ended_projects(uuid[]) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.visit_replies_of_ended_projects(uuid[]) to app_user, app_reader;
+--> statement-breakpoint
+
+-- 8. What overtook a suggestion is written with its rejection, by whoever rejects it.
+grant update (overtaken_by) on agent_actions to app_user;
+--> statement-breakpoint
+
+-- 9. The nightly demotion check, without the suggestions overtaken; every other line and its
+--    grants stay as they are.
+create or replace function app.agent_demotion_check(
+  p_entity smallint, p_since timestamptz, p_until timestamptz, p_min_share numeric)
+  returns table (config_id uuid, agent text, action_type text, decided int, unedited int)
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  r record;
+  v_decided int;
+  v_unedited int;
+begin
+  if app.user_id() is null or not app.has_perm('agents.autonomy.demote:all') then
+    raise exception 'agents.autonomy.demote is required to check demotions' using errcode = '42501';
+  end if;
+  if p_entity is null or not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  if p_min_share is null or p_min_share <= 0 or p_min_share > 1 or p_since is null
+     or p_until is null or p_until < p_since then
+    raise exception 'the demotion rule is not valid' using errcode = '22023';
+  end if;
+  for r in
+    select c.id, c.agent, c.action_type from public.agent_configs c
+     where c.entity_id = p_entity and c.action_type is not null and c.autonomy = 'automatic'
+     order by c.agent, c.action_type
+  loop
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended('agent-config:' || r.agent, 0));
+    select count(*)::int,
+           (count(*) filter (where a.state = 'approved' and not a.edited))::int
+      into v_decided, v_unedited
+      from public.agent_actions a
+     where a.entity_id = p_entity and a.agent = r.agent and a.action_type = r.action_type
+       and a.autonomy = 'needs_approval' and a.state in ('approved', 'rejected')
+       and a.overtaken_by is null
+       and a.decided_at >= p_since and a.decided_at <= p_until;
+    select v_decided + count(*)::int,
+           v_unedited + (count(*) filter (where a.reversed_at is null))::int
+      into v_decided, v_unedited
+      from public.agent_actions a
+     where a.entity_id = p_entity and a.agent = r.agent and a.action_type = r.action_type
+       and a.state = 'executed' and a.created_at >= p_since and a.created_at <= p_until;
+    if v_decided > 0 and v_unedited < p_min_share * v_decided then
+      update public.agent_configs c
+         set autonomy = 'needs_approval', demoted_at = pg_catalog.now(),
+             demotion_cause = 'unedited_share_low', updated_by = app.user_id()
+       where c.id = r.id and c.autonomy = 'automatic';
+      if found then
+        config_id := r.id;
+        agent := r.agent;
+        action_type := r.action_type;
+        decided := v_decided;
+        unedited := v_unedited;
+        return next;
+      end if;
+    end if;
+  end loop;
 end
 $$;

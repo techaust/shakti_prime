@@ -646,6 +646,32 @@ describe('a site visit (J9)', () => {
     expect(visitOf({ pick: 1 }, { ...withVisits, openOffer: [] })).toBeNull();
   });
 
+  it('says when the answer asked for a visit the run did not list, whatever its reply is called', () => {
+    const unkept = (
+      visit: unknown,
+      f: ConciergeFilterFacts = withVisits,
+      extra: Record<string, unknown> = {},
+    ) =>
+      filterConciergeAnswer(JSON.stringify({ ...JSON.parse(answer(extra)), visit }), f, rules)
+        .visitUnkept;
+    const closed = { ...withVisits, openOffer: [] };
+    expect(unkept({ pick: 1 }, closed)).toBe(true);
+    expect(unkept({ pick: 3 })).toBe(true);
+    expect(unkept({ offer: 'P2' })).toBe(true);
+    for (const form of ['visit_pick', 'greeting']) {
+      const reply = { text: 'Thank you, we have noted the time you picked.', form };
+      expect(unkept({ pick: 1 }, closed, { reply })).toBe(true);
+    }
+    // A pick left aside because the chat goes to people is not kept either.
+    expect(unkept({ pick: 1 }, withVisits, { handoff: { reason: 'complaint' } })).toBe(true);
+    expect(unkept({ pick: 1 }, withVisits, { confidence: 'low' })).toBe(true);
+    // An ask the run carries on, an offer left aside for people, and an answer about no visit.
+    expect(unkept({ pick: 1 })).toBe(false);
+    expect(unkept({ offer: 'P1' })).toBe(false);
+    expect(unkept({ offer: 'P1' }, withVisits, { handoff: { reason: 'complaint' } })).toBe(false);
+    expect(unkept(null, closed)).toBe(false);
+  });
+
   it('refuses any other shape: a date, a time, an engineer or both keys', () => {
     for (const bad of [
       { pick: '2026-12-03T10:30:00+05:30' },

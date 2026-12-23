@@ -49,8 +49,8 @@ export const PROJECT_ORDER_CANCELLED_REASON = 'order_cancelled';
 
 /**
  * The cancel reasons the platform records on the visits still to come of a project that ended
- * (`app.cancel_visits_of_ended_project()`), by the state it ended in; the screens show each in
- * words from the catalogue.
+ * (`app.cancel_visits_of_ended_project()`), by the state it ended in. No screen shows them: the
+ * project's page says that it ended, and the Activity log names the command that ended it.
  */
 export const PROJECT_ENDED_VISIT_REASONS = {
   completed: 'project_completed',

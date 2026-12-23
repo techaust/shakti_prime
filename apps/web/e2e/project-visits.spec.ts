@@ -149,7 +149,7 @@ test.describe('as the Project Manager', () => {
     const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
     await expect(
       cancel.getByText(
-        'The one visit still to come is cancelled, and its engineer or crew is told.',
+        'The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.',
       ),
     ).toBeVisible();
 
@@ -166,7 +166,7 @@ test.describe('as the Project Manager', () => {
     ).toBeVisible();
     await expect(
       cancel.getByText(
-        'The 2 visits still to come are cancelled, and their engineers and crews are told.',
+        'The 2 visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.',
       ),
     ).toBeVisible();
     await expect(cancel.getByLabel('Reason')).toHaveValue('The customer moved away');

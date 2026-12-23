@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { inboxScope } from './inbox';
+import { repliesOfEndedVisits } from './visit-replies';
 import { checkShadowReader, istEndAfter, istStart } from './shadow-report';
 import {
   agentRefusals,
@@ -63,6 +64,7 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
   const [row] = await ctx.tx
     .select({
       itemId: i.id,
+      actionId: a.id,
       body: sql<string>`${a.inputJson} ->> 'body'`,
       createdAt: a.createdAt,
       autonomy: a.autonomy,
@@ -85,6 +87,7 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
     )
     .orderBy(desc(a.createdAt), desc(a.id))
     .limit(1);
+  const visitEnded = await repliesOfEndedVisits(ctx.tx, row === undefined ? [] : [row.actionId]);
   return ConciergeDraftDto.parse({
     draft:
       row === undefined
@@ -95,6 +98,7 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
             createdAt: row.createdAt.toISOString(),
             // A suggestion is only dismissed (agents.inbox.dismiss), never sent from the chat.
             decidable: row.autonomy !== 'suggest',
+            visitEnded: visitEnded.has(row.actionId),
           },
   });
 }

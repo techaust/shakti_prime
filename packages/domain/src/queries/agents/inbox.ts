@@ -1,5 +1,6 @@
 import {
   AgentRoleKeySchema,
+  CONCIERGE_ACTION_TYPES,
   DomainError,
   hasGrant,
   IdSchema,
@@ -23,6 +24,7 @@ import {
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
+import { repliesOfEndedVisits } from './visit-replies';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -173,6 +175,12 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         input: proposed,
       })),
   );
+  const visitEnded = await repliesOfEndedVisits(
+    ctx.tx,
+    page
+      .filter((r) => r.actionType === CONCIERGE_ACTION_TYPES.reply)
+      .map((r) => r.item.agentActionId),
+  );
   return {
     items: typed.map(({ row: r, type, proposed }) => {
       return InboxItemDto.parse({
@@ -188,6 +196,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         accountId: r.accountId,
         assigneeId: r.item.assigneeId,
         refusalReason: r.refusalReason,
+        visitEnded: visitEnded.has(r.item.agentActionId ?? ''),
         project: projects.get(r.item.id) ?? null,
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.

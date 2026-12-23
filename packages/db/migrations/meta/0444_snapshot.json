@@ -1,5 +1,5 @@
 {
-  "id": "51dc6753-dac9-4581-94ff-3e413a72d2ad",
+  "id": "637d80b3-ad6a-4a6b-9b3e-3b1a5a18742c",
   "prevId": "c5cd6c1e-67fe-461d-aa00-800ed238dfdb",
   "version": "7",
   "dialect": "postgresql",
@@ -918,6 +918,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "overtaken_by": {
+          "name": "overtaken_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reversed_at": {
           "name": "reversed_at",
           "type": "timestamp with time zone",
@@ -1280,6 +1286,14 @@
         "agent_actions_refusal_check": {
           "name": "agent_actions_refusal_check",
           "value": "\"agent_actions\".\"refusal_reason\" is null or (\"agent_actions\".\"autonomy\" <> 'shadow' and \"agent_actions\".\"autonomy\" <> 'suggest' and \"agent_actions\".\"autonomy\" <> 'automatic' and \"agent_actions\".\"refusal_reason\" ~ '^[a-z_]{1,64}$')"
+        },
+        "agent_actions_overtaken_by_check": {
+          "name": "agent_actions_overtaken_by_check",
+          "value": "\"agent_actions\".\"overtaken_by\" in ('step_visit', 'project_end')"
+        },
+        "agent_actions_overtaken_check": {
+          "name": "agent_actions_overtaken_check",
+          "value": "\"agent_actions\".\"overtaken_by\" is null or (\"agent_actions\".\"autonomy\" <> 'suggest' and \"agent_actions\".\"state\" <> 'proposed' and \"agent_actions\".\"state\" <> 'shadowed' and \"agent_actions\".\"state\" <> 'executed' and \"agent_actions\".\"state\" <> 'approved' and \"agent_actions\".\"state\" <> 'dismissed')"
         }
       },
       "isRLSEnabled": false
@@ -44505,6 +44519,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "thanks_action_id": {
+          "name": "thanks_action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -44616,6 +44636,21 @@
           "method": "btree",
           "with": {}
         },
+        "visit_offers_thanks_action_idx": {
+          "name": "visit_offers_thanks_action_idx",
+          "columns": [
+            {
+              "expression": "thanks_action_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "visit_offers_batch_chosen_unique": {
           "name": "visit_offers_batch_chosen_unique",
           "columns": [
@@ -44699,6 +44734,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "visit_offers_thanks_action_id_agent_actions_id_fk": {
+          "name": "visit_offers_thanks_action_id_agent_actions_id_fk",
+          "tableFrom": "visit_offers",
+          "tableTo": "agent_actions",
+          "columnsFrom": [
+            "thanks_action_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "visit_offers_created_by_principals_id_fk": {
           "name": "visit_offers_created_by_principals_id_fk",
           "tableFrom": "visit_offers",
@@ -44771,6 +44819,10 @@
         "visit_offers_chosen_check": {
           "name": "visit_offers_chosen_check",
           "value": "(\"visit_offers\".\"chosen_at\" is null) = (\"visit_offers\".\"slot_id\" is null)"
+        },
+        "visit_offers_thanks_check": {
+          "name": "visit_offers_thanks_check",
+          "value": "\"visit_offers\".\"thanks_action_id\" is null or \"visit_offers\".\"chosen_at\" is not null"
         }
       },
       "isRLSEnabled": false
