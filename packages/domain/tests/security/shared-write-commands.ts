@@ -98,6 +98,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'pricing.price.set',
       'procurement.quote.record',
       'procurement.quote.withdraw',
+      'voice.stop.set',
       'webhooks.event.replay',
     ],
   },

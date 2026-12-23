@@ -46,7 +46,7 @@ export function CardList({
           <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5">
             {item.fields.map((field) => (
               <div key={field.id} className="contents">
-                <dt className="text-text-muted text-sm">{field.label}</dt>
+                <dt className="text-text-muted text-body">{field.label}</dt>
                 <dd className={cn('min-w-0 break-words', field.numeric === true && 'tabular-nums')}>
                   {field.value}
                 </dd>
