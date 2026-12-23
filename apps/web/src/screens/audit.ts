@@ -332,6 +332,8 @@ const ACTIONS = {
   'auth.mobile.sign_in': 'mobileSignIn',
   'auth.mobile.sign_out': 'mobileSignOut',
   'auth.mobile.refresh_reused': 'mobileRefreshReused',
+  // SR1 sessions and lockout.
+  'auth.mobile.second_factor': 'mobileSecondFactor',
   'field.device.revoke': 'mobileDeviceRevoke',
   'admin.flag.set': 'featureFlagSet',
   // U1 vendors and supplier quotes.

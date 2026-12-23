@@ -30,6 +30,6 @@ if [ "$have" -lt "$want" ]; then
   fi
 fi
 # corepack cannot start pnpm 12; the session-start hook installs pnpm of package.json with npm.
-/usr/local/bin/npm install -g pnpm@12.6.0 >/tmp/cloud-setup-pnpm.log 2>&1 || echo "[cloud-setup] WARNING: pnpm did not install"
+/usr/local/bin/npm install -g pnpm@12.10.1 >/tmp/cloud-setup-pnpm.log 2>&1 || echo "[cloud-setup] WARNING: pnpm did not install"
 echo "[cloud-setup] done"
 exit 0
