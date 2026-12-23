@@ -115,4 +115,66 @@ describe('a scope is one company', () => {
       calls(`const a = () => read(ctx, 'a', q);`, 'packages/domain/src/ai/ask/tools.ts'),
     ).toEqual(['a q']);
   });
+
+  it('and the call is held to every query it runs, not to the first alone', () => {
+    expect(
+      calls(`import { hasGrant, listOnes, listTwos } from '@shakti/domain';
+        const all = () => executeQuery(p, {}, async (c) => {
+          const ones = await listOnes(c);
+          return hasGrant(p, 'x') ? [ones, await listTwos(c), await listOnes(c)] : [ones];
+        });`),
+    ).toEqual(['all listOnes, listTwos']);
+    // A statement written out in the call has no name of its own.
+    expect(
+      calls(`import { and, eq } from 'drizzle-orm';
+        const one = () => executeQuery(p, {}, (c) => c.tx.select().from(t).where(and(eq(a, b))));`),
+    ).toEqual(['one and']);
+  });
+
+  it('and what the assistants’ `reads()` is handed is named, called at once or given to a list', () => {
+    const tools = 'packages/domain/src/ai/ask/tools.ts';
+    expect(calls(`const a = () => reads(ctx, 'a')({}, (c) => listLeads(c, {}));`, tools)).toEqual([
+      'a listLeads',
+    ]);
+    expect(calls(`const a = () => listLeadsAcross(p, reads(ctx, 'a'), {});`, tools)).toEqual([
+      'a listLeadsAcross',
+    ]);
+  });
+});
+
+/** The reason a listed call stands under. */
+const reasonOf = (file: string, call: string) =>
+  SEVERAL_COMPANY_READS.find((g) => g.calls[file]?.includes(call) === true)?.reason;
+
+describe('a reason is no wider than it is true', () => {
+  it('says “as seeded” of a read whose grant is company-wide but whose rows a team may decide', () => {
+    for (const [file, call] of [
+      [
+        'apps/web/src/actions/crm-settings.ts',
+        'listCodedReferralPartners listCodedReferralPartners',
+      ],
+      ['apps/web/src/actions/crm-settings.ts', 'listCommissionRules listCommissionRules'],
+      ['apps/web/src/actions/crm-settings.ts', 'listReferralPartners listReferralPartners'],
+      ['apps/web/src/actions/home.ts', 'homeMargins.group homeMarginsGroup'],
+      ['apps/web/src/actions/job-costs.ts', 'readJobCostSummary readJobCostSummary'],
+      ['apps/web/src/actions/lead-sources.ts', 'unownedIngestLeads listUnownedIngestLeads'],
+      ['apps/web/src/actions/voice.ts', 'readVoiceCommands listVoiceCommands'],
+      [
+        'apps/web/src/observability/integration-health.ts',
+        'readIntegrationHealth.whatsapp readWhatsAppCounts',
+      ],
+      ['packages/domain/src/ai/ask/tools.ts', 'dealerCredit.run.rows listDealerCredit'],
+    ] as const) {
+      expect(reasonOf(file, call), call).toMatch(/^For the roles as seeded: /);
+    }
+  });
+
+  it('holds a member’s queue and board to a company, not to one’s own rows', () => {
+    for (const [file, call] of [
+      ['apps/web/src/actions/calling.ts', 'listCallQueue listCallQueue'],
+      ['apps/web/src/actions/converting.ts', 'loadConvertingBoard loadConvertingBoard'],
+    ] as const) {
+      expect(reasonOf(file, call), call).toMatch(/^Always with a company: /);
+    }
+  });
 });

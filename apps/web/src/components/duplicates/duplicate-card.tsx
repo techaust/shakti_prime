@@ -110,7 +110,6 @@ export function DuplicateCard({
   headingLevel?: 'h2' | 'h3';
 }) {
   const t = useTranslations('duplicates');
-  const errors = useTranslations('errors');
   const dismiss = useCommand(dismissDuplicate);
   const Heading = headingLevel;
   const headingId = `duplicate-${row.id}`;
@@ -173,7 +172,7 @@ export function DuplicateCard({
         ) : null}
       </div>
       {canMerge && row.mergeByManager ? (
-        <p className="text-text-muted text-sm">{errors('merge_ask_manager')}</p>
+        <p className="text-text-muted text-sm">{t('mergeByManager')}</p>
       ) : null}
       <FailureMessage failure={dismiss.failure} />
     </article>

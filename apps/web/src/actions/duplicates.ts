@@ -3,6 +3,7 @@
 import {
   DismissDuplicateInput,
   DomainError,
+  hasGrant,
   ListAccountDuplicatesInput,
   ListDuplicatesInput,
   MergeCustomersInput,
@@ -15,6 +16,7 @@ import {
   type DuplicateCandidateDto,
   type DuplicatePageDto,
   type LeadMergeDto,
+  type Principal,
 } from '@shakti/contracts';
 import {
   countMergeMoves,
@@ -86,15 +88,31 @@ function askManager(cause?: unknown): DomainError {
  * A change to a pair, its refusals worded for who meets them. Only a team lead is refused because
  * somebody else looks after a customer, and the sentence a caller reads tells them to ask their team
  * lead; and a team lead viewing several companies (`apart`) is not helped by "Switch to all
- * companies". Both read who can do it instead.
+ * companies". Both read who can do it instead. With one company chosen, all companies help a team
+ * lead only with a customer who is their own there as well, so theirs ends with the manager too.
  */
-async function pairChange<T>(apart: boolean, change: () => Promise<T>): Promise<T> {
+async function pairChange<T>(
+  principal: Principal,
+  apart: boolean,
+  change: () => Promise<T>,
+): Promise<T> {
   try {
     return await change();
   } catch (error) {
     const reason = error instanceof DomainError ? error.details?.reason : undefined;
     if (reason === 'customer_held_by_colleague' || (apart && reason === 'merge_other_company')) {
       throw askManager(error);
+    }
+    if (
+      reason === 'merge_other_company' &&
+      !hasGrant(principal.permissions, 'crm.lead.merge', 'entity')
+    ) {
+      throw new DomainError(
+        'conflict',
+        'a customer of the pair is with a company the team lead is not viewing',
+        { reason: 'merge_other_company_lead' },
+        { cause: error },
+      );
     }
     throw error;
   }
@@ -127,12 +145,15 @@ export async function mergeCustomers(
     const principal = await signedIn();
     const input = parseInput(MergeCustomersInput, rawInput);
     const meta = await requestMeta();
-    const { apart, scope } = await customerPairScope(
+    const { apart, scope, byManager } = await customerPairScope(
       principal,
       companyRead(principal, meta.requestId, 'mergeCustomers'),
       { entityId: input.entityId, accountIds: [input.keptAccountId, input.mergedAccountId] },
     );
-    return pairChange(apart, () =>
+    // The customer may have come to be shared since the dialog opened: say so, as the preview does,
+    // before the card is found missing from the whole request.
+    if (byManager) throw askManager();
+    return pairChange(principal, apart, () =>
       executeCommand(
         principal,
         { ...scope, requestId: meta.requestId },
@@ -157,7 +178,7 @@ export async function unmergeCustomers(
       companyRead(principal, meta.requestId, 'unmergeCustomers'),
       { entityId: input.entityId, mergeId: input.mergeId },
     );
-    return pairChange(apart, () =>
+    return pairChange(principal, apart, () =>
       executeCommand(
         principal,
         { ...scope, requestId: meta.requestId },
@@ -177,7 +198,7 @@ export async function mergeLeads(
     const principal = await signedIn();
     const input = parseInput(MergeLeadsInput, rawInput);
     const meta = await requestMeta();
-    return pairChange(false, () =>
+    return pairChange(principal, false, () =>
       executeCommand(
         principal,
         { ...leadPairScope(principal, input.entityId), requestId: meta.requestId },

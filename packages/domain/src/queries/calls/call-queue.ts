@@ -70,6 +70,25 @@ function checkCaller(ctx: Ctx): void {
   checkPermission(ctx.principal, 'calls.log', 'own');
 }
 
+/** What a queue is read under: the leads in it and the calls made. */
+const QUEUE_READ: readonly PermissionKey[] = ['calls.log', 'crm.lead.read'];
+
+/**
+ * Refuses a reader who may not see the leads another person works: they need `calls.log` at team
+ * scope, and a team reader the request of one company, where their team is. A request for several
+ * carries no team (`readsTeamsApart()`), so it would show them none of the person's leads and the
+ * screen would say there are none.
+ */
+export function checkMember(ctx: Pick<Ctx, 'principal' | 'entityIds'>, personId: string): void {
+  if (personId === ctx.principal.id) return;
+  checkPermission(ctx.principal, 'calls.log', 'team');
+  if (readsTeamsApart({ ...ctx.principal, entityIds: [...ctx.entityIds] }, QUEUE_READ)) {
+    throw new DomainError('validation_failed', 'a team member’s leads are read in one company', {
+      reason: 'member_needs_company',
+    });
+  }
+}
+
 /** The request's companies, narrowed to one when the input names it. */
 function companies(ctx: Ctx, entityId: number | undefined): number[] {
   if (entityId === undefined) return [...ctx.entityIds];
@@ -202,7 +221,8 @@ export function callQueuePageSql(
  * by score (highest first) and age (oldest first), keyset on that order. The page is read as of
  * one moment (`asOf`), which the cursor carries, so a lead does not jump between pages as calls
  * fall due. `callerId` names a member of the caller's team (a team lead's view, `calls.log` at
- * team scope or wider); RLS still decides which of their leads the reader sees. Only the page's
+ * team scope or wider, a team reader in one company: `checkMember()`); RLS still decides which of
+ * their leads the reader sees. Only the page's
  * customers are read after: name, village, the main phone's last four digits and whether consent
  * to calls was withdrawn.
  */
@@ -214,7 +234,7 @@ export async function listCallQueue(
   const input = parseQueryInput(ListCallQueueInput, rawInput, 'calls.queue.list');
   checkCaller(ctx);
   const callerId = input.callerId ?? ctx.principal.id;
-  if (callerId !== ctx.principal.id) checkPermission(ctx.principal, 'calls.log', 'team');
+  checkMember(ctx, callerId);
   const entityIds = companies(ctx, input.entityId);
   const after = input.cursor === undefined ? undefined : decodeCursor(QueueCursor, input.cursor);
   const asOf = after === undefined ? now : new Date(after.asOf);
@@ -569,9 +589,6 @@ export async function listTeamQueuesAcross(
     ),
   );
 }
-
-/** What a queue is counted under: the leads in it and the calls made. */
-const QUEUE_READ: readonly PermissionKey[] = ['calls.log', 'crm.lead.read'];
 
 type TeamQueuesInput = z.output<typeof ListTeamQueuesInput>;
 

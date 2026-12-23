@@ -14,14 +14,24 @@ import {
   outcomeForKey,
   queueInput,
   shortcutFor,
+  withNextPage,
   type MemberQueue,
+  type ViewedCompanies,
 } from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { DialNumber, Key, Outcomes, Panel, Search, UnsavedCalls } from './calling-parts';
+import {
+  DialNumber,
+  Key,
+  LeadCompany,
+  Outcomes,
+  Panel,
+  Search,
+  UnsavedCalls,
+} from './calling-parts';
 import { useCallLogging } from './use-call-logging';
 import { useOpenLead } from './use-open-lead';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
@@ -194,11 +204,13 @@ export function CallingScreen({
   initialQueue,
   initialLead,
   member,
+  companies,
 }: {
   initialQueue: CallQueuePageDto;
   initialLead: CallLeadDto | null;
   /** The team member whose queue a team lead is viewing; absent for the caller's own. */
   member?: MemberQueue;
+  companies: ViewedCompanies;
 }) {
   const t = useTranslations('calling');
   const [queue, setQueue] = useState(initialQueue);
@@ -261,7 +273,7 @@ export function CallingScreen({
     moreQuery.load(
       () => listCallQueue(queueInput(member, cursor)),
       (page) => {
-        setQueue((all) => ({ ...page, items: [...all.items, ...page.items] }));
+        setQueue((all) => withNextPage(all, page));
       },
     );
   }
@@ -275,6 +287,7 @@ export function CallingScreen({
         >
           <Search
             inputRef={searchRef}
+            companies={companies}
             onOpen={(hit) => {
               open({ entityId: hit.entityId, opportunityId: hit.id });
             }}
@@ -313,6 +326,7 @@ export function CallingScreen({
                   >
                     {lead.customerName}
                   </h2>
+                  <LeadCompany companies={companies} entityId={lead.entityId} />
                   <p className="text-text-muted text-sm">
                     {t('lead.stage', { pipeline: lead.pipelineName, stage: lead.stageName })}
                     {lead.village === null ? '' : ` · ${lead.village}`}

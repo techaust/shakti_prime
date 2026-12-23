@@ -132,17 +132,24 @@ export async function listInboxAcross(
   const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
   return inboxPage(
     input,
-    await readAcrossCompanies(principal, INBOX_READ, undefined, read, (ctx) =>
+    await readAcrossCompanies(principal, inboxGrants(), undefined, read, (ctx) =>
       readInbox(ctx, input),
     ),
   );
 }
 
-/** What an item is read under, and the customer its card names. */
-const INBOX_READ: readonly PermissionKey[] = [
+/**
+ * What an item is read under: the inbox's own grant, those of the work a suggestion proposes
+ * (`decidable()`), and those of the customer and the chat its card names. The list and its count
+ * go by the same ones.
+ */
+const inboxGrants = (): readonly PermissionKey[] => [
   'agents.inbox.act',
   'crm.account.read',
   'crm.lead.read',
+  ...Object.values(AGENT_ACTION_TYPES).flatMap((type) =>
+    type.requirements.map((r) => r.permission),
+  ),
 ];
 
 const INBOX_ORDER: MergeOrder = {
@@ -377,13 +384,7 @@ export async function countInboxAcross(
   principal: Principal,
   read: CompanyRead,
 ): Promise<InboxCountDto> {
-  const counts = await readAcrossCompanies(
-    principal,
-    ['agents.inbox.act'],
-    undefined,
-    read,
-    countInbox,
-  );
+  const counts = await readAcrossCompanies(principal, inboxGrants(), undefined, read, countInbox);
   return {
     open: Math.min(
       counts.reduce((sum, c) => sum + c.open, 0),

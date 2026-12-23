@@ -13,7 +13,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { readAcrossCompanies, readsTeamsApart, type CompanyRead } from '../across-companies';
 import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
@@ -111,7 +111,8 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
 /**
  * The notices of a whole request: the notices are the person's own, but a teammate's customer,
  * quote or order is read with their team, so a team reader's are read company by company
- * (`readAcrossCompanies()`) and name what each company would show them.
+ * (`readAcrossCompanies()`) and name what each company would show them. A notice of one company may
+ * be about a customer of the reader's own in another, whom only the whole request names.
  */
 export async function listNoticesAcross(
   principal: Principal,
@@ -119,12 +120,35 @@ export async function listNoticesAcross(
   rawInput: unknown,
 ): Promise<NoticePageDto> {
   const input = parseQueryInput(ListNoticesInput, rawInput, 'notifications.list');
-  return noticePage(
+  const page = noticePage(
     input,
     await readAcrossCompanies(principal, NAMES_READ, undefined, read, (ctx) =>
       readNotices(ctx, input),
     ),
   );
+  const unnamed = page.items.flatMap((n) =>
+    n.customerName === null && n.accountId !== null ? [n.accountId] : [],
+  );
+  if (unnamed.length === 0 || !readsTeamsApart(principal, NAMES_READ)) return page;
+  const names = await read({}, (ctx) => customerNames(ctx, unnamed));
+  return {
+    ...page,
+    items: page.items.map((n) =>
+      n.customerName === null && n.accountId !== null
+        ? { ...n, customerName: names.get(n.accountId) ?? null }
+        : n,
+    ),
+  };
+}
+
+/** The names of the customers the caller may read, by id. */
+async function customerNames(ctx: Ctx, ids: readonly string[]): Promise<Map<string, string>> {
+  const a = schema.accounts;
+  const rows = await ctx.tx
+    .select({ id: a.id, name: a.name })
+    .from(a)
+    .where(inArray(a.id, [...new Set(ids)]));
+  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 /** What the names on a notice are read under. */

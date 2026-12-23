@@ -376,6 +376,8 @@
     "merge_lead_closed": "One of these leads is already won or lost, so they cannot be merged.",
     "merge_customers_first": "These leads belong to two different customers. Merge the customers first, then the leads.",
     "merge_other_company": "One of these customers is also with a company of the group you aren't working in now. Switch to all companies, or ask someone who works for both.",
+    "merge_other_company_lead": "One of these customers is also with a company of the group you aren't working in now. If you look after them there too, switch to all companies. If not, ask a General Manager or an Executive to do this.",
+    "member_needs_company": "Open this person from My team, where each person is listed with their company.",
     "merge_undo_later_first": "Someone has since merged this customer into another one. Undo that later merge first.",
     "merge_leads_other_segment": "These leads are for different kinds of work, so you can't merge them.",
     "merge_leads_two_partners": "Each lead came from a different referral partner, so you can't merge them. Close the lead that shouldn't count instead.",
@@ -7020,6 +7022,7 @@
     "myQueue": "My queue",
     "myTeam": "My team",
     "viewing": "{name}'s queue",
+    "viewingIn": "{name}'s queue in {company}",
     "backToTeam": "Back to my team",
     "viewLabel": "Queues",
     "queue": {
@@ -7193,6 +7196,7 @@
       "lead": "Possible duplicate lead"
     },
     "match": "{confidence}% match",
+    "mergeByManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to merge them.",
     "reason": {
       "phone": "Same phone number",
       "name_village": "Same name and village"
@@ -8778,6 +8782,7 @@
     "myTeam": "My team",
     "viewLabel": "Leads shown",
     "viewing": "{name}'s leads",
+    "viewingIn": "{name}'s leads in {company}",
     "backToTeam": "Back to my team",
     "teamIntro": "Choose a person of your team to see their leads and what they should do next.",
     "teamCaption": "People of your team",

@@ -9,8 +9,14 @@ import ts from 'typescript';
  * carries none, and row security then shows a team lead only what is their own: an empty list, or a
  * figure that is too low, and no error. `several-company-reads.test.ts` holds the two together.
  *
- * What it cannot see, so a reviewer must: whether a reason is true, and a wrapper of these calls
- * with a name of its own (give it a line in `WRAPPERS`).
+ * What it cannot see, so a reviewer must:
+ * - whether a reason is true, and what a listed call is given: one of `own rows` handed a colleague's
+ *   id, or a scope written as the person's first company;
+ * - a list turned back to its plain query while an `…Across` name still stands in the same function;
+ * - a query called inside a helper of the file that a listed call runs: the entry names the helper;
+ * - the two calls or `companyRead()` under another name: a wrapper (give it a line in `WRAPPERS`), a
+ *   constant that holds one, or `import * as` (which lint refuses);
+ * - a read in `packages/domain/src` outside `ai`, whose caller hands in its context.
  */
 
 /**
@@ -26,7 +32,7 @@ export type SeveralCompanies = 'across' | 'narrowed' | 'own rows' | 'no team rul
 export interface ReadGroup {
   word: SeveralCompanies;
   reason: string;
-  /** `<file>`: each call as `<functions it stands in> <query it runs>`, once per call. */
+  /** `<file>`: each call as `<functions it stands in> <every query it runs>`, once per call. */
   calls: Record<string, string[]>;
 }
 
@@ -57,6 +63,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/quotes.ts': ['listQuotes read'],
       'apps/web/src/actions/search.ts': ['searchPalette.found read'],
       'apps/web/src/ask/route-deps.ts': ['askRouteDeps.labels read'],
+      'packages/domain/src/ai/ask/tools.ts': [
+        'listLeadsTool.run.withStages query, listPipelines',
+        'listOrdersTool.run.page listSalesOrdersAcross',
+        'listQuotesTool.run.page listQuotesAcross',
+        'readTeams.parts readAcrossCompanies',
+      ],
     },
   },
   {
@@ -72,7 +84,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
-      'apps/web/src/actions/crm.ts': ['loadAccount360 loadAccount360'],
+      'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
       'apps/web/src/actions/duplicates.ts': [
         'dismissDuplicate.scope companyRead',
         'mergeCustomers companyRead',
@@ -80,7 +92,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'unmergeCustomers companyRead',
       ],
       'apps/web/src/actions/messaging.ts': ['listAccountThreads listAccountThreads'],
-      'apps/web/src/screens/messaging/thread-view.ts': ['readThreadView readWhatsAppThread'],
+      'apps/web/src/screens/messaging/thread-view.ts': [
+        'readThreadView readWhatsAppThread, activeWhatsAppNumber',
+      ],
     },
   },
   {
@@ -118,8 +132,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'narrowed',
     reason:
-      'Always with a company: every page names it. Without one the screen would be wrong for a team lead, so no page may leave it out.',
+      'Always with a company: every page names it. Without one the screen would be wrong for a team lead, so no page may leave it out. The two workspaces read one’s own leads without one, and refuse a team lead of several companies another person’s (`checkMember()`).',
     calls: {
+      'apps/web/src/actions/calling.ts': ['listCallQueue listCallQueue'],
+      'apps/web/src/actions/converting.ts': ['loadConvertingBoard loadConvertingBoard'],
       'apps/web/src/actions/crm.ts': [
         'listBoardLeads listBoardLeads',
         'listBoardStageLeads listBoardStageLeads',
@@ -130,11 +146,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'own rows',
     reason:
-      'The person’s own queue, notices, conversations, sign-ins, expenses and settings, or the file they are uploading.',
+      'The person’s own notices, conversations, sign-ins, expenses and settings, or the file they are uploading.',
     calls: {
       'apps/web/src/actions/ask.ts': ['listAskConversations listAskConversations'],
-      'apps/web/src/actions/calling.ts': ['listCallQueue listCallQueue'],
-      'apps/web/src/actions/converting.ts': ['loadConvertingBoard loadConvertingBoard'],
       'apps/web/src/actions/expenses.ts': ['getMyExpenses getMyExpenses'],
       'apps/web/src/actions/field.ts': ['listMobileDevices listMobileDevices'],
       'apps/web/src/actions/files.ts': ['fileStatus.file getFile'],
@@ -146,10 +160,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/profile.ts': ['listSavedViews listSavedViews'],
       'apps/web/src/actions/sign-ins.ts': ['listOwnSignIns listOwnSignIns'],
-      'apps/web/src/actions/voice.ts': [
-        'readVoiceCommands listVoiceCommands',
-        'readVoiceToday voiceToday',
-      ],
+      'apps/web/src/actions/voice.ts': ['readVoiceToday voiceToday, readVoiceStopped'],
       'apps/web/src/auth/mobile-routes.ts': ['defaultMobileDeps.profile fieldAppProfile'],
       'apps/web/src/auth/voice-principal.ts': ['defaultDeps.live liveVoiceSession'],
       'apps/web/src/files/uploads.ts': [
@@ -190,14 +201,14 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm-settings.ts': [
-        'listCodedReferralPartners listCodedReferralPartners',
-        'listCommissionRules listCommissionRules',
         'listDispositions listDispositions',
-        'listReferralPartners listReferralPartners',
         'listScoreRules listScoreRules',
-        'pipelineSettings listPipelineSettings',
+        'pipelineSettings listPipelineSettings, listLeadSources',
       ],
-      'apps/web/src/actions/crm.ts': ['leadFormOptions listPipelines'],
+      'apps/web/src/actions/crm.ts': [
+        'leadFormOptions listPipelines, listLeadSources',
+        'loadAccount360.canArchiveGroupTags requestCoversAllCompanies',
+      ],
       'apps/web/src/actions/files.ts': [
         'filesAwaitingChecks.count countFilesAwaitingChecks',
         'listCompanyBranding listCompanyFiles',
@@ -208,7 +219,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listShifts listShifts',
       ],
       'apps/web/src/actions/imports.ts': ['listImportJobs listImportJobs'],
-      'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
       'apps/web/src/actions/org.ts': ['listEntities listEntities'],
       'apps/web/src/actions/pin-codes.ts': ['lookupPin lookupPin'],
       'apps/web/src/actions/pricing.ts': [
@@ -251,7 +261,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readIntegrationHealth.jobs readScheduledJobs',
         'readIntegrationHealth.outbox readOutboxHealth',
         'readIntegrationHealth.stored readWebhookHealth',
-        'readIntegrationHealth.whatsapp readWhatsAppCounts',
       ],
     },
   },
@@ -303,13 +312,27 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'no team rule',
     reason:
-      'For the roles as seeded: only a grant over whole companies opens them. Each also reads the order by its own row rule, so a role given that grant and a team’s customers would miss a teammate’s order with several companies chosen.',
+      'For the roles as seeded: only a grant over whole companies opens them. Each also reads orders, customers, leads or chats by their own row rule, so a role given that grant and only a team’s customers and leads would miss a teammate’s with several companies chosen.',
     calls: {
+      'apps/web/src/actions/crm-settings.ts': [
+        'listCodedReferralPartners listCodedReferralPartners',
+        'listCommissionRules listCommissionRules',
+        'listReferralPartners listReferralPartners',
+      ],
       'apps/web/src/actions/dispatch-gates.ts': [
         'readDispatchGates readDispatchGates',
+        'readDispatchHolds readDispatchHolds',
         'readOrderDispatchGates readOrderDispatchGates',
       ],
+      'apps/web/src/actions/home.ts': ['homeMargins.group homeMarginsGroup'],
       'apps/web/src/actions/inventory-reports.ts': ['readBackorders readBackorders'],
+      'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
+      'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
+      'apps/web/src/actions/voice.ts': ['readVoiceCommands listVoiceCommands'],
+      'apps/web/src/observability/integration-health.ts': [
+        'readIntegrationHealth.whatsapp readWhatsAppCounts',
+      ],
+      'packages/domain/src/ai/ask/tools.ts': ['dealerCredit.run.rows listDealerCredit'],
     },
   },
   {
@@ -346,7 +369,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getPhotoCaptures readPhotoCaptures',
         'getProjectSurvey readProjectSurvey',
       ],
-      'apps/web/src/sync/routes.ts': ['syncPullRoute.outcome syncPull'],
+      'apps/web/src/sync/routes.ts': ['syncPullRoute.outcome syncPull, syncCursorKey'],
     },
   },
   {
@@ -356,6 +379,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/knowledge.ts': [
         'listFiles listKnowledgeFiles',
+        'openKnowledgeFile.file openVaultFile',
+        'playKnowledgeRecording.file openVaultFile',
         'readFile.file getKnowledgeFile',
         'searchKnowledge.hits searchKnowledge',
       ],
@@ -368,19 +393,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'packages/domain/src/ai/ask/tools.ts': [
         'companyNames.rows listEntities',
-        'dealerCredit.run.rows listDealerCredit',
-        'findItems.run listItems',
+        'findItems.run listItems, itemCostsFor',
         'readPlaybook.run.all approvedPlaybook',
         'searchVault.run.hits searchKnowledge',
       ],
-    },
-  },
-  {
-    word: 'no team rule',
-    reason: 'Costs and salaries are read with a grant over whole companies, or not at all.',
-    calls: {
-      'apps/web/src/actions/home.ts': ['homeMargins.group homeMarginsGroup'],
-      'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
     },
   },
   {
@@ -430,8 +446,11 @@ const READERS = ['executeQuery', 'withRequestContext'];
 
 /** The wrappers that hand a scope on, by the file that has them: a call of one is a call too. */
 const WRAPPERS: Record<string, string[]> = {
-  'packages/domain/src/ai/ask/tools.ts': ['read'],
+  'packages/domain/src/ai/ask/tools.ts': ['read', 'reads'],
 };
+
+/** The functions a call's own function uses that read nothing. */
+const NO_QUERY = ['hasGrant'];
 
 /** `companyRead()` of the server actions' support file, wherever it is imported. */
 const COMPANY_READ = 'companyRead';
@@ -531,22 +550,40 @@ function oneCompany(scope: ts.Expression, values: ReturnType<typeof valuesOf>): 
   return false;
 }
 
-/** The query a call runs: the function given, or the first one the function given calls. */
-function queryOf(run: ts.Expression | undefined, imports: ReturnType<typeof importsOf>): string {
-  const named = (name: string) => imports.get(name)?.name ?? name;
+/**
+ * The queries a call runs, in the order they stand: the function given, or every one the function
+ * given calls. A statement written out in it goes by the first of its operators, and a helper that
+ * is no query (a permission asked of the grants) is left out.
+ */
+function queriesOf(run: ts.Expression | undefined, imports: ReturnType<typeof importsOf>): string {
   if (run === undefined) return '';
-  if (ts.isIdentifier(run)) return named(run.text);
-  let found = '';
+  if (ts.isIdentifier(run)) return imports.get(run.text)?.name ?? run.text;
+  const found = new Set<string>();
+  const operators: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (found !== '') return;
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      found = named(node.expression.text);
-      return;
+      const { name, from } = imports.get(node.expression.text) ?? {
+        name: node.expression.text,
+        from: '',
+      };
+      if (from === 'drizzle-orm') operators.push(name);
+      else if (!NO_QUERY.includes(name)) found.add(name);
     }
     ts.forEachChild(node, visit);
   };
   visit(run);
-  return found;
+  return found.size > 0 ? [...found].join(', ') : (operators[0] ?? '');
+}
+
+/**
+ * What a wrapper that returns a read is handed: the query the read is called with at once
+ * (`reads(ctx, name)(scope, query)`), or the query the read itself is given to.
+ */
+function handedTo(call: ts.CallExpression, imports: ReturnType<typeof importsOf>): string {
+  const parent = call.parent;
+  if (!ts.isCallExpression(parent)) return '';
+  if (parent.expression === call) return queriesOf(parent.arguments[1], imports);
+  return queriesOf(ts.isIdentifier(parent.expression) ? parent.expression : undefined, imports);
 }
 
 /** The reads of one file that are not of one company. */
@@ -581,7 +618,11 @@ export function severalCompanyReads(file: string, text: string): FoundRead[] {
       const several =
         wrapper || perCompany || (reader && (scope === undefined || !oneCompany(scope, values)));
       if (several) {
-        const query = perCompany ? COMPANY_READ : queryOf(node.arguments[2] ?? run, imports);
+        const query = perCompany
+          ? COMPANY_READ
+          : wrapper && run === undefined
+            ? handedTo(node, imports)
+            : queriesOf(run, imports);
         found.push({
           file,
           call: `${within.map((w) => w.name).join('.')} ${query}`.trim(),

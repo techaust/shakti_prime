@@ -59,6 +59,7 @@ import {
   listMyTasksAcross,
   listTimeline as listTimelineQuery,
   loadAccount360 as loadAccount360Query,
+  requestCoversAllCompanies,
   recordConsent as recordConsentCommand,
   rescheduleTask as rescheduleTaskCommand,
   tagLead as tagLeadCommand,
@@ -391,21 +392,29 @@ export async function listCustomers(rawInput: unknown): Promise<ActionResult<Cus
 /**
  * Account 360: one customer as a company of the request deals with them. A team lead viewing
  * several companies reads the company the address names alone, so every customer their lists show
- * opens (`customerScope()`).
+ * opens (`customerScope()`); a tag of the whole group leaves the list in all they view
+ * (`archiveTag()`), so whether that is offered is asked of the whole request.
  */
 export async function loadAccount360(rawInput: unknown): Promise<ActionResult<Account360Dto>> {
   return toResult('loadAccount360', async () => {
     const principal = await signedIn();
     const input = parseInput(LoadAccount360Input, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    const scope = customerScope(principal, input.entityId);
+    const view = await executeQuery(
       principal,
-      { ...customerScope(principal, input.entityId), requestId },
+      { ...scope, requestId },
       (context) => loadAccount360Query(context, input),
-      {
-        name: 'loadAccount360',
-      },
+      { name: 'loadAccount360' },
     );
+    if (scope.entityIds === undefined || !view.canManageTags) return view;
+    const canArchiveGroupTags = await executeQuery(
+      principal,
+      { requestId },
+      (context) => requestCoversAllCompanies(context),
+      { name: 'loadAccount360' },
+    );
+    return { ...view, canArchiveGroupTags };
   });
 }
 

@@ -6,10 +6,11 @@ import type {
   LeadSearchHitDto,
   LogCallResultDto,
 } from '@shakti/contracts';
-import { Button, Input } from '@shakti/ui';
+import { Button, cn, Input } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { searchCallLeads } from '../../actions/calling';
+import type { ViewedCompanies } from '../../screens/calling';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatDateTime, formatPhone } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
@@ -31,6 +32,20 @@ export function Panel({ id, title, children }: { id: string; title: string; chil
       </h2>
       {children}
     </section>
+  );
+}
+
+/** The company a lead is with, while several are viewed. */
+export function LeadCompany({
+  companies,
+  entityId,
+}: {
+  companies: ViewedCompanies;
+  entityId: number;
+}) {
+  const name = companies?.[entityId];
+  return name === undefined ? null : (
+    <span className="text-text-muted max-w-full truncate text-sm">{name}</span>
   );
 }
 
@@ -224,12 +239,17 @@ export function savedMessage(
   }
 }
 
-/** The workspace's search (`/`): the caller's leads by name, village or phone. */
+/**
+ * The workspace's search (`/`): the caller's leads by name, village or phone. A customer of two
+ * companies is a lead of each under one name, so with several companies viewed each names its own.
+ */
 export function Search({
   inputRef,
+  companies,
   onOpen,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
+  companies: ViewedCompanies;
   onOpen: (hit: LeadSearchHitDto) => void;
 }) {
   const t = useTranslations('calling.search');
@@ -272,15 +292,19 @@ export function Search({
             <li key={hit.id}>
               <Button
                 variant="ghost"
-                className="w-full justify-start"
+                className={cn(
+                  'w-full justify-start',
+                  companies !== undefined && 'h-auto flex-col items-start gap-0.5 py-1.5',
+                )}
                 onClick={() => {
                   setHits(undefined);
                   onOpen(hit);
                 }}
               >
-                <span className="truncate">
+                <span className="max-w-full truncate">
                   {[hit.customerName, hit.village].filter((v) => v !== null).join(' · ')}
-                </span>
+                </span>{' '}
+                <LeadCompany companies={companies} entityId={hit.entityId} />
               </Button>
             </li>
           ))}
