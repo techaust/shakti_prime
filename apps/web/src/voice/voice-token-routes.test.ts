@@ -1,11 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // The voice worker's token is accepted only where live voice needs it (docs/07-security.md §3.4):
 // a voice session acts as its person, so every route that takes the token widens what a session
 // can do. The modules that read the token, and the routes that reach them, are listed here; a new
 // one fails this test until it is added with its reason.
+
+// Each test reads the app's whole source, slow beside other checks.
+vi.setConfig({ testTimeout: 60_000 });
 
 const src = fileURLToPath(new URL('../', import.meta.url));
 

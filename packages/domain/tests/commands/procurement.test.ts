@@ -21,6 +21,7 @@ import { recordVendorQuote, withdrawVendorQuote } from '../../src/commands/procu
 import { archiveVendor, createVendor, updateVendor } from '../../src/commands/procurement/vendors';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import {
+  findVendorsNamed,
   readQuoteComparison,
   getVendor,
   listVendors,
@@ -104,6 +105,54 @@ const NO_PO_WRITE = [
   'agent:sizing',
   'agent:chief',
 ] as const;
+
+describe('findVendorsNamed', () => {
+  const named = (who: Principal, name: string) =>
+    asPrincipal(who, (context) => findVendorsNamed(context, { name }));
+
+  it('answers the active vendors of a name however it is typed, with what tells them apart', async () => {
+    const name = vendorName('Twin');
+    const ids = gstin();
+    const registered = await run<VendorOut>(manager, createVendor, {
+      name,
+      gstin: ids.gstin,
+      address: { city: 'Sikar' },
+    });
+    const plain = await run<VendorOut>(manager, createVendor, { name: `${name.toUpperCase()}.` });
+    const archived = await run<VendorOut>(manager, createVendor, { name });
+    await run(manager, archiveVendor, { vendorId: archived.id });
+    await run(manager, createVendor, { name: `${name} and Sons` });
+
+    // The list is the group's, so a person of one company is told of the same vendors.
+    for (const who of [manager, managerOne]) {
+      const found = await named(who, ` ${name.toLowerCase().replaceAll(' ', '-')} `);
+      expect(found.vendors).toHaveLength(2);
+      expect(found.vendors).toEqual(
+        expect.arrayContaining([
+          { id: registered.id, name, gstin: ids.gstin, city: 'Sikar' },
+          { id: plain.id, name: `${name.toUpperCase()}.`, gstin: null, city: null },
+        ]),
+      );
+    }
+    expect(await named(manager, vendorName('nobody'))).toEqual({ vendors: [] });
+    // A name with no letter or digit to compare matches nothing, never every such name.
+    expect(await named(manager, '...')).toEqual({ vendors: [] });
+  });
+
+  it('puts five forward at most', async () => {
+    const name = vendorName('Many');
+    for (let i = 0; i < 6; i += 1) await run(manager, createVendor, { name });
+    expect((await named(manager, name)).vendors).toHaveLength(5);
+  });
+
+  it('is refused to whoever reads no vendor', async () => {
+    for (const role of ['tele_caller_cc', 'hr_admin'] as const) {
+      await expect(named(principalFor(role, [1]), 'Anyone')).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    }
+  });
+});
 
 describe('procurement.vendor.create / update / archive', () => {
   it('is denied to every role without procurement.po.write and to every agent', async () => {

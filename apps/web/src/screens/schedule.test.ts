@@ -3,11 +3,14 @@ import {
   addDays,
   boardColumns,
   boardDays,
+  bookVisitHref,
+  dayInWords,
   dayPoints,
   isDay,
   istInstant,
   istTime,
   checkInputOf,
+  lastMinuteAway,
   lengthMinutes,
   mapTileUrlFrom,
   moveToCell,
@@ -48,6 +51,11 @@ describe('the board days and columns', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   });
 
+  it('says a day in words, with its date', () => {
+    expect(dayInWords('2098-06-02')).toBe('Monday, 2 June 2098');
+    expect(dayInWords('2027-01-01')).toBe('Friday, 1 January 2027');
+  });
+
   it('shows the hours 08:00 to 19:00 for a day', () => {
     const hours = boardColumns('2026-12-03', 'day');
     expect(hours[0]).toBe('2026-12-03T08');
@@ -68,6 +76,9 @@ describe('the board days and columns', () => {
     expect(
       scheduleHref({ entityId: 2, tab: 'away', day: '2026-12-03', range: 'day', view: 'crew' }),
     ).toBe('/projects/schedule?company=2&tab=away&day=2026-12-03&range=day&view=crew');
+    expect(bookVisitHref(2, 'the-project')).toBe(
+      '/projects/schedule?company=2&tab=queue&project=the-project',
+    );
   });
 });
 
@@ -142,6 +153,19 @@ describe('IST times', () => {
       { id: 'c', startsAt: at('2026-12-04T10:00'), ...base },
     ];
     expect(dayPoints(slots as never, '2026-12-03').map((s) => s.id)).toEqual(['a']);
+  });
+});
+
+describe('the end of a time away, as people read it', () => {
+  it('ends at 23:59 on the last day when the stored end is midnight in India', () => {
+    // Leave from 7 to 8 April ends at the midnight after the 8th, which is 18:30 UTC on the 8th.
+    expect(lastMinuteAway('2036-04-08T18:30:00.000Z')).toBe(at('2036-04-08T23:59'));
+    expect(lastMinuteAway('2036-03-31T18:30:00.000Z')).toBe(at('2036-03-31T23:59'));
+  });
+
+  it('leaves every other end as it is, midnight in UTC included', () => {
+    for (const end of [at('2036-04-08T23:59'), at('2036-04-08T00:01'), '2036-04-08T00:00:00.000Z'])
+      expect(lastMinuteAway(end)).toBe(end);
   });
 });
 
@@ -241,6 +265,7 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       entityId: 2,
       projectId: 'project-9',
       milestoneId: 'step-9',
+      subsidyStage: null,
       label: 'PRJ/0009',
     };
     const plan = targetPlan(propose, '2026-12-01');
@@ -253,8 +278,13 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       entityId: 2,
       projectId: 'project-9',
       milestoneId: 'step-9',
+      subsidyStage: null,
       ...visit,
       overrideReason: 'reason',
     });
+    // A PM Surya Ghar project's visit names its stage and no step.
+    expect(
+      saveInputOf({ ...propose, milestoneId: null, subsidyStage: 'installation' }, visit, null),
+    ).toMatchObject({ milestoneId: null, subsidyStage: 'installation' });
   });
 });

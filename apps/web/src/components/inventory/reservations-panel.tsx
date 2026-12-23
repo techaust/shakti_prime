@@ -337,7 +337,7 @@ function ChangeDialog({
           <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button
               type="submit"

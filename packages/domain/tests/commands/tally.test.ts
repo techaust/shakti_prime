@@ -183,12 +183,15 @@ describe('Admin › Integrations › Tally', () => {
 
   it('refuses anyone without admin.integrations.write, and an agent', async () => {
     const key = newConnectorKey();
-    for (const who of [accounts, principalFor('agent:chief', [1])]) {
+    for (const who of [
+      await createTestPrincipal('accounts', [1, 2, 3, 4]),
+      principalFor('agent:chief', [1, 2, 3, 4]),
+    ]) {
       expect(
         await failure(
           executeCommand(
             who,
-            { entityIds: [1] },
+            { entityIds: [1, 2, 3, 4] },
             registerTallyConnector,
             { name: 'refused', key: key.key },
             sealing,
@@ -219,10 +222,55 @@ describe('Admin › Integrations › Tally', () => {
     ).toMatchObject({ code: 'conflict', reason: 'tally_company_already_mapped' });
   });
 
+  it('refuses an Executive acting in one company, whichever the connector serves', async () => {
+    // The connector carries company 1's records; the same person, narrowed by the company
+    // switcher, may neither change it nor make another (ADR 0016).
+    const state = () =>
+      asMigrator(
+        (m) => m`
+          select c.key_hint, c.next_key_hint, c.revoked_at, p.archived_at,
+                 (select array_agg(x.entity_id || ' ' || x.tally_company order by 1)
+                    from tally_connector_companies x where x.connector_id = c.id) as companies
+            from tally_connectors c join principals p on p.id = c.id
+           where c.id = ${connector.id}`,
+      );
+    const before = await state();
+    const key = newConnectorKey();
+    for (const entityIds of [[1], [2], [1, 2, 3]]) {
+      const calls = [
+        executeCommand(
+          exec,
+          { entityIds },
+          registerTallyConnector,
+          { name: 'refused', key: key.key },
+          sealing,
+        ),
+        executeCommand(
+          exec,
+          { entityIds },
+          rotateTallyConnectorKey,
+          { connectorId: connector.id, key: key.key },
+          sealing,
+        ),
+        executeCommand(exec, { entityIds }, retireTallyConnectorKey, {
+          connectorId: connector.id,
+        }),
+        executeCommand(exec, { entityIds }, revokeTallyConnector, { connectorId: connector.id }),
+      ];
+      for (const outcome of await Promise.all(calls.map((call) => failure(call)))) {
+        expect({ entityIds, outcome }).toEqual({
+          entityIds,
+          outcome: { code: 'forbidden', reason: 'tally_needs_all_companies' },
+        });
+      }
+    }
+    expect(await state()).toEqual(before);
+  });
+
   it('refuses to keep a key on a runtime with no field cipher', async () => {
     expect(
       await failure(
-        executeCommand(exec, { entityIds: [1] }, registerTallyConnector, {
+        executeCommand(exec, { entityIds: [1, 2, 3, 4] }, registerTallyConnector, {
           name: 'no cipher',
           key: newConnectorKey().key,
         }),
@@ -234,7 +282,7 @@ describe('Admin › Integrations › Tally', () => {
     const next = newConnectorKey();
     const rotated = await executeCommand(
       exec,
-      { entityIds: [1] },
+      { entityIds: [1, 2, 3, 4] },
       rotateTallyConnectorKey,
       { connectorId: connector.id, key: next.key },
       sealing,
@@ -247,9 +295,14 @@ describe('Admin › Integrations › Tally', () => {
       firstKey,
       next.key,
     ]);
-    const retired = await executeCommand(exec, { entityIds: [1] }, retireTallyConnectorKey, {
-      connectorId: connector.id,
-    });
+    const retired = await executeCommand(
+      exec,
+      { entityIds: [1, 2, 3, 4] },
+      retireTallyConnectorKey,
+      {
+        connectorId: connector.id,
+      },
+    );
     expect(retired).toMatchObject({ keyHint: next.keyHint, nextKeyHint: null });
     const after = await withRequestContext(connectorPrincipal([]), { entityIds: [] }, (ctx) =>
       findTallyConnector(ctx, connector.id),
@@ -259,7 +312,7 @@ describe('Admin › Integrations › Tally', () => {
     ]);
     expect(
       await failure(
-        executeCommand(exec, { entityIds: [1] }, retireTallyConnectorKey, {
+        executeCommand(exec, { entityIds: [1, 2, 3, 4] }, retireTallyConnectorKey, {
           connectorId: connector.id,
         }),
       ),
@@ -509,6 +562,8 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
     const gm = await createTestPrincipal('general_manager', [1]);
     const gmPage = await pageOf(gm);
     expect(gmPage.total).toBe(31);
+    // What a confirmation marks is the whole check, the purchase he cannot read included.
+    expect([first.recordsMarked, gmPage.recordsMarked]).toEqual([32, 32]);
 
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     expect(
@@ -793,7 +848,7 @@ describe('unmap and revoke', () => {
       tallyCompany: NEXT_YEAR,
     });
     expect(last.companies).toEqual([]);
-    connector = await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, {
+    connector = await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, {
       connectorId: connector.id,
     });
     expect(connector.revokedAt).not.toBeNull();
@@ -822,7 +877,7 @@ describe('a snapshot in parts', () => {
     const key = newConnectorKey();
     const own = await executeCommand(
       exec,
-      { entityIds: [2] },
+      { entityIds: [1, 2, 3, 4] },
       registerTallyConnector,
       { name: `TC2 parts ${RUN}`, key: key.key },
       sealing,
@@ -894,7 +949,9 @@ describe('a snapshot in parts', () => {
         }),
       ),
     ).toMatchObject({ code: 'validation_failed', reason: 'tally_snapshot_part_mismatch' });
-    await executeCommand(exec, { entityIds: [2] }, revokeTallyConnector, { connectorId: own.id });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, {
+      connectorId: own.id,
+    });
   });
 });
 
@@ -915,7 +972,7 @@ describe('tally.connector.record_alert', () => {
     const key = newConnectorKey();
     const other = await executeCommand(
       exec,
-      { entityIds: [1] },
+      { entityIds: [1, 2, 3, 4] },
       registerTallyConnector,
       { name: `TC2 alert ${RUN}`, key: key.key },
       sealing,
@@ -930,6 +987,8 @@ describe('tally.connector.record_alert', () => {
         select held_alerted_at is not null as alerted from tally_connectors where id = ${other.id}`,
     );
     expect(row?.alerted).toBe(true);
-    await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, { connectorId: other.id });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, {
+      connectorId: other.id,
+    });
   });
 });

@@ -71,10 +71,15 @@ async function failure(
   throw new Error('expected the call to fail');
 }
 
-const publish = async (principal: Principal, v: string, overrides = {}) => {
+const publish = async (
+  principal: Principal,
+  v: string,
+  overrides = {},
+  entityIds = [1, 2, 3, 4],
+) => {
   const out = await executeCommand(
     principal,
-    { entityIds: [1] },
+    { entityIds },
     publishTallyRelease,
     input(v, overrides),
   );
@@ -159,12 +164,21 @@ describe('tally.release.publish', () => {
     );
   });
 
+  it('refuses an Executive acting in one company: a release serves every company', async () => {
+    for (const entityIds of [[1], [2], [1, 2, 3]]) {
+      expect(await failure(publish(exec, version(3), {}, entityIds))).toEqual({
+        code: 'forbidden',
+        reason: 'tally_needs_all_companies',
+      });
+    }
+  });
+
   it('refuses every role without admin.integrations.write, an agent and the connector', async () => {
     for (const principal of [
-      principalFor('general_manager', [1]),
-      principalFor('accounts', [1]),
-      principalFor('agent:chief', [1]),
-      principalFor('system:workers', [1]),
+      principalFor('general_manager', [1, 2, 3, 4]),
+      principalFor('accounts', [1, 2, 3, 4]),
+      principalFor('agent:chief', [1, 2, 3, 4]),
+      principalFor('system:workers', [1, 2, 3, 4]),
       connectorPrincipal(),
     ]) {
       expect((await failure(publish(principal, version(3)))).code).toBe('forbidden');

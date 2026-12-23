@@ -5,9 +5,11 @@ import {
   CorrectKnowledgeTranscriptInput,
   DomainError,
   IdSchema,
+  KNOWLEDGE_SEARCH_LIMIT,
   KnowledgeFileRefInput,
   ListKnowledgeFilesInput,
   SearchKnowledgeInput,
+  ViewKnowledgeFileInput,
   type KnowledgeFileDetailDto,
   type KnowledgeFileDto,
   type KnowledgeFilePageDto,
@@ -22,14 +24,18 @@ import {
   executeCommand,
   executeQuery,
   getKnowledgeFile as getKnowledgeFileQuery,
+  KNOWLEDGE_FARTHEST_MATCH,
   knowledgeQueryVector,
   listKnowledgeFiles as listKnowledgeFilesQuery,
   reindexKnowledgeFile as reindexKnowledgeFileCommand,
   searchKnowledge as searchKnowledgeQuery,
+  openVaultFile,
+  viewKnowledgeFile,
 } from '@shakti/domain';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { defaultAuthDeps } from '../auth/deps';
 import { aiProvider } from '../integrations/ai';
+import { signUpload } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
@@ -88,6 +94,57 @@ export async function recheckKnowledgeFile(
   return toResult('recheckKnowledgeFile', async () => readFile(await signedInQuietly(), rawId));
 }
 
+/**
+ * Opens a vault file the caller may read, or saves it with `download`: audited as an opening
+ * (`knowledge.file.view`), then through a short-lived signed address of its checked upload.
+ */
+export async function openKnowledgeFile(
+  rawId: unknown,
+  rawDownload?: unknown,
+): Promise<ActionResult<{ url: string }>> {
+  return toResult('openKnowledgeFile', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ViewKnowledgeFileInput, { knowledgeFileId: rawId });
+    // Only a literal true downloads, as `openFile` takes it.
+    const download = rawDownload === true;
+    const meta = await requestMeta();
+    const scope = { requestId: meta.requestId };
+    await executeCommand(principal, scope, viewKnowledgeFile, input, commandOptions(meta));
+    const file = await executeQuery(
+      principal,
+      scope,
+      (ctx) => openVaultFile(ctx, input.knowledgeFileId),
+      { name: 'openKnowledgeFile' },
+    );
+    return signUpload(file.upload, download);
+  });
+}
+
+/**
+ * The address the player of a vault recording plays, for whoever may open the recording
+ * (`openVaultFile()`). Not an opening on the Activity log: the page asks for it as it is shown and
+ * again when the address lapses.
+ */
+export async function playKnowledgeRecording(
+  rawId: unknown,
+): Promise<ActionResult<{ url: string }>> {
+  return toResult('playKnowledgeRecording', async () => {
+    const principal = await signedIn();
+    const { knowledgeFileId } = parseInput(ViewKnowledgeFileInput, { knowledgeFileId: rawId });
+    const { requestId } = await requestMeta();
+    const file = await executeQuery(
+      principal,
+      { requestId },
+      (ctx) => openVaultFile(ctx, knowledgeFileId),
+      { name: 'playKnowledgeRecording' },
+    );
+    if (file.sourceType !== 'audio') {
+      throw new DomainError('not_found', 'not a recording', { reason: 'file_missing' });
+    }
+    return signUpload(file.upload, false);
+  });
+}
+
 async function readFile(principal: Principal, rawId: unknown): Promise<KnowledgeFileDetailDto> {
   const id = parseInput(IdSchema, rawId);
   const { requestId } = await requestMeta();
@@ -134,7 +191,8 @@ export async function searchKnowledge(
     const hits = await executeQuery(
       principal,
       { requestId },
-      (context) => searchKnowledgeQuery(context, vector),
+      (context) =>
+        searchKnowledgeQuery(context, vector, KNOWLEDGE_SEARCH_LIMIT, KNOWLEDGE_FARTHEST_MATCH),
       { name: 'searchKnowledge' },
     );
     return { available: true, hits };

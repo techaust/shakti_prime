@@ -8,10 +8,12 @@ import { getOrderReminders } from '../../../../../actions/collections';
 import { getOrderPayments } from '../../../../../actions/finance';
 import type { ReactNode } from 'react';
 import { listOrderDispatches } from '../../../../../actions/dispatch';
+import { readOrderDispatchGates } from '../../../../../actions/dispatch-gates';
 import { listHubs } from '../../../../../actions/inventory';
 import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
+import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
@@ -69,7 +71,7 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   // shown in its place.
   // D2: the order's Dispatch tab, for whoever reads its stock or dispatches it.
   const canDispatch = hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
-  const [order, loans, availability, reservations, hubs, payments, reminders, dispatches] =
+  const [order, loans, availability, reservations, hubs, payments, reminders, dispatches, gates] =
     await Promise.all([
       getOrder({ entityId, orderId }),
       getOrderLoans({ entityId, orderId }),
@@ -83,6 +85,8 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       readsStock || canDispatch
         ? listOrderDispatches({ entityId, salesOrderId: orderId })
         : undefined,
+      // S4: what the next dispatch waits for, for whoever sends the goods.
+      canDispatch ? readOrderDispatchGates({ entityId, orderId }) : undefined,
     ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
   // R2: the leftover stock of the order's items, for a reader of stock on an order past its draft.
@@ -143,6 +147,15 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       }
       project={projectPart}
     >
+      {gates === undefined ? null : gates.ok ? (
+        // The Payments and Loan parts below say the same to a person who reads them.
+        <OrderDispatchChecks
+          payment={payments.ok ? null : gates.data.payment}
+          loan={loans.ok ? null : gates.data.loan}
+        />
+      ) : (
+        <FailureMessage failure={firstFailure(gates)} />
+      )}
       {dispatches?.ok === true && order.data.state !== 'draft' ? (
         <OrderDispatches
           entityId={entityId}
