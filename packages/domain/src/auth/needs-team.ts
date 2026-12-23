@@ -2,12 +2,13 @@ import type { PermissionGrant, PermissionKey } from '@shakti/contracts';
 
 /**
  * The permissions that may be granted at team scope and never look at the person's team. Leave,
- * attendance and expense claims follow the manager in HR; reports, their export and Ask answer from
- * what the person's other permissions let them read. Every other one is read through
+ * attendance and expense claims follow the manager in HR; a merge, a report, its export and Ask
+ * reach what the person's other permissions let them reach. Every other one is read through
  * `app.team_id()`; `packages/domain/tests/security/needs-team.test.ts` checks both halves in the
  * database.
  */
 export const TEAM_SCOPE_WITHOUT_TEAM: readonly PermissionKey[] = [
+  'crm.lead.merge',
   'finance.expense.approve',
   'hr.attendance.read',
   'hr.leave.approve',

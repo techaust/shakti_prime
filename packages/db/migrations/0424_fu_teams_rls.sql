@@ -163,11 +163,11 @@ begin
 
   perform 1 from public.inbox_items i
     where i.assignee_id = p_user and i.state = 'open' and i.entity_id = p_entity
-      and i.anonymised_at is null and i.team_id is distinct from v_team
+      and i.team_id is distinct from v_team
     order by i.id for no key update;
   update public.inbox_items i set team_id = v_team
    where i.assignee_id = p_user and i.state = 'open' and i.entity_id = p_entity
-     and i.anonymised_at is null and i.team_id is distinct from v_team;
+     and i.team_id is distinct from v_team;
   get diagnostics inbox_items = row_count;
 
   perform 1 from public.opportunities o

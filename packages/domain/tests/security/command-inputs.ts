@@ -505,6 +505,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
+  'admin.team.archive': RESTRICTED_INPUTS['admin.team.archive'],
+  'admin.team.create': RESTRICTED_INPUTS['admin.team.create'],
+  'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
   'profile.session.end': { sessionId: newId() },
