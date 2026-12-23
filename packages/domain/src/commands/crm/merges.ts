@@ -91,6 +91,10 @@ function refusal(status: string): DomainError {
       return new DomainError('conflict', 'the kept customer was merged into another since', {
         reason: 'merge_undo_later_first',
       });
+    case 'erased':
+      return new DomainError('conflict', 'a customer of the merge was erased since', {
+        reason: 'merge_undo_erased',
+      });
     case 'partner':
       return new DomainError('validation_failed', 'a referral partner is never merged away', {
         reason: 'merge_partner_account',

@@ -376,6 +376,7 @@
     "merge_customers_first": "These leads belong to two different customers. Merge the customers first, then the leads.",
     "merge_other_company": "One of these customers is also with a company of the group you aren't working in now. Switch to all companies, or ask someone who works for both.",
     "merge_undo_later_first": "Someone has since merged this customer into another one. Undo that later merge first.",
+    "merge_undo_erased": "This merge can't be undone, because the customer's details have been erased.",
     "merge_leads_other_segment": "These leads are for different kinds of work, so you can't merge them.",
     "merge_leads_two_partners": "Each lead came from a different referral partner, so you can't merge them. Close the lead that shouldn't count instead.",
     "merge_leads_keep_open": "Keep the open lead, and merge the lead set to follow up later into it.",
