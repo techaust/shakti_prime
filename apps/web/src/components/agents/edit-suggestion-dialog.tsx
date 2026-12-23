@@ -19,6 +19,7 @@ import type { SyntheticEvent } from 'react';
 import { editSuggestion } from '../../actions/agents';
 import { agentFieldName } from '../../screens/agents';
 import { dueFromLocal, localFromIso } from '../../screens/customers';
+import { DateTime } from '../date-time';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -102,6 +103,9 @@ function EditSuggestionForm({
           <p className="text-text-muted">{t('inbox.answers')}</p>
           <p className="break-words whitespace-pre-line">
             {item.answers.body ?? t('inbox.answersFile')}
+          </p>
+          <p className="text-text-muted">
+            <DateTime value={item.answers.sentAt} />
           </p>
         </div>
       )}

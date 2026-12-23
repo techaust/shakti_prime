@@ -37,6 +37,7 @@ export default async function AskPage({
       {page.ok ? (
         <AskScreen
           initial={page.data}
+          asked={asked}
           initialOpen={open?.ok === true ? open.data : undefined}
           initialFailure={open === undefined ? undefined : firstFailure(open)}
           companyNames={companyNames(access)}
