@@ -14,7 +14,15 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from 'react';
 import {
   listTallyConnectors,
   mapTallyCompany,
@@ -253,6 +261,15 @@ function ConnectorCard({
   const buttons = useFocusTargets<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const live = connector.revokedAt === null;
+  const next = connector.nextKeyHint;
+  // Refused, perhaps because a colleague changed the connector first: the card shows it as it is.
+  const refusal = rotate.failure ?? map.failure;
+  const readAgain = useEffectEvent(() => {
+    onChanged();
+  });
+  useEffect(() => {
+    if (refusal !== undefined) readAgain();
+  }, [refusal]);
   const companyName = (entityId: number) =>
     companies.find((c) => c.id === entityId)?.name ?? t('otherCompany');
 
@@ -324,7 +341,7 @@ function ConnectorCard({
             >
               {t('rotate')}
             </Button>
-            {connector.nextKeyHint === null ? null : (
+            {next === null ? null : (
               <Button
                 variant="secondary"
                 size="sm"
@@ -333,10 +350,23 @@ function ConnectorCard({
                   setAsking({
                     button: 'retire',
                     title: t('retireTitle'),
-                    body: t('retireBody', { name: connector.name }),
+                    body: t('retireBody', {
+                      name: connector.name,
+                      hint: connector.keyHint,
+                      newHint: next,
+                    }),
                     confirm: t('retire'),
                     done: t('oldKeyOff'),
-                    send: (_, key) => retireTallyConnectorKey({ connectorId: connector.id }, key),
+                    // The keys the question names: another pair by now is refused.
+                    send: (_, key) =>
+                      retireTallyConnectorKey(
+                        {
+                          connectorId: connector.id,
+                          keyHint: connector.keyHint,
+                          nextKeyHint: next,
+                        },
+                        key,
+                      ),
                   });
                 }}
               >
@@ -463,6 +493,7 @@ function ConnectorCard({
             toast.success(asking.done);
             onChanged(updated);
           }}
+          onRefused={onChanged}
           onClose={() => {
             setAsking(undefined);
           }}

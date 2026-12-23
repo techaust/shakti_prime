@@ -1,10 +1,5 @@
 'use client';
 
-// The questions a screen asks before it does what cannot be taken back. A screen fetches one when
-// it is first asked, with `dynamic(..., { loading: () => null })`: without that empty loading
-// state the part of the screen that asks is hidden while the question is fetched, and the button
-// or box pressed loses the keyboard's place.
-
 import {
   Button,
   Dialog,
@@ -16,65 +11,76 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from './failure';
 import { useCommand, type CommandFailure } from './use-command';
 
-interface Question {
-  title: string;
-  /** What stops or is lost, and whether it can be put back. */
-  body: string;
-  /** The button that does it, named as the button that asked. */
-  confirm: string;
-  /** Where focus goes when the question closes; without it, back to what had it. */
-  returnFocusTo?: ReturnFocusTo;
-  onClose: () => void;
-}
-
-/** A question before a strong action, with the way out first in the tab order. */
-function QuestionDialog({
+/**
+ * The question before a step that changes much on one press: what it is about and what follows,
+ * the way back first, then the step. It stays open while the step runs, which a second press does
+ * not start again and Cancel, the corner button and Escape no longer stop, so no question is put
+ * away as if its step had not happened; and it shows why the step failed. Its words come from the
+ * screen that asks. A screen that fetches it on first use does so with `loading: () => null`:
+ * without it the page's grey outline would show in place of the page while the question arrives.
+ */
+export function ConfirmDialog({
   title,
-  body,
-  confirm,
-  cancel,
+  children,
+  submitLabel,
+  cancelLabel,
+  closeLabel,
+  danger = false,
   pending = false,
   failure,
   returnFocusTo,
   onConfirm,
   onClose,
-}: Question & {
-  cancel: string;
+}: {
+  title: string;
+  children: ReactNode;
+  submitLabel: string;
+  cancelLabel: string;
+  /** The corner button's name, another word than `cancelLabel`: the two are read out apart. */
+  closeLabel: string;
+  /** Whether the step takes something away. */
+  danger?: boolean;
   pending?: boolean;
   failure?: CommandFailure | undefined;
+  returnFocusTo: ReturnFocusTo;
   onConfirm: () => void;
+  onClose: () => void;
 }) {
-  const common = useTranslations('common');
-  // The dialog has no trigger of its own to go back to, so what held focus is read as it opens.
-  const [asker] = useState(() =>
-    document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    // React hands the event on to a form this is shown in, which would save itself.
+    e.stopPropagation();
+    if (!pending) onConfirm();
+  }
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !pending) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo ?? (() => [asker])}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{body}</DialogDescription>
-        </DialogHeader>
-        <FailureMessage failure={failure} />
-        <DialogFooter>
-          <Button variant="secondary" onClick={onClose}>
-            {cancel}
-          </Button>
-          <Button variant="danger" pending={pending} onClick={onConfirm}>
-            {confirm}
-          </Button>
-        </DialogFooter>
+      <DialogContent closeLabel={closeLabel} returnFocusTo={returnFocusTo}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{children}</DialogDescription>
+          </DialogHeader>
+          <FailureMessage failure={failure} />
+          <DialogFooter>
+            <Button variant="secondary" disabled={pending} onClick={onClose}>
+              {cancelLabel}
+            </Button>
+            <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -86,41 +92,79 @@ function QuestionDialog({
  * next question.
  */
 export function ConfirmCommand<I, T>({
+  title,
+  body,
+  confirm,
   action,
   input,
+  returnFocusTo,
   onDone,
-  ...question
-}: Question & {
+  onRefused,
+  onClose,
+}: {
+  title: string;
+  /** What stops or is lost, and whether it can be put back. */
+  body: string;
+  /** The button that does it, named as the button that asked. */
+  confirm: string;
   action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>;
   input: I;
+  returnFocusTo: ReturnFocusTo;
   onDone: (data: T) => void;
+  /** Not done, perhaps because someone else changed it first; the question stays and says why. */
+  onRefused?: () => void;
+  onClose: () => void;
 }) {
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(action);
+  const refused = useEffectEvent(() => onRefused?.());
+  useEffect(() => {
+    if (failure !== undefined) refused();
+  }, [failure]);
   return (
-    <QuestionDialog
-      {...question}
-      cancel={common('cancel')}
+    <ConfirmDialog
+      title={title}
+      submitLabel={confirm}
+      cancelLabel={common('cancel')}
+      closeLabel={common('close')}
+      danger
       pending={pending}
       failure={failure}
+      returnFocusTo={returnFocusTo}
       onConfirm={() => {
-        if (!pending) run(input, onDone);
+        run(input, onDone);
       }}
-    />
+      onClose={onClose}
+    >
+      {body}
+    </ConfirmDialog>
   );
 }
 
-/** Asks before changes nobody has saved are thrown away. */
+/** Asks before changes nobody has saved are thrown away (`useLeaveGuard`). */
 export function LeaveQuestion({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
   const t = useTranslations('common.unsaved');
+  const common = useTranslations('common');
+  // Asked from many places, so what held focus is read as it opens. A link in the phone's menu
+  // goes with the menu, and then the page's own content takes the keyboard's place.
+  const [asker] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
   return (
-    <QuestionDialog
+    <ConfirmDialog
       title={t('title')}
-      body={t('body')}
-      confirm={t('leave')}
-      cancel={t('keep')}
+      submitLabel={t('leave')}
+      cancelLabel={t('keep')}
+      closeLabel={common('close')}
+      danger
+      returnFocusTo={() => [
+        asker === document.body ? null : asker,
+        document.getElementById('main-content'),
+      ]}
       onConfirm={onLeave}
       onClose={onStay}
-    />
+    >
+      {t('body')}
+    </ConfirmDialog>
   );
 }

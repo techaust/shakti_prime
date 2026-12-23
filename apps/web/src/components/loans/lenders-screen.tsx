@@ -87,6 +87,7 @@ export function LendersScreen({
       {lenders === undefined ? (
         <ListWait
           failure={list.failure}
+          boxId="lenders-company"
           onRetry={() => {
             list.choose(company);
           }}

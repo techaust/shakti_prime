@@ -24,11 +24,6 @@ import {
 
 /** The save dialog, fetched when the Executive first saves rather than with the page. */
 const SaveRoleDialog = dynamic(() => import('./save-role-dialog').then((m) => m.SaveRoleDialog));
-/** The question before unsaved changes are left, fetched when it is first asked. */
-const LeaveQuestion = dynamic(
-  () => import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
-  { loading: () => null },
-);
 
 /**
  * Keeps a permission the keyboard reaches clear of the bar at the bottom, at its tallest on a
@@ -111,7 +106,7 @@ export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; hol
           </Button>
         </div>
       </div>
-      {guard.asking ? <LeaveQuestion onStay={guard.stay} onLeave={guard.leave} /> : null}
+      {guard.question}
       {confirming ? (
         <SaveRoleDialog
           roleKey={role.key}

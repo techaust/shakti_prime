@@ -98,6 +98,7 @@ export function RequirementsScreen({
       {requirements === undefined ? (
         <ListWait
           failure={list.failure}
+          boxId="requirements-company"
           onRetry={() => {
             list.choose(entityId);
           }}

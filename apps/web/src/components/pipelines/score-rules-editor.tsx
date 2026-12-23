@@ -9,7 +9,6 @@ import type {
 } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import type { SyntheticEvent } from 'react';
 import { listScoreRules, setScoreRules } from '../../actions/crm-settings';
 import {
@@ -32,19 +31,13 @@ import type { CompanyChoice } from './pipeline-settings-screen';
 import { ScopePicker } from './scope-picker';
 import { useEditedScope } from './use-edited-scope';
 
-/** The question before unsaved rows are left, fetched when it is first asked. */
-const LeaveQuestion = dynamic(
-  () => import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
-  { loading: () => null },
-);
-
 const checkbox = 'accent-accent size-4 shrink-0 cursor-pointer';
 
 /**
  * The lead score rules of one scope, edited as a list and saved as a set (`crm.score_rule.set`),
  * which scores the scope's open leads again in the same change. While a scope's rules are read,
- * and when they do not load, nothing is shown or saved. Choosing another scope with changes not
- * saved asks first.
+ * and when they do not load, nothing is shown or saved. Choosing another scope, or leaving
+ * the page, with changes not saved asks first.
  */
 export function ScoreRulesEditor({
   companies,
@@ -74,72 +67,74 @@ export function ScoreRulesEditor({
     e.preventDefault();
     if (save.pending || drafts === undefined) return;
     save.run(scoreRulesInput(scopeOf(scope.company, scope.segment), drafts), (saved) => {
-      list.saved(saved.rules.map(ruleDraft));
+      list.saved(drafts, saved.rules.map(ruleDraft));
       toast.success(t('rulesSaved', { count: saved.rescored }));
     });
   }
 
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4 sm:p-5"
-    >
-      <ScopePicker idPrefix="rules" companies={companies} value={scope} onChange={list.choose} />
-      {drafts === undefined ? (
-        <ListWait failure={list.failure} onRetry={list.retry} />
-      ) : drafts.length === 0 ? (
-        <EmptyState message={t('rulesEmpty')} />
-      ) : (
-        <ol className="flex flex-col gap-3">
-          {drafts.map((d, i) => (
-            <li key={d.rowId}>
-              <RuleRow
-                draft={d}
-                number={i + 1}
-                sources={sources}
-                onChange={(patch) => {
-                  change(d.rowId, patch);
-                }}
-                onRemove={() => {
-                  setDrafts((all) => all.filter((x) => x.rowId !== d.rowId));
-                  const next = drafts[i + 1] ?? drafts[i - 1];
-                  setTimeout(() => {
-                    document
-                      .getElementById(
-                        next === undefined ? 'rules-add' : `rule-${next.rowId}-factor`,
-                      )
-                      ?.focus();
-                  });
-                }}
-              />
-            </li>
-          ))}
-        </ol>
-      )}
-      <FailureMessage failure={save.failure} />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <Button
-          id="rules-add"
-          type="button"
-          variant="secondary"
-          disabled={drafts === undefined}
-          onClick={() => {
-            const rowId = crypto.randomUUID();
-            setDrafts((all) => [...all, emptyRule(rowId)]);
-            setTimeout(() => {
-              document.getElementById(`rule-${rowId}-factor`)?.focus();
-            });
-          }}
-        >
-          {t('addRule')}
-        </Button>
-        <Button type="submit" pending={save.pending} disabled={drafts === undefined}>
-          {t('saveRules')}
-        </Button>
-      </div>
-      {list.asking ? <LeaveQuestion onStay={list.stay} onLeave={list.leave} /> : null}
-    </form>
+    <>
+      <form
+        onSubmit={submit}
+        noValidate
+        className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4 sm:p-5"
+      >
+        <ScopePicker idPrefix="rules" companies={companies} value={scope} onChange={list.choose} />
+        {drafts === undefined ? (
+          <ListWait failure={list.failure} boxId="rules-company" onRetry={list.retry} />
+        ) : drafts.length === 0 ? (
+          <EmptyState message={t('rulesEmpty')} />
+        ) : (
+          <ol className="flex flex-col gap-3">
+            {drafts.map((d, i) => (
+              <li key={d.rowId}>
+                <RuleRow
+                  draft={d}
+                  number={i + 1}
+                  sources={sources}
+                  onChange={(patch) => {
+                    change(d.rowId, patch);
+                  }}
+                  onRemove={() => {
+                    setDrafts((all) => all.filter((x) => x.rowId !== d.rowId));
+                    const next = drafts[i + 1] ?? drafts[i - 1];
+                    setTimeout(() => {
+                      document
+                        .getElementById(
+                          next === undefined ? 'rules-add' : `rule-${next.rowId}-factor`,
+                        )
+                        ?.focus();
+                    });
+                  }}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+        <FailureMessage failure={save.failure} />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <Button
+            id="rules-add"
+            type="button"
+            variant="secondary"
+            disabled={drafts === undefined}
+            onClick={() => {
+              const rowId = crypto.randomUUID();
+              setDrafts((all) => [...all, emptyRule(rowId)]);
+              setTimeout(() => {
+                document.getElementById(`rule-${rowId}-factor`)?.focus();
+              });
+            }}
+          >
+            {t('addRule')}
+          </Button>
+          <Button type="submit" pending={save.pending} disabled={drafts === undefined}>
+            {t('saveRules')}
+          </Button>
+        </div>
+      </form>
+      {list.question}
+    </>
   );
 }
 

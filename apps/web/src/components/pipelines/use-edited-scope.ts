@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 import type { ActionResult } from '../../actions/result';
-import { edited, hasUnsaved, type EditedRows } from '../../screens/pipeline-settings';
+import { edited, hasUnsaved, savedAs, type EditedRows } from '../../screens/pipeline-settings';
+import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useScopedList } from '../screens/use-scoped-list';
 import { EVERY_SCOPE, type ScopeValue } from './scope-picker';
 
 /**
  * The rows of the scope chosen in a `ScopePicker`, edited here and saved as a set. While some are
- * not saved, choosing another company or business line waits (`asking`) until the person says to
- * keep editing or to leave them.
+ * not saved, choosing another company or business line, or leaving the page, asks first with
+ * `question`, which the editor shows outside its form.
  */
 export function useEditedScope<T>(
   initial: () => T[],
@@ -20,24 +21,18 @@ export function useEditedScope<T>(
     const answer = await read(next);
     return answer.ok ? { ok: true, data: edited(answer.data) } : answer;
   });
-  const [wanted, setWanted] = useState<ScopeValue | undefined>();
   const { scope, data, failure } = list;
+  const guard = useLeaveGuard(data !== undefined && hasUnsaved(data));
 
   return {
     scope,
     rows: data?.rows,
     failure,
-    asking: wanted !== undefined,
+    question: guard.question,
     choose: (next: ScopeValue) => {
-      if (data !== undefined && hasUnsaved(data)) setWanted(next);
-      else list.choose(next);
-    },
-    stay: () => {
-      setWanted(undefined);
-    },
-    leave: () => {
-      if (wanted !== undefined) list.choose(wanted);
-      setWanted(undefined);
+      guard.ask(() => {
+        list.choose(next);
+      });
     },
     retry: () => {
       list.choose(scope);
@@ -46,9 +41,9 @@ export function useEditedScope<T>(
     edit: (change: (rows: T[]) => T[]) => {
       list.update(scope, (now) => ({ ...now, rows: change(now.rows) }));
     },
-    /** The rows as they were saved for the scope shown when Save was pressed. */
-    saved: (rows: T[]) => {
-      list.update(scope, () => edited(rows));
+    /** The rows sent for the scope shown when Save was pressed are stored, as `stored`. */
+    saved: (sent: readonly T[], stored: T[]) => {
+      list.update(scope, (now) => savedAs(now, sent, stored));
     },
   };
 }

@@ -86,6 +86,7 @@ export function PaymentTermsScreen({
       {view === undefined ? (
         <ListWait
           failure={list.failure}
+          boxId="terms-company"
           onRetry={() => {
             list.choose(company);
           }}

@@ -107,6 +107,7 @@ function CompanySources({
       {data === undefined ? (
         <ListWait
           failure={list.failure}
+          boxId={pickerId}
           onRetry={() => {
             list.choose(entityId);
           }}

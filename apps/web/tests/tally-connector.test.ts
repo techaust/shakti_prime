@@ -242,7 +242,11 @@ describe('the connector’s signature', () => {
       const response = await tallyCursorRoute(signed('GET', cursorPath(), { secret }), deps());
       expect(response.status).toBe(200);
     }
-    await executeCommand(exec, { entityIds: [1] }, retireTallyConnectorKey, { connectorId });
+    await executeCommand(exec, { entityIds: [1] }, retireTallyConnectorKey, {
+      connectorId,
+      keyHint: key.keyHint,
+      nextKeyHint: next.keyHint,
+    });
     // A rotation under way is read again on every call, so the old key stops at once here too.
     const old = await tallyCursorRoute(signed('GET', cursorPath(), { secret: key.key }), deps());
     expect(old.status).toBe(401);
