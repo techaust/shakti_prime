@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -384,6 +385,8 @@ const EVAL_PATHS = block(AUTOMERGE, 'EVAL_PATHS:');
 const APPROVED_COMMIT = block(AUTOMERGE, 'APPROVED_COMMIT:');
 const OWN_CHECKS = block(AUTOMERGE, 'OWN_CHECKS:');
 const PACKAGE_KEYS = block(AUTOMERGE, 'PACKAGE_KEYS:');
+const LOCK_KEYS = block(AUTOMERGE, 'LOCK_KEYS:');
+const READ_FILE = block(AUTOMERGE, 'READ_FILE:');
 const PUSH_JUDGE = block(AUTOMERGE, 'PUSH_JUDGE:');
 const STEP = block(AUTOMERGE, 'run:');
 
@@ -425,9 +428,17 @@ function workflow(lint: string[], test: string[]): string {
 const manifest = (scripts: Record<string, string>, version = '1.0.0') =>
   `${JSON.stringify({ name: 'web', version, scripts }, null, 2)}\n`;
 
+/** The name git gives a file's text. */
+const blobSha = (text: string) =>
+  createHash('sha1')
+    .update(`blob ${Buffer.byteLength(text)}\0`)
+    .update(text)
+    .digest('hex');
+
 /** GitHub's contents answer for a file, its base64 broken into lines as GitHub sends it. */
 const contents = (text: string) => ({
   type: 'file',
+  sha: blobSha(text),
   encoding: 'base64',
   content: (
     Buffer.from(text)
@@ -613,6 +624,8 @@ function run(script: string, replies: Replies, more: Record<string, string>): Ra
       GH_REPO: 'o/r',
       CHECKS_PATH,
       PACKAGE_KEYS,
+      LOCK_KEYS,
+      READ_FILE,
       MERGE_RULE,
       EVAL_PATHS,
       APPROVED_COMMIT,
@@ -635,7 +648,17 @@ function run(script: string, replies: Replies, more: Record<string, string>): Ra
       reads: readFileSync(reads, 'utf8').split('\n').filter(Boolean),
       status: result.status,
       left: readdirSync(dir).filter(
-        (name) => !['summary', 'calls', 'reads', 'answers', 'error', 'checks-ok'].includes(name),
+        (name) =>
+          ![
+            'summary',
+            'calls',
+            'reads',
+            'answers',
+            'error',
+            'response',
+            'file',
+            'checks-ok',
+          ].includes(name),
       ),
     };
   } finally {
@@ -644,13 +667,17 @@ function run(script: string, replies: Replies, more: Record<string, string>): Ra
 }
 
 /** Judges a push from `ours` to `pushed`, as the workflow judges what came after the label. */
-function push(scene: Scene): Ran {
-  return run(PUSH_JUDGE, repliesFor(scene), {
-    BASE_REF: 'refs/heads/main',
-    BEFORE: SHAS.ours,
-    AFTER: SHAS.pushed,
-    FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'yes' : '',
-  });
+function push(scene: Scene, more: Replies = {}): Ran {
+  return run(
+    PUSH_JUDGE,
+    { ...repliesFor(scene), ...more },
+    {
+      BASE_REF: 'refs/heads/main',
+      BEFORE: SHAS.ours,
+      AFTER: SHAS.pushed,
+      FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'yes' : '',
+    },
+  );
 }
 
 function stays(scene: Scene): void {
@@ -666,8 +693,8 @@ function lapses(scene: Scene, why: string): void {
 }
 
 /** GitHub failed to hand something over, which says nothing about the approval. */
-function cannotRead(scene: Scene, what: string): void {
-  const result = push(scene);
+function cannotRead(scene: Scene, what: string, more: Replies = {}): void {
+  const result = push(scene, more);
   expect(result.stdout).toBe(`unread\t${what}\n`);
   expect(result.status).toBe(0);
 }
@@ -1725,7 +1752,11 @@ describe.skipIf(noJq)('a look at a pull request that changes a package.json', ()
   ])('merges without the label: $what', ({ pushed: after, author = 'techaust' }) => {
     const scene = repackaged(packageJson(), packageJson(after));
     const result = look({
-      scene: { ...scene, after: [PACKAGE, 'pnpm-lock.yaml'] },
+      scene: {
+        ...scene,
+        after: [PACKAGE, LOCKFILE],
+        files: { ...scene.files, ...locked(relocked(...BUMPED)).files },
+      },
       labels: [],
       author,
       title: 'build(deps): Bump the production group with 2 updates',
@@ -1863,6 +1894,803 @@ describe.skipIf(noJq)('a look at a pull request with a package.json in other cap
       scene({ postinstall: 'node x.js' }),
       `the push changed scripts.postinstall of ${path} beyond taking main into the branch`,
     );
+  });
+});
+
+const LOCKFILE = 'pnpm-lock.yaml';
+/** The integrity of a made-up package. */
+const sha512 = (letter: string) => `sha512-${letter.repeat(86)}==`;
+const RUNNER_VERSION = '        version: 5.1.2(zod@4.1.0)\n';
+const RUNNER_PACKAGE = `  vitest@5.1.2:
+    resolution: {integrity: ${sha512('v')}}
+    engines: {node: '>=20'}
+    hasBin: true
+    peerDependencies:
+      zod: ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+`;
+const HELPER = '      tinyrainbow: 3.1.0\n';
+
+/** A lockfile as pnpm writes it: a test runner and its helper, a link, an alias and an override. */
+const LOCK = `---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.10.1
+        version: 12.10.1
+
+packages:
+
+  pnpm@12.10.1:
+    resolution: {integrity: ${sha512('p')}}
+    hasBin: true
+
+snapshots:
+
+  pnpm@12.10.1: {}
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+overrides:
+  exceljs>uuid: ^11.1.1
+
+importers:
+
+  .: {}
+
+  apps/web:
+    dependencies:
+      '@shakti/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      zod:
+        specifier: ^4.1.0
+        version: 4.1.0
+    devDependencies:
+      vitest:
+        specifier: ^5.1.2
+${RUNNER_VERSION}
+  packages/contracts: {}
+
+packages:
+
+  string-width@4.2.3:
+    resolution: {integrity: ${sha512('s')}}
+    engines: {node: '>=8'}
+    deprecated: 'Renamed: see https://example.com # now'
+
+  tinyrainbow@3.1.0:
+    resolution: {integrity: ${sha512('t')}}
+    cpu: [x64, arm64]
+
+${RUNNER_PACKAGE}
+  zod@4.1.0:
+    resolution: {integrity: ${sha512('z')}}
+
+snapshots:
+
+  string-width@4.2.3: {}
+
+  tinyrainbow@3.1.0: {}
+
+  vitest@5.1.2(zod@4.1.0):
+    dependencies:
+      string-width-cjs: string-width@4.2.3
+${HELPER}    optionalDependencies:
+      zod: 4.1.0
+    transitivePeerDependencies:
+      - supports-color
+
+  zod@4.1.0: {}
+`;
+
+/** The lockfile with one text after another replaced; each has to be there. */
+function relocked(...changes: [from: string, to: string][]): string {
+  return changes.reduce((text, [from, to]) => {
+    expect(text).toContain(from);
+    return text.replace(from, () => to);
+  }, LOCK);
+}
+
+const locked = (after: Reply, base: Reply = LOCK): Scene => ({
+  before: [LOCKFILE],
+  after: [LOCKFILE],
+  files: { [LOCKFILE]: { base, ours: base, pushed: after } },
+});
+
+/** The runner of the importer at another version, and one more package beside the runner's. */
+const runnerAt = (version: string, name: string, resolution: string) =>
+  relocked(
+    [RUNNER_VERSION, `        version: ${version}\n`],
+    [RUNNER_PACKAGE, `${RUNNER_PACKAGE}\n  ${name}:\n    resolution: ${resolution}\n`],
+    ['  zod@4.1.0: {}\n', `  ${name}: {}\n\n  zod@4.1.0: {}\n`],
+  );
+
+/** The same in a snapshot: the runner's helper at another version. */
+const helperAt = (version: string, name: string, resolution: string) =>
+  relocked(
+    [HELPER, `      tinyrainbow: ${version}\n`],
+    [RUNNER_PACKAGE, `${RUNNER_PACKAGE}\n  ${name}:\n    resolution: ${resolution}\n`],
+    ['  zod@4.1.0: {}\n', `  ${name}: {}\n\n  zod@4.1.0: {}\n`],
+  );
+
+/** What pnpm takes in the place of a package, by the entry it writes for it. */
+const ELSEWHERE = [
+  {
+    what: 'a folder',
+    version: 'file:tools/fake',
+    resolution: '{directory: tools/fake, type: directory}',
+  },
+  {
+    what: 'an archive',
+    version: 'file:tools/fake.tgz',
+    resolution: `{integrity: ${sha512('f')}, tarball: file:tools/fake.tgz}`,
+  },
+  {
+    what: 'a git repository',
+    version: 'git+https://example.com/fake.git#0123abc',
+    resolution: '{commit: 0123abc, repo: https://example.com/fake.git, type: git}',
+  },
+  {
+    what: 'an address',
+    version: 'https://example.com/fake.tgz',
+    resolution: `{integrity: ${sha512('f')}, tarball: https://example.com/fake.tgz}`,
+  },
+].flatMap(({ what, version, resolution }) =>
+  [
+    { of: 'vitest', from: 'apps/web', at: runnerAt },
+    { of: 'tinyrainbow', from: 'vitest@5.1.2', at: helperAt },
+  ].map(({ of, from, at }) => ({
+    what: `${of} from ${what}`,
+    pushed: at(version, `${of}@${version}`, resolution),
+    names: `${from} > ${of}, packages > ${of}@${version}, snapshots > ${of}@${version}`,
+  })),
+);
+
+/** An ordinary bump of a package, its peers and its entry with it. */
+const BUMPED: [string, string][] = [
+  ['specifier: ^4.1.0\n        version: 4.1.0', 'specifier: ^4.2.0\n        version: 4.2.0-rc.1'],
+  ['5.1.2(zod@4.1.0)', '5.1.2(zod@4.2.0-rc.1)'],
+  ['zod@4.1.0:', 'zod@4.2.0-rc.1:'],
+  [sha512('z'), sha512('y')],
+  ['vitest@5.1.2(zod@4.1.0)', 'vitest@5.1.2(zod@4.2.0-rc.1)'],
+  ['zod: 4.1.0', 'zod: 4.2.0-rc.1'],
+  ['zod@4.1.0: {}', 'zod@4.2.0-rc.1: {}'],
+];
+
+const RUNNER_ENTRY = 'packages > vitest@5.1.2, snapshots > vitest@5.1.2';
+const PNPM_VERSION = '        specifier: 12.10.1\n        version: 12.10.1\n';
+const LOCK_WAITS = (why: string, path = LOCKFILE) =>
+  `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${path} (${why})); waits for the owner's checks-ok label\n`;
+const NOT_WHOLE = 'it cannot be read whole';
+
+describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () => {
+  it.each<{ what: string; pushed: string; names: string }>([
+    ...ELSEWHERE,
+    ...[
+      { what: 'a link to a folder', to: 'link:../../tools/fake' },
+      { what: 'a link out of the repository', to: 'link:../../../fake' },
+      { what: 'a link to another package of ours', to: 'link:../../packages/contracts' },
+      { what: 'a link in quotes', to: "'link:../../tools/fake'" },
+      { what: 'a link with an escaped letter', to: '"\\x6cink:../../tools/fake"' },
+      { what: 'a path', to: '../../tools/fake' },
+      { what: 'a patch', to: '5.1.2(patch_hash=0123abc)(zod@4.1.0)' },
+      { what: 'an archive’s name in the form of a version', to: '5.1.2-a.tgz' },
+      { what: 'an archive’s name before the peers', to: '5.1.2-a.TAR.GZ(zod@4.1.0)' },
+      { what: 'text after the peers', to: '5.1.2(zod@4.1.0)x(zod@4.1.0)' },
+    ].map(({ what, to }) => ({
+      what: `the runner as ${what}`,
+      pushed: relocked([RUNNER_VERSION, `        version: ${to}\n`]),
+      names: 'apps/web > vitest',
+    })),
+    {
+      what: 'the runner as another package',
+      pushed: relocked([RUNNER_VERSION, '        version: string-width@4.2.3\n']),
+      names: 'vitest is string-width',
+    },
+    {
+      what: 'a snapshot’s dependency as a link',
+      pushed: relocked([HELPER, '      tinyrainbow: link:tools/fake\n']),
+      names: 'vitest@5.1.2 > tinyrainbow',
+    },
+    {
+      what: 'a snapshot’s dependency as another package',
+      pushed: relocked([HELPER, "      tinyrainbow: 'zod@4.1.0'\n"]),
+      names: 'tinyrainbow is zod',
+    },
+    {
+      what: 'an optional one as another package',
+      pushed: relocked(['      zod: 4.1.0\n', '      zod: tinyrainbow@3.1.0\n']),
+      names: 'zod is tinyrainbow',
+    },
+    {
+      what: 'a dependency whose name is a path',
+      pushed: relocked([HELPER, `${HELPER}      '../../tools/fake': 3.1.0\n`]),
+      names: 'vitest@5.1.2 > ../../tools/fake',
+    },
+    {
+      what: 'an alias to a scoped package in place of the one that is there',
+      pushed: relocked(['string-width@4.2.3\n', "'@x/string-width@4.2.3'\n"]),
+      names: 'string-width-cjs is @x/string-width, string-width-cjs is string-width',
+    },
+    {
+      what: 'our own package’s link pointed elsewhere',
+      pushed: relocked(['link:../../packages/contracts', 'link:../../tools/fake']),
+      names: 'apps/web > @shakti/contracts',
+    },
+    {
+      what: 'our own package’s link taken for the registry’s',
+      pushed: relocked(['link:../../packages/contracts', '1.0.0']),
+      names: 'apps/web > @shakti/contracts',
+    },
+    {
+      what: 'a package with no integrity',
+      pushed: relocked([`    resolution: {integrity: ${sha512('v')}}\n`, '']),
+      names: RUNNER_ENTRY,
+    },
+    {
+      what: 'a package with an integrity of sha1',
+      pushed: relocked([sha512('v'), `sha1-${'v'.repeat(27)}=`]),
+      names: RUNNER_ENTRY,
+    },
+    {
+      what: 'a package with an integrity cut short',
+      pushed: relocked([sha512('v'), 'sha512-v==']),
+      names: RUNNER_ENTRY,
+    },
+    {
+      what: 'a package with an archive of its own',
+      pushed: relocked([sha512('v'), `${sha512('v')}, tarball: https://example.com/fake.tgz`]),
+      names: RUNNER_ENTRY,
+    },
+    {
+      what: 'a package with a folder of its own',
+      pushed: relocked([`{integrity: ${sha512('v')}}`, '{directory: tools/fake, type: directory}']),
+      names: RUNNER_ENTRY,
+    },
+    {
+      what: 'a package with its integrity and an archive as lines of their own',
+      pushed: relocked([
+        ` {integrity: ${sha512('v')}}\n`,
+        `\n      integrity: ${sha512('v')}\n      tarball: file:tools/fake.tgz\n`,
+      ]),
+      names: RUNNER_ENTRY,
+    },
+    {
+      what: 'a snapshot of no package',
+      pushed: relocked([RUNNER_PACKAGE, '']),
+      names: 'snapshots > vitest@5.1.2',
+    },
+    {
+      what: 'a package with a field pnpm does not write',
+      pushed: relocked([
+        '    hasBin: true\n    peer',
+        '    hasBin: true\n    name: fake\n    peer',
+      ]),
+      names: 'packages > vitest@5.1.2 > name',
+    },
+    {
+      what: 'a snapshot with a field pnpm does not write',
+      pushed: relocked([
+        '    optionalDependencies:\n',
+        '    patched: true\n    optionalDependencies:\n',
+      ]),
+      names: 'snapshots > vitest@5.1.2 > patched',
+    },
+    {
+      what: 'a workspace package with a section pnpm does not write',
+      pushed: relocked([
+        '    devDependencies:\n',
+        '    publishDirectory: dist\n    devDependencies:\n',
+      ]),
+      names: 'importers > apps/web > publishDirectory',
+    },
+    {
+      what: 'a dependency of pnpm’s own settings',
+      pushed: relocked([
+        '    configDependencies: {}\n',
+        '    configDependencies:\n      fake:\n        specifier: 1.0.0\n        version: 1.0.0\n',
+      ]),
+      names:
+        'document 1 > importers > . > configDependencies > fake > specifier, document 1 > importers > . > configDependencies > fake > version',
+    },
+    {
+      what: 'a tool of another name beside pnpm',
+      pushed: relocked([
+        PNPM_VERSION,
+        `${PNPM_VERSION}      node:\n        specifier: 24.0.0\n        version: 24.0.0\n`,
+      ]),
+      names:
+        'document 1 > importers > . > packageManagerDependencies > node > specifier, document 1 > importers > . > packageManagerDependencies > node > version',
+    },
+    {
+      what: 'pnpm itself as a folder',
+      pushed: relocked([
+        PNPM_VERSION,
+        '        specifier: 12.10.1\n        version: link:tools/fake\n',
+      ]),
+      names: 'document 1 > . > pnpm',
+    },
+    {
+      what: 'an override changed',
+      pushed: relocked(['uuid: ^11.1.1', 'uuid: ^12.0.0']),
+      names: 'overrides > exceljs>uuid',
+    },
+    {
+      what: 'an override added',
+      pushed: relocked(['uuid: ^11.1.1\n', "uuid: ^11.1.1\n  'minimatch@>=11 <12': ^11.0.7\n"]),
+      names: 'overrides > "minimatch@>=11 <12"',
+    },
+    {
+      what: 'the overrides taken out',
+      pushed: relocked(['overrides:\n  exceljs>uuid: ^11.1.1\n\n', '']),
+      names: 'overrides > exceljs>uuid',
+    },
+    {
+      what: 'a setting changed',
+      pushed: relocked(['autoInstallPeers: true', 'autoInstallPeers: false']),
+      names: 'settings > autoInstallPeers',
+    },
+    {
+      what: 'the version of the lockfile changed',
+      pushed: relocked(["\n---\nlockfileVersion: '9.0'", "\n---\nlockfileVersion: '10.0'"]),
+      names: 'lockfileVersion',
+    },
+    {
+      what: 'a patch',
+      pushed: `${LOCK}\npatchedDependencies:\n  vitest:\n    hash: 0123abc\n    path: fake.patch\n`,
+      names: 'patchedDependencies > vitest > hash, patchedDependencies > vitest > path',
+    },
+    {
+      what: 'a list pnpm does not write',
+      pushed: `${LOCK}\nignoredOptionalDependencies:\n  - zod\n`,
+      names: 'ignoredOptionalDependencies > "- zod"',
+    },
+    {
+      what: 'a section with nothing in it',
+      pushed: `${LOCK}\ncatalogs:\n`,
+      names: 'catalogs',
+    },
+    {
+      what: 'more names than five, one of them long and one with marks of its own',
+      pushed: `${LOCK}\ntools:\n${['a', 'b', 'c', 'd', "'<img src=x>`[z](y)`'", 'z'.repeat(99)]
+        .map((name) => `  ${name}: 1\n`)
+        .join('')}`,
+      names: `tools > "?img src=x>??z??", tools > a, tools > b, tools > c, tools > d and 1 more`,
+    },
+    {
+      what: 'a long name',
+      pushed: `${LOCK}\ntools:\n  ${'z'.repeat(99)}: 1\n`,
+      names: `tools > ${'z'.repeat(69)}...`,
+    },
+  ])('waits for the label: $what', ({ pushed: after, names }) => {
+    const result = look({ scene: locked(after), labels: [] });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toBe(LOCK_WAITS(`an entry that is no plain registry package: ${names}`));
+    expect(result.status).toBe(0);
+  });
+
+  const FAKE_LINK = 'link:../../tools/fake';
+
+  // pnpm took a link in most of these forms; it writes none of them.
+  it.each<{ what: string; pushed: Reply | undefined; base?: Reply }>([
+    { what: 'an anchor', pushed: relocked([RUNNER_VERSION, `        version: &a ${FAKE_LINK}\n`]) },
+    { what: 'an anchor’s use', pushed: relocked([RUNNER_VERSION, '        version: *a\n']) },
+    { what: 'a tag', pushed: relocked([RUNNER_VERSION, `        version: !!str ${FAKE_LINK}\n`]) },
+    {
+      what: 'a merge',
+      pushed: relocked([RUNNER_VERSION, `        <<: {version: ${FAKE_LINK}}\n`]),
+    },
+    {
+      what: 'a name in double quotes',
+      pushed: relocked([RUNNER_VERSION, `        "version": ${FAKE_LINK}\n`]),
+    },
+    {
+      what: 'a name behind a question mark',
+      pushed: relocked([RUNNER_VERSION, `        ? version\n        : ${FAKE_LINK}\n`]),
+    },
+    {
+      what: 'a dependency on one line',
+      pushed: relocked([
+        `      vitest:\n        specifier: ^5.1.2\n${RUNNER_VERSION}`,
+        `      vitest: {specifier: ^5.1.2, version: "${FAKE_LINK}"}\n`,
+      ]),
+    },
+    {
+      what: 'a block of text',
+      pushed: relocked([RUNNER_VERSION, `        version: >-\n          ${FAKE_LINK}\n`]),
+    },
+    {
+      what: 'a value on the next line',
+      pushed: relocked([RUNNER_VERSION, `        version:\n          ${FAKE_LINK}\n`]),
+    },
+    { what: 'a comment', pushed: `${LOCK}# x\n` },
+    { what: 'a comment after a value', pushed: relocked(['zod: 4.1.0\n', 'zod: 4.1.0 # x\n']) },
+    { what: 'a tab', pushed: relocked(['zod: 4.1.0\n', 'zod: 4.1.0\t\n']) },
+    { what: 'Windows line ends', pushed: LOCK.replaceAll('\n', '\r\n') },
+    {
+      what: 'a line’s end of Unicode’s in a text',
+      pushed: relocked(['Renamed:', `Renamed\u2028version: ${FAKE_LINK}:`]),
+    },
+    { what: 'a byte-order mark', pushed: `\ufeff${LOCK}` },
+    {
+      what: 'a name given twice',
+      pushed: relocked([RUNNER_VERSION, `${RUNNER_VERSION}        version: ${FAKE_LINK}\n`]),
+    },
+    {
+      what: 'a name given twice, once in quotes',
+      pushed: relocked([RUNNER_VERSION, `${RUNNER_VERSION}        'version': ${FAKE_LINK}\n`]),
+    },
+    {
+      what: 'a line too far in',
+      pushed: relocked([RUNNER_VERSION, `${RUNNER_VERSION}          version: ${FAKE_LINK}\n`]),
+    },
+    {
+      what: 'a line half in',
+      pushed: relocked([RUNNER_VERSION, `       version: ${FAKE_LINK}\n`]),
+    },
+    { what: 'an item in no list', pushed: relocked([HELPER, `${HELPER}        - x\n`]) },
+    { what: 'a document with nothing in it', pushed: `${LOCK}---\n` },
+    { what: 'an end of the document', pushed: `${LOCK}...\n` },
+    { what: 'no line end at the end', pushed: LOCK.slice(0, -1) },
+    { what: 'an empty file', pushed: '' },
+    { what: 'one that was as unreadable before', pushed: `${LOCK}# x\n`, base: `${LOCK}# x\n` },
+    { what: 'a file taken out', pushed: undefined },
+  ])('waits for the label: $what', ({ pushed: after, base = LOCK }) => {
+    const result = look({
+      scene: {
+        after: [LOCKFILE],
+        files: { [LOCKFILE]: { base, ...(after === undefined ? {} : { pushed: after }) } },
+      },
+      more: base === after ? { [`git/trees/${MAIN}?recursive=1`]: tree({}) } : {},
+      labels: [],
+    });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toBe(LOCK_WAITS(NOT_WHOLE));
+    expect(result.status).toBe(0);
+  });
+
+  it.each(['packages/new/pnpm-lock.yaml', 'PNPM-LOCK.YAML'])(
+    'waits for the label: a new lockfile at %s',
+    (path) => {
+      const scene: Scene = { after: [path], files: { [path]: { pushed: LOCK } } };
+      const result = look({ scene, labels: [] });
+      expect(result.calls).toEqual([]);
+      expect(result.summary).toBe(LOCK_WAITS(NOT_WHOLE, path));
+    },
+  );
+
+  it.each<{ what: string; pushed: string; base?: string; author?: string }>([
+    { what: 'a bump, and the peer it is', pushed: relocked(...BUMPED) },
+    {
+      what: 'a Dependabot group',
+      author: 'app/dependabot',
+      pushed: relocked(
+        ...BUMPED,
+        ['tinyrainbow@3.1.0', 'tinyrainbow@3.2.0'],
+        [sha512('t'), sha512('u')],
+        ['tinyrainbow@3.1.0', 'tinyrainbow@3.2.0'],
+        ['tinyrainbow: 3.1.0', 'tinyrainbow: 3.2.0'],
+      ),
+    },
+    {
+      what: 'a package added',
+      pushed: relocked(
+        [
+          'packages:\n\n  string',
+          `packages:\n\n  '@x/new@1.0.0':\n    resolution: {integrity: ${sha512('n')}}\n\n  string`,
+        ],
+        ['snapshots:\n\n  string', "snapshots:\n\n  '@x/new@1.0.0': {}\n\n  string"],
+        [HELPER, `      '@x/new': 1.0.0\n${HELPER}`],
+      ),
+    },
+    {
+      what: 'a package taken out',
+      pushed: relocked(
+        [HELPER, ''],
+        [
+          `  tinyrainbow@3.1.0:\n    resolution: {integrity: ${sha512('t')}}\n    cpu: [x64, arm64]\n\n`,
+          '',
+        ],
+        ['  tinyrainbow@3.1.0: {}\n\n', ''],
+      ),
+    },
+    {
+      what: 'a package in quotes, and a peer taken out',
+      pushed: relocked(
+        [RUNNER_VERSION, "        version: '5.1.2'\n"],
+        ['vitest@5.1.2(zod@4.1.0)', 'vitest@5.1.2'],
+      ),
+    },
+    {
+      what: 'a bump of an alias that is there',
+      pushed: relocked(
+        ['string-width@4.2.3:', 'string-width@4.3.0:'],
+        ['string-width@4.2.3: {}', 'string-width@4.3.0: {}'],
+        ['string-width@4.2.3\n', 'string-width@4.3.0\n'],
+      ),
+    },
+    {
+      what: 'a new pnpm',
+      pushed: relocked(
+        [PNPM_VERSION, PNPM_VERSION.replaceAll('12.10.1', '12.11.0')],
+        ['pnpm@12.10.1:', 'pnpm@12.11.0:'],
+        ['pnpm@12.10.1:', 'pnpm@12.11.0:'],
+      ),
+    },
+    {
+      what: 'the plain fields of a package',
+      pushed: relocked(
+        ["{node: '>=8'}", "{node: '>=10', npm: '>=9'}"],
+        ["'Renamed: see https://example.com # now'", '"It\\u2019s \\"old\\""'],
+        ['cpu: [x64, arm64]', 'os: [linux]\n    libc: [musl]\n    bundledDependencies:\n      - x'],
+      ),
+    },
+    {
+      what: 'the same entries in another order',
+      pushed: relocked(
+        ['  autoInstallPeers: true\n', ''],
+        [
+          '  excludeLinksFromLockfile: false\n',
+          '  excludeLinksFromLockfile: false\n  autoInstallPeers: true\n',
+        ],
+      ),
+    },
+  ])('merges without the label: $what', ({ pushed: after, author = 'techaust' }) => {
+    const result = look({
+      scene: locked(after),
+      labels: [],
+      author,
+      title: 'build(deps): Bump the production group with 2 updates',
+    });
+    expect(result.summary).toContain(`at ${SHAS.pushed}: merge\n`);
+    expect(result.calls).toEqual(MERGED);
+  });
+
+  describe('after the label', () => {
+    /** An override the pull request brought, which the owner approved. */
+    const OWN_OVERRIDE = 'uuid: ^11.1.1\n  cross-spawn: ^7.1.2\n';
+    const APPROVED = relocked(['uuid: ^11.1.1\n', OWN_OVERRIDE]);
+    const since = (after: string, theirs?: string): Look => ({
+      scene: {
+        before: [LOCKFILE],
+        after: [LOCKFILE],
+        later: theirs !== undefined,
+        files: {
+          [LOCKFILE]: {
+            base: LOCK,
+            ours: APPROVED,
+            ...(theirs === undefined ? {} : { theirs }),
+            pushed: after,
+          },
+        },
+      },
+    });
+    const approvedAnd = (...changes: [string, string][]) =>
+      relocked(['uuid: ^11.1.1\n', OWN_OVERRIDE], ...changes);
+    const mainMoved = LOCK.replace('overrides:\n', 'overrides:\n  zod: ^4.1.0\n');
+
+    it.each<{ what: string; options: Look }>([
+      {
+        what: 'nothing pushed since',
+        options: { ...since(APPROVED), pushes: [made('09:00:00', SHAS.pushed)] },
+      },
+      { what: 'an ordinary bump pushed', options: since(approvedAnd(...BUMPED)) },
+      {
+        what: 'main’s own override taken in',
+        options: since(APPROVED.replace('overrides:\n', 'overrides:\n  zod: ^4.1.0\n'), mainMoved),
+      },
+    ])('stays, and the pull request merges: $what', ({ options }) => {
+      const result = look(options);
+      expect(result.calls).toEqual(MERGED);
+      expect(result.status).toBe(0);
+    });
+
+    it.each<{ what: string; options: Look; names: string }>([
+      {
+        what: 'a link pushed',
+        options: since(approvedAnd([RUNNER_VERSION, `        version: ${FAKE_LINK}\n`])),
+        names: 'apps/web > vitest',
+      },
+      {
+        what: 'an approved one pointed elsewhere',
+        options: since(approvedAnd(['cross-spawn: ^7.1.2', 'cross-spawn: link:tools/fake'])),
+        names: 'overrides > cross-spawn',
+      },
+      {
+        what: 'main’s override dropped',
+        options: since(APPROVED, mainMoved),
+        names: 'overrides > zod',
+      },
+    ])('is taken off, and the summary names the entry: $what', ({ options, names }) => {
+      refuses(
+        options,
+        `the push changed ${names} of ${LOCKFILE} beyond taking main into the branch`,
+      );
+    });
+
+    it('is taken off when the lockfile cannot be read at one of the commits', () => {
+      refuses(since(`${APPROVED}# x\n`), `the entries of ${LOCKFILE} could not be read`);
+    });
+  });
+});
+
+describe.skipIf(noJq)('a lockfile over the size GitHub gives whole', () => {
+  // The contents API answers with the blob's name and no text; the blob is then read by itself.
+  const large = (text: string) => ({
+    type: 'file',
+    sha: blobSha(text),
+    encoding: 'none',
+    content: '',
+  });
+  const blob = (text: string, answer: Reply = { ...contents(text), type: undefined }): Replies => ({
+    [`git/blobs/${blobSha(text)}`]: answer,
+  });
+  const BUMP = relocked(...BUMPED);
+  const LINKED = relocked([RUNNER_VERSION, '        version: link:../../tools/fake\n']);
+  const scene = (after: string): Scene => locked(large(after), large(LOCK));
+  const NAMED = 'an entry that is no plain registry package: apps/web > vitest';
+
+  it('is read from its blob', () => {
+    const bumped = look({ scene: scene(BUMP), labels: [], more: { ...blob(LOCK), ...blob(BUMP) } });
+    expect(bumped.calls).toEqual(MERGED);
+    expect(bumped.reads).toContain(`git/blobs/${blobSha(BUMP)}`);
+    const linked = look({
+      scene: scene(LINKED),
+      labels: [],
+      more: { ...blob(LOCK), ...blob(LINKED) },
+    });
+    expect(linked.calls).toEqual([]);
+    expect(linked.summary).toBe(LOCK_WAITS(NAMED));
+  });
+
+  it('is read from its blob after the label too', () => {
+    const bumped = look({ scene: scene(BUMP), more: { ...blob(LOCK), ...blob(BUMP) } });
+    expect(bumped.calls).toEqual(MERGED);
+    refuses(
+      {
+        scene: scene(LINKED),
+        more: { ...blob(LOCK), ...blob(LINKED) },
+      },
+      `the push changed apps/web > vitest of ${LOCKFILE} beyond taking main into the branch`,
+    );
+  });
+
+  it.each<{ what: string; pushed: Reply; more: Replies }>([
+    {
+      what: 'a blob that is another’s',
+      pushed: large(LINKED),
+      more: { ...blob(LOCK), ...blob(LINKED, contents(BUMP)) },
+    },
+    {
+      what: 'a blob with no text',
+      pushed: large(LINKED),
+      more: { ...blob(LOCK), ...blob(LINKED, large(LINKED)) },
+    },
+    {
+      what: 'a text cut short',
+      pushed: { ...contents(LINKED), content: contents(LOCK).content },
+      more: {},
+    },
+    { what: 'no name of a blob', pushed: { ...large(LINKED), sha: null }, more: {} },
+  ])('counts as unread: $what', ({ pushed: after, more }) => {
+    const waits = look({ scene: locked(after), labels: [], more });
+    expect(waits.calls).toEqual([]);
+    expect(waits.summary).toBe(LOCK_WAITS(NOT_WHOLE));
+    refuses(
+      { scene: locked(after), more },
+      `${LOCKFILE} could not be read whole at ${SHAS.pushed}`,
+    );
+  });
+
+  it.each<{ what: string; pushed: Reply; more: Replies }>([
+    { what: 'the file', pushed: 'fail', more: {} },
+    { what: 'the blob', pushed: large(LINKED), more: blob(LINKED, 'fail') },
+  ])(
+    'is left to the next look, the label on, when the read of $what fails',
+    ({ pushed: after, more }) => {
+      for (const labels of [[], ['checks-ok']]) {
+        const result = look({ scene: locked(after), labels, more });
+        expect(result.calls).toEqual([]);
+        expect(result.summary).toBe(
+          `Pull request 7: skip: the keys of ${LOCKFILE} could not be read; the next look tries again.\n`,
+        );
+        expect(result.status).toBe(1);
+      }
+      // Where only the judging of the push reads it, as at the commit the owner approved.
+      cannotRead(
+        {
+          before: [LOCKFILE],
+          after: [LOCKFILE],
+          files: { [LOCKFILE]: { base: LOCK, ours: after, pushed: LOCK } },
+        },
+        `${LOCKFILE} could not be read at ${SHAS.ours}`,
+        more,
+      );
+    },
+  );
+});
+
+describe.skipIf(noJq)('the repository’s own lockfile', () => {
+  const text = readFileSync(`${root}${LOCKFILE}`, 'utf8');
+  const workspace = readFileSync(`${root}pnpm-workspace.yaml`, 'utf8');
+
+  it('is read whole, and holds only what the workspace and the package.json files ask for', () => {
+    const result = spawnSync('jq', ['-Rsc', `${LOCK_KEYS} lock_keys`], {
+      input: text,
+      encoding: 'utf8',
+    });
+    expect(result.stderr).toBe('');
+    const entries = JSON.parse(result.stdout) as Record<string, (true | [string[], string])[]>;
+    const found = Object.fromEntries(
+      Object.entries(entries).map(([name, values]) => [
+        name,
+        values.map((value) => (value === true ? true : value[1].replace(/^'(.*)'$/, '$1'))),
+      ]),
+    );
+
+    const folders = ['apps', 'packages', 'tools'].flatMap((parent) =>
+      readdirSync(`${root}${parent}`).map((name) => `${parent}/${name}`),
+    );
+    const manifests = folders
+      .filter((folder) => existsSync(`${root}${folder}/package.json`))
+      .map((folder) => {
+        const own = JSON.parse(readFileSync(`${root}${folder}/package.json`, 'utf8')) as {
+          name: string;
+          dependencies?: Record<string, string>;
+          devDependencies?: Record<string, string>;
+        };
+        return { folder, name: own.name, asks: { ...own.dependencies, ...own.devDependencies } };
+      });
+    const links = manifests.flatMap(({ folder, asks }) =>
+      Object.entries(asks)
+        .filter(([, version]) => version.startsWith('workspace:'))
+        .map(([name]) => {
+          const target = manifests.find((other) => other.name === name)?.folder ?? 'none';
+          const path = relative(folder, target).replaceAll('\\', '/');
+          return [`${folder} > ${name}`, [`link:${path}`]] as const;
+        }),
+    );
+    const [, asked = ''] = /^overrides:\n((?: .*\n|\n)*)/m.exec(workspace) ?? [];
+    const overrides = [...asked.matchAll(/^ {2}(?:'([^']+)'|([^\s#'][^:]*)): (\S+)$/gm)].map(
+      ([, quoted, plain = '', version = '']) => {
+        const name = quoted ?? plain;
+        return [
+          `overrides > ${name.includes(' ') ? JSON.stringify(name) : name}`,
+          [version],
+        ] as const;
+      },
+    );
+    // Found by their look in the snapshots, without the definitions.
+    const aliases = [
+      ...text.matchAll(/^ {6}'?([^\s']+)'?: '?((?:@[^\s/]+\/)?[^\s@/]+)@\d[^\n]*$/gm),
+    ].map(([, name = '', target = '']) => [`${name} is ${target}`, [true]] as const);
+    expect(links.length).toBeGreaterThan(10);
+    expect(overrides.length).toBeGreaterThan(0);
+    expect(aliases.length).toBeGreaterThan(0);
+
+    // A setting the workspace does not name stands as pnpm has it.
+    const setting = (name: string, usual: string) =>
+      new RegExp(`^${name}: (\\S+)$`, 'm').exec(workspace)?.[1] ?? usual;
+    expect(found).toEqual({
+      'document 1 > lockfileVersion': ['9.0'],
+      lockfileVersion: ['9.0'],
+      'settings > autoInstallPeers': [setting('autoInstallPeers', 'true')],
+      'settings > excludeLinksFromLockfile': [setting('excludeLinksFromLockfile', 'false')],
+      ...Object.fromEntries([...links, ...overrides, ...aliases]),
+    });
   });
 });
 
