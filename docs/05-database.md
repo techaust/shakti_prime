@@ -504,11 +504,12 @@ create function app.has_perm(p text) returns boolean language sql stable as $$
 create function app.team_id() returns uuid language sql stable as $$
   select case when coalesce(current_setting('app.team_id', true), '') = ''
               then null else current_setting('app.team_id', true)::uuid end $$;
--- own / team / entity in one place: entity (or wider), team for the row's team, own for the row's owner
+-- own / team / entity in one place: entity (or wider), team for the row's team, own for the row's owner;
+-- `is true`, so a request with no team is told no, never null, which `if not app.scope_ok(...)` would pass
 create function app.scope_ok(perm text, row_owner uuid, row_team uuid) returns boolean language sql stable as $$
-  select app.has_perm(perm || ':entity')
+  select (app.has_perm(perm || ':entity')
       or (app.has_perm(perm || ':team') and row_team is not null and row_team = app.team_id())
-      or (app.has_perm(perm || ':own') and row_owner is not null and row_owner = app.user_id()) $$;
+      or (app.has_perm(perm || ':own') and row_owner is not null and row_owner = app.user_id())) is true $$;
 
 -- standard entity policy (fails closed: null entity_ids ⇒ no rows)
 alter table opportunities enable row level security;
