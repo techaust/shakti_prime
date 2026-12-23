@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button, Notice, Screen } from '../components/ui';
-import { measure, recordCheckIn, type Position, type TakenPhoto } from '../capture/capture';
+import { measure, recordCheckIn, type TakenPhoto } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
-import { useCaptureRecords } from '../capture/records';
+import { usePosition } from '../capture/position';
+import { useCaptureRecords, type CaptureRecords } from '../capture/records';
 import { t } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
 
@@ -32,6 +33,10 @@ export function Choice({
   );
 }
 
+/** A job to choose, with its number: one customer may have several. */
+export const jobChoice = (visit: CaptureRecords['visits'][number]) =>
+  `${visit.label === '' ? t('checkIn.aJob') : visit.label} · ${visit.projectNo}`;
+
 const time = (at: Date) =>
   at.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
@@ -39,24 +44,26 @@ const time = (at: Date) =>
  * Check in or out (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): at the office, or at the
  * site of one of the person's jobs, with a selfie and the phone's position. The screen shows the
  * distance to the place and says plainly when the check-in will be marked for review; it is never
- * refused for where it was. With no signal it is kept on the phone and sent later (FLD-01).
+ * refused for where it was, nor for having no place (location off). The place sent is the one at
+ * the press. With no signal it is kept on the phone and sent later (FLD-01).
  */
-export function CheckInScreen({ capture = deviceCapture }: { capture?: Capture }) {
+export function CheckInScreen({
+  capture = deviceCapture,
+  shown = true,
+}: {
+  capture?: Capture;
+  /** The router keeps the screen while another tab shows; its place is found again after. */
+  shown?: boolean;
+}) {
   const engine = useSyncEngine();
   const records = useCaptureRecords(engine);
   const [where, setWhere] = useState<string>('office');
   const [entityId, setEntityId] = useState<number | undefined>(undefined);
-  const [position, setPosition] = useState<Position | undefined | 'pending'>('pending');
+  const { position, locate, here } = usePosition(engine, capture, shown);
   const [photo, setPhoto] = useState<TakenPhoto | undefined>(undefined);
   const [camera, setCamera] = useState(false);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<{ out: boolean; at: Date } | undefined>(undefined);
-
-  const locate = () => {
-    setPosition('pending');
-    void capture.position().then(setPosition);
-  };
-  useEffect(locate, [capture]);
 
   const company = entityId ?? records.companies[0]?.entityId;
   const visit = records.visits.find((v) => v.projectId === where);
@@ -69,23 +76,26 @@ export function CheckInScreen({ capture = deviceCapture }: { capture?: Capture }
   const measured = typeof position === 'object' ? measure(position, places) : undefined;
 
   const record = (out: boolean) => {
-    if (typeof position !== 'object' || photo === undefined) return;
+    if (photo === undefined) return;
     const target = visit?.entityId ?? company;
     if (target === undefined) return;
     setSaving(true);
     const at = capture.now();
     const type =
       visit === undefined ? (out ? 'office_out' : 'office_in') : out ? 'site_out' : 'site_in';
-    void recordCheckIn(engine, {
-      type,
-      entityId: target,
-      photo,
-      position,
-      at: at.toISOString(),
-      ...(visit === undefined
-        ? {}
-        : { visit: { projectId: visit.projectId, siteId: visit.siteId } }),
-    })
+    void here()
+      .then((now) =>
+        recordCheckIn(engine, {
+          type,
+          entityId: target,
+          photo,
+          position: now,
+          at: at.toISOString(),
+          ...(visit === undefined
+            ? {}
+            : { visit: { projectId: visit.projectId, siteId: visit.siteId } }),
+        }),
+      )
       .then(() => {
         setDone({ out, at });
         setPhoto(undefined);
@@ -104,6 +114,7 @@ export function CheckInScreen({ capture = deviceCapture }: { capture?: Capture }
           onTaken={(taken) => {
             setPhoto(taken);
             setCamera(false);
+            return Promise.resolve();
           }}
           onCancel={() => {
             setCamera(false);
@@ -147,7 +158,7 @@ export function CheckInScreen({ capture = deviceCapture }: { capture?: Capture }
         {records.visits.map((v) => (
           <Choice
             key={v.projectId}
-            label={t('checkIn.atVisit', { place: v.label === '' ? t('checkIn.aJob') : v.label })}
+            label={t('checkIn.atVisit', { place: jobChoice(v) })}
             selected={v.projectId === where}
             onPress={() => {
               setWhere(v.projectId);
@@ -162,6 +173,7 @@ export function CheckInScreen({ capture = deviceCapture }: { capture?: Capture }
         ) : position === undefined ? (
           <>
             <Notice>{t('checkIn.noPosition')}</Notice>
+            <Body>{t('checkIn.withoutPlace')}</Body>
             <Button variant="secondary" label={t('checkIn.tryAgain')} onPress={locate} />
           </>
         ) : measured?.place == null ? (
@@ -199,9 +211,7 @@ export function CheckInScreen({ capture = deviceCapture }: { capture?: Capture }
           />
         </View>
       )}
-      {photo === undefined || typeof position !== 'object' ? (
-        <Body muted>{t('checkIn.needs')}</Body>
-      ) : null}
+      {photo === undefined ? <Body muted>{t('checkIn.needsPhoto')}</Body> : null}
       <Button
         label={t('checkIn.checkIn')}
         pending={saving}

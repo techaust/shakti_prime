@@ -273,5 +273,7 @@ describe('voucherTaxableValue', () => {
     expect(isGstLedger('CGSTX Ledger')).toBe(false);
     expect(isGstLedger('Sales 18%')).toBe(false);
     expect(isGstLedger('Output CGST', [])).toBe(false);
+    expect(isGstLedger('GST (old) paid', ['GST (old)'])).toBe(true);
+    expect(isGstLedger('Output CGST', ['GST (old)'])).toBe(false);
   });
 });

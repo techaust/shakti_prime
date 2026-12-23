@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STILL_WAIT, violationsMessage, waitUntilStill } from './axe';
+import {
+  STILL_WAIT,
+  violationsMessage,
+  waitUntilStill,
+  withNoticeFades,
+  withoutNoticeFades,
+} from './axe';
 
 // The wait before axe runs (STATUS: `channels.spec.ts` measured a notice still fading in), on a
 // stand-in page: its animations are what the case says, and frames come every 16 ms of fake time.
@@ -165,5 +171,29 @@ describe('violationsMessage', () => {
     expect(violationsMessage('moving')).toBe(
       'accessibility violations (WCAG 2.1 A and AA); the page was still moving after 2000 ms, so a colour may have been measured mid-fade',
     );
+  });
+});
+
+describe('the notices while axe measures', () => {
+  it('fade neither in nor out, and fade again once the sheet is taken off', () => {
+    const rules: string[] = [];
+    class Sheet {
+      replaceSync(css: string): void {
+        rules.push(css);
+      }
+    }
+    vi.stubGlobal('CSSStyleSheet', Sheet);
+    const own = new Sheet();
+    const page: { adoptedStyleSheets: unknown[] } = { adoptedStyleSheets: [own] };
+    vi.stubGlobal('document', page);
+
+    const sheet = withoutNoticeFades();
+    expect(page.adoptedStyleSheets).toHaveLength(2);
+    expect(page.adoptedStyleSheets[1]).toBe(sheet);
+    expect(rules).toEqual(['[data-sonner-toast] { transition: none !important; }']);
+
+    withNoticeFades(sheet);
+    expect(page.adoptedStyleSheets).toEqual([own]);
+    expect(page.adoptedStyleSheets[0]).toBe(own);
   });
 });

@@ -1,6 +1,6 @@
 {
-  "id": "2eb3f3c5-5a61-4b8f-be3b-b81ba849386a",
-  "prevId": "0a2ffbc8-7b24-4fbe-b791-6131bba7c151",
+  "id": "6a9a2467-2d5d-4e54-8990-1636452f0124",
+  "prevId": "10cd3547-ffe6-4480-a7ad-ada7138e3821",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2534,19 +2534,19 @@
           "name": "lat",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "lng": {
           "name": "lng",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "accuracy_m": {
           "name": "accuracy_m",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "attendance_site_id": {
           "name": "attendance_site_id",
@@ -2850,6 +2850,10 @@
         "attendance_events_accuracy_check": {
           "name": "attendance_events_accuracy_check",
           "value": "\"attendance_events\".\"accuracy_m\" between 0 and 10000"
+        },
+        "attendance_events_geo_check": {
+          "name": "attendance_events_geo_check",
+          "value": "(\"attendance_events\".\"lat\" is not null and \"attendance_events\".\"lng\" is not null and \"attendance_events\".\"accuracy_m\" is not null)\n          or (\"attendance_events\".\"lat\" is null and \"attendance_events\".\"lng\" is null and \"attendance_events\".\"accuracy_m\" is null\n              and \"attendance_events\".\"distance_m\" is null and \"attendance_events\".\"attendance_site_id\" is null)"
         },
         "attendance_events_distance_check": {
           "name": "attendance_events_distance_check",
@@ -30156,12 +30160,6 @@
           "notNull": true,
           "default": "now()"
         },
-        "sent_at": {
-          "name": "sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "subtotal": {
           "name": "subtotal",
           "type": "numeric(14, 2)",
@@ -30328,28 +30326,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "quotes_entity_sent_idx": {
-          "name": "quotes_entity_sent_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sent_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"quotes\".\"sent_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
