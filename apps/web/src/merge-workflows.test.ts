@@ -1,34 +1,51 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // The files that define the checks (owner, 13-10-2026): the merge workflow waits for the owner's
-// `checks-ok` label when a pull request changes one, and the lapse workflow takes the label off
-// when a later push does. Both must name the same files, so each keeps one copy of the rule.
+// `checks-ok` label when a pull request changes one, and judges everything pushed after the label.
+// These cases run the definitions of the workflow file itself; nothing reaches GitHub.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
+const AUTOMERGE = readFileSync(`${root}.github/workflows/automerge.yml`, 'utf8');
 
-function checksPath(workflow: string): string[] {
-  const text = readFileSync(`${root}.github/workflows/${workflow}`, 'utf8');
-  const start = text.indexOf('def checks_path:');
-  const end = text.indexOf(';', start);
+/** Every workflow and action file of the repository. */
+const WORKFLOWS = readdirSync(`${root}.github`, { recursive: true, encoding: 'utf8' })
+  .filter((name) => /\.ya?ml$/.test(name))
+  .map((name) => ({ name, text: readFileSync(`${root}.github/${name}`, 'utf8') }));
+
+/** The literal block (`<header> |`) that follows the line `header`, without its indentation. */
+function block(text: string, header: string): string {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line.trim() === `${header} |`);
   expect(start).toBeGreaterThan(0);
-  return text
-    .slice(start, end + 1)
-    .split('\n')
-    .map((line) => line.trim());
+  const indent = (lines[start + 1] ?? '').search(/\S/);
+  const body: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() !== '' && line.search(/\S/) < indent) break;
+    body.push(line.slice(indent));
+  }
+  return body.join('\n');
 }
 
+const CHECKS_PATH = block(AUTOMERGE, 'CHECKS_PATH:');
+const RULE_LINES = CHECKS_PATH.trim()
+  .split('\n')
+  .map((line) => line.trim());
+
 describe('the checks that wait for the owner', () => {
-  it('are the same files in the merge workflow and the lapse workflow', () => {
-    expect(checksPath('checks-ok-lapse.yml')).toEqual(checksPath('automerge.yml'));
+  it('are named once, for the merge rule and for judging a push after the label', () => {
+    const copies = WORKFLOWS.flatMap(({ text }) => text.match(/def checks_path:/g) ?? []);
+    expect(copies).toHaveLength(1);
+    expect(AUTOMERGE).toContain('"$CHECKS_PATH input as \\$files | $MERGE_RULE"');
+    expect(AUTOMERGE).toContain('"${CHECKS_PATH} ${OWN_CHECKS} judged"');
   });
 
   it('name the files of the owner’s decision', () => {
-    const rule = checksPath('automerge.yml').join(' ');
+    const rule = RULE_LINES.join(' ');
     for (const part of [
       '^\\\\.github/',
       'turbo\\\\.jsonc?$',
@@ -44,7 +61,7 @@ describe('the checks that wait for the owner', () => {
   });
 
   it('wait for the owner on a change of an agent’s prompt or its live evals (AU1)', () => {
-    const waits = checksRule(checksPath('automerge.yml'));
+    const waits = checksRule(RULE_LINES);
     for (const path of [
       'packages/domain/src/ai/copilot/prompt.ts',
       'packages/domain/src/ai/triage/prompt.ts',
@@ -91,30 +108,54 @@ function checksRule(lines: string[]): (path: string) => boolean {
   return (path) => parts.some((part) => part(path));
 }
 
-// The lapse workflow keeps `checks-ok` only when a push took main into the branch, without a
+describe('the workflows', () => {
+  it('never run on an event that hands a workflow’s secrets to a pull request’s change', () => {
+    expect(WORKFLOWS.length).toBeGreaterThan(5);
+    // GitHub refuses it on public repositories, which left the label unguarded from 03-12-2026.
+    expect(WORKFLOWS.filter(({ text }) => text.includes('pull_request_target'))).toEqual([]);
+  });
+
+  it('merge with no permission beyond contents, pull requests and actions', () => {
+    const header = AUTOMERGE.slice(0, AUTOMERGE.indexOf('    steps:\n'));
+    expect(header).toContain('\npermissions: {}\n');
+    expect(header.match(/^ +[a-z-]+: (?:read|write)$/gm)).toEqual([
+      '      contents: write',
+      '      pull-requests: write',
+      '      actions: write',
+    ]);
+  });
+
+  it('start a look every 30 minutes, and never from a file on a pull request’s branch', () => {
+    const triggers = AUTOMERGE.slice(
+      AUTOMERGE.indexOf('\non:\n'),
+      AUTOMERGE.indexOf('\npermissions:'),
+    );
+    expect(triggers.match(/^ {2}[a-z_]+:$/gm)).toEqual([
+      '  workflow_run:',
+      '  schedule:',
+      '  workflow_dispatch:',
+    ]);
+    expect(triggers).toContain("- cron: '7,37 * * * *'");
+  });
+
+  it('take no value into the merge step but through its environment', () => {
+    expect(block(AUTOMERGE, 'run:')).not.toContain('${{');
+    expect(block(AUTOMERGE, 'PUSH_JUDGE:')).not.toContain('${{');
+  });
+});
+
+// The approval stands after a push only when that push took main into the branch, without a
 // conflict, for every checks file the pull request changes: the file at the pushed commit must be
 // the clean three-way merge of the file before the push, at the earlier merge base and at the later
-// one. These cases run the workflow's step with `jq`, `git merge-file` and the shell's own tools;
-// `gh` is a stand-in answering from the files below, so nothing reaches GitHub.
+// one. These cases run the workflow's PUSH_JUDGE with `jq`, `git merge-file` and the shell's own
+// tools; `gh` is a stand-in answering from the replies below, so nothing reaches GitHub.
 
-const LAPSE = readFileSync(`${root}.github/workflows/checks-ok-lapse.yml`, 'utf8');
-
-/** The literal block (`<header> |`) that follows the line `header`, without its indentation. */
-function block(text: string, header: string): string {
-  const lines = text.split('\n');
-  const start = lines.findIndex((line) => line.trim() === `${header} |`);
-  expect(start).toBeGreaterThan(0);
-  const indent = (lines[start + 1] ?? '').search(/\S/);
-  const body: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    if (line.trim() !== '' && line.search(/\S/) < indent) break;
-    body.push(line.slice(indent));
-  }
-  return body.join('\n');
-}
-
-const OWN_CHECKS = block(LAPSE, 'OWN_CHECKS:');
-const STEP = block(LAPSE, 'run:');
+const MERGE_RULE = block(AUTOMERGE, 'MERGE_RULE:');
+const EVAL_PATHS = block(AUTOMERGE, 'EVAL_PATHS:');
+const APPROVED_COMMIT = block(AUTOMERGE, 'APPROVED_COMMIT:');
+const OWN_CHECKS = block(AUTOMERGE, 'OWN_CHECKS:');
+const PUSH_JUDGE = block(AUTOMERGE, 'PUSH_JUDGE:');
+const STEP = block(AUTOMERGE, 'run:');
 
 /** Where `jq` is missing (Git Bash on Windows has none), these cases run in CI only. */
 const noJq = spawnSync('jq', ['--version']).status !== 0 && process.env.CI !== 'true';
@@ -169,9 +210,9 @@ const contents = (text: string) => ({
 type Reply = string | Record<string, unknown>;
 
 interface Scene {
-  /** The files each comparison lists, or no comparison at all. */
-  before?: string[] | null;
-  after?: string[] | null;
+  /** The files each comparison lists, no comparison at all, or a failed reply. */
+  before?: string[] | 'fail' | null;
+  after?: string[] | 'fail' | null;
   /** The merge bases; main did not move unless `later` is given. */
   later?: boolean;
   /** The text of each file at each commit (absent where not given), or a reply of its own. */
@@ -181,108 +222,223 @@ interface Scene {
   judgingFails?: boolean;
 }
 
+/** A name as part of an address, each of its parts %-encoded as jq's `@uri` does it. */
+const address = (name: string) =>
+  name
+    .split('/')
+    .map((part) =>
+      encodeURIComponent(part).replace(
+        /[!'()*]/g,
+        (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+      ),
+    )
+    .join('/');
+
 const SHAS = { base: MAIN, theirs: LATER_MAIN, ours: 'before-sha', pushed: 'after-sha' } as const;
 
-/** Runs the workflow's step on a push from `ours` to `pushed`, as GitHub would answer. */
-function push(scene: Scene): { stdout: string; summary: string; status: number | null } {
-  const theirs = scene.later === true ? LATER_MAIN : MAIN;
-  const compare = (files: string[] | null | undefined, mergeBase: string) =>
-    files === null || files === undefined
-      ? ''
-      : JSON.stringify({
-          merge_base_commit: scene.noMergeBase === true ? null : { sha: mergeBase },
-          commits: [],
-          files: files.map((filename) => ({ filename, status: 'modified', patch: '@@ -1 +1 @@' })),
-        });
-  const replies: Record<string, unknown> = {};
+/**
+ * A stand-in for `gh`: a read answers from FAKE_REPLIES by its address (`pr view <number>` and
+ * `pr list` for the pull requests, `-f` fields added to the address) through its own `--json` and
+ * `--jq`, `"fail"` as a failed reply, an address it does not know as 404 and `{ turns }` as one
+ * reply after another, the last one again and again. Each read is written to FAKE_READS. Anything
+ * that changes GitHub is only written to FAKE_CALLS, and fails when it starts with FAKE_REFUSES.
+ *
+ * It takes an address apart as the real client and GitHub do: `#` ends it, the first `?` starts its
+ * query, a control character or a stray `%` is refused, and the path is decoded; `contents/` reads
+ * main where no `ref` is left. The replies are named by the address's own spelling (`address()`), so
+ * a name put into an address as it is reaches another file or branch here too.
+ */
+const FAKE_GH = `
+parsed() {
+  local path=$1 query='' plain
+  case "$path" in
+    *[[:cntrl:]]*) echo 'parse: net/url: invalid control character in URL' >&2; return 1 ;;
+  esac
+  path=\${path%%#*}
+  case "$path" in *\\?*) query=\${path#*\\?}; path=\${path%%\\?*} ;; esac
+  if [[ "$path" =~ %([^0-9A-Fa-f]|.[^0-9A-Fa-f]|.?$) ]]; then
+    echo 'parse: invalid URL escape' >&2; return 1
+  fi
+  path=\${path//\\\\/\\\\\\\\}
+  printf -v plain '%b' "\${path//%/\\\\x}"
+  case "$plain" in
+    */contents/*) query=$(tr '&' '\\n' <<< "$query" | grep '^ref=' || true) ;;
+  esac
+  command jq -rn --arg path "$plain" --arg query "$query" \\
+    '($path | split("/") | map(@uri) | join("/")) + (if $query == "" then "" else "?" + $query end)'
+}
+gh() {
+  local key='' filter=. method=GET fields='' asked='' limit=null api='' reply turn call="gh $*"
+  case "$1 $2" in
+    "pr view") key="pr view $3"; shift 3 ;;
+    "pr list") key="pr list"; limit=30; shift 2 ;;
+    "api "*) api=yes; shift ;;
+    *) method=OTHER; set -- ;;
+  esac
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --paginate) ;;
+      --state | --base) shift ;;
+      --limit) limit=$2; shift ;;
+      --json) asked=$2; shift ;;
+      --jq) filter=$2; shift ;;
+      -X) method=$2; shift ;;
+      -f) fields="$fields&$2"; shift ;;
+      *) key=$1 ;;
+    esac
+    shift
+  done
+  if [ -n "$api" ]; then
+    reply=$key
+    key=$(parsed "$reply") || return 1
+    call=\${call/"$reply"/"$key"}
+  fi
+  if [ "$method" != GET ]; then
+    echo "$call" >> "$FAKE_CALLS"
+    if [ -n "\${FAKE_REFUSES:-}" ] && [ "\${call#"$FAKE_REFUSES"}" != "$call" ]; then return 1; fi
+    return 0
+  fi
+  if [ -n "$fields" ]; then key="$key?\${fields#&}"; fi
+  key=\${key#repos/o/r/}
+  turn=$(grep -c -x -F -- "$key" "$FAKE_READS")
+  echo "$key" >> "$FAKE_READS"
+  reply=$(command jq -c --arg k "$key" --argjson turn "$turn" --arg asked "$asked" --argjson limit "$limit" \\
+    'def only: with_entries(select(.key as $name | $asked | split(",") | index($name) != null));
+     .[$k] | if type == "object" and has("turns") then .turns[$turn] // .turns[-1] else . end
+     | if $asked == "" or . == null or . == "fail" then .
+       elif type == "array" then .[:$limit] | map(only) else only end' \\
+    "$FAKE_REPLIES")
+  if [ "$reply" = null ]; then
+    echo '{"message":"Not Found"}'; echo "gh: Not Found (HTTP 404)" >&2; return 1
+  elif [ "$reply" = '"fail"' ]; then
+    echo '{"message":"Server Error"}'; echo "gh: Server Error (HTTP 502)" >&2; return 1
+  fi
+  command jq -r "$filter" <<< "$reply"
+}
+jq() {
+  if [ -n "\${FAKE_JUDGING_FAILS:-}" ] && [ "\${2%judged}" != "$2" ]; then return 5; fi
+  command jq "$@"
+}
+sleep() { :; }
+export -f gh jq parsed sleep
+`;
+
+type Replies = Record<string, unknown>;
+
+/** GitHub's answers about a scene's files: the two comparisons and each file at each commit. */
+function repliesFor(scene: Scene): Replies {
+  const replies: Replies = {};
+  const compare = (sha: string, files: Scene['before'], mergeBase: string) => {
+    if (files === null || files === undefined) return;
+    if (files === 'fail') {
+      replies[`compare/refs/heads/main...${sha}`] = files;
+      return;
+    }
+    replies[`compare/refs/heads/main...${sha}`] = {
+      merge_base_commit: scene.noMergeBase === true ? null : { sha: mergeBase },
+      behind_by: 0,
+      commits: [],
+      files: files.map((filename) => ({ filename, status: 'modified', patch: '@@ -1 +1 @@' })),
+    };
+  };
+  compare(SHAS.ours, scene.before, MAIN);
+  compare(SHAS.pushed, scene.after, scene.later === true ? LATER_MAIN : MAIN);
   for (const [path, sides] of Object.entries(scene.files)) {
+    if (scene.later !== true && sides.theirs !== undefined) throw new Error('main did not move');
     for (const [side, reply] of Object.entries(sides)) {
-      const sha =
-        side === 'theirs' && scene.later !== true ? MAIN : SHAS[side as keyof typeof SHAS];
-      replies[`${path}?ref=${sha}`] =
+      replies[`contents/${address(path)}?ref=${SHAS[side as keyof typeof SHAS]}`] =
         typeof reply === 'string' && reply !== 'fail' ? contents(reply) : reply;
     }
   }
-  if (scene.later !== true) {
-    for (const path of Object.keys(scene.files)) {
-      if (scene.files[path]?.theirs !== undefined) throw new Error('main did not move');
-    }
-  }
+  return replies;
+}
+
+interface Ran {
+  stdout: string;
+  summary: string;
+  calls: string[];
+  /** The addresses it read. */
+  reads: string[];
+  status: number | null;
+  /** What the run left in its folder beside its own files. */
+  left: string[];
+}
+
+/** Runs a script of the workflow in an empty folder, with `gh` answering from `replies`. */
+function run(script: string, replies: Replies, more: Record<string, string>): Ran {
   const dir = mkdtempSync(join(tmpdir(), 'checks-ok-'));
   try {
     const summary = join(dir, 'summary');
-    writeFileSync(summary, '');
-    const gh = [
-      'gh() {',
-      '  local key reply',
-      '  case "$1 $2" in',
-      '    "api repos/o/r/compare/main...before-sha")',
-      '      [ -n "$FAKE_BEFORE" ] || return 1; jq -r "$4" <<< "$FAKE_BEFORE" ;;',
-      '    "api repos/o/r/compare/main...after-sha")',
-      '      [ -n "$FAKE_AFTER" ] || return 1; jq -r "$4" <<< "$FAKE_AFTER" ;;',
-      '    "api repos/o/r/contents/"*)',
-      '      key=${2#repos/o/r/contents/}',
-      '      reply=$(jq -c --arg k "$key" \'.[$k]\' <<< "$FAKE_FILES")',
-      '      if [ "$reply" = null ]; then',
-      '        echo \'{"message":"Not Found"}\'; echo "gh: Not Found (HTTP 404)" >&2; return 1',
-      '      elif [ "$reply" = \'"fail"\' ]; then',
-      '        echo \'{"message":"Server Error"}\'; echo "gh: Server Error (HTTP 502)" >&2; return 1',
-      '      fi',
-      '      echo "$reply" ;;',
-      '    "pr edit") echo "gh $*" ;;',
-      '    *) return 1 ;;',
-      '  esac',
-      '}',
-      'jq() {',
-      '  if [ -n "${FAKE_JUDGING_FAILS:-}" ] && [ "${2%judged}" != "$2" ]; then return 5; fi',
-      '  command jq "$@"',
-      '}',
-    ].join('\n');
-    // Only PATH from this machine, so no variable of the test run reaches the step.
+    const calls = join(dir, 'calls');
+    const reads = join(dir, 'reads');
+    const answers = join(dir, 'answers');
+    for (const file of [summary, calls, reads]) writeFileSync(file, '');
+    writeFileSync(answers, JSON.stringify(replies));
+    // Only PATH from this machine, so no variable of the test run reaches the script.
     const env: Record<string, string | undefined> = {
       PATH: process.env.PATH,
       HOME: dir,
       RUNNER_TEMP: dir,
       GITHUB_STEP_SUMMARY: summary,
       GH_REPO: 'o/r',
-      NUMBER: '7',
-      BASE_REF: 'main',
-      BEFORE: SHAS.ours,
-      AFTER: SHAS.pushed,
+      CHECKS_PATH,
+      MERGE_RULE,
+      EVAL_PATHS,
+      APPROVED_COMMIT,
       OWN_CHECKS,
-      FAKE_BEFORE: compare(scene.before, MAIN),
-      FAKE_AFTER: compare(scene.after, theirs),
-      FAKE_FILES: JSON.stringify(replies),
-      FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'yes' : '',
+      PUSH_JUDGE,
+      FAKE_REPLIES: answers,
+      FAKE_READS: reads,
+      FAKE_CALLS: calls,
+      ...more,
     };
-    const result = spawnSync('bash', ['-e', '-c', `${gh}\n${STEP}`], {
+    const result = spawnSync('bash', ['-e', '-c', `${FAKE_GH}\n${script}`], {
+      cwd: dir,
       env: env as NodeJS.ProcessEnv,
       encoding: 'utf8',
     });
-    return { stdout: result.stdout, summary: readFileSync(summary, 'utf8'), status: result.status };
+    return {
+      stdout: result.stdout,
+      summary: readFileSync(summary, 'utf8'),
+      calls: readFileSync(calls, 'utf8').split('\n').filter(Boolean),
+      reads: readFileSync(reads, 'utf8').split('\n').filter(Boolean),
+      status: result.status,
+      left: readdirSync(dir).filter(
+        (name) => !['summary', 'calls', 'reads', 'answers', 'error', 'checks-ok'].includes(name),
+      ),
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-const REMOVED = 'gh pr edit 7 --remove-label checks-ok';
+/** Judges a push from `ours` to `pushed`, as the workflow judges what came after the label. */
+function push(scene: Scene): Ran {
+  return run(PUSH_JUDGE, repliesFor(scene), {
+    BASE_REF: 'refs/heads/main',
+    BEFORE: SHAS.ours,
+    AFTER: SHAS.pushed,
+    FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'yes' : '',
+  });
+}
 
 function stays(scene: Scene): void {
   const result = push(scene);
+  expect(result.stdout).toBe('stands\n');
   expect(result.status).toBe(0);
-  expect(result.stdout).not.toContain(REMOVED);
-  expect(result.summary).toBe(
-    'Pull request 7: the push only took main into the branch for the checks; checks-ok stays.\n',
-  );
 }
 
 function lapses(scene: Scene, why: string): void {
   const result = push(scene);
+  expect(result.stdout).toBe(`lapse\t${why}\n`);
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain(REMOVED);
-  expect(result.summary).toBe(
-    `Pull request 7: ${why}; checks-ok taken off for the owner to read it again.\n`,
-  );
+}
+
+/** GitHub failed to hand something over, which says nothing about the approval. */
+function cannotRead(scene: Scene, what: string): void {
+  const result = push(scene);
+  expect(result.stdout).toBe(`unread\t${what}\n`);
+  expect(result.status).toBe(0);
 }
 
 const ROUTES = { '/admin': 200, '/catalogue': 200, '/leads': 200 };
@@ -402,53 +558,66 @@ describe.skipIf(noJq)('the label the owner gave', () => {
     });
   });
 
-  it('judges a file the pull request adds or deletes as absent, not empty', () => {
-    const own = workflow(['pnpm lint'], ['pnpm test']);
-    // Added by the pull request and kept by a re-take; deleted by it and still deleted.
+  // Whether a file the pull request adds or deletes is absent, never empty.
+  const OWN_JOBS = workflow(['pnpm lint'], ['pnpm test']);
+
+  it('keeps a file the pull request added, and one it deleted, through a re-take', () => {
     stays({
       before: [CI, 'lighthouserc.json'],
       after: [CI, 'lighthouserc.json'],
       later: true,
       files: {
-        [CI]: { ours: own, pushed: own },
+        [CI]: { ours: OWN_JOBS, pushed: OWN_JOBS },
         'lighthouserc.json': { base: '{}\n', theirs: '{}\n' },
       },
     });
-    // Added by the pull request, then emptied or deleted by a push.
-    lapses(
-      { before: [CI], after: [CI], files: { [CI]: { ours: own, pushed: '' } } },
-      `the push changed ${CI} beyond taking main into the branch`,
-    );
-    lapses(
-      { before: [CI], after: [], files: { [CI]: { ours: own } } },
-      `the push changed ${CI} beyond taking main into the branch`,
-    );
-    // An empty file is not an absent one: added empty, then deleted; deleted, then put back empty.
-    lapses(
-      { before: ['.gitleaksignore'], after: [], files: { '.gitleaksignore': { ours: '' } } },
-      'the push changed .gitleaksignore beyond taking main into the branch',
-    );
-    lapses(
-      {
+  });
+
+  it.each<{ file: string; scene: Scene; why: string }>([
+    {
+      file: 'added by the pull request, then emptied by a push',
+      scene: { before: [CI], after: [CI], files: { [CI]: { ours: OWN_JOBS, pushed: '' } } },
+      why: `the push changed ${CI} beyond taking main into the branch`,
+    },
+    {
+      file: 'added by the pull request, then deleted by a push',
+      scene: { before: [CI], after: [], files: { [CI]: { ours: OWN_JOBS } } },
+      why: `the push changed ${CI} beyond taking main into the branch`,
+    },
+    // An empty file is not an absent one.
+    {
+      file: 'added empty, then deleted',
+      scene: {
+        before: ['.gitleaksignore'],
+        after: [],
+        files: { '.gitleaksignore': { ours: '' } },
+      },
+      why: 'the push changed .gitleaksignore beyond taking main into the branch',
+    },
+    {
+      file: 'deleted, then put back empty',
+      scene: {
         before: ['.gitleaksignore'],
         after: [],
         files: { '.gitleaksignore': { base: '', pushed: '' } },
       },
-      'the push changed .gitleaksignore beyond taking main into the branch',
-    );
-    // Deleted by the pull request while main changed it: a conflict.
-    lapses(
-      {
+      why: 'the push changed .gitleaksignore beyond taking main into the branch',
+    },
+    {
+      file: 'deleted by the pull request while main changed it, a conflict',
+      scene: {
         before: ['lighthouserc.json'],
         after: ['lighthouserc.json'],
         later: true,
         files: { 'lighthouserc.json': { base: '{}\n', theirs: '{"ci":{}}\n' } },
       },
-      'taking main into the branch conflicts in lighthouserc.json',
-    );
+      why: 'taking main into the branch conflicts in lighthouserc.json',
+    },
+  ])('judges a file as absent, not empty: $file', ({ scene, why }) => {
+    lapses(scene, why);
   });
 
-  it('keeps the scripts main changed alone, and lapses on scripts changed by the push or by both', () => {
+  it('keeps the scripts main changed alone', () => {
     const test = 'vitest run';
     stays({
       before: [PACKAGE],
@@ -463,6 +632,10 @@ describe.skipIf(noJq)('the label the owner gave', () => {
         },
       },
     });
+  });
+
+  it('lapses on scripts main and the pull request both changed', () => {
+    const test = 'vitest run';
     lapses(
       {
         before: [PACKAGE],
@@ -479,6 +652,10 @@ describe.skipIf(noJq)('the label the owner gave', () => {
       },
       `the push changed the scripts test of ${PACKAGE} beyond taking main into the branch`,
     );
+  });
+
+  it('lapses on scripts changed by the push', () => {
+    const test = 'vitest run';
     lapses(
       {
         before: [PACKAGE],
@@ -509,11 +686,11 @@ describe.skipIf(noJq)('the label the owner gave', () => {
     );
   });
 
-  it('lapses when a file cannot be read whole, or a commit cannot be compared', () => {
+  it('lapses when a file is not given whole or a commit cannot be compared, not on a failed read', () => {
     const own = { base: budget(ROUTES), ours: budget(OWN), pushed: budget(OWN) };
-    lapses(
+    cannotRead(
       { before: [BUDGET], after: [BUDGET], files: { [BUDGET]: { ...own, base: 'fail' } } },
-      `${BUDGET} could not be read whole at ${MAIN}`,
+      `${BUDGET} could not be read at ${MAIN}`,
     );
     lapses(
       {
@@ -527,6 +704,14 @@ describe.skipIf(noJq)('the label the owner gave', () => {
       { before: null, after: [BUDGET], files: {} },
       'the commit before the push could not be compared with main',
     );
+    cannotRead(
+      { before: [BUDGET], after: 'fail', files: { [BUDGET]: own } },
+      'the comparison of the pushed commit with main could not be read',
+    );
+    cannotRead(
+      { before: 'fail', after: [BUDGET], files: { [BUDGET]: own } },
+      'the comparison of the commit before the push with main could not be read',
+    );
     lapses(
       { before: [BUDGET], after: [BUDGET], noMergeBase: true, files: {} },
       "the pull request's own changes could not be found",
@@ -537,22 +722,29 @@ describe.skipIf(noJq)('the label the owner gave', () => {
     );
   });
 
-  it('lapses once, with one summary line, when a command fails inside a substitution', () => {
+  it('lapses when a file the comparison lists is at none of the commits', () => {
+    // A name that is not UTF-8 is listed with its bytes replaced, and the address of that name
+    // finds nothing at any commit: that is no file left as it was.
+    const unreadable = '.github/workflows/a\ufffd.yml';
+    lapses(
+      { before: [SCREEN], after: [SCREEN, unreadable], files: {} },
+      `${address(unreadable)} is listed by GitHub and found at none of the commits`,
+    );
+  });
+
+  it('lapses once, with one line, when a command fails inside a substitution', () => {
     const result = push({
       before: [BUDGET],
       after: [BUDGET],
       judgingFails: true,
       files: { [BUDGET]: { base: budget(ROUTES), ours: budget(OWN), pushed: budget(OWN) } },
     });
-    expect(result.stdout.split(REMOVED)).toHaveLength(2);
-    expect(result.summary).toBe(
-      'Pull request 7: the push could not be judged; checks-ok taken off for the owner to read it again.\n',
-    );
+    expect(result.stdout).toBe('lapse\tthe push could not be judged\n');
     expect(result.status).toBe(0);
   });
 
   it('puts each path into the address part by part, %-encoded', () => {
-    const result = spawnSync('jq', ['-rs', `${OWN_CHECKS} judged`], {
+    const result = spawnSync('jq', ['-rs', `${CHECKS_PATH} ${OWN_CHECKS} judged`], {
       input: [
         {
           merge_base: MAIN,
@@ -571,5 +763,1090 @@ describe.skipIf(noJq)('the label the owner gave', () => {
     expect(result.stdout).toBe(
       'checks\t.github/workflows/a%20b%23c.yml\nscripts\told/package.json\nscripts\tpkg/package.json\n',
     );
+  });
+});
+
+// The commit the owner approved is the head when the label was last added, read from GitHub's own
+// records: the label's events, and the pushes to the branch with the time GitHub received each.
+
+interface Push {
+  activity_type: string;
+  before: string;
+  after: string;
+  timestamp: string;
+}
+interface IssueEvent {
+  id: number;
+  event: string;
+  label: { name: string } | null;
+  created_at: string;
+  actor: { login: string } | null;
+}
+
+const NO_COMMIT = '0'.repeat(40);
+/** A time on the day, `hh:mm:ss`, as GitHub writes it. */
+const at = (time: string) => `2026-12-22T${time}Z`;
+
+const pushed = (time: string, before: string, after: string, type = 'push'): Push => ({
+  activity_type: type,
+  before,
+  after,
+  timestamp: at(time),
+});
+const made = (time: string, after: string) => pushed(time, NO_COMMIT, after, 'branch_creation');
+let eventId = 0;
+const event = (
+  time: string,
+  name: string,
+  label: string | null = 'checks-ok',
+  actor: string | null = 'techaust',
+): IssueEvent => ({
+  id: (eventId += 1),
+  event: name,
+  label: label === null ? null : { name: label },
+  created_at: at(time),
+  actor: actor === null ? null : { login: actor },
+});
+
+/** What APPROVED_COMMIT answers, the pushes given oldest first. */
+function approvedCommit(events: IssueEvent[], pushes: Push[], tested: string): string {
+  const read = events.map((one) => ({
+    ...one,
+    label: one.label?.name ?? null,
+    actor: one.actor?.login ?? null,
+  }));
+  const program = `${APPROVED_COMMIT} approved`;
+  const result = spawnSync('jq', ['-rs', '--arg', 'tested', tested, program], {
+    input: `${JSON.stringify(read)}\n${JSON.stringify([...pushes].reverse())}\n`,
+    encoding: 'utf8',
+  });
+  expect(result.stderr).toBe('');
+  return result.stdout.trimEnd();
+}
+
+const DOUBT = {
+  noLabel: 'lapse\tGitHub has no record of when checks-ok was added',
+  noHead: 'lapse\tGitHub has no record of the commit checks-ok was added to',
+  close: 'lapse\ta push reached the branch less than 15 minutes before checks-ok was added',
+  forced: 'lapse\tthe branch was force-pushed, deleted or made again after checks-ok was added',
+  base: 'lapse\tthe pull request was given another base after checks-ok was added',
+  broken: "lapse\tGitHub's records of the pushes do not lead to the tested commit",
+};
+
+describe.skipIf(noJq)('the commit the owner approved', () => {
+  const branch = [made('09:00:00', 'a'), pushed('09:30:00', 'a', 'b')];
+  const label = event('10:00:00', 'labeled');
+
+  it('is the head when the label was added, whatever was pushed since', () => {
+    expect(approvedCommit([label], branch, 'b')).toBe('approved\tb');
+    const since = [...branch, pushed('10:00:20', 'b', 'c'), pushed('11:00:00', 'c', 'd')];
+    expect(approvedCommit([label], since, 'd')).toBe('approved\tb');
+    const merged = [...branch, pushed('10:30:00', 'b', 'c', 'pr_merge')];
+    expect(approvedCommit([label], merged, 'c')).toBe('approved\tb');
+  });
+
+  it('counts from the last time the label was added, and not once it was taken off', () => {
+    const later = [...branch, pushed('10:30:00', 'b', 'c')];
+    const off = event('10:40:00', 'unlabeled');
+    const again = event('10:45:00', 'labeled');
+    expect(approvedCommit([label, off, again], later, 'c')).toBe('approved\tc');
+    // GitHub's order does not matter.
+    expect(approvedCommit([again, off, label], later, 'c')).toBe('approved\tc');
+    expect(approvedCommit([label, off], later, 'c')).toBe(DOUBT.noLabel);
+    // In the same second, the later record decides.
+    const offThen = event('10:45:00', 'unlabeled');
+    expect(approvedCommit([label, off, again, offThen], later, 'c')).toBe(DOUBT.noLabel);
+  });
+
+  it('is not known without a record of this label', () => {
+    expect(approvedCommit([], branch, 'b')).toBe(DOUBT.noLabel);
+    expect(approvedCommit([event('10:00:00', 'labeled', 'hold')], branch, 'b')).toBe(DOUBT.noLabel);
+  });
+
+  it('is not known when anyone but the owner’s account added the label last', () => {
+    const bot = event('10:00:00', 'labeled', 'checks-ok', 'github-actions[bot]');
+    const refused = (who: string) => `lapse\tchecks-ok was added by ${who}, not by the owner`;
+    expect(approvedCommit([bot], branch, 'b')).toBe(refused('github-actions[bot]'));
+    // The owner's earlier label does not carry over to one a workflow took off and added again.
+    const owners = event('09:50:00', 'labeled');
+    const off = event('09:55:00', 'unlabeled', 'checks-ok', 'github-actions[bot]');
+    expect(approvedCommit([owners, off, bot], branch, 'b')).toBe(refused('github-actions[bot]'));
+    expect(approvedCommit([event('10:00:00', 'labeled', 'checks-ok', null)], branch, 'b')).toBe(
+      refused('an account GitHub does not name'),
+    );
+  });
+
+  it('is not known when the label came before the head’s own record, or with it', () => {
+    expect(approvedCommit([label], [], 'b')).toBe(DOUBT.noHead);
+    // The branch's first record is after the label, or in the minutes before it.
+    expect(approvedCommit([label], [pushed('10:02:00', 'a', 'b')], 'b')).toBe(DOUBT.noHead);
+    expect(approvedCommit([label], [made('09:59:58', 'b')], 'b')).toBe(DOUBT.close);
+    // GitHub's records do not hold the tested head yet.
+    expect(approvedCommit([label], branch, 'c')).toBe(DOUBT.broken);
+  });
+
+  it('is not known when a push came within 15 minutes before the label or in its second', () => {
+    for (const time of ['09:45:01', '09:59:00', '09:59:59', '10:00:00']) {
+      const close = [...branch, pushed(time, 'b', 'c')];
+      expect({ time, answer: approvedCommit([label], close, 'c') }).toEqual({
+        time,
+        answer: DOUBT.close,
+      });
+    }
+    expect(approvedCommit([label], [...branch, pushed('09:45:00', 'b', 'c')], 'c')).toBe(
+      'approved\tc',
+    );
+    // Two pushes close together, one on each side of the label.
+    const race = [...branch, pushed('09:59:59', 'b', 'c'), pushed('10:00:01', 'c', 'd')];
+    expect(approvedCommit([label], race, 'd')).toBe(DOUBT.close);
+  });
+
+  it('is not known after a force push, or a branch deleted or made again, since the label', () => {
+    const forced = [...branch, pushed('10:30:00', 'b', 'c', 'force_push')];
+    expect(approvedCommit([label], forced, 'c')).toBe(DOUBT.forced);
+    // Forced back to the commit the owner read, too: the records alone decide.
+    const back = [...forced, pushed('10:31:00', 'c', 'b', 'force_push')];
+    expect(approvedCommit([label], back, 'b')).toBe(DOUBT.forced);
+    const again = [
+      ...branch,
+      pushed('10:30:00', 'b', NO_COMMIT, 'branch_deletion'),
+      made('10:31:00', 'b'),
+    ];
+    expect(approvedCommit([label], again, 'b')).toBe(DOUBT.forced);
+    // A kind of record this rule does not know.
+    expect(approvedCommit([label], [...branch, pushed('10:30:00', 'b', 'c', 'new')], 'c')).toBe(
+      DOUBT.forced,
+    );
+    // Before the label a force push leaves no doubt: the owner read what it left.
+    const before = [...branch, pushed('09:40:00', 'b', 'c', 'force_push')];
+    expect(approvedCommit([label], before, 'c')).toBe('approved\tc');
+  });
+
+  it('is not known when the pushes do not follow from one another', () => {
+    const gap = [...branch, pushed('10:30:00', 'x', 'c')];
+    expect(approvedCommit([label], gap, 'c')).toBe(DOUBT.broken);
+    const deleted = [...branch, pushed('09:40:00', 'b', NO_COMMIT, 'branch_deletion')];
+    expect(approvedCommit([label], deleted, NO_COMMIT)).toBe(DOUBT.noHead);
+  });
+
+  it('is not known when the pull request was given another base since the label', () => {
+    for (const name of ['base_ref_changed', 'automatic_base_change_succeeded']) {
+      const moved = event('10:30:00', name, null);
+      expect(approvedCommit([label, moved], branch, 'b')).toBe(DOUBT.base);
+    }
+    const before = event('09:40:00', 'base_ref_changed', null);
+    expect(approvedCommit([before, label], branch, 'b')).toBe('approved\tb');
+  });
+});
+
+/** When a label counts again after these pushes, as the owner reads it (India's time). */
+function addFrom(pushes: Push[]): string {
+  const result = spawnSync('jq', ['-r', `${APPROVED_COMMIT} add_from`], {
+    input: JSON.stringify([...pushes].reverse()),
+    encoding: 'utf8',
+  });
+  expect(result.stderr).toBe('');
+  return result.stdout.trimEnd();
+}
+
+describe.skipIf(noJq)('the time a label counts again', () => {
+  it('is 15 minutes after the newest push, up to the next minute, in India’s time', () => {
+    expect(addFrom([made('09:00:00', 'a'), pushed('09:30:00', 'a', 'b')])).toBe(
+      '15:15 on 22-12-2026',
+    );
+    expect(addFrom([made('18:20:01', 'a')])).toBe('00:06 on 23-12-2026');
+    expect(addFrom([])).toBe('');
+  });
+
+  it('is one the rule then accepts', () => {
+    const pushes = [made('09:00:00', 'a'), pushed('09:30:20', 'a', 'b')];
+    expect(addFrom(pushes)).toBe('15:16 on 22-12-2026');
+    expect(approvedCommit([event('09:46:00', 'labeled')], pushes, 'b')).toBe('approved\tb');
+    expect(approvedCommit([event('09:45:00', 'labeled')], pushes, 'b')).toBe(DOUBT.close);
+  });
+});
+
+// The whole step on one pull request, as a look by hand runs it.
+
+const BRANCH = 'fix/x';
+const LABELLED = [event('10:00:00', 'labeled')];
+/** The head was `ours` when the label was added; `pushed` came after it. */
+const PUSHED_SINCE = [made('09:00:00', SHAS.ours), pushed('10:30:00', SHAS.ours, SHAS.pushed)];
+const REMOVED = 'gh pr edit 7 --remove-label checks-ok';
+const MERGED = [
+  `gh pr merge 7 --merge --match-head-commit ${SHAS.pushed}`,
+  `gh api -X DELETE repos/o/r/git/refs/heads/${BRANCH}`,
+  'gh workflow run ci.yml --ref main',
+];
+
+interface Look {
+  /** What the pull request changes, and what each file is at each commit. */
+  scene: Scene;
+  events?: IssueEvent[] | 'fail';
+  pushes?: Push[] | 'fail';
+  labels?: string[];
+  branch?: string;
+  behind?: number;
+  /** GitHub cut the list of a commit's files short. */
+  cut?: boolean;
+  /** How the tested commit's CI run ended. */
+  ci?: 'success' | 'failure';
+  /** The pull request at each time it is read, where it changes during the look. */
+  turns?: { headRefOid?: string; state?: string; baseRefName?: string; labels?: object[] }[];
+  /** The files that are no plain file at the tested commit, by GitHub's mode for them. */
+  modes?: Record<string, string>;
+  author?: string;
+  title?: string;
+  /** When main was last pushed to; the CI run was made at 11:00. */
+  mainPushed?: string;
+  /** Replies of its own, over those of the scene. */
+  more?: Replies;
+  refuses?: string;
+}
+
+/** The files of a commit as GitHub lists them, a file's text in place of its id. */
+function tree(
+  files: Record<string, unknown>,
+  truncated = false,
+  modes: Record<string, string> = {},
+) {
+  const blobs = Object.entries<unknown>({ ...files, 'README.md': 'same' }).flatMap(
+    ([path, text]) =>
+      text === undefined
+        ? []
+        : [{ path, mode: modes[path] ?? '100644', type: 'blob', sha: JSON.stringify(text) }],
+  );
+  return { truncated, tree: [{ path: 'apps', mode: '040000', type: 'tree', sha: 'x' }, ...blobs] };
+}
+
+function look(options: Look): Ran {
+  const { scene, events = LABELLED, pushes = PUSHED_SINCE, branch = BRANCH } = options;
+  const later = scene.later === true;
+  // The two commits' files: those of the scene, and any other the pull request changes.
+  const from: Record<string, unknown> = {};
+  const to: Record<string, unknown> = {};
+  for (const path of scene.after === 'fail' ? [] : (scene.after ?? [])) {
+    const sides = scene.files[path];
+    from[path] = sides === undefined ? 'main' : later ? sides.theirs : sides.base;
+    to[path] = sides === undefined ? 'changed' : sides.pushed;
+  }
+  const pr = {
+    number: 7,
+    state: 'OPEN',
+    isDraft: false,
+    baseRefName: 'main',
+    isCrossRepository: false,
+    labels: (options.labels ?? ['checks-ok']).map((name) => ({ name })),
+    headRefOid: SHAS.pushed,
+    headRefName: branch,
+    author: { login: options.author ?? 'techaust' },
+    title: options.title ?? 'fix: x',
+  };
+  return run(
+    STEP,
+    {
+      ...repliesFor(scene),
+      'git/ref/heads/main': { object: { sha: 'main-sha' } },
+      [`compare/main-sha...${SHAS.pushed}`]: {
+        behind_by: options.behind ?? 0,
+        merge_base_commit: { sha: later ? LATER_MAIN : MAIN },
+      },
+      'activity?ref=refs/heads/main&per_page=1': [
+        pushed(options.mainPushed ?? '12:00:00', 'x', 'main-sha', 'pr_merge'),
+      ],
+      'pr view 7': { turns: (options.turns ?? [{}]).map((turn) => ({ ...pr, ...turn })) },
+      [`git/trees/${later ? LATER_MAIN : MAIN}?recursive=1`]: tree(from),
+      [`git/trees/${SHAS.pushed}?recursive=1`]: tree(to, options.cut, options.modes),
+      [`actions/workflows/ci.yml/runs?head_sha=${SHAS.pushed}&per_page=20`]: {
+        workflow_runs: [
+          {
+            event: 'pull_request',
+            status: 'completed',
+            conclusion: options.ci ?? 'success',
+            created_at: at('11:00:00'),
+          },
+        ],
+      },
+      [`actions/workflows/agent-evals.yml/runs?head_sha=${SHAS.pushed}&per_page=20`]: {
+        workflow_runs: [],
+      },
+      'issues/7/events?per_page=100': events,
+      [`activity?ref=refs/heads/${branch}&per_page=100`]:
+        pushes === 'fail' ? pushes : [...pushes].reverse(),
+      ...options.more,
+    },
+    { ONE_PULL_REQUEST: '7', FAKE_REFUSES: options.refuses ?? '' },
+  );
+}
+
+const PROMPT = 'packages/domain/src/ai/triage/prompt.ts';
+const PROMPTED: Scene = {
+  before: [PROMPT],
+  after: [PROMPT],
+  files: { [PROMPT]: { base: 'a\n', ours: 'b\n', pushed: 'c\n' } },
+};
+
+/** A pull request that raises a budget, and what a push left of it. */
+const raised = (after: Reply): Scene => ({
+  before: [BUDGET],
+  after: [BUDGET],
+  files: { [BUDGET]: { base: budget(ROUTES), ours: budget(OWN), pushed: after } },
+});
+const KEPT = raised(budget(OWN));
+const CHANGED = raised(budget({ ...OWN, '/leads': 900 }));
+
+/** The label is taken off, and the summary says why and when the owner may add it again. */
+function refuses(options: Look, why: string, from = '16:15'): void {
+  const result = look(options);
+  expect(result.calls).toEqual([REMOVED]);
+  expect(result.summary).toBe(
+    `Pull request 7 on ${options.branch ?? BRANCH} at ${SHAS.pushed}: skip: ${why}; checks-ok taken off. The owner reads the pull request again and then adds checks-ok, no earlier than ${from} on 22-12-2026 (India time); a further push moves that time.\n`,
+  );
+  expect(result.status).toBe(0);
+}
+
+describe.skipIf(noJq)('a look at a pull request that changes the checks', () => {
+  it('waits for the label', () => {
+    const result = look({ scene: KEPT, labels: [], events: [] });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain("waits for the owner's checks-ok label");
+  });
+
+  it('merges the commit the owner read, with nothing pushed since', () => {
+    const result = look({ scene: CHANGED, pushes: [made('09:00:00', SHAS.pushed)] });
+    expect(result.calls).toEqual(MERGED);
+    expect(result.status).toBe(0);
+  });
+
+  it('merges when the pushes since only took main into the branch for the checks', () => {
+    const result = look({
+      scene: {
+        before: [BUDGET, SCREEN],
+        after: [BUDGET, SCREEN],
+        later: true,
+        files: {
+          [BUDGET]: {
+            base: budget(ROUTES),
+            ours: budget(OWN),
+            theirs: budget({ ...ROUTES, '/admin': 201 }),
+            pushed: budget({ ...OWN, '/admin': 201 }),
+          },
+        },
+      },
+    });
+    expect(result.calls).toEqual(MERGED);
+  });
+
+  it('takes the label off when a push after it changed the checks, and merges nothing', () => {
+    refuses({ scene: CHANGED }, `the push changed ${BUDGET} beyond taking main into the branch`);
+  });
+
+  it('takes the label off when the first checks file came after it', () => {
+    const jobs = workflow(['pnpm lint'], ['pnpm test']);
+    refuses(
+      {
+        scene: {
+          before: [SCREEN],
+          after: [SCREEN, CI],
+          files: { [CI]: { base: jobs, ours: jobs, pushed: workflow(['pnpm lint'], []) } },
+        },
+      },
+      `the push changed ${CI} beyond taking main into the branch`,
+    );
+  });
+
+  it('takes the label off when a push raced it', () => {
+    refuses(
+      {
+        scene: KEPT,
+        pushes: [made('09:00:00', SHAS.ours), pushed('09:59:50', SHAS.ours, SHAS.pushed)],
+      },
+      'a push reached the branch less than 15 minutes before checks-ok was added',
+      '15:45',
+    );
+  });
+
+  it('takes the label off when a push came while the owner read, and says when to add it', () => {
+    // The owner opened the pull request at the first commit and labelled the page still open.
+    refuses(
+      {
+        scene: CHANGED,
+        pushes: [made('09:00:00', SHAS.ours), pushed('09:52:30', SHAS.ours, SHAS.pushed)],
+      },
+      'a push reached the branch less than 15 minutes before checks-ok was added',
+      '15:38',
+    );
+  });
+
+  it('takes the label off when a workflow of the branch added it', () => {
+    refuses(
+      {
+        scene: CHANGED,
+        pushes: [made('09:00:00', SHAS.pushed)],
+        events: [event('10:00:00', 'labeled', 'checks-ok', 'github-actions[bot]')],
+      },
+      'checks-ok was added by github-actions[bot], not by the owner',
+      '14:45',
+    );
+  });
+
+  it('is judged against the branch main, not a tag of that name', () => {
+    // The tag stands on the pushed commit, so nothing differs from it.
+    const nothing = { merge_base_commit: { sha: SHAS.pushed }, files: [] };
+    refuses(
+      {
+        scene: CHANGED,
+        more: {
+          [`compare/main...${SHAS.ours}`]: nothing,
+          [`compare/main...${SHAS.pushed}`]: nothing,
+        },
+      },
+      `the push changed ${BUDGET} beyond taking main into the branch`,
+    );
+  });
+
+  it('takes the label off when the records do not read as records', () => {
+    const undated = [{ ...event('10:00:00', 'labeled'), created_at: 'yesterday' }];
+    refuses(
+      { scene: KEPT, events: undated },
+      "GitHub's records of checks-ok and the pushes do not read as records",
+    );
+  });
+
+  it.each<{ what: string; options: Look }>([
+    {
+      what: "GitHub's record of checks-ok could not be read",
+      options: { scene: KEPT, events: 'fail' },
+    },
+    {
+      what: "GitHub's records of the pushes could not be read",
+      options: { scene: KEPT, pushes: 'fail' },
+    },
+    {
+      what: `${BUDGET} could not be read at ${SHAS.pushed}`,
+      options: { scene: raised('fail') },
+    },
+    {
+      what: 'the comparison of the commit before the push with main could not be read',
+      options: { scene: { ...KEPT, before: 'fail' } },
+    },
+  ])('merges nothing and leaves the label on when $what', ({ what, options }) => {
+    const result = look(options);
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toBe(
+      `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: ${what}; checks-ok stays on and the next look tries again.\n`,
+    );
+    expect(result.status).toBe(1);
+  });
+
+  it.each<{ before: string; options: Look; path: string }>([
+    { before: 'takes main in', options: { scene: CHANGED, behind: 2 }, path: BUDGET },
+    { before: 'trusts a cut list', options: { scene: CHANGED, cut: true }, path: BUDGET },
+    { before: 'starts the live evals', options: { scene: PROMPTED }, path: PROMPT },
+  ])('judges the approval before it $before', ({ options, path }) => {
+    refuses(options, `the push changed ${path} beyond taking main into the branch`);
+  });
+
+  it('takes main in once the approval stands', () => {
+    const update = look({ scene: KEPT, behind: 2, refuses: 'gh api -X PUT' });
+    expect(update.calls).toEqual([
+      `gh api -X PUT repos/o/r/pulls/7/update-branch -f expected_head_sha=${SHAS.pushed}`,
+    ]);
+    expect(update.status).toBe(1);
+  });
+
+  it('starts the live evals once the approval stands', () => {
+    const evals = look({ scene: PROMPTED, pushes: [made('09:00:00', SHAS.pushed)] });
+    expect(evals.calls).toEqual([`gh workflow run agent-evals.yml --ref ${BRANCH}`]);
+  });
+
+  it('merges nothing and fails when the label cannot be taken off', () => {
+    const result = look({ scene: CHANGED, refuses: REMOVED });
+    expect(result.calls).toEqual([REMOVED]);
+    expect(result.summary).toContain('checks-ok could not be taken off; it does not count.');
+    expect(result.status).toBe(1);
+  });
+
+  it('leaves the label alone where it decides nothing', () => {
+    const plain = look({
+      scene: { before: [SCREEN], after: [SCREEN], files: {} },
+      events: 'fail',
+      pushes: 'fail',
+    });
+    expect(plain.calls).toEqual(MERGED);
+    const held = look({ scene: CHANGED, labels: ['checks-ok', 'hold'] });
+    expect(held.calls).toEqual([]);
+    expect(held.summary).toContain('skip: labelled hold');
+  });
+
+  const COMMANDS = 'fix/$(touch${IFS}pwned)`touch${IFS}pwned`';
+
+  it('never runs a branch’s name when it merges', () => {
+    const kept = look({ scene: KEPT, branch: COMMANDS });
+    expect(kept.status).toBe(0);
+    expect(kept.calls[1]).toBe(`gh api -X DELETE repos/o/r/git/refs/heads/${address(COMMANDS)}`);
+    expect(kept.left).toEqual([]);
+  });
+
+  it('never runs a branch’s name when it takes the label off', () => {
+    refuses(
+      { scene: CHANGED, branch: COMMANDS },
+      `the push changed ${BUDGET} beyond taking main into the branch`,
+    );
+  });
+});
+
+const PLAIN: Scene = { before: [SCREEN], after: [SCREEN], files: {} };
+
+describe.skipIf(noJq)('what a look reads of a change', () => {
+  it('comes from the tested commit, so force pushes out and back during the look hide nothing', () => {
+    // A push to a harmless commit and back while the look reads: the pull request's own list shows
+    // the harmless commit, and its head is the tested one at each read.
+    const result = look({
+      scene: CHANGED,
+      labels: [],
+      more: { 'pulls/7/files?per_page=100': [{ filename: SCREEN }] },
+    });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain(`skip: changes the checks (${BUDGET})`);
+    expect(result.reads).toContain(`git/trees/${SHAS.pushed}?recursive=1`);
+    expect(result.reads.filter((read) => read.startsWith('pulls/'))).toEqual([]);
+  });
+
+  const HERE = { headRefOid: SHAS.pushed };
+  const AWAY = { headRefOid: 'other-sha' };
+
+  it.each<{ name: string; scene: Scene }>([
+    { name: 'a plain one', scene: PLAIN },
+    { name: 'one whose approval stands', scene: KEPT },
+    { name: 'one whose approval lapsed', scene: CHANGED },
+  ])(
+    'is left to the next look when the branch moved meanwhile, the label with it: $name',
+    ({ scene }) => {
+      const moved = look({ scene, turns: [HERE, HERE, AWAY] });
+      expect(moved.calls).toEqual([]);
+      expect(moved.summary).toBe(
+        `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: the branch moved to other-sha during this look\n`,
+      );
+      expect(moved.status).toBe(0);
+    },
+  );
+
+  it.each([
+    { last: AWAY, why: 'a newer commit than the one tested' },
+    { last: HERE, why: 'the pull request changed during this look' },
+  ])('is left to the next look when the branch moved before it was judged: $why', (moved) => {
+    const sooner = look({ scene: PLAIN, turns: [HERE, AWAY, moved.last] });
+    expect(sooner.calls).toEqual([]);
+    expect(sooner.summary).toContain(`skip: ${moved.why}`);
+  });
+
+  const LABEL = { name: 'checks-ok' };
+  const HOLD = { name: 'hold' };
+
+  it.each<{ name: string; scene: Scene; change: { labels: object[]; baseRefName?: string } }>([
+    { name: 'hold added to a plain one', scene: PLAIN, change: { labels: [LABEL, HOLD] } },
+    { name: 'hold added to an approved one', scene: KEPT, change: { labels: [LABEL, HOLD] } },
+    { name: 'the label off an approved one', scene: KEPT, change: { labels: [] } },
+    { name: 'the label off a lapsed one', scene: CHANGED, change: { labels: [] } },
+    { name: 'another base', scene: KEPT, change: { baseRefName: 'other', labels: [LABEL] } },
+  ])('is left to the next look when it changed meanwhile: $name', ({ scene, change }) => {
+    const result = look({ scene, turns: [{}, {}, change] });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toBe(
+      `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: the pull request changed during this look\n`,
+    );
+    expect(result.status).toBe(0);
+  });
+
+  it('waits for the owner when a list is cut short', () => {
+    const cut = look({ scene: PLAIN, labels: [], cut: true });
+    expect(cut.calls).toEqual([]);
+    expect(cut.summary).toContain('skip: more files than GitHub lists');
+  });
+
+  // Never the same as another commit's.
+  it.each<{ name: string; text: Reply }>([
+    {
+      name: 'over the size GitHub gives whole',
+      text: { type: 'file', encoding: 'none', content: '' },
+    },
+    { name: 'not JSON', text: 'not json' },
+    { name: 'two JSON objects', text: '{} {}' },
+  ])('waits for the owner when a package.json cannot be read: $name', ({ text }) => {
+    const unread = look({
+      scene: { after: [PACKAGE], files: { [PACKAGE]: { base: text, pushed: text } } },
+      more: { [`git/trees/${MAIN}?recursive=1`]: tree({}) },
+      labels: [],
+    });
+    expect(unread.calls).toEqual([]);
+    expect(unread.summary).toContain(`skip: changes the checks (${PACKAGE} (scripts))`);
+  });
+
+  it('is left to the next look when the read of a package.json fails', () => {
+    const failed = look({
+      scene: { after: [PACKAGE], files: { [PACKAGE]: { base: manifest({}), pushed: 'fail' } } },
+      labels: [],
+    });
+    expect(failed.calls).toEqual([]);
+    expect(failed.summary).toContain(`the scripts of ${PACKAGE} could not be read`);
+    expect(failed.status).toBe(1);
+  });
+
+  // Each of these, put into an address as it is, reads a package.json that did not change.
+  it.each([
+    'packages/%64b/package.json',
+    'package.json#x/package.json',
+    'package.json?x/package.json',
+    'package.json\npackages/db/package.json',
+  ])('is the file itself, however its folder is named: %j', (path) => {
+    const plain = manifest({ test: 'vitest run' });
+    const more: Replies = { 'contents/package.json': contents(plain) };
+    for (const other of ['package.json', 'packages/db/package.json']) {
+      for (const sha of [MAIN, SHAS.pushed]) {
+        more[`contents/${other}?ref=${sha}`] = contents(plain);
+      }
+    }
+    const scene: Scene = {
+      after: [path],
+      files: { [path]: { pushed: manifest({ postinstall: 'node steal.js' }) } },
+    };
+    const result = look({ scene, labels: [], more });
+    expect({ path, calls: result.calls }).toEqual({ path, calls: [] });
+    expect(result.summary).toContain(`skip: changes the checks (${address(path)} (scripts))`);
+  });
+
+  describe.each([
+    // GitHub answers a link with the text of the file it points to, which is the same here.
+    { path: PACKAGE, mode: '120000' },
+    { path: 'apps/web/vitest.config.ts', mode: '120000' },
+    { path: 'packages/domain/src/ai/new', mode: '120000' },
+    { path: 'packages/new', mode: '160000' },
+  ])('with a link or a submodule ($mode) at $path', ({ path, mode }) => {
+    it.each([{ labels: [] }, { labels: ['checks-ok'] }])(
+      'waits for a person, labelled $labels',
+      ({ labels }) => {
+        const text = manifest({ test: 'vitest run' });
+        const result = look({
+          scene: { before: [path], after: [path], files: { [path]: { base: text, ours: text } } },
+          more: {
+            [`contents/${path}?ref=${SHAS.pushed}`]: contents(text),
+            [`git/trees/${SHAS.pushed}?recursive=1`]: tree({ [path]: 'link' }, false, {
+              [path]: mode,
+            }),
+          },
+          labels,
+        });
+        expect(result.calls).toEqual([]);
+        expect(result.summary).toContain(
+          `skip: a link or a submodule in place of a file (${path}); waits for a person`,
+        );
+      },
+    );
+  });
+
+  it('takes an executable file for a file', () => {
+    const script = look({
+      scene: PLAIN,
+      labels: [],
+      more: {
+        [`git/trees/${SHAS.pushed}?recursive=1`]: tree({ [SCREEN]: 'changed' }, false, {
+          [SCREEN]: '100755',
+        }),
+      },
+    });
+    expect(script.calls).toEqual(MERGED);
+  });
+
+  it('waits for a person when a file or the branch has a name that cannot be read back', () => {
+    const why = 'skip: a file or branch name that cannot be read back; waits for a person';
+    for (const labels of [[], ['checks-ok']]) {
+      const file = look({ scene: { after: ['.github/workflows/a\ufffd.yml'], files: {} }, labels });
+      expect(file.calls).toEqual([]);
+      expect(file.summary).toContain(why);
+    }
+    const branch = look({ scene: PLAIN, branch: 'fix/\ufffd', labels: [] });
+    expect(branch.calls).toEqual([]);
+    expect(branch.summary).toContain(why);
+  });
+
+  it('finds a script changed, and lets another change of a package.json through', () => {
+    const scene = (after: string): Scene => ({
+      after: [PACKAGE],
+      files: { [PACKAGE]: { base: manifest({ test: 'vitest' }), pushed: after } },
+    });
+    expect(look({ scene: scene(manifest({ test: 'true' })), labels: [] }).calls).toEqual([]);
+    expect(look({ scene: scene(manifest({ test: 'vitest' }, '2.0.0')), labels: [] }).calls).toEqual(
+      MERGED,
+    );
+  });
+
+  it('finds a checks file that is deleted, or renamed away', () => {
+    const gone: Scene = { after: [CI], files: { [CI]: { base: 'jobs:\n' } } };
+    const deleted = look({ scene: gone, labels: [] });
+    expect(deleted.summary).toContain(`skip: changes the checks (${CI})`);
+    const renamed = look({
+      scene: { after: [CI, 'ci.txt'], files: { ...gone.files, 'ci.txt': { pushed: 'jobs:\n' } } },
+      labels: [],
+    });
+    expect(renamed.calls).toEqual([]);
+  });
+
+  it('finds a checks file among thousands', () => {
+    const many = Array.from(
+      { length: 3000 },
+      (_, i) => `apps/web/src/a-folder-with-a-name/f${i}.ts`,
+    );
+    const checks = look({ scene: { after: [...many, CI], files: {} }, labels: [] });
+    expect(checks.summary).toContain(`skip: changes the checks (${CI})`);
+  });
+});
+
+describe.skipIf(noJq)('a merge that answers with an error', () => {
+  const MERGE = 'gh pr merge';
+  const open = { state: 'OPEN' };
+
+  it('goes on to delete the branch and start CI on main when GitHub did merge (#265)', () => {
+    for (const turns of [
+      [open, open, open, { state: 'MERGED' }],
+      // The merge takes a moment to show.
+      [open, open, open, open, open, { state: 'MERGED' }],
+    ]) {
+      const result = look({ scene: PLAIN, refuses: MERGE, turns });
+      expect(result.calls).toEqual(MERGED);
+      expect(result.status).toBe(0);
+    }
+  });
+
+  it.each<{ name: string; last: { state: string; headRefOid?: string } }>([
+    { name: 'still open', last: open },
+    { name: 'closed', last: { state: 'CLOSED' } },
+    { name: 'merged at another commit', last: { state: 'MERGED', headRefOid: 'other-sha' } },
+  ])(
+    'fails the run when it did not, and touches neither the branch nor main: $name',
+    ({ last }) => {
+      const result = look({ scene: PLAIN, refuses: MERGE, turns: [open, open, open, last] });
+      expect(result.calls).toEqual(MERGED.slice(0, 1));
+      expect(result.summary).toContain('GitHub did not merge it');
+      expect(result.status).toBe(1);
+    },
+  );
+
+  it('still starts CI on main when the branch cannot be deleted', () => {
+    const result = look({ scene: PLAIN, refuses: 'gh api -X DELETE' });
+    expect(result.calls).toEqual(MERGED);
+    expect(result.status).toBe(1);
+  });
+});
+
+describe.skipIf(noJq)('a merged pull request', () => {
+  it.each(['other#x', 'fix/%6dain', 'main#x'])(
+    'has its own branch deleted, however it is named: %j',
+    (branch) => {
+      const result = look({ scene: PLAIN, labels: [], branch });
+      expect(result.calls).toEqual([
+        MERGED[0],
+        `gh api -X DELETE repos/o/r/git/refs/heads/${address(branch)}`,
+        MERGED[2],
+      ]);
+    },
+  );
+
+  it('leaves main to be tested by hand when CI could not be started on it', () => {
+    const result = look({ scene: PLAIN, refuses: 'gh workflow run' });
+    expect(result.calls).toEqual(MERGED);
+    expect(result.summary).toContain(
+      'Could not start CI on main; start it by hand (slice-integration, section 8).',
+    );
+    expect(result.summary).not.toContain('the next look');
+    expect(result.status).toBe(1);
+  });
+});
+
+describe.skipIf(noJq)('a pull request whose CI run failed', () => {
+  const UPDATE = `gh api -X PUT repos/o/r/pulls/7/update-branch -f expected_head_sha=${SHAS.pushed}`;
+  const failed = { scene: PLAIN, ci: 'failure' } as const;
+
+  it('takes main in and is tested again once main has moved since the run that failed', () => {
+    const result = look({ ...failed, behind: 1, turns: [{}, {}, {}, { headRefOid: 'taken-sha' }] });
+    expect(result.calls).toEqual([UPDATE, `gh workflow run ci.yml --ref ${BRANCH}`]);
+    expect(result.status).toBe(0);
+  });
+
+  it('is not tried again on the main it failed on, nor merged', () => {
+    const result = look(failed);
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain(
+      'skip: its latest CI run did not pass, with main as it is now',
+    );
+    expect(result.status).toBe(0);
+  });
+
+  it.each<{ name: string; options: Partial<Look> }>([
+    { name: 'labelled hold', options: { labels: ['hold'] } },
+    { name: 'waiting for the label', options: { scene: KEPT, labels: [] } },
+  ])('is left alone when it could not merge anyway: $name', ({ options }) => {
+    expect(look({ ...failed, behind: 1, ...options }).calls).toEqual([]);
+  });
+
+  it('loses a label that lapsed, and takes no main in', () => {
+    refuses(
+      { ...failed, scene: CHANGED, behind: 1 },
+      `the push changed ${BUDGET} beyond taking main into the branch`,
+    );
+  });
+
+  it('is not tried again when its run was tested with the main there is', () => {
+    // A pull_request run tests the merge with main as it was then, though the branch is behind it.
+    const result = look({ ...failed, behind: 3, mainPushed: '10:59:00' });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain(
+      'skip: its latest CI run did not pass, with main as it is now',
+    );
+    expect(result.status).toBe(0);
+    const unread = look({
+      ...failed,
+      behind: 3,
+      more: { 'activity?ref=refs/heads/main&per_page=1': 'fail' },
+    });
+    expect(unread.calls).toEqual([]);
+    expect(unread.status).toBe(1);
+    // A passed run never asks, and takes main in whenever it is behind.
+    const green = look({
+      scene: PLAIN,
+      behind: 1,
+      mainPushed: '10:59:00',
+      refuses: 'gh api -X PUT',
+    });
+    expect(green.calls).toEqual([UPDATE]);
+  });
+
+  it('starts no live evals run when it takes main in; a passed one does', () => {
+    const prompt = {
+      scene: PROMPTED,
+      pushes: [made('09:00:00', SHAS.pushed)],
+      behind: 1,
+      turns: [{}, {}, {}, { headRefOid: 'taken-sha' }],
+    };
+    const ci = `gh workflow run ci.yml --ref ${BRANCH}`;
+    expect(look({ ...prompt, ci: 'failure' }).calls).toEqual([UPDATE, ci]);
+    expect(look(prompt).calls).toEqual([
+      UPDATE,
+      ci,
+      `gh workflow run agent-evals.yml --ref ${BRANCH}`,
+    ]);
+  });
+
+  it('is left to Dependabot when it is Dependabot’s', () => {
+    const bump = {
+      author: 'app/dependabot',
+      title: 'chore: bump the production group with 3 updates',
+      behind: 1,
+      labels: [],
+    };
+    const result = look({ ...failed, ...bump });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain('a failed Dependabot pull request is left to Dependabot');
+    const green = look({ scene: PLAIN, ...bump, refuses: 'gh api -X PUT' });
+    expect(green.calls).toEqual([UPDATE]);
+  });
+
+  it('is left to a person when main conflicts with it, without failing each look', () => {
+    const result = look({ ...failed, behind: 1, refuses: 'gh api -X PUT' });
+    expect(result.calls).toEqual([UPDATE]);
+    expect(result.summary).toContain('take main into it by hand');
+    expect(result.status).toBe(0);
+  });
+});
+
+// The look that runs every day: no number, and every open pull request in turn.
+
+interface Run {
+  event: string;
+  status: string;
+  conclusion: string | null;
+  created_at: string;
+}
+const ran = (conclusion: string | null, event = 'pull_request'): Run => ({
+  event,
+  status: conclusion === null ? 'in_progress' : 'completed',
+  conclusion,
+  created_at: at('11:00:00'),
+});
+const HELD = ran('action_required');
+
+/** An open pull request, numbered `n`, on the main the look starts with. */
+interface Open {
+  n: number;
+  runs?: Run[];
+  files?: string[];
+  /** Its head once the look has taken main into it. */
+  taken?: string;
+}
+
+const openPullRequest = (n: number) => ({
+  number: n,
+  state: 'OPEN',
+  isDraft: false,
+  baseRefName: 'main',
+  isCrossRepository: false,
+  labels: [],
+  headRefOid: `sha-${n}`,
+  headRefName: `fix/${n}`,
+  author: { login: 'techaust' },
+  title: `fix: ${n}`,
+});
+
+/** Runs a look at every open pull request, the merge of one making the next `main`. */
+function lookAtAll(open: Open[], more: Replies = {}, refuses = ''): Ran {
+  const replies: Replies = {
+    'pr list': open.map(({ n }) => ({ number: n, isCrossRepository: false, isDraft: false })),
+    'git/ref/heads/main': {
+      turns: ['main-1', 'main-2', 'main-3'].map((sha) => ({ object: { sha } })),
+    },
+    'git/trees/base?recursive=1': tree({}),
+    'activity?ref=refs/heads/main&per_page=1': [pushed('12:00:00', 'x', 'main-1', 'pr_merge')],
+  };
+  for (const { n, runs = [ran('success')], files = [SCREEN], taken } of open) {
+    const pr = openPullRequest(n);
+    replies[`pr view ${n}`] =
+      taken === undefined ? pr : { turns: [pr, pr, pr, { ...pr, headRefOid: taken }] };
+    replies[`actions/workflows/ci.yml/runs?head_sha=sha-${n}&per_page=20`] = {
+      workflow_runs: runs,
+    };
+    for (const [behind, main] of ['main-1', 'main-2', 'main-3'].entries()) {
+      replies[`compare/${main}...sha-${n}`] = {
+        behind_by: behind,
+        merge_base_commit: { sha: 'base' },
+      };
+    }
+    replies[`git/trees/sha-${n}?recursive=1`] = tree(
+      Object.fromEntries(files.map((path) => [path, 'changed'])),
+    );
+  }
+  return run(STEP, { ...replies, ...more }, { ONE_PULL_REQUEST: '', FAKE_REFUSES: refuses });
+}
+const mergedNumber = (n: number) => [
+  `gh pr merge ${n} --merge --match-head-commit sha-${n}`,
+  `gh api -X DELETE repos/o/r/git/refs/heads/fix/${n}`,
+  'gh workflow run ci.yml --ref main',
+];
+
+describe.skipIf(noJq)('a look at every open pull request', () => {
+  it('merges the first of two green ones and tests the second on the main that made', () => {
+    const result = lookAtAll([{ n: 9 }, { n: 8, taken: 'taken-8' }]);
+    expect(result.calls).toEqual([
+      ...mergedNumber(9),
+      'gh api -X PUT repos/o/r/pulls/8/update-branch -f expected_head_sha=sha-8',
+      'gh workflow run ci.yml --ref fix/8',
+    ]);
+    expect(result.status).toBe(0);
+  });
+
+  const EVALS_PATH = 'packages/voice/src/claude-stream.ts';
+
+  it.each<{ read: string; one: Partial<Open>; more: Replies }>([
+    { read: 'its details', one: {}, more: { 'pr view 9': 'fail' } },
+    {
+      read: 'its CI runs',
+      one: {},
+      more: { 'actions/workflows/ci.yml/runs?head_sha=sha-9&per_page=20': 'fail' },
+    },
+    { read: 'the comparison', one: {}, more: { 'compare/main-1...sha-9': 'fail' } },
+    {
+      read: 'the comparison, with no commit in common with main',
+      one: {},
+      more: { 'compare/main-1...sha-9': null },
+    },
+    { read: 'its files', one: {}, more: { 'git/trees/sha-9?recursive=1': 'fail' } },
+    {
+      read: 'its scripts',
+      one: { files: [PACKAGE] },
+      more: { [`contents/${PACKAGE}?ref=sha-9`]: 'fail' },
+    },
+    {
+      read: 'its live evals',
+      one: { files: [EVALS_PATH] },
+      more: { 'actions/workflows/agent-evals.yml/runs?head_sha=sha-9&per_page=20': 'fail' },
+    },
+  ])('goes on to the next when one cannot be read: $read', ({ one, more }) => {
+    const result = lookAtAll([{ n: 9, ...one }, { n: 8 }], more);
+    expect({ more, calls: result.calls }).toEqual({ more, calls: mergedNumber(8) });
+    expect(result.summary).toMatch(/^Pull request 9: skip: .+; the next look tries again\.\n/);
+    expect(result.status).toBe(1);
+  });
+
+  it.each([
+    { read: 'second', reads: 1 },
+    { read: 'last', reads: 2 },
+  ])('goes on to the next when the $read read of its details fails', ({ reads }) => {
+    const pr = openPullRequest(9);
+    const result = lookAtAll([{ n: 9 }, { n: 8 }], {
+      'pr view 9': { turns: [...Array.from({ length: reads }, () => pr), 'fail'] },
+    });
+    expect(result.calls).toEqual(mergedNumber(8));
+    expect(result.status).toBe(1);
+  });
+
+  it('stops when main cannot be read again after a merge', () => {
+    const result = lookAtAll([{ n: 9 }, { n: 8 }], {
+      'git/ref/heads/main': { turns: [{ object: { sha: 'main-1' } }, 'fail'] },
+    });
+    expect(result.calls).toEqual(mergedNumber(9));
+    expect(result.summary).toContain('main could not be read after the merge');
+    expect(result.status).toBe(1);
+  });
+
+  const STARTED = ran('success', 'workflow_dispatch');
+
+  it('passes over a held run where another decides', () => {
+    expect(lookAtAll([{ n: 9, runs: [HELD, STARTED] }]).calls).toEqual(mergedNumber(9));
+  });
+
+  it.each([
+    { name: 'no run', runs: [] },
+    { name: 'a held run alone', runs: [HELD] },
+  ])('gives a head with $name one', ({ runs }) => {
+    const result = lookAtAll([{ n: 9, runs }, { n: 8 }]);
+    expect(result.calls).toEqual(['gh workflow run ci.yml --ref fix/9', ...mergedNumber(8)]);
+    expect(result.status).toBe(0);
+  });
+
+  it('waits for the run beside a held one', () => {
+    const running = lookAtAll([{ n: 9, runs: [HELD, ran(null, 'workflow_dispatch')] }]);
+    expect(running.calls).toEqual([]);
+    expect(running.summary).toContain('its CI run has not finished');
+  });
+
+  it.each([
+    { name: 'last', runs: [STARTED, ran('failure')] },
+    { name: 'first', runs: [ran('failure'), STARTED] },
+  ])('counts a failed pull_request run before one started by hand, listed $name', ({ runs }) => {
+    const result = lookAtAll([{ n: 9, runs }]);
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain('its latest CI run did not pass');
+  });
+
+  it('counts a passed pull_request run before a failed one started by hand', () => {
+    expect(
+      lookAtAll([{ n: 9, runs: [ran('failure', 'workflow_dispatch'), ran('success')] }]).calls,
+    ).toEqual(mergedNumber(9));
+  });
+
+  it('does nothing when none is open, and fails when they cannot be listed', () => {
+    const none = lookAtAll([]);
+    expect(none.calls).toEqual([]);
+    expect(none.summary).toBe('');
+    expect(none.status).toBe(0);
+    const unread = lookAtAll([{ n: 9 }], { 'pr list': 'fail' });
+    expect(unread.calls).toEqual([]);
+    expect(unread.status).toBe(1);
+  });
+
+  it('looks at more than the 30 that gh lists by itself', () => {
+    const open = Array.from({ length: 35 }, (_, i) => ({ n: 135 - i, runs: [ran(null)] }));
+    const result = lookAtAll(open);
+    expect(result.summary.trimEnd().split('\n')).toHaveLength(35);
+    expect(result.summary).toContain('Pull request 101 at sha-101');
   });
 });

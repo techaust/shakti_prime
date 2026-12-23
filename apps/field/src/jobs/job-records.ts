@@ -35,6 +35,8 @@ export interface Waiting {
 }
 
 export interface JobRecords {
+  /** False until the phone has read what it holds: nothing here yet is not nothing at all. */
+  read: boolean;
   projects: WithId<SyncProjectRecord>[];
   milestones: WithId<SyncMilestoneRecord>[];
   sites: WithId<SyncSiteRecord>[];
@@ -50,6 +52,7 @@ export interface JobRecords {
 }
 
 export const NO_RECORDS: JobRecords = {
+  read: false,
   projects: [],
   milestones: [],
   sites: [],
@@ -63,7 +66,8 @@ export const NO_RECORDS: JobRecords = {
   waiting: [],
 };
 
-async function readAll(engine: SyncEngine, owner: string | undefined): Promise<JobRecords> {
+/** The records as they are now; `useJobRecords` keeps a screen's up to date. */
+export async function readJobRecords(engine: SyncEngine, owner?: string): Promise<JobRecords> {
   const db = engine.database;
   const rows = async <T>(table: string): Promise<WithId<T>[]> =>
     (await db.get(table).query().fetch()).map((r) => ({
@@ -76,6 +80,7 @@ async function readAll(engine: SyncEngine, owner: string | undefined): Promise<J
     .fetch();
   const waiting = await engine.waitingCommands();
   return {
+    read: true,
     projects: await rows<SyncProjectRecord>(SYNC_TABLES.projects),
     milestones: await rows<SyncMilestoneRecord>(SYNC_TABLES.projectMilestones),
     sites: await rows<SyncSiteRecord>(SYNC_TABLES.customerSites),
@@ -108,7 +113,7 @@ export function useJobRecords(engine: SyncEngine, owner?: string, version = 0): 
   const [records, setRecords] = useState<JobRecords>(NO_RECORDS);
   useEffect(() => {
     let live = true;
-    void readAll(engine, owner).then((read) => {
+    void readJobRecords(engine, owner).then((read) => {
       if (live) setRecords(read);
     });
     return () => {
@@ -237,6 +242,38 @@ export function stepsOf(records: JobRecords, projectId: string) {
           (w) => w.input.projectId === projectId && w.input.milestoneKey === m.key,
         ).length > 0,
     }));
+}
+
+/** A step's quality checks, newest first, and whether its checklist can be filled now. */
+export function stepState(
+  records: JobRecords,
+  project: Pick<WithId<SyncProjectRecord>, 'id' | 'state'>,
+  step: Pick<WithId<SyncMilestoneRecord>, 'id' | 'state'>,
+) {
+  const inspections = records.inspections
+    .filter((i) => i.projectId === project.id && i.milestoneId === step.id)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  const waiting =
+    waitingFor(records, 'projects.qc.submit', (w) => w.recordId === step.id).length > 0;
+  const live = inspections.some((i) => i.state !== 'rejected');
+  const canFill = project.state === 'active' && step.state === 'open' && !live && !waiting;
+  return { inspections, waiting, canFill };
+}
+
+/** A delivery's arrival waiting to be sent, if any, and whether one can be recorded now. */
+export function arrivalState(
+  records: JobRecords,
+  project: Pick<SyncProjectRecord, 'state'> | undefined,
+  delivery: Pick<WithId<SyncMaterialIssueRecord>, 'id' | 'state'>,
+) {
+  const [arrival] = waitingFor(
+    records,
+    'inventory.dispatch.arrive',
+    (w) => w.recordId === delivery.id,
+  );
+  const canRecord =
+    delivery.state === 'in_transit' && arrival === undefined && project?.state === 'active';
+  return { arrival, canRecord };
 }
 
 /** The newest checklist of a project's step, when the step has one with items. */

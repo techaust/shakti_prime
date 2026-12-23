@@ -70,7 +70,8 @@ export const attendanceSites = pgTable(
  * One check-in or check-out, append-only: where and when the phone or browser said it was, the
  * fix's accuracy, the selfie, and the distance to the nearest office or hub (an office check-in)
  * or to the visit's site (a site check-in at a project the person is on). Outside the geofence,
- * or with a fix less precise than it, the event is marked for review, never refused.
+ * or with a fix less precise than it, the event is marked for review, never refused; so is one with
+ * no place at all, sent by a phone whose location was off.
  */
 export const attendanceEvents = pgTable(
   'attendance_events',
@@ -82,9 +83,9 @@ export const attendanceEvents = pgTable(
     employeeId: uuid('employee_id').notNull(),
     type: text('type').notNull(),
     occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
-    lat: coordinate('lat').notNull(),
-    lng: coordinate('lng').notNull(),
-    accuracyM: integer('accuracy_m').notNull(),
+    lat: coordinate('lat'),
+    lng: coordinate('lng'),
+    accuracyM: integer('accuracy_m'),
     attendanceSiteId: uuid('attendance_site_id'),
     projectId: uuid('project_id'),
     customerSiteId: uuid('customer_site_id').references(() => customerSites.id),
@@ -137,6 +138,14 @@ export const attendanceEvents = pgTable(
     check('attendance_events_lat_check', sql`${t.lat} between -90 and 90`),
     check('attendance_events_lng_check', sql`${t.lng} between -180 and 180`),
     check('attendance_events_accuracy_check', sql`${t.accuracyM} between 0 and 10000`),
+    // The place is whole or absent, and with none nothing was measured, so (by the review check)
+    // the event is not within the geofence and is for review.
+    check(
+      'attendance_events_geo_check',
+      sql`(${t.lat} is not null and ${t.lng} is not null and ${t.accuracyM} is not null)
+          or (${t.lat} is null and ${t.lng} is null and ${t.accuracyM} is null
+              and ${t.distanceM} is null and ${t.attendanceSiteId} is null)`,
+    ),
     check('attendance_events_distance_check', sql`${t.distanceM} is null or ${t.distanceM} >= 0`),
     // A site check-in names the visit: its project and the project's site; an office one neither.
     check(

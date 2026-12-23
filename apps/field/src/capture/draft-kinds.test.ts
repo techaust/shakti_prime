@@ -1,0 +1,107 @@
+import { NO_CLAIM, type ClaimWork, type DraftLine } from './capture';
+import { leftUnsaved, type WaitingCommand } from './draft-kinds';
+
+// A draft an earlier run of the app left beside the command that holds it (the app was closed
+// between the two): what the command holds is not unsaved, and what it does not hold stays.
+
+const JOB = 'job-a';
+const left = (kind: string, value: unknown, waiting: WaitingCommand[], projectId = JOB) =>
+  leftUnsaved({ kind, projectId, value }, waiting);
+const command = (name: string, input: Record<string, unknown>, projectId = JOB) => ({
+  name,
+  input: { projectId, ...input },
+});
+
+describe('what is left of a draft beside the waiting commands', () => {
+  it('keeps the survey answers no save holds, by what was typed', () => {
+    const at = 1;
+    const typed = {
+      staticLevelM: { text: '30,5', at },
+      drawdownM: { text: '7', at },
+      drive: { text: 'solar', at },
+      remarks: { text: ' Gate ', at },
+    };
+    const saves = [
+      command('projects.survey.save', { answers: { staticLevelM: 12, drawdownM: 6 } }),
+      command('projects.survey.save', { answers: { staticLevelM: 30.5, drive: 'solar' } }),
+      command('projects.survey.save', { answers: { remarks: 'Gate' } }),
+    ];
+    expect(left('survey', typed, saves)).toEqual({ drawdownM: typed.drawdownM });
+    expect(left('survey', { drive: typed.drive }, saves)).toBeUndefined();
+    // Another job's save holds nothing of this one's.
+    expect(left('survey', typed, saves, 'job-b')).toEqual(typed);
+  });
+
+  it('keeps what a number box holds that is no number, as typed, whatever waits', () => {
+    const at = 1;
+    const typed = {
+      staticLevelM: { text: '40-45', at },
+      drawdownM: { text: '12.5.3', at },
+      // Emptied: no save can hold that, so the old number does not come back in the box.
+      flowLph: { text: '', at },
+    };
+    const saved = { deliveryHeightM: { text: '30', at }, remarks: { text: 'Gate', at } };
+    expect(left('survey', typed, [])).toEqual(typed);
+    // A save of other fields, and one of an earlier number in the same box.
+    const others = command('projects.survey.save', {
+      answers: { deliveryHeightM: 30, remarks: 'Gate' },
+    });
+    const earlier = command('projects.survey.save', { answers: { staticLevelM: 40, flowLph: 9 } });
+    expect(left('survey', { ...typed, ...saved }, [others])).toEqual(typed);
+    expect(left('survey', { ...typed, ...saved }, [others, earlier])).toEqual(typed);
+    expect(left('survey', saved, [others])).toBeUndefined();
+  });
+
+  it('drops the checklist of a step that waits to be sent, and of no other', () => {
+    const value = { answers: { earthing: true }, typed: {} };
+    const sent = [command('projects.qc.submit', { milestoneKey: 'install' })];
+    expect(left('checklist:install', value, sent)).toBeUndefined();
+    expect(left('checklist:commission', value, sent)).toBe(value);
+  });
+
+  it('drops the signature accepted, never one drawn after it', () => {
+    const sent = [command('projects.handover.sign', { signatureId: 's-1' })];
+    expect(left('signature', { strokes: [], name: 'A', signatureId: 's-1' }, sent)).toBeUndefined();
+    const next = { strokes: [], name: 'B' };
+    expect(left('signature', next, sent)).toBe(next);
+  });
+
+  it('drops the photo of an arrival recorded, never one taken again for the same delivery', () => {
+    const sent = [
+      command('inventory.dispatch.arrive', { dispatchId: 'd-1', arrivalPhotoFileId: 'p-1' }),
+    ];
+    expect(left('arrival', { 'd-1': 'p-1' }, sent)).toBeUndefined();
+    expect(left('arrival', { 'd-1': 'p-2' }, sent)).toEqual({ 'd-1': 'p-2' });
+    expect(left('arrival', { 'd-1': 'p-1', 'd-2': 'p-3' }, sent)).toEqual({ 'd-2': 'p-3' });
+  });
+
+  it('drops a claim sent, and knows one saved', () => {
+    const line: DraftLine = {
+      id: 'l-1',
+      category: 'fuel',
+      spentOn: '2026-11-27',
+      amount: '640.5',
+      description: ' Diesel ',
+      receiptFileId: null,
+      projectId: null,
+    };
+    const claim = { id: 'c-1', entityId: 2, known: false, lines: [line] };
+    const work: ClaimWork = { claim, saved: { ...claim, lines: [] }, localPhotos: [] };
+    const kept = { ...line, amount: '640.50', description: 'Diesel' };
+    const create = { name: 'finance.expense.claim.create', input: { id: 'c-1', lines: [kept] } };
+    const submit = { name: 'finance.expense.claim.submit', input: { id: 'c-1' } };
+    const of = (value: ClaimWork, waiting: WaitingCommand[]) =>
+      leftUnsaved({ kind: 'claim', projectId: null, value }, waiting);
+    expect(of(work, [create, submit])).toBeUndefined();
+    const known = { ...claim, known: true };
+    expect(of(work, [create])).toEqual({ claim: known, saved: known, localPhotos: [] });
+    // Changed since: known to the office, and still not saved.
+    const changed = { ...work, claim: { ...claim, lines: [{ ...line, amount: '700' }] } };
+    expect(of(changed, [create])).toMatchObject({
+      claim: { known: true, lines: [{ amount: '700' }] },
+      saved: work.saved,
+    });
+    expect(of(work, [{ ...submit, input: { id: 'c-2' } }])).toBe(work);
+    expect(of(NO_CLAIM, [create])).toBe(NO_CLAIM);
+  });
+});

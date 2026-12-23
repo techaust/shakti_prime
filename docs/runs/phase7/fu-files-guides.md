@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): files with personal data, workers |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lanes 457 and 490), Opus 5.6 at high; reviewed on seat 8 (lane 512) and fixed on seat 20 (lane 516), Opus 5.6 at high |
-| State | done, reviewed, R1 to R7 fixed, and prepared for integration on seat 5 (lane 577) on `main` `56f66893a` |
-| Next step | the lead opens the pull request; renumber 0415 to 0417 again if another migration merges first |
+| State | built, reviewed, prepared; in the merge queue (its migrations are 0419 to 0421 there) |
+| Next step | none |
 
 ## Brief
 Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and DP1 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
