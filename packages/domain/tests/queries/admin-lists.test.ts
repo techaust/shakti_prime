@@ -118,7 +118,10 @@ describe('listUsers', () => {
       const page = await asPrincipal(principalFor('executive', entityIds), (ctx) =>
         listUsers(ctx, { limit: 3, cursor: start }),
       );
-      return page.items.map((u) => [u.id, u.canChangeAccess]);
+      // An earlier run's people may come after this run's.
+      return page.items
+        .filter((u) => u.displayName.startsWith(tag))
+        .map((u) => [u.id, u.canChangeAccess]);
     };
     expect(await can([1])).toEqual([
       [inBoth.id, false],
