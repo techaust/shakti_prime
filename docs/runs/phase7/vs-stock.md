@@ -214,7 +214,7 @@ Committed with their tests, and reported, before any screen:
 5. A table of the kit's parts each screen uses, and what the kit lacks. Nothing is built twice and nothing is added to `packages/ui`: what lacks is reported.
 
 ### Journeys and pictures
-Each in light, dark and on a phone (`apps/web/e2e/__screenshots__`), every picture opened and looked at, on a fresh database, holding only seed rows or what its own journey made. The specs exist unless marked.
+Each in light, dark and on a phone (`apps/web/e2e/__screenshots__`), every picture opened and looked at, on a fresh database, holding only seed rows or what its own journey made. All these specs exist and are changed, not replaced.
 
 | Part | Spec | The main work it does |
 |---|---|---|
