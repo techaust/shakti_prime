@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BackHandler, Keyboard } from 'react-native';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { BackHandler, Keyboard, View } from 'react-native';
+import { Body, Button, Door, Field, Logo, Notice } from '../components/ui';
 import { useSession } from '../auth/session-context';
 import type { RefusalWords } from '../auth/session';
 import { t } from '../i18n';
@@ -48,8 +48,7 @@ export function CodeAgainScreen() {
   }
 
   return (
-    <Screen title={t('codeAgain.title')}>
-      <Body muted>{t('codeAgain.intro')}</Body>
+    <Door mark={<Logo />} title={t('codeAgain.title')} intro={t('codeAgain.intro')}>
       {error === undefined ? null : <Notice>{t(error.error, error.values)}</Notice>}
       <Field
         label={t('signIn.code')}
@@ -67,17 +66,20 @@ export function CodeAgainScreen() {
         disabled={signingOut || !CODE.test(code.trim())}
         onPress={() => void submit()}
       />
-      <Body muted>{t('settings.signOutConfirm')}</Body>
-      <Button
-        label={signingOut ? t('settings.signingOut') : t('settings.signOut')}
-        pending={signingOut}
-        disabled={pending}
-        variant="secondary"
-        onPress={() => {
-          setSigningOut(true);
-          void session.signOut();
-        }}
-      />
-    </Screen>
+      <View className="gap-2 pt-4">
+        <Button
+          label={signingOut ? t('settings.signingOut') : t('settings.signOut')}
+          icon="signOut"
+          pending={signingOut}
+          disabled={pending}
+          variant="secondary"
+          onPress={() => {
+            setSigningOut(true);
+            void session.signOut();
+          }}
+        />
+        <Body muted>{t('settings.signOutConfirm')}</Body>
+      </View>
+    </Door>
   );
 }

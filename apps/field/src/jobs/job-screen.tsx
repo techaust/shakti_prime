@@ -7,7 +7,7 @@ import { useSyncEngine } from '../sync/sync-context';
 import { markStepDone, markVisitDone } from './job-actions';
 import { checklistOf, istDay, istTime, stepsOf, useJobRecords, waitingFor } from './job-records';
 import { Card, coordinate, Fact, Heading } from './parts';
-import { stepName } from './today-screen';
+import { stepName } from './names';
 
 /** Where the job screen leads: a section of the work at the site. */
 export type JobSection =

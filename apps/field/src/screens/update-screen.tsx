@@ -1,7 +1,7 @@
 import { Q, type Database } from '@nozbe/watermelondb';
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
-import { Body, Button, Screen } from '../components/ui';
+import { Body, Button, Door, Logo } from '../components/ui';
 import { PHOTO_MISSING } from '../auth/api';
 import { appVersion, STORE_URL } from '../config';
 import { t } from '../i18n';
@@ -49,8 +49,7 @@ export function UpdateScreen({
     };
   }, [database]);
   return (
-    <Screen title={t('update.title')}>
-      <Body>{t('update.body')}</Body>
+    <Door mark={<Logo />} title={t('update.title')} intro={t('update.body')}>
       {minimum === undefined ? null : (
         <Body muted>{t('update.yours', { version: appVersion(), minimum })}</Body>
       )}
@@ -58,6 +57,6 @@ export function UpdateScreen({
         <Body>{t('update.kept', { changes: kept.changes, photos: kept.photos })}</Body>
       )}
       <Button label={t('update.open')} onPress={() => void Linking.openURL(STORE_URL)} />
-    </Screen>
+    </Door>
   );
 }

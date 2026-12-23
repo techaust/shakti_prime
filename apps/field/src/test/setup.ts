@@ -250,3 +250,21 @@ jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),
   getCurrentPositionAsync: jest.fn(),
 }));
+
+// vs-field: the phone's own small store, where the app's look is kept, as a map a test reads.
+jest.mock('expo-sqlite/kv-store', () => {
+  const values = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItemSync: jest.fn((key: string) => values.get(key) ?? null),
+      setItemSync: jest.fn((key: string, value: string) => {
+        values.set(key, value);
+      }),
+    },
+    __values: values,
+  };
+});
+jest.mock('expo-system-ui', () => ({
+  setBackgroundColorAsync: jest.fn(() => Promise.resolve()),
+}));

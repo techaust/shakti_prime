@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { Linking, View } from 'react-native';
+import { Body, Button, Door, Field, Logo, Notice, PasswordField } from '../components/ui';
+import { forgotPasswordUrl } from '../config';
 import { useSession } from '../auth/session-context';
 import type { RefusalWords } from '../auth/session';
 import { t, type MessageKey } from '../i18n';
 
 /**
  * Sign in with the person's website email and password, and the authenticator code when their role
- * needs one (the server asks for it). Once in, the person chooses a PIN on the unlock screen.
+ * needs one (the server asks for it). A forgotten password is chosen anew on the website, which the
+ * phone's browser opens. Once in, the person chooses a PIN on the unlock screen.
  */
 export function SignInScreen({ notice }: { notice?: MessageKey | undefined }) {
   const session = useSession();
@@ -33,8 +36,7 @@ export function SignInScreen({ notice }: { notice?: MessageKey | undefined }) {
   }
 
   return (
-    <Screen title={t('signIn.title')}>
-      <Body muted>{t('signIn.intro')}</Body>
+    <Door mark={<Logo />} title={t('signIn.title')} intro={t('signIn.intro')}>
       {notice === undefined || error !== undefined ? null : (
         <Notice tone="info">{t(notice)}</Notice>
       )}
@@ -44,15 +46,19 @@ export function SignInScreen({ notice }: { notice?: MessageKey | undefined }) {
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
+        autoCorrect={false}
         autoComplete="email"
         keyboardType="email-address"
         textContentType="emailAddress"
       />
-      <Field
+      <PasswordField
         label={t('signIn.password')}
+        showLabel={t('signIn.show')}
+        showName={t('signIn.showPassword')}
+        hideLabel={t('signIn.hide')}
+        hideName={t('signIn.hidePassword')}
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
         autoComplete="password"
         textContentType="password"
       />
@@ -73,6 +79,16 @@ export function SignInScreen({ notice }: { notice?: MessageKey | undefined }) {
         pending={pending}
         onPress={() => void submit()}
       />
-    </Screen>
+      <View className="gap-1 pt-2">
+        <View className="items-start">
+          <Button
+            variant="quiet"
+            label={t('signIn.forgot')}
+            onPress={() => void Linking.openURL(forgotPasswordUrl()).catch(() => undefined)}
+          />
+        </View>
+        <Body muted>{t('signIn.forgotHint')}</Body>
+      </View>
+    </Door>
   );
 }

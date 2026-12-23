@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentType } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Notice } from '../components/ui';
 import { t } from '../i18n';
+import { useWithoutBar } from '../navigation/tab-bar';
 import { compressPhoto } from '../uploads/compress';
 import type { Position, TakenPhoto } from './capture';
 
@@ -39,6 +40,7 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
   const camera = useRef<CameraView>(null);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  useWithoutBar();
   if (permission?.granted !== true) {
     return (
       <View className="gap-3">

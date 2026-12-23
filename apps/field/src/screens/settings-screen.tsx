@@ -6,12 +6,13 @@ import { appVersion, STORE_URL } from '../config';
 import { t } from '../i18n';
 import { unsavedWork } from '../jobs/unsaved-work';
 import { AlertsPanel } from '../push/alerts-panel';
+import { LookPanel } from './look-panel';
 import { useMaybeSyncEngine } from '../sync/sync-context';
 import { SyncStatusPanel } from '../sync/sync-status-panel';
 import { UploadPanel } from '../uploads/upload-panel';
 
 /**
- * Who is signed in, the app's version (F5: and a newer one on the Play Store, which never blocks),
+ * How the app looks on this phone, who is signed in, the app's version (F5: and a newer one on the Play Store, which never blocks),
  * what waits to be sent, the photos and the alerts (F5), and signing this phone out, which first
  * names what is typed and not saved: it stays for this person's next sign-in here, 30 days at most.
  */
@@ -25,6 +26,7 @@ export function SettingsScreen() {
   const newer = state.status === 'ready' ? state.newerVersion : undefined;
   return (
     <Screen title={t('settings.title')}>
+      <LookPanel />
       {person === null ? null : <Body>{t('settings.signedInAs', { name: person.name })}</Body>}
       {person === null || person.email === '' ? null : <Body muted>{person.email}</Body>}
       <Body muted>{t('settings.version', { version: appVersion() })}</Body>

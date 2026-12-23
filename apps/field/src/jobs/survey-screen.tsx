@@ -6,10 +6,9 @@ import { SURVEY_CHOICES, surveyAnswer, type SurveyDraft } from '../capture/draft
 import { useDraft } from '../capture/drafts';
 import { NotKept } from '../capture/not-kept';
 import { usePosition } from '../capture/position';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { Body, Button, Choice, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
-import { Choice } from '../screens/check-in-screen';
 import { useSyncEngine } from '../sync/sync-context';
 import { addSurveyPhoto, removeSurveyPhoto, saveSurveyAnswers, submitSurvey } from './job-actions';
 import { localSurvey, useJobRecords } from './job-records';

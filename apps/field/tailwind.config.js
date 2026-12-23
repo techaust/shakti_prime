@@ -26,7 +26,12 @@ export default {
       ]),
     ),
     extend: {
-      minHeight: { control: `${String(scale.control.phone)}px` },
+      minHeight: {
+        control: `${String(scale.control.phone)}px`,
+        // The bar at the foot: an icon, its word and the room of a thumb round them.
+        bar: `${String(scale.control.phone + scale.space[4])}px`,
+      },
+      minWidth: { control: `${String(scale.control.phone)}px` },
     },
   },
 };

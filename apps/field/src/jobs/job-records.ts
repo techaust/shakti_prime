@@ -11,10 +11,14 @@ import type {
   SyncSurveyRecord,
 } from '@shakti/contracts';
 import { useEffect, useState } from 'react';
+import { dayKey } from '../dates';
 import type { SyncEngine } from '../sync/engine';
 import type { SignatureModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { useSyncStatus } from '../sync/sync-context';
+
+// The two as the screens not rebuilt yet write a day and an hour.
+export { dayKey as istDay, hourOf as istTime } from '../dates';
 
 /**
  * F3: the person's jobs as the job screens show them (docs/03-roadmap-appendix/phase4.md §8.4):
@@ -123,17 +127,6 @@ export function useJobRecords(engine: SyncEngine, owner?: string, version = 0): 
   return records;
 }
 
-/** A day in India, `YYYY-MM-DD`, of an instant. */
-export function istDay(at: Date | string): string {
-  const date = typeof at === 'string' ? new Date(at) : at;
-  return new Date(date.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
-/** A time of day in India, `HH:MM`. */
-export function istTime(at: string): string {
-  return new Date(Date.parse(at) + 5.5 * 60 * 60 * 1000).toISOString().slice(11, 16);
-}
-
 /** Commands of a name waiting for a record, or for a project. */
 export function waitingFor(
   records: JobRecords,
@@ -145,9 +138,9 @@ export function waitingFor(
 
 /** Today's visits in time order (the person's own), each marked done when it is, or waits so. */
 export function todaysVisits(records: JobRecords, now: Date) {
-  const today = istDay(now);
+  const today = dayKey(now);
   return records.slots
-    .filter((s) => istDay(s.startsAt) === today)
+    .filter((s) => dayKey(s.startsAt) === today)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .map((slot) => ({
       slot,

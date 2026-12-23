@@ -1,0 +1,165 @@
+import type { SyncChecklistRecord } from '@shakti/contracts';
+import { dayKey } from '../dates';
+import {
+  arrivalState,
+  checklistOf,
+  localSurvey,
+  stepsOf,
+  stepState,
+  waitingFor,
+} from './job-records';
+import type { JobRecords, WithId } from './job-records';
+
+type Step = ReturnType<typeof stepsOf>[number];
+type Slot = JobRecords['slots'][number];
+type Project = JobRecords['projects'][number];
+
+/** The work of a step or a visit that is done on the phone, at the site. */
+export type SiteWork =
+  | { kind: 'survey' }
+  | { kind: 'checklist'; step: Step; items: WithId<SyncChecklistRecord>['items'] }
+  | { kind: 'signature' };
+
+/** Whom or what a job waits for when nothing on it is the engineer's to do. */
+export type WaitsFor =
+  /** A checklist of the step is at the office, or on its way there, for its sign-off. */
+  | { on: 'signOff'; step: Step }
+  /** The step is the material's, and none has left the store. */
+  | { on: 'material' }
+  /** A visit is booked, and it has not started. */
+  | { on: 'visit'; slot: Slot }
+  /** Everything of the job the phone knows is done. */
+  | { on: 'office' };
+
+export type NextWork =
+  | { kind: 'closed'; state: 'on_hold' | 'completed' | 'cancelled'; reason: string | null }
+  | { kind: 'correct'; step: Step; reason: string | null }
+  | { kind: 'arrival'; delivery: JobRecords['material'][number] }
+  | SiteWork
+  | { kind: 'visitDone'; slot: Slot }
+  | { kind: 'stepDone'; step: Step }
+  | { kind: 'waits'; for: WaitsFor };
+
+/** What is still to do at the site for a step, or undefined when its work is done or sent. */
+function workOf(records: JobRecords, project: Project, step: Step): SiteWork | undefined {
+  if (step.state !== 'open' || step.waiting) return undefined;
+  if (step.key === 'survey' && surveyIsOpen(records, project)) return { kind: 'survey' };
+  const checklist = checklistOf(records, project.id, step.key);
+  if (checklist !== undefined && stepState(records, project, step).canFill) {
+    return { kind: 'checklist', step, items: checklist.items };
+  }
+  if (step.key === 'handover' && !records.signatures.some((s) => s.projectId === project.id)) {
+    return { kind: 'signature' };
+  }
+  return undefined;
+}
+
+function surveyIsOpen(records: JobRecords, project: Project): boolean {
+  const survey = localSurvey(records, project.id);
+  return survey.state === 'open' && !survey.submitWaiting;
+}
+
+const signedOff = (records: JobRecords, project: Project, step: Step): boolean =>
+  checklistOf(records, project.id, step.key) === undefined ||
+  stepState(records, project, step).inspections.some((i) => i.state === 'signed_off');
+
+/** The checklists of a job that came back and can be corrected, in the order of its steps. */
+export function sentBack(
+  records: JobRecords,
+  project: Project,
+): { step: Step; reason: string | null }[] {
+  return stepsOf(records, project.id).flatMap((step) => {
+    const { inspections, canFill } = stepState(records, project, step);
+    const last = inspections[0];
+    return canFill &&
+      last?.state === 'rejected' &&
+      checklistOf(records, project.id, step.key) !== undefined
+      ? [{ step, reason: last.rejectReason }]
+      : [];
+  });
+}
+
+/** The deliveries to a job that have left the store and whose arrival can be recorded. */
+export function onTheWay(records: JobRecords, project: Project): JobRecords['material'] {
+  return deliveriesOf(records, project).filter((d) => arrivalState(records, project, d).canRecord);
+}
+
+const deliveriesOf = (records: JobRecords, project: Project): JobRecords['material'] =>
+  records.material
+    .filter((m) => m.projectId === project.id)
+    .sort((a, b) => a.dispatchNo - b.dispatchNo);
+
+/**
+ * What to do next on a job: the one answer behind the job's band, its main button and the line of
+ * its visit on Today. The first that is true wins (docs/runs/phase7/vs-field.md point 8):
+ *
+ * 1. the job is on hold, finished or cancelled: nothing to do, and why;
+ * 2. a checklist was sent back: correct it;
+ * 3. material is on its way: record its arrival;
+ * 4. the open step's own work, then that of today's visit when it is for another step;
+ * 5. today's visit has started and its work is sent: mark the visit done;
+ * 6. the open step's check is signed off, or it has none: mark the step done;
+ * 7. else whom or what the job waits for.
+ *
+ * It never offers what the office would refuse for a reason the phone can see: a visit before it
+ * starts, a step whose check is not signed off, anything on a job that is not in progress. A step
+ * is not offered as done either while a visit for it is still ahead, or, for the material's own
+ * step, before any material has arrived. A job of the PM Surya Ghar scheme has visits and no steps.
+ */
+export function nextWork(records: JobRecords, projectId: string, now: Date): NextWork | undefined {
+  const project = records.projects.find((p) => p.id === projectId);
+  if (project === undefined) return undefined;
+  if (project.state !== 'active') {
+    const reason = project.state === 'on_hold' ? project.holdReason : project.cancelReason;
+    return { kind: 'closed', state: project.state, reason };
+  }
+
+  const [back] = sentBack(records, project);
+  if (back !== undefined) return { kind: 'correct', ...back };
+  const [delivery] = onTheWay(records, project);
+  if (delivery !== undefined) return { kind: 'arrival', delivery };
+
+  const steps = stepsOf(records, projectId);
+  const open = steps.find((s) => s.state === 'open' && !s.waiting);
+  const own = open === undefined ? undefined : workOf(records, project, open);
+  if (own !== undefined) return own;
+
+  const ahead = records.slots
+    .filter((s) => s.projectId === projectId && s.state !== 'done')
+    .filter(
+      (s) => waitingFor(records, 'projects.slot.done', (w) => w.recordId === s.id).length === 0,
+    )
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const today = dayKey(now);
+  const visit = ahead.find((s) => dayKey(s.startsAt) === today);
+  if (visit !== undefined) {
+    const step = steps.find((s) => s.id === visit.milestoneId);
+    const work =
+      step !== undefined
+        ? workOf(records, project, step)
+        : visit.subsidyStage === 'survey' && surveyIsOpen(records, project)
+          ? ({ kind: 'survey' } as const)
+          : undefined;
+    if (work !== undefined) return work;
+    if (Date.parse(visit.startsAt) <= now.getTime()) return { kind: 'visitDone', slot: visit };
+  }
+
+  const coming = ahead.find((s) => Date.parse(s.startsAt) > now.getTime());
+  if (open !== undefined) {
+    if (!signedOff(records, project, open)) {
+      return { kind: 'waits', for: { on: 'signOff', step: open } };
+    }
+    if (open.key === 'dispatch' && deliveriesOf(records, project).length === 0) {
+      return { kind: 'waits', for: { on: 'material' } };
+    }
+    const itsVisit = ahead.find(
+      (s) => s.milestoneId === open.id && Date.parse(s.startsAt) > now.getTime(),
+    );
+    if (itsVisit !== undefined) return { kind: 'waits', for: { on: 'visit', slot: itsVisit } };
+    return { kind: 'stepDone', step: open };
+  }
+  return {
+    kind: 'waits',
+    for: coming === undefined ? { on: 'office' } : { on: 'visit', slot: coming },
+  };
+}

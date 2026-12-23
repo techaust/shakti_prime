@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Shakti Field"
+    "name": "Shakti Field",
+    "logo": "Shakti Prime"
   },
   "signIn": {
     "title": "Sign in",
@@ -10,7 +11,13 @@
     "code": "Code from your authenticator app",
     "codeHint": "Open the authenticator app on your phone and type the 6-digit code for Shakti Prime.",
     "submit": "Sign in",
-    "pending": "Signing in…"
+    "pending": "Signing in…",
+    "show": "Show",
+    "hide": "Hide",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "forgot": "Forgot your password?",
+    "forgotHint": "It opens Shakti Prime's website, where you choose a new one."
   },
   "codeAgain": {
     "title": "Type your authenticator code",
@@ -21,11 +28,11 @@
   },
   "unlock": {
     "chooseTitle": "Choose a PIN",
-    "chooseIntro": "You'll use these 4 digits to open the app. Pick numbers that are easy for you to remember and hard for others to guess.",
+    "chooseIntro": "You'll use these 4 digits to open the app. Pick numbers that are easy for you to remember and hard for others to guess. The app goes on when you type the fourth.",
     "confirmTitle": "Type the PIN again",
-    "confirmIntro": "Type the same 4 digits once more.",
+    "confirmIntro": "Type the same 4 digits once more. The app opens when you type the fourth.",
     "enterTitle": "Open Shakti Field",
-    "enterIntro": "Type your 4-digit PIN.",
+    "enterIntro": "Type your 4-digit PIN. The app opens when you type the fourth.",
     "pin": "PIN",
     "submit": "Continue",
     "biometric": "Use fingerprint",
@@ -33,12 +40,14 @@
     "mismatch": "The two PINs don't match. Choose your PIN again.",
     "wrong": "That PIN is not right. {count, plural, one {You have # try left.} other {You have # tries left.}}",
     "tooManyTries": "Too many wrong PINs. For your safety you've been signed out. Sign in again with your email and password.",
-    "pinLength": "Your PIN is 4 digits."
+    "pinLength": "Your PIN is 4 digits.",
+    "typed": "{count} of 4 digits typed.",
+    "forgotPin": "Forgot your PIN? After {count} wrong PINs the app signs you out. Sign in again with your email and password, then choose a new PIN. Your work on this phone is kept for you."
   },
   "today": {
     "title": "Today",
-    "emptyTitle": "Nothing planned for today",
-    "emptyBody": "Your visits and jobs will show here once your manager schedules them.",
+    "emptyTitle": "No visits today",
+    "emptyBody": "Your visits show here once your manager books them.",
     "offline": "You're offline. You can keep working; your changes will be sent when you're back online.",
     "visitsTitle": "Today's visits",
     "noVisits": "No visits booked for today.",
@@ -47,8 +56,38 @@
     "otherJobs": "Your other jobs",
     "noJobs": "No other jobs on your list.",
     "open": "Open the job",
-    "reading": "Reading your visits and jobs…",
-    "notReached": "Your visits and jobs will show here after the app has reached the office once."
+    "reading": "Reading your work from the office. The first time can take a few minutes.",
+    "notReached": "Your visits and jobs will show here after the app has reached the office once.",
+    "stop": "{what}, {place}",
+    "doneAt": "Done at {time}.",
+    "toDo": "To do: {work}.",
+    "now": "Now.",
+    "nowTravel": "Now. Allow {count, plural, one {# minute} other {# minutes}} to get to {place}.",
+    "nowTravelThere": "Now. Allow {count, plural, one {# minute} other {# minutes}} to get there.",
+    "nowVisit": "Now. This visit is until {end}.",
+    "nowOver": "Now. This visit was until {end}.",
+    "nowAllDone": "Now. Every visit of today is done.",
+    "waitsTitle": "Waits for you",
+    "sentBack": "A checklist was sent back",
+    "sentBackBy": "{place}. {manager}: {reason}",
+    "sentBackWhy": "{place}. Sent back: {reason}",
+    "sentBackPlain": "{place}.",
+    "onTheWay": "Material is on its way",
+    "leftAt": "{place}. It left the store on {when}.",
+    "leftToday": "{place}. It left the store at {time}.",
+    "leftPlain": "{place}. It has left the store.",
+    "openRow": "Open",
+    "openSentBack": "Open the checklist sent back for {place}",
+    "openDelivery": "Open the delivery to {place}",
+    "nextVisit": "Your next one is on {day} at {time}, with {who}.",
+    "openThatJob": "Open that job",
+    "noSignal": "No signal",
+    "kept": "{count, plural, one {# change is} other {# changes are}} kept on this phone.",
+    "nothingKept": "You can go on working. What you do is kept on this phone.",
+    "openKept": "Opens Settings, where what waits is listed",
+    "directionsTo": "Directions to {place}",
+    "openJobOf": "Open the job of {place}",
+    "notReachedTitle": "Nothing from the office yet"
   },
   "settings": {
     "title": "Settings",
@@ -74,7 +113,8 @@
     "settings": "Settings",
     "conflicts": "To check",
     "checkIn": "Check in",
-    "expenses": "Expenses"
+    "expenses": "Claims",
+    "waiting": "{count} waiting"
   },
   "errors": {
     "invalid_credentials": "That email and password don't match. Check them and try again.",
@@ -513,5 +553,49 @@
     "off": "Alerts are off for this phone.",
     "notSetUp": "Alerts are not set up for this phone yet. Your work still reaches you on Today.",
     "turnOn": "Turn on alerts"
+  },
+  "dates": {
+    "days": {
+      "sunday": "Sunday",
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday"
+    },
+    "named": "{name} {day}",
+    "dayAndHour": "{day} at {hour}"
+  },
+  "parts": {
+    "close": "Close"
+  },
+  "nextWork": {
+    "toDo": {
+      "correct": "correct the checklist that was sent back",
+      "arrival": "record the material's arrival",
+      "survey": "the site survey",
+      "checklist": "the checklist",
+      "signature": "the customer's signature",
+      "visitDone": "mark the visit done",
+      "stepDone": "mark the step done"
+    },
+    "waits": {
+      "signOff": "Waits for the checklist's sign-off.",
+      "material": "Waits for the material to leave the store."
+    },
+    "onHold": "On hold: {reason}",
+    "onHoldPlain": "This job is on hold.",
+    "completed": "This job is finished.",
+    "cancelled": "This job is cancelled."
+  },
+  "look": {
+    "title": "How the app looks",
+    "question": "How should the app look?",
+    "phone": "As the phone",
+    "light": "Light",
+    "dark": "Dark",
+    "contrast": "Higher contrast",
+    "contrastHint": "Stronger letters and lines, for bright sun."
   }
 }

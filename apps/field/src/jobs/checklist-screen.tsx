@@ -5,15 +5,14 @@ import type { ChecklistDraft } from '../capture/draft-kinds';
 import { useDraft } from '../capture/drafts';
 import { NotKept } from '../capture/not-kept';
 import { usePosition } from '../capture/position';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { Body, Button, Choice, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
-import { Choice } from '../screens/check-in-screen';
 import { useSyncEngine } from '../sync/sync-context';
 import { keepFieldPhoto, submitChecklist, type ChecklistAnswer } from './job-actions';
 import { checklistOf, stepsOf, stepState, useJobRecords } from './job-records';
 import { Card, Heading, JobLine, PositionLine } from './parts';
-import { stepName } from './today-screen';
+import { stepName } from './names';
 
 /** The most photos one photo item takes (`QC_PHOTOS_PER_ITEM_MAX`). */
 const PHOTOS_PER_ITEM = 5;

@@ -7,6 +7,7 @@ import { createApi } from '../src/auth/api';
 import { endsSession, type SessionState } from '../src/auth/session';
 import { SessionProvider, useSession, useSessionState } from '../src/auth/session-context';
 import { useSignedOutWork } from '../src/auth/signed-out-work';
+import { CoveredContext } from '../src/components/overlay';
 import { t, type MessageKey } from '../src/i18n';
 import { CodeAgainScreen } from '../src/screens/code-again-screen';
 import { SignInScreen } from '../src/screens/sign-in-screen';
@@ -16,18 +17,14 @@ import { startSentry } from '../src/observability/sentry';
 import { devicePhotoFiles } from '../src/jobs/photo-files';
 import { createSyncEngine } from '../src/sync/engine';
 import { phoneDatabase } from '../src/sync/native-database';
-import {
-  sessionPhotoTransport,
-  sessionTransport,
-  SyncProvider,
-  useSyncStatus,
-} from '../src/sync/sync-context';
+import { sessionPhotoTransport, sessionTransport, SyncProvider } from '../src/sync/sync-context';
 import { listenForAlertTaps } from '../src/push/alert-taps';
 import { AlertsProvider, sessionAlertsDeps } from '../src/push/alerts-context';
 import { appUploader } from '../src/uploads/app-uploader';
 import { UploadProvider } from '../src/uploads/upload-context';
 import { createUploader } from '../src/uploads/uploader';
-import { ThemeRoot } from '../src/theme';
+import { BarProvider, BarSlot, FieldTabBar } from '../src/navigation/tab-bar';
+import { ThemeRoot, useColors } from '../src/theme';
 
 startSentry();
 
@@ -55,8 +52,8 @@ function Gate() {
   switch (state.status) {
     case 'loading':
       return (
-        <View className="flex-1 items-center justify-center bg-bg">
-          <ActivityIndicator accessibilityLabel={t('app.name')} />
+        <View className="flex-1 items-center justify-center bg-surface">
+          <Opening />
         </View>
       );
     case 'signedOut':
@@ -70,6 +67,11 @@ function Gate() {
     case 'codeDue':
       return <OpenApp state={state} />;
   }
+}
+
+function Opening() {
+  const colors = useColors();
+  return <ActivityIndicator color={colors.accent} accessibilityLabel={t('app.name')} />;
 }
 
 /** The sign-in screen, while the phone does what a sign-out still asks of it. */
@@ -89,18 +91,20 @@ function OpenApp({ state }: { state: Extract<SessionState, { status: 'ready' | '
   if (state.status === 'ready' && opened === null) setOpened({ owner: state.userId });
   const codeDue = state.status === 'codeDue';
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1 bg-surface">
       {opened === null ? null : (
         <View
           className="flex-1"
           accessibilityElementsHidden={codeDue}
           importantForAccessibility={codeDue ? 'no-hide-descendants' : 'auto'}
         >
-          <ReadyApp owner={opened.owner} />
+          <CoveredContext value={codeDue}>
+            <ReadyApp owner={opened.owner} />
+          </CoveredContext>
         </View>
       )}
       {codeDue ? (
-        <View className="absolute inset-0 bg-bg">
+        <View className="absolute inset-0 bg-surface">
           <CodeAgainScreen />
         </View>
       ) : null}
@@ -174,27 +178,28 @@ function ReadyApp({ owner }: { owner: string }) {
   );
 }
 
+/** The tabs under the app's own bar (vs-field), each on the theme's ground. */
 function AppTabs() {
-  const status = useSyncStatus();
+  const colors = useColors();
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
-      <Tabs.Screen name="check-in" options={{ title: t('tabs.checkIn') }} />
-      <Tabs.Screen name="expenses" options={{ title: t('tabs.expenses') }} />
-      <Tabs.Screen
-        name="conflicts"
-        options={{
-          title: t('tabs.conflicts'),
-          ...(status.toCheck === 0 ? {} : { tabBarBadge: status.toCheck }),
-        }}
-      />
-      <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
-      {/* F3: a job and its work, opened from Today, never tabs of their own. */}
-      <Tabs.Screen name="job/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/survey/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/checklist/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/material/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/signature/[id]" options={{ href: null }} />
-    </Tabs>
+    <BarProvider>
+      <Tabs
+        tabBar={(props) => <FieldTabBar {...props} />}
+        screenLayout={({ route, children }) => <BarSlot routeKey={route.key}>{children}</BarSlot>}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.surface } }}
+      >
+        <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
+        <Tabs.Screen name="check-in" options={{ title: t('tabs.checkIn') }} />
+        <Tabs.Screen name="expenses" options={{ title: t('tabs.expenses') }} />
+        <Tabs.Screen name="conflicts" options={{ title: t('tabs.conflicts') }} />
+        <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
+        {/* F3: a job and its work, opened from Today, which stays marked in the bar. */}
+        <Tabs.Screen name="job/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/survey/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/checklist/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/material/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/signature/[id]" options={{ href: null }} />
+      </Tabs>
+    </BarProvider>
   );
 }

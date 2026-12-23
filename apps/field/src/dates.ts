@@ -1,0 +1,38 @@
+import { t } from './i18n';
+
+/**
+ * The app's one way to write a day and an hour: DD-MM-YYYY and 24 hours, in India's time
+ * (docs/08-design-system.md §11), whatever the phone is set to.
+ */
+const DAYS = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const;
+
+const inIndia = (at: Date | string | number): string =>
+  new Date(new Date(at).getTime() + 5.5 * 60 * 60 * 1000).toISOString();
+
+/** A day in India as the app compares them, `YYYY-MM-DD`; never shown to a person. */
+export const dayKey = (at: Date | string | number): string => inIndia(at).slice(0, 10);
+
+/** The hour, `15:52`. */
+export const hourOf = (at: Date | string | number): string => inIndia(at).slice(11, 16);
+
+/** The day, `23-12-2026`. */
+export const dayOf = (at: Date | string | number): string =>
+  dayKey(at).split('-').reverse().join('-');
+
+/** The day and the hour, `23-12-2026 at 15:52`. */
+export const dayAndHour = (at: Date | string | number): string =>
+  t('dates.dayAndHour', { day: dayOf(at), hour: hourOf(at) });
+
+/** The day with its name, `Wednesday 23-12-2026`. */
+export function namedDay(at: Date | string | number): string {
+  const name = DAYS[new Date(`${dayKey(at)}T00:00:00.000Z`).getUTCDay()] ?? 'sunday';
+  return t('dates.named', { name: t(`dates.days.${name}`), day: dayOf(at) });
+}
