@@ -211,6 +211,50 @@ Lines are of `automerge.yml`, cases of `merge-workflows.test.ts` unless another 
 - Finding 8 of seat 12: I skip without removing the label, and do not read again within the look.
 - A run made in the same second as `main`'s push is tried again.
 
+### 23-12-2026, seat 9 (lane 586): the cases that ran out of time
+Built in the cloud VM of seat 9. Only `merge-workflows.test.ts` and this file change. `merge-evals-gate.test.ts` needed no split (its slowest case: 75 ms). `automerge.yml` is byte for byte as reviewed (sha256 `4d58853b…409ba790` before and after). Skills loaded: none (the brief names none).
+
+**The split is seat 5's, checked here.** Seat 5 had pushed lane 584 half done to this branch (`4802d6ffc`, "stopped by the lead"), after this lane's worktree was made. I merged it in, since the push could not leave it out without a force, and added no test change of my own. What it left open is done here: the count, web's unit tests and this entry. `main` is in up to `5500b49a2` (#448), without a conflict.
+
+**The looks, before and after.** A counter outside the repository wrote down each run a case makes: what it was given (script, GitHub's answers, settings; the events' running numbers left out) and what came out.
+
+| | Before | After |
+|---|---|---|
+| Cases, both files | 83 | 140 |
+| Looks (the whole merge step) | 105 | 105 |
+| Runs of the judge of a push alone | 26 | 26 |
+| Runs of `jq` alone | 85 | 85 |
+| Assertions made | 486 | 486 |
+| Slowest case that can be split | 1,618 ms | 370 ms |
+
+All 216 runs are the same ones, input and result. No case asserted anything across its looks, so none needed a case for that. No time limit is raised.
+
+**The three that failed**
+- "goes on to the next when one cannot be read": 9 looks, now 9 cases.
+- "judges a file the pull request adds or deletes as absent, not empty": 6 runs of the judge, now 6 cases.
+- "is left to the next look when hold, the label or the base changed": 5 looks, now 5 cases.
+
+On this VM only the first passed 1,200 ms before. Seat 5 split 15 more cases of two looks or more, down to about 380 ms here, and I kept that: GitHub's machine is more than three times slower.
+
+**GitHub against this VM**, from the log of run 51284010679: the three took 7,187, 6,547 and 5,104 ms there and 1,618, 748 and 1,147 ms here, so 4 to 9 times as long.
+
+**Two single looks stay the slowest and cannot be split.** Neither reaches 1,200 ms here, and both passed in that run, but with little room under 5,000 ms:
+
+| Case | Here, the two files alone | Here, among web's unit tests | GitHub, run 51284010679 |
+|---|---|---|---|
+| "looks at more than the 30 that gh lists by itself" (one look, 35 pull requests) | 872 ms | 999 ms | 3,644 ms |
+| "finds a checks file among thousands" (one look, 3,000 files) | 660 ms | 832 ms | 3,178 ms |
+
+If one of them runs out of time, fewer pull requests (31 is enough to pass 30) or fewer files would shorten it; that changes what it tests, so it is the lead's decision. The slowest of the other cases left whole took 2,212 ms on GitHub.
+
+**Checks**
+- The two files: 140 passed (140).
+- `pnpm --filter web exec vitest run`, with nothing beside it: test files 230 passed (230), tests 1874 passed | 1 skipped (1875).
+- ESLint on the two files, `pnpm format:check` and web's typecheck: clean.
+- Not run: `pnpm test:security`, the build and the journeys (only a unit test file changed). `EXPLAIN` does not apply.
+
+**Not verified:** the new times on GitHub; this push's CI run shows them. The case line numbers in the entries above are from before the split.
+
 ## Review
 
 ### 22-12-2026, seat 10 (lane 505): first of the two Tier A reviews, the attack on the label
