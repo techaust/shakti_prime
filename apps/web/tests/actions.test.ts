@@ -663,16 +663,21 @@ describe('command and query actions answer a result, never a thrown error (revie
       const caller = await createTestPrincipal('tele_caller_cc', [entityId], { teamId });
       request.principal = caller;
       const { id: leadId } = ok(await createLead(lead(entityId)));
-      const [quote, order] = [newId(), newId()];
+      const [quote, order, priceList] = [newId(), newId(), newId()];
       const no = `ACT/${quote.slice(-8)}`;
       await asMigrator((m) =>
         m.begin(async (tx) => {
+          // The suite runs on a database of its own, where no other suite has left a price list.
+          await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+            select ${priceList}, (select id from price_tiers limit 1), ${entityId},
+                   coalesce(max(version), 9400) + 1, '2090-01-01', now()
+              from price_lists`;
           await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
                      price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state,
                      accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
                      created_by)
             select ${quote}, o.entity_id, ${`${no}/Q`}, '2098-99', o.id, o.account_id,
-                   (select id from price_tiers limit 1), (select id from price_lists limit 1), 'none',
+                   (select id from price_tiers limit 1), ${priceList}, 'none',
                    '08', 'intra', now() + interval '15 days', 'accepted', 'whatsapp_reply', 0, 0, 0, 0,
                    0, 0, 0, ${caller.id}
               from opportunities o where o.id = ${leadId}`;
