@@ -5,8 +5,8 @@
 | Branch | `fix/fu-missing-papers` on GitHub, from `main` once fu-test-suites, fu-messaging-controls and fu-calling-lead are on it (the last two change `channels.spec.ts`) |
 | Tier | A: a definer decides who reads what (the lead confirms it). Point 1 is small and may go alone if the lead wants the checks elsewhere |
 | Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 19 (lane 779), Opus 5.6 at high |
-| State | points 1 and 2 built (`f2416e023`); the full suite ran: one failure, in `tax.test.ts`, whose cause is on `main` and not of this slice; its proof and the survey photo check wait for the heavy lock |
-| Next step | the early check's report |
+| State | early check: points 1 and 2 built and tested (`f2416e023`); point 3 looked at, not built |
+| Next step | the lead reads the early check; then point 3 |
 
 ## Brief
 Point 1 was found by fu-test-suites (`fix/fu-test-suites` at `23084d5c5`, "For the lead", 2). Its lines are those of `main` `04af8a9dd` unless another branch is named.
@@ -63,7 +63,7 @@ One migration; `packages/db/tests/security/documents.test.ts`; the one entry of 
 
 ## Report
 
-### 23-12-2026, seat 19 (lane 779), points 1 and 2, before the full suite
+### 23-12-2026, seat 19 (lane 779, cloud): early check, points 1 and 2
 
 **Built**
 - `packages/db/migrations/0461_fu_missing_papers_project_check.sql` (journal place 452, snapshot 0452, so it moves at the merge like any other): `app.documents_missing()` from its latest text, which is still 0365's. A project it is given must be of the company and the customer named, for every caller. Without `documents.read` over the customer the caller must read the project: `projects.read:entity`, or `projects.read:own` and `app.project_is_mine()`. `projects.write` opens nothing. A call that names no company is refused: its right was null, so nothing was raised and the answer was "nothing is missing" (the old text had this too, and it told nothing of a customer); the condition is now asked with `is true`, as `app.scope_ok()` is (SECURITY §4). The signature, owner, `search_path`, grants, refusal wording and the survey photo clause stand.
@@ -105,11 +105,25 @@ One migration; `packages/db/tests/security/documents.test.ts`; the one entry of 
 | `projects.read:own` | 2 |
 | `app.project_is_mine()` | 6 |
 
-An earlier round showed no case for the owner's customer, so one was added (`3cc9ed515`). These probes ran without the suite's set-up, which rightly refuses a database whose applied migration differs from the file. The survey photo clause is held by `packages/domain/tests/commands/field-jobs.test.ts`; taking it out waits until after the full run, since the db suite may not follow the domain suite.
+An earlier round showed no case for the owner's customer, so one was added (`3cc9ed515`). These probes ran without the suite's set-up, which rightly refuses a database whose applied migration differs from the file. The survey photo clause was taken out after the full run: 2 of the 17 cases of `packages/domain/tests/commands/field-jobs.test.ts` fail (the tagged photo, and the photo refused later), and with the function back, its hash that of the migration, all 17 pass.
 
-**Checks on the commit of this text:** typecheck 12 of 12; eslint on `packages/db/tests` and `packages/db/src` clean; `format:check` clean; `@shakti/db` unit tests 240 passed; `db:generate` finds no change. `check-doc-links.py` names two lines, both on `main` and not of this slice (`fu-label-files.md`, `vs-kit.md`).
+**Checks on `f2416e023`:** typecheck 12 of 12; eslint on `packages/db/tests` and `packages/db/src` clean; `format:check` clean; `@shakti/db` unit tests 240 passed; `db:generate` finds no change. `check-doc-links.py` names two lines, both on `main` and not of this slice (`fu-label-files.md`, `vs-kit.md`).
 
-**Not run yet:** `pnpm test:security` in full. The runs above left rows in the database, so it needs a fresh one.
+**The full security suite on `f2416e023`,** once, on a fresh database, the three workspaces one after another (37 min 35 s): **one file failed, for a cause that is on `main`.**
+
+| Workspace | Files | Cases |
+|---|---|---|
+| `@shakti/db` | 118 passed | 3,906 passed |
+| `@shakti/domain` | 196 passed, 1 failed (`tests/commands/tax.test.ts`) | 3,134 passed, 12 skipped (all of that file) |
+| `web` | 75 passed | 852 passed, 3 skipped (`phase4-identity` 1, `customer-documents` 2) |
+
+- *What failed:* the file's set-up, `catalogueFixture()`, deletes the price list of its earlier run and met `quotes_price_list_id_price_lists_id_fk`.
+- *Why:* `duplicates.test.ts:1234` and `dcr-loan-gates.test.ts:556` put their quote on `(select id from price_lists limit 1)`, whichever row lies first, and leave it. The db suite leaves the fixture's list behind, and this time it lay first.
+- *Proof:* with the two quotes on the fixture's list the file fails again; moved to another list, its 12 cases pass on the same commit and database.
+- *Not this slice:* it touches no price list, quote or file of the domain suite. CI does not meet it, since each workspace has a database of its own there.
+- *For the lead:* any run of the three suites on one database can meet it. `fix/fu-customers-across` mends `duplicates.test.ts`; `dcr-loan-gates.test.ts` (`:574` on `main` `4ca005c5c`) is open on every branch. Each needs a list of its own. The two files are not this slice's, so they were not changed.
+
+**For the merge:** `main` has moved to `4ca005c5c` with 0452 to 0454 since this branch took it in (#474), so the journal place and the snapshot (452) clash and the migration is renumbered. None of the three writes `app.documents_missing()`.
 
 **Point 3 as it stands today, looked at and not built**
 
