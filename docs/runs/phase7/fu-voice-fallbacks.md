@@ -216,6 +216,12 @@ Built: the schema, migrations, commands, queries and worker of points 3 and 4, w
 
 **Not started:** points 1 and 2; the screens and server actions of 3 and 4; the journeys; INCIDENTS §17 and §18. Point 2 may meet a stop trigger, because the voice agent's sentences live in files this slice may not touch.
 
+### 23-12-2026, the lead's answers before the prep
+
+1. **The stop-switch journey:** accepted for its one page load, on one condition: it and the talks' journeys must not run at the same time in CI. The journeys run in two parts now (`apps/web/e2e/support/parts.ts` on `main`): see that the switch's journey stands in the other part than `voice.spec.ts` and `voice-command.spec.ts`, by moving it to a spec of its own if it must, and say where it stands.
+2. **The heading:** yes, "Shakti set these up from what you said or typed. Nothing is done until you tap Confirm."
+3. **The prep takes in** `origin/fix/fu-papers`, which holds `main` (pull request 454), both sales slices (#455, #456) and the papers (migrations to 0428), and numbers after it. `/voice` and the others have lower limits there, and none is raised.
+
 ## Review
 
 ### 23-12-2026, seat 13: review of `ff9c63dad` (lane 607)
