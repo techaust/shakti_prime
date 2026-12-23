@@ -131,10 +131,10 @@ test.describe('My expenses', () => {
       await expect(question).toHaveCount(0);
       await expect(spent).toHaveValue('Tea for the office');
     }
-    // A phone's links are in its menu, which closes as the question opens.
+    // A phone's entries are in its menu, which closes as one is pressed.
     const goHome = async () => {
       if (projectName() === 'phone') await page.getByRole('button', { name: 'Open menu' }).click();
-      await page.locator('a[href="/home"]').filter({ visible: true }).first().click();
+      await page.locator('nav a[href="/home"]').filter({ visible: true }).click();
     };
     await goHome();
     await expect(question).toBeVisible();
