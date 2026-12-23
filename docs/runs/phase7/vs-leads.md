@@ -265,4 +265,8 @@ Read, and very good: the page of fifty leads weighed for the first time, and und
 | No signal (Calling, the Co-pilot, Messages) | yes | written | to come | to come |
 | Help files, module documents, the line in `js-budget.json` | to come | | | |
 
+### 24-12-2026, the lead: two points of the menu's review are yours
+
+From `origin/review/vs-shell-1`: **M7**, New lead, Walk-in customer and every other form of this area ask before unsaved work is lost (`useLeaveGuard`), by a link, Back, a change of company and Sign out. **M5**, with 50 leads the list weighs 56.2 kB of 55: the rows are drawn once and not twice (a table and cards), or their data is not sent beside them; the journey measures a full page of 50. `fix/fu-error-words` takes the error sentences out of the page and comes to `main` first.
+
 ## Review
