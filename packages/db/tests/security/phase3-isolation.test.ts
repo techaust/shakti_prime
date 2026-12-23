@@ -7,6 +7,7 @@ import {
 } from '@shakti/contracts';
 import { getTableName, is, sql, type SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as dispatch from '../../src/schema/dispatch';
 import * as procurement from '../../src/schema/procurement';
@@ -17,6 +18,7 @@ import * as stock from '../../src/schema/stock';
 import * as vendors from '../../src/schema/vendors';
 import * as warranty from '../../src/schema/warranty';
 import {
+  OWNER_RIGHTS_VIEWS,
   PHASE3_TABLES,
   PHASE5_RECORDS,
   REFUSED,
@@ -380,6 +382,21 @@ describe('the registry of restricted reads (its structural guard)', () => {
            order by 1`,
     );
     expect(views).toEqual(Object.keys(RESTRICTED_VIEWS).map((name) => ({ name, invoker: true })));
+  });
+
+  it('every view that reads with its owner’s rights is listed, in public and in app', async () => {
+    const views = await withoutContextOn<{ name: string }>(
+      'app_user',
+      sql`select n.nspname || '.' || c.relname as name
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname in ('public', 'app') and c.relkind in ('v', 'm')
+             and not coalesce('security_invoker=true' = any(c.reloptions), false)
+           order by 1`,
+    );
+    expect(views.map((v) => v.name)).toEqual(Object.keys(OWNER_RIGHTS_VIEWS).sort());
+    for (const [name, { heldBy }] of Object.entries(OWNER_RIGHTS_VIEWS)) {
+      expect(readFileSync(new URL(heldBy, import.meta.url), 'utf8')).toContain(name);
+    }
   });
 
   it('every read policy of a restricted table asks for its permission', async () => {
