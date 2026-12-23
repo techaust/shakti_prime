@@ -20,11 +20,7 @@ import {
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
 import { listTeamQueues, listTeamQueuesAcross } from '../../src/queries/calls/call-queue';
-import {
-  listCustomers,
-  listCustomersAcross,
-  listMyTasksAcross,
-} from '../../src/queries/crm/customers';
+import { listCustomersAcross, listMyTasksAcross } from '../../src/queries/crm/customers';
 import {
   countMergeMoves,
   customerPairScope,
@@ -414,9 +410,9 @@ describe('duplicate cards (All companies)', () => {
 describe('the other reads of a team lead of two companies (All companies)', () => {
   it('the inbox holds the teams’ items, and the count agrees', async () => {
     const items = async (who: Principal) =>
-      (await listInboxAcross(who, readOf(who), {})).items.map((i) => i.id);
+      (await listInboxAcross(who, readOf(who), { limit: 20 })).items.map((i) => i.id);
     expect(await views(f.lead, items)).toEqual([[f.inboxItem], [f.inboxItem], []]);
-    const [item] = (await listInboxAcross(f.lead, readOf(f.lead), {})).items;
+    const [item] = (await listInboxAcross(f.lead, readOf(f.lead), { limit: 20 })).items;
     expect(item).toMatchObject({ subjectName: `de Souza ${f.tag}` });
     const open = async (who: Principal) => (await countInboxAcross(who, readOf(who))).open;
     expect(await views(f.lead, open)).toEqual([1, 1, 0]);
@@ -496,7 +492,7 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     const [all, first, second] = await views(f.lead, queues);
     expect(first).toEqual([['one', 1, 4]]);
     expect(second).toEqual([['two', 2, 2]]);
-    expect(all?.toSorted()).toEqual([...first, ...second]);
+    expect(all?.toSorted()).toEqual([...(first ?? []), ...(second ?? [])]);
     const named = await listTeamQueuesAcross(f.lead, readOf(f.lead), { entityId: 2 });
     expect(named.map((q) => q.waiting)).toEqual([2]);
     const gm = await manager();
@@ -548,7 +544,7 @@ describe('the other reads of a team lead of two companies (All companies)', () =
 
   it('a notice names the teammate’s customer, quote and order', async () => {
     const notices = async (who: Principal) =>
-      (await listNoticesAcross(who, readOf(who), {})).items.map((n) => ({
+      (await listNoticesAcross(who, readOf(who), { limit: 20 })).items.map((n) => ({
         id: n.id,
         customer: n.customerName,
         quote: n.quoteNo,
@@ -751,7 +747,7 @@ describe('the lookups of Ask the Business (All companies)', () => {
 /** The person with one permission at another scope, as an Executive edits a role. */
 const withScope = (who: Principal, key: PermissionKey, scope: Scope): Principal => ({
   ...who,
-  permissions: who.permissions.map((g) => (g.permission === key ? { ...g, scope } : g)),
+  permissions: who.permissions.map((g) => (g.key === key ? { ...g, scope } : g)),
 });
 
 describe('a role an Executive edited to team scope', () => {
