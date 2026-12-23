@@ -13,7 +13,8 @@ import { seededUsers } from './support/users';
 // dealer's Tally receipt of company 1 for its order's advance, waiting unlinked in the review
 // queue, the order's payments as planned on confirmation (`e2e/setup/reconciliation.ts`).
 // Accounts link the receipt to the order the queue suggests and see the advance paid on the
-// order's Payments tab, then unlink it and see the advance due again.
+// order's Payments tab, then unlink it and see the advance due again. Each asks first, naming the
+// receipt and the order, and Cancel changes nothing.
 
 /** A table by its caption: the table on wider screens, the list of cards on a phone. */
 function rows(page: Page, caption: string) {
@@ -66,6 +67,7 @@ test.describe('as Accounts, the review queue', () => {
     const left = recordRow(page, 'Tally records linked to orders', receipt.voucherNo);
     if (await left.isVisible()) {
       await left.getByRole('button', { name: `Unlink ${receipt.voucherNo}` }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Unlink' }).click();
       await expect(page.getByText('Unlinked. The record is waiting again.')).toBeVisible();
     }
     const waiting = recordRow(page, 'Tally records waiting to be linked', receipt.voucherNo);
@@ -74,9 +76,20 @@ test.describe('as Accounts, the review queue', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'reconciliation-waiting-receipt', { element: waiting });
 
-    await waiting
-      .getByRole('button', { name: `Link ${receipt.voucherNo} to order ${receipt.soNo}` })
-      .click();
+    const suggested = waiting.getByRole('button', {
+      name: `Link ${receipt.voucherNo} to order ${receipt.soNo}`,
+    });
+    await suggested.click();
+    const linkDialog = page.getByRole('dialog', { name: `Link to order ${receipt.soNo}` });
+    await expect(linkDialog).toContainText(`Receipt ${receipt.voucherNo} of ₹`);
+    await expect(linkDialog).toContainText(`from ${receipt.dealer} will be linked`);
+    await expectNoAxeViolations(page);
+    await linkDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(linkDialog).toHaveCount(0);
+    await expect(suggested).toBeFocused();
+    await suggested.click();
+    await linkDialog.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeFocused();
     await expect(page.getByText(`Linked to order ${receipt.soNo}.`)).toBeVisible();
     const linked = recordRow(page, 'Tally records linked to orders', receipt.voucherNo);
     await expect(linked.getByRole('link', { name: receipt.soNo })).toBeVisible();
@@ -88,9 +101,21 @@ test.describe('as Accounts, the review queue', () => {
     await expectNoAxeViolations(page);
 
     await page.goto(queue);
-    await recordRow(page, 'Tally records linked to orders', receipt.voucherNo)
-      .getByRole('button', { name: `Unlink ${receipt.voucherNo}` })
-      .click();
+    const unlink = recordRow(page, 'Tally records linked to orders', receipt.voucherNo).getByRole(
+      'button',
+      { name: `Unlink ${receipt.voucherNo}` },
+    );
+    await unlink.click();
+    const unlinkDialog = page.getByRole('dialog', { name: 'Unlink this record' });
+    await expect(unlinkDialog).toContainText(
+      `from ${receipt.dealer} is linked to order ${receipt.soNo}.`,
+    );
+    await expectNoAxeViolations(page);
+    await unlinkDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(unlink).toBeFocused();
+    await unlink.click();
+    await unlinkDialog.getByRole('button', { name: 'Unlink' }).click();
+    await expect(page.getByRole('heading', { name: 'Linked records' })).toBeFocused();
     await expect(page.getByText('Unlinked. The record is waiting again.')).toBeVisible();
     await expect(
       recordRow(page, 'Tally records waiting to be linked', receipt.voucherNo),

@@ -166,6 +166,10 @@ test.describe('as HR, holidays', () => {
     const dialog = page.getByRole('dialog', { name: 'Add a holiday' });
     await expect(dialog).toBeVisible();
     await snap(page, 'holiday-add-dialog', { element: dialog });
+    // Nobody is chosen for the person: a holiday for every company is never given by not looking.
+    await expect(dialog.getByLabel('For')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('Choose who the holiday is for.')).toBeVisible();
     await dialog.getByLabel('For').selectOption({ label: HR_JOURNEY.holiday.company });
     await dialog.getByLabel('Date', { exact: true }).fill(dmy(iso));
     await dialog.getByLabel('Name', { exact: true }).fill(name);
@@ -179,10 +183,25 @@ test.describe('as HR, holidays', () => {
     await expect(row).toContainText(dmy(iso));
     await expectNoAxeViolations(page);
 
-    // Taken off again, so the day is free for the next run.
-    await row.getByRole('button', { name: `Remove the holiday on ${dmy(iso)}` }).click();
+    // Taken off again, so the day is free for the next run: it asks first, saying whose day it is.
+    const remove = row.getByRole('button', { name: `Remove the holiday on ${dmy(iso)}` });
+    await remove.click();
+    const question = page.getByRole('dialog', { name: 'Remove this holiday' });
+    await expect(question).toContainText(
+      `${name} on ${dmy(iso)} is a day off for everyone in ${HR_JOURNEY.holiday.company}.`,
+    );
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(remove).toBeFocused();
+    await expect(row).toBeVisible();
+    await remove.click();
+    await question.getByRole('button', { name: 'Remove holiday' }).click();
     await expect(page.getByText('Holiday removed.')).toBeVisible();
     await expect(rowOf(list, name)).toHaveCount(0);
+    // The keyboard stays among the holidays: on the next one, or on Add a holiday.
+    await expect(page.locator('button:focus')).toHaveAccessibleName(
+      /^(Rename the holiday on |Add a holiday$)/,
+    );
   });
 });
 
@@ -204,6 +223,23 @@ test.describe('as the snapshot company’s Executive, the staff list', () => {
     await expect(list.getByRole('link')).toHaveCount(3);
     await expectNoAxeViolations(page);
     await snap(page, 'hr-people');
+
+    // A search that cannot be answered shows no list, as everyone would seem to match it.
+    const search = page.getByLabel('Search by name');
+    await page.route('**/hr/people**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.fallback(),
+    );
+    await search.fill('Snapshot nobody');
+    const again = page.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible();
+    await expect(list).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.unroute('**/hr/people**');
+    await again.click();
+    await expect(page.getByText('No one on the staff list has that name.')).toBeVisible();
+    await expect(again).toHaveCount(0);
+    await search.fill('Snapshot');
+    await expect(list.getByRole('link')).toHaveCount(3);
 
     await row.getByRole('link', { name: helper.name }).click();
     await expect(page.getByRole('heading', { name: helper.name, level: 1 })).toBeVisible();

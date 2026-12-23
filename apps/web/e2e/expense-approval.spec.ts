@@ -72,6 +72,8 @@ test.describe('the manager step', () => {
     const row = rowOf(waiting, shownRupees(approve.total)).first();
     await expect(row.getByText(J.claimant)).toBeVisible();
     await expect(row.getByText('1 spend over the limit')).toBeVisible();
+    await expect(row.getByText('Waiting for approval')).toBeVisible();
+    await expect(row.getByText('Your turn, as the manager')).toBeVisible();
     // His own claim is never waiting for him.
     await expect(rowOf(waiting, shownRupees(J.own(projectName()).total))).toHaveCount(0);
     await expectNoAxeViolations(page);
@@ -96,7 +98,7 @@ test.describe('the manager step', () => {
     });
     await (await hydrated(page.getByRole('button', { name: 'Approve as manager' }))).click();
     await expect(page.getByText('Claim approved. It now waits for Accounts.')).toBeVisible();
-    await expect(page.getByText('Waiting for Accounts').first()).toBeVisible();
+    await expect(page.getByText('Approved by the manager').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve as manager' })).toHaveCount(0);
 
     // His own claim: listed with the sent ones, and nothing to decide.
@@ -105,7 +107,7 @@ test.describe('the manager step', () => {
       page.getByText('This is your own claim, so someone else decides it.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve as manager' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Reject' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Turn down' })).toHaveCount(0);
   });
 });
 
@@ -113,22 +115,30 @@ test.describe('the Accounts step', () => {
   test.use(signedInAs('accounts'));
 
   test('Accounts approve the claim and reject another with a reason', async ({ page }) => {
+    await page.goto(`/finance/expenses?company=${String(J.entityId)}`);
+    const approve = rowOf(
+      dataGrid(page, 'Expense claims: Waiting for me'),
+      shownRupees(J.approve(projectName()).total),
+    ).first();
+    await expect(approve.getByText('Your turn, for Accounts')).toBeVisible();
     await openClaim(page, 'waiting', J.approve(projectName()).total);
     await expect(
       dataGrid(page, 'Spends on this claim').getByText(`Job ${J.job.projectNo}`),
     ).toBeVisible();
     await (await hydrated(page.getByRole('button', { name: 'Approve for payment' }))).click();
     await expect(page.getByText('Claim approved. It will be paid with its month.')).toBeVisible();
-    await expect(page.getByText('Approved, to be paid').first()).toBeVisible();
+    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
 
     await openClaim(page, 'waiting', J.reject(projectName()).total);
-    await (await hydrated(page.getByRole('button', { name: 'Reject' }))).click();
-    const dialog = page.getByRole('dialog', { name: 'Reject this claim' });
+    await (await hydrated(page.getByRole('button', { name: 'Turn down' }))).click();
+    const dialog = page.getByRole('dialog', { name: 'Turn down this claim' });
     await expect(dialog).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.getByLabel('Reason').fill(J.rejectReason);
-    await dialog.getByRole('button', { name: 'Reject claim' }).click();
-    await expect(page.getByText('Claim rejected. The person can see your reason.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Turn down claim' }).click();
+    await expect(
+      page.getByText('Claim turned down. The person can see your reason.'),
+    ).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText(J.rejectReason, { exact: false })).toBeVisible();
   });
@@ -137,7 +147,7 @@ test.describe('the Accounts step', () => {
 test.describe('the person', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('reads why her claim was rejected on My expenses', async ({ page }) => {
+  test('reads why her claim was turned down on My expenses', async ({ page }) => {
     await page.goto('/expenses');
     const grid = dataGrid(page, 'Your expense claims, newest first');
     const row = rowOf(grid, shownRupees(J.reject(projectName()).total)).first();

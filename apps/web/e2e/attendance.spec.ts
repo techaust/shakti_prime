@@ -245,7 +245,16 @@ test.describe('HR', () => {
     const office = rowOf(dataGrid(page, /^Offices and hubs of /), name);
     await expect(office).toContainText('150 metres');
     await expect(office).toContainText('In use');
-    await (await hydrated(office.getByRole('button', { name: `Archive ${name}` }))).click();
+    const archive = office.getByRole('button', { name: `Archive ${name}` });
+    await (await hydrated(archive)).click();
+    const question = page.getByRole('dialog', { name: 'Archive this office' });
+    await expect(question).toContainText(`are no longer measured from ${name}.`);
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(archive).toBeFocused();
+    await expect(office).toContainText('In use');
+    await archive.click();
+    await question.getByRole('button', { name: 'Archive' }).click();
     await expect(
       page.getByText('Office archived. Check-ins are no longer measured from it.'),
     ).toBeVisible();

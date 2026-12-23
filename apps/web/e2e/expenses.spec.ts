@@ -13,8 +13,9 @@ import { solidPng } from './support/png';
 // F4's My expenses on the web (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07). The seed puts
 // Accounts, the journeys' office person, on company 1's staff list (`e2e/setup/expenses.ts`): she
 // starts a claim, is refused when she sends it for approval before its receipt is added, adds the
-// receipt and sends it, then opens it to read it; a claim saved twice keeps the last change. Each run's amount is its own, so the claim is found by its total on a
-// database earlier runs used.
+// receipt and sends it, then opens it to read it; a claim saved twice keeps the last change; leaving a claim with
+// something unsaved asks first. Each run's amount is its own, so the claim is found by its total on
+// a database earlier runs used.
 
 test.describe('My expenses', () => {
   test.use(signedInAs('accounts'));
@@ -94,5 +95,74 @@ test.describe('My expenses', () => {
     await page.getByRole('button', { name: 'Back to your claims' }).click();
     const grid = dataGrid(page, 'Your expense claims, newest first');
     await expect(rowOf(grid, `₹${rupees.toLocaleString('en-IN')}.00`)).toBeVisible();
+  });
+
+  test('leaving a claim with something unsaved asks first', async ({ page }) => {
+    await page.goto('/expenses');
+    const start = await hydrated(page.getByRole('button', { name: 'New claim' }));
+    const form = page.getByRole('heading', { name: 'New expense claim' });
+    const back = page.getByRole('button', { name: 'Back to your claims' });
+    const spent = page.getByLabel('What you bought or paid for');
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    const keep = question.getByRole('button', { name: 'Keep editing' });
+    const leave = question.getByRole('button', { name: 'Leave', exact: true });
+
+    // Nothing typed yet, so nothing to ask.
+    await start.click();
+    await expect(form).toBeFocused();
+    await back.click();
+    await expect(start).toBeFocused();
+
+    await start.click();
+    await spent.fill('Tea for the office');
+    await back.click();
+    await expect(question).toBeVisible();
+    await expectNoAxeViolations(page);
+    await keep.click();
+    await expect(back).toBeFocused();
+    await expect(spent).toHaveValue('Tea for the office');
+
+    // The browser's Back asks too, each time, and a link of the app.
+    for (let i = 0; i < 2; i += 1) {
+      await page.goBack();
+      await expect(question).toBeVisible();
+      await keep.click();
+      await expect(question).toHaveCount(0);
+      await expect(spent).toHaveValue('Tea for the office');
+    }
+    const home = page.locator('a[href="/home"]').filter({ visible: true }).first();
+    await home.click();
+    await expect(question).toBeVisible();
+    await keep.click();
+    await expect(page).toHaveURL(/\/expenses$/);
+    await expect(spent).toHaveValue('Tea for the office');
+
+    // Left by Back: the person's claims, with nothing kept.
+    await page.goBack();
+    await leave.click();
+    await expect(page.getByRole('heading', { name: 'Your claims' })).toBeVisible();
+    await expect(start).toBeFocused();
+
+    // Left by a link: that page.
+    await start.click();
+    await expect(spent).toHaveValue('');
+    await spent.fill('Tea for the office');
+    await home.click();
+    await leave.click();
+    await expect(page).toHaveURL(/\/home$/);
+    await page.goto('/expenses');
+    await expect(page.getByRole('heading', { name: 'Your claims' })).toBeVisible();
+    await expect(page.getByText('Tea for the office')).toHaveCount(0);
+  });
+
+  test('a spend taken off leaves the keyboard on the next one', async ({ page }) => {
+    await page.goto('/expenses');
+    await (await hydrated(page.getByRole('button', { name: 'New claim' }))).click();
+    await page.getByRole('button', { name: 'Add a spend' }).click();
+    await page.getByRole('button', { name: 'Remove spend 1' }).click();
+    await expect(page.getByRole('button', { name: 'Remove spend 2' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Remove spend 1' })).toBeFocused();
+    await page.getByRole('button', { name: 'Remove spend 1' }).click();
+    await expect(page.getByRole('button', { name: 'Add a spend' })).toBeFocused();
   });
 });

@@ -15,7 +15,6 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
