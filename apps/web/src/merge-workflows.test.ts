@@ -36,6 +36,20 @@ const RULE_LINES = CHECKS_PATH.trim()
   .split('\n')
   .map((line) => line.trim());
 
+/**
+ * The files pnpm takes scripts, hooks or settings from, beside the `scripts` of a package.json: all
+ * tried with the installed pnpm. The repository holds only the root's `pnpm-workspace.yaml`.
+ */
+const PNPM_FILES = [
+  'package.yaml',
+  'package.json5',
+  '.pnpmfile.cjs',
+  '.pnpmfile.mjs',
+  '.npmrc',
+  'binding.gyp',
+  'pnpm-workspace.yaml',
+];
+
 describe('the checks that wait for the owner', () => {
   it('are named once, for the merge rule and for judging a push after the label', () => {
     const copies = WORKFLOWS.flatMap(({ text }) => text.match(/def checks_path:/g) ?? []);
@@ -52,11 +66,39 @@ describe('the checks that wait for the owner', () => {
       '(vitest|playwright)',
       'eslint\\\\.config',
       '".gitleaksignore"',
-      '"pnpm-workspace.yaml"',
+      'pnpm-workspace\\\\.yaml$',
       'js-budget\\\\.json$',
       'lighthouserc\\\\.json$',
     ]) {
       expect(rule).toContain(part);
+    }
+  });
+
+  it('wait for the owner on every file pnpm takes scripts, hooks or settings from', () => {
+    const waits = checksRule(RULE_LINES);
+    for (const name of PNPM_FILES) {
+      for (const path of [name, `packages/new/${name}`, `tools/a/b/${name}`]) {
+        expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+      }
+    }
+    // A package.json is judged by its `scripts` alone; pnpm reads none of the others.
+    for (const path of [
+      'package.json',
+      'packages/db/package.json',
+      'pnpm-lock.yaml',
+      'packages/db/package.yml',
+      'packages/db/my-package.yaml',
+      'packages/db/package.yaml.md',
+      'packages/db/package.yaml/readme.md',
+      'packages/db/src/package-json5.ts',
+      'packages/db/src/npmrc.ts',
+      'packages/db/.npmrc.example',
+      'packages/db/pnpmfile.cjs',
+      'packages/db/src/binding.ts',
+      'docs/pnpm-workspace.yaml.md',
+      'infra/aws/files.yaml',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: false });
     }
   });
 
@@ -1292,6 +1334,48 @@ describe.skipIf(noJq)('a look at a pull request that changes the checks', () => 
     refuses(
       { scene: CHANGED, branch: COMMANDS },
       `the push changed ${BUDGET} beyond taking main into the branch`,
+    );
+  });
+});
+
+describe.skipIf(noJq).each(PNPM_FILES)('a look at a pull request with a %s of a package', (name) => {
+  const path = `packages/new/${name}`;
+  const draft = 'packages/new/draft.txt';
+  const one = 'scripts:\n  test: vitest run\n';
+  const other = 'scripts:\n  test: "true"\n';
+
+  describe.each<{ change: string; scene: Scene }>([
+    { change: 'added', scene: { after: [path], files: { [path]: { pushed: one } } } },
+    {
+      change: 'changed',
+      scene: { after: [path], files: { [path]: { base: one, pushed: other } } },
+    },
+    { change: 'deleted', scene: { after: [path], files: { [path]: { base: one } } } },
+    {
+      change: 'renamed to',
+      scene: { after: [draft, path], files: { [draft]: { base: one }, [path]: { pushed: one } } },
+    },
+  ])('$change', ({ scene }) => {
+    it('waits for the label', () => {
+      const result = look({ scene, labels: [], events: [] });
+      expect(result.calls).toEqual([]);
+      expect(result.summary).toBe(
+        `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${path}); waits for the owner's checks-ok label\n`,
+      );
+      expect(result.status).toBe(0);
+    });
+
+    it('merges with the label, nothing pushed since', () => {
+      const result = look({ scene, pushes: [made('09:00:00', SHAS.pushed)] });
+      expect(result.calls).toEqual(MERGED);
+      expect(result.status).toBe(0);
+    });
+  });
+
+  it('takes the label off when a push after it added the file', () => {
+    refuses(
+      { scene: { before: [SCREEN], after: [SCREEN, path], files: { [path]: { pushed: one } } } },
+      `the push changed ${path} beyond taking main into the branch`,
     );
   });
 });
