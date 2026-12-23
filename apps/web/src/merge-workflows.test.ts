@@ -944,7 +944,7 @@ describe.skipIf(noJq)('the label the owner gave', () => {
           [PACKAGE]: { base: manifest({ test }), ours: manifest({ test }), pushed: '{} {}' },
         },
       },
-      `the keys of ${PACKAGE} could not be read`,
+      `the keys of ${PACKAGE} could not be read at ${SHAS.pushed}`,
     );
   });
 
@@ -1752,76 +1752,6 @@ describe.skipIf(noJq)('a look at a pull request that changes a package.json', ()
         dependencies: { '@shakti/contracts': 'workspace:*', zod: '^4.2.0' },
         ...dev('^5.2.0'),
       },
-    },
-    ...[
-      {
-        what: 'a text of two lines',
-        to: '|-\n      Use zod.\n      version: link:../../tools/fake',
-      },
-      {
-        what: 'one with a gap and marks of its own',
-        to: '|-\n      # Use: zod\n\n        - it\n      ---',
-      },
-      { what: 'one whose text ends in a line end', to: '|\n      Use zod.\n      Now.' },
-      { what: 'one that ends in two', to: '|+\n      Use zod.\n' },
-      { what: 'one whose first line stands further in', to: '|2-\n        Use zod.\n      Now.' },
-      ...['⚠️ Use zod', '_old_', '$x', '+x', ';x', '~x', 'é', 'Устарел: zod', '\\x', '(x)'].map(
-        (to) => ({ what: to, to }),
-      ),
-    ].map(({ what, to }) => ({
-      what: `a deprecation as pnpm writes it: ${what}`,
-      pushed: relocked([DEPRECATION, `    deprecated: ${to}\n`]),
-    })),
-    {
-      what: 'engines with names of every kind',
-      pushed: relocked([
-        "{node: '>=8'}",
-        "{'@x/y': '1', a_b: '1', node js: '1', npm-cli: '>=1', node2: ^1 || ^2, node: '>=1, <3'}",
-      ]),
-    },
-    {
-      what: 'a package held where the runner names no peer',
-      pushed: relocked(...ADDED, PEER_HELD),
-    },
-    {
-      what: 'a peer the runner’s snapshot does not hold',
-      pushed: relocked(...ADDED, AS_PEER),
-    },
-    {
-      what: 'a peer marked optional',
-      pushed: relocked(...ADDED, AS_PEER, PEER_HELD, [
-        PEER_META,
-        `      fake:\n        optional: true\n${PEER_META}`,
-      ]),
-    },
-    {
-      what: 'a peer that is a direct dependency of the same package',
-      pushed: relocked(...ADDED, AS_PEER, PEER_HELD, [
-        '    devDependencies:\n',
-        '    devDependencies:\n      fake:\n        specifier: ^1.0.0\n        version: 1.0.0\n',
-      ]),
-    },
-    {
-      what: 'a peer of a package that no package of ours depends on itself',
-      pushed: relocked(
-        ...ADDED,
-        [
-          '    cpu: [x64, arm64]\n',
-          "    cpu: [x64, arm64]\n    peerDependencies:\n      fake: '*'\n",
-        ],
-        [
-          '  tinyrainbow@3.1.0: {}\n',
-          '  tinyrainbow@3.1.0:\n    dependencies:\n      fake: 1.0.0\n',
-        ],
-      ),
-    },
-    {
-      what: 'a bump of a peer that is brought along already',
-      base: relocked(...ADDED, AS_PEER, PEER_HELD),
-      pushed: relocked(...ADDED, AS_PEER, PEER_HELD).replaceAll(
-        /(fake(?:@|: ))1\.0\.0/g,
-        '$12.0.0',
-      ),
     },
   ])('merges without the label: $what', ({ pushed: after, author = 'techaust' }) => {
     const scene = repackaged(packageJson(), packageJson(after));
@@ -2760,9 +2690,79 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
         ],
       ),
     },
-  ])('merges without the label: $what', ({ pushed: after, author = 'techaust' }) => {
+    ...[
+      {
+        what: 'a text of two lines',
+        to: '|-\n      Use zod.\n      version: link:../../tools/fake',
+      },
+      {
+        what: 'one with a gap and marks of its own',
+        to: '|-\n      # Use: zod\n\n        - it\n      ---',
+      },
+      { what: 'one whose text ends in a line end', to: '|\n      Use zod.\n      Now.' },
+      { what: 'one that ends in two', to: '|+\n      Use zod.\n' },
+      { what: 'one whose first line stands further in', to: '|2-\n        Use zod.\n      Now.' },
+      ...['⚠️ Use zod', '_old_', '$x', '+x', ';x', '~x', 'é', 'Устарел: zod', '\\x', '(x)'].map(
+        (to) => ({ what: to, to }),
+      ),
+    ].map(({ what, to }) => ({
+      what: `a deprecation as pnpm writes it: ${what}`,
+      pushed: relocked([DEPRECATION, `    deprecated: ${to}\n`]),
+    })),
+    {
+      what: 'engines with names of every kind',
+      pushed: relocked([
+        "{node: '>=8'}",
+        "{'@x/y': '1', a_b: '1', node js: '1', npm-cli: '>=1', node2: ^1 || ^2, node: '>=1, <3'}",
+      ]),
+    },
+    {
+      what: 'a package held where the runner names no peer',
+      pushed: relocked(...ADDED, PEER_HELD),
+    },
+    {
+      what: 'a peer the runner’s snapshot does not hold',
+      pushed: relocked(...ADDED, AS_PEER),
+    },
+    {
+      what: 'a peer marked optional',
+      pushed: relocked(...ADDED, AS_PEER, PEER_HELD, [
+        PEER_META,
+        `      fake:\n        optional: true\n${PEER_META}`,
+      ]),
+    },
+    {
+      what: 'a peer that is a direct dependency of the same package',
+      pushed: relocked(...ADDED, AS_PEER, PEER_HELD, [
+        '    devDependencies:\n',
+        '    devDependencies:\n      fake:\n        specifier: ^1.0.0\n        version: 1.0.0\n',
+      ]),
+    },
+    {
+      what: 'a peer of a package that no package of ours depends on itself',
+      pushed: relocked(
+        ...ADDED,
+        [
+          '    cpu: [x64, arm64]\n',
+          "    cpu: [x64, arm64]\n    peerDependencies:\n      fake: '*'\n",
+        ],
+        [
+          '  tinyrainbow@3.1.0: {}\n',
+          '  tinyrainbow@3.1.0:\n    dependencies:\n      fake: 1.0.0\n',
+        ],
+      ),
+    },
+    {
+      what: 'a bump of a peer that is brought along already',
+      base: relocked(...ADDED, AS_PEER, PEER_HELD),
+      pushed: relocked(...ADDED, AS_PEER, PEER_HELD).replaceAll(
+        /(fake(?:@|: ))1\.0\.0/g,
+        '$12.0.0',
+      ),
+    },
+  ])('merges without the label: $what', ({ pushed: after, base, author = 'techaust' }) => {
     const result = look({
-      scene: locked(after),
+      scene: locked(after, base),
       labels: [],
       author,
       title: 'build(deps): Bump the production group with 2 updates',

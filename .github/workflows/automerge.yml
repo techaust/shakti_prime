@@ -241,7 +241,8 @@ jobs:
               (.path | length) as $deep
               | .leaf = null
               | if (.takes | startswith("text")) and ($line | startswith("      ")) then
-                  if .takes == "text at 6" and $line[6:7] == " " then error($before + 1) else .takes = "text" end
+                  if .takes == "text at 6" and $line[6:7] == " " then error($before + 1)
+                  elif $line[6:] == "" then . else .takes = "text" end
                 elif $line == "---" then {doc: (.doc + 1), path: [], takes: "nothing"}
                 elif $line | test("\\A *- ") then
                   ($line | captured($item_line) // error($before + 1)) as $l

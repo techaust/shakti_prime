@@ -613,8 +613,9 @@ The Chief of Staff (AG3, [the run file](runs/phase6/ag3-chief-of-staff.md)) writ
   - a hostile account that can push to a branch: a workflow of its own there could report checks under the required names and merge with its own token, asking for no label (not tried). Who may push, and what the ruleset of `main` requires, guard against that;
   - the lead's tools, which act as the owner's account (§4), so the rule that only the owner adds the label is kept by the lead and not by GitHub;
   - a push made more than 15 minutes before the label while the owner has the page open: GitHub records when the label was added, not the commit that was read, so the owner opens the pull request afresh before adding it;
-  - one more registry package in the lockfile, at a plain version with its integrity, inside another package's entry: every bump adds such entries, and nothing in the file says which are wanted, so it merges on green with no label. It is only installed: it runs if something asks for it by name, and its install script is held by `allowBuilds` in `pnpm-workspace.yaml`;
-  - an older version of a package inside its range, which merges on green too; `pnpm audit` stops one with a known advisory.
+  - one more registry package in the lockfile, at a plain version with its integrity, inside another package's entry: every bump adds such entries, and nothing in the file says which are wanted, so it merges on green with no label. It runs if something asks for it by name, and its install script is held by `allowBuilds` in `pnpm-workspace.yaml`. One whose commands pnpm would put on the path of our scripts by the lockfile's word alone, as a peer that a dependency of ours brings along, waits for the label;
+  - a new dependency in a `package.json`, at a plain range: its commands go on the path of that package's scripts, before the machine's own programs, and it merges on green; the `package.json` shows it;
+  - another version of a package, which merges on green too: inside its range for our own dependencies, any version inside another package's entry, outside the range it asks for too, or one left out of it; `pnpm audit` stops one with a known advisory.
 - Preview holds synthetic data only.
 
 ## 9. Infrastructure security
