@@ -72,7 +72,12 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
   const holds = waits?.ok === true ? waits.data.holds : [];
   const allowed = dispatchActions(
     dispatch.state,
-    { dispatch: canDispatch, eway: hasGrant(grants, 'inventory.eway.write', 'entity') },
+    {
+      dispatch: canDispatch,
+      eway: hasGrant(grants, 'inventory.eway.write', 'entity'),
+      // Whoever prints the serial and bin labels prints a dispatch's (INV-07).
+      labels: hasGrant(grants, 'inventory.stock.move', 'entity'),
+    },
     { picked, held: holds.length > 0 },
   );
   // F3: who recorded the arrival in the field app.
@@ -119,6 +124,7 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
           picked: dispatch.lines
             .filter((l) => Number(l.qtyPicked) > 0)
             .map((l) => ({ lineId: l.id, qty: l.qtyPicked })),
+          packageIds: dispatch.packages.map((p) => p.id),
         }}
         allowed={allowed}
         photoLimit={{

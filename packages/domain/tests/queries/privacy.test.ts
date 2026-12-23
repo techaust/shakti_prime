@@ -51,9 +51,7 @@ beforeAll(async () => {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // Company 3's cases and incidents are this file's alone.
-      await tx`alter table privacy_requests disable trigger privacy_requests_guard`;
       await tx`delete from privacy_requests where entity_id = ${ENTITY}`;
-      await tx`alter table privacy_requests enable trigger privacy_requests_guard`;
       await tx`delete from privacy_incidents where entity_id = ${ENTITY}`;
       await tx`insert into accounts (id, type, name, created_by)
         values (${account}, 'farm', ${`Finder farm ${tag}`}, ${exec.id})`;

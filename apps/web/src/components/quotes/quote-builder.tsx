@@ -22,6 +22,7 @@ import { QUOTE_MAX_QTY, SUBSIDY_SCHEMES } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
 import { quoteBuilderHref, quoteHref } from '../../screens/quotes';
+import { PaperGaps } from '../files/paper-gaps';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { QuoteLinesTable, QuoteTotals } from './quote-tables';
@@ -401,6 +402,7 @@ export function QuoteBuilder({
           />
           <QuoteTotals totals={preview.totals} supplyKind={preview.supplyKind} />
           <FailureMessage failure={approving ? approve.failure : make.failure} />
+          {approvable ? <PaperGaps paper={{ paper: 'quote', entityId: builder.entityId }} /> : null}
           {approvable ? (
             <div className="flex flex-wrap gap-2">
               <Button pending={approving ? approve.pending : make.pending} onClick={makeQuote}>

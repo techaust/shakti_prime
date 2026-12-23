@@ -173,7 +173,8 @@ export async function ensureReturnsJourneys(executiveId: string): Promise<void> 
           await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, site_id,
                      delivered_at, warranty_until, created_by)
             values (${serial}, ${e}, ${pump}, ${serialNo}, 'with_customer', ${RETURNS_IDS.account},
-                    ${RETURNS_IDS.site}, now() - interval '1 day', current_date + 730, ${executiveId})`;
+                    ${RETURNS_IDS.site}, now() - interval '1 day',
+                    (now() at time zone 'Asia/Kolkata')::date + 730, ${executiveId})`;
           await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)
             values (${newId()}, ${e}, ${firstDispatch}, ${pumpDl ?? ''}, ${serial}, ${executiveId})`;
         }

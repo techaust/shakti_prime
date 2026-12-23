@@ -12,6 +12,7 @@ import { mobilePushTokenRoute } from '../src/auth/mobile-push-token';
 import {
   meRoute,
   mobileRefreshRoute,
+  mobileSecondFactorRoute,
   mobileRevokeRoute,
   mobileTokenRoute,
 } from '../src/auth/mobile-routes';
@@ -94,6 +95,12 @@ const ROUTES: Readonly<Record<string, RouteSpec>> = {
     handler: 'mobileRefreshRoute',
     method: 'POST',
     call: (r) => mobileRefreshRoute(r, mobile()),
+  },
+  'auth/mobile/second-factor/route.ts': {
+    kind: 'refresh',
+    handler: 'mobileSecondFactorRoute',
+    method: 'POST',
+    call: (r) => mobileSecondFactorRoute(r, mobile()),
   },
   'auth/mobile/revoke/route.ts': {
     kind: 'bearer',
@@ -424,6 +431,36 @@ describe('the sign-in and refresh routes, and the reminders worker', () => {
     expect(crossed.status).toBe(401);
     await refusedWithNoRecord(crossed, path, 'other phone');
     const old = await refresh(people.engineer, people.engineer.deviceId, FIELD_OLD_APP_VERSION);
+    expect(old.status).toBe(403);
+    await refusedWithNoRecord(old, path, 'old app');
+  });
+
+  it('checks no code for a phone signed out, a person with no app or an app below the minimum', async () => {
+    const path = 'auth/mobile/second-factor/route.ts';
+    const codeAgain = (phone: SignedInPhone, deviceId: string, version = FIELD_APP_VERSION) =>
+      spec(path).call(
+        new Request(`${FIELD_ISSUER}/api/v1/auth/mobile/second-factor`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-app-version': version,
+            'x-forwarded-for': fieldAddress(),
+          },
+          body: JSON.stringify({
+            refreshToken: phone.refreshToken,
+            deviceId,
+            appVersion: version,
+            totpCode: '123456',
+          }),
+        }),
+      );
+    const signedOut = await codeAgain(people.signedOut, people.signedOut.deviceId);
+    expect(signedOut.status).toBe(401);
+    await refusedWithNoRecord(signedOut, path, 'signed out');
+    const noApp = await codeAgain(people.engineer, people.engineer.deviceId);
+    expect(noApp.status).toBe(400);
+    await refusedWithNoRecord(noApp, path, 'no app');
+    const old = await codeAgain(people.engineer, people.engineer.deviceId, FIELD_OLD_APP_VERSION);
     expect(old.status).toBe(403);
     await refusedWithNoRecord(old, path, 'old app');
   });

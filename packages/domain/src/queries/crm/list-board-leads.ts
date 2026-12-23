@@ -13,6 +13,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { leadSoldSql } from './lead-sold';
 import { SIZING_ENGINE_VERSION } from '../../sizing/size';
 import {
   afterCursor,
@@ -231,6 +232,7 @@ async function cardsOf(ctx: BoardContext, rows: readonly CardRow[]): Promise<Boa
   const leadIds = rows.map((r) => r.id);
   const stageMoves = await stageMovesOf(ctx, leadIds);
   const sizes = await sizesOf(ctx, leadIds);
+  const sold = await soldOf(ctx, leadIds);
   // A lead's customer is always readable to whoever reads the lead (AUDIT M25); one that is not
   // is left out rather than shown half-empty, as the leads list does.
   return rows.flatMap((r) => {
@@ -252,10 +254,22 @@ async function cardsOf(ctx: BoardContext, rows: readonly CardRow[]): Promise<Boa
         sla: null,
         stageSince: (stageMoves.get(r.id) ?? r.createdAt).toISOString(),
         size: sizes.get(r.id) ?? null,
+        sold: sold.has(r.id),
         updatedAt: r.updatedAt.toISOString(),
       }),
     ];
   });
+}
+
+/** The leads that can be marked as won, by the rule the win itself is held to (`leadSoldSql`). */
+async function soldOf(ctx: BoardContext, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const o = schema.opportunities;
+  const rows = await ctx.tx
+    .select({ id: o.id })
+    .from(o)
+    .where(and(inArray(o.id, [...ids]), leadSoldSql(o.id)));
+  return new Set(rows.map((r) => r.id));
 }
 
 async function namesOf(ctx: BoardContext, ids: readonly string[]): Promise<Map<string, string>> {

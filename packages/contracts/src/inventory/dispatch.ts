@@ -311,7 +311,15 @@ export const ChallanPrintLineSchema = z
   })
   .strict();
 
-const PrintHub = z.object({ code: z.string(), name: z.string() }).strict();
+const PrintHub = z
+  .object({
+    code: z.string(),
+    name: z.string(),
+    /** Where the hub is, when its record says. */
+    address: z.string().nullable(),
+    pin: z.string().nullable(),
+  })
+  .strict();
 
 /** What the render worker prints on a delivery challan (`app.challan_for_print()`). */
 export const ChallanForPrintSchema = z
@@ -500,6 +508,8 @@ export const DispatchSheetDto = DispatchRowDto.extend({
   packages: z.array(
     z
       .object({
+        /** What its label is printed by (`inventory.label.print`). */
+        id: IdSchema,
         packageNo: z.number().int().min(1),
         weightKg: z.string().nullable(),
         lines: z.array(z.object({ lineId: IdSchema, qty: StockQtySchema }).strict()),

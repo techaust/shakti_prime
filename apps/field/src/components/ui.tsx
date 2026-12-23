@@ -74,24 +74,28 @@ export function Button({
   label,
   onPress,
   pending = false,
+  disabled = false,
   variant = 'primary',
 }: {
   label: string;
   onPress: () => void;
   pending?: boolean;
+  /** Off for now, with nothing under way: what it needs is not there yet. */
+  disabled?: boolean;
   variant?: 'primary' | 'secondary';
 }) {
   const primary = variant === 'primary';
+  const off = pending || disabled;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ busy: pending, disabled: pending }}
-      disabled={pending}
+      accessibilityState={{ busy: pending, disabled: off }}
+      disabled={off}
       onPress={onPress}
       className={`min-h-control flex-row items-center justify-center gap-2 rounded-md px-4 ${
         primary ? 'bg-accent' : 'border border-border-strong bg-surface'
-      }`}
+      } ${disabled ? 'opacity-60' : ''}`}
     >
       {pending ? <ActivityIndicator /> : null}
       <Text className={`text-body-phone font-medium ${primary ? 'text-accent-fg' : 'text-text'}`}>

@@ -1,4 +1,10 @@
-import { IMPORT_LIMITS, MAX_UPLOAD_BYTES, newId } from '@shakti/contracts';
+import {
+  FilePresignRequest,
+  IMPORT_LIMITS,
+  MAX_UPLOAD_BYTES,
+  newId,
+  WHATSAPP_RECORDING_TYPES,
+} from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { assertFileKey } from '../ports/file-store';
 import { UPLOAD_LIMITS, uploadKey, uploadLimitProblem } from './limits';
@@ -60,6 +66,28 @@ describe('upload limits', () => {
     expect(uploadLimitProblem('consent_evidence', 'audio/wav', 10)).toBe('file_type_not_allowed');
     expect(uploadKey(1, 'knowledge', newId(), 'audio/wav')).toMatch(
       /^1\/knowledge\/[0-9a-f-]+\.wav$/,
+    );
+  });
+
+  it('keeps a customer’s WhatsApp sound or video of up to 16 MB, for that purpose and no upload', () => {
+    const mb = 1024 * 1024;
+    for (const type of WHATSAPP_RECORDING_TYPES) {
+      expect(uploadLimitProblem('whatsapp_media', type, 16 * mb)).toBeUndefined();
+      expect(uploadLimitProblem('whatsapp_media', type, 16 * mb + 1)).toBe('file_too_large');
+      for (const purpose of UPLOADABLE_PURPOSES) {
+        expect(uploadLimitProblem(purpose, type, 10)).toBe('file_type_not_allowed');
+      }
+      const presign = { entityId: 1, purpose: 'whatsapp_media', name: 'a', contentType: type };
+      expect(
+        FilePresignRequest.safeParse({ ...presign, size: 1, sha256: 'a'.repeat(64) }).success,
+      ).toBe(false);
+    }
+    expect(uploadLimitProblem('whatsapp_media', 'image/webp', 15 * mb + 1)).toBe('file_too_large');
+    for (const type of ['audio/wav', 'video/quicktime', 'video/webm', 'image/gif']) {
+      expect(uploadLimitProblem('whatsapp_media', type, 10)).toBe('file_type_not_allowed');
+    }
+    expect(uploadKey(1, 'whatsapp_media', newId(), 'audio/ogg')).toMatch(
+      /^1\/whatsapp_media\/[0-9a-f-]+\.ogg$/,
     );
   });
 

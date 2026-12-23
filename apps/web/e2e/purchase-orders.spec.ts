@@ -48,7 +48,7 @@ test.describe('as the Inventory Manager of company 1', () => {
 
     await page.getByRole('link', { name: 'New purchase order' }).click();
     await expect(page.getByRole('heading', { name: 'New purchase order', level: 1 })).toBeVisible();
-    const vendor = await hydrated(page.getByLabel('Vendor'));
+    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
     // One company in the top bar needs no choice; of several hubs none is chosen for the person.
     await expect(page.getByLabel('Company', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Deliver to')).toHaveValue('');

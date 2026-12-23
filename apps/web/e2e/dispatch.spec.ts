@@ -114,6 +114,28 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       ).toBeVisible();
       await expectNoAxeViolations(page);
 
+      // INV-07: the label of its one package, before it leaves; printing it again asks why.
+      const label = page.getByRole('button', { name: 'Print the label', exact: true });
+      await (await hydrated(label)).click();
+      const labels = page.getByRole('dialog', { name: /^Package labels for dispatch \d+$/ });
+      await expect(labels).toContainText('One label, one for each package.');
+      await expectNoAxeViolations(page, DIALOG_ONLY);
+      await labels.getByRole('button', { name: 'Print the label' }).click();
+      await expect(labels.getByText('The label is ready to print.')).toBeVisible({
+        timeout: 45_000,
+      });
+      await expect(labels.getByRole('button', { name: 'Open the labels' })).toBeVisible();
+      await labels.getByRole('button', { name: 'Close' }).first().click();
+      await expect(labels).toBeHidden();
+      await expect(label).toBeFocused();
+      await page.getByRole('button', { name: 'Print the label again' }).click();
+      const again = page.getByRole('dialog', { name: /^New package labels for dispatch \d+$/ });
+      await again.getByRole('button', { name: 'Print the label' }).click();
+      await expect(again.getByText('Say why in 3 to 300 characters.')).toBeVisible();
+      await expectNoAxeViolations(page, DIALOG_ONLY);
+      await again.getByRole('button', { name: 'Not now' }).click();
+      await expect(again).toBeHidden();
+
       // Above the threshold: the sheet names the e-way bill and who records it, not Send off.
       await expect(
         page
@@ -174,6 +196,8 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       // Nothing holds it now. Accounts record e-way bills; they do not send dispatches.
       await expect(page.getByRole('region', { name: 'What it waits for' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
+      // Nor do they print labels.
+      await expect(page.getByRole('button', { name: /^Print the label/ })).toHaveCount(0);
     });
   });
 

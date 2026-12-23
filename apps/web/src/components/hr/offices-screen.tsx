@@ -21,6 +21,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { setAttendanceSite } from '../../actions/attendance';
@@ -29,6 +30,12 @@ import { ATTENDANCE_SITE_KINDS } from '../../screens/contract-values';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+
+// The question before an office is archived loads when it is first asked.
+const ConfirmDialog = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
+  { loading: () => null },
+);
 
 /** The narrowest and widest geofence (`ATTENDANCE_RADIUS_MIN_M`, `ATTENDANCE_RADIUS_MAX_M`). */
 const RADIUS_MIN = 10;
@@ -42,7 +49,7 @@ interface Editing {
 /**
  * HR › Offices (HR2, docs/03-roadmap-appendix/phase5.md §7.4): a company's offices and hubs, where
  * an office check-in is measured from, through F4's `hr.attendance.site.set`. Until one is set,
- * every office check-in waits for review.
+ * every office check-in waits for review. Archiving one asks first, since check-ins there then wait.
  */
 export function OfficesScreen({
   entityId,
@@ -57,12 +64,37 @@ export function OfficesScreen({
 }) {
   const t = useTranslations('hr.attendance.offices');
   const hr = useTranslations('hr');
+  const common = useTranslations('common');
   const router = useRouter();
-  const archive = useCommand(setAttendanceSite);
   const editButtons = useFocusTargets<string>();
+  const archiveButtons = useFocusTargets<string>();
+  const [archiving, setArchiving] = useState<AttendanceSiteDto | undefined>();
+  const archive = useCommand(setAttendanceSite, archiving?.id);
   const addButton = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<Editing | undefined>();
   const ids = Object.keys(companies).map(Number);
+
+  /** Archives an office in use, or brings an archived one back. */
+  function changeUse(s: AttendanceSiteDto) {
+    archive.run(
+      {
+        id: s.id,
+        entityId: s.entityId,
+        name: s.name,
+        kind: s.kind,
+        lat: s.lat,
+        lng: s.lng,
+        radiusM: s.radiusM,
+        archived: s.archivedAt === null,
+      },
+      () => {
+        // Only this office's question: another may be open by the time one is brought back.
+        setArchiving((asked) => (asked?.id === s.id ? undefined : asked));
+        toast.success(s.archivedAt === null ? t('archived') : t('restored'));
+        router.refresh();
+      },
+    );
+  }
 
   const columns: DataGridColumn<AttendanceSiteDto>[] = [
     { id: 'name', header: t('columns.name'), primary: true, cell: (s) => s.name },
@@ -105,31 +137,18 @@ export function OfficesScreen({
             {t('edit')}
           </Button>
           <Button
+            ref={archiveButtons.ref(s.id)}
             variant="ghost"
             size="sm"
-            pending={archive.pending}
+            pending={s.archivedAt !== null && archive.pending}
             aria-label={
               s.archivedAt === null
                 ? t('archiveLabel', { name: s.name })
                 : t('restoreLabel', { name: s.name })
             }
             onClick={() => {
-              archive.run(
-                {
-                  id: s.id,
-                  entityId: s.entityId,
-                  name: s.name,
-                  kind: s.kind,
-                  lat: s.lat,
-                  lng: s.lng,
-                  radiusM: s.radiusM,
-                  archived: s.archivedAt === null,
-                },
-                () => {
-                  toast.success(s.archivedAt === null ? t('archived') : t('restored'));
-                  router.refresh();
-                },
-              );
+              if (s.archivedAt === null) setArchiving(s);
+              else changeUse(s);
             }}
           >
             {s.archivedAt === null ? t('archive') : t('restore')}
@@ -176,7 +195,7 @@ export function OfficesScreen({
           {t('add')}
         </Button>
       </div>
-      <FailureMessage failure={archive.failure} />
+      <FailureMessage failure={archiving === undefined ? archive.failure : undefined} />
       <DataGrid
         caption={t('caption', { company: companies[entityId] ?? '' })}
         columns={columns}
@@ -184,6 +203,30 @@ export function OfficesScreen({
         rowKey={(s) => s.id}
         empty={<EmptyState message={t('none')} />}
       />
+      {archiving === undefined ? null : (
+        <ConfirmDialog
+          title={t('archiveDialog.title', { kind: archiving.kind })}
+          submitLabel={t('archiveDialog.submit')}
+          cancelLabel={common('cancel')}
+          closeLabel={common('close')}
+          danger
+          pending={archive.pending}
+          failure={archive.failure}
+          returnFocusTo={() => [archiveButtons.get(archiving.id), addButton.current]}
+          onConfirm={() => {
+            changeUse(archiving);
+          }}
+          onClose={() => {
+            setArchiving(undefined);
+          }}
+        >
+          {t('archiveDialog.intro', {
+            name: archiving.name,
+            company: companies[archiving.entityId] ?? '',
+          })}{' '}
+          {t('archiveDialog.effect')}
+        </ConfirmDialog>
+      )}
       {editing === undefined ? null : (
         <OfficeDialog
           entityId={entityId}

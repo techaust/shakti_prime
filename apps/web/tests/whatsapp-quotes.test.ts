@@ -29,6 +29,7 @@ import {
   memoryFileStore,
   memoryKeyValue,
   recordInboundWhatsApp,
+  recordQuality,
   recordSizing,
   recordWhatsAppOptOut,
   registerWhatsAppTemplate,
@@ -37,6 +38,7 @@ import {
   setWhatsAppMilestone,
   quoteButtonTokens,
   verifyQuoteButtonToken,
+  wasHeld,
   type KeyValue,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -563,6 +565,49 @@ describe('a quote that did not go on WhatsApp (review 8)', () => {
     expect(await sender.send(messageId)).toMatchObject({ status: 'refused', refusal: 'opted_out' });
     expect(sender.sent).toEqual([]);
     expect(await notSentNotices(quote.id)).toEqual([{ user_id: lc.id }]);
+  });
+
+  it('tells the person who sent it, once, when it is held as an offer: the rating Low, or the limit near', async () => {
+    // A company whose quote template is of the marketing kind, as Meta may have put it.
+    const kindOf = (category: string) =>
+      asMigrator(
+        (m) => m`update whatsapp_templates set category = ${category}
+                   where entity_id = ${E} and name = ${`s3w_quote_${RUN}`}`,
+      );
+    const [row] = await asMigrator(
+      (m) => m<{ number_e164: string }[]>`select number_e164 from entity_channels
+                                            where id = ${channel.channelId}`,
+    );
+    const low = memoryKeyValue();
+    await recordQuality(low, row?.number_e164 ?? '', 'FLAGGED', undefined, new Date());
+    const near = memoryKeyValue();
+    await near.set('whatsapp:limit', '0', 3600);
+    await kindOf('marketing');
+    try {
+      for (const [kv, held] of [
+        [low, 'quality_held'],
+        [near, 'marketing_held'],
+      ] as const) {
+        const customer = await customerOnWhatsApp();
+        if (held === 'marketing_held') {
+          await asMigrator(
+            (m) => m`update whatsapp_threads set window_open_until = now() - interval '1 hour'
+                       where id = ${customer.threadId}`,
+          );
+        }
+        const { quote, messageId } = await queuedQuote(customer);
+        const sender = fakeSender(kv);
+        // The same job delivered twice holds it twice, and tells the sender once.
+        for (let n = 0; n < 2; n += 1) {
+          expect(await sender.send(messageId)).toMatchObject({ status: 'held', held });
+        }
+        expect(sender.sent).toEqual([]);
+        expect(await notSentNotices(quote.id)).toEqual([{ user_id: lc.id }]);
+        expect(await wasHeld(kv, messageId)).toBe(true);
+      }
+    } finally {
+      await kindOf('utility');
+    }
   });
 
   it('tells nobody when the quote went', async () => {

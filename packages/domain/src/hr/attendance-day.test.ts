@@ -46,6 +46,7 @@ function event(
     occurredAt: at,
     needsReview: false,
     withinGeofence: true,
+    noPlace: false,
     review: null,
     ...more,
   };
@@ -190,6 +191,23 @@ describe('classifyAttendanceDay', () => {
     const rejected = classifyAttendanceDay(day({ checkIns: pair('rejected') }));
     expect(rejected.status).toBe('absent');
     expect(rejected.checkInIds).toHaveLength(2);
+  });
+
+  it('marks a check-in sent with no place as that, never as away from the office', () => {
+    const at = ist(MONDAY, '09:30');
+    const unplaced = { needsReview: true, withinGeofence: false, noPlace: true } as const;
+    const none = classifyAttendanceDay(day({ checkIns: [event('office_in', at, unplaced)] }));
+    expect(none).toMatchObject({ status: 'waiting_review', marks: ['no_place'] });
+    // Accepted, the day still says so; one of the same day that was away says that too.
+    const both = classifyAttendanceDay(
+      day({
+        checkIns: [
+          event('office_in', at, { ...unplaced, review: 'accepted' }),
+          event('office_out', ist(MONDAY, '18:00'), { ...unplaced, noPlace: false }),
+        ],
+      }),
+    );
+    expect(both.marks).toEqual(['no_check_out', 'outside_geofence', 'no_place']);
   });
 
   it('takes an approved request’s times in place of the check-ins, the newest counting', () => {

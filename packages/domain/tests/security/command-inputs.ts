@@ -246,6 +246,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     verified: false,
   },
   'org.channel.archive': { entityId: 1, channelId: newId() },
+  'org.channel.restore': { entityId: 1, channelId: newId() },
   // The WhatsApp template registry decides what the platform may send in a company's name
   // (docs/03-roadmap-appendix/phase2.md §4): an Executive's, never an agent's.
   'messaging.template.register': {
@@ -701,9 +702,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'calls.call.log': { entityId: 1, opportunityId: newId(), dispositionId: newId() },
   // Click-to-dial, a caller's own dial phone and listening to a recording (phase 2 design §6.3):
-  // no agent holds calls.dial or calls.recording.listen, and only people may use them.
+  // no agent holds calls.dial or calls.recording.listen, and only people may use them. A chat's
+  // voice note is heard by whoever reads the chat, and only people too (docs/07-security.md §8).
   'calls.call.dial': { entityId: 1, opportunityId: newId() },
   'calls.recording.play': { entityId: 1, providerCallId: newId() },
+  'messaging.voice_note.play': { entityId: 1, messageId: newId() },
   'crm.caller_profile.set_dial_phone': { entityId: 1, phone: '+919800000000' },
   // The Knowledge Vault's files are added, read again and archived by people (docs/03-roadmap-appendix/phase1.md §8.4).
   'knowledge.file.add': {
@@ -909,7 +912,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     refType: 'sales_order',
     refId: newId(),
   },
-  'finance.recon.unlink': { entityId: 1, voucherId: newId() },
+  'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // H4: a stock report's audited download.
@@ -1094,7 +1097,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
   // HP1: feedback from the help panel is a person's own words.
   'help.feedback.submit': { entityId: 1, screen: 'leads', text: 'The filters are hard to find' },
-  'help.guide.request': { entityId: 1 },
+  'help.guide.request': { entityId: 1, edition: 'a'.repeat(64), bucket: 'local' },
   // DP1: every privacy command but the worker's export record is a person's (the Executive's).
   ...Object.fromEntries(
     [
@@ -1263,6 +1266,7 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     sha256: 'a'.repeat(64),
   },
   'calls.recording.delete': { entityId: 1, fileId: newId() },
+  'messaging.voice_note.delete': { entityId: 1, fileId: newId() },
   'calls.transcript.reserve': {
     entityId: 1,
     providerCallId: newId(),
@@ -1351,6 +1355,8 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     intakeId: newId(),
     answer: { kind: 'electricity_bill', confidence: 0.9 },
   },
+  // Approved leave written on the visit schedule, the platform's alone.
+  'projects.unavailability.record_leave': { entityId: 1, leaveRequestId: newId() },
   // J9: the visit reminders the day before, the platform's alone.
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.
