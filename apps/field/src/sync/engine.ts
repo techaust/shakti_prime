@@ -409,8 +409,9 @@ async function withoutColleagues(database: Database): Promise<Model[]> {
 
 /**
  * The records leave the phone, with the cursor that brought them, the rows of photos the office
- * has and no work here names any more, and the colleagues' names in the changes to check; inside a write of the store. The person they were pulled for
- * is noted as having left at `at`, from when their unsaved forms wait 30 days for them.
+ * has and no work here names any more, and the colleagues' names in the changes to check; inside a
+ * write of the store. The person they were pulled for is noted as having left at `at`, from when
+ * their unsaved forms wait 30 days for them.
  */
 async function emptyRecords(database: Database, at: number): Promise<void> {
   timesEmptied.set(database, emptiedSoFar(database) + 1);

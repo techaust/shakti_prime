@@ -120,8 +120,7 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
         if (submit) {
           work.clear();
           setOpenId(undefined);
-        }
-        else {
+        } else {
           // What was typed again while it was being saved stays, and is not saved yet.
           work.change((now) => ({
             ...now,

@@ -21,6 +21,8 @@ import type { PhotoTransport, PhotoUpload, SignedUpload, SyncTransport } from '.
 
 export const ENTITY = 2;
 export const PERSON = '01a21d7b-ba63-77bb-afdc-c19e89ace56a';
+/** The names the office's records give, of the phone's own person and of anyone else. */
+export const nameOf = (by: string) => (by === PERSON ? 'Kishan Lal' : 'Sunita Devi');
 
 interface Stored {
   collection: SyncChange['collection'];
@@ -53,6 +55,7 @@ export function milestoneRecord(projectId: string, position: number): Record<str
     requires: [],
     doneAt: null,
     doneBy: null,
+    doneByName: null,
   };
 }
 
@@ -336,6 +339,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         if (!fileIds().has(String(input.selfieFileId))) return missing('attendance_selfie_missing');
         if (!checkIns.has(command.id)) {
           checkIns.set(command.id, input);
+          put('attendance_events', command.id, {
+            entityId: input.entityId,
+            type: input.type,
+            occurredAt: input.at,
+            attendanceSiteId: null,
+            projectId: input.projectId ?? null,
+          });
           effect();
         }
         return { ...base, status: 'applied', output: { id: command.id } };
@@ -365,6 +375,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           state: 'draft',
           total: totalOf(lines),
           submittedAt: null,
+          rejectionReason: null,
           createdAt:
             typeof stored?.record.createdAt === 'string'
               ? stored.record.createdAt
@@ -467,6 +478,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           answeredAt: Object.fromEntries(
             [...fieldStamps].map(([f, st]) => [f, new Date(st.at).toISOString()]),
           ),
+          answeredBy: Object.fromEntries([...fieldStamps].map(([f, st]) => [f, nameOf(st.by)])),
           engineerId: found?.record.engineerId ?? by,
           submittedAt: null,
           submittedBy: null,
@@ -632,6 +644,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         state: 'done',
         doneAt: new Date(clock).toISOString(),
         doneBy: by,
+        doneByName: nameOf(by),
       });
       effects.push({ key: command.idempotencyKey, name: command.name, recordId: command.id });
       return { ...base, status: 'applied', output: { id: stored.record.projectId } };

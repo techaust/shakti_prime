@@ -278,6 +278,7 @@ describe('the My expenses screen', () => {
       state,
       total,
       submittedAt: state === 'draft' ? null : '2026-11-27T06:00:00.000Z',
+      rejectionReason: null,
       createdAt: '2026-11-27T05:00:00.000Z',
       lines: [],
     });
@@ -310,6 +311,7 @@ describe('the My expenses screen', () => {
       state: 'submitted',
       total: '124750.00',
       submittedAt: '2026-11-27T06:00:00.000Z',
+      rejectionReason: null,
       createdAt: '2026-11-27T05:00:00.000Z',
       lines: [],
     });
