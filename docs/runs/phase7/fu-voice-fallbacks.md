@@ -74,7 +74,15 @@ Points 1, 3 and 4 are built, and point 2 except one spoken line. This adds to th
 **Tests added in this lane:** the two-connection claim, its expiry, the wrong label and the timeline in `copilot-runs.test.ts`; 3 cases for the hold in `transcript-failures.test.ts`; the worker's faults in `session.test.ts`; `ask-question.test.ts` (3), `call-transcript.test.tsx` (3), `voice-spend-section.test.tsx` (2), and cases in `livekit-room.test.ts` and `voice-screen.test.tsx`. Journeys: `call-transcript.spec.ts` (new), a General Manager's typed question and the fault sentences in `voice.spec.ts`, the stop switch in `agents.spec.ts`, and voice spend in `integrations.spec.ts`.
 
 **Checks**
-@@CHECKS@@
+- `pnpm test:security` in full on a fresh database: @@SEC@@
+- An earlier full run, on the database the journeys had used, stopped at `alert-counts.test.ts`: the journeys' seed had left the Co-pilot setting that the test adds. The test is unchanged.
+- **Journeys** (`voice`, `voice-command`, `agents`, `integrations`, `call-transcript`, `copilot`, `ask`, `click-to-dial`, all three projects) with pictures ignored: 105 passed, 4 skipped. The 4 are the two stop-switch journeys, which only `desktop-light` runs.
+- Unit tests: contracts 377, domain 4,252, db 208, web 1,759 passed and 1 skipped, voice-agent 66.
+- `pnpm typecheck`, `pnpm format:check`, `pnpm copy-lint`: passed. `pnpm db:docs` and `machines:docs` changed nothing. After them only `apps/voice-agent/src/session.ts` changed; its workspace's typecheck and unit tests, and Prettier on the file, passed again.
+- `pnpm build` and `pnpm --filter web js-budget`: passed on the final web code (137 pages within budget).
+- `pnpm lint`: the whole-repository run had one finding, in `apps/voice-agent/src/session.ts`. It is fixed and that folder's lint is clean since; the whole run was not repeated.
+- `check-doc-links.py`: one finding, below.
+- **Found and fixed on the way:** the timeline first carried the transcript state as a nested value, which its contract refuses, so the timeline of a customer with a failed transcript would not have loaded. The new timeline test caught it.
 
 **Plan** (`EXPLAIN (ANALYZE, BUFFERS)`, local, in a transaction rolled back): the transcript states of 200 calls, read by the owner of the tables, with 50,000 calls added: bitmap scan on `provider_calls_pkey`, 0.74 ms. The policy's own cost is not in it.
 
