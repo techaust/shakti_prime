@@ -670,8 +670,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.documents_missing(smallint,uuid,uuid,text,text)': {
     of: 'J3',
-    engineers:
-      'a project’s step is asked with projects.read, whichever project: the papers it lacks, by key',
     args: () => ({
       1: uuid(SWEEP_RECORDS.account),
       2: uuid(SWEEP_RECORDS.project),
