@@ -1,15 +1,7 @@
 seat: 14
 max_agents: 2
-updated: 23-12-2026 09:36 UTC
+updated: 23-12-2026 09:44 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 560
-role: fix
-branch: fix/fu-messaging-controls
-run_file: docs/runs/phase7/fu-messaging-controls.md
-wait_for: none
-done_when: report: fu-messaging-controls fixes
-note: Fix H1, M1 to M5 and L1 to L8, each with its test, H1 first: only a rating Meta names as better than Low ends a hold; a limit lowered never does. M4: the rating belongs to the number, and goes with it when it is changed, taken out or brought back. M6 is the owner's and is being asked; until the answer, the cautious way: a customer's video is not kept, by one named setting that is off, and the chat says a video came and that staff can ask for a photo or a call; voice notes and stickers are kept as built, a voice note under the rules of a call recording. SECURITY says so. A change that would need a new table is reported, not built.
 
 lane: 561
 role: prep
