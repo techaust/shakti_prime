@@ -5,9 +5,9 @@
 | Branch | `fix/fu-hr-leave` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456), screen (lane 496) and fixes (lane 566) built on Opus 5.6 at high, seat 19 |
-| State | fixes reported |
-| Next step | the lead's decision on the board's extra day (Report, Fixes); then the prep lane, which settles the six pictures and makes the new one's baselines |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456), screen (lane 496) and fixes (lane 566) built, and the prep (lane 567) made, on Opus 5.6 at high, seat 19 |
+| State | prepped on `main` `5500b49a2`; `main` has moved since (Integration prep) |
+| Next step | the lead takes the newer `main` in (the migrations then move to 0417 and 0418), then opens the pull request, whose CI makes the comparing run of the pictures |
 
 ## Brief
 HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -234,3 +234,49 @@ Opus 5.6 at high. Reviewed at `e1385b66d` against `main` `59924ec2a`; checked ag
 - `pnpm build`, the JavaScript budget, the typecheck and the whole-repository lint: the builder's figures, not run again.
 
 **For the merge:** many open branches also hold a 0414 and 0415. After the renumbering, DATABASE §4.1 and §6.6 name the numbers by hand. `docs/10-status.md` line 161 is this slice's follow-up, now closed. HR may ask for someone and approve it alone (tried); that is `main`'s rule, and whether to keep it is the owner's.
+
+## Integration prep
+
+### 23-12-2026 (VM clock), seat 19, lane 567 (Postgres 54332, app 3032; the integration database on 54340)
+Opus 5.6 at high.
+
+**`main` moved during the prep, to `fcae5097c`, and it now conflicts with this branch.** It brought migrations 0415 (fu-check-in-without-place) and 0416 (fu-finance-speed). `git merge-tree` finds conflicts in the journal, the two snapshots and two generated documents, and in nothing else. This slice's migrations then move to 0417 and 0418, and `05-database.md` names their numbers in three rows. The new `main` redefines neither function below. It was not taken in: every result here is for `5500b49a2`.
+
+- **First, the board's extra day** (the lead's answer): `f96293a53`, one line in `board-grid.tsx` with `lastMinuteAway()`, and its test in `schedule.test.tsx`. Without the line the test failed: a leave of two days showed Away three times where it expects two. With it, the 11 tests of the folder passed, and its lint and web's typecheck were clean.
+- **`main`:** `5500b49a2` (#448), 130 commits past `59924ec2a`. Premerge `f96293a53`, merge commit `bfa8964db`. The conflicts were the journal, one snapshot, the data dictionary and the diagrams, all written again by the scripts, so no merge helper was needed. The slice's change to every other file is the same line for line as before the merge, but for the numbers in `05-database.md`. The visits race fix came in without a conflict.
+- **Install:** `pnpm install --offline --frozen-lockfile` passed; the lockfile did not change.
+- **Migrations:** `0414_fu_hr_leave` is now `0415_fu_hr_leave`, and `0415_fu_hr_leave_rls` is now `0416_fu_hr_leave_rls`, their SQL unchanged. `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` ran after the numbers in `05-database.md` were put right. The earlier reports above keep the old numbers.
+- **Redefinitions checked against `main`'s latest:**
+
+  | What | `main`'s latest | Result |
+  |---|---|---|
+  | `app.platform_only_permissions()` | 0367 (DP1) | every key kept, and one added: `projects.unavailability.process`; read back on the migrated database: 34 keys, the new one among them |
+  | `app.unavailability_guard()` | 0287 (J5) | the refusals of an agent's or the platform's write and of a person outside the company are kept; the branches for a leave's rows are added |
+  | `app.record_leave_unavailability()`, `unavailability_leave_request_fk`, `unavailability_leave_check`, `unavailability_leave_starts_unique` | none | new names, each made once |
+
+- **Shared lists:** no key twice in `en.json` or in the copy lint's settings (parsed with a duplicate check); the slice's keys stand once each in the permissions, the command registry, the testing lists and the Activity log's names.
+- **Typecheck** right after the merge: 12 of 12 tasks.
+- **`integrate.sh`, in parts, through the lock, without e2e.** Each part passed on its first run:
+  - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+  - `=== INTEGRATION PARTIAL (unit)`, rc=0: tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 209, tally-connector 148 and 1 skipped, field 185, domain 4266 (163 files), web 1765 and 1 skipped (232 files).
+  - `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0: db 3560 (110 files), domain 2758 (181 files), web 781 and 3 skipped (71 files); "every migration is applied as it is on disk".
+  - `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0: 7 advisories ignored, all already reviewed (5 moderate, 2 high); build 2 of 2 tasks, none cached; every page within its budget (137), `/hr/people/[id]` 246.1 of 247 kB and `/projects/schedule` 230.6 of 231 kB; 19 commits scanned, no leaks.
+- **Fixed for the merge:** nothing; it broke nothing, and Prettier found nothing.
+- **Journeys and Linux baselines** (`e2e:snap` in the image, one project at a time, `fresh-db.sh` before each, on the last part's build). No journey failed and none needed its second try:
+
+  | Project | `--update-snapshots=changed` | Pictures |
+  |---|---|---|
+  | desktop-light | 416 passed, 2 skipped (17.3 min) | 1 new, 1 changed |
+  | desktop-dark | 395 passed, 23 skipped (18.0 min) | 1 new, 1 changed |
+  | phone | 396 passed, 22 skipped (14.7 min) | 1 new, 1 changed |
+
+  **The second, comparing run was not made: the lead's note leaves it to CI on the pull request.**
+- **The six earlier failures are settled.** `hr-people` and `hr-shifts` match their committed pictures in the image, in all three projects, and none was written again. The failures came from the run outside the image: its fonts, and for `hr-shifts` also the shifts its failed tries had left.
+- **The pictures, each opened:**
+  - **New, `leave-ask-for-person-dialog`** (three projects): the slice's own dialog. Heading, sentence, fields and buttons are whole and in line, light, dark and phone, with the focus on Leave type.
+  - **Changed, `schedule-time-away`** (three projects): the dialog itself is the same. Two pink mask blocks are new. They cover the From and To times of one row in the list behind the dialog, and a mask is drawn over whatever lies above it. The row is this slice's work: the leave `hr.spec.ts` asks for and approves now reaches the schedule. Read in the phone run's database after `hr.spec.ts`, it was the only time away of company 1: Neha Saini, one day, linked to her leave.
+
+**For the lead:**
+- **`schedule-time-away` now depends on another journey,** which the runbook's §10 advises against. It came out the same way in all three projects, since `hr.spec.ts` ends minutes before `schedule.spec.ts` starts. Run alone, `schedule.spec.ts` would show no blocks and fail this picture. On the desktop the blocks also hide the edge of a field and touch the word From. The cure is in the journeys, not the product: picture the dialog before the list behind it can hold another journey's row, or have `snap()` mask only what is inside the element it pictures. Neither was done, since the prep fixes only what the merge broke.
+- **`fix/fu-projects-truth` is not in `main` yet,** so the Remove button's combination was not needed here. Whichever merges second follows the note under Fixes, with `lastMinuteAway()` in the new question.
+- **`check-doc-links.py`:** the one finding of before, this file's `ORPHAN`.
