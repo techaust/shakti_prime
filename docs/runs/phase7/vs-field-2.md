@@ -125,4 +125,8 @@ No migration of Postgres was needed: the policies and `app_reader`'s grants were
 
 **Left for `continue`:** the four screens, their words, journeys and pictures, and the drafts' use from the shutter on.
 
+### 24-12-2026, the lead: two small ones from the check of part one
+
+N1 and N2 of seat 12's check (`origin/feat/vs-field`, its last part) are yours: the camera does not listen to Back while something covers it, and what the office takes away while a question is open. Take `origin/feat/vs-field` in when the lead has put `main` into it.
+
 ## Review
