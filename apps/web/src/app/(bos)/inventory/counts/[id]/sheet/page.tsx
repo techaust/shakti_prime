@@ -72,6 +72,10 @@ export default async function CountSheetPage({
         item: l.itemName,
         sku: l.sku,
         serial: l.serialNo,
+        foundFrom:
+          l.foundFrom === null
+            ? null
+            : { bin: l.foundFrom.binCode, hub: l.foundFrom.hubName, inCount: l.foundFrom.inCount },
         atStart: l.expectedAtStart,
         moved: l.movedDuringCount,
         expected: l.expectedAtCount,

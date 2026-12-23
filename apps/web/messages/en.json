@@ -4959,7 +4959,9 @@
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
       "print": "Print",
-      "empty": "The records held no stock here when this count started."
+      "empty": "The records held no stock here when this count started.",
+      "foundFrom": "The records had it in bin {bin}, {hub}.",
+      "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },
     "challan": {
       "title": "Delivery challan",
@@ -10426,7 +10428,9 @@
           "reasonInvalid": "Write 3 to 300 characters.",
           "submit": "Cancel count",
           "cancelled": "Count cancelled."
-        }
+        },
+        "foundFrom": "The records had it in bin {bin}, {hub}.",
+        "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
       },
       "cancelCount": "Cancel count",
       "cancelFor": "Cancel count: {hub}",
