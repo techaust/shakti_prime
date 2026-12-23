@@ -6,9 +6,9 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 18 (lane 727), Opus 5.6 at high, 23-12-2026; built by seat 15 (lane 785), Opus 5.6 at high, 23-12-2026 |
-| State | building |
+| State | built; the whole security suite is still to run |
 | Base | `origin/fix/fu-orders-without-prices` at `bcd529c30` (the merge line: `main` to #474, migrations to 0454, `fix/fu-stock-truth` in it), taken in by the merge commit `6cb36a5ad` |
-| Next step | the journeys and the whole security suite, each on a fresh database |
+| Next step | the whole security suite on an empty database, then `report: fu-stock-lists done` |
 
 ## Brief
 Three small faults, found by reviews on 23-12-2026; each older than the slice that met it.
@@ -160,5 +160,135 @@ Three small faults, found by reviews on 23-12-2026; each older than the slice th
 ### 23-12-2026, the lead's answers
 
 1. Point 1: **A**. 2. Point 2: the field as drafted, and both sentences stand as final copy. 3. Point 3: **A**, delivered goods with it. Every mark (lead to confirm) of the brief stands as proposed. The build opens once `fix/fu-stock-truth` and `fix/fu-orders-without-prices` are on `main`.
+
+### 23-12-2026, seat 15 (a cloud VM), the build
+
+**Stage:** everything is built and checked except the whole security suite, which waits for an empty database.
+
+**What was built**
+1. **Movements in their order.** `app.stock_move()` draws the batch's ids once every lock is held, sorts them and gives them out in the order of the lines. The four lists' queries and indexes are unchanged.
+2. **A find names its old bin.** `foundFrom` (`binCode`, `hubCode`, `hubName`, `inCount`) on a review line (`packages/contracts/src/inventory/counts.ts`). `foundFromBin()` in `counts-plan.ts` is shared by the plan of the post and the live review, so the bin named is the bin the post takes the unit from; a posted count reads its own movement out. The two sentences are on the review (`review-screen.tsx`) and on the sheet (`stock-count-template.ts`, `counts/[id]/sheet/page.tsx`).
+3. **Goods that left are not held.** `app.line_availability()`: dispatched is on the road, plus delivered, less returned; held is ordered, less waiting, less dispatched, never below 0. Seen by query on the journeys' data: goods on the road were "held 1, dispatched 0" and are "held 0, dispatched 1".
+
+Migration `packages/db/migrations/0461_fu_stock_lists.sql` (custom, journal place 455). Documents: `docs/05-database.md`, `docs/03-roadmap-appendix/phase3.md`, `docs/data/`.
+
+**The two functions against their latest text on `main`** (`0391_r2_returns_surplus_rls.sql`; no branch on GitHub redefines either, searched 23-12-2026 22:56 UTC). Grants are repeated unchanged.
+
+`app.stock_move()`, the whole difference:
+
+```diff
+@@ declarations
++  v_new_ids uuid[];
+@@ after the locks, before pass 2
++  -- (a comment of four lines)
++  select pg_catalog.array_agg(x.id order by x.id) into v_new_ids
++    from (select app.uuid_v7() as id
++            from pg_catalog.generate_series(1, pg_catalog.cardinality(v_lines))) x;
+@@ pass 2
+-    v_movement := app.uuid_v7();
++    v_movement := v_new_ids[v_line.ord];
+```
+
+`app.line_availability()`, the whole difference, in the branch of a confirmed order (comments left out):
+
+```diff
+-        select d.sales_order_line_id, d.item_id, d.qty_delivered - d.qty_returned as kept
+-          from app.order_line_delivered(p_id) d)
++        select g.sales_order_line_id, g.item_id, sum(g.qty) as gone
++          from (select d.sales_order_line_id, d.item_id, d.qty_delivered - d.qty_returned as qty
++                  from app.order_line_delivered(p_id) d
++                union all
++                select dl.sales_order_line_id, dl.item_id, dl.qty_picked
++                  from public.dispatches t
++                  join public.dispatch_lines dl on dl.dispatch_id = t.id
++                 where t.sales_order_id = p_id and t.state = 'in_transit'
++                   and dl.sales_order_line_id is not null) g
++         group by g.sales_order_line_id, g.item_id)
+-             case when v_counts and not h.hidden then l.qty - l.qty_backordered end,
++             case when v_counts and not h.hidden
++                  then greatest(0, l.qty - l.qty_backordered - coalesce(k.gone, 0)) end,
+-             case when v_counts and not h.hidden then coalesce(k.kept, 0) end
++             case when v_counts and not h.hidden then coalesce(k.gone, 0) end
+-          select min(case when l.kit_id is null then coalesce(dv.kept, 0)
+-                          else pg_catalog.floor(coalesce(dv.kept, 0) * l.qty / n.qty_needed) end) as kept
++          select min(case when l.kit_id is null then coalesce(dv.gone, 0)
++                          else pg_catalog.floor(coalesce(dv.gone, 0) * l.qty / n.qty_needed) end) as gone
+```
+
+**Tests added**
+
+| File | New | Seen to fail before the mend |
+|---|---|---|
+| `packages/domain/tests/queries/line-availability.test.ts` | 4 | yes, all 4. The kit's first failure was its own set-up, so the file was run again with the old text of `app.line_availability()` put back on the database: 4 failed of 4, the kit with `[[2, 0, 0]]` where `[[1, 0, 1]]` is right. The new text was then restored from the migration: 4 passed |
+| `packages/domain/tests/queries/inventory.test.ts` | 1 | yes: 40 movements of one serial on the card, the history and the report, across pages |
+| `packages/domain/tests/commands/returns.test.ts` | 1 | yes: 60 units into leftover stock. An older case lost its `.sort()`, so it now asks for the order too |
+| `packages/domain/tests/commands/stock-counts.test.ts` | 3 | yes; the two on `foundFrom` failed because the field did not exist |
+| `packages/domain/src/commands/inventory/counts-plan.test.ts` | 2 | no: they test the new function |
+| `apps/web/src/print/templates.test.ts`, `review-screen.test.tsx` | 1 and 3 | no: they test the new sentences |
+| `apps/web/e2e/stock-counts.spec.ts` | 2 journeys in each project | no: written with the screens |
+
+The run on the unmended code: 9 failed, 45 passed of 54 (the kit counted among the 9).
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Typecheck, whole repository | 12 of 12 tasks; `web` again after the last edit of the spec, exit 0 |
+| Lint, `node tools/lint/run.mjs --format json` | 7 of 7 parts complete, 0 errors, 0 warnings, empty error log; `apps/web/e2e` again: 204 files, 0 problems |
+| `format:check`, `copy-lint`, `db:generate`, `machines:docs` | clean, no change |
+| Unit tests | `web` 2,793 passed, 1 skipped; `domain` 4,425; `contracts` 382; `db` 240 |
+| Build and `js-budget` | exit 0; all 137 pages within budget (review 200.8 of 210, sheet 175.9 of 184) |
+| Document links | 1 bad link, in `fu-label-files.md`, not of this slice |
+| Database suites, chosen files only | `db` 5 files, 506 passed; `domain` 68 files, 922 passed and 2 failed. The two (`list-sort`, `screen-lists`) failed on the 20,000 items of the volume measurement in the same database; once those were archived both files passed, 18 of 18 |
+| The whole `pnpm test:security` | **not run yet**: it needs an empty database |
+
+**Journeys** (empty database, fresh seed, production build, `--trace off --ignore-snapshots`): 219 passed, 4 skipped, none failed, none retried, 9.2 minutes.
+
+| Project | Passed | Skipped |
+|---|---|---|
+| sign-in set-up | 19 | 0 |
+| desktop-light | 68 | 0 |
+| desktop-dark | 66 | 2 |
+| phone | 66 | 2 |
+
+Specs: `stock-counts`, `inventory` (stock card), `inventory-home` (movements report), `labels`, `reservations`, `orders`, `orders-without-prices`, `dispatch`, `dispatch-gates`, `returns`, `warranty`, `quotes`. The four skipped are two print cases of `labels.spec.ts` that run in desktop-light only. The review and the sheet were also looked at in desktop-light and phone.
+
+**Pictures the prep must remake**
+- **Expected:** none.
+- **Checked, by the data and the code:** the old and the new function were run over all 59 confirmed or draft orders of the seeded and journeyed database that have lines (78 lines). The shown figures differ only on orders with goods on the road or delivered (`JRN/SO/2098-99/` D, G, R and T numbers), and no `snap()` pictures the items table of one of those. The orders pictured (`order-page`, `order-without-prices`, `reservations-*`, `finance-order-payments-*`) have no such dispatch. `count-review` is taken before the new count starts, and the count sheet has no baseline.
+- **Not checked:** no picture was compared with its baseline (`--ignore-snapshots`). The prep's comparison settles it.
+
+**Volume**
+
+| Measured | `main`'s text | This slice |
+|---|---|---|
+| Opening batch of 10,000 lines, three runs each, alternating | 7,493, 7,285, 7,395 ms | 7,154, 7,086, 7,088 ms |
+| Availability of a 40-line order, median of 40 calls, two rounds | 2.7, 2.7 ms | 3.2, 3.1 ms |
+
+`EXPLAIN (ANALYZE)` as an Inventory Manager, 500,214 movements and 10,156 items:
+
+| List | Time | Index |
+|---|---|---|
+| Stock card, first page and next page | 1.186 and 1.008 ms | `stock_movements_card_idx`, top-N sort |
+| A serial's history | 0.660 ms | `stock_movements_serial_idx` |
+| Movements report, a month's transfers | 14.651 ms | `stock_movements_entity_moved_idx` |
+| Old bins of a posted count of 500 finds | 0.241 ms | `stock_movements_ref_idx` |
+| Other movements on a count's review | 0.259 ms | |
+
+The whole review with 500 finds: 39 ms live, 23 to 31 ms posted.
+
+**For the prep**
+- **Number 0461 is taken twice more:** `fix/fu-missing-papers` (`0461_fu_missing_papers_project_check.sql`) and `feat/vs-prices` (`0461_dealer_order_credit_rls.sql`). Whoever merges later moves. A trial merge with `fix/fu-missing-papers` conflicts in `_journal.json`, `0452_snapshot.json`, `data-dictionary.md` and `erd.md` only. The number stands in `docs/05-database.md` too.
+- **Base held:** `bcd529c30`, by the merge commit `6cb36a5ad`. Neither `main` nor the line was taken in again.
+
+**Assumptions**
+- When the reader cannot see the old bin (stock may be adjusted but not read), no old bin is named, rather than a sentence with a gap.
+- The hub is shown by its name; its code is in the answer too.
+- A cancelled count, and a line that cannot post, name no old bin.
+- No skill was loaded: the brief names none.
+
+**Follow-ups, not of this slice**
+- Movements written before this migration keep their ids, so an old batch can still read out of order. The ledger is append-only, so this is not repaired.
+- On a phone the count sheet's frame shows the paper's width and is cut at the right, as it was; the new sentence under the net value is cut with it. `count-sheet-frame.tsx` is `vs-print`'s.
 
 ## Review
