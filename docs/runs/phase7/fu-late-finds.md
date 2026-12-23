@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Branch | `fu-late-finds` under `docs/` for this draft. The three slices: `fix/fu-visits-end`, `fix/fu-calls-lists`, `fix/fu-phone-keeps` on GitHub, from `main` (names: lead to confirm) |
+| Branch | `fu-late-finds` under `docs/` for this draft. The three slices: `fix/fu-visits-end`, `fix/fu-calls-lists`, `fix/fu-phone-keeps` on GitHub, from `main` , and `fix/fu-calling-lead` for points 1 and 2 of slice 2, which go first |
 | Runs on | seats of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, B and A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), with the reason in each brief |
 | Usage | drafted by seat 4 (lane 609), Opus 5.6 at high, 23-12-2026 |
-| State | draft, for the lead to read and edit |
-| Next step | the lead confirms the split and the choices marked *(lead to confirm)*, and gives each slice a run file or its section here |
+| State | confirmed by the lead, 23-12-2026; each slice has its run file on its own branch |
+| Next step | each slice starts when what it waits for is on `main` |
 
 **How it was made.** Read: `seats/tools/proposal-questions.txt` on `ops/seats`, and the Report and Review of every `fu-*` run file. The blocks of checks, tests and plans in them were skimmed, not read line by line. A fault stands in a slice below only after its code was read on the branch named beside it. Nothing was run: every fault is confirmed by reading, or by the review that first ran it. The files read are [listed at the end](#the-run-files-read).
 
@@ -22,7 +22,7 @@
 - **They share no file,** apart from the lists that are only added to (`en.json`, the registry, the testing lists, the event catalogue, `screens/audit.ts`, `redact.ts`, `coverage.ts`) and each slice's own rows in the module documents. Slices 1 and 3 both work in `packages/domain/src/commands/projects/`, on different files.
 - **Paths:** in the briefs, `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
 - **Each is built before the visual slice of its screens:** 1 before `vs-projects`, 2 before `vs-leads` and `vs-stock` part B, 3 before `vs-field`.
-- **Slice 2 waits longest.** Its point 1 matters most. If the wait is long, points 1 and 2 can go first as their own branch, waiting only for fu-sales-assistants, fu-messaging-controls and fu-customers-across *(lead to confirm)*.
+- **Slice 2 waits longest.** Its point 1 matters most. If the wait is long, points 1 and 2 can go first as their own branch, waiting only for fu-sales-assistants, fu-messaging-controls and fu-customers-across (the lead confirms it).
 
 ---
 
@@ -40,20 +40,20 @@ Found by fu-projects-truth's second review and by fu-visits-race's reviews. Line
 1. **The end of a project cancels its visits still to come.** Today none of the three ways a project ends touches `schedule_slots`: `moveProject()` (`commands/projects/move-project.ts:141`, complete and cancel), `moveStage()` (`subsidy-flow.ts:234`, the PM Surya Ghar flow's end) and `app.cancel_order_project()` (called at `cancel-for-order.ts:63`, when the order is cancelled). The visit stays on the board and on the engineer's Today, nobody is told, and they drive to a customer who left.
    - In the transaction that ends the project, every visit of it that is `proposed` or `confirmed` and starts after now becomes `cancelled`, with a reason in the platform's own code, shown as a plain sentence ("The project was cancelled" or "The project was completed").
    - Each confirmed one sends `projects.visit.cancelled`, so its engineer or crew is told as for a visit cancelled by hand. A proposed one tells nobody.
-   - Each visit has its own audit row. A visit whose time has passed stays as it is, so it can still be recorded done *(lead to confirm)*.
-   - **One function for the three ways** *(lead to confirm)*. `app.schedule_slots_guard()` lets only a person change a visit, and only with `projects.schedule.write`, so the workers' way fails without a definer. The definer checks the company and that the project has ended, changes only these columns, and answers the visits it cancelled. If the guard must be redefined, start from fu-projects-truth's version.
+   - Each visit has its own audit row. A visit whose time has passed stays as it is, so it can still be recorded done (the lead confirms it).
+   - **One function for the three ways** (the lead confirms it). `app.schedule_slots_guard()` lets only a person change a visit, and only with `projects.schedule.write`, so the workers' way fails without a definer. The definer checks the company and that the project has ended, changes only these columns, and answers the visits it cancelled. If the guard must be redefined, start from fu-projects-truth's version.
    - A cancelled visit the Orchestrator proposed is not counted as a person's correction (`recordReversal()`, `schedule-slots.ts:297`): nobody turned it down.
    - **A visit booked or confirmed while the project ends** must not be left behind. `requireOpenStep()` reads the project without a lock; hold the project's row on both sides, always in the same order.
-   - **A project put on hold keeps its visits** *(lead to confirm)*, since it goes on later; its question says so.
+   - **A project put on hold keeps its visits** (the lead confirms it), since it goes on later; its question says so.
 2. **The questions and the page say it.** The two Cancel project questions end "Visits already booked stay until you cancel them on the visit schedule." (`en.json:10013` and `:12430`), and Complete project says nothing of visits (`:10016`). Say instead that the visits still to come are cancelled and their engineers told, with their number when there are any. The page of an ended project keeps naming visits still to come, for projects ended before this slice.
 3. **A refused pick leaves no thank-you.** When a customer picks a visit time and the pick is refused, `useVisitTool()` hands the chat to people but keeps the model's reply (`ai/concierge/run-concierge.ts:245` and `:293`), so a draft that thanks the customer for the time waits for approval, and a person in a hurry sends it.
    - With a refused pick the run records no reply. The chat goes to people, as today.
-   - Read the same for an offer with no free time (`:264`) and with words that fail the check (`:268`): a reply that promises times goes too *(lead to confirm)*.
+   - Read the same for an offer with no free time (`:264`) and with words that fail the check (`:268`): a reply that promises times goes too (the lead confirms it).
    - Check a second delivery of the same message: it judges the kept answer again, without the refusal, so a first delivery that stopped before the hand-over may leave the chat with nobody.
    - `run-concierge.ts` is on no eval path. The prompt is, and it does not change.
 4. **An agent proposes no visit for a step that has one.** The Orchestrator looks for a live visit only when it makes the suggestion (`ai/orchestrator/candidates.ts:189`). `proposeSlot` (`schedule-slots.ts:73`) checks only that the step is open, so a suggestion approved after the customer picked a time books a second visit.
    - `projects.slot.propose` run by an agent takes `lockVisitPicks()` (`visit-shared.ts:80`) before its first check and refuses when a visit that is not cancelled stands for the step. The person who approves reads a plain sentence.
-   - **A person may still book a second visit for a step,** as today: some work takes two days *(lead to confirm)*.
+   - **A person may still book a second visit for a step,** as today: some work takes two days (the lead confirms it).
    - Check as whom an approved suggestion runs, and place the rule so that it holds there.
 
 **Not here:** WhatsApp offers no visit times for PM Surya Ghar projects (`app.visit_projects()` and `visit_offers` work on steps). It is a new function, not a fault; see [left over](#left-over-no-slice).
@@ -92,7 +92,7 @@ Any prompt, `agent-defaults.ts`, an eval set or script; `visit-propose.ts`' orde
 | State | draft |
 
 ### Brief
-**Calling** (lines of `fix/fu-sales-assistants` at `24857d1c8`). `proposal-questions.txt` gives points 1 and 2 to `vs-leads`. That brief does not hold them, and an outcome saved on the wrong customer cannot be taken back, so they are here *(lead to confirm)*.
+**Calling** (lines of `fix/fu-sales-assistants` at `24857d1c8`). `proposal-questions.txt` gives points 1 and 2 to `vs-leads`. That brief does not hold them, and an outcome saved on the wrong customer cannot be taken back, so they are here (the lead confirms it).
 1. **Calling saves nothing on the lead being left.** `components/calling/calling-screen.tsx` has the fault mended on Converting: `open()` (`:228`) takes any answer that comes, and the keys (`:320`), Dial (`:252`) and the outcomes (`:303`) stay live for the old lead while the next one loads. A key pressed in that time saves the outcome on the customer just left.
    - Use Converting's `useCallLogging(lead, leaving, onSaved)` (`components/converting/use-call-logging.ts`) instead of a second copy. Only the last lead asked for opens; a load that fails gives the keys back.
    - The call bar is built afresh after each save (`key={saves}`, `:428`), which drops the calls of other leads. Pass it `saved` and `leaving`, as Converting does.
@@ -100,10 +100,10 @@ Any prompt, `agent-defaults.ts`, an eval set or script; `visit-propose.ts`' orde
 
 **Imports** (lines of `fix/fu-imports-truth` at `521cb3156`)
 
-3. **An items file can be sent again after its undo.** The undo takes the new items out of sale, and the next check refuses each code: "This item is no longer sold … Use a new item code" (`imports/items.ts:234`). Do as vendors do (`archivedByRollback`, `imports/vendors.ts`): an item that an import's undo took out of sale is brought back; one a person took out is still refused. No command brings an item back today, so a new one is needed, for the import's use only *(lead to confirm)*.
+3. **An items file can be sent again after its undo.** The undo takes the new items out of sale, and the next check refuses each code: "This item is no longer sold … Use a new item code" (`imports/items.ts:234`). Do as vendors do (`archivedByRollback`, `imports/vendors.ts`): an item that an import's undo took out of sale is brought back; one a person took out is still refused. No command brings an item back today, so a new one is needed, for the import's use only (the lead confirms it).
 4. **A record kept because it is in use is not counted as taken back.** After an undo every added row reads "Added, then taken back" (bucket `undone`, `queries/imports/import-queries.ts:89` to `:135`), also a lead with a quote or an item in a kit, which stayed. The undo marks each row it kept, for every kind of list; the count and the row say "Kept, because it is in use". It needs a column, so a migration.
 5. **A name in Hindi script is compared too.** `matchKey()` (`imports/leads.ts:177`) and the stored `name_key` and `village_key` (`schema/contacts.ts:32`, `schema/accounts.ts:152`) keep only a to z and 0 to 9, so a Devanagari name leaves nothing and gives no warning of a twin. Keep the letters, vowel signs and digits of any script, the same in the code and in the database, in one Unicode form. A test compares both sides on one list of names. The columns are generated, so the migration writes the tables again: give the time at volume. fu-imports-truth's vendors use `matchKey()` as well.
-6. **The warning of a twin is as fresh as the adding.** Two people check a file with the same new name; the first adds, and the second adds the twin with no word. When adding starts, look the names up again; if new ones are found, go back to the check with them shown *(lead to confirm: it is one more step for the person)*.
+6. **The warning of a twin is as fresh as the adding.** Two people check a file with the same new name; the first adds, and the second adds the twin with no word. When adding starts, look the names up again; if new ones are found, go back to the check with them shown (the lead confirms it).
 7. **An index on `serials.vendor_id`** (`schema/stock.ts:145` has none): the undo of a vendors file asks it for each vendor. Only if its plan at volume needs it.
 
 **Small ones of the office**
@@ -155,12 +155,12 @@ Lines are `main`'s at `fc61968fd`, unless a branch is named. **fu-phone-empty ch
 4. **Survey remarks can be emptied.** `survey-screen.tsx:116` leaves an empty answer out, and `projects.survey.save` cannot be told of one (`commands/projects/survey.ts:61`; the contract's remarks need one letter). An emptied field is sent as emptied and merges by its time like any other. An older app that does not send it loses nothing.
 5. **A checklist number takes a decimal comma.** `jobs/checklist-screen.tsx:122` reads it with `Number()`, so "1,5" is refused as missing. Use the survey's `numberOf()` (`capture/draft-kinds.ts:43`) in both, and try the claim's amounts too.
 6. **The office drops field photos no record names.** "Remove this photo" acts on the phone only, so one already sent stays at the office; the sweep takes only uploads never finished (`commands/files/sweep-uploads.ts:31`).
-   - A finished file of the app's purposes that no record names, 60 days after it came, is retired and deleted as fu-files-guides' replaced papers are, with one audit row a file. The 60 days are a named default *(lead to confirm)*: a phone can be weeks without a signal, and its record must still find its photo.
+   - A finished file of the app's purposes that no record names, 60 days after it came, is retired and deleted as fu-files-guides' replaced papers are, with one audit row a file. The 60 days are a named default (the lead confirms it): a phone can be weeks without a signal, and its record must still find its photo.
    - The records that name a file are found in the schema, by purpose, with a test that fails when a new column appears.
    - A record that arrives after its photo was dropped is refused with a sentence that says to take the photo again, and the phone keeps the rest.
    - A legal hold stops it, as it stops every other deletion of files.
 7. **Printed papers whose record failed are found.** The worker stores a PDF before it records it (`workers/pdf/render-job.ts:246` on `fix/fu-files-guides`); if every try to record it fails, the bytes stay under a key no row names. The same hourly job lists the keys of the printed purposes, a page at a time, and deletes one older than a day that no file row names. It never deletes a key that has a row, whatever its state. fu-label-files (question 5) left this open.
-8. **A changed clock does not lose the place** *(lead to confirm: only if it is small)*. A phone whose clock was changed by more than 30 seconds since its last sync finds no place until it syncs (`capture/position.ts:44`). It fails on the safe side: "No place was sent". Compare the fix with the time the phone has counted since the reading was asked for, which no change of clock moves.
+8. **A changed clock does not lose the place** (only if it is small). A phone whose clock was changed by more than 30 seconds since its last sync finds no place until it syncs (`capture/position.ts:44`). It fails on the safe side: "No place was sent". Compare the fix with the time the phone has counted since the reading was asked for, which no change of clock moves.
 
 **Early check:** points 4, 6 and 7 on the server, with their tests. Then `report: fu-phone-keeps early check`, and stop.
 
