@@ -765,11 +765,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // dispatch's payment gate.
       'app.order_dispatch_payment_gate(uuid)',
       'app.order_finance_readable(uuid)',
+      // An order's lines without a price, for whoever dispatches it (with its list and search below).
+      'app.order_lines_without_prices(uuid)',
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
       // payment milestones (FN1, also by the platform planning them).
       'app.order_loan_gate(uuid)',
+      'app.order_page_without_prices(smallint,text,boolean,text,timestamp with time zone,uuid,integer)',
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
+      'app.order_search_without_prices(text,integer)',
+      'app.orders_without_prices(uuid[])',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
       // (finance.reminders.process, checked inside).
