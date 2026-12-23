@@ -5,9 +5,9 @@
 | Branch | `fix/fu-stock-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock changes, dispatch gates, purchase approval |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026; checked, mended and finished by seat 11 (lane 612), Opus 5.6 at high, 23-12-2026 |
-| State | done: points 1 to 10 built, every check passes on the final code (see the third report) |
-| Next step | the review, then the prep lane (its journeys and the suite need separate databases) |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026; checked, mended and finished by seat 11 (lane 612), and its fix round (lane 663), Opus 5.6 at high, 23-12-2026 |
+| State | done and reviewed (seat 16: nothing blocks the merge); the fix round is done, every check on the final code in its entry |
+| Next step | the lead's word on Approve (top of the Report); then the prep lane, which also swaps the leave guard once the one of `fu-settings-safety` is on `main` |
 
 ## Brief
 Actions that change stock or commit money too easily, and lists that lose their oldest rows. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-inventory:docs/14-reviews/2026-12-ux-audit/inventory.md`, `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -50,6 +50,8 @@ Actions that change stock or commit money too easily, and lists that lose their 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+> **Waiting for the lead's word:** shall Approve refuse an order that changed after the person read the question? Recommended: yes. See [the fix round](#23-12-2026-seat-11-the-fix-round).
 
 ### 23-12-2026 (22-12-2026 UTC), seat 8: early check, points 1, 2 and 3
 
@@ -259,15 +261,31 @@ Seat 16's reading of the component is right. I have not found the line of Next.j
 - **Changing the top bar's company empties a part-filled order without asking.** The leave question covers links, Back and closing the tab, and the switch is none of them. It belongs with the settings slice's module that lets the shell ask whether a screen has unsaved work.
 - **Receive goods may give way to its loading state** the first time it asks about a short receipt, while the question's code comes: its `dynamic()` has no empty `loading` (`receive-screen.tsx`, near line 27). Read in the code, not seen. One line: `{ loading: () => null }`.
 
-**For the prep: when the one leave guard is on `main`.** Read at `f387a1a28` of `fix/fu-settings-safety`, which is still being changed, so check its interface again. Today it is `useLeaveGuard(unsaved)`, answering `{ asking, stay, leave }`, in `components/screens/use-leave-guard.ts`, with `LeaveQuestion({ onStay, onLeave })` in `components/screens/confirm-dialog.tsx`.
-1. **Delete** `components/procurement/leave-guard.ts` and `leave-guard.test.ts`. The other slice's `leaving.test.ts` covers `leavesFor`; compare the two lists of cases first.
-2. **`order-form.tsx`:** call `const guard = useLeaveGuard(touched)`. Take out the `import('./leave-guard')` and `guardLeaving` call; the effect then loads only `./order-form-asks`. Take the `leave` kind out of `Asking`, and `leave()` with it. Show `LeaveQuestion` with `onStay={guard.stay}` and `onLeave={guard.leave}` while `guard.asking`, loaded with `dynamic(..., { loading: () => null })` as that slice does. `setTouched(false)` after a save stays.
-3. **The form's own Back button** calls `router.back()`. The guard asks about that by itself where the browser lets a page hold Back. Where it does not, the button would leave at once, while today it asks. Keep a local question for that button, or have the hook offer an `ask`.
-4. **`order-form-asks.tsx`:** keep the vendor question only; drop `kind` and the leave words.
-5. **Copy:** `leaveTitle`, `leaveIntro` and `leaveConfirm` of `procurement.orderForm` fall away, and `leaveConfirm` from `tools/copy-lint/copy-lint.config.json`. `vendorTitle`, `vendorIntro` and `vendorConfirm` stay.
-6. **`purchase-orders.spec.ts`:** in the leave dialog, `Not now` becomes `Keep editing` (three presses). The dialog's name still matches. A step for the browser's Back can be added.
-7. **Page budgets:** `/procurement/orders/new` stands at 202.6 of 203 kB and `/edit` at 202.9, so a guard imported outright may not fit.
-8. Two files are then called `confirm-dialog.tsx`, in `procurement` and in `screens`. They differ in their way out (Not now, and Cancel); joining them is the lead's choice.
+**For the prep: when the one leave guard is on `main`.** Read at `b50498cdb` of `fix/fu-settings-safety`. It is still being changed (it moved while this round ran), so read it again first. Today, under `components/screens`: `use-leave-guard.tsx` has `useLeaveGuard(unsaved)`, answering `{ ask, question }`; `unsaved.ts` has `askBeforeLeaving(go)`; the question itself is `LeaveQuestion` in `confirm-dialog.tsx`, which the hook loads and shows.
+1. **Delete** `components/procurement/leave-guard.ts` and `leave-guard.test.ts`. That slice's `leaving.test.ts` tests its own `leavesFor`; compare the two lists of cases first.
+2. **`order-form.tsx`, the guard:** import `useLeaveGuard` from `../screens/use-leave-guard` and call `const guard = useLeaveGuard(touched)`. The effect on `touched` then loads only `./order-form-asks`, with no `guardLeaving`. The form must be wrapped in a fragment, since `{guard.question}` goes outside a form. `setTouched(false)` after a save stays.
+3. **`order-form.tsx`, the form's own Back button:** `askBeforeLeaving(() => { router.back(); })` from `../screens/unsaved`, in place of `setAsking({ kind: 'leave' … })`. Not `guard.ask`, which would leave the guard on and ask a second time about the Back it runs.
+4. **What goes with it:** `leave()`, the `leave` kind of `Asking`, `touched` in the Back button's handler and `backButton` as a place for the keyboard.
+5. **`order-form-asks.tsx`:** keep the vendor question only; drop `kind` and the leave words.
+6. **Copy:** `leaveTitle`, `leaveIntro` and `leaveConfirm` of `procurement.orderForm` fall away, and `leaveConfirm` from `tools/copy-lint/copy-lint.config.json`. `vendorTitle`, `vendorIntro` and `vendorConfirm` stay.
+7. **`purchase-orders.spec.ts`:** in the leave dialog, `Not now` becomes `Keep editing` (two presses); the dialog's name still matches. Add the browser's Back, and the company switch if the shell asks by then.
+8. **Page budgets:** `/procurement/orders/new` stands at 202.6 of 203 kB and `/edit` at 202.9, so the guard may not fit. Measure before anything else.
+9. Two files are then called `confirm-dialog.tsx`, in `procurement` and in `screens`. Joining them is the lead's choice.
+
+**Checks.** The final code is `2c2df8236`; every later commit changes only this file.
+
+| Check | Database | Result |
+|---|---|---|
+| Journeys, one pass, three projects, no retry, pictures not compared: `purchase-orders`, `stock-counts`, `procurement`, `inventory-home`, `inventory`, `returns` | 54331, new | 136 passed, none skipped |
+| `pnpm test:security`, whole | 54337, new | db 3,554 of 3,554; domain 2,755 of 2,755; web 750, 3 skipped |
+| `pnpm lint` (whole repository), `pnpm typecheck`, `pnpm format:check`, `pnpm copy-lint` | | clean |
+| `pnpm build`, `js-budget` | | pass, no limit changed; `/procurement/orders/[id]` 241.7 of 242 kB, `/inventory/counts` 246.9 of 247 |
+| `pnpm test` | | domain 4,261, web 1,791 (1 skipped), contracts 377, db 208, and every other package |
+| `check-doc-links.py` | | 1: this run file is linked from no document, as before |
+
+- **Not run again:** `dispatch`, `dispatch-gates`, `warranty`, `labels`, `stock-valuation`, `field-jobs` and `reservations`. No screen of theirs changed in this round; they passed on `6928bfeed`.
+- **Seen in light, dark and phone width:** the approval question with its sentence on the change, the sheet behind it, the sheet after the order had moved on with its notice, and the count's cancel question. The counts list's own notice was checked by the journey, not looked at.
+- **Linux baselines:** none to add to the list above; no journey pictures a dialog changed here.
 
 ## Review
 
