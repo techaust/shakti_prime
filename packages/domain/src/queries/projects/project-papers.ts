@@ -188,7 +188,7 @@ export async function readProjectPapers(
     })),
     filedUnseen,
     askedAt: ask?.at.toISOString() ?? null,
-    askedToday: ask !== undefined && ask.on === istDay(now),
+    askedToday: ask?.on === istDay(now),
     askOutcome: ask?.outcome ?? null,
     toFile: waiting?.n ?? 0,
   });

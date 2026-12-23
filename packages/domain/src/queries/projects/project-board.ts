@@ -1,6 +1,7 @@
 import {
   ContractsPageDto,
   DomainError,
+  type FinishedProjectDto,
   FinishedProjectsDto,
   FinishedProjectsInput,
   hasGrant,
@@ -387,6 +388,12 @@ export function finishedProjectsQuery(
      order by p.updated_at desc, p.id desc`;
 }
 
+/** A finished project as read; `at` is its place in the list, for the cursor. */
+type FinishedRow = Omit<FinishedProjectDto, 'customerName' | 'village' | 'endedAt'> & {
+  at: string;
+  endedAt: Date | string;
+};
+
 /** Finished: completed and cancelled projects of the companies chosen, the newest first. */
 export async function listFinishedProjects(
   ctx: BoardContext,
@@ -398,7 +405,7 @@ export async function listFinishedProjects(
   if (scope.only?.length === 0) return { items: [], nextCursor: null };
   const rows = (await ctx.tx.execute(
     finishedProjectsQuery(scope, input.cursor, input.limit),
-  )) as unknown as ({ id: string; at: string; endedAt: Date | string } & Record<string, unknown>)[];
+  )) as unknown as FinishedRow[];
   const page = rows.slice(0, input.limit);
   const customers = await customersOf(
     ctx,
@@ -406,8 +413,16 @@ export async function listFinishedProjects(
   );
   const last = page.at(-1);
   return FinishedProjectsDto.parse({
-    items: page.map(({ at, ...r }) => ({
-      ...r,
+    items: page.map((r) => ({
+      id: r.id,
+      entityId: r.entityId,
+      projectNo: r.projectNo,
+      segment: r.segment,
+      scheme: r.scheme,
+      flow: r.flow,
+      state: r.state,
+      ownerName: r.ownerName,
+      cancelReason: r.cancelReason,
       endedAt: new Date(r.endedAt).toISOString(),
       customerName: customers.get(r.id)?.accountName ?? null,
       village: customers.get(r.id)?.village ?? null,
