@@ -136,10 +136,10 @@ async function fill(exec: Principal, people: readonly Person[]): Promise<void> {
       await tx`alter table price_list_items enable trigger price_list_items_log_change`;
       // Half the pumps have a rate of their own, the rest their HSN code's.
       await tx`insert into tax_rates (id, item_id, hsn, rate_pct, effective_from, source_ref)
-               select app.uuid_v7(), id, null, 12, '2026-04-01', 'made up' from items
+               select app.uuid_v7(), id, null::text, 12, date '2026-04-01', 'made up' from items
                 where name like 'EXPLL pump %' and right(sku, 1) in ('1', '3', '5', '7', '9')
                 union all
-               select app.uuid_v7(), null, (99000000 + g)::text, 12, '2026-04-01', 'made up'
+               select app.uuid_v7(), null::uuid, (99000000 + g)::text, 12, date '2026-04-01', 'made up'
                  from generate_series(0, 6) g`;
       await tx`insert into accounts (id, type, name, tier_id, created_by)
                select app.uuid_v7(), 'farm', 'EXPLL customer ' || g, (${tiers}::uuid[])[1 + g % 4], ${exec.id}
