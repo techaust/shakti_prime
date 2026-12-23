@@ -228,7 +228,7 @@ export function OrderForm({
     if (orderId === undefined) {
       create.run(
         {
-          // One company in the top bar is the order's, whatever was chosen before it was narrowed.
+          // With one company in the top bar the order is that one's; with several, the one chosen.
           entityId: companies === undefined ? entityId : Number(companyId),
           vendorId,
           deliverToWarehouseId: formText(data, 'hubId'),

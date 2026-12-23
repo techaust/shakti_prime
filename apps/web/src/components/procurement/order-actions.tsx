@@ -17,7 +17,6 @@ import {
 import type { PurchaseOrderDto, PurchaseOrderWithRatesDto } from '@shakti/contracts';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -38,15 +37,7 @@ import {
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
-import type { AskedOrder } from './order-confirm';
-
-/**
- * Loads when it first asks, so the sheet carries none of its code until then. The empty loading
- * state keeps the sheet on show, and the keyboard's place, while it comes.
- */
-const OrderConfirm = dynamic(() => import('./order-confirm').then((m) => m.OrderConfirm), {
-  loading: () => null,
-});
+import type { AskedOrder, OrderConfirm } from './order-confirm';
 
 /** One of the vendor's people with an email address, whom the order may be emailed to. */
 export interface EmailContact {
@@ -88,6 +79,8 @@ export function OrderActionsBar({
   const [reasonFor, setReasonFor] = useState<'cancel' | 'close' | undefined>();
   const [emailing, setEmailing] = useState(false);
   const [confirming, setConfirming] = useState<AskedOrder | undefined>();
+  // The question's code, loaded with the first one asked, so the sheet carries none of it before.
+  const [question, setQuestion] = useState<{ Dialog: typeof OrderConfirm } | undefined>();
   const reread = useQuery<PurchaseOrderDto | PurchaseOrderWithRatesDto>();
   const [askingFor, setAskingFor] = useState<'approve' | 'sent' | undefined>();
   const { bar, acted } = useKeptPlace(allowed);
@@ -144,17 +137,24 @@ export function OrderActionsBar({
   function ask(kind: 'approve' | 'sent') {
     setAskingFor(kind);
     reread.load(
-      () => getPurchaseOrder({ purchaseOrderId: orderId }),
+      async () => {
+        const [order, { OrderConfirm: Dialog }] = await Promise.all([
+          getPurchaseOrder({ purchaseOrderId: orderId }),
+          import('./order-confirm'),
+        ]);
+        setQuestion({ Dialog });
+        return order;
+      },
       (order) => {
-        const question = orderQuestion(kind, order);
-        if (question === undefined) {
+        const about = orderQuestion(kind, order);
+        if (about === undefined) {
           toast.error(t('movedOn'));
           acted();
           router.refresh();
           return;
         }
-        const changed = question.vendorName !== vendorName || question.total !== total;
-        setConfirming({ ...question, kind, changed });
+        const changed = about.vendorName !== vendorName || about.total !== total;
+        setConfirming({ ...about, kind, changed });
         if (changed) router.refresh();
       },
     );
@@ -258,8 +258,8 @@ export function OrderActionsBar({
           {t('pdfSlow')}
         </p>
       ) : null}
-      {confirming === undefined ? null : (
-        <OrderConfirm
+      {confirming === undefined || question === undefined ? null : (
+        <question.Dialog
           orderId={orderId}
           poNo={poNo}
           asked={confirming}

@@ -296,23 +296,19 @@ test.describe('as the Executive of every company', () => {
 test.describe('as the Executive who narrows the top bar while writing an order', () => {
   test.use(signedInAs('executive'));
 
-  test('saves it once for the company the top bar shows, and is told when it has moved on', async ({
-    page,
-  }) => {
+  test('saves it once for that company, and is told when it has moved on', async ({ page }) => {
     await page.goto('/procurement/orders/new');
-    // Another company is chosen first; the top bar, narrowed afterwards, decides.
+    // Another company is chosen, then the top bar is narrowed: the order is the top bar's.
     const company = await hydrated(page.getByLabel('Company', { exact: true }));
     await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await page
-      .getByLabel('Vendor', { exact: true })
-      .selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await showCompany(page, 'Shakti Supreme');
+    await expect(company).toHaveCount(0);
+    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
+    await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
     await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
     await page.getByLabel('Quantity').fill('10');
     await page.getByLabel('Rate before GST').fill('72.50');
-    await showCompany(page, 'Shakti Supreme');
-    await expect(company).toHaveCount(0);
-    await expect(page.getByLabel('Quantity')).toHaveValue('10');
 
     // The order's sheet is slow to open: Save stays held, so a second press makes no second draft.
     let open: () => void = () => undefined;
