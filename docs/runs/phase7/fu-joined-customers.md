@@ -194,4 +194,8 @@ Reviewed at `96d7f45fc`, on this slot's own database made from nothing. Scope: t
 | 1 | medium | `packages/db/migrations/0415_fu_joined_customers_rls.sql`, triggers on `dealer_terms` and `dealer_outstanding` | A dealer's figures entered for the joined dealer while the join runs become the **kept** dealer's current ones. The join itself leaves such rows on the joined dealer when the kept one has its own; the trigger moves them. | No trigger on these two tables, or redirect only where the kept dealer has no row of its own in the company | ran |
 | 2 | medium | same file, the undo's update of `warranty_claims` (`or exists ... customer_sites`) | A claim raised after the join on the **kept** customer's own product, standing at a site that came with the joined one, goes to the joined customer. Its product stays with the kept one, and the claim can't go on. | Use the site only when the claim names no product | ran |
 
+Random joins, undos and new work (4 runs, 160 rounds, 792 joins, 2,311 new rows): every row that existed before went home after every join was undone, and no paper, payment, project, product or claim was parted from what it belongs to. Finding 2 needs a claim whose site and product are of two customers, which those runs did not make.
+
+The trigger's cost, 60,134 customers and 20,071 live joins: 10,000 products 0.72 s with it and 0.69 s without; 10,000 files 0.54 s and 0.46 s.
+
 Proved so far: 19 roles, each in company 1 and in all four, tried the two commands, the two definers and a direct update of the customer on 21 tables with and without the join's setting.
