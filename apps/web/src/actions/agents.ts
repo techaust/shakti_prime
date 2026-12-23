@@ -59,18 +59,19 @@ export async function listInbox(rawInput: unknown): Promise<ActionResult<InboxPa
 }
 
 /**
- * What each drafted reply of the caller's inbox answers now, read again while the inbox is in view
- * so its card says when the customer has written since. Never extends the session (WEB-8).
+ * What each drafted reply of the caller's inbox answers now, and whether the visit it is about has
+ * ended, read again while the inbox is in view so its card says when the customer has written
+ * since or it cannot be sent. Never extends the session (WEB-8).
  */
 export async function recheckAnsweredMessages(): Promise<
-  ActionResult<Pick<InboxItemDto, 'id' | 'answers'>[]>
+  ActionResult<Pick<InboxItemDto, 'id' | 'answers' | 'visitEnded'>[]>
 > {
   return toResult('recheckAnsweredMessages', async () => {
     const page = await inboxPage(await signedInQuietly(), {
       agent: 'agent:concierge',
       limit: 100,
     });
-    return page.items.map(({ id, answers }) => ({ id, answers }));
+    return page.items.map(({ id, answers, visitEnded }) => ({ id, answers, visitEnded }));
   });
 }
 

@@ -8530,7 +8530,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. If no step of its project is done, the project and its visits still to come are cancelled too, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },

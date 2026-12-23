@@ -126,6 +126,8 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     await expect(page.getByText(WROTE_AGAIN)).toHaveCount(0);
     await edit.click();
     await words.fill(CONCIERGE_JOURNEY.edited);
+    // The region stands, empty, for a screen reader to watch before its words come.
+    await expect(dialog.getByRole('status')).toHaveText('');
     const delivery = deliveryFrom({ name: customer, phone }, CONCIERGE_JOURNEY.again);
     const signature = signatureOf(delivery, JOURNEY_SERVER_ENV.WHATSAPP_APP_SECRET);
     expect((await postDelivery(request, delivery, signature)).status()).toBe(200);

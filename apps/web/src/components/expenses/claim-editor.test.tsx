@@ -84,6 +84,21 @@ const save = () => click(button(en.expenses.saveDraft));
 const refuse = (call: number, error: string, field?: string) =>
   create.answer(call, { ok: false, error, ...(field === undefined ? {} : { field }) });
 
+/** The sentences read out under the form, beside no spend. */
+const underTheForm = () =>
+  [...document.querySelectorAll('[role="alert"]')]
+    .filter((alert) => alert.closest('fieldset') === null)
+    .map((alert) => alert.textContent);
+async function choosePhoto(n: number): Promise<void> {
+  const input = document.getElementById(`${spend(n)}-receipt`) as HTMLInputElement;
+  Object.defineProperty(input, 'files', {
+    value: [new File(['x'], 'bill.png', { type: 'image/png' })],
+  });
+  await acted(() => {
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
 const MISSING = en.errors.expense_receipt_missing;
 const ON_FILE = en.expenses.receiptOnFile;
 
@@ -157,19 +172,52 @@ describe('a claim that cannot be saved', () => {
         return Promise.resolve({ status: 'done', message: en.expenses.receiptReady });
       },
     );
-    const input = document.getElementById(`${spend(2)}-receipt`) as HTMLInputElement;
-    Object.defineProperty(input, 'files', {
-      value: [new File(['x'], 'bill.png', { type: 'image/png' })],
-    });
-    await acted(() => {
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await choosePhoto(2);
     await settled();
     expect(says(2, MISSING)).toBe(false);
     expect(says(2, en.expenses.receiptReady)).toBe(true);
     await save();
     const sent = create.action.mock.calls[1]?.[0] as { lines: { receiptFileId: string }[] };
     expect(sent.lines.map((l) => l.receiptFileId)).toEqual([receipt(1), receipt(9), receipt(3)]);
+  });
+
+  it('says so under the form when the refused spend was taken off before the answer', async () => {
+    await save();
+    await click(button(en.expenses.removeSpend, at(2)));
+    await refuse(0, 'expense_receipt_missing', 'lines.1.receiptFileId');
+    await settled();
+    expect(underTheForm()).toEqual([MISSING]);
+    expect([1, 3].map((n) => says(n, ON_FILE))).toEqual([true, true]);
+    // The next save asks afresh.
+    await save();
+    expect(underTheForm()).toEqual([]);
+  });
+
+  it('says so under the form when the refused job was changed before the answer', async () => {
+    await save();
+    const job = document.getElementById(`${spend(3)}-for`) as HTMLSelectElement;
+    await acted(() => {
+      job.value = '';
+      job.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await refuse(0, 'expense_project_missing', 'lines.2.projectId');
+    await settled();
+    expect(underTheForm()).toEqual([en.errors.expense_project_missing]);
+  });
+
+  it('leaves a photo going up alone when the answer is about the one before it', async () => {
+    await save();
+    let upload: AbortSignal | undefined;
+    sendFile.mockImplementation((_file: File, _for: unknown, controls: { signal: AbortSignal }) => {
+      upload = controls.signal;
+      return new Promise(() => undefined);
+    });
+    await choosePhoto(2);
+    await refuse(0, 'expense_receipt_missing', 'lines.1.receiptFileId');
+    await settled();
+    expect(underTheForm()).toEqual([MISSING]);
+    expect(upload?.aborted).toBe(false);
+    expect(button(en.files.uploader.cancel, at(2))).toBeInstanceOf(HTMLButtonElement);
   });
 
   it('says so at the job no longer the person’s, whose receipt is still saved', async () => {

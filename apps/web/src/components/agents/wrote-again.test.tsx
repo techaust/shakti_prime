@@ -62,6 +62,7 @@ function reply(n: number, answers: Answers | null, over: Partial<InboxItemDto> =
     accountId: id(n + 0x20),
     assigneeId: null,
     refusalReason: null,
+    visitEnded: false,
     project: null,
     answers,
     summary: [],
@@ -77,10 +78,18 @@ function reply(n: number, answers: Answers | null, over: Partial<InboxItemDto> =
 let reads: ReturnType<typeof heldAction>;
 let visibility: DocumentVisibilityState;
 /** The page's answer to its `call`-th read again: what each reply answers now. */
-const answerRead = (call: number, now: Record<number, Answers | null>) =>
+const answerRead = (
+  call: number,
+  now: Record<number, Answers | null>,
+  ended: readonly number[] = [],
+) =>
   reads.answer(call, {
     ok: true,
-    data: Object.entries(now).map(([n, answers]) => ({ id: id(Number(n)), answers })),
+    data: Object.entries(now).map(([n, answers]) => ({
+      id: id(Number(n)),
+      answers,
+      visitEnded: ended.includes(Number(n)),
+    })),
   });
 
 const open = (items: InboxItemDto[]) =>
@@ -179,8 +188,11 @@ describe('a message that comes after the page was read', () => {
     expect(read()).toBe(1);
     const status = question.querySelector('[role="status"]');
     expect(status?.textContent).toBe('');
+    // Out of sight and still there for a screen reader: one not displayed would come with its words.
+    expect(status?.className).toBe('sr-only');
     await answerRead(0, { 1: since(EARLIER) });
     expect(status?.textContent).toContain(sentence('12:30'));
+    expect(status?.className).toBe('');
     await poll();
     await answerRead(1, { 1: since(LATER) });
     expect(status?.textContent).toContain(sentence('13:45'));
@@ -206,6 +218,16 @@ describe('a message that comes after the page was read', () => {
     visibility = 'visible';
     await acted(() => {
       document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(read()).toBe(1);
+    await answerRead(0, { 1: since(EARLIER) });
+    expect(card(1).textContent).toContain(sentence('12:30'));
+  });
+
+  it('shows as soon as the signal returns, without waiting for the next read', async () => {
+    await open([reply(1, asked)]);
+    await acted(() => {
+      window.dispatchEvent(new Event('online'));
     });
     expect(read()).toBe(1);
     await answerRead(0, { 1: since(EARLIER) });
@@ -242,5 +264,37 @@ describe('a message that comes after the page was read', () => {
     await open([task, reply(2, asked)]);
     await ask(1, 'a');
     expect(read()).toBe(0);
+  });
+});
+
+describe('a drafted reply about a visit whose project ends while its card is open', () => {
+  it('leaves the card only to be rejected, says why, and no older read takes that back', async () => {
+    await open([reply(1, asked), reply(2, asked)]);
+    expect(card(1).textContent).toContain(words.approve);
+    await poll();
+    await poll();
+    await answerRead(1, { 1: asked, 2: asked }, [1]);
+    await answerRead(0, { 1: asked, 2: asked });
+    expect(card(1).textContent).toContain(words.visitEnded);
+    expect(card(1).querySelector('[aria-keyshortcuts="A"]')).toBeNull();
+    expect(card(1).querySelector('[aria-keyshortcuts="E"]')).toBeNull();
+    expect(card(1).querySelector('[aria-keyshortcuts="R"]')).not.toBeNull();
+    expect(card(2).textContent).not.toContain(words.visitEnded);
+  });
+
+  it.each([
+    ['question', 'a'],
+    ['Edit dialog', 'e'],
+  ])('says so in the %s already open', async (_where, key) => {
+    await open([reply(1, asked)]);
+    const shown = await ask(1, key);
+    await answerRead(0, { 1: since(EARLIER) }, [1]);
+    const status = shown.querySelector('[role="status"]');
+    expect(status?.textContent).toBe(words.visitEnded);
+    if (key === 'a') {
+      await click(button(words.approve, shown));
+      expect(actions.approveSuggestion).not.toHaveBeenCalled();
+      expect(card(1).textContent).toContain(words.visitEnded);
+    }
   });
 });

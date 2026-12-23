@@ -79,13 +79,24 @@ export function ClaimEditor({
   const [refused, setRefused] = useState<
     ReadonlyMap<string, { receipt: string | null; times: number }>
   >(new Map());
-  /** Sends the claim; a refusal comes back naming its spend, not the place it had when sent. */
+  /** The spends as the form holds them when a refusal comes back. */
+  const spends = useRef(draft.lines);
+  useEffect(() => {
+    spends.current = draft.lines;
+  }, [draft.lines]);
+  /**
+   * Sends the claim; a refusal comes back naming its spend, not the place it had when sent. When
+   * that spend, or the receipt or job it was refused for, has left the form meanwhile, the answer
+   * stays as it is: it names nothing the form shows, so its sentence stands under the form.
+   */
   const naming =
     (send: typeof createExpenseClaim) => async (claim: SentClaim, idempotencyKey?: unknown) => {
       const answer = await send(claim, idempotencyKey);
       const about = answer.ok ? undefined : refusedSpend(answer.field, claim.lines);
       if (about === undefined) return answer;
       const { line, part } = about;
+      const name = partName(line, part);
+      if (!spends.current.some((l) => partName(l, part) === name)) return answer;
       if (part === 'receiptFileId') {
         setRefused((all) =>
           new Map(all).set(line.id, {
@@ -94,7 +105,7 @@ export function ClaimEditor({
           }),
         );
       }
-      return { ...answer, field: partName(line, part) };
+      return { ...answer, field: name };
     };
   const create = useCommand(naming(createExpenseClaim));
   const update = useCommand(naming(updateExpenseClaim));

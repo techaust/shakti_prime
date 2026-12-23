@@ -15,6 +15,7 @@ import {
   createTestUser,
   principalFor,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_ACTION_TYPES } from '../../src/ai/action-types';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -34,6 +35,8 @@ import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 // nobody another suite made can decide what this one files, and removes everything it wrote.
 
 const COMPANY = 47;
+/** Another company, for a chat a draft of this one may not show. */
+const OTHER_COMPANY = 1;
 
 const TASK = 'crm.task.create';
 const FACTS = 'crm.lead.qualification.set';
@@ -380,34 +383,49 @@ describe('a customer who writes again while a drafted reply waits', () => {
   let opportunityId: string;
   let chat: string;
 
-  /** A chat of the customer, about the caller's lead. */
-  async function openChat(): Promise<string> {
+  /** A chat of the customer, about the caller's lead; in the other company, of its own number. */
+  async function openChat(company = COMPANY): Promise<string> {
     const id = newId();
     await write(
       (
         tx,
       ) => tx`insert into whatsapp_threads (id, entity_id, channel_id, account_id, opportunity_id, created_by)
-        values (${id}, ${COMPANY}, ${newId()}, ${accountId}, ${opportunityId}, ${author.id})`,
+        values (${id}, ${company}, ${newId()}, ${accountId}, ${opportunityId}, ${author.id})`,
     );
     return id;
   }
 
-  const message = (threadId: string, from: 'customer' | 'us', minutes: number) =>
-    write(
+  async function message(
+    threadId: string,
+    from: 'customer' | 'us',
+    minutes: number,
+    company = COMPANY,
+  ): Promise<string> {
+    const id = newId();
+    await write(
       (
         tx,
       ) => tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id, status, sent_by, created_at)
-        values (${newId()}, ${COMPANY}, ${threadId}, ${from === 'customer' ? 'inbound' : 'outbound'}, 'text',
+        values (${id}, ${company}, ${threadId}, ${from === 'customer' ? 'inbound' : 'outbound'}, 'text',
                 ${`${from} ${String(minutes)}`}, ${`inbox-rights-${newId()}`}, ${from === 'us' ? 'sent' : null},
                 ${from === 'us' ? caller.id : null}, ${at(minutes)})`,
     );
+    return id;
+  }
 
-  /** A reply drafted on the chat, filed so many minutes after `FILED`. */
-  async function draft(threadId: string, minutes = 0): Promise<string> {
+  /**
+   * A reply drafted on the chat, filed so many minutes after `FILED`; `readMessageId` is the newest
+   * message the assistant had read, which a reply filed before it was kept does not name.
+   */
+  async function draft(threadId: string, minutes = 0, readMessageId?: unknown): Promise<string> {
     const item = await suggestion(REPLY, {
       subjectId: accountId,
       assignee: caller,
-      input: { threadId, body: 'It is in stock.' },
+      input: {
+        threadId,
+        body: 'It is in stock.',
+        ...(readMessageId === undefined ? {} : { readMessageId }),
+      },
     });
     await write((tx) => tx`update inbox_items set created_at = ${at(minutes)} where id = ${item}`);
     return item;
@@ -492,6 +510,69 @@ describe('a customer who writes again while a drafted reply waits', () => {
       wroteAgainAt: at(5).toISOString(),
     });
     expect(await answers(newer)).toMatchObject({ body: 'customer 5', wroteAgainAt: null });
+  });
+
+  it('goes by the newest message the assistant had read, whatever moment the draft was filed', async () => {
+    const read = await message(chat, 'customer', -10);
+    const item = await draft(chat, 0, read);
+    expect(await answers(item)).toMatchObject({ body: 'customer -10', wroteAgainAt: null });
+    // It came while the assistant wrote, before the draft was filed.
+    await message(chat, 'customer', -1);
+    expect(await answers(item)).toEqual({
+      threadId: chat,
+      body: 'customer -10',
+      sentAt: at(-10).toISOString(),
+      wroteAgainAt: at(-1).toISOString(),
+    });
+  });
+
+  it('counts a message delivered after the draft with the moment it was sent, days before', async () => {
+    const read = await message(chat, 'customer', -10);
+    const item = await draft(chat, 0, read);
+    const sent = -10 - 6 * 24 * 60;
+    await message(chat, 'customer', sent);
+    expect(await answers(item)).toMatchObject({
+      body: 'customer -10',
+      wroteAgainAt: at(sent).toISOString(),
+    });
+  });
+
+  it('goes by the moment it was filed when the draft names no message it can read', async () => {
+    const item = await draft(chat, 0, 'not an id');
+    expect(await answers(item)).toMatchObject({ body: 'customer -30', wroteAgainAt: null });
+    await message(chat, 'customer', 5);
+    expect((await answers(item))?.wroteAgainAt).toBe(at(5).toISOString());
+  });
+
+  it('gives nothing of a chat of another company, to a person who reads both', async () => {
+    const both = async (threadId: string, entityId: number) => {
+      const item = await draft(threadId);
+      const gm = await person('general_manager');
+      const reader = principalFor('general_manager', [COMPANY, OTHER_COMPANY], { id: gm.id });
+      // The reader does read the chat itself.
+      const [read] = await asPrincipal(reader, (ctx) =>
+        ctx.tx.execute(sql`select entity_id from whatsapp_threads where id = ${threadId}`),
+      );
+      expect(read).toMatchObject({ entity_id: entityId });
+      return answers(item, reader);
+    };
+    const theirs = await openChat(OTHER_COMPANY);
+    try {
+      await write(
+        (tx) => tx`insert into account_entities (id, account_id, entity_id, created_by)
+          values (${newId()}, ${accountId}, ${OTHER_COMPANY}, ${author.id})`,
+      );
+      await message(theirs, 'customer', -20, OTHER_COMPANY);
+      await message(theirs, 'customer', 5, OTHER_COMPANY);
+      expect(await both(chat, COMPANY)).toMatchObject({ body: 'customer -30' });
+      expect(await both(theirs, OTHER_COMPANY)).toBeNull();
+    } finally {
+      await write(async (tx) => {
+        await tx`delete from whatsapp_messages where thread_id = ${theirs}`;
+        await tx`delete from whatsapp_threads where id = ${theirs}`;
+        await tx`delete from account_entities where account_id = ${accountId}`;
+      });
+    }
   });
 
   it('gives neither the message nor a time to a person who may not read the chat', async () => {
