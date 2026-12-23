@@ -262,3 +262,5 @@ Opus 5.6 at high. Reviewed: `430bc7372` against `main` `fcae5097c`; the two merg
 **Not run by me**
 - No journey: this session may not sign in. Specs read, not run: `dispatch`, `dispatch-gates`, `inventory`, `purchase-orders`, `returns`, `stock-counts`. No screenshot was compared.
 - Resting on the builder's report: the journeys, the three security suites, lint, typecheck, format, copy lint, build, `js-budget` and the `EXPLAIN` figures.
+
+**The slice's own tests I ran** on this database: `dispatch-holds.test.ts` 5 of 5, `dispatch-return-lists.test.ts` 7 of 7.
