@@ -329,10 +329,9 @@ describe('the session', () => {
       if (n === 2) clock.pass(ACCESS_MS);
       return ok(tokenPair(n++));
     });
-    api.me.mockImplementation((token: string) =>
-      token === tokenPair(3).accessToken ? ok(me()) : no('unauthorized'),
-    );
-    expect(await s.withBearer((token) => api.me(token as never))).toMatchObject({ ok: true });
+    const send = (token: string) =>
+      token === tokenPair(3).accessToken ? ok(me()) : no('unauthorized');
+    expect(await s.withBearer(send)).toMatchObject({ ok: true });
     expect(api.refresh).toHaveBeenCalledTimes(2);
     expect(s.getState()).toMatchObject({ status: 'ready' });
     // The time is counted from when the token was asked for, not from when it came.

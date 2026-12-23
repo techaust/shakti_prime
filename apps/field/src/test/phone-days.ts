@@ -135,7 +135,7 @@ function createOffice(now: () => number, note: (event: string) => void) {
   return {
     /** The number of the sign-in the office has now, or undefined when the phone is signed out. */
     signedIn: () => (row === undefined || row.ended ? undefined : row.number),
-    endPhone() {
+    endPhone: () => {
       if (row !== undefined) row.ended = true;
     },
     signIn(): ApiResult<MobileTokenResponse> {
