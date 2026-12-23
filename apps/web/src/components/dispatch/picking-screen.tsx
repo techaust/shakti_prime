@@ -1,27 +1,27 @@
 'use client';
 
-import { Button, Field, Input, toast } from '@shakti/ui';
-import { CloseIcon, DoneIcon, ICON_SIZE } from '@shakti/ui/icons';
+import { Button, Field, toast } from '@shakti/ui';
+import { DoneIcon, PhotoIcon } from '@shakti/ui/icons';
 import { NumberStepper } from '@shakti/ui/number-stepper';
-import { Section } from '@shakti/ui/section';
-import { Camera } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pickDispatch, resolveDispatchScan } from '../../actions/dispatch';
 import { dispatchHref, plainQty } from '../../screens/dispatch';
-import { ScanSaid, useScannedCodes } from '../../screens/scan/scan-field';
+import { CameraDialog, useScannedCodes } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
+import {
+  SerialEntry,
+  WorkCard,
+  WorkLines,
+  WorkProgress,
+  type WorkLine,
+} from '../inventory/bin-work';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { TaskButton } from './dispatch-tasks';
-
-const CameraDialog = dynamic(() =>
-  import('../../screens/scan/scan-field').then((m) => m.CameraDialog),
-);
 
 /** A line of the dispatch as it is picked. */
 export interface PickLine {
@@ -128,13 +128,14 @@ export function PickingScreen({
   };
 
   const back = { href: dispatchHref(dispatchId), label: customer };
-  const progress = (
-    <div aria-hidden className="bg-surface-3 h-2 overflow-hidden rounded-full">
-      <div
-        className="bg-accent h-full rounded-full"
-        style={{ width: `${String((done.length / Math.max(1, lines.length)) * 100)}%` }}
-      />
-    </div>
+  const progress = <WorkProgress done={done.length} all={lines.length} />;
+  const picked = done.map(
+    (each): WorkLine => ({
+      id: each.id,
+      bin: each.bins[0],
+      name: each.itemName,
+      detail: t('pickedQty', { qty: plainQty(each.qtyPicked) }),
+    }),
   );
   if (line === undefined) {
     return (
@@ -146,7 +147,7 @@ export function PickingScreen({
         primary={<TaskButton task="ready">{t('markReady')}</TaskButton>}
       >
         {progress}
-        <Lines title={t('whatYouPicked')} lines={done} />
+        <WorkLines title={t('whatYouPicked')} lines={picked} />
         {children}
       </Page>
     );
@@ -173,7 +174,7 @@ export function PickingScreen({
               setCamera(true);
             }}
           >
-            <Camera aria-hidden />
+            <PhotoIcon aria-hidden />
             {t('scan')}
           </Button>
         ) : (
@@ -185,19 +186,12 @@ export function PickingScreen({
       }
     >
       {progress}
-      <section
+      <WorkCard
         ref={card}
-        tabIndex={-1}
-        aria-label={line.itemName}
-        className="border-border flex flex-col gap-4 rounded-xl border p-4"
-      >
-        <div className="flex items-center gap-4">
-          <span className="bg-accent-soft text-accent-text flex min-h-18 min-w-18 shrink-0 flex-col items-center justify-center rounded-lg px-3">
-            <span className="text-body-dense">{t('bin')}</span>
-            <span className="text-h1">{line.bins[0] ?? t('noBin')}</span>
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <h2 className="text-h3 break-words">{line.itemName}</h2>
+        bin={line.bins[0]}
+        name={line.itemName}
+        about={
+          <>
             <p className="text-text-muted">{line.sku}</p>
             <p aria-live="polite">
               {t('take', { qty: plainQty(String(left)) })}
@@ -210,43 +204,20 @@ export function PickingScreen({
                 {t('alsoIn', { bins: line.bins.slice(1).join(', ') })}
               </p>
             ) : null}
-          </div>
-        </div>
-        {codes.length === 0 ? null : (
-          <ul aria-label={t('scanned')} className="border-border border-t">
-            {codes.map((code) => (
-              <li
-                key={code}
-                className="border-border flex items-center gap-2 border-b py-1 last:border-b-0"
-              >
-                <DoneIcon aria-hidden className={`${ICON_SIZE.inline} text-success shrink-0`} />
-                <span className="min-w-0 flex-1 break-all tabular-nums">{code}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('takeOff', { code })}
-                  onClick={() => {
-                    setCodes(codes.filter((each) => each !== code));
-                    scan.forget();
-                    card.current?.focus();
-                  }}
-                >
-                  <CloseIcon aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+          </>
+        }
+      >
         {line.tracked ? (
-          <TypedSerial
+          <SerialEntry
             key={line.id}
+            id="pick-serial"
+            codes={codes}
+            scan={scan}
             full={!more}
-            take={scan.take}
-            said={
-              scan.outcome === undefined || scan.outcome.kind === 'empty' ? undefined : (
-                <ScanSaid outcome={scan.outcome} />
-              )
-            }
+            onRemoved={(rest) => {
+              setCodes(rest);
+              card.current?.focus();
+            }}
           />
         ) : (
           <Field id="pick-qty" label={t('qty')}>
@@ -270,13 +241,20 @@ export function PickingScreen({
           </div>
         ) : null}
         {pick.failure === undefined ? null : <FailureMessage failure={pick.failure} />}
-      </section>
-      <Lines
+      </WorkCard>
+      <WorkLines
         title={t('next')}
-        lines={open.filter((each) => each.id !== line.id)}
+        lines={open
+          .filter((each) => each.id !== line.id)
+          .map((each) => ({
+            id: each.id,
+            bin: each.bins[0],
+            name: each.itemName,
+            detail: t('take', { qty: plainQty(String(leftOf(each))) }),
+          }))}
         onChoose={choose}
       />
-      <Lines title={t('done')} lines={done} />
+      <WorkLines title={t('done')} lines={picked} />
       {children}
       {camera ? (
         <CameraDialog
@@ -293,112 +271,5 @@ export function PickingScreen({
         />
       ) : null}
     </Page>
-  );
-}
-
-/** The box for a serial number typed or read by a handheld scanner, which presses Enter itself. */
-function TypedSerial({
-  full,
-  take,
-  said,
-}: {
-  /** Every unit is scanned, so the box takes no more. */
-  full: boolean;
-  take: (code: string) => Promise<unknown>;
-  said: ReactNode;
-}) {
-  const t = useTranslations('dispatch.picking');
-  const [typed, setTyped] = useState('');
-  const add = (event: SyntheticEvent) => {
-    event.preventDefault();
-    const code = typed;
-    setTyped('');
-    void take(code);
-  };
-  return (
-    <form onSubmit={add} className="flex flex-col gap-1.5" noValidate>
-      {full ? null : (
-        <Field
-          id="pick-serial"
-          label={t('type')}
-          actions={
-            <Button type="submit" variant="secondary">
-              {t('add')}
-            </Button>
-          }
-        >
-          <Input
-            value={typed}
-            onChange={(event) => {
-              setTyped(event.target.value);
-            }}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            enterKeyHint="done"
-          />
-        </Field>
-      )}
-      <p aria-live="polite">{said}</p>
-    </form>
-  );
-}
-
-/** Items still to come, each of which can be picked first, or items that are picked. */
-function Lines({
-  title,
-  lines,
-  onChoose,
-}: {
-  title: string;
-  lines: readonly PickLine[];
-  onChoose?: (id: string) => void;
-}) {
-  const t = useTranslations('dispatch.picking');
-  if (lines.length === 0) return null;
-  return (
-    <Section title={title}>
-      <ul className="flex flex-col">
-        {lines.map((line) => {
-          const words = (
-            <>
-              <span className="bg-surface-2 min-w-11 shrink-0 rounded-md px-2 py-2 text-center font-semibold">
-                <span className="sr-only">{t('bin')} </span>
-                {line.bins[0] ?? t('noBin')}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold break-words">{line.itemName}</span>
-                <span className="text-text-muted">
-                  {onChoose === undefined
-                    ? t('pickedQty', { qty: plainQty(line.qtyPicked) })
-                    : t('take', { qty: plainQty(String(leftOf(line))) })}
-                </span>
-              </span>
-            </>
-          );
-          const look = 'flex min-h-14 w-full items-center gap-3 py-2 text-left';
-          return (
-            <li key={line.id} className="border-border border-b">
-              {onChoose === undefined ? (
-                <span className={look}>
-                  {words}
-                  <DoneIcon aria-hidden className={`${ICON_SIZE.inline} text-success shrink-0`} />
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className={`${look} hover:bg-surface-2`}
-                  onClick={() => {
-                    onChoose(line.id);
-                  }}
-                >
-                  {words}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
   );
 }

@@ -10711,6 +10711,15 @@
         "none": "No movements yet.",
         "all": "Show all movements"
       }
+    },
+    "shelf": {
+      "bin": "Bin",
+      "noBin": "None",
+      "scanned": "Serial numbers scanned",
+      "takeOff": "Take {code} off",
+      "type": "Or type the serial number",
+      "add": "Add",
+      "showAll": "Show all {count, number}"
     }
   },
   "warranty": {
@@ -13694,15 +13703,9 @@
       "whatYouPicked": "What you picked",
       "saveNext": "Save and go on",
       "save": "Save",
-      "bin": "Bin",
-      "noBin": "None",
       "take": "Take {qty}.",
       "moreToScan": "{count, plural, =0 {All are scanned.} other {{count, number} more to scan.}}",
       "alsoIn": "Also in {bins}",
-      "scanned": "Serial numbers scanned",
-      "takeOff": "Take {code} off",
-      "type": "Or type the serial number",
-      "add": "Add",
       "less": "One less",
       "more": "One more",
       "savePart": "{count, plural, one {Save this one} other {Save these {count, number}}}",
