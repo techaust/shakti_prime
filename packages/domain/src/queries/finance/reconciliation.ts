@@ -185,6 +185,7 @@ interface LinkedRow {
   voucher_date: string;
   party_name: string | null;
   amount: string;
+  link_id: string;
   order_id: string;
   so_no: string | null;
   ref_type: string;
@@ -205,8 +206,9 @@ export function linkedVouchersQuery(
   const after = input.cursor === undefined ? undefined : decodeCursor(LinkedCursor, input.cursor);
   return sql`
     select v.id, v.entity_id, v.type, v.voucher_no, v.voucher_date::text as voucher_date,
-           v.party_name, v.amount::numeric(14, 2)::text as amount, l.sales_order_id as order_id,
-           so.so_no, l.ref_type, l.method, l.applied::numeric(14, 2)::text as applied,
+           v.party_name, v.amount::numeric(14, 2)::text as amount, l.id as link_id,
+           l.sales_order_id as order_id, so.so_no, l.ref_type, l.method,
+           l.applied::numeric(14, 2)::text as applied,
            to_char(v.state_changed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
              as linked_at
       from tally_vouchers v
@@ -240,6 +242,7 @@ export async function listLinkedVouchers(ctx: Ctx, raw: unknown): Promise<Linked
         voucherDate: r.voucher_date,
         partyName: r.party_name,
         amount: r.amount,
+        linkId: r.link_id,
         orderId: r.order_id,
         soNo: r.so_no,
         refType: r.ref_type,

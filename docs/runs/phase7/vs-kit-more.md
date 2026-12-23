@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): parts every screen will use |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, reviewed and fixed on seat 8, Opus 5.6 at high |
-| State | reviewed, its findings fixed, and prepped on `vs-kit` and the `main` of 458 |
-| Next step | the lead: takes today's `main` (one conflict, with 470) and opens the pull request |
+| State | reviewed, its findings fixed and prepared; in the merge queue |
+| Next step | none |
 
 ## Brief
 Section 5 of [the borders between the visual briefs](visual-borders.md) gives the kit what two or more areas ask and `vs-kit` did not build. Read it with [the visual build's rules](visual-build.md), vs-kit's run file with its report, and the brief of each area named, for how it will use the part. **Needs:** `feat/vs-kit`; its review may change a part: take the branch in again when it does.

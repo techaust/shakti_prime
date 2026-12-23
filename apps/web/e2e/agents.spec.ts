@@ -3,6 +3,8 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
+  openVoice,
   projectName,
   showCompany,
   signedInAs,
@@ -81,9 +83,28 @@ test.describe('as a tele-caller', () => {
     await account.goto(href);
     const before = await tasksWithNote(account, note);
 
-    // Keyboard first: focus the card, A approves.
-    await card.focus();
+    // Keyboard first: focus the card, and A asks. Cancel holds the keyboard, so a second A, or
+    // Escape, decides nothing (WCAG 2.2, 2.1.4).
+    await (await hydrated(card)).focus();
     await page.keyboard.press('a');
+    const question = page.getByRole('dialog', { name: 'Approve this suggestion?' });
+    await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    // This suggestion and no other: the list holds several of the same kind for this customer.
+    await expect(question).toContainText('Add a follow-up task. For Kavita Saini.');
+    await expect(question).toContainText(note);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('a');
+    await expect(question).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(card).toBeFocused();
+    // R asks about rejecting, as A does about approving.
+    await page.keyboard.press('r');
+    await expect(page.getByRole('dialog', { name: 'Reject this suggestion?' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeFocused();
+    await page.keyboard.press('a');
+    await question.getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
     await expect(card).toHaveCount(0);
 
@@ -130,10 +151,15 @@ test.describe('as a tele-caller, a suggestion to act on herself', () => {
       const action = request.headers()['next-action'];
       if (request.method() === 'POST' && action !== undefined) sent.push(action);
     });
-    await card.focus();
+    await (await hydrated(card)).focus();
     await page.keyboard.press('a');
     await expect(card).toHaveCount(1);
     await page.keyboard.press('d');
+    const question = page.getByRole('dialog', { name: 'Dismiss this suggestion?' });
+    await expect(question).toContainText('For Kavita Saini.');
+    await expect(question).toContainText(note);
+    expect(sent).toHaveLength(0);
+    await question.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByText('Dismissed. Nothing was changed.')).toBeVisible();
     await expect(card).toHaveCount(0);
     expect(sent).toHaveLength(1);
@@ -185,6 +211,10 @@ test.describe('as an Executive', () => {
       expect(boxes.length).toBeGreaterThan(0);
       for (const box of boxes) expect(await cutShort(box)).toBe(false);
     }
+    // One company's voice spend leaves out talks across several, and says so.
+    await expect(
+      page.getByText('Talks across several companies are counted only under All companies.'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'admin-agents');
   });
@@ -227,6 +257,32 @@ test.describe('as an Executive', () => {
     await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
     await expect(card).toHaveCount(0);
   });
+
+  test('Talk to Shakti is stopped for everyone and started again', async ({ page, context }) => {
+    // The switch is the whole group's, so one project alone works it, and it stays on for one page
+    // load only: the talks' journeys may run beside this one (`openVoice`).
+    test.skip(projectName() !== KILL_SWITCH.project, 'one project works the stop switch');
+    await page.goto('/admin/agents');
+    const voice = page.getByRole('region', { name: 'Talk to Shakti' });
+    await expect(voice.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
+    await (await hydrated(voice.getByRole('button', { name: 'Stop new talks' }))).click();
+    await expect(voice.getByText('New talks are stopped for everyone.')).toBeVisible();
+    const stopped = await context.newPage();
+    try {
+      await Promise.all([stopped.goto('/voice'), expectNoAxeViolations(page)]);
+    } finally {
+      await voice.getByRole('button', { name: 'Let talks start' }).click();
+      await expect(voice.getByText('New talks may start.')).toBeVisible();
+    }
+    // The page as it was served while talks were stopped.
+    await expect(
+      stopped.getByText('Talking to Shakti is stopped for everyone right now.'),
+    ).toBeVisible();
+    await expect(stopped.getByRole('button', { name: 'Start talking' })).toHaveCount(0);
+    await expect(stopped.getByRole('region', { name: 'Type your question instead' })).toBeVisible();
+    await expectNoAxeViolations(stopped);
+    await openVoice(stopped);
+  });
 });
 
 test.describe('as a General Manager', () => {
@@ -240,6 +296,13 @@ test.describe('as a General Manager', () => {
     ).toBeVisible();
     await expect(page.getByRole('combobox', { name: /^Autonomy of / })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop Caller Co-pilot' })).toBeVisible();
+    // What talks cost is theirs to read; the group's stop switch is the Executive's.
+    const voice = page.getByRole('region', { name: 'Talk to Shakti' });
+    await expect(voice.getByText(/^Spent today: /)).toBeVisible();
+    await expect(
+      voice.getByText('Only an Executive stops talks or lets them start again.'),
+    ).toBeVisible();
+    await expect(voice.getByRole('button')).toHaveCount(0);
   });
 });
 

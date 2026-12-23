@@ -27,7 +27,11 @@ export { commands, getCommand } from './command/registry';
 export { executeCommand, executeQuery } from './command/execute';
 export type { ExecuteOptions } from './command/execute';
 export { updateEntity } from './commands/org/update-entity';
-export { archiveEntityChannel, setEntityChannel } from './commands/org/channels';
+export {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from './commands/org/channels';
 export { recordPhoneDnd } from './commands/crm/record-phone-dnd';
 export { sendWhatsAppMessage } from './commands/messaging/send-message';
 export { sendWhatsAppReply } from './commands/messaging/reply';
@@ -83,6 +87,11 @@ export type { FoundIngestSource } from './queries/crm/ingest-sources';
 export { dialCall, recordedDndState } from './commands/calls/dial-call';
 export { playCallRecording } from './commands/calls/play-recording';
 export {
+  deleteVoiceNote,
+  noteWhatsAppVideo,
+  playVoiceNote,
+} from './commands/messaging/voice-notes';
+export {
   attachCallRecording,
   callRecordingKey,
   deleteCallRecording,
@@ -101,6 +110,7 @@ export { placeDial } from './calls/place-dial';
 export {
   dialReadiness,
   dueCallRecordings,
+  dueVoiceNotes,
   ownDialPhone,
   ownProviderCall,
   playableRecordings,
@@ -118,7 +128,7 @@ export {
   unreachableClickToDial,
 } from './ports/click-to-dial';
 export type { ClickToDial, ClickToDialRequest, PlacedProviderCall } from './ports/click-to-dial';
-export { listEntityChannels } from './queries/org/list-channels';
+export { listEntityChannels, listOutOfUseEntityChannels } from './queries/org/list-channels';
 export { dialFacts, dndRecordInput, toDialPlanDto } from './queries/calls/dial-plan';
 export { createLead } from './commands/crm/create-lead';
 export { moveOpportunityStage } from './commands/crm/move-opportunity-stage';
@@ -341,6 +351,7 @@ export {
 } from './queries/platform/stock-alert-counts';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
+export { readDispatchHolds } from './queries/inventory/dispatch-holds';
 export { readDispatchGates, readOrderDispatchGates } from './queries/inventory/dispatch-gates';
 export {
   previewLineAvailability,
@@ -389,7 +400,12 @@ export type {
   PurchaseOrderPdfState,
   PurchaseOrderPrintData,
 } from './queries/procurement/order-queries';
-export { readQuoteComparison, getVendor, listVendors } from './queries/procurement/vendor-queries';
+export {
+  findVendorsNamed,
+  readQuoteComparison,
+  getVendor,
+  listVendors,
+} from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export {
@@ -457,6 +473,7 @@ export { setFeatureFlag } from './commands/admin/set-feature-flag';
 export { revokeMobileDevice } from './commands/field/revoke-device';
 export { listMobileDevices } from './queries/field/devices';
 export {
+  clickToDialOn,
   readFeatureFlags,
   resolveFeatureFlags,
   type FeatureFlagRow,
@@ -484,6 +501,9 @@ export {
   refreshVoiceToken,
   startVoiceSession,
 } from './commands/voice/sessions';
+export { setVoiceStop } from './commands/voice/stop';
+export { readVoiceStopped } from './queries/voice/stop';
+export { readVoiceSpend } from './queries/voice/spend';
 export {
   liveVoiceSession,
   liveVoiceSessionFacts,
@@ -647,6 +667,8 @@ export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads } from './queries/crm/search-leads';
+export { searchRecords, searchRecordsAcross } from './queries/search/records';
+export { recordIsHere } from './queries/shell/record-place';
 export {
   accountQuotes,
   getQuote,
@@ -1057,6 +1079,10 @@ export {
 } from './ai/chief/run-chief';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
+export { holdCallSummary } from './commands/calls/summary-hold';
+export { recordTranscriptFailure } from './commands/calls/transcript-failure';
+export { retryCallTranscript } from './commands/calls/transcript-retry';
+export { callTranscriptStates } from './queries/calls/transcript-states';
 export {
   approveInboxItem,
   completeInboxItem,
@@ -1108,6 +1134,12 @@ export {
   archiveKnowledgeFile,
   reindexKnowledgeFile,
 } from './commands/knowledge/files';
+export { viewKnowledgeFile } from './commands/knowledge/view-file';
+export {
+  openVaultFile,
+  type OpenVaultFile,
+  type UploadPlace,
+} from './queries/knowledge/vault-upload';
 export { recordKnowledgeIndex } from './commands/knowledge/record-index';
 export {
   correctKnowledgeTranscript,
@@ -1140,7 +1172,7 @@ export type {
   IndexKnowledgeOutcome,
   RecordingTranscriber,
 } from './knowledge/index-file';
-export { knowledgeQueryVector } from './knowledge/search';
+export { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from './knowledge/search';
 export {
   bumpPlaybookVersion,
   PLAYBOOK_VERSION_KEY,
@@ -1182,6 +1214,7 @@ export { checkZipArchive } from './imports/zip-guard';
 export {
   listAccountThreads,
   listWaitingThreads,
+  activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -1239,11 +1272,16 @@ export {
   type SendBudget,
   type SendDecision,
   type SendFacts,
+  type SendState,
 } from './messaging/send-checks';
+export { qualityRating } from './messaging/quality';
 export {
   noteConversation,
   budgetFor,
   messagingHealth,
+  noteHeld,
+  qualityIsLow,
+  wasHeld,
   recordQuality,
   tierLimit,
 } from './messaging/budget';
@@ -1521,6 +1559,7 @@ export {
   recordUnavailability,
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
+export { recordLeaveUnavailability } from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
   suggestSlots,

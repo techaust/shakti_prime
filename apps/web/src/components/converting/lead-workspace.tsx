@@ -13,13 +13,13 @@ import { QUOTE_STATE_TONE } from '../../screens/quotes';
 import { nextTab } from '../../screens/sizing';
 import { panelsFor, sizingKindFor } from '../../screens/converting';
 import { CallBar } from '../calling/call-bar';
-import { CallPlan } from '../calling/call-plan';
+import { CallPlan, useCallAllowed } from '../calling/call-plan';
 import { DialNumber, Outcomes, Panel } from '../calling/calling-parts';
+import type { useCallLogging } from '../calling/use-call-logging';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
 import { FailureMessage } from '../screens/failure';
-import type { useCallLogging } from './use-call-logging';
 
 // The sizing form and the quote form load when their panel first opens, so the screen's first
 // load carries neither. Each part loaded later names what stands in its place meanwhile: without
@@ -119,12 +119,15 @@ function Summary({ lead, facts }: { lead: CallLeadDto; facts: ConvertingLeadDto 
 function CallsPanel({
   lead,
   calling,
+  onPlan,
 }: {
   lead: CallLeadDto;
   calling: ReturnType<typeof useCallLogging>;
+  /** Told whether the rules allow the call, for the call bar above the tabs. */
+  onPlan: (lead: string, allowed: boolean) => void;
 }) {
   const t = useTranslations('calling');
-  const { dial, save, picked } = calling;
+  const { dial, saving, picked } = calling;
   const copilot = useCopilot(lead);
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -133,17 +136,18 @@ function CallsPanel({
         shown={calling.shown}
         failure={dial.failure}
         pending={dial.pending}
+        leaving={calling.leaving}
         onShow={calling.showNumber}
       />
-      <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
+      <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
       <Outcomes
         lead={lead}
-        pending={save.pending || calling.leaving}
+        pending={saving || calling.leaving}
         onPick={calling.pick}
         suggestedId={copilot.preselectId}
       />
-      <FailureMessage failure={picked === undefined ? save.failure : undefined} />
-      <CopilotPanel copilot={copilot} />
+      <FailureMessage failure={picked === undefined ? calling.failure : undefined} />
+      <CopilotPanel copilot={copilot} leaving={calling.leaving} />
       <Panel id="converting-activity" title={t('activity.title')}>
         {lead.recentActivity.length === 0 ? (
           <p className="text-text-muted">{t('activity.empty')}</p>
@@ -159,8 +163,8 @@ function CallsPanel({
         <OutcomeDialog
           outcome={picked.outcome}
           need={picked.need}
-          pending={save.pending}
-          failure={save.failure}
+          pending={saving}
+          failure={calling.failure}
           onSave={(detail) => {
             calling.saveCall(picked.outcome, detail);
           }}
@@ -227,6 +231,8 @@ export function LeadWorkspace({
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const panels = panelsFor(facts);
   const active = panels.includes(panel) ? panel : 'calls';
+  // The bar is above the tabs and the call's plan in the calls tab, so what the plan said is here.
+  const { allowed, onPlan } = useCallAllowed(lead.opportunityId);
 
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
     const next = nextTab(panels.indexOf(active), e.key, panels.length);
@@ -238,7 +244,7 @@ export function LeadWorkspace({
   }
 
   const body: Record<ConvertingPanel, ReactNode> = {
-    calls: <CallsPanel lead={lead} calling={calling} />,
+    calls: <CallsPanel lead={lead} calling={calling} onPlan={onPlan} />,
     sizing: (
       <div className="flex flex-col gap-6">
         <QualificationCard
@@ -301,6 +307,7 @@ export function LeadWorkspace({
             change of tab and of lead, and shows a call only on the lead it was placed on. */}
         <CallBar
           lead={lead}
+          allowed={allowed}
           saved={calling.saved}
           leaving={calling.leaving}
           onCall={calling.onDialled}

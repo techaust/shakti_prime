@@ -133,6 +133,8 @@ describe('the Caller Co-pilot’s event workers', () => {
       'crm.opportunity.assigned',
       'agents.brief.requested',
       'calls.dial.completed',
+      // A failed transcript a person asked for again.
+      'calls.transcript.requested',
     ]) {
       expect(workerFor(type)?.ordering).toBe('every');
     }

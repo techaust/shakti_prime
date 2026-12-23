@@ -1,9 +1,11 @@
 import { AGENT_ROLE_KEYS, type AgentRoleKey } from '@shakti/contracts';
 import {
+  activeWhatsAppNumber,
   AGENT_DEFAULTS,
   executeQuery,
   istCalendarDate,
   messagingHealth,
+  qualityRating,
   partSpendKey,
   readAlertCounts,
   spendKey,
@@ -13,7 +15,6 @@ import {
 } from '@shakti/domain';
 import { logger } from '../log';
 import type { AlertName, AlertSink } from '../observability/alerts';
-import { qualityRating } from '../observability/whatsapp-quality';
 import { systemWorkersPrincipal } from './events/system-principal';
 
 /**
@@ -440,12 +441,15 @@ export interface Phase2AlertOptions {
   now: Date;
   /** The database's counts; by default `app.alert_counts()` as `system:workers`. */
   readCounts?: () => Promise<AlertCounts>;
+  /** The WhatsApp number a company has in use; by default read as `system:workers` of the company. */
+  readNumber?: (entityId: number) => Promise<string | null>;
 }
 
 /**
  * The Phase 2 alerts of the hourly jobs check (docs/03-roadmap-appendix/phase2.md §8.1): reads the
  * database's counts as `system:workers` through `app.alert_counts()` (`platform.jobs.check`, no
- * company, no person's grant), and the WhatsApp quality, the portfolio's budget and the day's AI
+ * company, no person's grant), and the WhatsApp quality (by each company's number, read in a request
+ * for that company, which no alert or log carries), the portfolio's budget and the day's AI
  * spend from the key-value store, as Integration Health and the spend caps read them; raises each
  * alert due once per subject and period, and forgets the day's alert of an outage that ended
  * (`rearm`), so a second one is told. A failed read rejects; the jobs check tells it as a
@@ -463,11 +467,21 @@ export async function runPhase2Alerts(
         name: 'alertCounts',
       }))
   )();
-  const messaging = await messagingHealth(
-    keyValue,
-    counts.companies.filter((c) => c.whatsapp).map((c) => c.entityId),
-    now,
-  );
+  const readNumber =
+    options.readNumber ??
+    ((entityId: number) =>
+      executeQuery(
+        systemWorkersPrincipal(entityId),
+        { entityIds: [entityId], requestId },
+        (ctx) => activeWhatsAppNumber(ctx, entityId),
+        { name: 'alertWhatsAppNumber' },
+      ));
+  const numbers: { entityId: number; number: string }[] = [];
+  for (const { entityId, whatsapp } of counts.companies) {
+    const number = whatsapp ? await readNumber(entityId) : null;
+    if (number !== null) numbers.push({ entityId, number });
+  }
+  const messaging = await messagingHealth(keyValue, numbers, now);
   const spend: SpendCount[] = [];
   for (const subject of spendSubjects(counts.companies, counts.agentCaps)) {
     const raw = await keyValue.get(spendSubjectKey(subject, day));

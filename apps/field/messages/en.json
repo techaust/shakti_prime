@@ -59,7 +59,7 @@
     "signingOut": "Signing out…",
     "newer": "Version {version} of Shakti Field is on the Play Store. This version keeps working.",
     "openStore": "Open the Play Store",
-    "unsaved": "Not saved yet: {work}. It is lost if someone else signs in on this phone before you do. Open it and save it, or sign out anyway.",
+    "unsaved": "Not saved yet: {work}. This phone keeps it for you for 30 days after you sign out, and nobody else can see it. Open it and save it, or sign out anyway.",
     "stay": "Stay signed in"
   },
   "update": {
@@ -481,7 +481,9 @@
     "earlier": "Signatures waiting to be sent"
   },
   "drafts": {
-    "notKept": "The phone could not keep what you have typed or photographed here. It may be full: free some space, and leave the app open until this message goes."
+    "notKept": "The phone could not keep what you have typed or photographed here. It may be full: free some space, and leave the app open until this message goes.",
+    "lost": "A form you had not saved is no longer on this phone. The phone keeps one for 30 days after you sign out. Fill it in again if it is still needed.",
+    "lostRead": "OK"
   },
   "photos": {
     "noPosition": "No position: location was off or not found. The photo is kept with its time.",

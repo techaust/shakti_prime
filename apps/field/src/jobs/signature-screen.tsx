@@ -101,7 +101,6 @@ const NOTHING_SIGNED: SignatureDraft = { strokes: [], name: '' };
 
 interface SignatureProps {
   projectId: string;
-  owner: string;
   onBack: () => void;
   /** The router keeps the screen while another shows; its place is found again after. */
   shown?: boolean;
@@ -122,7 +121,6 @@ export function SignatureScreen(props: SignatureProps) {
 
 function JobSignature({
   projectId,
-  owner,
   onBack,
   shown = true,
   capture = deviceCapture,
@@ -130,7 +128,7 @@ function JobSignature({
 }: SignatureProps) {
   const engine = useSyncEngine();
   const [version, setVersion] = useState(0);
-  const records = useJobRecords(engine, owner, version);
+  const records = useJobRecords(engine, engine.owner, version);
   const project = records.projects.find((p) => p.id === projectId);
   const handover = stepsOf(records, projectId).find((s) => s.key === 'handover');
   const draft = useDraft(engine, 'signature', projectId, NOTHING_SIGNED);
@@ -196,7 +194,6 @@ function JobSignature({
           signerName: name,
           position,
           at,
-          owner,
         }),
       )
       .then(() => {

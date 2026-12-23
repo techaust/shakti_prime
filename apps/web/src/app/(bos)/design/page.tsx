@@ -20,10 +20,12 @@ import { BoardPreview } from '../../../components/design/pattern-previews';
 import { MoreView } from '../../../components/design/more-gallery';
 import { PartsView } from '../../../components/design/parts-view';
 import { PrintPreview } from '../../../components/design/print-preview';
+import { menuIconsHref } from '../../../components/shell/menu-icons';
+import { shellNav } from '../../../components/shell/nav-entries';
+import type { ShellNavEntry } from '../../../components/shell/nav-entry';
 import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
-import { visibleNav } from '../../../screens/menu-access';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { spikeLabels, spikeQuote } from '../../../print/fixtures/spike-documents';
 import { renderLabelsHtml } from '../../../print/label-template';
@@ -86,6 +88,7 @@ export default async function DesignPage({
   const { view, reply, sort } = await searchParams;
   const one = (value: typeof reply) => (typeof value === 'string' ? value : undefined);
   const shown = view === 'parts' || view === 'more' ? view : 'tokens';
+  const screens = shellNav(principal.permissions);
   const tabs = (
     <PageTabs label={t('views')}>
       <PageTab current={shown === 'tokens'} asChild>
@@ -111,7 +114,6 @@ export default async function DesignPage({
       </Page>
     );
   }
-  const navIds = visibleNav(principal.permissions).map((item) => item.id);
   // The print spike's quotation lines and label, rendered by the real templates, with no invented
   // person, phone number or company identifier (docs/08-design-system.md §11.1 rule 3): the customer is a place,
   // and company details the workshop has not supplied read as not recorded. The screen's own font
@@ -149,7 +151,7 @@ export default async function DesignPage({
             theme={theme}
             contrast={contrast}
             copy={copy}
-            navIds={navIds}
+            screens={screens}
             card={card}
           />
         ))}
@@ -163,13 +165,13 @@ async function ThemePanel({
   theme,
   contrast,
   copy,
-  navIds,
+  screens,
   card,
 }: {
   theme: Theme;
   contrast: Contrast;
   copy: DesignCopy;
-  navIds: readonly string[];
+  screens: readonly ShellNavEntry[];
   card: { customerName: string; village: string; ownerName: string };
 }) {
   const t = await getTranslations('design');
@@ -359,7 +361,8 @@ async function ThemePanel({
         theme={theme}
         contrast={contrast}
         copy={copy}
-        navIds={navIds}
+        screens={screens}
+        iconSprite={menuIconsHref()}
         rows={contrastRows(theme, contrast)}
       />
 
