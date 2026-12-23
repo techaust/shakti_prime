@@ -164,7 +164,7 @@ RCREF: HR Admin
       { ...facts, invitedBy: '<a href="https://elsewhere.example">Asha</a>' },
     );
     expect(mail.html).toContain('&lt;b&gt;Meena&lt;/b&gt;, your sign-in is ready');
-    expect(mail.html?.match(/<a /g)).toHaveLength(1);
+    expect(mail.html?.match(/<a\s/g)).toHaveLength(1);
     expect(mail.html).not.toContain('href="https://elsewhere');
   });
 

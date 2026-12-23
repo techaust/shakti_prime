@@ -92,6 +92,8 @@ const shared = `
 .label .text .over{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .label .name,.label .before,.label .place{font-weight:510;}
 .label .lead,.package .name{font-weight:590;}
+.label .name{text-wrap:balance;}
+.label .value{display:inline-block;max-width:100%;}
 `;
 
 /** One step's rules for one kind of label: its type sizes, and where the name ends. */
@@ -181,10 +183,12 @@ function words(text: string, width: number, size: number): Html {
 
 function rowHtml(kind: LabelPrint['kind'], row: LabelRow, size: LabelSize, step: LabelStep): Html {
   const { width } = LABEL_BOX[size];
-  const line = (part: LabelPart, text: string, title?: string) =>
-    html`<div class="${part}">
-      ${title === undefined ? '' : `${title} `}${words(text, width, typeOf(kind, part, size, step).size)}
+  const line = (part: LabelPart, text: string, title?: string) => {
+    const said = words(text, width, typeOf(kind, part, size, step).size);
+    return html`<div class="${part}">
+      ${title === undefined ? said : html`${title} <span class="value">${said}</span>`}
     </div>`;
+  };
   const text = line(row.part, row.text, row.title);
   if (row.above === undefined) return text;
   if (row.above.part === 'caption') {

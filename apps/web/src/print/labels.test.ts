@@ -17,7 +17,6 @@ import {
   LABEL_BOX,
   labelStep,
   linesAtMost,
-  rowText,
   typeOf,
   type LabelPart,
 } from './label-fit';
@@ -166,7 +165,13 @@ describe('the label kinds', () => {
     const page = await renderLabelsHtml(spikeBinLabels(1), '50x25');
     expect(page).toContain('<div class="label bin ');
     // Its code whole for whoever hears the page, and in two on the paper.
-    inOrder(page, ['Jaipur godown', 'R04-S01', 'R04-', 'S01', `${en.print.label.hub} JPR`]);
+    inOrder(page, [
+      'Jaipur godown',
+      'R04-S01',
+      'R04-',
+      'S01',
+      `${en.print.label.hub} <span class="value">JPR`,
+    ]);
     expect(page).toMatch(/<div class="before">\s*R04-\s*<\/div><div class="lead">\s*S01\s*<\/div>/);
   });
 
@@ -177,7 +182,7 @@ describe('the label kinds', () => {
       en.print.label.place,
       'Ramesh Kumar Meena',
       'Village Rampura, Chomu',
-      `${en.print.label.challan} ASH/DC/2026-27/000127`,
+      `${en.print.label.challan} <span class="value">ASH/DC/2026-27/000127`,
     ]);
   });
 
@@ -212,7 +217,7 @@ describe('the end of a bin’s code, set large', () => {
     ['DISPATCH', '', 'DISPATCH'],
     ['HALL-DISPATCH', 'HALL-', 'DISPATCH'],
     // Dashes are kept where they stand and count for nothing.
-    ['R01--B-', 'R01--', 'B-'],
+    ['SHELF--B-', 'SHELF--', 'B-'],
     ['RACK-04-B-', 'RACK-', '04-B-'],
   ])('%s: %s and %s', (code, before, end) => {
     expect(binCodeParts(code)).toEqual({ before, end });
@@ -249,6 +254,13 @@ describe('a label holds the longest words the contracts allow (INV-07)', () => {
     expect(step.nameLines).toBe(2);
   });
 
+  it('keeps a bin’s one long word on one line, set smaller', () => {
+    const { size, rows, step } = at({ ...bin, binCode: 'QUARANTINE' });
+    const lead = typeOf('bin', 'lead', size, step).size;
+    expect(rows.find((row) => row.part === 'lead')?.text).toBe('QUARANTINE');
+    expect(linesAtMost('QUARANTINE', LABEL_BOX[size].width, lead)).toBe(1);
+  });
+
   it('sets what a label is read for larger than anything else on it, in every step', () => {
     const labels = [false, true].flatMap((widest) => Object.values(longestLabels(widest)).flat());
     for (const label of [serial, bin, parcel, ...labels]) {
@@ -277,7 +289,8 @@ describe('a label holds the longest words the contracts allow (INV-07)', () => {
         // Whole on the page: every word, whatever tags let a code break between lines.
         const page = (await renderLabelsHtml([label], size)).replaceAll('<wbr />', '');
         for (const row of rows) {
-          expect(page).toContain(rowText(row));
+          expect(page).toContain(row.text);
+          if (row.title !== undefined) expect(page).toContain(row.title);
           if (row.above?.part === 'before') expect(page).toContain(`${row.above.text}${row.text}`);
         }
       });

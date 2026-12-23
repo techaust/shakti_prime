@@ -180,7 +180,7 @@ const STEPS: Record<LabelKind, { steps: readonly LabelStep[]; last: LabelStep }>
   // A bin has no name: the end of its code shrinks until it stands on one line, then breaks.
   bin: {
     steps: [
-      ...[1, 0.87, 0.75, 0.64, 0.54, 0.45].map((lead) => step(lead, true, 1, 1, true)),
+      ...[1, 0.87, 0.75, 0.64, 0.54, 0.45, 0.39, 0.34].map((lead) => step(lead, true, 1, 1, true)),
       ...[0.45, 0.4, 0.36].map((lead) => step(lead, false, 1, 1, true)),
       step(0.36, false, 0.9, 0.9, true),
       step(0.32, false, 0.8, 0.8, true),
@@ -258,7 +258,7 @@ export function shareOf(part: LabelPart, s: LabelStep): number {
 }
 
 /** A row's text as it is printed: its title before it, when it has one. */
-export const rowText = ({ title, text }: LabelRow): string =>
+export const rowText = ({ title, text }: Pick<LabelRow, 'title' | 'text'>): string =>
   title === undefined ? text : `${title} ${text}`;
 
 /** The type of a kind's part on a stock, at a step's share. */
@@ -282,9 +282,12 @@ export function heightAtMost(
   s: LabelStep,
 ): number {
   const { width, gap } = LABEL_BOX[size];
-  const height = (part: LabelPart, text: string, most: number | null) => {
+  const height = (part: LabelPart, row: Pick<LabelRow, 'title' | 'text'>, most: number | null) => {
     const { size: pt, line } = typeOf(kind, part, size, s);
-    const lines = linesAtMost(text, width, pt);
+    // A value that does not fit beside its title stands whole under it.
+    const beside = linesAtMost(rowText(row), width, pt);
+    const lines =
+      row.title === undefined || beside === 1 ? beside : 1 + linesAtMost(row.text, width, pt);
     return Math.min(lines, most ?? lines) * line;
   };
   const points = rows.reduce((sum, row) => {
@@ -292,8 +295,8 @@ export function heightAtMost(
     const over =
       row.above === undefined || (row.above.part === 'caption' && !s.captions)
         ? 0
-        : height(row.above.part, row.above.text, null);
-    return sum + over + height(row.part, rowText(row), most);
+        : height(row.above.part, row.above, null);
+    return sum + over + height(row.part, row, most);
   }, 0);
   return points * MM_PER_POINT + gap * s.rest * (rows.length - 1);
 }
