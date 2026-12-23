@@ -557,4 +557,71 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       await executive.close();
     }
   });
+
+  // On Calling, where `C` dials. It is here, not in click-to-dial.spec.ts, for her calls run one after
+  // another here, and the leads stay off the tele-caller's list, whose weight is measured.
+  test('on Calling, keeps each lead’s own dialled call, and rings nobody on the lead being left', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(240_000);
+    await setClocks(context, callingHours('inside'));
+    await ownPhone(page);
+    const first = await addLead(page, 'Bhanwar Lal Suthar');
+    const second = await addLead(page, 'Shanti Devi Bishnoi');
+    await page.goto('/calling');
+    await expect(page.getByRole('heading', { name: 'Calling', level: 1 })).toBeVisible();
+    await openLead(page, first);
+    const sends = await heldSends(page, '/calling');
+    const bar = page.getByRole('region', { name: 'Call from the screen' });
+    const call = bar.getByRole('button', { name: /^Call/ });
+    const status = bar.getByRole('status');
+    const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
+    const outcome = page
+      .getByRole('region', { name: 'How did the call go?' })
+      .getByRole('button', { name: 'Not reachable' });
+    const activity = page.getByRole('region', { name: 'Recent activity' });
+
+    // A call on each lead, neither saved.
+    await expect(call).toBeEnabled();
+    await page.keyboard.press('c');
+    await expect(ended).toBeVisible({ timeout: 30_000 });
+    await openLead(page, second);
+    await expect(status).toHaveCount(0);
+    await expect(call).toBeEnabled();
+    await page.keyboard.press('c');
+    await expect(ended).toBeVisible({ timeout: 30_000 });
+
+    // The second's is saved: the bar lets go of that call alone.
+    await expect(outcome).toBeEnabled();
+    await page.keyboard.press('3');
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
+    await expect(status).toHaveCount(0);
+
+    // Back on the first, its own call still waits for its outcome, and saves as itself.
+    await openLead(page, first);
+    await expect(ended).toBeVisible();
+    await expect(outcome).toBeEnabled();
+    await page.keyboard.press('3');
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
+    await expect(status).toHaveCount(0);
+    await expect(page.getByText('This call is saved already.')).toHaveCount(0);
+    expect(sends.outcomes()).toHaveLength(2);
+    for (const outcome of sends.outcomes()) expect(outcome).toContain('"providerCallId"');
+
+    // While the second is on its way again, C rings nobody.
+    await expect(call).toBeEnabled();
+    sends.holdOtherLeads();
+    await askFor(page, second);
+    await sends.held();
+    await expect(call).toBeDisabled();
+    await page.keyboard.press('c');
+    await sends.release();
+    await expect(page.getByRole('heading', { name: second, level: 2 })).toBeFocused();
+    await expect(call).toBeEnabled();
+    await openLead(page, first);
+    await expect(call).toBeEnabled();
+    await expect(status).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
 });

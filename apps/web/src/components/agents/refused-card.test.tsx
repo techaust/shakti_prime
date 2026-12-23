@@ -32,6 +32,7 @@ function suggestion(refusalReason: string | null): InboxItemDto {
     assigneeId: '01990000-0000-7000-8000-00000000d004',
     refusalReason,
     project: null,
+    answers: null,
     summary: [],
     fields: [],
     segment: null,

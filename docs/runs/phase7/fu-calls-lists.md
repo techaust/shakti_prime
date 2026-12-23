@@ -164,7 +164,7 @@ The one failure was this slice's: `enum-sync.test.ts` lists every check that nam
 - **9. The item picker** shows the error alone when a search fails.
 - **10. A build packs no `.env`.** `outputFileTracingExcludes` in `next.config.ts` clears the routes: 209 of 217 traces listed the file, 1 after it. The last is the server's start (`instrumentation`), which that setting does not reach, so `packages/db/src/env.ts` also marks its path as not for the build: 0 after both. The check is in `e2e/ocr-trace.spec.ts`, which also asks for the fonts, the guides and Chromium.
 - Help page `imports.md` and the documents' lines on imports, Messages and the build.
-- Migrations after the last merge of `main`: `0446_fu_calls_lists_imports`, `0447_fu_calls_lists_imports_rls`, `0448_fu_calls_lists_vendor_archive`.
+- Migrations after the last merge of `main`: `0447_fu_calls_lists_imports`, `0448_fu_calls_lists_imports_rls`, `0449_fu_calls_lists_vendor_archive`.
 
 **Tests, and what they said on the old code**
 

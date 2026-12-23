@@ -1,5 +1,27 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
+/** In the page: tells the test the action of each send whose answer gives a number's moment. */
+function noteNumberActions(): void {
+  const note = (window as unknown as { noteNumberAction: (action: string) => Promise<void> })
+    .noteNumberAction;
+  const send = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const response = await send(input, init);
+    const action = new Headers(init?.headers).get('next-action');
+    if (action !== null) {
+      response
+        .clone()
+        .text()
+        .then(
+          (answer) => (answer.includes('"dialledAt"') ? note(action) : undefined),
+          // The page went away meanwhile.
+          () => undefined,
+        );
+    }
+    return response;
+  };
+}
+
 /**
  * Holds some of what a calling workspace sends to the server, until released or dropped, so a step
  * can act while an answer is on its way. Every send is kept, held or not. The page sends one thing
@@ -12,19 +34,14 @@ export async function heldSends(page: Page, path: '/calling' | '/converting') {
   let latest = '';
   const sent: { body: string; action: string | undefined }[] = [];
   // Asking for a number carries only the lead, as reading it does, so its sends are told by their
-  // action's id: the one whose answer gives the moment a number was shown.
+  // action's id: the one whose answer gives the moment a number was shown. The page reads its own
+  // copy of each answer: the browser often keeps no body of a streamed answer for `response.text()`.
   let numberAction: string | undefined;
-  page.on('response', (response) => {
-    const action = response.request().headers()['next-action'];
-    if (action === undefined) return;
-    response.text().then(
-      (answer) => {
-        if (answer.includes('"dialledAt"')) numberAction = action;
-      },
-      // A dropped send, or the page went away.
-      () => undefined,
-    );
+  await page.exposeFunction('noteNumberAction', (action: string) => {
+    numberAction = action;
   });
+  await page.addInitScript(noteNumberActions);
+  await page.evaluate(noteNumberActions);
   await page.route(`**${path}*`, async (route) => {
     const body = route.request().method() === 'POST' ? (route.request().postData() ?? '') : '';
     if (body !== '') sent.push({ body, action: route.request().headers()['next-action'] });

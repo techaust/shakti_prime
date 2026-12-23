@@ -1,6 +1,6 @@
 {
-  "id": "074d2123-acf9-4fc5-84d3-b4bc11f6748e",
-  "prevId": "b1b12ccf-4cbf-4158-8d21-c9d36cf4e49c",
+  "id": "c3a2bcd2-93b7-4c62-9a28-3ade2dcbde82",
+  "prevId": "416966d8-1e3c-4d7c-9790-0c039a81f699",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6066,7 +6066,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(name)",
+            "as": "regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -7484,7 +7484,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(village)",
+            "as": "regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -15697,13 +15697,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kept_in_use": {
-          "name": "kept_in_use",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "state": {
           "name": "state",
           "type": "text",
@@ -15879,10 +15872,6 @@
         "import_rows_row_no_check": {
           "name": "import_rows_row_no_check",
           "value": "\"import_rows\".\"row_no\" >= 1"
-        },
-        "import_rows_kept_in_use_check": {
-          "name": "import_rows_kept_in_use_check",
-          "value": "not \"import_rows\".\"kept_in_use\" or (\"import_rows\".\"state\" = 'rolled_back' and \"import_rows\".\"created_id\" is not null)"
         },
         "import_rows_created_check": {
           "name": "import_rows_created_check",
@@ -35197,22 +35186,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "serials_vendor_idx": {
-          "name": "serials_vendor_idx",
-          "columns": [
-            {
-              "expression": "vendor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"serials\".\"vendor_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -44333,12 +44306,6 @@
           "notNull": true,
           "default": true
         },
-        "archived_by_import": {
-          "name": "archived_by_import",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -44496,10 +44463,6 @@
         "vendors_kind_check": {
           "name": "vendors_kind_check",
           "value": "\"vendors\".\"kind\" in ('supplier', 'contractor')"
-        },
-        "vendors_archived_by_import_check": {
-          "name": "vendors_archived_by_import_check",
-          "value": "\"vendors\".\"archived_by_import\" is null or not \"vendors\".\"is_active\""
         },
         "vendors_notes_check": {
           "name": "vendors_notes_check",

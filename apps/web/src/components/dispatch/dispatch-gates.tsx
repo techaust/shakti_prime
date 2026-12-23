@@ -88,9 +88,10 @@ export async function OrderDispatchChecks({
  * only, never an amount or a lender), with a way to the order's Loan section for a person who may
  * open that order; and the made-in-India (DCR) panels where the order's project or quote is under a
  * DCR scheme, each item or serial that would hold the dispatch with its reason. A holder of
- * `inventory.stock.adjust` records a certificate number on the serials missing one. Send off stays
- * offered: the command refuses with the catalogue's sentence. A transfer has only the e-way bill's
- * check, and a dispatch nothing holds shows no section.
+ * `inventory.stock.adjust` records a certificate number on the serials missing one. While any holds
+ * the dispatch, Send off is not offered (`DispatchWaits` names what is missing and who records it),
+ * and the command would refuse it. A transfer has only the e-way bill's check, and a dispatch
+ * nothing holds shows no section.
  */
 export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }) {
   const t = await getTranslations('dispatch.gates');

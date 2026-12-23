@@ -40,6 +40,7 @@ function suggestion(n: number, autonomy: InboxItemDto['autonomy']): InboxItemDto
     segment: null,
     note: null,
     consentChannel: null,
+    answers: null,
     createdAt: '2030-03-05T10:00:00.000Z',
   };
 }
