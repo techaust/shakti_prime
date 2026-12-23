@@ -364,6 +364,18 @@ No new index is needed. One run each on this VM; the command was timed with the 
 
 **Skills loaded:** `add-command`, `add-table`, `web-design-guidelines` (its list is on a site outside the registries, so the design guide was used instead), `vercel-react-best-practices`. One run of mine ended on its time limit and left its server; I stopped it by its process ids. None is running.
 
+### 23-12-2026, the lead's answers to this second review
+
+Fix every finding of this review in the fix lane (704), 1 to 8 first, each with its test where code changes. Where a choice is open:
+- **4:** a Store Manager does not need a team. "Need a team" names team leads, and callers whose role is to call; a Store Manager without one stands in the second list, "work without a team", with a sentence that this is as it should be when the shop is no part of a sales team. DEPLOY and the cutover's check then name who must have one, and can be met.
+- **5:** Add a team stands at the top of the page whatever the lists hold. Each list shows ten and "Show all". When a company has no team, its first line is Add a team in this company, not a name.
+- **6:** the sentence has three cases: nobody in this company can review (ask an Executive for a team lead or a General Manager); somebody can but the lead has no team (give it to a person in a team); only the person themself could (another person must). Whoever reads it is never told to ask themself.
+- **7:** as seat 20's finding 2, already in hand.
+- **8:** the loader makes one team by the command and puts the reviewers in it.
+- **13:** the teams are read when the form opens.
+- **16:** not here. It goes to `vs-leads`, whose list is new, with the check weighing a page of 50 leads.
+- **17:** print the file's last lines when the server could not start; the owner's `checks-ok` covers it with the rest.
+
 ## Review
 
 ### 23-12-2026, seat 9 (cloud, Opus 5.6 at high): the second review, by use, at `4668a7ecd`
