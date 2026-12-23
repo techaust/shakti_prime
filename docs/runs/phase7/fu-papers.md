@@ -5,9 +5,9 @@
 | Branch | `fix/fu-papers` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what customers, vendors and the electricity company read |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early-check build on seat 17, Opus 5.6 at high |
-| State | early check: points 1 and 3 built but for their dialogs |
-| Next step | the lead reads the early check, then a `continue` lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and build on seat 17, Opus 5.6 at high |
+| State | built: all ten points |
+| Next step | review |
 
 ## Brief
 The look of the papers is the design proposal's; this slice repairs what they say, cut off or leave out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-print-mail:docs/14-reviews/2026-12-ux-audit/print-mail.md`. **Needs:** nothing unmerged.
@@ -97,5 +97,66 @@ The one failure was the privacy register asking for a `label_sheet` row in its f
 3. **Point 4, F15 is answered:** a delivery cannot print "stock transfer". A challan exists from `ready` on, and `dispatches_value_check` requires a value from then for every kind but a transfer. Only the template's fallback allows it, and point 4 will tighten that.
 
 **Not started:** the dialogs of points 1 and 3 with their journeys, and points 2 and 4 to 10.
+
+### 23-12-2026, seat 17 (cloud): done
+All ten points are built. Skills loaded: `add-command`, `vercel-react-best-practices`. Migrations 0416 to 0418 add no table.
+
+**What was built**
+
+| Point | What it does now |
+|---|---|
+| 1 | The Edit dialog of a company has "How to reach the company": phone, email, website. An empty box means not recorded. |
+| 2 | A label sets its words smaller by steps until they fit (`print/label-fit.ts`). An item code, a serial or a bin code of the longest length allowed prints whole; only a serial label's item name may end in "…". |
+| 3 | A dispatch that is ready or in transit has Print the labels, and Print again with its reason, for holders of `inventory.stock.move`. |
+| 4 | A challan names the hub the goods left from, with its address; a transfer gives both. Only a transfer is called one (0416). |
+| 5 | The invitation says who invited, for which companies, that the link works for one day and what to do after. The wrong-password mail gives the time and the menu's own names. |
+| 6, F21 | Beside the button that makes a quote, a proforma, a pack or a kit, a note lists what is not recorded and the screen each detail is recorded on. Making it stays possible. The pack no longer prints the office's list. The kit leaves out a certificate not filed and a date not recorded (0418: `app.discom_pack_preview()`, `app.handover_kit_gaps()`). |
+| 7 | A purchase order prints the hub's address and its note; its mail is signed with the sender's name (0417). The form's box is now "Note to the vendor", since the vendor reads it. |
+| 8 | An empty count says so; the pack's diagram has the same margin on both sides; the proof page prints the UPI ID. |
+| 9 | Every PDF is tagged, with the local and the hosted Chromium. |
+| 10 | The salary workbook's headings wrap and stay in view; it prints on A4 landscape, one page wide. |
+
+**What tagging adds** (median of 7, untagged to tagged, hosted Chromium): quote 189 to 196 ms and 26 to 59 KB; pack 228 to 229 ms and 37 to 91 KB; kit 214 to 218 ms and 43 to 98 KB; 500 labels 791 to 987 ms and 1,140 to 1,810 KB.
+
+**Tests added:** 32 cases: web units 23, domain unit 1, domain on Postgres 6, journeys 2. Assertions were added to existing tests of the challan's hub, the purchase order, the invitation, the dispatch and pack journeys, the reader definers' list, the Phase 4 sweep and the two-pool comparison. Expectations that changed because the paper changed: the pack's list on its cover, and the kit's "Not recorded yet" and empty net meter page.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm lint` (whole repository), `pnpm typecheck`, `pnpm format:check`, `pnpm copy-lint` | pass |
+| Unit tests, every workspace, uncached | 12 tasks pass (web 1779, domain 4253, contracts 380, db 208) |
+| `pnpm build`, `js-budget` | pass, 137 pages within budget |
+| `db:docs`, `machines:docs` | nothing stale |
+| `pnpm test:security`, last whole run | db 3554 pass; domain 2755 pass; **web 749 pass, 2 failed, 3 skipped** |
+| Web suite, first run on the same database, same web code | 751 pass, 3 skipped |
+| Journeys of the screens touched, three projects, pictures not compared | 179 passed and 4 cases failed; after the fixes the 4 failing specs ran again whole: 65 passed, 0 failed |
+| `check-doc-links.py` | one line: this run file is an orphan until a page links it, as before |
+
+**No single run of the security suite was green from end to end.** Each test passed in at least one run on the final code, and each remaining failure comes from running on a used database:
+- `orchestrator-scan.test.ts` found the project its own earlier run left; `sync.test.ts` pages by three up to 100 pages, and the projects of several runs no longer fit. Both fail every time on this database now.
+- `alert-counts.test.ts` and `attendance-review.test.ts` failed after the journeys, on a row each that `e2e:seed` makes. I deleted one such row, the holiday of 06-10-2026, from this slot's test database before the last run.
+- `salary-sheets.test.ts` failed in two earlier runs on a duplicate month. It picks one of 34 years at random and its rows stay, so a repeat is the likely cause; the year picked is not logged, so this is not proven.
+
+A run on a fresh database, before any journey, settles it; CI's is one.
+
+**Found by the journeys and the suites, and fixed:** the note of point 6 first showed raw message names, since its words were not in the lists sent to the browser (`i18n/client-namespaces.ts`); two new journey steps looked for the wrong text; the Phase 4 sweep and the two-pool comparison lacked the new reads.
+
+**Baselines that will change** (worked out from the change, not compared; none was made): `print-label-serial`, `print-label-package`, `print-proof`, `print-discom-pack`, `print-handover-kit`, and wherever the note shows: `discom-packs-card`, `subsidy-tab`, `project-handover`, `quote-builder`, `quote-page`, `finance-order-payments-accounts`.
+
+**`EXPLAIN`:** no new list or search. The two reads of point 6 are of one gate or one project and were not measured; the package labels' figure is in the early check.
+
+**Assumptions**
+1. The note of point 6 is a bordered box of text, made of classes other notes use. It is the one new thing on a screen, so the visual build should look at it.
+2. A quote and a proforma are checked for the company's address, GSTIN and bank account; a pack and a kit for the address and GSTIN with their own records. A missing phone, email or website is not named.
+3. The kit's certificates are named only when the company's document requirements ask for them in that project's flow.
+4. After the handover, warranty dates cannot be added, and the note says so.
+5. A person who may make a paper but not open it sees no note.
+
+**For the lead**
+1. **Label sheets are never deleted**, which is the owner's question. No sweep is built.
+2. **Scanning a package's label answers "unknown".** It is not in this slice.
+3. `print/documents.ts` changes in this lane only so that the proof page gets the UPI ID (13 lines added, 3 removed); `render-job.ts` is not changed in this lane.
+4. Help pages: three lines, for Companies, Dispatch and Stock.
 
 ## Review
