@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { schema } from '@shakti/db';
 import { sqlUse } from '@shakti/db/testing';
@@ -21,6 +21,8 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../../src');
 interface Reach {
   tables: Set<string>;
   functions: Set<string>;
+  /** The places it takes a company from the request, not only asks whether one is in it. */
+  companies: Set<string>;
   /** Names the declaration uses, to follow: `file#name`, or `file#*` for all a file declares. */
   uses: Set<string>;
 }
@@ -192,9 +194,55 @@ function isDigest(node: ts.Expression): boolean {
     : ts.isPropertyAccessExpression(called) && isDigest(called.expression);
 }
 
+/** The request's companies, or the one of them, however the code reaches them. */
+const REQUEST_COMPANIES = /^(ctx|context|principal|ctx\.principal)$/;
+/** Checks that only ask whether a company is among the request's, and refuse when it is not. */
+const COMPANY_CHECKS = ['assertEntityInScope', 'assertJobCompaniesCovered'];
+
+/**
+ * The text of a place that takes a company from the request: `ctx.activeEntityId`, or
+ * `ctx.entityIds` used for anything but asking whether a company is among them; and an audit or
+ * timeline row that names no company, which the runner files under the request's one.
+ */
+function companyFromRequest(n: ts.Node): string | undefined {
+  if (
+    ts.isCallExpression(n) &&
+    ts.isPropertyAccessExpression(n.expression) &&
+    ['audit', 'activity'].includes(n.expression.name.text) &&
+    n.expression.expression.getText() === 'ctx'
+  ) {
+    const [row] = n.arguments;
+    const names =
+      row !== undefined &&
+      ts.isObjectLiteralExpression(row) &&
+      row.properties.some((p) => p.name?.getText() === 'entityId' || ts.isSpreadAssignment(p));
+    return names ? undefined : `${n.expression.getText()} names no company`;
+  }
+  if (!ts.isPropertyAccessExpression(n) || !REQUEST_COMPANIES.test(n.expression.getText())) return;
+  if (n.name.text === 'activeEntityId') return n.getText();
+  if (n.name.text !== 'entityIds') return undefined;
+  const { parent } = n;
+  if (
+    ts.isPropertyAccessExpression(parent) &&
+    parent.name.text === 'includes' &&
+    ts.isCallExpression(parent.parent)
+  ) {
+    return undefined;
+  }
+  if (ts.isCallExpression(parent) && COMPANY_CHECKS.includes(parent.expression.getText())) return;
+  return (ts.isCallExpression(parent) || ts.isElementAccessExpression(parent) ? parent : n)
+    .getText()
+    .replaceAll(/\s+/g, ' ');
+}
+
 export interface CommandWrites {
   tables: Set<string>;
   functions: Set<string>;
+  /**
+   * Where it takes a company from the request itself (`companyFromRequest()`), as `file: text`: what
+   * such a command writes follows the company in view, not one its caller named.
+   */
+  companies: Set<string>;
 }
 
 export interface ScannedCommands {
@@ -234,7 +282,12 @@ export function scanCommandWrites(): ScannedCommands {
     const file = id.slice(0, at);
     const mod = modules.get(file);
     const node = mod?.declarations.get(id.slice(at + 1));
-    const reach: Reach = { tables: new Set(), functions: new Set(), uses: new Set() };
+    const reach: Reach = {
+      tables: new Set(),
+      functions: new Set(),
+      companies: new Set(),
+      uses: new Set(),
+    };
     reaches.set(id, reach);
     if (mod && id.endsWith('#*')) {
       for (const name of mod.exports.keys()) reach.uses.add(locate(`${file}#${name}`) ?? id);
@@ -269,6 +322,8 @@ export function scanCommandWrites(): ScannedCommands {
       return used.unread;
     };
     const visit = (n: ts.Node) => {
+      const taken = companyFromRequest(n);
+      if (taken !== undefined) reach.companies.add(`${relative(SRC, file)}: ${taken}`);
       if (ts.isCallExpression(n)) {
         const [arg] = n.arguments;
         const called = n.expression;
@@ -312,7 +367,11 @@ export function scanCommandWrites(): ScannedCommands {
   const commands = new Map<string, CommandWrites>();
   for (const [file, mod] of modules) {
     for (const [name, constant] of mod.commands) {
-      const total: CommandWrites = { tables: new Set(), functions: new Set() };
+      const total: CommandWrites = {
+        tables: new Set(),
+        functions: new Set(),
+        companies: new Set(),
+      };
       const seen = new Set<string>();
       const waiting = [`${file}#${constant}`];
       for (let id = waiting.pop(); id !== undefined; id = waiting.pop()) {
@@ -321,6 +380,7 @@ export function scanCommandWrites(): ScannedCommands {
         const reach = reachOf(id);
         reach.tables.forEach((t) => total.tables.add(t));
         reach.functions.forEach((f) => total.functions.add(f));
+        reach.companies.forEach((c) => total.companies.add(c));
         waiting.push(...reach.uses);
       }
       commands.set(name, total);
