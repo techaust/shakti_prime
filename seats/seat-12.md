@@ -1,15 +1,15 @@
 seat: 12
 max_agents: 2
-updated: 23-12-2026 22:47 UTC
+updated: 23-12-2026 23:08 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 800
-role: prep
+lane: 808
+role: fix
 branch: feat/vs-public
 run_file: docs/runs/phase7/vs-public.md
 wait_for: none
-done_when: report: vs-public pictures
-note: Excellent fixes. The lead has taken main in (3e5a33a7c; en.json joined, no migration) and GitHub runs everything on it. GitHub cannot make a new picture, so yours are the pictures alone: on a fresh database, with e2e:snap in the Linux image, public.spec.ts, privacy.spec.ts and session.spec.ts, one project at a time, --update-snapshots=changed; each opened, the old ones no test names any more taken out. Changes elsewhere come from GitHub's run and are the lead's. Then git merge origin/feat/vs-public, commit, push once. A fault you see in a picture, you mend. Seat 20 checks the fixes beside this.
+done_when: report: vs-public last points
+note: Fine pictures, thank you. Three small ones, then it is ready: N1 of seat 20's check (the form itself is remembered, with a journey of four quick presses before the scripts), N3 (one line), and the journey 'on paper the privacy notice is light' waits for the theme to have changed before it reads a colour (expect.poll or toHaveCSS), run 40 times in each desktop project. Only what these touch is run again.
 
 lane: 790
 role: review
