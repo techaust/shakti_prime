@@ -33,6 +33,7 @@ import {
   rowProblemKey,
   rowValue,
   rowViews,
+  shownRowState,
   STALL_AFTER_MS,
   stepOf,
   stepStatus,
@@ -230,6 +231,18 @@ describe('the rows of the check step', () => {
   it('offers the rows that may already be on the list only when there are some', () => {
     expect(rowViews(0)).toEqual(['attention', 'valid', 'skipped', 'committed', 'all']);
     expect(rowViews(2)).toEqual(ROW_VIEWS);
+  });
+
+  it('reads a row as added after an undo that leaves its change as it is', () => {
+    const undone = { state: 'rolled_back', createdType: null } as const;
+    expect(shownRowState(undone, 'items')).toBe('committed');
+    expect(shownRowState(undone, 'pin_codes')).toBe('committed');
+    expect(shownRowState({ ...undone, createdType: 'account_link' }, 'accounts')).toBe('committed');
+    expect(shownRowState({ ...undone, createdType: 'item' }, 'items')).toBe('rolled_back');
+    expect(shownRowState({ ...undone, createdType: 'vendor_update' }, 'vendors')).toBe(
+      'rolled_back',
+    );
+    expect(shownRowState({ state: 'valid', createdType: null }, 'items')).toBe('valid');
   });
 
   it('names every kind of row by two fields its file can hold', () => {

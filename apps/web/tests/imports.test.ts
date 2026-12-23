@@ -704,11 +704,38 @@ describe('the rows to correct, as the screen downloads them (visual audit P27)',
       problem: (e) => `${e.field}: ${e.code}.`,
     });
     expect(csv.split('\r\n')).toEqual([
-      'Name,Mobile,Village,Notes,What to correct',
+      '\uFEFFName,Mobile,Village,Notes,What to correct',
       `Wrong number,12345,Churu,'=1+1 UID XXXXXXXX${inNotes.slice(-4)},phone: phone_invalid.`,
       '',
     ]);
     expect(csv).not.toMatch(new RegExp(`${aadhaar.slice(0, 8)}|${inNotes.slice(0, 8)}`));
+  });
+
+  it('is taken as it was once corrected and sent back, a number written +91 included', async () => {
+    const number = phone();
+    const spaced = `+91 ${number.slice(-10, -5)} ${number.slice(-5)}`;
+    const perPipeline = { ...mapping, columns: { ...mapping.columns, pipelineKey: 'Pipeline' } };
+    const checked = async (csv: string, name: string) => {
+      const job = await startedJob(csv, name);
+      ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping: perPipeline }));
+      const previewed = ok(await previewImportJob({ entityId: 1, jobId: job.id }));
+      const rows = ok(await listImportRows({ entityId: 1, jobId: job.id }));
+      return { job, previewed, rows };
+    };
+    const first = await checked(
+      `Name,Mobile,Village,Pipeline\nगोपाल,${spaced},Sikar,no_such_pipeline\n`,
+      'sent-first.csv',
+    );
+    expect(first.rows.rows[0]?.errors.map((e) => e.code)).toEqual(['pipeline_unknown']);
+    const csv = correctionsCsv(first.job.columns, first.rows.rows, {
+      heading: 'What to correct',
+      problem: (e) => `${e.field}: ${e.code}.`,
+    });
+    // No spreadsheet works the number out, and the pipeline is the one thing the person corrects.
+    expect(csv).toContain(`'${spaced}`);
+    const second = await checked(csv.replace('no_such_pipeline', 'farmer_pumps'), 'sent-again.csv');
+    expect(second.previewed).toMatchObject({ validRows: 1, invalidRows: 0 });
+    expect(second.rows.rows[0]?.raw).toMatchObject({ Name: 'गोपाल', Mobile: spaced });
   });
 });
 

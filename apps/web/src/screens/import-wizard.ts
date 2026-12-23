@@ -51,8 +51,13 @@ export const ROW_STATE_TONE: Record<ImportRowState, StatusTone> = {
  * given another company, or an item or post office it changed, which names no record) still reads
  * as added, as the counts have it.
  */
-export function shownRowState(row: Pick<ImportRowDto, 'state' | 'createdType'>): ImportRowState {
-  const stays = row.createdType === null || row.createdType === 'account_link';
+export function shownRowState(
+  row: Pick<ImportRowDto, 'state' | 'createdType'>,
+  kind: ImplementedImportKind,
+): ImportRowState {
+  const stays =
+    row.createdType === 'account_link' ||
+    (row.createdType === null && (kind === 'items' || kind === 'pin_codes'));
   return row.state === 'rolled_back' && stays ? 'committed' : row.state;
 }
 

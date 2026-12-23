@@ -148,6 +148,24 @@ describe('the check step of a vendor list', () => {
   });
 });
 
+describe('an opening stock file with rows to correct', () => {
+  const stock = { kind: 'opening_stock', mapping: null } as const;
+
+  it('says to correct every row before any is added, since the rest cannot follow', () => {
+    const said = html(check.openingHelper);
+    const page = render(stock);
+    expect(page).toContain(said);
+    expect(page).toContain(check.correctRows);
+    expect(render({ ...stock, invalidRows: 0 })).not.toContain(said);
+    expect(render()).not.toContain(said);
+  });
+
+  it('offers no rows to correct once its stock is added', () => {
+    expect(render({ ...stock, ...added })).toContain(en.imports.reconcile.downloadCsv);
+    expect(render({ ...stock, ...added })).not.toContain(check.correctRows);
+  });
+});
+
 describe('the end of an import', () => {
   it('counts what happened to each row, and leads on to what it added (P29)', () => {
     const page = render(added, { to: '/procurement/vendors' });

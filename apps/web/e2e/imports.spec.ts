@@ -257,7 +257,7 @@ test.describe('as an Executive', () => {
     const chunks: Buffer[] = [];
     for await (const chunk of await saved.createReadStream()) chunks.push(chunk as Buffer);
     expect(Buffer.concat(chunks).toString('utf8').split('\r\n')).toEqual([
-      'Vendor,GSTIN,Town,Remarks,What to correct',
+      '\uFEFFVendor,GSTIN,Town,Remarks,What to correct',
       `,,Kota,"'=1+1, run ${run}",Vendor name: This is missing. Add it in your file.`,
       '',
     ]);

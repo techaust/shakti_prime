@@ -2,6 +2,9 @@ import { ListImportRowsInput, newId, type ImportRowDto } from '@shakti/contracts
 import { describe, expect, it } from 'vitest';
 import { CORRECTIONS_PAGE, correctionsCsv } from './import-corrections';
 
+/** The mark that tells Excel the file is UTF-8, at the head of every download. */
+const MARK = '\uFEFF';
+
 const words = {
   heading: 'What to correct',
   problem: (e: ImportRowDto['errors'][number]) => `${e.field}: ${e.code}.`,
@@ -24,7 +27,7 @@ describe('the download of the rows to correct', () => {
         words,
       ).split('\r\n'),
     ).toEqual([
-      'Name,Mobile,Notes,What to correct',
+      `${MARK}Name,Mobile,Notes,What to correct`,
       '"Prakash, Kekri",12345,,phone: phone_invalid. village: too_long.',
       '',
     ]);
@@ -42,7 +45,7 @@ describe('the download of the rows to correct', () => {
       words,
     );
     expect(csv.split('\r\n').slice(0, 2)).toEqual([
-      "'=cmd,Name,What to correct",
+      `${MARK}'=cmd,Name,What to correct`,
       `'@SUM(A1),"'=HYPERLINK(""x"")",row: invalid.`,
     ]);
   });
@@ -59,7 +62,7 @@ describe('the download of the rows to correct', () => {
         ],
         words,
       ).split('\r\n'),
-    ).toEqual(['Vendor,What to correct', 'Balaji,gstin: invalid.', '']);
+    ).toEqual([`${MARK}Vendor,What to correct`, 'Balaji,gstin: invalid.', '']);
   });
 
   it('asks for as many rows at a time as the query answers', () => {

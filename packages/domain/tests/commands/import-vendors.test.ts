@@ -10,12 +10,14 @@ import {
   createReadyImportFile,
   createTestPrincipal,
   testGstin,
+  testPhone,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { Command } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { createLead } from '../../src/commands/crm/create-lead';
 import { commitImportBatch, commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
@@ -25,6 +27,7 @@ import { archiveVendor, createVendor } from '../../src/commands/procurement/vend
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
+import { stockFixture } from '../stock/stock-fixture';
 
 afterAll(async () => {
   // This file's items leave the catalogue when it ends (see procurement.test.ts).
@@ -297,6 +300,68 @@ describe('the vendors import kind', () => {
       (m) => m<{ name: string }[]>`select name from vendors where id = ${usedId}`,
     );
     expect(named?.name).toBe(`Rollback used ${tag} two`);
+  });
+
+  it('archives on rollback a vendor an order, a serial or a claim of any company names', async () => {
+    const [free, ordered, supplied, claimed] = [fresh(), fresh(), fresh(), fresh()];
+    const job = await committedJob(
+      [
+        'Supplier,GSTIN,City',
+        `Undo free ${tag},${free},Jaipur`,
+        `Undo ordered ${tag},${ordered},Kota`,
+        `Undo supplied ${tag},${supplied},Ajmer`,
+        `Undo claimed ${tag},${claimed},Pali`,
+      ].join('\n'),
+    );
+    const stock = await stockFixture(executive.id);
+    const customer = await run(executive, createLead, {
+      entityId: 1,
+      pipelineKey: 'farmer_pumps',
+      contact: { name: `Undo customer ${tag}`, phone: testPhone() },
+      account: { type: 'farm' },
+    });
+    const ids = await Promise.all([ordered, supplied, claimed].map(vendorId));
+    const [orderedId, suppliedId, claimedId] = ids.map((id) => id ?? '');
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // The order and the serial are another company's: the list of vendors is the group's.
+        await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id,
+                                              state, drafted_by, place_of_supply_state_code,
+                                              created_by)
+          values (${newId()}, 2, ${`UNDO/${stock.tag}/1`}, ${orderedId ?? ''}, ${stock.hub}, 'draft',
+                  ${executive.id}, '08', ${executive.id})`;
+        await tx`insert into serials (id, entity_id, item_id, serial_no, state, vendor_id, created_by)
+          values (${newId()}, 2, ${stock.pump}, ${`UNDO-${stock.tag}`}, 'scrapped', ${suppliedId ?? ''},
+                  ${executive.id})`;
+        await tx`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state,
+                                              vendor_id, created_by)
+          values (${newId()}, 1, ${`UNDO/${stock.tag}/WC`}, ${customer.account.id}, 'No water flow',
+                  'raised', ${claimedId ?? ''}, ${executive.id})`;
+      }),
+    );
+    const undone = await run(executive, rollbackImportJob, { entityId: 1, jobId: job.id });
+    expect(undone.state).toBe('rolled_back');
+    expect(await vendorId(free)).toBeUndefined();
+    for (const gstin of [ordered, supplied, claimed]) expect(await activeOf(gstin)).toBe(false);
+  });
+
+  it('asks every table that names a vendor before it removes one', async () => {
+    // A table that refers to vendors later stops the whole undo until the definer asks it too.
+    const [found] = await asMigrator(
+      (m) => m<{ tables: string[]; body: string }[]>`
+        select array_agg(distinct c.conrelid::regclass::text) as tables,
+               pg_get_functiondef('app.import_vendors_undo(smallint,uuid,uuid[])'::regprocedure) as body
+          from pg_constraint c where c.contype = 'f' and c.confrelid = 'vendors'::regclass`,
+    );
+    expect(found?.tables).toEqual(
+      expect.arrayContaining([
+        'purchase_orders',
+        'serials',
+        'warranty_claims',
+        'project_cost_lines',
+      ]),
+    );
+    for (const table of found?.tables ?? []) expect(found?.body).toContain(`public.${table} `);
   });
 
   it('merges an address cell by cell: a blank cell keeps what the vendor has (review M5)', async () => {

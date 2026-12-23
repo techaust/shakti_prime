@@ -24,6 +24,7 @@ import { commitImportBatch, commitImportJob } from '../../src/commands/imports/c
 import { createImportJob } from '../../src/commands/imports/create-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
 import { previewImportJob } from '../../src/commands/imports/preview-job';
+import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
 import { createVendor } from '../../src/commands/procurement/vendors';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -33,7 +34,7 @@ import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
 // The counts of an import against what it did, for every kind, by a real file of each on real
 // Postgres: a file that adds records says so, and one that changes a record already there says that
-// (the visual audit's P30). Opening stock goes into company 3, as import-opening-stock.test.ts does,
+// (the visual audit's P30), before and after its undo. Opening stock goes into company 3, as import-opening-stock.test.ts does,
 // since a company takes one opening; every other kind into company 1.
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -85,12 +86,18 @@ afterAll(async () => {
   await closeDb();
 });
 
-/** Adds a file from its first step to its last, and answers its counts. */
+/** The counts of a file once it is added, and once it is undone. */
+interface Counts {
+  added: ImportReconciliationDto;
+  undone: ImportReconciliationDto;
+}
+
+/** Adds a file from its first step to its last, then undoes it, and answers its counts. */
 async function countsOf(
   kind: ImplementedImportKind,
   lines: readonly string[],
   mapping: Record<string, unknown>,
-): Promise<ImportReconciliationDto> {
+): Promise<Counts> {
   const entityId = kind === 'opening_stock' ? OPENING_ENTITY : 1;
   const parsed = await parseImportFile(new TextEncoder().encode(`${lines.join('\n')}\n`));
   const fileId = await createReadyImportFile(entityId, exec.id, { name: `${kind}.csv` });
@@ -108,7 +115,10 @@ async function countsOf(
   let current = await run(commitImportJob, ref);
   while (current.state === 'committing') current = await run(commitImportBatch, ref);
   expect(current.state).toBe('committed');
-  return asPrincipal(exec, (ctx) => getImportReconciliation(ctx, ref));
+  const counts = () => asPrincipal(exec, (ctx) => getImportReconciliation(ctx, ref));
+  const added = await counts();
+  expect((await run(rollbackImportJob, ref)).state).toBe('rolled_back');
+  return { added, undone: await counts() };
 }
 
 const PEOPLE = {
@@ -135,6 +145,8 @@ const FILES: Record<
     lines: string[];
     mapping: Record<string, unknown>;
     counts: { created: number; attached: number; skipped: number };
+    /** Whether the undo leaves the records it was added to as the file made them. */
+    attachedStay?: true;
   }>
 > = {
   // Every row that is not a repeat makes a lead, one whose customer is known already included.
@@ -155,6 +167,7 @@ const FILES: Record<
     ],
     mapping: { ...PEOPLE, defaults: { accountType: 'farm', siteType: 'borewell' } },
     counts: { created: 1, attached: 1, skipped: 0 },
+    attachedStay: true,
   }),
   pin_codes: async () => {
     await asMigrator(
@@ -169,6 +182,7 @@ const FILES: Record<
       ],
       mapping: { columns: { pin: 'Pincode', officeName: 'OfficeName', district: 'District' } },
       counts: { created: 1, attached: 1, skipped: 0 },
+      attachedStay: true,
     };
   },
   vendors: async () => {
@@ -226,6 +240,7 @@ const FILES: Record<
         columns: { sku: 'Code', itemName: 'Name', category: 'Category', hsn: 'HSN', unit: 'Unit' },
       },
       counts: { created: 1, attached: 1, skipped: 0 },
+      attachedStay: true,
     };
   },
   installed_base: async () => ({
@@ -247,18 +262,26 @@ const FILES: Record<
 };
 
 describe('the counts of an import say what it did', () => {
+  // Twice over, since a corrected file is sent again after an undo.
   it.each(Object.keys(FILES) as ImplementedImportKind[])(
-    'counts new and already-there records of a %s file',
+    'counts new and already-there records of a %s file, added and undone, twice',
     async (kind) => {
-      const { lines, mapping, counts } = await FILES[kind]();
-      expect(await countsOf(kind, lines, mapping)).toMatchObject({
-        kind,
-        rowsIn: lines.length - 1,
-        ...counts,
-        refused: 0,
-        waiting: 0,
-        suggested: 0,
-      });
+      const { lines, mapping, counts, attachedStay } = await FILES[kind]();
+      // An item the undo took out of sale is not sold again by a file, so its second run is left.
+      for (let time = 0; time < (kind === 'items' ? 1 : 2); time++) {
+        const { added, undone } = await countsOf(kind, lines, mapping);
+        const ofFile = { kind, rowsIn: lines.length - 1, refused: 0, waiting: 0, suggested: 0 };
+        expect(added).toMatchObject({ ...ofFile, ...counts, undone: 0 });
+        // Taken back: what the file made, and a vendor's earlier details; never a change that stays.
+        const { created, attached, skipped } = counts;
+        expect(undone).toMatchObject({
+          ...ofFile,
+          created: 0,
+          attached: attachedStay === true ? attached : 0,
+          undone: attachedStay === true ? created : created + attached,
+          skipped,
+        });
+      }
     },
   );
 });

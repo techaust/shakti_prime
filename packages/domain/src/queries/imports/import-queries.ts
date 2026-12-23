@@ -88,7 +88,7 @@ function isSuggested(state: SQL, dedupe: SQL): SQL {
  * wrong or the commit stopped at it, under the reason of its first finding; `waiting` rows are
  * checked or about to be and not added yet; `undone` rows were taken back by the rollback. A row
  * whose change a rollback leaves as it is stays `attached`: a customer given another company, or an
- * item or office changed, which names no record. A record the rollback kept because it is in use
+ * item or office changed. A record the rollback kept because it is in use
  * is still counted `undone`, since no mark on its row tells it apart.
  */
 export async function getImportReconciliation(
@@ -97,13 +97,16 @@ export async function getImportReconciliation(
 ): Promise<ImportReconciliationDto> {
   guard(ctx, input.entityId);
   const { job } = await loadJob(ctx.tx, input.entityId, input.jobId);
+  // An item or a post office the file changed names no record, and an undo leaves the change.
+  const unnamedStays = job.kind === 'items' || job.kind === 'pin_codes';
   const rows = (await ctx.tx.execute(sql`
     select case
              when r.state = 'committed' and r.created_type in (${NEW_TYPES}) then 'created'
              when r.state = 'committed' then 'attached'
              when r.state = 'skipped' then 'skipped'
              when r.state = 'rolled_back'
-                  and (r.created_type is null or r.created_type = 'account_link') then 'attached'
+                  and (r.created_type = 'account_link'
+                       or (${unnamedStays}::boolean and r.created_type is null)) then 'attached'
              when r.state = 'rolled_back' then 'undone'
              when r.state = 'invalid' or jsonb_array_length(r.errors_json) > 0 then 'refused'
              else 'waiting'

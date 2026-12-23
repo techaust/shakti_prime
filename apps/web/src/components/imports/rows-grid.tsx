@@ -95,7 +95,7 @@ export function RowsGrid({
       id: 'status',
       header: t('columns.status'),
       cell: (r) => {
-        const state = shownRowState(r);
+        const state = shownRowState(r, kind);
         return <StatusBadge tone={ROW_STATE_TONE[state]}>{t(`rowState.${state}`)}</StatusBadge>;
       },
     },
