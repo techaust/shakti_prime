@@ -14,8 +14,9 @@ export async function submitSignIn(
   page: Page,
   email: string,
   password = E2E_PASSWORD,
+  address = '/sign-in',
 ): Promise<void> {
-  await page.goto('/sign-in');
+  await page.goto(address);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await waitForBotCheck(page);

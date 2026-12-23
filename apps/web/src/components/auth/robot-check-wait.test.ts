@@ -53,6 +53,20 @@ describe('robotCheckAnswer', () => {
     expect(slow).toHaveBeenCalledTimes(1);
   });
 
+  it('looks no more once the person has left, and says nothing of the check', async () => {
+    const leaving = new AbortController();
+    const read = vi.fn(() => '');
+    const slow = vi.fn();
+    const answer = robotCheckAnswer(read, slow, leaving.signal);
+    await vi.advanceTimersByTimeAsync(500);
+    leaving.abort();
+    const looks = read.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(CHECK_GIVE_UP_AFTER_MS);
+    await expect(answer).resolves.toBeUndefined();
+    expect(read).toHaveBeenCalledTimes(looks);
+    expect(slow).not.toHaveBeenCalled();
+  });
+
   it('gives up without an answer, so that the server decides', async () => {
     const { result } = sent(undefined);
     await vi.advanceTimersByTimeAsync(CHECK_GIVE_UP_AFTER_MS - 200);

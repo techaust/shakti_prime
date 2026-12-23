@@ -21,6 +21,10 @@ async function expectHeadingInFocus(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
 }
 
+async function expectHeadingShown(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+}
+
 test('the public landing page leads to sign-in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -37,8 +41,29 @@ test('the keyboard goes past the top of a public page first', async ({ page }) =
   const skip = page.getByRole('link', { name: 'Skip to the page' });
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
+  // Its words stand clear of the edge of their box.
+  expect((await skip.boundingBox())?.height).toBeGreaterThan(36);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('on paper the privacy notice is light, whatever the theme', async ({ page }) => {
+  const looks = async (colorScheme: 'light' | 'dark', media: 'screen' | 'print') => {
+    await page.emulateMedia({ colorScheme, media });
+    return page.evaluate(() => {
+      const of = (selector: string) => {
+        const { color, backgroundColor } = getComputedStyle(
+          document.querySelector(selector) ?? document.body,
+        );
+        return [color, backgroundColor];
+      };
+      return [of('body'), of('h1'), of('#notice-rights p')];
+    });
+  };
+  await page.goto('/privacy');
+  const light = await looks('light', 'screen');
+  expect(await looks('dark', 'screen')).not.toEqual(light);
+  expect(await looks('dark', 'print')).toEqual(light);
 });
 
 test.describe('with scripts off', () => {
@@ -116,6 +141,107 @@ test('a robot check that never answers is refused by the server', async ({ page,
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
+/** The forms this page sends from now on: each is one POST to our own site. */
+function formsSent(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.headers()['next-action'] !== undefined) sent.push(r.url());
+  });
+  return sent;
+}
+
+test('a person can leave while the robot check is slow, and nothing is sent', async ({
+  page,
+  context,
+}) => {
+  await standInForTurnstile(context, 'held');
+  await page.goto('/sign-in');
+  const sent = formsSent(page);
+  const waiting = page.getByText("We are checking that you're a person");
+  await (await hydrated(page.getByLabel('Email'))).fill(emailFor('teleCaller'));
+  await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(waiting).toBeVisible();
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expectHeadingShown(page, 'Get a new password link');
+
+  // The same from the other form, by the browser's own way back.
+  await page.getByLabel('Email').fill(`nobody-${projectName()}@shakti.test`);
+  await page.getByRole('button', { name: 'Send link' }).click();
+  await expect(waiting).toBeVisible();
+  await page.goBack();
+  await expectHeadingShown(page, 'Sign in');
+  // The check answers now, and more time passes than a form looks for it.
+  await answerTurnstile(page);
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(/\/sign-in$/);
+  expect(sent).toEqual([]);
+});
+
+test('a form pressed again and again while it waits goes once', async ({ page, context }) => {
+  await standInForTurnstile(context, 'held');
+  await page.goto('/sign-in');
+  const sent = formsSent(page);
+  await (await hydrated(page.getByLabel('Email'))).fill(emailFor('teleCaller'));
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill(E2E_PASSWORD);
+  await password.press('Enter');
+  await password.press('Enter');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await password.press('Enter');
+  await answerTurnstile(page);
+  await page.waitForURL('**/home');
+  expect(sent).toHaveLength(1);
+});
+
+test('a form sent before the page has its scripts is kept, and goes once', async ({ page }) => {
+  let arrive = (): void => undefined;
+  const scripts = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route('**/_next/static/**/*.js*', async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  const sent = formsSent(page);
+  await page.goto('/sign-in', { waitUntil: 'commit' });
+  await page.getByLabel('Email').fill(emailFor('teleCaller'));
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill(E2E_PASSWORD);
+  await password.press('Enter');
+  await expect(page).toHaveURL(/\/sign-in$/);
+  expect(sent).toEqual([]);
+  arrive();
+  await page.waitForURL('**/home');
+  expect(sent).toHaveLength(1);
+});
+
+test('no address leads a person who signs in to another site', async ({ page }) => {
+  // It starts like a screen of ours, and a browser folds it to another site.
+  const elsewhere = '/leads/..//elsewhere.example/sign-in';
+  await submitSignIn(
+    page,
+    emailFor('teleCaller'),
+    'not the right password at all',
+    `/sign-in?returnTo=${encodeURIComponent(elsewhere)}`,
+  );
+  await expect(page.getByRole('alert').filter({ hasText: 'That email' })).toBeVisible();
+  // The page has dropped it; put back by hand, the server does not take it either.
+  await page.locator('form:has(#password)').evaluate((form, value) => {
+    const field = document.createElement('input');
+    Object.assign(field, { type: 'hidden', name: 'returnTo', value });
+    form.append(field);
+  }, elsewhere);
+  await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL('**/home');
+  // An address that names the screen twice opens the page all the same.
+  const twice = await page.request.get('/sign-in?returnTo=/leads&returnTo=/home', {
+    maxRedirects: 0,
+  });
+  expect(twice.status()).toBeLessThan(400);
+});
+
 test('with no connection the form says so and keeps the email', async ({ page, context }) => {
   await page.goto('/sign-in');
   await (await hydrated(page.getByLabel('Email'))).fill(emailFor('teleCaller'));
@@ -160,6 +286,15 @@ test('the forgotten-password screen answers the same for any address', async ({
   await sendAgain.click();
   await expect(page.getByRole('status').filter({ hasText: 'a newer link' })).toBeVisible();
   await expectNoAxeViolations(page);
+  // At twice the text size a long address still breaks inside the page.
+  const spill = await page.evaluate(() => {
+    const root = document.documentElement;
+    root.style.fontSize = '200%';
+    const wide = root.scrollWidth - root.clientWidth;
+    root.style.fontSize = '';
+    return wide;
+  });
+  expect(spill).toBeLessThanOrEqual(0);
   await sendAgain.click();
   await expect(sendAgain).toBeEnabled();
   await expect(async () => {
@@ -210,6 +345,17 @@ test.describe('single-use steps', () => {
     await expect(page.getByLabel('New password')).toHaveValue(E2E_PASSWORD);
     await expectNoAxeViolations(page);
     await snap(page, 'set-password-differ');
+    // With no signal both boxes come back empty, and the person starts at the first.
+    await again.fill(E2E_PASSWORD);
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Save password' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: "We couldn't reach Shakti Prime" }),
+    ).toBeVisible();
+    await expect(page.getByLabel('New password')).toBeFocused();
+    await expect(again).toHaveValue('');
+    await context.setOffline(false);
+    await page.getByLabel('New password').fill(E2E_PASSWORD);
     await again.fill(E2E_PASSWORD);
     await page.getByRole('button', { name: 'Save password' }).click();
     await expectHeadingInFocus(page, 'Your password is saved');
@@ -259,6 +405,7 @@ test.describe('single-use steps', () => {
     const codes = page.locator('[data-backup-codes]').getByRole('listitem');
     await expect(codes).toHaveCount(10);
     const kept = await codes.allTextContents();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'two-factor-codes', { mask: [page.locator('[data-backup-codes]')] });
     // Back shows the same square, not a new key.

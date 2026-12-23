@@ -39,5 +39,19 @@ describe('GrievanceContactList', () => {
     expect(html).toContain('href="mailto:grievance@rcref.example"');
     expect(html).toContain('href="tel:+919876543210"');
     expect(html).toContain('+91 98765 43210');
+    expect(html).not.toContain('For your personal details');
+  });
+
+  it('says what the named person is for when asked to, and of nobody else', () => {
+    const html = renderToStaticMarkup(
+      <GrievanceContactList
+        role="For your personal details"
+        companies={[
+          { id: 1, name: 'Shakti Supreme', contact: undefined },
+          { id: 4, name: 'RCREF', contact: officer },
+        ]}
+      />,
+    );
+    expect(html.match(/For your personal details/g)).toHaveLength(1);
   });
 });

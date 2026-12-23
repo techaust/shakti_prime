@@ -6,7 +6,7 @@ import en from '../../../messages/en.json';
 import type { TwoFactorState } from '../../actions/auth';
 import { CodeForm } from './code-form';
 import { EnrolForm } from './enrol-form';
-import { ForgotPasswordForm } from './forgot-password-form';
+import { ForgotPasswordForm, SendAgainForm } from './forgot-password-form';
 import { codePagePath } from './return-to';
 import { SetPasswordForm } from './set-password-form';
 import { SignInForm } from './sign-in-form';
@@ -40,6 +40,7 @@ function shown(element: ReactElement, state: object = {}) {
   const headings = [...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
   return { html, headings };
 }
+const sent = { email: 'asha@shakti.test', onDifferent: () => undefined };
 const check = { turnstileSiteKey: 'key', nonce: 'nonce' };
 
 beforeEach(() => {
@@ -130,6 +131,17 @@ describe('the set-up', () => {
     expect(html).toContain('ABCD EFGH');
     expect(html).not.toContain('name="code"');
     expect(html).not.toContain('aaaaa-22222');
+  });
+});
+
+describe('the forgotten password, sent', () => {
+  it('is a place of its own that is on the page before it speaks', () => {
+    const again = (state: object) => shown(<SendAgainForm {...check} {...sent} />, state).html;
+    // The first region is the answer's, the second the robot check's.
+    expect(again({})).toMatch(/<p role="status"[^>]*><\/p>/);
+    expect(again({ done: true })).toMatch(
+      /<p role="status"[^>]*><span>A newer link[^<]*asha@shakti\.test/,
+    );
   });
 });
 

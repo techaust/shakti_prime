@@ -134,7 +134,7 @@ function AskForm({
 }
 
 /** Sends the link once more: a new sending, with its own robot check and under the same limit. */
-function SendAgainForm({
+export function SendAgainForm({
   turnstileSiteKey,
   nonce,
   email,
