@@ -93,6 +93,14 @@ export function istTime(at: Date | string): string {
   return new Date(new Date(at).getTime() + IST_OFFSET_MS).toISOString().slice(11, 16);
 }
 
+/**
+ * The last minute of a time away, for people to read: one that ends at midnight in India, as an
+ * approved leave does, ended at 23:59 the day before.
+ */
+export function lastMinuteAway(endsAt: string): string {
+  return istTime(endsAt) === '00:00' ? new Date(Date.parse(endsAt) - 60_000).toISOString() : endsAt;
+}
+
 /** The hour in IST an instant falls in. */
 export function istHour(at: Date | string): number {
   return new Date(new Date(at).getTime() + IST_OFFSET_MS).getUTCHours();

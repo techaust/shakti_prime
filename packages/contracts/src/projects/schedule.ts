@@ -386,7 +386,15 @@ export type ScheduleCompanyInput = z.input<typeof ScheduleCompanyInput>;
 export const CrewsDto = z.object({ crews: z.array(CrewDto) }).strict();
 export type CrewsDto = z.infer<typeof CrewsDto>;
 
-export const UnavailabilityListDto = z.object({ items: z.array(UnavailabilityDto) }).strict();
+/** A time away in the list, and whether the platform wrote it for a leave HR shows as approved. */
+export const UnavailabilityListItemDto = UnavailabilityDto.extend({
+  approvedLeave: z.boolean(),
+}).strict();
+export type UnavailabilityListItemDto = z.infer<typeof UnavailabilityListItemDto>;
+
+export const UnavailabilityListDto = z
+  .object({ items: z.array(UnavailabilityListItemDto) })
+  .strict();
 export type UnavailabilityListDto = z.infer<typeof UnavailabilityListDto>;
 
 /**

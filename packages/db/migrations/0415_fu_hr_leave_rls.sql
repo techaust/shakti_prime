@@ -1,7 +1,8 @@
 -- Approved leave on the visit schedule (docs/03-roadmap-appendix/phase4.md §2, "Unavailability
 -- before leave exists"; phase5.md §6.4, the seam for J5). On hr.leave.approved the platform writes
 -- the person's time away for the leave's days, linked to the request. A scheduler still records and
--- removes time away as before; the board names a visit already booked on those days as a clash.
+-- removes every other time away as before; the board names a visit already booked on those days as a
+-- clash, and a person books over it with a reason.
 
 -- 1. The platform-only permissions, the latest list (DP1's) with the leave's.
 create or replace function app.platform_only_permissions() returns text[]
@@ -41,8 +42,10 @@ $$;
 --> statement-breakpoint
 
 -- 2. The guard on time away, the latest body (J5's review fixes) with a leave's rows: a row that
---    names a leave request is the platform's alone, so nobody links time away to a leave by hand;
---    every other write stays a person's, and every removal too.
+--    names a leave request is the platform's alone, so nobody links time away to a leave by hand,
+--    and no person removes it while HR's record still says the leave is approved
+--    (unavailability_approved_leave). Every other write stays a person's, and every other removal;
+--    the platform removes none.
 create or replace function app.unavailability_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
@@ -54,6 +57,9 @@ begin
       end if;
     elsif not app.request_is_person() then
       raise exception 'only a person records time away' using errcode = 'insufficient_privilege';
+    elsif tg_op = 'DELETE' and old.leave_request_id is not null then
+      raise exception 'the time away of an approved leave is not removed by hand'
+        using errcode = 'check_violation', constraint = 'unavailability_approved_leave';
     end if;
   end if;
   if tg_op = 'DELETE' then

@@ -4,6 +4,8 @@ import type { NamedChoiceDto } from '@shakti/contracts';
 import {
   Button,
   DateInput,
+  Dialog,
+  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -13,6 +15,7 @@ import {
   Select,
   Textarea,
   toast,
+  type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
@@ -120,17 +123,22 @@ export function LeaveRequestFields({
   );
 }
 
-/** HR asks for leave for a person, such as one with no sign-in; their approver decides it. */
-export function AskLeaveForPersonForm({
+/**
+ * HR asks for leave for a person, such as one with no sign-in; their approver decides it. The
+ * dialog loads whole with its form, so it opens named and with the focus in its first field.
+ */
+export function AskLeaveForPersonDialog({
   employeeId,
   name,
   types,
+  returnFocusTo,
   onClose,
   onSaved,
 }: {
   employeeId: string;
   name: string;
   types: readonly NamedChoiceDto[];
+  returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -142,27 +150,36 @@ export function AskLeaveForPersonForm({
     onSaved,
   );
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <DialogHeader>
-        <DialogTitle>{t('askForm.title', { name })}</DialogTitle>
-        <DialogDescription>{t('askForm.intro')}</DialogDescription>
-      </DialogHeader>
-      {types.length === 0 ? (
-        <EmptyState message={t('balanceForm.noLeaveTypes')} />
-      ) : (
-        <LeaveRequestFields types={types} missing={missing} fieldError={fieldError} />
-      )}
-      <FailureMessage failure={formFailure} />
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
-        </Button>
-        {types.length === 0 ? null : (
-          <Button type="submit" pending={pending}>
-            {form('submit')}
-          </Button>
-        )}
-      </DialogFooter>
-    </form>
+    <Dialog
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>{t('askForm.title', { name })}</DialogTitle>
+            <DialogDescription>{t('askForm.intro')}</DialogDescription>
+          </DialogHeader>
+          {types.length === 0 ? (
+            <EmptyState message={t('balanceForm.noLeaveTypes')} />
+          ) : (
+            <LeaveRequestFields types={types} missing={missing} fieldError={fieldError} />
+          )}
+          <FailureMessage failure={formFailure} />
+          <DialogFooter>
+            <Button variant="secondary" onClick={onClose}>
+              {common('cancel')}
+            </Button>
+            {types.length === 0 ? null : (
+              <Button type="submit" pending={pending}>
+                {form('submit')}
+              </Button>
+            )}
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -956,6 +956,53 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     ]);
   });
 
+  it('stays while the leave is approved: named in the list, and removed by no scheduler', async () => {
+    const engineer = await person('field_engineer');
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    // The person's own row, and one a scheduler recorded by hand for the same days.
+    const byHand = await run<UnavailabilityDto>(manager, recordUnavailability, {
+      entityId: E,
+      personId: engineer.id,
+      startsAt: at('00:00', '2097-03-10'),
+      endsAt: at('23:59', '2097-03-11'),
+      kind: 'leave',
+      note: 'schedule suite by hand',
+    });
+    const listed = async () =>
+      (await asPrincipal(manager, (ctx) => listUnavailability(ctx, { entityId: E }))).items.filter(
+        (i) => i.personId === engineer.id,
+      );
+    const before = await listed();
+    expect(before).toHaveLength(2);
+    const fromLeave = before.find((i) => i.approvedLeave);
+    expect(before.filter((i) => !i.approvedLeave).map((i) => i.id)).toEqual([byHand.id]);
+    expect(fromLeave).toMatchObject({ kind: 'leave', endsAt: at('00:00', '2097-03-12') });
+
+    // Refused with its own sentence, and the days stay blocked.
+    expect(
+      await failure(manager, removeUnavailability, {
+        entityId: E,
+        unavailabilityId: fromLeave?.id,
+      }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'unavailability_approved_leave' });
+    // The one recorded by hand is removed as before.
+    await run(manager, removeUnavailability, { entityId: E, unavailabilityId: byHand.id });
+    expect((await listed()).map((i) => i.id)).toEqual([fromLeave?.id]);
+
+    // A person still books over it, with a reason.
+    const project = await makeProject();
+    const input = visit(project, { engineerId: engineer.id }, '10:00', '11:00');
+    const refused = await failure(manager, proposeSlot, input);
+    expect(refused.reason).toBe('schedule_conflict');
+    expect(
+      await run<ScheduleSlotDto>(manager, proposeSlot, {
+        ...input,
+        overrideReason: 'the leave was approved in error',
+      }),
+    ).toMatchObject({ conflicts: [expect.objectContaining({ kind: 'unavailable' })] });
+  });
+
   it('shows on the board of another company the person works in, by its time alone (SECURITY §3.2)', async () => {
     const engineer = await person('field_engineer', [E, OTHER]);
     const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
@@ -1158,7 +1205,7 @@ describe('the board, the queue and the slot finder', () => {
     });
     expect(
       (await read(manager, (ctx) => listUnavailability(ctx, { entityId: E }))).items,
-    ).toContainEqual(away);
+    ).toContainEqual({ ...away, approvedLeave: false });
   });
 });
 

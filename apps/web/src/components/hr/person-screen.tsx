@@ -47,8 +47,8 @@ const EmployeeFormDialog = dynamic(() =>
   import('./employee-form').then((m) => m.EmployeeFormDialog),
 );
 
-const AskLeaveForPersonForm = dynamic(() =>
-  import('./leave-request-form').then((m) => m.AskLeaveForPersonForm),
+const AskLeaveForPersonDialog = dynamic(() =>
+  import('./leave-request-form').then((m) => m.AskLeaveForPersonDialog),
 );
 
 type Open = 'edit' | 'ask' | 'left' | 'balance';
@@ -266,20 +266,21 @@ export function PersonScreen({
           onClose={close}
           onSaved={saved}
         />
+      ) : open === 'ask' ? (
+        <AskLeaveForPersonDialog
+          employeeId={employee.id}
+          name={employee.name}
+          types={sheet.leaveTypes}
+          returnFocusTo={returnFocusTo}
+          onClose={close}
+          onSaved={saved}
+        />
       ) : open === undefined ? null : (
         <Frame returnFocusTo={returnFocusTo} onClose={close}>
           {open === 'left' ? (
             <LeftForm
               employeeId={employee.id}
               name={employee.name}
-              onClose={close}
-              onSaved={saved}
-            />
-          ) : open === 'ask' ? (
-            <AskLeaveForPersonForm
-              employeeId={employee.id}
-              name={employee.name}
-              types={sheet.leaveTypes}
               onClose={close}
               onSaved={saved}
             />

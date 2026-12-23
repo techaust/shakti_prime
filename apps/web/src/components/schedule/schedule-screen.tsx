@@ -6,7 +6,7 @@ import type {
   QueueItemDto,
   ScheduleBoardDto,
   ScheduleQueueDto,
-  UnavailabilityDto,
+  UnavailabilityListItemDto,
   VisitCheckDto,
 } from '@shakti/contracts';
 import { Button, cn, Field, Select, Skeleton, toast } from '@shakti/ui';
@@ -93,7 +93,7 @@ export function ScheduleScreen({
   companies: Record<number, string>;
   board: ScheduleBoardDto | undefined;
   queue: ScheduleQueueDto | undefined;
-  away: readonly UnavailabilityDto[] | undefined;
+  away: readonly UnavailabilityListItemDto[] | undefined;
   crews: readonly CrewDto[];
   people: SchedulePeople;
   /** The map's tile address when the `schedule_map` flag is on and a tile address is set. */

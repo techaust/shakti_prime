@@ -1,6 +1,6 @@
 'use client';
 
-import type { UnavailabilityDto, UnavailabilityKind } from '@shakti/contracts';
+import type { UnavailabilityKind, UnavailabilityListItemDto } from '@shakti/contracts';
 import {
   Button,
   DateInput,
@@ -21,7 +21,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { recordUnavailability, removeUnavailability } from '../../actions/schedule';
 import { UNAVAILABILITY_KINDS } from '../../screens/contract-values';
 import { formatDateTime } from '../../screens/format';
-import { istInstant } from '../../screens/schedule';
+import { istInstant, lastMinuteAway } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -29,7 +29,8 @@ import { useCommand } from '../screens/use-command';
 /**
  * Unavailability (docs/03-roadmap-appendix/phase4.md §2): the company's people's time away not yet
  * over, soonest first, which the board's conflict check reads; a scheduler records a new one
- * (leave, training or other) or removes one recorded in error.
+ * (leave, training or other) or removes one recorded in error. That of an approved leave
+ * is named so and has no Remove: it follows HR's record.
  */
 export function AwayPanel({
   entityId,
@@ -39,7 +40,7 @@ export function AwayPanel({
   onChanged,
 }: {
   entityId: number;
-  items: readonly UnavailabilityDto[];
+  items: readonly UnavailabilityListItemDto[];
   people: readonly { id: string; name: string }[];
   today: string;
   onChanged: (message: string) => void;
@@ -96,27 +97,33 @@ export function AwayPanel({
                     <th scope="row" className="px-3 py-2 text-left font-normal">
                       {person}
                     </th>
-                    <td className="px-3 py-2">{t(`kinds.${item.kind}`)}</td>
+                    <td className="px-3 py-2">
+                      {item.approvedLeave ? t('approvedLeave') : t(`kinds.${item.kind}`)}
+                    </td>
                     <td className="px-3 py-2">
                       <time dateTime={item.startsAt}>{formatDateTime(item.startsAt)}</time>
                     </td>
                     <td className="px-3 py-2">
-                      <time dateTime={item.endsAt}>{formatDateTime(item.endsAt)}</time>
+                      <time dateTime={item.endsAt}>
+                        {formatDateTime(lastMinuteAway(item.endsAt))}
+                      </time>
                     </td>
                     <td className="px-3 py-2">{item.note ?? ''}</td>
                     <td className="px-3 py-2 text-right">
-                      <Button
-                        variant="secondary"
-                        pending={remove.pending}
-                        aria-label={t('removeLabel', { person })}
-                        onClick={() => {
-                          remove.run({ entityId, unavailabilityId: item.id }, () => {
-                            onChanged(t('removed'));
-                          });
-                        }}
-                      >
-                        {t('remove')}
-                      </Button>
+                      {item.approvedLeave ? null : (
+                        <Button
+                          variant="secondary"
+                          pending={remove.pending}
+                          aria-label={t('removeLabel', { person })}
+                          onClick={() => {
+                            remove.run({ entityId, unavailabilityId: item.id }, () => {
+                              onChanged(t('removed'));
+                            });
+                          }}
+                        >
+                          {t('remove')}
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 );

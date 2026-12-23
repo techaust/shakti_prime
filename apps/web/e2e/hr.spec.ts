@@ -174,6 +174,7 @@ test.describe('as HR, leave for a person with no sign-in', () => {
     await (await hydrated(askButton)).click();
     const dialog = page.getByRole('dialog', { name: `Ask for leave for ${name}` });
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Leave type', { exact: true })).toBeFocused();
     await dialog.getByLabel('Leave type', { exact: true }).selectOption({ label: type });
     await expectNoAxeViolations(page);
     await snap(page, 'leave-ask-for-person-dialog', { element: dialog });

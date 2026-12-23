@@ -406,6 +406,23 @@ describe("the time away of an approved leave is the platform's alone", () => {
     ).toBe(0);
   });
 
+  it('refuses its removal to a scheduler, whose own rows still go', async () => {
+    await asMigrator(
+      (m) => m`
+        insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, leave_request_id, created_by)
+        values (${id(0x0041)}, 1, ${engineerA.id}, '2098-09-01T00:00:00Z', '2098-09-02T00:00:00Z',
+          'leave', ${LEAVE_A}, ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
+    );
+    const remove = (row: string) => sql`delete from unavailability where id = ${row} returning id`;
+    const refused = causeOf(await trial(manager, [remove(id(0x0041))]));
+    expect({ code: refused.code, constraint: refused.constraint_name }).toEqual({
+      code: '23514',
+      constraint: 'unavailability_approved_leave',
+    });
+    expect(await trial(manager, [remove(AWAY_A)])).toBe(1);
+    await asMigrator((m) => m`delete from unavailability where id = ${id(0x0041)}`);
+  });
+
   it("holds the link to the leave's own company, and to time away of kind leave", async () => {
     const write = (entityId: number, kind: string) =>
       asMigrator(
