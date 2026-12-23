@@ -1,4 +1,5 @@
 import {
+  ApproveSubsidyGateInput,
   DomainError,
   RejectSubsidyGateInput,
   SubsidyFlowDto,
@@ -29,8 +30,9 @@ import {
   approveSubsidyFeasibility,
   approveSubsidyRegistration,
   installSubsidyNetMeter,
+  updateSubsidyApplication,
 } from './subsidy-flow';
-import { SUBSIDY_CONSTRAINT_REASONS } from './subsidy-shared';
+import { requirePastDay, SUBSIDY_CONSTRAINT_REASONS } from './subsidy-shared';
 
 /*
  * J4 subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02, PRJ-03): the portal
@@ -42,7 +44,19 @@ import { SUBSIDY_CONSTRAINT_REASONS } from './subsidy-shared';
  * gated stage in the same change (the effect `advance_project`). People only.
  */
 
-const GATE_AUDIT_FIELDS = ['subsidyGate', 'subsidyGateState', 'rejectionReason'] as const;
+const GATE_AUDIT_FIELDS = [
+  'subsidyGate',
+  'subsidyGateState',
+  'rejectionReason',
+  'handedInOn',
+] as const;
+
+/** The day on the application that a gate's approval is dated by. */
+const ANSWER_DAY = {
+  portal_registration: 'registeredOn',
+  feasibility: 'feasibilityApprovedOn',
+  net_metering: 'netMeterInstalledOn',
+} as const satisfies Record<SubsidyGateKey, string>;
 
 /** The gate locked as the caller may move it, with its application's stage and its project. */
 async function lockGate(
@@ -80,12 +94,13 @@ async function lockGate(
 
 /**
  * Fires `event` on the gate as the caller and writes its new state with who and when: the caller
- * as the submitter, or as the one who decided and, for a rejection, why. Records the change and
- * emits the gate's event.
+ * as the submitter, with the day the papers were handed in when it is given (a gate sent again
+ * without it keeps none), or as the one who decided and, for a rejection, why. Records the change
+ * and emits the gate's event.
  */
 async function moveGate(
   ctx: CommandContext,
-  input: { entityId: number; gateId: string; reason?: string },
+  input: { entityId: number; gateId: string; reason?: string; handedInOn?: string | undefined },
   event: Exclude<SubsidyGateEvent, 'create'>,
 ): Promise<{ gate: SubsidyGateRow; to: SubsidyGateState; accountId: string }> {
   const { gate, stage, accountId } = await lockGate(ctx, input.entityId, input.gateId);
@@ -107,7 +122,9 @@ async function moveGate(
     event,
     { actor: personActor(ctx), now: ctx.now, params: { reason: input.reason ?? null } },
   );
+  requirePastDay(ctx, { handedInOn: input.handedInOn });
   const to = moved.to;
+  const handedInOn = submitting ? (input.handedInOn ?? null) : gate.handedInOn;
   const decision = submitting
     ? {
         submittedAt: ctx.now,
@@ -124,7 +141,7 @@ async function moveGate(
   const g = schema.subsidyGates;
   const written = await ctx.tx
     .update(g)
-    .set({ state: to, stateChangedAt: ctx.now, ...decision })
+    .set({ state: to, stateChangedAt: ctx.now, handedInOn, ...decision })
     .where(and(eq(g.id, gate.id), eq(g.state, gate.state)))
     .returning({ id: g.id });
   if (written.length !== 1) {
@@ -138,14 +155,55 @@ async function moveGate(
       subsidyGate: gate.gate,
       subsidyGateState: gate.state,
       rejectionReason: gate.rejectionReason,
+      handedInOn: gate.handedInOn,
     },
     after: {
       subsidyGate: gate.gate,
       subsidyGateState: to,
       rejectionReason: decision.rejectionReason,
+      handedInOn,
     },
   });
   return { gate, to, accountId };
+}
+
+/**
+ * Writes the day of an approval, and the load a feasibility answer allows, on the gate's
+ * application through `projects.subsidy.application.update`, everything else on it as it stands.
+ */
+async function recordAnswer(
+  ctx: CommandContext,
+  row: SubsidyGateRow,
+  gate: SubsidyGateKey,
+  answer: { answeredOn?: string | undefined; sanctionedLoadKw?: string | undefined },
+): Promise<void> {
+  if (answer.sanctionedLoadKw !== undefined && gate !== 'feasibility') {
+    throw new DomainError('validation_failed', 'only the feasibility answer allows a load', {
+      issues: [{ path: 'sanctionedLoadKw', message: 'not on this gate' }],
+    });
+  }
+  if (answer.answeredOn === undefined && answer.sanctionedLoadKw === undefined) return;
+  requirePastDay(ctx, { answeredOn: answer.answeredOn });
+  const app = await readApplication(ctx.tx, row.entityId, row.projectId);
+  if (!app) {
+    throw new DomainError('not_found', 'the subsidy flow is not open', {
+      reason: 'subsidy_flow_missing',
+    });
+  }
+  await ctx.run(updateSubsidyApplication, {
+    entityId: app.entityId,
+    projectId: app.projectId,
+    portalApplicationNo: app.portalApplicationNo,
+    consumerNo: app.consumerNo,
+    discom: app.discom,
+    sanctionedLoadKw: answer.sanctionedLoadKw ?? app.sanctionedLoadKw,
+    loadEnhancementRequired: app.loadEnhancementRequired,
+    registeredOn: app.registeredOn,
+    feasibilityApprovedOn: app.feasibilityApprovedOn,
+    netMeterInstalledOn: app.netMeterInstalledOn,
+    inspectedOn: app.inspectedOn,
+    ...(answer.answeredOn === undefined ? {} : { [ANSWER_DAY[gate]]: answer.answeredOn }),
+  });
 }
 
 /**
@@ -217,20 +275,24 @@ export const resubmitSubsidyGate = defineCommand({
  * `projects.gate.approve` who did not submit the gate (`subsidy_gate_own_submission`). The project
  * moves past the gated stage in the same change, by the stage's own command (registration,
  * feasibility, which locks the sanctioned load, or the net meter); if that move is refused (the
- * sanctioned load not recorded), nothing is approved.
+ * sanctioned load not recorded), nothing is approved. The day of the answer and the load it allows,
+ * when they are given, are written on the application first, by its own command and with its own
+ * audit row; the load is frozen while the gate waits, so another one than the gate was sent with is
+ * refused (`sanctioned_load_under_review`).
  */
 export const approveSubsidyGate = defineCommand({
   name: 'projects.subsidy.gate.approve',
   permission: 'projects.gate.approve',
   minScope: 'entity',
   peopleOnly: true,
-  input: SubsidyGateInput,
+  input: ApproveSubsidyGateInput,
   output: SubsidyFlowDto,
   auditFields: [...GATE_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const moved = await moveGate(ctx, input, 'approve');
     const gate = moved.gate.gate as SubsidyGateKey;
+    await recordAnswer(ctx, moved.gate, gate, input);
     ctx.emit({
       type: 'projects.subsidy.gate_approved',
       entityId: moved.gate.entityId,

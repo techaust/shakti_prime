@@ -66,7 +66,7 @@ const currentStep = (projectId: SQL | typeof schema.projects.id) => sql`(
    order by m.position
    limit 1)`;
 
-interface CustomerFacts {
+export interface CustomerFacts {
   accountName: string;
   village: string | null;
   district: string | null;
@@ -76,7 +76,7 @@ interface CustomerFacts {
  * The customer and the village of the projects named (`app.project_customers()`), which a Field
  * Engineer reads for the projects they are on although not the customer row itself.
  */
-async function customersOf(
+export async function customersOf(
   ctx: ProjectReadContext,
   ids: readonly string[],
 ): Promise<Map<string, CustomerFacts>> {
