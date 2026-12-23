@@ -5,3 +5,14 @@
 Later slices: concierge keeps a pick's draft after a refused pick (run-concierge.ts:245,293); the Orchestrator proposes a visit beside a customer's (candidates.ts:189, schedule-slots.ts:88)
 Later slice after fu-sales-truth: Customers list (actions/crm.ts:367), Ctrl K and Duplicates read All companies per company for a team lead (fu-sales-truth review 3 and early check); waiting chats past 50 (review 5)
 Later slice: package.yaml and package.json5 as checks files in automerge.yml (fu-merge-guard, seat 10's finding 10); needs checks-ok
+Follow-up (vs-settings-people q5): a shift changed from a date without touching past days; tell HR before the first salary sheet that new hours count for past days too
+For vs-leads: the Calling screen still has fu-sales-assistants' M1 (keys act on the lead being left) and L1; the Co-pilot's A and R keys do so on Calling and Converting. The bar's saved and leaving are there for it
+Owner: do schedulers see the leave dates of everyone in the company, or only of people who go on visits? (fu-hr-leave 7; advice: only people who go on visits; built: everyone)
+Later slice fu-leave-cancel: an approved leave cancelled by HR, HR taking back a waiting request on screen, and time away moved when a sign-in is linked late or corrected (fu-hr-leave 4, 5)
+For vs-customers: the page of a joined (archived) customer leads to the kept one, since old notices link to it (fu-joined-customers)
+For fu-inbox-knowledge's review and fix round: pressing A in the Inbox acts on items[active], not on the card that has the focus, and approved a wrong suggestion in 1 of 6 journey runs (inbox-screen.tsx onKeyDown; found by fu-voice-fallbacks). Must be fixed before that slice merges
+Held AI files branch: voice line voice_speech_failed ("Abhi aapki awaaz sun nahi pa rahi hoon. Dikkat hamari taraf hai. Screen par likh dijiye."), TALK_PROMPTS and one line in session.ts fallBack()
+DECISIONS row at the day's end: a package label's file is deleted 30 days after it was printed (owner told 23-12-2026, unless they object); 15 quiet minutes before checks-ok; phone holds own and crew's visits; pulled records leave the phone at every sign-out, unsent work stays
+Later slice: Sign out and empty, for a phone reported lost (fu-phone-signout)
+Owner: fu-leave-cancel questions 1 to 4 (who, until when, days back, the day itself); advice: HR Admin and the Executive; any day; yes; HR chooses the last day kept
+For vs-shell: leaving an unsaved claim or settings through the search palette or the company switch asks first (leave-guard.ts, fu-money-confirm)

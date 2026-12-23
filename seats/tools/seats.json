@@ -1,14 +1,6 @@
 {
  "1": [
   {
-   "lane": 568,
-   "role": "build",
-   "branch": "fix/fu-group-writes",
-   "run_file": "docs/runs/phase7/fu-group-writes.md",
-   "done_when": "report: fu-group-writes early check",
-   "note": "Tier A. You reviewed the slice that found this, so you know where it stands. Stop at the early check."
-  },
-  {
    "lane": 580,
    "role": "prep",
    "branch": "fix/fu-sales-truth",
@@ -16,6 +8,14 @@
    "wait_for": "report: fu-sales-truth fixes",
    "done_when": "report: fu-sales-truth prepped",
    "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+  },
+  {
+   "lane": 591,
+   "role": "build",
+   "branch": "fix/fu-group-writes",
+   "run_file": "docs/runs/phase7/fu-group-writes.md",
+   "done_when": "report: fu-group-writes done",
+   "note": "continue. The lead read your early check: good, and the principals as you built them are confirmed (an agent, a job or a connector for every active company; a person by their users row). The four changed expectations are right. Go on: point 4, the three screens you name, with their journeys; then the whole security suite green in one run on a fresh database that the seat session makes, which also settles the two files that ran out of time: if either still does on a fresh database, find its cause. Keep the closedBy lines until fu-test-suites is on main; the prep takes them out."
   }
  ],
  "2": [
@@ -37,17 +37,17 @@
    "wait_for": "none",
    "done_when": "report: fu-field-jobs prepped",
    "note": "SR1 (feat/sr1-sessions-lockout, pull request 444) merges just before this slice and changes the same app. If main does not hold it yet when you start, take origin/feat/sr1-sessions-lockout in as well, after main, and renumber after its 0414. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so. The slice touches one website line only, so expect at most the attendance pictures to change. Run the field app's suites, auth, mobile-auth and attendance first after the merge."
+  },
+  {
+   "lane": 596,
+   "role": "brief",
+   "branch": "docs/visual-close",
+   "run_file": "docs/runs/phase7/vs-close.md",
+   "done_when": "brief: vs-close drafted",
+   "note": "Border 3 of docs/runs/phase7/visual-borders.md on main, confirmed: the visual build's last slice. Read that page, visual-build.md and the fourteen visual briefs on their feat/ branches, and gather all they leave for when the others have merged: Home's tab Figures into Reports, the list of old type sizes, the old question and guard parts, Leads without an owner off the settings, the six role guides, dead message keys, and what else you find, each with the brief and line that leaves it. Draft the brief as the others are, with a script a builder can run to find what is unused; early check, files owned, review checklist, and the last look over the whole (pictures and journeys once); your own choices marked (lead to confirm). Lane 555 comes first. Change no other file."
   }
  ],
  "4": [
-  {
-   "lane": 571,
-   "role": "fix",
-   "branch": "fix/fu-page-weight",
-   "run_file": "docs/runs/phase7/fu-page-weight.md",
-   "done_when": "report: fu-page-weight fixes",
-   "note": "The review is on review/fu-page-weight: copy it into the Review section first. Fix 1 to 7, each with its test; 1, 2 and 4 are the ones a person feels. On 2, a menu that arrives late opens only if the person is still where they pressed. On 7, a count given as text and an empty value read as they did before. js-budget.json is a checks file: name every limit's old and new value in the report for the owner."
-  },
   {
    "lane": 572,
    "role": "prep",
@@ -67,17 +67,17 @@
    "wait_for": "none",
    "done_when": "report: fu-files-guides prepped",
    "note": "Three migrations here move after main's last one; the index files_original_key_idx and the edited definer are checked on a database made from empty. fu-field-jobs and fu-finance-speed are being prepared at the same time and also carry a migration: whichever merges second is renumbered again, so say in the report which numbers you took. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+  },
+  {
+   "lane": 590,
+   "role": "review",
+   "branch": "fix/fu-voice-fallbacks",
+   "run_file": "docs/runs/phase7/fu-voice-fallbacks.md",
+   "done_when": "review: fu-voice-fallbacks done",
+   "note": "Tier B, one review. Look hardest at: the claim on a call's summary (a dead worker, a redelivery and a try-again at once, a hold that expires during a slow run: paid once, never lost); the two definers the migration redefines against main's latest; that a typed question can never reach Command; who sees voice spend and who may stop it. Confirm or refuse the builder's finding that a Command talk's cards never appear in a real LiveKit room (readMessage() in livekit-room.ts has no case for the worker's command message): if it is so, it is a finding of this review, to be fixed here."
   }
  ],
  "6": [
-  {
-   "lane": 556,
-   "role": "fix",
-   "branch": "fix/fu-ci-journeys",
-   "run_file": "docs/runs/phase7/fu-ci-journeys.md",
-   "done_when": "report: fu-ci-journeys fixes",
-   "note": "Both reviews are in: seat 3's in this file, seat 12's in the same file on review/fu-ci-journeys-2 (copy it into the Review section first). Take main in first, since main now holds fu-dev-scripts. Fix every finding of medium or higher of both, and the low ones that are a few lines. On seat 12's 2, the limits must hold in time: the job's limit leaves room for its measured set-up. On its 3, a list of files that LOAD_PATHS must name includes ci.yml's own job, the lockfile and the test clock. On its 4, by the lead's word: every action must answer as expected at least once and no more than one answer in a hundred may be unexpected, so one dropped connection never holds up a merge."
-  },
   {
    "lane": 557,
    "role": "prep",
@@ -88,12 +88,12 @@
    "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   },
   {
-   "lane": 573,
+   "lane": 593,
    "role": "build",
    "branch": "fix/fu-phone-signout",
    "run_file": "docs/runs/phase7/fu-phone-signout.md",
-   "done_when": "report: fu-phone-signout early check",
-   "note": "Tier A. You wrote SR1's random run and its last fixes. Your CI lane comes first whenever both want the machine. Stop at the early check."
+   "done_when": "report: fu-phone-signout done",
+   "note": "continue. Your CI prep lane comes first. The lead read your early check: good. Point 3 is decided as you advise: the records pulled from the office leave the phone at every sign-out, all three ways, as soon as the app hears of it; unsent changes, photos and signatures stay in all three, and so do drafts where the person was not asked (the office, wrong PINs); at a person's own sign-out fu-field-jobs' rule names the drafts first. What stays is unseen by another person who signs in, as SECURITY says. Write the rule into SECURITY, INCIDENTS and the design. The app's half too: the sign-out with no signal keeps the ended sign-in's refresh token in the secure store alone, sends the sign-out when the signal returns, before anybody else's first call and at most until the token's own end, and then forgets it; the app drops its Firebase token at sign-out, so that an alert held for it does not arrive. Test each with the signal lost at every step, the app closed between, and another person signing in meanwhile. 'Sign out and empty' for a lost phone is a slice of its own, later."
   }
  ],
  "7": [
@@ -134,53 +134,36 @@
  ],
  "9": [
   {
-   "lane": 533,
-   "role": "build",
-   "branch": "fix/fu-imports-truth",
-   "run_file": "docs/runs/phase7/fu-imports-truth.md",
-   "done_when": "report: fu-imports-truth done",
-   "note": "continue. The early check is accepted, its assumptions too. The rule that every ready row is added, or none, stays. Go on to point 3's sentences and the form's warning, then points 1, 4, 5 and 6 with their journeys."
+   "lane": 592,
+   "role": "review",
+   "branch": "fix/fu-money-confirm",
+   "run_file": "docs/runs/phase7/fu-money-confirm.md",
+   "done_when": "review: fu-money-confirm done",
+   "note": "Tier B, one review. Money first: a payment linked, unlinked and linked again; two people on one receipt; a claim with receipts of every kind; the two migrations against main's latest text; a question that names the wrong record or amount. Then what a person loses: the unsaved claim on a phone and on a computer, the browser's Back, a reload. The two known gaps are ruled: the search palette and the company switch ask through vs-shell, and an order found by its number links in one press only if the answer shows what was linked and Unlink stands beside it: say whether it does. fu-settings-safety makes a confirm-dialog.tsx too: name what the second to merge must take over."
   }
  ],
  "10": [
   {
-   "lane": 570,
+   "lane": 587,
    "role": "build",
    "branch": "fix/fu-joined-customers",
    "run_file": "docs/runs/phase7/fu-joined-customers.md",
-   "done_when": "report: fu-joined-customers early check",
-   "note": "Tier A. Stop at the early check."
+   "done_when": "report: fu-joined-customers done",
+   "note": "continue. The lead read your early check: good, and the refused join of a customer with a payment is a find. Go on. (1) Point 3, what moves in the question before the join, with the numbers right for the reader (fu-sales-truth, on its own branch, changes the counts of the same card and question: read its fix lane's commits, share its words, and keep your lines small to merge). (2) The erasure: prove, then mend, that erasing a customer also erases every customer joined into them, through several joins, with the privacy suites' own way of checking; if the design (SECURITY, the privacy sections) says otherwise, stop there and say so. (3) Payments are an append-only ledger: show by test that no role, command or definer but the join and its undo can change a payment's customer, and that nothing else of a payment can change, a join included. (4) A fresh database made by the seat session, the three migrations folded where they can be and applied from nothing, and the whole security suite green on it. A notice that links to a joined customer's page is a follow-up of the lead's."
   }
  ],
  "11": [
-  {
-   "lane": 563,
-   "role": "fix",
-   "branch": "fix/fu-projects-truth",
-   "run_file": "docs/runs/phase7/fu-projects-truth.md",
-   "done_when": "report: fu-projects-truth fixes",
-   "note": "Fix every finding of the review, critical, high and medium first, each with its test; a low one that is more than a few lines is reported instead. A finding that asks for a decision of the owner's is left, named in the report."
-  },
   {
    "lane": 564,
    "role": "prep",
    "branch": "fix/fu-projects-truth",
    "run_file": "docs/runs/phase7/fu-projects-truth.md",
-   "wait_for": "report: fu-projects-truth fixes",
+   "wait_for": "none",
    "done_when": "report: fu-projects-truth prepped",
-   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "The lead answered finding 3 at the end of the Report section: yes, with the change of copy named there. fu-hr-leave, fu-field-jobs and fu-finance-speed are being prepared at the same time: whichever merges second is renumbered again, so say which numbers you took. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
- "12": [
-  {
-   "lane": 534,
-   "role": "build",
-   "branch": "fix/fu-money-confirm",
-   "run_file": "docs/runs/phase7/fu-money-confirm.md",
-   "done_when": "report: fu-money-confirm done",
-   "note": "continue. The early check is accepted, its assumptions too. Go on to points 2, 3, 5, 7 and 8 and the rest of 6 and 9, with their journeys."
-  }
- ],
+ "12": [],
  "13": [
   {
    "lane": 535,
@@ -221,12 +204,21 @@
  ],
  "15": [
   {
-   "lane": 536,
-   "role": "build",
-   "branch": "fix/fu-voice-fallbacks",
-   "run_file": "docs/runs/phase7/fu-voice-fallbacks.md",
-   "done_when": "report: fu-voice-fallbacks done",
-   "note": "continue. The early check is accepted, its assumptions too. One thing first: nothing claims a call while its transcription runs, so a redelivery and a person's try-again could each pay for one; let one claim it for a short time, and test the two at once. Then the screens and the points not started, with their journeys. Push at least every 20 minutes."
+   "lane": 594,
+   "role": "fix",
+   "branch": "fix/fu-imports-truth",
+   "run_file": "docs/runs/phase7/fu-imports-truth.md",
+   "done_when": "report: fu-imports-truth fixes",
+   "note": "Every finding of the review, high and medium first, each with its test; a low one that is more than a few lines is reported instead. The builder's three points for the lead: the reviewer's advice on them holds."
+  },
+  {
+   "lane": 595,
+   "role": "prep",
+   "branch": "fix/fu-imports-truth",
+   "run_file": "docs/runs/phase7/fu-imports-truth.md",
+   "wait_for": "report: fu-imports-truth fixes",
+   "done_when": "report: fu-imports-truth prepped",
+   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "16": [
@@ -237,14 +229,6 @@
    "run_file": "docs/runs/phase7/fu-inbox-knowledge.md",
    "done_when": "report: fu-inbox-knowledge done",
    "note": "continue. The early check is accepted, its assumptions too. Your questions: (1) yes, a file for the whole group opens in every company: by a narrow definer that answers only a published file whose readers include the caller's role, with its own tests for every role and company, and the files policy left as it is. (2) yes, an archived recording follows the same rule as other archived files. Go on to points 3 to 8 with their journeys."
-  },
-  {
-   "lane": 553,
-   "role": "fix",
-   "branch": "fix/fu-sales-assistants",
-   "run_file": "docs/runs/phase7/fu-sales-assistants.md",
-   "done_when": "report: fu-sales-assistants fixes",
-   "note": "Fix M1 and L1 to L6 of the review, each with its test. L3: an unsaved call of A is kept beside B's, so going back to A still logs it with its recording; if that turns out more than the call bar's own state, say so and leave it. L4: add the Latin letters the review names, with no word or threshold changed. L5: the sentence says what the count holds."
   },
   {
    "lane": 554,
@@ -264,14 +248,6 @@
    "run_file": "docs/runs/phase7/fu-test-suites.md",
    "done_when": "review: fu-test-suites done",
    "note": "Tier A, the second of two independent reviews, on a review branch. Your part is the tests: break each rule once and see its case fail; no case dropped, the counts before and after; the control of each definer really reaching its answer; India's day on both sides of 18:30 UTC; the stock fixture leaving nothing; points 5 and 6 without a longer wait hiding a fault."
-  },
-  {
-   "lane": 558,
-   "role": "fix",
-   "branch": "fix/fu-papers",
-   "run_file": "docs/runs/phase7/fu-papers.md",
-   "done_when": "report: fu-papers fixes",
-   "note": "Fix all six findings, the high one first with a journey or a component test on the approval dialog. fu-projects-truth changes subsidy-panel.tsx too: keep yours to the two dialogs' note."
   },
   {
    "lane": 559,
@@ -295,21 +271,13 @@
  ],
  "19": [
   {
-   "lane": 566,
-   "role": "fix",
-   "branch": "fix/fu-hr-leave",
-   "run_file": "docs/runs/phase7/fu-hr-leave.md",
-   "done_when": "report: fu-hr-leave fixes",
-   "note": "Fix every finding of the review, critical, high and medium first, each with its test; a low one that is more than a few lines is reported instead. A finding that asks for a decision of the owner's is left, named in the report."
-  },
-  {
    "lane": 567,
    "role": "prep",
    "branch": "fix/fu-hr-leave",
    "run_file": "docs/runs/phase7/fu-hr-leave.md",
-   "wait_for": "report: fu-hr-leave fixes",
+   "wait_for": "none",
    "done_when": "report: fu-hr-leave prepped",
-   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "The lead answered at the end of the Report section: first the board's one line with its test, then the prep. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "20": []
