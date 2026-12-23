@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
 | Built by | seat 12 (lane 699), Opus 5.6 at high, 23-12-2026 |
-| State | the early check is written; the build goes on to `done` without a stop, as the lead asked |
-| Next step | the lead reads the Report below |
+| State | built, all points; waiting for a fresh database for the last round |
+| Next step | on a fresh database: `alert-counts` and `attendance-review` before any journeys' seed, then `e2e:seed` and the eight specs named in the Report; then `report: vs-public done` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
@@ -157,7 +157,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 - **From the kit:** `day-line`, `section`, `facts`, `notice-band`, `checkbox` (`CheckField`, `ChoiceError`), `password-input` and `icons`. `StepLine` is not used: the drawing has three small bars beside "Step 1 of 3", where `StepLine` draws the named stages of a record.
 - **Unit tests:** the wait (4 cases), the band's two lines for every sentence a public page can show (2), an answer that never arrives (3), the heading of each state and the sign-in's refusals (15), the notice (4), the officers (3), the first load (1 more); in the suite on Postgres the way back after signing in and the key inside the app's link.
 
-### Done, 23-12-2026, seat 12 (lane 699), cloud
+### The build, 23-12-2026, seat 12 (lane 699), cloud: before the last round on a fresh database
 
 **What was built.** The seven pages to the approved drawing, points 1 to 11. Files: `app/(public)` (the frame and the six routes), the new `components/public`, `components/auth` (`sign-in-form`, `forgot-password-form`, `set-password-form`, `code-form`, `enrol-form` in place of `two-factor-forms`, the band, the field, the wait, the widget), `components/privacy/grievance-contact-list.tsx`, `components/button-look.ts`, and small additions to `form.tsx` and `form-button.tsx` that leave every other user's look as it was. `landing/line-icon.tsx`, the leads board and the nine cards are gone. No query, command, migration or event was added, so there is no `EXPLAIN`.
 
@@ -188,12 +188,12 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 | `pnpm typecheck` | 12 of 12 workspaces pass |
 | `pnpm lint` (whole repository), `pnpm format:check`, `pnpm copy-lint` | clean; `apps/web/e2e` linted again after its last edit |
 | Unit tests | web 2,266 passed, 1 skipped; domain 4,291 passed and 1 failed, the generated list of defaults, which lacked the new line; made again with `machines:docs`, that file then 38 of 38; copy lint 20 |
-| `pnpm build`, `js-budget` | `/` and `/privacy` 153.7 kB of 160, `/sign-in` 161.3 of 170, `/forgot-password` 160.7 of 167, `/set-password` 159.5 of 168, `/two-factor` 161.8 of 169, measured before the words were cut per page |
+| `pnpm build`, `js-budget` | `/` and `/privacy` 153.7 kB of 160, `/sign-in` 161.3 of 170, `/forgot-password` 160.7 of 167, `/set-password` 159.5 of 168, `/two-factor` 161.8 of 169, on the final build; the sign-in page itself 5.8 kB of 6 |
 | Journeys, three projects, pictures not compared | `public` and `privacy` 79 passed; then all eight specs that sign in, reset or use a code (`converting`, `copilot`, `privacy`, `profile`, `public`, `screen-pop`, `session`, `sign-ins`): 130 passed, 6 failed, all six in `session.spec.ts` on one text (the band's title has no full stop); the journey now reads both lines of the band, and `session` passes, 25 |
-| `pnpm test:security` | db 3,593 passed, 1 failed; Turbo stops there, so the domain and web suites were started again on their own, and that is why there is a second run |
+| `pnpm test:security` | db 3,593 passed, 1 failed; domain 2,808 passed, 2 failed; web 799 passed, 1 failed, 3 skipped. Turbo stops at the first failure, so domain and web were started again on their own. The web failure was a wrong expectation in this slice's own new case, corrected: `auth-actions.test.ts` 15 of 15. The other three wait for a database without the journeys' seed (below) |
 | Lighthouse | not run: it is not installed here, and nothing may be fetched; CI runs it on `/` and `/sign-in` |
 
-- **The one failure of the db suite** is `alert-counts.test.ts`, "counts failed and waiting rows", on `agent_configs_scope_unique`: it adds a Co-pilot setting for company 3, and the journeys' seed had made that row on this database at 16:10:21 UTC, an hour before the suite. This branch changes nothing in `packages/db`. It has not been seen green here: that takes a database the journeys never used, as CI has.
+- **Three failures of the suites are rows of the journeys' seed**, which ran on this database first; none is seen green here yet. `alert-counts.test.ts` adds a Co-pilot setting for company 3, which `e2e:seed` had made (16:10:21 UTC). Two cases of `attendance-review.test.ts` read 06-10-2026 as a working day of company 2, where the seed had put "Salary sheet journeys holiday" (17:05:35 UTC). This branch changes nothing in `packages/db`, and in `packages/domain` only the one default.
 - **The slot's database was empty when I first used it** (no role, no table), though the lane says it was running and ready. I ran `pnpm db:migrate`, `pnpm db:seed` and `e2e:seed` on it, and changed no row by hand. The journeys above ran on that database, seeded again before each round, not on one made by `fresh-db.sh`.
 
 **Assumptions** (calls the brief left open)
