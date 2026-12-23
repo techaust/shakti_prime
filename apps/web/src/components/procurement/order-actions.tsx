@@ -40,8 +40,13 @@ import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import type { AskedOrder } from './order-confirm';
 
-/** Loads when it first asks, so the sheet carries none of its code until then. */
-const OrderConfirm = dynamic(() => import('./order-confirm').then((m) => m.OrderConfirm));
+/**
+ * Loads when it first asks, so the sheet carries none of its code until then. The empty loading
+ * state keeps the sheet on show, and the keyboard's place, while it comes.
+ */
+const OrderConfirm = dynamic(() => import('./order-confirm').then((m) => m.OrderConfirm), {
+  loading: () => null,
+});
 
 /** One of the vendor's people with an email address, whom the order may be emailed to. */
 export interface EmailContact {
