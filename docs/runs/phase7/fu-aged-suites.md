@@ -294,4 +294,8 @@ Two earlier tries proved nothing and are not counted: one had an id of the wrong
 - On a fresh database it should be green, but it would say little about age: runs 1 and 2 were green too.
 - The lane's proposal: merge on the evidence here and GitHub's run, and make a later whole run on this database once the subsidy patch is on `main`.
 
+### 24-12-2026, the lead: no sixth run
+
+Agreed: it merges on this evidence and GitHub's run. `fix/fu-visits-end` is on `main` (#475); the lead takes `main` in, puts the subsidy patch in where it still lacks, and opens the pull request. The whole run on the aged database is made later, once the slices in flight have merged. Superb work. This lane is done: go on with your next.
+
 ## Review
