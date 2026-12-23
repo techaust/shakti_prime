@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who decides an agent's suggestion, and reading a knowledge file |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 16, Opus 5.6 at high |
-| State | built: points 1 to 7 and the lead's two answers; the last checks run |
-| Next step | the whole security suite on its own database, then the tests shown failing on the old lines, then `done` |
+| State | done: points 1 to 7 and the lead's two answers |
+| Next step | the lead's review |
 
 ## Brief
 The inbox offers work a role may not do, and a knowledge file cannot be read. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-public-knowledge:docs/14-reviews/2026-12-ux-audit/public-knowledge.md`, `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -112,11 +112,9 @@ Points 1 and 2 are built with their tests. Points 3 to 7 are not started. No mig
 - The button is an existing part, placed in "About this file". It is hidden for an upload its checks refused, and for an archived file unless the person may add files.
 - Files changed outside the owned list, because the shared signing lives there: `actions/files.ts`, `actions/knowledge.ts`, `files/uploads.ts`, `components/files/use-open-file.ts`, `screens/audit.ts`, `queries/agents/concierge.ts`, `commands/agents/inbox.ts`.
 
-### Done, 23-12-2026, seat 16, cloud (DRAFT: the last checks run)
+### Done, 23-12-2026, seat 16, cloud
 
 The lead's two answers and points 3 to 7 are built, tested and pushed. **No point 8 was found**: this brief lists seven, and no branch holds an eighth, so nothing was built or guessed for it.
-
-**Not finished:** the last journey control and this report's final wording. The whole security suite passed on its own database, and every point's tests failed on the old lines.
 
 **The two answers**
 - A file for the whole group opens in every company: a new definer, `app.knowledge_group_upload(knowledge_file_id)` (one new migration, after 0413), answers where a published group file's upload is kept, only to a person whose role reads its sensitivity. "Published" is read as: not archived, its upload checked and kept. The policies on `files` are unchanged and no existing function is redefined. Tested for 11 roles in 4 companies, a one-company file, an agent, an id no person has, no company, and an archived, scanning, rejected or deleted file.
@@ -131,22 +129,44 @@ The lead's two answers and points 3 to 7 are built, tested and pushed. **No poin
 
 **The search limit must be set again with the real model.** Measured with the stand-in embedding (`packages/domain/tests/spike/knowledge-floor.ts`): real questions 0.436 to 0.875, off-topic 0.707 to 1.000, nonsense 0.846 to 1.000. The ranges overlap, so 0.95 stops only questions that share almost no words with a file: 3 of 4 off-topic and 1 of 4 nonsense questions still get an answer.
 
-**Do the tests fail without the change?** Shown by running it: point 7's rule (on the old class names, in both places) and the late-answer journey (built once without the guard, it failed in all three projects). Not run against the old code: the tests of points 3, 4, 5 and 6 and of the two answers.
+**Each test fails without its change.** With everything committed, only the source lines of one place were put back, its tests run, and the lines restored with git; the same files pass on the commit. No test passed on the old lines, so none had to be strengthened. Where a journey is the proof, the app was built with the old lines and the journey failed in all three projects, at the assertion of that point.
+
+| Old lines put back | What fails |
+|---|---|
+| Group file: its upload read only under the caller's own policies | `packages/domain/tests/commands/knowledge.test.ts`: 2 of 33; `apps/web/tests/knowledge-files.test.ts`: 1 of 8 |
+| Archived recording: its transcript | `knowledge-audio.test.ts`: 1 of 12 |
+| Archived recording: its opening | `knowledge-files.test.ts`: 1 of 8 |
+| Archived recording: `openFile` signing a vault upload | `knowledge-files.test.ts`: 1 of 8 |
+| Archived recording: its page | `knowledge-file-screen.test.tsx`: 2 of 6 |
+| 3: a key decides at once | `agents.spec.ts` (approve, dismiss) and `playbook.spec.ts` |
+| 4: the message read | `packages/domain/tests/queries/inbox-rights.test.ts`: 1 of 16 |
+| 4: the card | `answered-card.test.tsx`: 2 of 2 |
+| 4: the message in the Edit dialog; the one-line edit box (two builds) | `concierge.spec.ts`, the discard journey, each time |
+| 5: no conversation in the address | `ask.spec.ts`: the General Manager's journey and the address that is not theirs |
+| 5: a late answer changes the next page's address | `ask.spec.ts`: the late-answer journey |
+| 6: no limit in the statement | `knowledge.test.ts`: 1 of 33 |
+| 6: the staff action passes no limit | `knowledge.spec.ts`: the staff search |
+| 7: the old class names | the rule in `packages/ui` and in `apps/web` |
+
+The database tests of `app.knowledge_group_upload()` have no old code to run on: `main` has no such function. The opening command, `knowledge.file.view`, is also this slice's; the group file row above puts back how its first version, of the early check, read the upload.
+
+A journey stops at its first failure, so two later steps were not reached on the old lines: that R asks (the same source line as A and D), and Back and a refresh in Ask (which need the address that failed).
 
 **Checks on this code**
 - `pnpm typecheck` 12 of 12 tasks; `pnpm format:check`; `pnpm copy-lint`; `pnpm db:docs`; `machines:docs`; `pnpm build`; `js-budget` (closest: `/inbox` 210.5 of 211 kB, `/knowledge/playbook` 209.9 of 211, `/ask` 204.0 of 205): all passed.
 - eslint: clean on `packages/contracts`, `packages/ui`, `packages/db`, `packages/domain/src` and `tests`, `apps/web/src`, `tests` and `e2e`.
 - `pnpm test`: 12 of 12 tasks (domain 4,252, web 1,758 and 1 skipped, db 208, contracts 377, ui 114).
 - `check-doc-links.py`: `bad 1`, this run file, linked from no document (the lead's to add).
-- Suites one by one on the journeys' database: web 758 passed, 3 skipped. Db 3,601 of 3,602, with the journeys' quote series set aside by hand; `alert-counts` inserts an `agent_configs` row the journeys' seed had written. Domain 2,752 passed, 12 skipped, 3 failed and `tax.test.ts` not loaded: two in `attendance-review` (the journeys' seed sets a holiday on the day it reads) and my own search test, whose random words could match another file. That one is fixed, and its file passes with `knowledge-audio` and `inbox-rights`, 61 of 61.
+- **The whole security suite in one clean run on its own database (54340)**, `INTEGRATE_STEPS="security dbverify"` of `integrate.sh`: `INTEGRATION PARTIAL (security dbverify)`, `security rc=0`, `dbverify rc=0`. Db 3,602 of 3,602 in 110 files, domain 2,767 of 2,767 in 181 files, web 758 passed and 3 skipped in 71 files (the 3 are in `phase4-identity.test.ts` and `customer-documents.test.ts`, which this slice does not touch).
+- The files that had failed on the journeys' data all pass there: `alert-counts` 8, `attendance-review` 18 in db, 12 and 13 in domain, `tax.test.ts` 12. The cause was that data.
 
-**Journeys**
-- **On the database emptied again, first thing after its seeds, all three projects, without pictures:** `orchestrator.spec.ts` 12 passed, `playbook.spec.ts` 15, `handover.spec.ts` 18, `triage.spec.ts` 12; none failed or was retried. The four failures of the second run below were the rows of earlier runs.
-- **`handover.spec.ts`:** passes in all three projects on the freshly made database (early check's build), and on this code in both runs without pictures.
-- **`triage.spec.ts`:** on the freshly made database it fails in all three, only at its `triage-proposals` picture. The name it missed in the early check is found, so an aged database was that cause. On this code, without pictures, it passes in both runs, also past the picture.
+**Journeys** (all without comparing pictures unless said)
+- **On the emptied database, right after its seeds, all three projects:** `orchestrator.spec.ts` 12 passed, `playbook.spec.ts` 15, `handover.spec.ts` 18, `triage.spec.ts` 12; none failed or was retried. The four failures of the second run below came from the rows of earlier runs.
+- **With pictures**, on a freshly made database, with the early check's build: `triage.spec.ts` fails in all three projects, only at its `triage-proposals` picture; the name it missed in the early check is found.
 - The slice's 11 specs without pictures, first run: 167 passed, 2 skipped. Second run, ten of them (without `ask.spec.ts`) on the same database: 148 passed, 2 skipped, 3 passed on the retry, 4 failed, all in `orchestrator.spec.ts` (it finds an earlier run's notice beside its own) and `playbook.spec.ts` in desktop-dark (a clash with two approved rules where it expects one).
 - `ask.spec.ts`, final: 34 passed. `finance`, `integrations`, `voice`, `voice-command` and `files`, for the class names: 58 passed.
 - The run with pictures: 48 failed. 42 are pictures, 3 my new Ask journey (its wait was wrong; since rewritten), 3 `handover.spec.ts`: see the follow-up.
+- Last control on the commit's own build: `ask.spec.ts` and `knowledge.spec.ts` pass; `concierge.spec.ts` first failed twice in each project, on drafts the runs above had already sent, and passes after `e2e:seed` (31 passed).
 - No journey covers an archived recording; the domain, action and page tests do.
 
 **Pictures.** No baseline was changed. I compared the early check's build with this one on this VM, which takes the font difference out.
@@ -160,6 +180,7 @@ The lead's two answers and points 3 to 7 are built, tested and pushed. **No poin
 - The inbox page and count at 30,000 suggestions: 0.8 to 5.3 ms for six kinds of reader. The staff search with its limit at 20,000 passages: 0.6 to 0.8 ms, through the HNSW index.
 
 **For the lead**
+- Nothing is unfinished. The search limit to set with the real model, and the pictures to remake, are above.
 - **Follow-up, not this slice's:** an outbox event a worker writes ("a lead was given to you") is published locally only when another request nudges the publisher. `handover.spec.ts` therefore depends on another journey running beside it; it failed when my waiting journey held the second browser.
 - The Co-pilot panel's A and R and the chat's S and D still decide on one press. The brief names the Playbook and the inbox only.
 - After a sign-in from an ended session, Ask opens without the conversation, since `safeReturnPath` drops the query.
