@@ -1,8 +1,8 @@
 import { DomainError, TierListDto, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
-import { checkPermission } from '../../command/run-command';
-import { checkOrderReader } from '../sales/order-readers';
+import { checkPermission, checkPerson } from '../../command/run-command';
+import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -13,8 +13,11 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * (`app.require_price_reader()`), so a read that forgot this check would still be refused.
  */
 export function checkPriceReader(principal: Principal, query: string): void {
-  checkOrderReader(principal, query);
+  checkPerson(principal, query);
   checkPermission(principal, 'pricing.read', 'entity');
+  if (readsNoOrderAmounts(principal)) {
+    throw new DomainError('forbidden', `${query} is for people who read their orders' amounts`);
+  }
 }
 
 export function requireCompany(ctx: Ctx, entityId: number | undefined): void {

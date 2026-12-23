@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 776), Opus 5.6 at high |
 | State | early check being built; the brief was drafted as part 2 of [vs-sales.md](vs-sales.md); moved here whole on 23-12-2026 |
-| Next step | the early check (seat 9, lane 776), then its review; the screens wait for `vs-shell` and `vs-sales`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| Next step | a fresh database on the slot (0452 to 0454 of `main` are older than the 0462 already applied there), then the last tests of the early check, the full security suite and its report (seat 9, lane 776); the screens wait for `vs-shell` and `vs-sales`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.

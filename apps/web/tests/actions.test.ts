@@ -1070,6 +1070,71 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
   });
 
+  // A list typed down sends each changed price on its own, by the one command that sets a price.
+  it('save twenty prices one by one: a refused one saves none of itself and stops no other', async () => {
+    const executive = await createTestPrincipal('executive');
+    const tag = testTag(8).toLowerCase();
+    const tier = newId();
+    const list = newId();
+    const typed = Array.from({ length: 20 }, (_, n) => ({
+      itemId: newId(),
+      price: `${String(100 + n)}.50`,
+      key: crypto.randomUUID(),
+    }));
+    const refused = typed[9]?.itemId;
+    await asMigrator(async (m) => {
+      await m`insert into price_tiers (id, code, name) values (${tier}, ${`twenty_${tag}`}, ${`Twenty ${tag}`})`;
+      await m`insert into price_lists (id, tier_id, entity_id, version, effective_from)
+              values (${list}, ${tier}, 1, 1, '2090-01-01')`;
+      for (const [n, { itemId }] of typed.entries()) {
+        // The tenth stopped being sold while the page was open.
+        await m`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json, is_active)
+                values (${itemId}, ${`TW-${tag}-${String(n)}`}, ${`Twenty ${tag} ${String(n)}`}, 'other', '8413', 'nos',
+                        false, '{}'::jsonb, ${itemId !== refused})`;
+      }
+    });
+    try {
+      request.principal = executive;
+      const saveAll = async () => {
+        const answers = [];
+        for (const { itemId, price, key } of typed) {
+          answers.push(await setPrice({ priceListId: list, itemId, price }, key));
+        }
+        return answers;
+      };
+      const stored = () =>
+        asMigrator(async (m) => ({
+          prices: await m<{ item_id: string; price: string }[]>`
+            select item_id, price from price_list_items where price_list_id = ${list} order by price`,
+          changes: await m<{ n: number }[]>`
+            select count(*)::int as n from price_change_log c join price_list_items p on p.id = c.price_list_item_id
+             where p.price_list_id = ${list}`,
+        }));
+      const saved = typed
+        .filter((t) => t.itemId !== refused)
+        .map(({ itemId, price }) => ({ item_id: itemId, price }));
+      // Sent again with the same keys, as after a lost answer: the same answers, and no second change.
+      for (const answers of [await saveAll(), await saveAll()]) {
+        for (const [n, answer] of answers.entries()) {
+          if (typed[n]?.itemId === refused) {
+            expect(answer).toEqual({ ok: false, error: 'price_item_missing' });
+          } else {
+            expect(ok(answer)).toMatchObject({ itemId: typed[n]?.itemId, price: typed[n]?.price });
+          }
+        }
+        const { prices, changes } = await stored();
+        expect(prices).toEqual(saved);
+        expect(changes[0]?.n).toBe(19);
+      }
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update price_lists set archived_at = now() where id = ${list}`;
+        await m`update price_tiers set is_active = false, archived_at = now() where id = ${tier}`;
+        await m`update items set is_active = false, archived_at = now() where sku like ${`TW-${tag}-%`}`;
+      });
+    }
+  });
+
   it('read price lists and prices, and keep price changes to an Executive', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
     const lists = ok(await listPriceLists());
