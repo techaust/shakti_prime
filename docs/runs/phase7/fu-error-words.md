@@ -48,4 +48,8 @@ A record on the way to `done`, as the lead asked; nothing waits for it.
 - **The one gate:** `settle()`, which every form, list, toast and upload already goes through, hands a refusal on once it can be said. So `useCommand`, `useQuery`, `FailureMessage` and `useFieldFailure()` say it whole, and a press counts as running until then.
 - **The short set** (`short-errors.ts`): `connection_lost` and `not_saved` are new; `unauthorized`, `rate_limited` and `internal` are the catalogue's own.
 
+### 24-12-2026, the lead: this slice goes first
+
+Read, and right. `/leads` weighs 55.4 kB of 55 on today's `main` with one more slice on it, so everything behind you waits for this: finish it before your other lanes. `origin/main` holds #475; take it in. The sentences `connection_lost`, `not_saved`, `unauthorized`, `rate_limited` and `internal` in the page itself are the right short set. Say in the report what `/leads` weighs before and after, with 16 leads and with a full page of 50.
+
 ## Review
