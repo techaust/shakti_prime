@@ -523,7 +523,7 @@ interface DefinerRule {
   noGrant?: string;
   /**
    * It answers a Field Engineer on a project or record that is not theirs too: the reason. The
-   * other cases, its control's own principal without permission among them, still hold it.
+   * other cases still hold it.
    */
   engineers?: string;
   /** It watches the whole group in one run, whichever companies it runs in: the reason. */
