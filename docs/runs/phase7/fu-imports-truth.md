@@ -47,6 +47,38 @@ Seven kinds of file go through screens written for three, and the counts of four
 
 ## Report
 
+### Fixes, 23-12-2026 (UTC), seat 15 (lane 594), Opus 5.6 at high
+Findings 1 to 6 are fixed, each with its test, and so are 10 and 11, a few lines each. Findings 7, 8 and 9 are left, with reasons below. One migration, no schema change.
+
+**What was changed**
+- **1.** The import's reader (`imports/parse.ts`) takes off a `'` that stands right before `=`, `+`, `-` or `@`, in cells and headings, of a CSV file or a workbook, and only one. The guard on what we write is unchanged.
+- **2, first half.** After an undo, a linked customer, a changed item and a corrected post office stay under "Added to records already in the list". The row's status in the grid says the same ("Added"), or the two would disagree. A record kept because it is in use still counts as taken back: the follow-up with a mark per row.
+- **3.** For opening stock, the end offers no rows to correct, and the check step says to correct every row before any is added.
+- **4.** The check takes a serial again when an opening and its undoing are all it ever did. A serial scrapped any other way, or entered with no movement, is still refused. As the review advised on the builder's point 5, an undo refused because stock has moved, or is set aside for an order, now says so in its own sentence (`import_opening_stock_moved`) instead of asking for a smaller quantity.
+- **5.** The migration `fu_import_vendors_undo` redefines `app.import_vendors_undo()`: a vendor named by a purchase order, serial, warranty claim or project cost line is archived too. It also locks the vendors first, as the customers' undo does. It starts from U1's version, the only one on this branch and on `main` (fetched today). The two sentences say "a quote, an order or an item".
+- **6.** "This row adds a vendor of its own."
+- **10.** The download opens with the byte order mark, so Excel should read it as UTF-8 (not tried in Excel).
+- **11.** The form's rule for looking a name up again is `lookUpFirst` (`screens/vendor-namesakes.ts`), with a unit test.
+- Documents: `05-database.md`, `phase1.md`, `phase3.md`, `help/imports.md`, `docs/data`.
+
+**Tests.** New or changed:
+- `import-counts.test.ts`: every kind's file is added, undone and, but for items (finding 9), added and undone again.
+- `import-opening-stock.test.ts`: 2 more. `import-vendors.test.ts`: 2 more; one holds the definer to every table with a foreign key to `vendors`, so a later one fails it.
+- `parse.test.ts`: 2 more. `imports.test.ts` in `apps/web/tests`: 1 more, a download with a `+91` number corrected and sent back, on Postgres.
+- `job-screen.test.tsx`: 2 more. `import-wizard.test.ts` and `vendor-namesakes.test.ts`: 1 more each.
+- With the old source put back for findings 1, 2 and 4, their tests fail. Finding 5's tests were not run against the old function.
+
+**EXPLAIN (ANALYZE)**
+- The serials the opening stock check holds, as `app_user` under the policies, with 20,000 serials added and undone (40,000 movements): 54 ms, asked once per check.
+- The vendors the undo may remove, 500 at a time beside those 20,000 serials, as the owner: 5.7 ms.
+
+**Left, for the lead**
+- **7, a name in Hindi script:** `matchKey` is the customers' rule too, and is stored as columns the database fills (`name_key`, `village_key`), so the fix is a migration over both. Keep every letter and digit of any script in the key.
+- **8, a warning as old as the check:** look the names up again when adding starts and, if new ones are found, go back to the check. That is a new step for the person.
+- **9, an items file after its undo:** more than a few lines, since the check, the commit and the undo each need it. Do as vendors do: tell an item an import's undo took out of sale (`import_rows`), and bring it back through its command.
+- **New, on `main`:** `serials.vendor_id` has no index, so removing a vendor reads all serials: with 20,000 serials, 0.66 s for 500 vendors. An index would end it.
+- The `visits.test.ts` race is untouched, as the lane says.
+
 ### Done, 23-12-2026 (IST), seat 9
 All six points are built. No migration and no schema change; nothing below the screens changed since the early check.
 
