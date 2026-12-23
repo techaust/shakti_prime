@@ -85,6 +85,7 @@ export {
 } from './sweep';
 // G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
 export * from './phase5';
+export * from './sweep-records';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
