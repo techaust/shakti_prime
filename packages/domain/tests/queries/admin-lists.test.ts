@@ -21,6 +21,7 @@ let onlyTwo: TestUser;
 let third: TestUser;
 const liveSession = newId();
 const endedSession = newId();
+const agedSession = newId();
 
 beforeAll(async () => {
   inBoth = await createTestUser(
@@ -41,7 +42,8 @@ beforeAll(async () => {
       m,
     ) => m`insert into sessions (id, user_id, token, expires_at, ip_address, user_agent, revoked_at, revoked_reason, created_at)
       values (${liveSession}, ${inBoth.id}, ${`t-${liveSession}`}, now() + interval '1 day', '203.0.113.9', 'Firefox', null, null, now()),
-             (${endedSession}, ${inBoth.id}, ${`t-${endedSession}`}, now() + interval '1 day', null, null, now(), 'admin', now() - interval '1 hour')`,
+             (${endedSession}, ${inBoth.id}, ${`t-${endedSession}`}, now() + interval '1 day', null, null, now(), 'admin', now() - interval '1 hour'),
+             (${agedSession}, ${inBoth.id}, ${`t-${agedSession}`}, now() + interval '1 hour', null, null, null, null, now() - interval '13 hours')`,
   );
 });
 
@@ -140,9 +142,24 @@ describe('listUserSessions', () => {
     const sessions = await asPrincipal(principalFor('executive'), (ctx) =>
       listUserSessions(ctx, { userId: inBoth.id }),
     );
-    expect(sessions.map((s) => s.id)).toEqual([liveSession, endedSession]);
+    expect(sessions.map((s) => s.id)).toEqual([liveSession, endedSession, agedSession]);
     expect(sessions[0]).toMatchObject({ ipAddress: '203.0.113.9', revokedAt: null });
     expect(sessions[1]).toMatchObject({ revokedReason: 'admin' });
     expect(Object.keys(sessions[0] ?? {})).not.toContain('token');
+  });
+
+  it('shows a sign-in older than 12 hours as ended by the limit, though it was used lately (SR1-M1)', async () => {
+    const sessions = await asPrincipal(principalFor('executive'), (ctx) =>
+      listUserSessions(ctx, { userId: inBoth.id }),
+    );
+    const aged = sessions.find((s) => s.id === agedSession);
+    expect(aged).toMatchObject({ revokedAt: null, revokedReason: 'absolute_expiry' });
+    expect(Date.parse(aged?.expiresAt ?? '')).toBe(
+      Date.parse(aged?.createdAt ?? '') + 12 * 60 * 60 * 1000,
+    );
+    expect(Date.parse(aged?.expiresAt ?? '')).toBeLessThan(Date.now());
+    const live = sessions.find((s) => s.id === liveSession);
+    expect(live?.revokedReason).toBeNull();
+    expect(Date.parse(live?.expiresAt ?? '')).toBeGreaterThan(Date.now());
   });
 });

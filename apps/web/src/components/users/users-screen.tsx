@@ -4,13 +4,9 @@ import type { UserDto, UserPageDto, UserSort, UserStatus } from '@shakti/contrac
 import {
   Button,
   DataGrid,
+  DeferredMenu,
   Dialog,
   DialogContent,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   EmptyState,
   Sheet,
   SheetContent,
@@ -18,6 +14,7 @@ import {
   toast,
   useFocusTargets,
   type DataGridColumn,
+  type DropdownMenuParts,
   type FocusTargets,
   type StatusTone,
 } from '@shakti/ui';
@@ -414,38 +411,46 @@ function RowMenu({
   const t = useTranslations('users.menu');
   const common = useTranslations('common');
   const can = userActions(user, selfId);
-  const item = (kind: Exclude<Open['kind'], 'invite'>, label: string) => (
-    <DropdownMenuItem
+  const item = (menu: DropdownMenuParts, kind: Exclude<Open['kind'], 'invite'>, label: string) => (
+    <menu.DropdownMenuItem
       onSelect={() => {
         onOpen({ kind, user });
       }}
     >
       {label}
-    </DropdownMenuItem>
+    </menu.DropdownMenuItem>
   );
   return (
     // Not modal, so the dialog it opens takes focus cleanly when the menu closes.
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild ref={focusTargets.ref(user.id)}>
+    <DeferredMenu
+      modal={false}
+      failed={common('openFailed')}
+      trigger={
         <Button
+          ref={focusTargets.ref(user.id)}
           variant="ghost"
           size="icon"
           aria-label={common('rowActions', { name: user.displayName })}
         >
           <Ellipsis aria-hidden />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {can.changeRoles ? item('roles', t('changeRoles')) : null}
-        {item('sessions', t('sessions'))}
-        {canRevokePhones ? item('phones', t('phones')) : null}
-        {can.liftLock ? item('liftLock', t('liftLock')) : null}
-        {can.moveLeads ? item('moveLeads', t('moveLeads')) : null}
-        {can.resetAuthenticator || can.suspend || can.reactivate ? <DropdownMenuSeparator /> : null}
-        {can.resetAuthenticator ? item('reset', t('resetAuthenticator')) : null}
-        {can.reactivate ? item('reactivate', t('reactivate')) : null}
-        {can.suspend ? item('suspend', t('suspend')) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      {(menu) => (
+        <>
+          {can.changeRoles ? item(menu, 'roles', t('changeRoles')) : null}
+          {item(menu, 'sessions', t('sessions'))}
+          {canRevokePhones ? item(menu, 'phones', t('phones')) : null}
+          {can.liftLock ? item(menu, 'liftLock', t('liftLock')) : null}
+          {can.moveLeads ? item(menu, 'moveLeads', t('moveLeads')) : null}
+          {can.resetAuthenticator || can.suspend || can.reactivate ? (
+            <menu.DropdownMenuSeparator />
+          ) : null}
+          {can.resetAuthenticator ? item(menu, 'reset', t('resetAuthenticator')) : null}
+          {can.reactivate ? item(menu, 'reactivate', t('reactivate')) : null}
+          {can.suspend ? item(menu, 'suspend', t('suspend')) : null}
+        </>
+      )}
+    </DeferredMenu>
   );
 }

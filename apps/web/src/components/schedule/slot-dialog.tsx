@@ -1,6 +1,11 @@
 'use client';
 
-import type { BoardSlotDto, ScheduleConflictDto, VisitCheckDto } from '@shakti/contracts';
+import type {
+  BoardSlotDto,
+  ScheduleConflictDto,
+  VisitCheckDto,
+  VisitContactDto,
+} from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -14,20 +19,29 @@ import {
   Textarea,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
-import { cancelSlot, checkScheduleVisit, confirmSlot, doneSlot } from '../../actions/schedule';
-import { formatDate } from '../../screens/format';
+import Link from 'next/link';
+import { useEffect, useState, type SyntheticEvent } from 'react';
+import {
+  cancelSlot,
+  checkScheduleVisit,
+  confirmSlot,
+  doneSlot,
+  visitContact,
+} from '../../actions/schedule';
+import { formatDate, formatPhone } from '../../screens/format';
+import { projectHref } from '../../screens/projects';
 import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
-import { useStepName } from '../projects/use-step-name';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import { ConflictList } from './conflict-list';
+import { useVisitStepName } from './use-visit-step-name';
 
 type Asking = 'confirm' | 'cancel' | 'done' | undefined;
 
 /**
- * One visit on the board: its project, step, customer, place, time and who does it, its
+ * One visit on the board: its project (a link to its page), step, customer with their number for a
+ * person who may read it, place, time and who does it, its
  * conflicts as they stand, and what a scheduler may do with it: confirm a proposal (its conflicts
  * checked again, a reason asked to book over them), move it (the visit form, the keyboard's way to
  * every move a drag makes), cancel it with a reason, or record it done once it has started.
@@ -55,11 +69,17 @@ export function SlotDialog({
   const t = useTranslations('schedule.slot');
   const states = useTranslations('schedule.states');
   const common = useTranslations('common');
-  const stepName = useStepName();
+  const stepName = useVisitStepName();
   const [asking, setAsking] = useState<Asking>();
   const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>();
   const [reasonMissing, setReasonMissing] = useState(false);
   const check = useQuery<VisitCheckDto>();
+  // Undefined while it is read; null for a person who may not read the customer.
+  const [contact, setContact] = useState<VisitContactDto | undefined>();
+  const { load: loadContact, failure: contactFailure } = useQuery<VisitContactDto>();
+  useEffect(() => {
+    loadContact(() => visitContact({ entityId, projectId: slot.projectId }), setContact);
+  }, [loadContact, entityId, slot.projectId]);
   const confirm = useCommand(confirmSlot);
   const cancel = useCommand(cancelSlot);
   const done = useCommand(doneSlot);
@@ -122,7 +142,7 @@ export function SlotDialog({
     }
   }
 
-  const step = stepName({ key: slot.stepKey, title: slot.stepTitle });
+  const step = stepName(slot);
   const asksText = asking === 'cancel' || asking === 'done' || (conflicts?.length ?? 0) > 0;
   return (
     <Dialog
@@ -144,10 +164,40 @@ export function SlotDialog({
             </DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-text-muted">{t('project')}</dt>
+            <dd>
+              <Link
+                href={projectHref(entityId, slot.projectId)}
+                className="text-accent-text hover:underline"
+              >
+                {slot.projectNo}
+              </Link>
+            </dd>
             <dt className="text-text-muted">{t('who')}</dt>
             <dd>{assigneeName}</dd>
             <dt className="text-text-muted">{t('customer')}</dt>
             <dd>{slot.customerName ?? t('noCustomer')}</dd>
+            {contact === null || contactFailure !== undefined ? null : (
+              <>
+                <dt className="text-text-muted">{t('phone')}</dt>
+                <dd className="tabular-nums">
+                  {contact === undefined ? (
+                    t('phoneLoading')
+                  ) : contact.phone === null ? (
+                    t('noPhone')
+                  ) : contact.phone.mayCall ? (
+                    <a
+                      href={`tel:${contact.phone.e164}`}
+                      className="text-accent-text hover:underline"
+                    >
+                      {formatPhone(contact.phone.e164)}
+                    </a>
+                  ) : (
+                    t('noCalls', { phone: formatPhone(contact.phone.e164) })
+                  )}
+                </dd>
+              </>
+            )}
             <dt className="text-text-muted">{t('village')}</dt>
             <dd>{slot.village ?? t('noVillage')}</dd>
             <dt className="text-text-muted">{t('status')}</dt>
@@ -197,9 +247,17 @@ export function SlotDialog({
                   : (fieldError('reason') ?? fieldError('overrideReason') ?? fieldError('note'))
               }
             >
-              <Textarea name="text" rows={3} maxLength={asking === 'done' ? 500 : 300} />
+              <Textarea
+                name="text"
+                rows={3}
+                maxLength={asking === 'done' ? 500 : 300}
+                onChange={() => {
+                  setReasonMissing(false);
+                }}
+              />
             </Field>
           ) : null}
+          <FailureMessage failure={contactFailure} />
           <FailureMessage failure={check.failure} />
           <FailureMessage failure={formFailure} />
           <DialogFooter>

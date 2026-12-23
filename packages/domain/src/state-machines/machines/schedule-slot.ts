@@ -55,7 +55,7 @@ export const scheduleSlotMachine = defineMachine<
   name: 'schedule_slot',
   title: 'Scheduled visit',
   summary:
-    "`schedule_slots.state`. One engineer's or one crew's visit to a project's step, from a start to an end. Proposed by a scheduler, the Orchestrator, or the Concierge from a customer's pick; booked only when a person confirms it.",
+    "`schedule_slots.state`. One engineer's or one crew's visit to a project's step, or to a stage of a PM Surya Ghar project, from a start to an end. Proposed by a scheduler, the Orchestrator, or the Concierge from a customer's pick; booked only when a person confirms it.",
   sources: [
     'docs/03-roadmap-appendix/phase4.md §7.2',
     'PRD PRJ-04',

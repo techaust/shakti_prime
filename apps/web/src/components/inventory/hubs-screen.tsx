@@ -4,16 +4,13 @@ import type { BinDto, HubDto, HubListDto } from '@shakti/contracts';
 import {
   Button,
   DataGrid,
+  DeferredMenu,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   EmptyState,
   Field,
   Input,
@@ -126,55 +123,61 @@ export function HubsScreen({
         cell: (b) =>
           b.kind === 'transit' ? null : (
             // Not modal, so the dialog it opens takes focus cleanly when the menu closes.
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild ref={binMenus.ref(b.id)}>
+            <DeferredMenu
+              modal={false}
+              failed={common('openFailed')}
+              trigger={
                 <Button
+                  ref={binMenus.ref(b.id)}
                   variant="ghost"
                   size="icon"
                   aria-label={common('rowActions', { name: b.code })}
                 >
                   <Ellipsis aria-hidden />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {labelsFor === null ? null : (
-                  <>
-                    <DropdownMenuItem
+              }
+            >
+              {(menu) => (
+                <>
+                  {labelsFor === null ? null : (
+                    <>
+                      <menu.DropdownMenuItem
+                        onSelect={() => {
+                          askForBin({ kind: 'printBin', hub, bin: b }, b);
+                        }}
+                      >
+                        {labels('firstLabel')}
+                      </menu.DropdownMenuItem>
+                      <menu.DropdownMenuItem
+                        onSelect={() => {
+                          askForBin({ kind: 'reprintBin', hub, bin: b }, b);
+                        }}
+                      >
+                        {labels('reprintLabel')}
+                      </menu.DropdownMenuItem>
+                    </>
+                  )}
+                  {canEdit ? (
+                    <menu.DropdownMenuItem
                       onSelect={() => {
-                        askForBin({ kind: 'printBin', hub, bin: b }, b);
+                        askForBin({ kind: 'bin', hub, bin: b }, b);
                       }}
                     >
-                      {labels('firstLabel')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                      {t('editBin', { bin: b.code })}
+                    </menu.DropdownMenuItem>
+                  ) : null}
+                  {!canEdit || b.kind === 'receiving' || b.kind === 'dispatch' ? null : (
+                    <menu.DropdownMenuItem
                       onSelect={() => {
-                        askForBin({ kind: 'reprintBin', hub, bin: b }, b);
+                        askForBin({ kind: 'archiveBin', bin: b }, b);
                       }}
                     >
-                      {labels('reprintLabel')}
-                    </DropdownMenuItem>
-                  </>
-                )}
-                {canEdit ? (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      askForBin({ kind: 'bin', hub, bin: b }, b);
-                    }}
-                  >
-                    {t('editBin', { bin: b.code })}
-                  </DropdownMenuItem>
-                ) : null}
-                {!canEdit || b.kind === 'receiving' || b.kind === 'dispatch' ? null : (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      askForBin({ kind: 'archiveBin', bin: b }, b);
-                    }}
-                  >
-                    {t('archiveBin', { bin: b.code })}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                      {t('archiveBin', { bin: b.code })}
+                    </menu.DropdownMenuItem>
+                  )}
+                </>
+              )}
+            </DeferredMenu>
           ),
       });
     }

@@ -18,7 +18,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { approvePriceList, archivePriceList, createPriceList } from '../../actions/pricing';
-import { istToday } from '../../screens/audit';
+import { istToday } from '../../screens/ist';
 import { PRICE_TIER_CODES } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
