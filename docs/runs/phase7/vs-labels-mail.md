@@ -5,81 +5,18 @@
 | Branch | `feat/vs-labels-mail` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), confirmed by the lead (`visual-borders.md` §2, *print*, 1 and 3) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high |
-| State | cut from the brief of `vs-print`; ready to build |
-| Next step | the build lane |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high |
+| State | building, seat 5: the early check (the labels, the invitation) |
+| Next step | the early check, then the lead reads it |
 
 ## Brief
-**This slice is part B alone: points 11 to 14.** The rest of the brief of `vs-print` stands below so that nothing is lost in the cut; points 1 to 10 are part A's, on `feat/vs-print`, and are not built here. The builder takes points 1 to 10 out of this file in the first commit, keeps what points 11 to 14 lean on, and names it in the report. The marks *(lead to confirm)* are confirmed by `visual-borders.md` §2, row *print*. What it needs is on `main`: `vs-kit` (#465), `fu-papers` (#463), `fu-field-jobs`, SR1. Point 14 reads the words of `vs-public`, so it comes last.
+**This slice is points 11 to 14 of the brief of `vs-print`,** which keep their numbers. Points 1 to 10 are part A's, on `feat/vs-print` (its run file is `vs-print.md`), and were taken out here with what only they lean on. The marks *(lead to confirm)* are confirmed by `visual-borders.md` §2, row *print*. What it needs is on `main`: `vs-kit` (#465), `fu-papers` (#463), `fu-field-jobs`, SR1. Point 14 reads the words of `vs-public`, so it comes last.
 
 Every paper, label and email that leaves the system looks like one company's, says first what its reader came for, and can be signed, paid or answered. The owner approved the direction on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), then [the audit of the papers and emails](../../14-reviews/2026-12-ux-audit/print-mail.md) whole (its findings are F1 to F43 below), [the design system](../../08-design-system.md) §6 and §11, [ADR 0009](../../adr/0009-chromium-html-pdf-and-print.md) and [the print notes](../../04-architecture-appendix/print.md). The drawing's part is `pages/public.js` and `pages/public.css` in `origin/docs/design-proposal:docs/13-client-packs/design-proposal/`: open `paper-quote`, `paper-proforma`, `paper-challan`, `paper-labels` and `mail-invite`, and read the lane `public` in its report (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`).
 
-**Needs, merged first:** `fix/fu-papers` (it repairs what the papers say and changes nearly every file below), `fix/fu-files-guides` (the guides' edition, and `print/documents.ts`), `vs-kit` (tokens, the parts the count sheet's screen uses); `vs-shell` for points 9 and 14. File lines below are those of `fix/fu-papers` at `374b704da`, unless `main` is named.
+**File lines** below are those of `fix/fu-papers` at `374b704da`, unless `main` is named.
 
 **Marks:** *(new)* is a function the product does not have today. *(lead to confirm)* is a choice of this brief, not of the owner or the drawing.
-
-### Two builds, split by file
-All of it is more than about a day of building, so it is two builds that share only `en.json` and `print.spec.ts` and can run side by side *(lead to confirm)*. The cut is after point 10.
-
-| | Part A: the papers | Part B: labels and emails |
-|---|---|---|
-| Points | 1 to 10 | 11 to 14 |
-| Tier | A: what a customer is asked to pay, and a definer that reads money | B |
-| Migration | one, custom | none |
-| Branch and run file | `feat/vs-print`, this file | the lead's to name, for example `vs-labels-mail`, with points 11 to 14 moved there |
-
-### What a paper is made of
-**1. One style for the seven papers** (F9, F11, F33, F34, F37, F39). The seven are the quotation, the proforma, the purchase order, the delivery challan, the stock count sheet, the handover kit and the pack for the electricity company. Today only the proforma shares the quotation's style (`print/quote-template.ts:74`); the other five each hold their own (`challan-template.ts:18`, `purchase-order-template.ts:24`, `stock-count-template.ts:46`, `handover-kit-template.ts:26`, `discom-pack-template.ts:39`). A new `print/paper.ts` holds the parts once, and each template is made of them; the company's proof page and the role guides take its head and foot. React parts of the kit cannot be used in a printed page, so `paper.ts` takes the kit's tokens (`@shakti/tokens`, light) and nothing else. Its parts:
-   - **Head:** the letterhead strip and logo when recorded; the company's name and the paper's name at the same size; the address on one line, so that a PIN code never stands alone; GSTIN, phone, email and website, each only when recorded; at the right the paper's own facts. A dark line closes it: violet goes from every paper, since it is Shakti Prime's and not the company's.
-   - **Answers:** one grey band of at most three things the reader looks for first.
-   - **Table:** the heading repeats on every page, no row breaks, figures in line at the right.
-   - **Totals,** with rows of one height, and the total in words.
-   - **Signing block** (point 2) and **foot** (point 3).
-   - **One word for one thing:** "Number" (the paper's own), "Date", "Order" (the sale's; the one name decided on 13-10-2026, where the drawing says "Sales order"), "Quantity", "Rate (₹)", "GST", "Before GST (₹)", "Total", "Total in words". A column of money names ₹ in its heading.
-   - **Sizes:** nothing under 12 px (9 pt), the foot included, which is 8 pt today. Weights are the tokens' only.
-
-**2. The signing block** (F1). One part, used five ways. A line is printed for whatever is not known, to be filled in by hand; a name is printed only when a record holds it.
-
-| Paper | Who signs | Filled in from the records |
-|---|---|---|
-| Quotation | For the company: signature, name. **Accepted by the customer:** name, date, signature *(lead to confirm)* | who prepared it |
-| Proforma | For the company: signature, name | who issued it |
-| Purchase order | For the company: signature, name | who approved it (`approvedByName`, already read) |
-| Delivery challan | Handed over by: name, date and time, signature. Received by: name, date and time, missing or damaged, signature | the driver, when recorded |
-| Count sheet | Counted, reviewed, approved: name, date, signature | nothing; who started a count is not always who counted |
-| Pack for the electricity company | Its own block (`discom-pack-template.ts:174`), in the shared look; its words do not change | nothing |
-
-   The handover kit has none. The customer's lines on the quotation are not in the drawing: staff upload a signed copy to accept a quote (`packages/domain/src/commands/sales/accept-quote.ts:26`, PRD SAL-05), and the paper gives the customer nowhere to sign it. The block never breaks over two pages.
-
-**3. Page numbers** (F9). Every paper says "Page 1 of 2" at the foot at the right, and the company, the paper and its number at the left, so that a loose sheet is known. "Printed on" stays where a paper has it today. The count sheet is printed by the browser, not the worker (`count-sheet-frame.tsx:23`), so its numbers come from the page's own print rules (`@page` with margin boxes); if the browser in use prints none, report it, and do not add a script to the frame.
-
-**4. What stands on which page** (F10). Measured on the drawing with seven lines: without the foot its quotation fills about 933 px and its proforma about 1,000 px, while our margins (15 mm, 18 mm at the foot) leave 998 px. The drawing shows no letterhead strip (up to 40 mm, 151 px) and no bank account on the quotation. So:
-   - **Without a letterhead strip,** seven lines fit one page on the quotation and on a proforma of two payments, with the bank account on two lines. A test holds both. It is tight: if a tax row for each rate or the customer's signature takes the proforma or the quotation over, the builder reports it and uses the rule below, and never makes the text smaller.
-   - **When a second page is needed,** the totals, the words, the terms and the signing block go over together with the last line of the table. A last page never holds only the terms, as it does today.
-
-### The papers, one by one
-**5. Quotation.** The customer reads at the top what it costs with GST, until when the prices hold, and whom to ask (F2). Then the lines, the tax for each rate *(new, F31)*, the total in words, the terms, and the two signatures. "Prices hold until" leaves the facts at the right. The bank account stays, on two lines (see "Beside the drawing"). `renderQuote` and its fixture keep their names and arguments, because `/design` draws them (`app/(bos)/design/page.tsx:22`).
-
-**6. Proforma** (F12). What to pay now and how stand together at the top; the payments and the totals follow the lines.
-   - **What to pay now** *(new)*: what is still unpaid of the payments that are due (`due` and `part_paid`), added up by a pure function in `packages/domain`, never in the template. When nothing is due yet, the box names the next payment and when it falls due, and asks for nothing. When the order has no payment plan, it shows the total to pay without "now". It says "as on" the paper's date, because a proforma is printed when it is issued and not again when money arrives.
-   - **No "By 08-12-2026".** The product holds the day a payment fell due (`due_on`, `packages/db/src/schema/finance.ts:241`), not a last day to pay. The box says "Pay now"; a payment not yet due prints its event ("Before dispatch"), as today.
-   - **The code to pay by UPI** *(new)* is printed only when all four hold: a UPI ID is recorded, the proforma is not cancelled, something is due now, and the payments are planned. It is the link the payment reminders already send (`upiIntentLink()`, `packages/domain/src/finance/upi.ts:21`): the UPI ID, the company, the amount and the proforma's number. The UPI ID is printed under it in letters. With no UPI ID there is no code, no empty frame and no word about UPI. A test reads the code back with `jsqr` and compares each part.
-   - **A cancelled proforma** says so in the same place, in the danger colour and in words, with the date it was cancelled, and shows neither bank account, UPI ID nor code. Today it still shows where to pay.
-
-**7. Purchase order.** The band tells the vendor where to deliver (with the address `fu-papers` prints), by when, and whom to ask at the company (the person who approved it, and the company's phone when recorded). The table takes the shared column names; the note stands under it; totals as on the quotation. A copy without rates keeps its sentence. The page-wide "Cancelled" gives way to the same band as the proforma's, so that both say it one way *(lead to confirm)*; the copy as approved (version 1) stays unmarked.
-
-**8. Delivery challan** (F1, F6, F14, F38). The band shows where the goods leave from, where they go, and the vehicle, driver, e-way bill and packages. A collection says "Collected from" the hub and "Collected by" the customer; a transfer is titled "Delivery challan, stock transfer" and shows no value. A kit's parts hang under it as one thing. Then the two signing boxes.
-   - **The paper lacks an e-way bill that is recorded after it is printed.** The challan is printed once, when the dispatch is marked ready (`packages/domain/src/commands/inventory/dispatch.ts:257`). An e-way bill may be recorded before that step, after it or on the road (`packages/domain/src/state-machines/machines/dispatch.ts:175`), and a second PDF cannot be attached (`packages/db/migrations/0310_d2_dispatch_watch.sql:254` on `main`). The vehicle and driver are optional at that step too. So each of the three prints its value, or a line to write it on. Printing the challan again once they are recorded is open question 4.
-
-**9. Stock count sheet and its screen** (F16, F17). The paper opens with how many lines differ; then the lines with a difference, then those not counted, then the rest, each group under its heading. Figures and their headings stand in line; a bin code never breaks. Values show only to a reader of costs, as today. On `/inventory/counts/[id]/sheet` the paper fits the width of the screen, a phone included, at its full height without a second scroll bar, with "Read it larger" beside it, as the drawing does for papers on a phone *(new)*. Print is the page's one main action, in the header of `vs-shell`; the way back leads to the count. A failed read keeps the page and offers Try again (the kit's failed state). Loading: the kit's shape for a record.
-
-**10. Handover kit, pack, proof page and guides.**
-   - **Kit** (F19): the cards become one table: product, serial numbers, warranty from, warranty until; serials of one product with the same dates share a row, so 25 panels are one row and not three pages. Under it, whom to call with the serial number at hand: the company's phone and email, only when recorded. Other items carry their unit *(new read)*. No claim terms are written: they are the client's.
-   - **Pack** (F20, F43): the shared head on each part; the diagram's words at 9 pt or more on paper (they are about 7 pt now: 11 px in a drawing 810 wide, `print/sld.ts:36`), its boxes set again to make room; a serial number never breaks over two lines; no table leaves one row alone on a page. What each part declares, and when, does not change.
-   - **Proof page:** the shared head and foot, so that it still proves what the papers print; the UPI code *(new)* beside the UPI ID, so that a wrong ID is found by scanning before a customer pays it (F22).
-   - **Role guides** (F40): text at 15 px, still one page each, which a test holds for all seven (tried on `fix/fu-papers`' guides: the longest fills about 670 of 998 px); the shared foot. Their words do not change. HR Admin has no guide (`packages/contracts/src/help.ts:61`): not this slice's, listed below.
-   - **PDFs made here and in CI space their letters as the hosted ones do** (F35): `print/renderer.ts` starts the local browser with `--font-render-hinting=none`, which the hosted one already has.
-   - **The note of what a paper lacks** (`components/files/paper-gaps.tsx`, from `fu-papers`) takes the kit's look for a notice. Where it stands on each screen belongs to that screen's slice.
 
 ### Labels
 **11. Labels, tried at their size** (F3 to F5). The words tell people what they read last.
@@ -107,98 +44,58 @@ All of it is more than about a day of building, so it is two builds that share o
 
 **14. The words match the screens.** An email that names a button or a place takes the name from the catalogue key the screen uses, as `fu-papers`' test does (`auth/mail-copy.test.ts:93`). `vs-shell` moves the person's menu and `vs-public` the sign-in pages: take `main` in after each and read the ten emails again.
 
-### Reads that are missing, and what each costs
+### The read that is missing
 
 | For | What is missing | How | Cost |
 |---|---|---|---|
-| 6 | each payment's `paid_amount` and `due_on`; the proforma's `cancelled_at` | three more fields in `app.proforma_for_print()` and its schema (`queries/finance/proforma-print.ts:20`) | none to speak of: the same rows of one order, by `payment_milestones_order_seq_unique` |
-| 5, 6 | the tax for each rate | no read: the lines carry it already. A pure function adds the lines by rate; a works contract's line stands as its own row with both its rates, never split again. The rows add up to the document's CGST, SGST and IGST, which a test holds over the golden set | none |
-| 7 | who approved the order | no read: `approvedByName` is in the order already loaded | none |
-| 10 | the unit of the kit's other items | one more field in `app.handover_kit_for_print()`, from `fu-papers`' latest version of it | none to speak of |
 | 13 | the role in the invitation | one more join in `invitationFacts()` (`queries/admin/invitation.ts:14`), with the Executive's own rights | one indexed join for one person |
 
-The two definers go in one custom migration, made from the latest version of each on `main`. Grants, permission check (`files.process`), company check and empty `search_path` stay as they are, and the denied and wrong-company tests run again. There is no new list or search, so no new `EXPLAIN` at volume; give the two definers' times before and after.
+There is no new list or search and no migration, so no new `EXPLAIN` at volume.
 
 ### Beside the drawing: what it shows that the product cannot do, or must not
 
 | The drawing shows | What we build | Why |
 |---|---|---|
-| A quotation without a bank account, "Please pay nothing against this quotation" | the bank account stays; the sentence is left out | PRD SAL-05 asks for the bank details on it. Open question 1 |
-| "Delivered, installed and started up" under the total | left out | no record says what a quote includes beyond its lines |
-| The salesperson's own phone number | the name of who prepared it, and the company's phone when recorded | a staff number on a customer's paper is a choice about people. Open question 2 |
 | "Kavita Rathore, sales", "Gopal Sharma, store" | the name alone | the papers' reads hold no job title; who handed over a collection is not recorded, so a line |
-| A phone number for each hub, and for the customer on the challan | the hub's name and address only | a hub has no phone field (`packages/db/src/schema/stock.ts:33`), and the challan's read leaves the customer's number out on purpose. Open question 5 |
-| "By 08-12-2026" on each payment | the event | no such date exists (point 6) |
 | The company beside the hub on a package label | the hub alone, as today | it would redefine `app.labels_for_print()` for one word; take it when that function next changes |
 | "tell your team lead, Kavita Rathore" in an email | "tell your manager", as today | the sign-in service reads no teams, and should not |
-| "Print the order" on an order's page (`pages/sales.js`) | nothing here | there is no paper for an order. `vs-sales` leaves the entry out. Open question 8 |
-
-### One name for each paper's button
-For the slices that own the screens (F29, F30); this slice changes none of them. "Open the quotation", "Open the proforma", "Open the purchase order", "Open the challan", "Open the kit", "Open the pack", "Open the labels", "Open the proof page", "Print the count sheet". One place: the page's header, or the row of the thing the paper belongs to.
 
 ### Open questions, not settled here
-**The owner's or the client's**
-1. Does a quotation keep the bank account, as PRD SAL-05 says, or lose it, as drawn? Until answered it stays.
-2. May a staff member's own phone number stand on a customer's paper? (`users.phone` exists, filled at invitation when given.) Until answered: the company's.
-3. Accounts, with each company's bank: may the code carry the exact amount when it is large? A bank or UPI app may refuse a payment above its limit. Until answered it carries the amount, as the reminders do, with the bank account beside it.
-4. Should the challan be printed again once the e-way bill, vehicle and driver are recorded? That is a second version of the document, with its own rule for which copy counts: a slice of its own. Until then, lines to write on.
-5. Should a hub have a phone number of its own? A column, its form in Hubs and bins, and two definers.
+**The owner's or the client's** (the numbers are the brief of `vs-print`'s)
 6. The label printer and its stock (point 11).
 7. Should a vendor get an email when an order sent to them is cancelled (F28)? Not drawn, not built.
-8. Does the group want a paper for a confirmed order?
-9. A guide for HR Admin (F40): its words are to be written and agreed first.
 
-**The lead's to confirm**
-10. The split and the two tiers; the customer's signature on the quotation; one look for "Cancelled"; the rule for a bin's large part; emails in two forms, where `fu-papers` was told to keep them plain text for its own slice.
-11. `/inventory/counts/[id]/sheet` belongs here and not to `vs-stock`, because it is the paper's own frame. `vs-stock` keeps the count, its review and the link to the sheet, and decides when the link shows (the drawing: once the count is posted).
+**The lead's, confirmed by `visual-borders.md` §2:** the rule for a bin's large part; emails in two forms, where `fu-papers` was told to keep them plain text for its own slice.
 
 ### Tests, journeys and pictures
-- **Unit, part A:** `paper.ts` (each part, empty and full); every template keeps `fu-papers`' assertions; no template file holds a style that `paper.ts` has; what to pay now (due, part paid, none due, waived, no plan, cancelled); the tax by rate over the golden set, a works contract included; the four conditions of the UPI code, one false at a time; the signing block's table above, row by row; page counts of point 4 and of the seven guides.
-- **Unit, part B:** the bin rule at its limits; every label read back; each email's two forms say the same words and hold the same one address; a name with markup in it stays text; the log mailers never print the letter.
-- **On Postgres:** both definers (denied, wrong company, happy path, the new fields); the invitation's role; `apps/web/tests/pdf-render.test.ts` and `handover-kit-render.test.ts` for the new fields.
-- **Journeys:** `print.spec.ts`, `print-pdf.spec.ts`, `labels.spec.ts`, `help.spec.ts`; `stock-counts.spec.ts` for the sheet's screen in light, dark and phone with axe, and its Print button; a proforma issued and cancelled, both PDFs opened; a new `mail.spec.ts` for the letters.
-- **Pictures, papers** (light only, one project, as now). New: purchase order, purchase order cancelled, challan of each kind, count sheet with differences, proforma cancelled, proforma with nothing due, proforma without a UPI ID, quotation without a letterhead. Changed: every `print-*` picture, both `print-quote-pdf-page-*`, `print-guide-tele-caller`, and those of the screens that show the note of point 10 (`fu-papers`' report lists them).
+- **Unit:** the bin rule at its limits; every label read back; each email's two forms say the same words and hold the same one address; a name with markup in it stays text; the log mailers never print the letter.
+- **On Postgres:** the invitation's role.
+- **Journeys:** `print.spec.ts` (its label tests), `labels.spec.ts`; a new `mail.spec.ts` for the letters.
+- **Pictures, labels:** the three of `print.spec.ts`.
 - **Pictures, emails:** invitation, wrong password and purchase order at 640 and 400 px, light.
-- The builder names each picture that changes; the baselines are made in the Linux image by the prep. Print them on an office printer if the lead can: the report says whether anyone did.
+- The builder names each picture that changes; the baselines are made in the Linux image by the prep.
 
 ### Files owned
-**Part A**
-- `apps/web/src/print/`: the new `paper.ts`; every `*-template.ts` but the label's; `company.ts`, `documents.ts`, `renderer.ts`, `sld.ts`, `paper-gaps.ts`, `discom-pack-facts.ts`, `fixtures/`; their tests.
-- `apps/web/src/components/files/paper-gaps.tsx`; `components/inventory/counts/count-sheet-frame.tsx`; `app/(bos)/inventory/counts/[id]/sheet/`.
-- `packages/domain/src/queries/finance/proforma-print.ts`, the new pure functions in `src/finance` and `src/tax`, each in a file of its own; `packages/contracts/src/projects/handover.ts` (the kit's print schema only); one custom migration.
-- `apps/web/e2e/print.spec.ts` (but its label tests), `print-pdf.spec.ts`, `setup/print-pages.ts`, `support/quote-pdf.ts`; in `stock-counts.spec.ts` the sheet's steps only.
-
-**Part B**
 - `apps/web/src/print/label-template.ts`, `label-fit.ts`, `labels.test.ts`; `e2e/labels.spec.ts` and the label tests of `print.spec.ts`.
 - `apps/web/src/mail/`; `src/auth/mail-copy.ts` with its test; the two calls that send a link in `src/auth/create-auth.ts`; the words in `src/workers/procurement-mail.ts`; `packages/domain/src/ports/mailer.ts`; `queries/admin/invitation.ts`; the new `e2e/mail.spec.ts`.
-
-**Both,** in keys that do not meet: `print.*` and `inventory.counts.printSheet.*` for part A, `print.label.*` and `mail.*` for part B, in `en.json`. In the documents, single lines: the row "Print templates" of the design system §6, `print.md`, and the lines of the phase designs and TESTING the change makes untrue.
+- In `en.json`: `print.label.*` and `mail.*` alone (`print.*` beside them is part A's). In the documents, single lines: `print.md`, and the lines of the phase designs and TESTING the change makes untrue; the row "Print templates" of the design system §6 is shared with part A.
 
 ### Do not touch
 - **Shared:** `packages/ui`, `packages/tokens` and `/design` (`vs-kit`); the shell (`vs-shell`); `print/styles.ts`, `html.ts` and `qr.ts`, which both parts read: a part that needs a change there reports it.
-- **The screens a paper opens from:** the quote and order pages (`vs-sales`), payments, claims and salary sheets (`vs-money`), dispatch, purchase orders, hubs, serials, counts and `labels-dialog.tsx` (`vs-stock`), project pages (`vs-projects`), Companies and its dialogs, `proof-dialog.tsx` included (`vs-settings`), the help panel (`vs-shell`), sign-in and password pages (`vs-public`).
-- **The salary workbook:** done in `fu-papers`; nothing here.
-- **What a figure means:** prices, tax, rounding, words for amounts, payment plans, the number series, the dispatch gate, which stage's pack declares what, WhatsApp templates and reminders.
+- **What the labels open from:** `labels-dialog.tsx` and the hubs', serials' and dispatch's pages (`vs-stock`); sign-in and password pages (`vs-public`). **The papers** and their files (`vs-print`). **The files `fu-label-files` owns,** `apps/web/tests/label-render.test.ts` among them.
 - Any stored PDF: nothing printed before is made again.
 
 ### Weight
-A paper and an email load no page script. The count sheet's page stays inside its limit in `js-budget.json`; no limit rises. A quotation still prints within the times of `fu-papers`' report, and 500 labels inside the render route's budget; give both.
+An email loads no page script. 500 labels stay inside the render route's budget; give the time.
 
 ### Early check
-- **Part A:** `paper.ts` with the quotation and the proforma on it, the migration with its tests, and the two pure functions, with pictures of both papers from the repository's fixture, with and without a letterhead. Then stop. The other papers follow once the lead has read these.
-- **Part B:** the three labels at 203 dpi with their read-back, and the invitation in both forms. Then stop.
+The three labels at 203 dpi with their read-back, and the invitation in both forms. Then stop.
 
 ### Review checklist
-- No template adds, multiplies or rounds; every sum on paper equals the record's; the tax rows equal the heads, for a works contract too.
-- The UPI code is absent whenever one of its four conditions fails, and says the amount, payee and number of its own proforma.
-- A cancelled paper shows nowhere to pay.
-- No cost, margin, supplier rate or office note on a customer's paper; no customer's phone number; nothing from another company.
-- Nothing is printed as known that no record holds; every blank to fill in has room for a pen.
-- The definers keep their grants and checks, and start from the latest version on `main`.
-- Each paper opened and looked at page by page: with a letterhead and without, one line and forty, the longest names; in black and white too.
 - Labels: nothing that identifies is cut; the report does not claim a scan from paper.
 - Emails: one address, the site's own; no remote content; markup in a name stays text; the text form is complete alone; no link in a log.
-- Every word by §11, one name for one thing; the 10/10 checklist of `visual-build.md` for the count sheet's screen, and its points 1, 5, 9 and 10 for each paper and email.
+- No customer's phone number on a label or in an email; nothing from another company.
+- Every word by §11, one name for one thing; points 1, 5, 9 and 10 of the 10/10 checklist of `visual-build.md` for each label and email.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
