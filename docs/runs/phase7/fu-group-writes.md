@@ -67,13 +67,13 @@ All four points are built. The reports below are the stages before; where they d
 
 - **The new hubs journey passes in all three projects** (4.7, 5.0 and 4.2 s). The five hub cases and the valuation case that failed after the suite pass here with the same build and the same specs. The one thing that differed was the database, so the rows the suite left were the cause of those failures.
 - The three projects shared the database and no case failed for rows an earlier project made.
-- The skipped cases are conditions already in the specs; this slice adds none.
+- The skipped cases are the specs' own per-project conditions (labels and guides are printed in `desktop-light` only, one top bar case is the phone's); this slice adds none.
 - Pictures were not compared (`--ignore-snapshots`) and none was written.
 
 **Pictures for the prep to remake:** `integrations.spec.ts/integration-health.png` in `desktop-light`, `desktop-dark` and `phone`. It is taken from one company, where the failed messages now carry the note and no Process again. From the code I expect no other picture to change.
 
 **For the lead**
-- `closedBy: 'fix/fu-test-suites'` stays until that branch is on `main`; the prep then removes those lines, and the lists check its rules too.
+- `closedBy: 'fix/fu-test-suites'` stays until that branch is on `main` (it was not at this report); the prep then removes those lines, and the lists check its rules too.
 - That branch adds a migration with the same number, and edits `inventory.test.ts` and `refusal-coverage.test.ts` as this one does.
 - For later lanes: journeys that open the hubs page or the snapshot company's valuation fail on a database the suite has used, so run them on a fresh one, as TESTING §5 asks for pictures.
 
