@@ -41,12 +41,11 @@ Sent by Shakti Prime.`);
   });
 
   it('is signed on lines of their own, before the last line', () => {
-    const { from, heading, message, foot } = letter;
-    const signed = { from, heading, message, foot, signed: ['Asha Verma', 'Shakti Supreme'] };
-    const mail = letterForms(signed, 'A subject');
+    const signed = { ...letter, signed: ['Asha Verma', 'Shakti Supreme'] };
+    const mail = letterForms(signed, 'A subject', SITE);
     expect(mail.text).toMatch(/\n\nAsha Verma\nShakti Supreme\n\nSent by Shakti Prime\.$/);
     expect(mail.html).toMatch(/Asha Verma<br \/>Shakti Supreme<\/p>/);
-    expectSameLetter(mail);
+    expectSameLetter(mail, `${SITE}/do?a=1&b=2`);
   });
 
   it('keeps a date and a paper’s number whole, and leaves every other dash alone', () => {
