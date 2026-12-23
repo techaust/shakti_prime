@@ -325,6 +325,7 @@ export function PrivacyCaseScreen({
         <EraseDialog
           {...ref}
           person={person}
+          joined={request.joinedCustomers}
           returnFocusTo={open.returnFocusTo}
           onClose={() => {
             setOpen(undefined);
