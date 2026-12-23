@@ -36,7 +36,7 @@ export async function loadCallingTeam(
     read,
     async (ctx) => ({
       people: await listTeamQueues(ctx, { entityId }, now),
-      unowned: await unownedLeads(ctx, { entityId }),
+      unowned: await countUnownedLeads(ctx, { entityId }),
     }),
   );
   return {
@@ -63,7 +63,7 @@ function mostBehindFirst(a: TeamQueueDto, b: TeamQueueDto): number {
  * The open leads nobody looks after, of those the caller can see: how many in each company of the
  * request (or in one), and when the oldest came in. A company with none has no row.
  */
-export async function unownedLeads(
+export async function countUnownedLeads(
   ctx: Ctx,
   input: { entityId?: number | undefined } = {},
 ): Promise<UnownedLeadsDto[]> {
@@ -74,14 +74,14 @@ export async function unownedLeads(
     });
   }
   const entityIds = input.entityId === undefined ? ctx.entityIds : [input.entityId];
-  const rows = await unownedLeadsQuery(ctx, entityIds);
+  const rows = await unownedCountsQuery(ctx, entityIds);
   return rows.map(({ oldestAt, ...row }) =>
     UnownedLeadsDto.parse({ ...row, oldestAt: oldestAt.toISOString() }),
   );
 }
 
-/** The query `unownedLeads` runs, unexecuted, so the plan can be read. */
-export function unownedLeadsQuery(ctx: Ctx, entityIds: readonly number[]) {
+/** The query `countUnownedLeads` runs, unexecuted, so the plan can be read. */
+export function unownedCountsQuery(ctx: Ctx, entityIds: readonly number[]) {
   const o = schema.opportunities;
   return ctx.tx
     .select({

@@ -137,7 +137,7 @@ import {
   listTeamQueues,
   loadCallLead,
 } from '../../src/queries/calls/call-queue';
-import { loadCallingTeam, unownedLeads } from '../../src/queries/calls/calling-team';
+import { loadCallingTeam, countUnownedLeads } from '../../src/queries/calls/calling-team';
 import {
   listCustomers,
   listMyTasks,
@@ -154,6 +154,7 @@ import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
+import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import { openLeadsByPerson, openLeadsByStage } from '../../src/queries/crm/open-leads';
 import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
 import { listLeadSources, listPipelines } from '../../src/queries/crm/list-pipelines';
@@ -572,6 +573,16 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
+  // A lead's own page: the newest lead the caller sees, and one that is not there.
+  loadLeadPage: async (ctx) => {
+    const { items } = await listLeads(ctx, { limit: 1 });
+    const [lead] = items;
+    return loadLeadPage(
+      ctx,
+      { entityId: lead?.entityId ?? 1, opportunityId: lead?.id ?? NO_CLAIM },
+      QUOTES_AT,
+    );
+  },
   loadConvertingBoard: (ctx) => loadConvertingBoard(ctx, {}, new Date(NOW)),
   listLeadAssignees: (ctx) => listLeadAssignees(ctx, { entityId: 1 }),
   listLeads: (ctx) => listLeads(ctx, { limit: 20 }),
@@ -718,10 +729,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
-  listCallQueueLater: (ctx) => listCallQueue(ctx, { limit: 20, view: 'later' }, new Date(NOW)),
   loadCallingTeam: (ctx) =>
     loadCallingTeam(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
-  unownedLeads: (ctx) => unownedLeads(ctx),
+  countUnownedLeads: (ctx) => countUnownedLeads(ctx),
   listQuotesAcross: (ctx) =>
     listQuotesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, QUOTES_AT),
   listQuotes: (ctx) => listQuotes(ctx, { limit: 20 }, QUOTES_AT),
@@ -1029,6 +1039,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J2: an order's loan gates, as app.order_loan_gate() answers them.
   orderLoanGate: (ctx) => orderLoanGate(ctx, newId()),
   latestSizing: (ctx) => latestSizing(ctx, { entityId: 1, opportunityId: newId() }),
+  // The calls set for later today, the other view of a caller's queue.
+  listCallQueueLater: (ctx) => listCallQueue(ctx, { limit: 20, view: 'later' }, new Date(NOW)),
   // The open leads by stage and by person, and which of the newest a quote can be made for.
   openLeadsByStage: (ctx) =>
     openLeadsByStage(ctx, { pipelineIds: PIPELINE_SEED.map((p) => p.id), states: ['open', 'won'] }),

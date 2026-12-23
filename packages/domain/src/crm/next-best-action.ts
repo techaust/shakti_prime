@@ -43,23 +43,17 @@ export const RULE_PANEL: Record<NextActionRule, ConvertingPanel> = {
   sizing_missing: 'sizing',
 };
 
-type Facts = Pick<
+/** What the rules read of a lead. */
+export type RuleFacts = Pick<
   ConvertingLeadDto,
-  | 'opportunityId'
-  | 'entityId'
-  | 'customerName'
-  | 'state'
-  | 'needsQuote'
-  | 'stageSince'
-  | 'nextCall'
-  | 'sizeGap'
-  | 'quote'
-  | 'quoteReady'
-  | 'heldOrder'
+  'state' | 'needsQuote' | 'nextCall' | 'sizeGap' | 'quote' | 'quoteReady' | 'heldOrder'
 >;
 
+type Facts = RuleFacts &
+  Pick<ConvertingLeadDto, 'opportunityId' | 'entityId' | 'customerName' | 'stageSince'>;
+
 /** The time a rule is about, as epoch milliseconds, or null for a quote or a size to make. */
-function when(lead: Facts, rule: NextActionRule): number | null {
+export function ruleTime(lead: RuleFacts, rule: NextActionRule): number | null {
   switch (rule) {
     case 'callback_due':
       return lead.nextCall === null ? null : Date.parse(lead.nextCall.dueAt);
@@ -74,13 +68,13 @@ function when(lead: Facts, rule: NextActionRule): number | null {
 }
 
 /** The rules a lead meets at `now`. Only open leads are worked, so any other state meets none. */
-export function rulesMet(lead: Facts, now: Date): NextActionRule[] {
+export function rulesMet(lead: RuleFacts, now: Date): NextActionRule[] {
   if (lead.state !== 'open') return [];
   const t = now.getTime();
   const met: NextActionRule[] = [];
-  const call = when(lead, 'callback_due');
+  const call = ruleTime(lead, 'callback_due');
   if (call !== null && call <= t) met.push('callback_due');
-  const lapse = when(lead, 'quote_expiring');
+  const lapse = ruleTime(lead, 'quote_expiring');
   if (
     lapse !== null &&
     lead.quote !== null &&
@@ -100,7 +94,7 @@ export function rulesMet(lead: Facts, now: Date): NextActionRule[] {
 export function nextBestActions(leads: readonly Facts[], now: Date): NextActionDto[] {
   const rows = leads.flatMap((lead) =>
     rulesMet(lead, now).map((rule) => {
-      const at = when(lead, rule);
+      const at = ruleTime(lead, rule);
       // A quote or a size to make waits from when the lead reached its stage.
       return { lead, rule, at, since: at ?? Date.parse(lead.stageSince) };
     }),

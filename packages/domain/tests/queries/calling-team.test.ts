@@ -15,7 +15,7 @@ import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCallQueue } from '../../src/queries/calls/call-queue';
-import { loadCallingTeam, unownedLeads } from '../../src/queries/calls/calling-team';
+import { loadCallingTeam, countUnownedLeads } from '../../src/queries/calls/calling-team';
 
 // Calling as a team lead opens it (docs/runs/phase7/vs-leads.md, read R3): the leads nobody has
 // and each caller's queue, for a lead of one company and of two. The teams are this run's own;
@@ -177,7 +177,7 @@ describe('loadCallingTeam', () => {
   it('is refused for a company outside the request', async () => {
     const lead = await createTestPrincipal('sales_team_lead', [1], { teamId: team1 });
     await expect(
-      asPrincipal(lead, (ctx) => unownedLeads(ctx, { entityId: 2 })),
+      asPrincipal(lead, (ctx) => countUnownedLeads(ctx, { entityId: 2 })),
     ).rejects.toMatchObject({ code: 'forbidden' });
     await expect(load(lead, { entityId: 2 })).rejects.toMatchObject({ code: 'forbidden' });
   });

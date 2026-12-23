@@ -166,7 +166,7 @@ export function convertingLeadsQuery(ctx: Ctx, ownerId: string, entityIds: reado
  * What each lead's newest size lacks for a quote of its kind of work, and which leads have a size
  * at all, of any kind and engine (`sizesOf` finds today's).
  */
-async function sizeGapsOf(
+export async function sizeGapsOf(
   ctx: Ctx,
   leads: readonly { id: string; segment: string }[],
 ): Promise<{ sized: ReadonlySet<string>; gaps: ReadonlyMap<string, QuoteGap | null> }> {
@@ -285,7 +285,7 @@ export function quotesQuery(ctx: Ctx, ids: readonly string[]) {
 }
 
 /** The order of each lead that the dealer credit check holds, newest hold first. */
-async function heldOrdersOf(
+export async function heldOrdersOf(
   ctx: Ctx,
   ids: readonly string[],
 ): Promise<Map<string, NonNullable<ConvertingLeadDto['heldOrder']>>> {
