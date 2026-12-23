@@ -152,8 +152,13 @@ test.describe('the screen-pop as a tele-caller', () => {
     await expect(name).toHaveValue('Bhanwar Lal Choudhary');
     await expect(phone).toHaveValue('');
     await expectNoAxeViolations(page);
-    // Asked for, the call gets a fresh form of its own with the number filled in.
+    // Asked for, the call gets a fresh form of its own with the number filled in, once the person
+    // agrees to lose what they typed.
     await (await hydrated(card.getByRole('button', { name: 'Add as new lead' }))).click();
+    await page
+      .getByRole('dialog', { name: 'Leave without saving?' })
+      .getByRole('button', { name: 'Leave', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/leads\/new\?company=1&call=[0-9a-f-]+$/);
     await expect(phone).toHaveValue(number);
     await expect(name).toHaveValue('');
