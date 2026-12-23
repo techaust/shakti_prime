@@ -81,6 +81,130 @@ Points 1 and 2 are built with their tests. No screen is touched; point 3 waits f
 
 **No full suite has passed on an empty database**: the only run on one is run 1. The prep lane or CI gives that.
 
+**Plans** (`spike:orders`, 20,000 made-up orders in company 2, as the definers' owner with the values written in)
+
+| Read | Time | How |
+|---|---|---|
+| The list's whole statement, 50 rows, Inventory Manager | 4.8 ms | the page, then its rows |
+| The page, four companies | 0.6 ms | index only scan, `sales_orders_entity_created_idx` |
+| The page, deep in the list | 0.3 ms | the same index, on `(created_at, id)` |
+| Held for credit | 14 ms | sequential scan once a company |
+| A part of a number, four companies | 81 ms | sequential scan once a company |
+| Search, a number typed whole | 22 ms | sequential scan; the full search (`app.order_search_ids()`) took 22 ms in the first run of the script |
+
+The two filtered lists grow with the table. They are fine at this size; an index would be a change of its own.
+
+**At the merge with fu-sales-truth.** A trial `git merge-tree` on this branch before its last commits had no conflict; typecheck and tests of the merged tree were not run.
+- `dispatchPaymentGate()` and its use in `dispatch-shared.ts` are that branch's own text, copied here so there is one read of the gate. Take its version of both files, plus the `export` on `loanGateOf`.
+- `ListOrdersWithoutPricesInput` adds `heldForCredit`, which that branch puts on `ListSalesOrdersInput`: drop the extension then.
+- Its `readOrderDispatchGates()` still answers this role `not_found` for a quote's order, since it reads `sales_orders`. This form uses `waits`, from the same two definers.
+
+**Assumptions**
+- "Held for credit" is a reason the order waits, so it is said, without the limit, the exposure or the hold's reason.
+- A gate that gives no answer counts as waiting, as at the dispatch.
+- The cancel reason is left out, being free text that could hold a figure.
+- The e-way bill and the panels stay with each dispatch.
+
+**Questions for the owner**
+1. `docs/11-decisions.md` on `main` holds no decision for this wider read; the brief calls it the lead's advice, told to the owner. Is it agreed?
+2. The Inventory Manager still opens a dealer's own order in full, with its prices, as before. Should those open without prices too? It would narrow a read they have, so nothing was changed.
+3. The dispatch sheet already shows this role a delivery's value and each line's value, which come from the order's prices with GST. Is that to stay? It is outside this brief.
+
+**Unfinished:** point 3 (list, page, links, search, journeys). Skills loaded: none, as no table or command was added.
+
+### Done, 23-12-2026, seat 7 (cloud VM, Opus 5.6 at high)
+
+Point 3 is built on `origin/fix/fu-sales-truth`, taken in at `90e2b00dc` by one merge commit (`99fcbe561`). The Inventory Manager opens every order of their companies from Orders, the search, a dispatch, a hold and a stock card, and no price reaches them there. No other role's read changes.
+
+**Built**
+- **Who:** `seesOrdersWithoutPrices()`, a person with `inventory.dispatch.write` for the company who does not read both its leads and its customers. Of the seeded roles, only the Inventory Manager.
+- **The list:** `/orders` reads `listOrdersWithoutPrices()` for them, with no Total and no Made from.
+- **The page:** `components/orders/order-without-prices-screen.tsx`: number, state, customer, site, items, quantities, stock, what it waits for in words, holds, dispatches and returns. The page makes the full read first and falls back on this form when that gives nothing.
+- **The links:** the order's number on a dispatch's sheet and on an item's waiting orders is a link; holds and waiting orders now carry the number for this role (`queries/inventory/reservations.ts`).
+- **The search** finds the order by its number (`actions/search.ts`, `orderSearchWithoutPricesQuery()`).
+- SECURITY §3.2, the journey, its seed and its fixtures. The DTO's `place` was dropped, since no screen shows it.
+- The migration is `0415_orders_without_prices_rls` here; the early check above calls it 0414.
+
+**Tests:** the domain file has 29 cases (27 at the early check) and the database file 5. New in this lane: 3 on the real actions and search (`apps/web/tests/orders-without-prices.test.ts`), 5 on which read each page makes (`orders/pages.test.tsx`), 4 on the screen, and a journey of 4 tests in 3 projects.
+
+**No amount reaches the role.** The journey reads every page, page part and action answer of `/orders` before the browser has it and finds no figure of the order, no field of money with a number, no quote and no lead; the same check finds them for the General Manager. The actions, the refusals and the search are walked for money on the real database. With the list and the search made to ignore the role, a new test failed for each.
+
+**Checks, with the commit each ran on.** After `9a07c4ac1` only this journey's spec and this file changed.
+
+| Check | Commit | Result |
+|---|---|---|
+| `pnpm test:security` in full, on an empty database | `686110eac` | passed on its first run: db 3,560, domain 2,792, web 786 with 3 skipped (none this slice's) |
+| `loans`, `dispatch`, `dispatch-gates`, `leads`, `projects`, `orders`, `reservations`, on an empty database, one project after another | `0fee1f249` | passed: 35 tests in each of 3 projects, no retry |
+| This slice's journey, same run | `0fee1f249` | failed in all 3 projects: a fault of the test, below |
+| This slice's journey, on an empty database, no retries | `0c4e1ee4e` | passed: 4 of 4 in each of 3 projects, first run |
+| Whole `pnpm lint` | `9a07c4ac1` | clean, with Node's heap at 9,000 MB; one eslint call over several folders ran out at 4,608 |
+| eslint on `apps/web/e2e` | `68d5ef733` | clean |
+| `pnpm typecheck`, `format:check`, `copy-lint` | `0c4e1ee4e` | 12 of 12 tasks; clean; clean |
+| Unit tests | `9a07c4ac1` | contracts 378, domain 4,273, db 208, web 1,915 with 1 skipped |
+| `db:docs`, `machines:docs` | `9a07c4ac1` | nothing stale |
+| `pnpm build`, `js-budget` | `0fee1f249` | passed; 137 pages within budget |
+| `check-doc-links.py` | `9a07c4ac1` | 2 orphans: this run file and fu-sales-truth's |
+
+No journey compared pictures. The journey's fault: it met the order's whole rupees, 7531, inside a stock bin's random id. `68d5ef733` counts them only as a number standing alone, waits for every answer in flight, and looks for the dispatch it made by its number.
+
+**Plans:** the early check's stand; no definer changed since. The order numbers of holds come from `app.orders_without_prices()` for the ids of one list, which was measured there only as part of the orders list, not in the holds' own read.
+
+**For the lead: `/leads` and its 55 kB limit.** It passed in all 3 projects, and holds none of this slice's words.
+- 19 leads weigh 50.3 kB and 3 leads 46.4 kB: 3.9 kB for 16 leads, about 0.24 kB a lead.
+- A full page of 50 is then about 50.3 + 31 × 0.24 = 57.9 kB. That is a sum, not a measurement; 58.6 kB was seen once, on a database the suites had filled.
+- `js-budget.json` says the limit leaves room for a full page. By this sum it does not. The limit is not touched. `fix/fu-page-weight`, now under fu-sales-truth, changes how the words are sent, so measure it again there.
+
+**For the prep**
+- **Take `fix/fu-sales-truth` in again.** It has moved from `90e2b00dc` to `1519a9934`, with the queue under it. A trial `git merge-tree` conflicts in the migration journal, the `0415` snapshot, `data-dictionary.md` and `erd.md` only; the merged tree was not typechecked or tested. Its migrations end at 0423, so this slice's moves after it.
+- **Budgets:** there the order page's limit is 212 kB, Orders' 193 and the dispatch's 211. This branch measures 230.6, 241.3 and 228.9 without that branch's savings, so run `js-budget` after the merge.
+- **New picture:** `order-without-prices`, in the 3 projects.
+- **Pictures to make again,** since the order's number is now a link: `dispatch-sheet`, `dispatch-gates-loan`, `dispatch-gates-panels`. `stock-card` shows an item nobody waits for and should not change.
+- The seed adds 3 orders, items and customers to company 1. The pictures read there use the snapshot company, a hub of their own or masked figures, so none should show them.
+- **`fix/fu-shell-search`** also rewrites `actions/search.ts`. Its `queriesOf()` must use `orderSearchWithoutPricesQuery()` where `seesOrdersWithoutPrices()` is true, or this role's search loses these orders.
+
+**Decisions the brief did not settle**
+- A dealer's order has no total in this role's list, though its page still opens in full, by the lead's answer 2.
+- The customer's name on the page is plain text, with no link.
+- `readOrderDispatchGates()` still answers this role "not found" for a quote's order; the page uses the read's own reasons.
+
+**Seen, not changed:** on a phone, the Dispatch section's "1 line held for this order" is squeezed beside its two buttons. It is the shared section, the same on the full order page.
+
+**Unfinished:** nothing of the brief. The owner's decision has no row in `docs/11-decisions.md` yet; the lead writes it. Skills loaded: none, as no table or command was added.
+
+### Dealers' orders without prices too, 23-12-2026, seat 7 (cloud VM, Opus 5.6 at high)
+
+Lane 620, on the owner's answer of 23-12-2026 to question 2 above: a dealer's own order opens for the Inventory Manager without prices, so they have one form for every order. This replaces what the entry above says of a dealer's page opening in full.
+
+**How they read it before.** `sales_orders_read` gave a dealer's own order to whoever sees the dealer's relationship, and `account_entities_read` shows every relationship to a holder of `crm.account.read` for the company. The lines follow the order. Proformas and payments go by `finance.read`, and quotes by the lead; the role reads neither, before or after.
+
+**The rule now, by permission.** Whoever reads a dealer only because they read every customer of the company also needs `crm.lead.read`, at any scope. Reading a dealer at the team's or one's own scope opens its orders as before. `app.order_search_ids()` asks the same.
+
+| Holds `crm.account.read` for the company | Reads leads | Dealers' orders with amounts |
+|---|---|---|
+| Accounts, Executive, General Manager, Project Manager, the Chief and Sizing agents | yes | as before |
+| Inventory Manager | no | none |
+
+**A role an Executive has customised.** The rule asks for permissions and never for the role's name, so a customised role that reads every customer of the company and no lead **loses the dealers' orders with their amounts as well**, whatever it is called.
+- With `inventory.dispatch.write` for the company it gets the form without prices, as the Inventory Manager does.
+- Without it, it opens no order. Orders is then an empty list, an order's address is not found, and a customer's page says there are no orders for the customer, as it already said to such a role of an order made from a quote.
+- With `crm.lead.read` at any scope it loses nothing. An Inventory Manager's role customised with it opens the dealers' orders in full as before, and with it for the company, every order.
+
+No grant, permission or seed changes, so `customised_at` plays no part, and a hosted database would need the migration alone. Before that migration runs on a database with customised roles, look for roles with the first permission and not the second.
+
+**A person with this role in one company and another role in another** keeps all the other role gives when they view that company. Under All companies the model gives only what both roles share, which holds no read of leads, so there they open no dealer's order with its amounts, of either company. Before, they did. Tested with the General Manager and with Accounts as the other role.
+
+**Built**
+- Migration `0416_dealer_orders_without_prices_rls`: the policy, the search, and `app.account_orders_without_prices()`, which answers a dispatcher who reads the customer with the ids of the customer's newest orders.
+- The customer's page lists the orders for this role with their date and no total (`accountOrdersWithoutPrices()`, `ordersWithoutPrices` on the DTO); it would otherwise have said there are none.
+- The order's number stays, for this role, in the report of orders waiting for stock and its download, in notices and in a customer's loans.
+- SECURITY §3.2, DATABASE's definer table, `docs/data`.
+
+**No other role loses anything, by data.** Every seeded role, in its own company, another and both, on both pools, over 24 tables and the search by number: 2,850 reads, recorded before the change and again after it on the same rows. The only ones that differ are the Inventory Manager's `sales_orders`, `sales_order_lines` and search, which are now empty; no role gained a row.
+
+**Tests:** `packages/domain/tests/queries/dealer-orders-without-prices.test.ts`, 30 cases: every role and scope; a dealer of one's own, of one's team, with a lead of one's own; customised permissions; the person with two roles; an agent and a voice session holding this role's permissions, who read no order in either form; every table and definer that holds an order's money; and the role's work on a dealer's order: holds, the report and its download, picking, ready, Send off with the delivery's value on its sheet, and a return. **Seen to fail before the change:** 10 of the 30, and the Inventory Manager's 4 cases in `role-entity-matrix`.
+
+**Expectations changed because they are no longer true,** none removed: the Inventory Manager's in `orders-without-prices`, `sales-lists-across` and `dcr-loan-gates` (who now learns what an order waits for from their own form of it), and two steps of the `dispatch-gates` journey: the "Open the order's loan" link is not offered to this role, whose form of the order has no Loan section, and a payment due is read under "What this order waits for".
+
 **Plans** (`spike:orders`, 20,000 orders, one run each with the old and the new policy): the difference is within what one run varies. `/orders` for an Executive in one company 6.3 ms before and 5.7 after, every company 4.5 and 7.3, the General Manager 3.2 and 2.7, a Lead Converter 4.5 and 4.6, an order typed whole in the search 23.9 and 20.9; `/orders` still reads along `sales_orders_entity_created_idx`. The new definer's read takes 0.3 ms.
 
 **The first full run on an empty database found a fault of this slice** (`5e3c6fd5c`): db 3,560 passed; domain 2,821 passed and 1 failed; the web suite did not start. The first form of the rule asked for a read of leads that covers the dealer, and `commands/orders.test.ts` holds a role that reads every customer and its own leads, which then lost a dealer's order. The rule now asks for a read of leads at any scope, which takes less away; that test is unchanged and passes, and the data comparison above was made again with the new rule.
