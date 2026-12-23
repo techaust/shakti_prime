@@ -5,9 +5,9 @@
 | Branch | `feat/vs-labels-mail` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), confirmed by the lead (`visual-borders.md` §2, *print*, 1 and 3) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high |
-| State | early check done (the labels, the invitation), waiting for the lead's read |
-| Next step | the lead reads the early check, then the second lane: the nine other emails and point 14 |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high; the rest on seat 5 (lane 752), Opus 5.6 at high |
+| State | built: the labels and the eleven emails, waiting for the review |
+| Next step | the review; then the prep makes the pictures named in the report. When `vs-public` is on `main`, one journey gains two lines (report of lane 752) |
 
 ## Brief
 **This slice is points 11 to 14 of the brief of `vs-print`,** which keep their numbers. Points 1 to 10 are part A's, on `feat/vs-print` (its run file is `vs-print.md`), and were taken out here with what only they lean on. The marks *(lead to confirm)* are confirmed by `visual-borders.md` §2, row *print*. What it needs is on `main`: `vs-kit` (#465), `fu-papers` (#463), `fu-field-jobs`, SR1. Point 14 reads the words of `vs-public`, so it comes last.
@@ -217,6 +217,66 @@ The letter says the same words in the same order, with the address behind one bu
 - The widest package in `spike-documents.ts` (part A's) has names in ordinary letters, so "widest" equals "longest" for a package. I drew that case apart: a name of 120 and a place of 551, both in capitals. The name ends in "…" after its second line, everything else is whole and inside the label. A real firm and address in capitals print whole at 8 to 9 pt.
 
 **Unfinished:** the nine other emails (password asked for, wrong password, the authenticator reset, the five notices of a change, the purchase order), their pictures, and point 14, which waits for `vs-public`.
+
+**Skills loaded:** none; the brief names none.
+
+### 23-12-2026, seat 5 (lane 752): done, the eleven emails
+
+**No paper was scanned and no email was sent:** only the in-memory and console mailers ran. The early check above stands as written; this is what came after it.
+
+**The eleven emails,** each in both forms, from one `letterForms()`:
+
+| # | Email | Subject | Heading | Button |
+|---|---|---|---|---|
+| 1 | Invitation (lane 700) | "{inviter} invited you to Shakti Prime" | "Neha, your sign-in is ready" | Choose your password |
+| 2 | Sign-in link without an inviter (lane 700) | "Your Shakti Prime sign-in" | the same | Choose your password |
+| 3 | New password asked for | "Choose a new Shakti Prime password" | "Neha, choose a new password" | Choose a new password |
+| 4 | Wrong password | "Someone typed a wrong password for your Shakti Prime account" | "Neha, was this you?" | Change my password |
+| 5 | Authenticator reset by an Executive | "Your Shakti Prime authenticator app was reset" | "Neha, your authenticator app was reset" | none |
+| 6 | Password changed | "Your Shakti Prime password was changed" | "Neha, your password was changed" | none |
+| 7 | New password chosen from a link | "A new Shakti Prime password was chosen from a link" | "Neha, a new password was chosen from a link" | none |
+| 8 | Authenticator set up | "An authenticator app was set up for Shakti Prime" | "Neha, an authenticator app was set up" | none |
+| 9 | New backup codes | "New Shakti Prime backup codes were made" | "Neha, new backup codes were made" | none |
+| 10 | Authenticator code used twice | "A Shakti Prime authenticator code was used twice" | "Neha, an authenticator code was used twice" | none |
+| 11 | Purchase order to a vendor | "Purchase order {number} from {company}" | "Purchase order {number}" | none |
+
+- **3** says when it was asked for, until when the link works, that only the newest works, what to do when it has stopped, and that it can be ignored.
+- **4** gives the time of the last try. The button is one address, `/sign-in?returnTo=%2Fsettings%2Fprofile%23change-password`. It goes by the sign-in because a browser never tells the site what follows a `#`; a person signed in already is passed on. It never says "Nobody got in".
+- **5 to 10** give the time in India and what to do, with no link, code or secret ([SECURITY](../../07-security.md)). 6 says "by someone who was signed in to it", 7 "with a link sent to this email address". 5 had no time before.
+- **11** is on the company's name, with no "Shakti Prime" in it, no total and no rate. It asks for a reply only when one reaches the sender: without the sender's address a reply would go to the address nobody reads.
+- In the letter a date or a paper's number is never broken at a dash; in the text form a mail program breaks its own lines.
+
+**Where:** `apps/web/src/auth/mail-copy.ts`, `src/auth/create-auth.ts` (the calls that send 3 and 4), `src/mail/letter.ts` (a signature, whole numbers), `src/mail/purchase-order-letter.ts` (new), `src/workers/procurement-mail.ts`, the group `mail` of `en.json`; and in [DEPLOY](../../runbooks/deploy.md#1-before-the-first-deploy-once-per-environment), beside `SES_FROM`, that the address is one nobody reads.
+
+**Point 14, the words of the screens.** Read against `feat/vs-public` at 3c88bccac and `feat/vs-shell` at 4c5742eee:
+- The emails take "Staff sign in" (`app.staffSignIn`), "Forgot your password?" (`auth.signIn.forgot`) and "Change password" (`shell.changePassword`) from the screens' own keys. All three are the same on `main` and on both branches, so no key and no test here depends on words that are only on a branch.
+- `vs-public`'s page "Check your email" names the subjects of emails 2 and 3 by their keys, `mail.setPassword.subject` and `mail.resetPassword.subject`. Both keys stay and their words are unchanged.
+- "Your account" is no longer named: `vs-shell` makes that key "Your account:" and moves the menu. The email says "open the menu of your account", true before and after.
+
+**What waits for `vs-public` on `main`: one thing.** `safeReturnPath()` still drops what follows the `#` there, so today the button lands on the person's page and not on the box; the email's words ("The box to change it is on the page that opens") are true both ways. Its fix round hands on the path, query and fragment. Then the journey "leads through the sign-in to the page where the password is changed" (`e2e/mail.spec.ts`) gains `url.hash === '#change-password'` and that the box is in view, after both ways in. No unit test changes: that the email's address holds the fragment is tested now.
+
+**Tests**
+- `mail-copy.test.ts`: 3, 4 and 5 word for word; 6 to 10 each by subject, heading, time and what to do, told apart by subject and by heading; every email's two forms the same letter. `letter.test.ts`: a signature, whole numbers, a button without a site refused. `procurement-mail.test.ts`: 11 word for word, and no reply asked where none would arrive.
+- Changed because the words changed: five assertions of `apps/web/tests/auth.test.ts` and one of `actions.test.ts`. None was loosened.
+- Journeys: `mail.spec.ts` opens 13 letters (all but 2, which differs from 1 only in words) at 640, 400 and 320 px, with letters twice the size, with axe; and presses the wrong password's button for a person signed out, then signed in.
+
+**Looked at:** every email at 640 and 400 px, in light and in a dark mail program, at 320 px, and as text only; a name of 47 letters in 1, 4 and 11; four companies in 1. Nothing passes the edge.
+
+**Pictures for the prep** (no baseline was made or accepted). I read "their pictures" as the brief's: three emails at two widths, and not one for each of the eleven. New:
+- `mail-invitation-640`, `-400`; `mail-invitation-four-companies-640`, `-400`;
+- `mail-wrong-password-640`, `-400`; `mail-purchase-order-640`, `-400`.
+- The label pictures are named in the report above.
+
+**Checks,** with `main` at e5d2ea37d (#472, vs-shared, taken in by a merge commit; its migrations end at 0446):
+CHECKS
+
+**Decisions taken, for the lead to read**
+1. Email 4's subject is the drawing's, "Someone typed a wrong password…", in place of "Someone tried to sign in…".
+2. Emails 3 and 5 to 10 say "tell your manager", as today (the brief's own table).
+3. `twoFactorResetMail()` takes the time by itself when none is given, so that `actions/admin.ts`, which is not this slice's, did not change.
+4. A vendor's person is greeted by the whole recorded name ("Hello Sales desk,"); a first name would make "Sales" of it.
+
+**Unfinished:** the two lines of the journey above, and the paper trial (row Q1).
 
 **Skills loaded:** none; the brief names none.
 
