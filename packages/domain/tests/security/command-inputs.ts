@@ -140,6 +140,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'admin.session.revoke': { sessionId: newId() },
   // F1: the feature flags.
   'admin.flag.set': { key: 'field.refusal_sweep', entityId: null, enabled: true },
+  'voice.stop.set': { stopped: true },
   'admin.user.lock.clear': { userId: newId() },
   'admin.user.invite': {
     email: 'agent-refusal@shakti.test',
@@ -503,6 +504,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
+  'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
   'profile.session.end': { sessionId: newId() },
@@ -625,6 +627,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   // The Caller Co-pilot's brief on demand: a person asks for it, never an agent (A2).
   'agents.brief.request': { entityId: 1, opportunityId: newId() },
+  // A person's retry of a call's failed transcript, never an agent's.
+  'calls.transcript.retry': { entityId: 1, providerCallId: newId() },
   // The WhatsApp template the Co-pilot proposes: only the person approving it queues it (A2).
   'messaging.template.request': {
     entityId: 1,
@@ -908,7 +912,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     refType: 'sales_order',
     refId: newId(),
   },
-  'finance.recon.unlink': { entityId: 1, voucherId: newId() },
+  'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // H4: a stock report's audited download.
@@ -1262,6 +1266,17 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     sha256: 'a'.repeat(64),
   },
   'calls.recording.delete': { entityId: 1, fileId: newId() },
+  'calls.summary.hold': {
+    entityId: 1,
+    providerCallId: newId(),
+    claimId: newId(),
+    hold: true,
+  },
+  'calls.transcript.record_failure': {
+    entityId: 1,
+    providerCallId: newId(),
+    failure: 'unreadable',
+  },
   'messaging.voice_note.delete': { entityId: 1, fileId: newId() },
   'calls.transcript.reserve': {
     entityId: 1,

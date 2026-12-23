@@ -5,6 +5,7 @@ import voiceGreetingTeach from './voice/voice-greeting-teach.json';
 import voiceTimeUp from './voice/voice-time-up.json';
 import voiceDayLimit from './voice/voice-day-limit.json';
 import voiceNetworkWeak from './voice/voice-network-weak.json';
+import voiceSpeechFailed from './voice/voice-speech-failed.json';
 import voiceAnswerFailed from './voice/voice-answer-failed.json';
 import voiceDraftsReady from './voice/voice-drafts-ready.json';
 import voiceDraftsFailed from './voice/voice-drafts-failed.json';
@@ -43,8 +44,8 @@ export const CALL_RECORDING_NOTICE: VoicePrompt = VoicePromptSchema.parse(callRe
 
 /**
  * What Talk to Shakti says on its own (docs/03-roadmap-appendix/phase2.md §7.5): its greetings,
- * the end of a session, a weak connection, a question it could not answer, the Teach drafts and
- * a Command filing's outcome.
+ * the end of a session, a weak connection, the speech service failing, a question it could not
+ * answer, the Teach drafts and a Command filing's outcome.
  * The voice worker speaks the Hinglish line (ADR 0014); every reply between them is the model's.
  */
 export const TALK_PROMPTS = {
@@ -53,6 +54,7 @@ export const TALK_PROMPTS = {
   voice_time_up: VoicePromptSchema.parse(voiceTimeUp),
   voice_day_limit: VoicePromptSchema.parse(voiceDayLimit),
   voice_network_weak: VoicePromptSchema.parse(voiceNetworkWeak),
+  voice_speech_failed: VoicePromptSchema.parse(voiceSpeechFailed),
   voice_answer_failed: VoicePromptSchema.parse(voiceAnswerFailed),
   voice_drafts_ready: VoicePromptSchema.parse(voiceDraftsReady),
   voice_drafts_failed: VoicePromptSchema.parse(voiceDraftsFailed),
