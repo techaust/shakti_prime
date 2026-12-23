@@ -2,6 +2,7 @@ import { newId, ROLE_KEYS, STAFF_ROLE_KEYS, type Principal } from '@shakti/contr
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  ALL_ENTITY_IDS,
   asMigrator,
   asPrincipal,
   closeDb,
@@ -89,9 +90,10 @@ describe('hubs and bins: read with inventory.stock.read in a company', () => {
     },
   );
 
-  it('are written only with inventory.stock.adjust for every company, by the caller', async () => {
+  it('are written only with inventory.stock.adjust, in a request for every company, by the caller', async () => {
     for (const roleKey of ['inventory_manager', 'general_manager', 'store_manager'] as const) {
-      const who = await createTestPrincipal(roleKey, [1]);
+      // Acting for every company, so only the missing grant can refuse them.
+      const who = await createTestPrincipal(roleKey, ALL_ENTITY_IDS);
       const refused = await failure(
         asPrincipal(who, ({ tx }) =>
           tx.execute(sql`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
@@ -107,7 +109,7 @@ describe('hubs and bins: read with inventory.stock.read in a company', () => {
       });
       expect(updated, roleKey).toBe(0);
     }
-    const exec = await createTestPrincipal('executive', [1]);
+    const exec = await createTestPrincipal('executive', ALL_ENTITY_IDS);
     // Never as another person.
     expect(
       (
@@ -120,10 +122,14 @@ describe('hubs and bins: read with inventory.stock.read in a company', () => {
       ).code,
     ).toBe('42501');
     const id = newId();
-    await asPrincipal(exec, ({ tx }) =>
-      tx.execute(sql`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
-        values (${id}, ${`SZ${tag}`}, 'written hub', 'godown', '08', '302001', ${exec.id})`),
-    );
+    const write = (entityIds: readonly number[]) =>
+      asPrincipal({ ...exec, entityIds: [...entityIds] }, ({ tx }) =>
+        tx.execute(sql`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
+          values (${id}, ${`SZ${tag}`}, 'written hub', 'godown', '08', '302001', ${exec.id})`),
+      );
+    // A hub belongs to the whole group (ADR 0016).
+    expect((await failure(write([1]))).code).toBe('42501');
+    await write(ALL_ENTITY_IDS);
     const [row] = await asMigrator(
       (m) => m<{ name: string }[]>`select name from warehouses where id = ${id}`,
     );
@@ -153,7 +159,7 @@ describe('hubs and bins: read with inventory.stock.read in a company', () => {
   });
 
   it('a hub keeps its kind, a bin its hub, and a transit bin pairs two other hubs', async () => {
-    const exec = await createTestPrincipal('executive', [1]);
+    const exec = await createTestPrincipal('executive', ALL_ENTITY_IDS);
     expect(
       (
         await failure(

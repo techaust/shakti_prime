@@ -68,6 +68,7 @@ export function SessionsSheet({ user }: { user: UserDto }) {
             <SessionItem
               key={s.id}
               session={s}
+              canEnd={user.canChangeAccess}
               openedAt={openedAt}
               onEnded={(ended) => {
                 setSessions((all) => all?.map((x) => (x.id === ended.id ? ended : x)));
@@ -82,10 +83,13 @@ export function SessionsSheet({ user }: { user: UserDto }) {
 
 function SessionItem({
   session,
+  canEnd,
   openedAt,
   onEnded,
 }: {
   session: SessionDto;
+  /** A sign-in reaches every company of its person, so it is ended where all are being viewed. */
+  canEnd: boolean;
   openedAt: number;
   onEnded: (session: SessionDto) => void;
 }) {
@@ -120,7 +124,7 @@ function SessionItem({
         {live ? null : <p>{why}</p>}
       </div>
       <FailureMessage failure={failure} />
-      {live ? (
+      {live && canEnd ? (
         <Button
           variant="secondary"
           size="sm"
