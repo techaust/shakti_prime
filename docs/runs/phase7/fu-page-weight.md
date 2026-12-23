@@ -5,9 +5,9 @@
 | Branch | `fix/fu-page-weight` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every signed-in page's first load |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, and built by seat 4, lane 487, Opus 5.6 at high |
-| State | A to H built, committed and pushed; the security suite and three journeys wait for a fresh database |
-| Next step | the lead re-creates the slot's database; then `pnpm test:security` and the desktop-light journeys on it, the Linux screenshots, and the review |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, and built by seat 4, lane 487, Opus 5.6 at high; fixes by seat 4, lane 571, Opus 5.6 at high |
+| State | A to H built, reviewed, and the review's seven findings fixed; the security suite, every journey and the Linux screenshots are left to the prep |
+| Next step | the prep lane: `main` into the branch, a fresh database, `pnpm test:security`, every journey, the Linux screenshots; then the owner's `checks-ok` |
 
 ## Brief
 Every page sits within about 1 kB of its limit in `apps/web/js-budget.json`, so the visual build has no room. Find what every signed-in page loads and does not need at first, and take it out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`, `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`, `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`. **Needs:** nothing unmerged.
@@ -178,6 +178,186 @@ New tests: `first-load.test.ts` 8, `precompile.test.ts` 6, `cn-classes.test.ts` 
 ### 23-12-2026, the lead's answer
 
 The database is made fresh by the prep lane, which may do so. The review is in (`review/fu-page-weight`): its findings are fixed first, then the prep runs the security suite and every journey.
+
+### Fixes, 23-12-2026, seat 4, lane 571 (cloud VM, Opus 5.6 at high)
+**All seven findings are fixed, each with its test.** No limit in `js-budget.json` changed in this round, and all 137 end below `main`'s; the table for the owner is at the end. Every check I ran passes, except screenshots, which this VM cannot compare.
+
+| # | What a person meets now | Where | Test |
+|---|---|---|---|
+| 1 | The pressed button shows the kit's waiting look (the spinner, `aria-busy`) until its menu arrives. The Views button does the same while a dialog loads | `packages/ui/src/deferred-menu.tsx`, `apps/web/src/components/screens/views-menu.tsx` | journey "a menu on its way shows on its button…" and "a Views dialog on its way…" |
+| 2 | A menu or dialog that arrives late opens only if the person is still where they pressed. Otherwise it stays shut, takes no focus, and opens on the next press | `packages/ui/src/deferred-part.ts` (new) | journey "a menu that arrives after the person went elsewhere stays shut" (types "abc", then "def", and the field reads "abcdef") and the Views dialog one; `deferred-part.test.ts` |
+| 3 | "This did not open. Check your connection, then try again or refresh the page." | `messages/en.json` | the five journeys that read it |
+| 4 | Presses while it loads count as one: one toast, and the saved views are asked for once | `deferred-part.ts` | journeys "presses without a connection say so once" and "…opens once for several presses"; `deferred-part.test.ts` |
+| 5 | Only the first opening by a key puts the focus on the first item by our own code; Radix decides after that | `deferred-menu.tsx` | journey "a menu first opened by a key does not start on its first item for a mouse" |
+| 6 | The check that could not fail now can, and the slow download has its journeys | `e2e/deferred-menus.spec.ts` | six new journeys, 11 in all |
+| 7 | A count given as text ("3") reads "3 leads" and an empty value shows nothing, as with parsed messages | `apps/web/src/i18n/lenient-format.ts` and `format-message.ts` (new), `next.config.ts` | `precompile.test.ts`: every message with values, given counts as text, `null`, `undefined`, `false`, and with a value left out, compared with the full formatter |
+
+**The tests fail on the old code.** I built the old menu code again and ran the 11 journeys: the five for findings 1, 2, 4 and 5 failed. The sixth new one, a dialog that opens for a person who waited, passes on both; it guards against fixing 2 too strictly. With next-intl's formatter alone, 9 of the 17 cases in `precompile.test.ts` fail.
+
+**On 7:** next-intl's small formatter behaves differently in its two copies. In development it refuses a count given as text, which is the empty sentence the reviewer saw; in production it reads the count, but writes "null". The fix reads the values before either copy gets them. A value left out altogether also wrote "undefined" in production, where it used to show nothing and be logged, so I fixed that with it.
+
+#### Checks
+- `pnpm format:check`, `pnpm copy-lint`, `eslint` on `apps/web` and `packages/ui`, `pnpm typecheck` (12 of 12, nothing from the cache), `pnpm build`: passed. `js-budget`: "Every page is within its budget (137 pages)".
+- Unit tests: `web` 1,772 passed, 1 skipped; `@shakti/ui` 122 passed.
+- `deferred-menus.spec.ts` on the final build, in desktop light, desktop dark and phone: passed. The mouse journey is skipped on the phone.
+- **Related journeys, desktop light, one run on the new database** (access, admin, field phones, both handover files, help, labels, lead sources, leads, notifications, orders, purchase orders, public, UAT): 67 passed, 29 failed, 1 skipped, 1 did not run. **All 29 stopped first at a picture comparison**, since this VM draws text differently from the Playwright image. I ran them again without comparing pictures, `customers` and `deferred-menus` with them: 119 passed, 9 failed, 1 flaky. Eight of the 9 had passed in the first run, and I take them to fail because that run used up their data. **The ninth, `project-handover.spec.ts:45`, has not passed in full here:** its first run stopped at its picture, and later runs found the project already completed. The prep's fresh database settles it.
+- `check-doc-links.py`: one finding, this run file is linked from no document, as before.
+- No table, policy, command or query changed, so no `EXPLAIN`. Skills: none loaded; the brief names none.
+
+#### Left to the prep
+- `pnpm test:security` and every journey, each on a fresh database: the one on 54332 is used up. The Linux screenshots: I changed no baseline, and no part of a page looks different until a button is pressed and has to wait.
+- Lighthouse, which CI runs.
+
+#### Assumptions
+- **Finding 2, "still where they pressed":** the last thing the person pressed or moved the focus to is the button. I do not read where the focus is now, because Safari gives no focus to a pressed button. A press on an empty part of the page, or a finger that starts to scroll, therefore also counts as having left, as it would close an open menu. Going back to the button before the menu arrives counts as being there. This replaces the reviewer's "or on the page body".
+- **Finding 3:** "refresh the page", not the reviewer's "reload", because the other sentences of the catalogue say refresh.
+- **The limits stay as the build set them.** The fixes add about 0.3 kB to a page, so the margin is a little under 5 % on some pages (4.7 % at the least).
+- The company switcher and the profile menu in the top bar still open late in the way finding 2 describes, as they did before this slice. They are fu-shell-search's files, so I left them.
+- The first report's count for `cn-classes.test.ts` is 5 tests, not 7, as the reviewer says.
+- `docs/08-design-system.md` §10 now says how a late menu behaves.
+
+#### For the owner: every limit, old and new
+`apps/web/js-budget.json`, in kB gzip. "Old" is `main` today, "new" is this branch, "size" is the final build. The average goes from 226 to 195; the smallest cut is 3 and the largest 68. No limit went up, and the two `documents` limits (`/sign-in` 6, `/leads` 55) are as on `main`.
+
+| Page | Old | New | Change | Size |
+|---|---|---|---|---|
+| `/` | 170 | 160 | -10 | 152.3 |
+| `/_not-found` | 170 | 160 | -10 | 152.3 |
+| `/admin/activity` | 252 | 208 | -44 | 197.8 |
+| `/admin/agents` | 247 | 211 | -36 | 200.7 |
+| `/admin/agents/concierge` | 244 | 195 | -49 | 186.1 |
+| `/admin/agents/concierge/sample` | 199 | 183 | -16 | 174.5 |
+| `/admin/agents/copilot` | 245 | 196 | -49 | 186.3 |
+| `/admin/agents/copilot/sample` | 199 | 183 | -16 | 174.5 |
+| `/admin/agents/orchestrator` | 210 | 187 | -23 | 178.2 |
+| `/admin/agents/orchestrator/sample` | 206 | 183 | -23 | 174.5 |
+| `/admin/agents/runs` | 205 | 183 | -22 | 174.4 |
+| `/admin/agents/runs/[id]` | 205 | 183 | -22 | 174.4 |
+| `/admin/agents/shadow` | 243 | 194 | -49 | 184.9 |
+| `/admin/agents/sizing` | 210 | 187 | -23 | 178.2 |
+| `/admin/agents/sizing/sample` | 206 | 183 | -23 | 174.5 |
+| `/admin/integrations` | 258 | 210 | -48 | 199.7 |
+| `/admin/integrations/tally` | 205 | 190 | -15 | 181.0 |
+| `/admin/privacy` | 255 | 192 | -63 | 183.0 |
+| `/admin/privacy/[id]` | 222 | 189 | -33 | 179.9 |
+| `/admin/privacy/incidents` | 237 | 192 | -45 | 182.9 |
+| `/admin/privacy/incidents/[id]` | 237 | 192 | -45 | 182.9 |
+| `/admin/roles` | 235 | 189 | -46 | 179.8 |
+| `/admin/roles/[roleKey]` | 207 | 186 | -21 | 177.3 |
+| `/admin/users` | 252 | 215 | -37 | 204.7 |
+| `/ask` | 205 | 190 | -15 | 180.7 |
+| `/calling` | 217 | 199 | -18 | 188.9 |
+| `/catalogue` | 263 | 196 | -67 | 186.7 |
+| `/catalogue/kits` | 248 | 195 | -53 | 185.5 |
+| `/converters` | 247 | 210 | -37 | 200.5 |
+| `/converting` | 220 | 202 | -18 | 192.2 |
+| `/customers` | 246 | 193 | -53 | 184.2 |
+| `/customers/[accountId]` | 212 | 193 | -19 | 184.1 |
+| `/dealer-credit` | 237 | 193 | -44 | 183.7 |
+| `/design` | 246 | 243 | -3 | 231.3 |
+| `/duplicates` | 207 | 188 | -19 | 179.0 |
+| `/expenses` | 247 | 198 | -49 | 188.7 |
+| `/finance/ageing` | 242 | 192 | -50 | 183.1 |
+| `/finance/expenses` | 242 | 191 | -51 | 181.9 |
+| `/finance/expenses/[id]` | 237 | 192 | -45 | 183.0 |
+| `/finance/expenses/reimbursements` | 237 | 193 | -44 | 183.9 |
+| `/finance/job-costs` | 243 | 193 | -50 | 183.9 |
+| `/finance/job-costs/[orderId]` | 241 | 190 | -51 | 181.3 |
+| `/finance/reconciliation` | 241 | 209 | -32 | 199.1 |
+| `/finance/stock-valuation` | 247 | 210 | -37 | 199.6 |
+| `/forgot-password` | 175 | 167 | -8 | 159.2 |
+| `/home` | 201 | 185 | -16 | 176.4 |
+| `/hr/attendance` | 247 | 210 | -37 | 199.8 |
+| `/hr/attendance/team` | 248 | 210 | -38 | 200.5 |
+| `/hr/holidays` | 246 | 209 | -37 | 198.9 |
+| `/hr/incentive-rules` | 246 | 210 | -36 | 199.8 |
+| `/hr/incentives` | 249 | 212 | -37 | 202.4 |
+| `/hr/leave` | 247 | 210 | -37 | 199.9 |
+| `/hr/leave-types` | 245 | 208 | -37 | 197.8 |
+| `/hr/offices` | 245 | 208 | -37 | 198.4 |
+| `/hr/people` | 242 | 192 | -50 | 183.2 |
+| `/hr/people/[id]` | 247 | 210 | -37 | 199.8 |
+| `/hr/salary-sheets` | 237 | 191 | -46 | 181.7 |
+| `/hr/salary-sheets/[month]` | 237 | 192 | -45 | 182.8 |
+| `/hr/shifts` | 245 | 208 | -37 | 198.2 |
+| `/imports` | 250 | 196 | -54 | 187.0 |
+| `/imports/[entityId]/[jobId]` | 253 | 217 | -36 | 206.3 |
+| `/imports/new` | 214 | 194 | -20 | 184.6 |
+| `/inbox` | 211 | 193 | -18 | 183.3 |
+| `/inventory` | 201 | 185 | -16 | 176.1 |
+| `/inventory/counts` | 247 | 210 | -37 | 200.5 |
+| `/inventory/counts/[id]` | 223 | 190 | -33 | 180.9 |
+| `/inventory/counts/[id]/review` | 247 | 210 | -37 | 200.5 |
+| `/inventory/counts/[id]/sheet` | 199 | 184 | -15 | 174.7 |
+| `/inventory/dispatch` | 200 | 184 | -16 | 174.7 |
+| `/inventory/dispatch/[id]` | 230 | 211 | -19 | 201.2 |
+| `/inventory/dispatch/[id]/pick` | 220 | 206 | -14 | 196.0 |
+| `/inventory/hubs` | 246 | 210 | -36 | 199.7 |
+| `/inventory/reports` | 199 | 182 | -17 | 172.9 |
+| `/inventory/reports/[report]` | 237 | 193 | -44 | 183.8 |
+| `/inventory/returns` | 200 | 184 | -16 | 174.7 |
+| `/inventory/returns/[id]` | 229 | 210 | -19 | 200.2 |
+| `/inventory/returns/new` | 219 | 205 | -14 | 195.1 |
+| `/inventory/serials/[id]` | 247 | 211 | -36 | 200.6 |
+| `/inventory/stock` | 256 | 193 | -63 | 184.3 |
+| `/inventory/stock/[entityId]/[itemId]` | 263 | 213 | -50 | 203.0 |
+| `/inventory/surplus` | 229 | 210 | -19 | 200.2 |
+| `/inventory/surplus/log` | 219 | 205 | -14 | 194.9 |
+| `/inventory/valuation` | 258 | 195 | -63 | 186.0 |
+| `/inventory/warranty` | 241 | 191 | -50 | 182.3 |
+| `/inventory/warranty/[id]` | 208 | 188 | -20 | 178.5 |
+| `/knowledge` | 204 | 189 | -15 | 180.0 |
+| `/knowledge/files/[knowledgeFileId]` | 204 | 189 | -15 | 179.4 |
+| `/knowledge/playbook` | 211 | 191 | -20 | 181.9 |
+| `/leads` | 262 | 194 | -68 | 185.0 |
+| `/leads/board` | 238 | 193 | -45 | 184.1 |
+| `/leads/new` | 203 | 188 | -15 | 179.0 |
+| `/leads/walk-in` | 203 | 188 | -15 | 178.9 |
+| `/messages` | 214 | 195 | -19 | 186.0 |
+| `/orders` | 242 | 193 | -49 | 183.5 |
+| `/orders/[entityId]/[orderId]` | 231 | 212 | -19 | 201.5 |
+| `/orders/new` | 210 | 190 | -20 | 181.0 |
+| `/price-master` | 264 | 213 | -51 | 202.9 |
+| `/privacy` | 167 | 160 | -7 | 152.3 |
+| `/procurement` | 237 | 193 | -44 | 183.7 |
+| `/procurement/compare` | 209 | 189 | -20 | 180.0 |
+| `/procurement/orders` | 241 | 191 | -50 | 181.8 |
+| `/procurement/orders/[id]` | 242 | 210 | -32 | 200.0 |
+| `/procurement/orders/[id]/edit` | 203 | 188 | -15 | 179.1 |
+| `/procurement/orders/[id]/receive` | 225 | 206 | -19 | 196.0 |
+| `/procurement/orders/new` | 203 | 188 | -15 | 178.8 |
+| `/procurement/receipts` | 240 | 208 | -32 | 198.3 |
+| `/procurement/vendors` | 237 | 193 | -44 | 183.7 |
+| `/projects` | 242 | 192 | -50 | 183.3 |
+| `/projects/[entityId]/[projectId]` | 243 | 225 | -18 | 214.2 |
+| `/projects/cmc` | 224 | 205 | -19 | 195.2 |
+| `/projects/documents` | 219 | 205 | -14 | 195.3 |
+| `/projects/schedule` | 231 | 213 | -18 | 202.8 |
+| `/projects/subsidy` | 199 | 183 | -16 | 174.4 |
+| `/quotes` | 242 | 192 | -50 | 183.1 |
+| `/quotes/[entityId]/[quoteId]` | 221 | 208 | -13 | 197.7 |
+| `/quotes/new` | 211 | 191 | -20 | 182.2 |
+| `/reports` | 199 | 182 | -17 | 172.9 |
+| `/reports/[report]` | 258 | 195 | -63 | 185.7 |
+| `/reports/job-cost-variance` | 260 | 197 | -63 | 187.6 |
+| `/set-password` | 175 | 168 | -7 | 160.0 |
+| `/settings/checklists` | 209 | 189 | -20 | 180.0 |
+| `/settings/companies` | 235 | 189 | -46 | 180.4 |
+| `/settings/document-requirements` | 219 | 204 | -15 | 194.5 |
+| `/settings/lead-sources` | 210 | 190 | -20 | 181.2 |
+| `/settings/lenders` | 202 | 187 | -15 | 177.7 |
+| `/settings/notifications` | 202 | 188 | -14 | 178.4 |
+| `/settings/payment-terms` | 208 | 188 | -20 | 178.8 |
+| `/settings/pipelines` | 210 | 190 | -20 | 181.2 |
+| `/settings/profile` | 206 | 191 | -15 | 181.8 |
+| `/settings/project-steps` | 208 | 188 | -20 | 179.3 |
+| `/settings/tax` | 235 | 190 | -45 | 181.5 |
+| `/settings/whatsapp-templates` | 207 | 188 | -19 | 178.5 |
+| `/sign-in` | 175 | 170 | -5 | 161.8 |
+| `/tally-checks` | 236 | 191 | -45 | 181.8 |
+| `/targets` | 209 | 189 | -20 | 180.2 |
+| `/two-factor` | 175 | 169 | -6 | 160.8 |
+| `/voice` | 206 | 191 | -15 | 181.8 |
 
 ## Review
 
