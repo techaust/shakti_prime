@@ -289,10 +289,64 @@ The letter says the same words in the same order, with the address behind one bu
 
 ## Review
 
-### 23-12-2026, seat 18: the review (draft; the suites and the journeys wait for the lock)
+### 23-12-2026, seat 18 (lane 772): the review, Opus 5.6 at high
 
-Findings so far, each to be ranked and completed below when the runs are in:
-- The wrong-password letter's "If it was you: There is nothing to do." and "Sign in first." are untrue at the moment it goes out (the sign-in is locked for 32 minutes from the address the wrong passwords came from).
-- The sender's line holds a bare `no-reply` address, with no name, where the drawing shows "Shakti Prime"; so a purchase order reaches the vendor's inbox under no company's name.
-- A label's ink is the light theme's text colour, which is not black.
-- "Md. Irfan" is greeted "Md.,"; a hub's long name is cut on a package's label.
+**Nothing critical or high: no finding here blocks the merge.** Three medium, two low. M1 and L1 are small and best taken in a fix round; M2 and M3 touch what this slice shares, so the lead says who takes them. Read at 5430622b9. The branch merges with `main` at e3b147768 (#474) without a conflict.
+
+| # | Severity | Where | What is wrong, and how it fails | Evidence | Fix |
+|---|---|---|---|---|---|
+| M1 | Medium | `apps/web/messages/en.json`, `mail.signInAttempts.note` and `mail.ifYou.how`; `apps/web/src/auth/mail-copy.ts:226-243` | **Two sentences of the wrong-password letter are untrue when it arrives.** It goes out at every tenth wrong password since the last sign-in. A person who typed those ten from one address is then locked out there for 32 minutes and has most likely forgotten the password. They read "If it was you: There is nothing to do." The button does not help them: it says "Sign in first", the sign-in answers "Too many attempts", and the box it leads to asks for the current password. A colleague's or a stranger's tries from the same office address lock the owner in that office too. At the fiftieth in an hour the account is refused from every address until that hour ends. `main` and the drawing say "nothing to do" as well; the button and "Sign in first" are new here. | Confirmed: `createSignInGuard()` run through ten failures from one address gives the notice at the tenth, then "locked for 32 min" there, and lets another address through (`packages/domain/src/auth/lockout.ts:17-22`); `currentPassword` in `actions/auth.ts:252` | Words of its own in place of `ifYou.how`, for example: "If you have forgotten it, choose a new one with "{forgot}" on the sign-in page." And after "Sign in first.": "If the page asks you to wait, try again in an hour." (the longest wait is one hour) |
+| M2 | Medium | `apps/web/src/print/label-template.ts:67-68`, the comment and `.label`; `print/qr.ts:29` | **A label's ink is not black.** The comment says that every word is in the text's own colour because a thermal printer has no grey. That colour is `#1D1D21`, and the code's modules have it too. A printer driver that turns shades into dots leaves white specks inside every letter and module. The tests cannot see it: they turn everything under half brightness black before they read the code. The same ink is on `main`; what this slice adds is the claim, and modules a third smaller by area. | The colour: confirmed, `rgb(29, 29, 33)` in every part. The effect: shown on a drawing, plausible on a printer, whose model is not named. With error diffusion at 203 dpi, 6 to 9 % of the ink's dots turn white and `jsqr` reads none of the three kinds. The same labels in pure black all read. With the dots blurred as a camera sees them, the item and the bin read and the package does not | Pure black for a label's words and its code, by a named print colour, and a case in `labels.spec.ts` that reads a dithered picture. `qr.ts` is shared with part A: the lead gives it to one slice. Until then, a line in row Q1 of the exit gate's actions: the driver set to black and white, not to shades |
+| M3 | Medium | `apps/web/src/mail/ses-mailer.ts:23`; `docs/runbooks/deploy.md:126` | **The sender has an address and no name.** `FromEmailAddress` is `SES_FROM` as it stands, which the runbooks set to a bare `no-reply` address, so an inbox shows "no-reply" for all eleven. The drawing shows "Shakti Prime" there, and the difference is not named in the report. It matters most for the purchase order: its letter and subject are in the company's name (point 13, F28), but the line a vendor reads first names no company, on an address of Shakti Prime's. A vendor may take it for junk. | Confirmed by reading the mailer, its test, `auth/deps.ts:240` and `files-setup.md` §7. How each mail program shows it: plausible | An optional sender's name on `MailMessage`, "Shakti Prime" for the ten and the company for the order, written as a quoted name before the address (quotes, backslashes and line breaks taken out, other letters encoded). Check then that the role's `ses:FromAddress` condition (`infra/aws/app.yaml:233`) still matches. The address stays |
+| L1 | Low | `apps/web/src/mail/letter.ts:33-37`, `firstName()` | **A short form before a name is taken for the name.** "Md. Irfan" gets "Md., your password was changed"; "Dr. A K Meena" gets "Dr.,"; "Smt. Kavita Devi" gets "Smt.,". The first is a common way to write a name here. | Confirmed, run | Greet by the whole name when the first word ends in a full stop: one alternative more in the pattern, `^\p{L}+\.$`, and its cases |
+| L2 | Low | `apps/web/src/print/label-template.ts`, `.over`, on a package's label | **A long hub's name ends in "…", with no hub code beside it.** "Shakti Motor Pumps, second godown…" prints "Shakti Motor Pumps, second g…", so two hubs that begin alike look the same. The brief says nothing that identifies is cut. A bin's label has the hub's code; the challan number and the code still find a package. As on `main`. | Confirmed, drawn | Let the hub's name take two lines on the package's label, or shrink before it is cut. A follow-up will do |
+
+**Known and waiting, not a finding:** the wrong-password button lands on the person's page, not on the box, until `vs-public` is on `main`. I read `safeReturnAddress()` on that branch (ec3f338bf): it hands the fragment on, and the letter's words are true both ways. The two lines the report promises for `mail.spec.ts` are still to be added.
+
+**Labels, looked at.** I drew 29, each at 203 dpi in black and white, beside the drawing: the ordinary, longest and widest of each kind, and real shapes between them (a serial of 23, "RACK-12-SHELF-04-B", "QUARANTINE", "A1", codes with strokes, dots and spaces, a shop with a long address, a collection, "999 of 1000", capitals throughout).
+- All 29 codes read back. The page is 400 × 201 and 799 × 400 dots, the paper's own size.
+- No serial, item code, bin code, challan number or place is cut in any of them.
+- One case leaves the paper: a package whose name and place are all the letter W, 671 of them, has its hub and challan number on the very edge. No real address is like that; the same length in ordinary capitals fits.
+- At arm's length "S01", "04-B" and "2 of 5" read first, as drawn (30, 26 and 28 pt).
+- An ordinary label has nothing under 6.5 pt. A shop with a full address prints its place at 8 pt. The longest the contracts allow are at 4 to 5 pt, which only the paper trial can judge.
+- **Beside the drawing:** the differences are named in the report, with their reasons, and I agree with each.
+
+**Letters, looked at.** All eleven, and four more (a name of 41 letters in one word with four companies, markup in every name, one role in four companies, an order with no reply address), at 640 px, as text alone, in a dark program's inverted colours, and at 320 px with letters twice the size.
+- Nothing passes the edge, nothing is loaded, and no page asks the network for anything.
+- One address in each of the four with a button, on our own site, the same in the text; none in the other seven.
+- Markup in a name stays text in the letter, and there is still one link.
+- The text form is complete alone.
+- **Each sentence against the code:** true for the other ten. One day and one hour are the links' own limits; only the newest link works; a changed password signs out every other device, website and phones (`revokeOtherSessions: true`, `signOutEverywhere`); a reset ends all of them; the second use of a code is refused; "Staff sign in", "Forgot your password?" and "Change password" are the screens' own keys on `main`, `vs-public` and `vs-shell`.
+- **No log keeps a link:** the hosted log mailer writes the person and the subject alone, a failed send logs its kind and the error, and `consoleMailer` prints the text on a developer's machine, as before.
+- The order's letter has no rate, no total and no "Shakti Prime", and asks for a reply only when one reaches the sender. M3 is about the line above it.
+
+**The ten points,** where they speak of paper and words
+
+| Point | Labels | Letters |
+|---|---|---|
+| 1. Tokens and shared parts | 9: the papers' builder and tokens; the ink (M2) | 10: the tokens' light values, one builder for eleven |
+| 2. One layout of its kind | 10 | 10 |
+| 3. One main action, nothing serious on one press | does not apply | 10: one button or none |
+| 4. The way there and back | does not apply | 9: the button stops at the page until `vs-public` |
+| 5. Plain words | 10 | 8: M1, L1 |
+| 6. Readable by everyone | 9: the longest at 4 to 5 pt, for the trial | 10: axe clean, 320 px, twice the size, a 48 px button |
+| 7. Weight | 10 | 10: 2 to 5 KB |
+| 8. A journey, and pictures looked at | 9: the pictures wait for the prep; no paper scanned, and the report says so | 9: the pictures wait for the prep |
+| 9. Beside the drawing | 10 | 8: the sender's name is not named (M3) |
+| 10. The critique | 9: M2 and the trial keep it from 10 | 8: M1 and M3 keep it from 9 |
+
+Point 10 asks for 9 or more. The letters reach it with M1 mended and M3 mended or accepted by the lead.
+
+**Also sound**
+- The invitation's read runs with the caller's own rights and is refused without `admin.users.write`; one role for each company is a constraint of the table, so dropping `selectDistinct` repeats nothing.
+- The assertions changed in `auth.test.ts` and `actions.test.ts` say the new words and ask no less. No test is skipped, no limit raised.
+- `phase3.md`, `04-architecture.md` and `deploy.md` match the code. No file of another slice was touched.
+
+**What I ran,** through the lock, on the slot's fresh database (54332), in this order
+- Unit tests: web `src/print`, `src/mail`, `src/auth` and the order's mailer, 268 passed; domain `src/ports` and `src/auth`, 70 passed.
+- **The three tests that failed for the builder pass on a fresh database:** `alert-counts` and `attendance-review` of the db suite (26 passed), and `invitation` with both `attendance-review` files of the domain suite (27 passed). The builder's reading of the cause holds.
+- Web on Postgres: `auth`, `actions` and `label-render`, 104 passed.
+- `pnpm build` passes. Then the journeys' seed, and `mail`, `labels` and `print.spec.ts` whole, desktop light, pictures not compared: 71 passed, none by a second try. They signed in: both bin journeys and the wrong-password button's among them.
+- `copy-lint` and Prettier on the slice's folders pass. `check-doc-links.py` names `vs-kit.md` alone, not of this slice.
+
+**What I did not run or could not check:** the security suite in full, typecheck, ESLint and `js-budget` (the builder's results stand, and CI runs them); the dark and phone projects (labels and letters are light only, drawn once); the pictures against baselines, which the prep makes; any real mail program, any real printer, any paper. No email was sent.
