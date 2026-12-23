@@ -6,8 +6,8 @@
 | Runs on | seat 18 of the push from 23-12-2026 (seats protocol v2.2), in the cloud |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every screen stands on these parts |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, Opus 5.6 at high |
-| State | built; waits for the review |
-| Next step | the lead: review, then integration; `feat/vs-kit-looks` goes to `vs-shell` |
+| State | built, reviewed and fixed (findings 2 to 16); waits for integration |
+| Next step | the lead: integration, with the pictures `design` and `design-parts` made in the prep; `vs-kit-more` takes this branch; `feat/vs-kit-looks` goes to `vs-shell` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds what every later one uses: the colours, and the parts the kit lacks. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), [the design system](../../08-design-system.md) whole, the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing's `kit.css`, `app.js` and `pages/system.js` with the report of the lane `system`. **Needs:** nothing unmerged.
@@ -237,6 +237,60 @@ The corners are shared with the field app's theme (`scale.radius`), so they chan
 - "Nothing has a time today" and the other words on `/design` are the preview's own; each screen brings its own.
 
 **Skills loaded:** `dataviz` and `vercel-composition-patterns`, both before the parts were built.
+
+### Fixes, 23-12-2026, seat 18, in the cloud
+Findings 2 to 16 are done on `feat/vs-kit`; 1 is `vs-shell`'s. Code at `5f9c93bb8`. No limit rose, and no screen in use changed its look (point 2).
+
+#### 1. Each finding
+"Failed first" means that I ran the new test against the reviewed code and it failed for the finding's reason. For the unit tests I put the old sources back (23 failed); for the journeys I built the reviewed commit and served it.
+
+| # | What was done | Test | Failed first |
+|---|---|---|---|
+| 2 | `facts.tsx`: one column that may shrink (`grid-cols-1`) | unit; journey "long names" | unit yes; journey with the old class put back in the browser |
+| 3 | `figure.tsx`: the number never breaks, a column is 13 rem at least, and the size falls where that has no room. The comparison under it wraps | unit; "long names" | unit yes; journey with the old classes put back: ₹1,24,56,789 and ₹21,40,00,000 broke at 430 px |
+| 4 | `line-chart.tsx`: each name stands where its own line ends, over two lines when long and never cut, with the dot. Only a chart under 320 px has the names above it; §6 says why | unit | yes |
+| 5 | Day line: the whole row is the link. Section and figure links 44 px on a phone. `Checkbox` says that its caller brings the 44 px label | unit; journey "high enough for a finger" | yes (19 px). The comment has no test |
+| 6 | `NumberStepper`: brought into range and onto a step on leaving the box and at Enter, before the form goes; the page is only given an allowed number | unit; journey with Enter | yes (50 where 20 is the most) |
+| 7 | `deferred-menu.tsx`, `deferred-part.ts` and its test are `fix/fu-page-weight`'s, byte for byte. **That branch does not change `Button`**: its menu hands over `pending`, so `Button` stays as it was here too. `Question` fetches its code when the page is idle; asked before that, it darkens the page and says that it is coming, and Escape calls it off | unit; journeys "fetched before anybody asks" and "still on its way" | yes |
+| 8 | `plain-table.tsx`: by its own width, cards under 448 px; a table still too wide slides inside itself; the row's button wraps | unit; "long names" | unit yes; journey with the old wrapper put back |
+| 9 | A border on the switch's thumb; bars, dots, swatches and the sun keep their colours | unit; journey in a contrast theme | yes |
+| 10 | The hour is said once in the wide form; an empty lane has no list | unit | yes |
+| 11 | `emptyText` on both charts; nought has no bar | unit | yes |
+| 12 | The option's number in the id | unit | yes |
+| 13 | As drawn: waiting for others is amber with who decides at the end of the line; an `EmptyState` with a title has no box | unit | yes |
+| 14 | The comment in `icons.ts` | none | |
+| 15 | `break-words` in the question; keys by index; `before` only with one line | unit; the type | yes |
+| 16 | Long names, a long email, crores and a Hindi place name stay in the preview. The journey runs at 320, 360, 400 and 430 px, with text at its own size and at twice that | journey "long names" | see 2, 3 and 8 |
+
+The journey for 16 also found three things the review did not name, at 320 px with text at twice its size: a figure's comparison, the bar chart and the sorting box of a phone (`phone-sort.tsx`) ran past the edge. All three are mended.
+
+#### 2. Today's screens stay the same
+- Of the files changed here only `empty-state.tsx` is on `main`. Without a title it draws the same classes as before, and no screen passes a title. `Button`, `Dialog`, `DataGrid`, `CardList` and `cn` are untouched.
+- The reviewed commit and this branch, each built and pictured whole as an Executive on a computer and a phone: 266 pictures of each, 255 alike. I looked at the other 11 where they first differ. Ten show the time of the run or the sign-ins it made (`admin/activity`, `admin/users`, `calling`, `converting` and `settings/profile`, on both). The last, `inbox` on the computer, was pictured in the older run while its suggested quotes were still loading, so below those it was not compared; on the phone it is alike. These were taken at `a6ed317ae`; what came after touches `/design` only.
+- The styles: only new classes, and one that only `Figures` used is gone.
+
+#### 3. Checks
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 tasks pass |
+| `pnpm lint`, the whole repository | passes |
+| `format:check`, `copy-lint` | clean |
+| Unit tests | `ui` 208, `tokens` 209, `copy-lint` 20, `web` 1,750 and 1 skipped (as in the review) |
+| `pnpm build`, `js-budget` | 137 pages within their limits; `/design` 245.7 of 246, `/quotes/new` 210.5 of 211, as before |
+| `design.spec.ts` and `admin.spec.ts`, three projects, no retries, without comparing pictures | all pass, axe in the four themes included |
+| `check-doc-links.py` | one line, that no document names this run file; it was so before |
+
+**Not run:** `test:security` (no schema, command or query changed); the committed pictures, which need the Playwright image (`design` and `design-parts` must be made in the prep); the other journeys; a contrast theme of Windows itself (Chromium's own emulation was used), a screen reader, a real phone, Safari or Firefox. No list or search was added, so there is no `EXPLAIN`.
+
+#### 4. For the lead
+1. **The Hindi name is a place in Roman script**, "Shri Ramdev Ji Ki Dhani, Khatu Shyamji". §11.1 rule 3 allows no invented person on `/design`, and rule 7 and copy-lint refuse Devanagari, so how Devanagari looks in these parts is not tested. The email is an invented office address on the group's own domain, `solar.pump.installations.rajasthan@shaktiprime.com`; say if you want another.
+2. **`EmptyState` without a title keeps its dashed box**, against the drawing, since today's screens use it and this slice changes none. Each later slice loses the box by giving a title.
+3. **The preview is near its longest.** On a phone `/design?view=parts` is 43,257 px and its picture is whole; the first build saw one go blank below about 49,000. `vs-kit-more` adds parts to it, so measure there, and split the view if needed.
+4. **`vs-kit-more` must follow:** `emptyText` is required on both charts; `ChartValue` lives in `empty-chart.tsx` (still exported from the line chart); `before` goes with one line only; `within` is no longer exported. A trial merge clashes in `parts-gallery.tsx`, `plain-table.tsx`, `question.tsx` and the design system. Its orders above the cards are `md:hidden` and must go by the table's own width, as the cards do now.
+5. **Other trial merges:** `feat/vs-kit-looks` clashes in `question-dialog.tsx` (the title's classes: keep both). `fix/fu-page-weight` clashes in `cn.ts` alone, a file this round did not touch; its `cn-classes.ts` will also ask for the kinds of `basis-*`, `@container`, `forced-color-adjust-none`, `rounded-l-*`, `rounded-r-*`, `col-start-*`, `rotate-*` and `place-items-*`. `main` merges clean.
+6. **`docs/design-approved` is not on GitHub.** I read the drawing from `docs/design-proposal`; if the approved one differs, finding 13 needs another look.
+
+**Decided here:** the thresholds of 448 px (table), 320 px (names above a chart) and 13 rem (figures); words on the amber band in the full text colour, because the muted one is 4.43:1 there in dark. **Skills:** the brief names none and none was loaded in this round.
 
 ## Review
 
