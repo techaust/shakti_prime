@@ -506,7 +506,7 @@ function oneCompany(scope: ts.Expression, values: ReturnType<typeof valuesOf>): 
     let one = false;
     for (const property of node.properties) {
       if (ts.isSpreadAssignment(property)) one = oneCompany(property.expression, values);
-      else if (property.name?.getText() === 'entityIds') {
+      else if (property.name.getText() === 'entityIds') {
         const ids = ts.isPropertyAssignment(property) ? bare(property.initializer) : undefined;
         one =
           ids !== undefined &&

@@ -202,10 +202,8 @@ function nameOf(row: AcrossRow): string {
 }
 
 /** A caller who works in both companies, with a team in each. */
-const callerOfBoth = (caller: Principal): Principal => {
-  const { teamId: _one, ...who } = caller;
-  return { ...who, entityIds: [1, 2], entityTeams: f.teams };
-};
+const callerOfBoth = (caller: Principal): Principal =>
+  principalFor('tele_caller_cc', [1, 2], { id: caller.id, entityTeams: f.teams });
 
 describe('duplicate cards (All companies)', () => {
   type CardName = keyof TeamLeadAcross['cards'];
