@@ -23,9 +23,9 @@ function PrintFrame({
   scale: number;
 }) {
   return (
-    <figure className="flex flex-col gap-2">
+    <figure className="flex max-w-full flex-col gap-2">
       <div
-        className="border-border-strong shadow-1 overflow-hidden rounded-sm border"
+        className="border-border-strong shadow-1 max-w-full overflow-hidden rounded-sm border"
         style={{ width: size.width * scale, height: size.height * scale }}
       >
         <iframe

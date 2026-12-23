@@ -34,7 +34,10 @@ export interface QuestionProps {
   /** Runs the act, with the reason without the spaces around it (empty when none is asked). */
   onConfirm: (reason: string) => void;
   reason?: QuestionReason;
-  /** Where the focus goes after, for a question opened from a menu (`return-focus.ts`). */
+  /**
+   * Where the focus goes after, when what opened the question has gone by then, as a menu's item
+   * has (`return-focus.ts`): the menu's button.
+   */
   returnFocusTo?: ReturnFocusTo;
   /** The sentence for a question that could not be fetched. */
   failed: string;

@@ -72,7 +72,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Swatch({ hex }: { hex: string }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-2">
       <span
         aria-hidden
         className="border-border size-4 shrink-0 rounded-sm border"
@@ -132,7 +132,7 @@ export function ComponentGallery({
       align: 'end',
       numeric: true,
       cell: (r) => (
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex flex-wrap items-center gap-2">
           <Swatch hex={r.fgHex} />
           {ratioText(r.ratio)}
         </span>

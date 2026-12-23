@@ -43,8 +43,6 @@ export function ControlsGallery({ panel, copy }: { panel: string; copy: Copy }) 
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
-  // The menu's item has gone when the question closes; the page's own button has not.
-  const [fromMenu, setFromMenu] = useState(false);
   return (
     <>
       <Shelf title={copy.choices}>
@@ -129,7 +127,6 @@ export function ControlsGallery({ panel, copy }: { panel: string; copy: Copy }) 
           <Button
             variant="secondary"
             onClick={() => {
-              setFromMenu(false);
               setAsking(true);
             }}
           >
@@ -145,7 +142,6 @@ export function ControlsGallery({ panel, copy }: { panel: string; copy: Copy }) 
                 label: copy.cancelIt,
                 serious: true,
                 onSelect: () => {
-                  setFromMenu(true);
                   setAsking(true);
                 },
               },
@@ -188,7 +184,7 @@ export function ControlsGallery({ panel, copy }: { panel: string; copy: Copy }) 
           onConfirm={() => {
             setRefused(true);
           }}
-          returnFocusTo={() => (fromMenu ? [more.current] : [])}
+          returnFocusTo={() => [more.current]}
           failed={copy.didNotOpen}
         />
         <FailedState

@@ -363,7 +363,7 @@ function AliasList({ title, children }: { title: string; children: ReactNode }) 
 
 function AliasItem({ name, label, value }: { name: string; label?: string; value: string }) {
   return (
-    <li className="inline-flex items-center gap-1.5 text-body">
+    <li className="text-body inline-flex min-w-0 flex-wrap items-center gap-1.5">
       <span
         aria-hidden
         className="size-2.5 rounded-full"
