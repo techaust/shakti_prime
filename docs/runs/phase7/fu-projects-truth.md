@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the visit schedule and a project's end |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | built and reported (points 1 to 7), seat 11, Opus 5.6 at high |
-| Next step | review |
+| State | built, reviewed (seat 7) and its seven findings fixed, seat 11, Opus 5.6 at high |
+| Next step | the lead confirms finding 3, then prep |
 
 ## Brief
 A PM Surya Ghar project cannot be given a visit, and several steps cannot be taken back. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-projects:docs/14-reviews/2026-12-ux-audit/projects.md`. **Needs:** nothing unmerged.
@@ -197,6 +197,49 @@ Built by Opus 5.6 at high, in the seat's cloud VM. Points 2 to 7 and the journey
 3. The kind of paper is still suggested. Only Filed as starts empty, as the brief says.
 4. A visit's details, and only they, now load when opened, to stay within the schedule page's budget.
 5. The audit list's label for this action changed with it: "Project cancelled, with its subsidy".
+
+### Fixes, 23-12-2026, seat 11 (lane 563)
+By Opus 5.6 at high, in the seat's cloud VM. **All seven findings are fixed. One needs the lead's yes: finding 3.** No migration, permission, event or package was added.
+
+| Finding | Now | Seen failing before the fix |
+|---|---|---|
+| 1 | The visits' collection has the code `ss2`. A phone with visits of the old shape reads everything again | Yes, a new domain test |
+| 2 | Both Cancel project questions end "Visits already booked stay until you cancel them on the visit schedule." The page of a completed or cancelled project names the visits still open and says they stay until cancelled | Yes: a component test, and two journeys in light on the old code (the PM Surya Ghar question, the ended project's page) |
+| 3 | The phone gets a person's own visits and their crew's, and no others | Yes: a new test through the sync route, which held 3 visits in place of 1 |
+| 4 | A visit whose time has passed is no longer called booked. The page says it is not recorded as done, or was never confirmed | Yes: a domain and a component test |
+| 5 | The comment is back above `fileWaitingDocument` | A comment, no test |
+| 6 | The guard's row in DATABASE lists "0286, 0415" | A document, no test |
+| 7 | Mark done says a visit still booked for the step stays booked. On Installation it also says the customer is told on WhatsApp, if that message is set up | The first sentence, yes, by a journey. The Installation sentence, no: that journey stopped earlier on the old code |
+
+**For the lead to confirm, finding 3: a project's manager no longer gets the project's visits on their phone.** Nor does anyone else on the project who is not on the visit. They still see every visit on the website.
+- **What F3 says.** [Phase 4 §8.4](../../03-roadmap-appendix/phase4.md#84-f3-field-jobs-in-the-app) says only "the day's visits (`schedule_slots`)", not whose. F3's run file does say, in [its brief, point 2](../phase4/f3-field-jobs.md): "It holds the person's own visits (their engineer, their crew, or a project they are on, under `schedule_slots_read`)", marked "lead to confirm". So this fix takes back a choice F3 made and built.
+- **Why this way.** The review gave two ways. Both phone screens treat every visit they hold as the person's own, and offer Mark visit done on it. A "yours" mark on the record would go out of date when a crew changes.
+- **One sentence on the phone is now wrong in this case, and I left it.** A job whose only visits are a colleague's reads "No visits booked." (`jobs.noVisits` in `apps/field/messages/en.json`). If you keep the fix, I suggest "You have no visits booked for this job." It is copy, so it waits for your answer. If you want managers to see the visits, the mark is the other way, with both screens changed.
+- **Documents:** API's sync section, DATABASE's index line and phase 4's F3 record now say whose visits the phone holds. SECURITY's rule on who may read a visit is unchanged and still true. F3's run file is a dated record, so I did not edit it.
+
+**Files.** Domain: `sync/collections.ts`, `queries/projects/project-visits.ts`. Contracts: `projects/schedule.ts` (`ProjectVisitsDto.passed`). Web: the project page, `components/projects/project-visits.tsx` and `milestones-panel.tsx`, `actions/document-collection.ts`, the catalogue, the help page on projects.
+
+**Untested.**
+- The standard project's Cancel question: looked at in light, dark and phone, with no test on its new sentence.
+- The Installation sentence of Mark done is asserted in `projects.spec.ts` and passes, but was never seen failing.
+
+**Tests added: 6.** Domain 3 (`schedule.test.ts`), web suite 1 (`field-jobs.test.ts`), web unit 2 (`schedule.test.tsx`). `subsidy.test.ts` and the journeys `project-visits`, `projects` and `subsidy` gained steps. The domain test on an ended project's visits, and the extension in `subsidy.test.ts`, passed on the old code too: the query always returned those visits, and the page hid them.
+
+**The security suite, on a new and empty database, once:** passed on `15e65d367`: db 3,555, domain 2,759, web 752 with 3 skipped. That is 3 more in domain and 1 more in web than before this round. Only documents changed after it.
+
+**Journeys, on a used database.** `project-visits`, `projects`, `subsidy`, `qc-costs` and `field-jobs`: 73 passed in one run in light, dark and phone, sign-ins included, pictures not compared. They ran on a build of `819d6def1`. Since then only a comment in `sync/collections.ts` and documents have changed. They have not run on a fresh database: the prep lane does that with the whole set.
+
+**Other checks,** all passed: `pnpm typecheck` (12 tasks), `pnpm test` (12 tasks; domain 4,252, web 1,755 with 1 skipped, field 152), `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`, `pnpm build` and `js-budget` (137 pages, no limit raised). `check-doc-links.py` still exits 1 because no document links this run file; that list is the lead's.
+
+**`EXPLAIN (ANALYZE)`** of the phone's visits (`sync-explain.ts`): 7 to 18 ms for a Field Engineer, 7 to 16 ms for a Project Manager.
+
+**Looked at in the browser,** in light, dark and phone, with no axe finding: an ended project's page, the standard Cancel question, the Installation question, and a page with a passed visit. For the last I moved three journey visits back 20 days by hand in the old database, which is gone.
+
+**For the prep lane.** `main` now has a 0414 of its own, so this slice's two migrations move. "0415" in the `app.schedule_slots_guard()` row of `docs/05-database.md` must take the guard's new number.
+
+**Follow-up, for both kinds of project:** the end of a project should cancel its open visits, with the event that tells the engineer. Until then they stay booked. The Complete project question does not mention visits; only the two Cancel questions do.
+
+**Also decided.** An ended project's page names the visits still to come, not a passed one nobody recorded.
 
 ## Review
 
