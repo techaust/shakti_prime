@@ -25,7 +25,7 @@
    - **Today:** the render worker stores every sheet as `label_sheet`, whatever it labels (FP `apps/web/src/workers/pdf/render-job.ts:118`). The file's row does not say which kind it is. Only the audit row (`labelKind`) and the job do.
    - **After:** `labelsPlan()` takes the purpose from a `Record<LabelKind, RenderedFilePurpose>`, so a new kind of label does not compile until someone chooses. `package` gives `package_label_sheet`; `serial` and `bin` keep `label_sheet`.
    - **The same rights as today:** written with `files.process:entity`, read with `inventory.stock.move`. `app.file_purpose_grant()` is redefined from `main`'s latest text with one line in each half.
-   - **Why the purpose:** no request role can change it once the row is written (the update grant in `0066_files_uploads_rls.sql:76` leaves it out), and a check constraint closes its list. A kind kept in `scan_result` would be weaker: the worker may rewrite that column, and retiring a file replaces it whole.
+   - **Why the purpose:** no request role can change it once the row is written (the update grant in `packages/db/migrations/0066_files_uploads_rls.sql:76` leaves it out), and a check constraint closes its list. A kind kept in `scan_result` would be weaker: the worker may rewrite that column, and retiring a file replaces it whole.
    - **Every package sheet counts,** a delivery's, a collection's and a transfer's, though a transfer's names no customer. The rule goes by the kind, never by reading the paper (lead to confirm).
    - **Test:** through the real commands and the render route, a sheet of each kind is stored under its own purpose; a serial sheet and a bin sheet stay `label_sheet`.
 2. **The database ties such a row to its own bytes** (lead to confirm). A check constraint: a `package_label_sheet` file's `key` is `<company>/package_label_sheet/<its id>.pdf`, as `uploadKey()` makes it.
@@ -45,19 +45,19 @@
    - **The first** answers the files of that purpose, in that bucket, past the days and with no `deleted_at`, whatever their status, in the order by hour the retired files use. **The second** checks the same rule again and sets `deleted_at`. The row stays.
    - A partial index on (`entity_id`, `created_at`) for this purpose with `deleted_at` null serves both.
 5. **One command,** `files.package_label.expire` (name: lead to confirm): the worker's alone, `files.process` at entity scope, one audit row a file with ids and `deletedAt` only. Its Activity log label: "Package label file removed from storage". The file purpose's label: "Package labels to print".
-6. **The same sweep, no second worker.** `sweepRetiredFiles()` (FG `workers/files/sweep-retired.ts:74`) runs its loop over two sources: the replaced files, then the package labels.
+6. **The same sweep, no second worker.** `sweepRetiredFiles()` (FG `apps/web/src/workers/files/sweep-retired.ts:74`) runs its loop over two sources: the replaced files, then the package labels.
    - Both share the listing of companies, the start at the next company each hour, and the route's present budget of 5 seconds. No budget is added: the route's budgets already fill 50 of its 60 seconds.
    - **The replaced files go first in every company, then the labels** in the time left (lead to confirm), because a proof page prints a bank account in full.
    - **Each source has its own three refusals a company** (lead to confirm). With one count, three proof pages the store keeps refusing would hold a company's labels back for ever.
    - The route's answer gains the labels' counts beside `retired`. The log line of a refused file holds ids only, never its name or key.
    - **Test:** each of these four, with a store that refuses by key and a clock the test moves. The floor of point 3 reads the database's clock, so a test ages a file by changing `created_at` as the migrator, not with the sweep's `now`.
 7. **A deleted label never comes back by itself.**
-   - **Today:** a render job delivered again finds its file by `status` alone (`recorded()`, FG `render-job.ts:63`), so a `ready` row stops a second print.
+   - **Today:** a render job delivered again finds its file by `status` alone (`recorded()`, FG `apps/web/src/workers/pdf/render-job.ts:63`), so a `ready` row stops a second print.
    - **After:** the same, and a test holds it, since a late job would put the name and address back under a row that says deleted. For this reason the file keeps the status `ready`.
    - **Test:** the job of a deleted sheet runs again; nothing is printed or stored, and `deleted_at` stands.
-8. **A label asked for again is printed anew.** This already works, and this slice only proves it: `newSheet()` gives every request a new id (FP `commands/inventory/labels.ts:73`), so a print after the deletion is a new file with its own 30 days.
+8. **A label asked for again is printed anew.** This already works, and this slice only proves it: `newSheet()` gives every request a new id (FP `packages/domain/src/commands/inventory/labels.ts:73`), so a print after the deletion is a new file with its own 30 days.
 9. **The dispatch's page does not change.**
-   - It never lists or links an earlier sheet: `DispatchActionsBar` offers "Print labels" and "Print labels again" while the dispatch is ready or in transit (FP `screens/dispatch.ts:63`), and the sheet's id lives only in the open dialog. On day 31 both buttons are there and print a new sheet.
+   - It never lists or links an earlier sheet: `DispatchActionsBar` offers "Print labels" and "Print labels again" while the dispatch is ready or in transit (FP `apps/web/src/screens/dispatch.ts:63`), and the sheet's id lives only in the open dialog. On day 31 both buttons are there and print a new sheet.
    - The challan and the arrival photo open as before.
    - No message is added for a deleted sheet (lead to confirm). Someone who kept its id gets `file_missing`, "We could not find this file. It may have been removed, …", because `openFile` refuses a file with `deleted_at` (`apps/web/src/actions/files.ts:123`).
 10. **The privacy register and the documents say it.**
@@ -73,7 +73,7 @@
 | `audit_logs` (append-only) | the sheet's id, the kind, the count, and a reprint's note and `labelSheetId` | unchanged; the ids still lead to the `files` row |
 | `outbox_events`, the queue's messages | ids, kind and size | unchanged; delivered events go after 30 days by their own purge |
 | `idempotency_keys` | the answer to the press, with the sheet's id | gone after 7 days, long before |
-| A signed address | the store's own link, 15 minutes (`PRESIGN_SECONDS`) | one made just before the deletion answers nothing found |
+| A signed address | the store's own link, 15 minutes (`PRESIGN_SECONDS`, `packages/domain/src/ports/file-store.ts:129`) | one made just before the deletion answers nothing found |
 | The browser, a saved PDF, the printed label | a copy outside the BOS | out of reach; not promised to anyone |
 | The field app, `/api/v1` | nothing: neither opens a label | nothing |
 | The database's copies | the `files` row, never the bytes | a restored copy may show the file as kept: the next sweep deletes a missing key without an error and records it |
@@ -142,7 +142,7 @@ All exist on `main` or on one of the two branches, unless marked new.
 2. **The purpose of its own** (point 1). It touches the lists every purpose is in. The smaller change is a `labelKind` in `scan_result`, which the worker can rewrite. My advice: the purpose, since the deletion cannot be undone.
 3. **A cancelled dispatch, or a customer erased.** `fu-papers`' review notes that a sheet still names the customer after an erasure. With this slice that ends at most 30 days after the print. My advice: accept it, as the owner was told one plain rule. Deleting at once would need a link from the file to the customer, and none exists.
 4. **The papers the client reads.** The public notice (`privacyNotice.sections.keep` in `en.json`, with the client's legal adviser), the workshop pack's FIN-2 and BLUEPRINT §7.9 list how long things are kept, and none names a label. My advice: a line in FIN-2 by you; the notice stays until the adviser answers.
-5. **Bytes with no row.** The worker stores a PDF before it records it (FG `render-job.ts:246`). If every try to record fails, the bytes stay under a key no row names, and no sweep finds them. It is so for every printed paper today. My advice: not here; a follow-up in the form of W2's sweep of keys no file names.
+5. **Bytes with no row.** The worker stores a PDF before it records it (FG `apps/web/src/workers/pdf/render-job.ts:246`). If every try to record fails, the bytes stay under a key no row names, and no sweep finds them. It is so for every printed paper today. My advice: not here; a follow-up in the form of W2's sweep of keys no file names.
 6. **Sheets stored between the two merges.** A package sheet printed after `fu-papers` merged and before this slice keeps the purpose `label_sheet` and is never deleted. Only local databases can hold one, since nothing is deployed. If a hosted environment exists when this is built, the builder stops and asks.
 
 ## How this slice runs
