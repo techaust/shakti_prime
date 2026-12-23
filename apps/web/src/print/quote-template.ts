@@ -101,7 +101,7 @@ export function pricedColumns(t: PrintCopy) {
 /** One priced line of a quotation or a proforma (FN1). */
 export function lineRow(line: QuoteLinePrint, index: number): Html {
   return html`<tr>
-    <td>${index + 1}</td>
+    <td class="num no">${index + 1}</td>
     <td>${line.description}${line.detail ? html`<div class="detail">${line.detail}</div>` : ''}</td>
     <td class="code">${line.hsn}</td>
     <td class="num">${line.quantity} ${line.unit}</td>

@@ -93,7 +93,7 @@ const words = (html: string) =>
 describe('the delivery challan', () => {
   it('names the hub a delivery left from, with its address, and where it goes', () => {
     const page = words(renderChallan(delivery, company, '2026-11-29').html);
-    expect(page).toContain('Sent from Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(page).toContain('Leaves from Jaipur hub Plot 9, Sitapura, 302022 JPR');
     expect(page).toContain('Deliver to Test farm Bassi Jaipur, 303301');
   });
 
@@ -101,7 +101,7 @@ describe('the delivery challan', () => {
     const page = words(
       renderChallan({ ...delivery, kind: 'collect', site: null }, company, '2026-11-29').html,
     );
-    expect(page).toContain('Collected at Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(page).toContain('Collected from Jaipur hub Plot 9, Sitapura, 302022 JPR');
     expect(page).toContain('Collected by Test farm');
     expect(page).not.toContain('Deliver to');
   });
@@ -122,16 +122,53 @@ describe('the delivery challan', () => {
     expect(html).toContain('RJ14AB1234');
     expect(html).toContain('Phone: +91 98123 45678');
     expect(html).toContain('281234567890');
-    expect(html).toContain('Serial numbers: SP-0001');
+    expect(words(html)).toContain('Serial numbers: SP-0001');
     expect(html).toContain('20,000.00');
     expect(html).toContain('47,200.00');
     expect(html).toContain('₹67,200.00');
-    // The kit's parts, under it, with their quantities and serials and an empty value cell.
-    expect(html).toContain('Part of this kit');
-    expect(html).toContain('Serial numbers: IN-9');
-    const parts = [...html.matchAll(/<tr class="part">([\s\S]*?)<\/tr>/g)].map((m) => m[1] ?? '');
-    expect(parts).toHaveLength(2);
-    for (const part of parts) expect(part).not.toMatch(/\d,?\d{3}\.\d{2}/);
+    // The kit's parts, in the kit's own line, with their quantities and serials and no value.
+    const parts = /<ul class="parts">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? '';
+    expect(words(html)).toContain('In this kit:');
+    expect(words(parts)).toContain('Solar panel 540 W, PANEL-540 6 nos');
+    expect(words(parts)).toContain('Inverter 3 kW, INV-3KW 1 nos Serial numbers: IN-9');
+    expect(parts).not.toMatch(/\d,?\d{3}\.\d{2}/);
+  });
+
+  it('prints a line to write on for each thing that is not recorded yet, and no line when all are', () => {
+    const blanks = (html: string) => html.split('class="write"').length - 1;
+    expect(blanks(renderChallan(delivery, company, '2026-11-29').html)).toBe(0);
+    const open = { ...delivery, vehicleNo: null, driverName: null, ewayBillNo: null, packages: 0 };
+    const { html } = renderChallan(open, company, '2026-11-29');
+    expect(blanks(html)).toBe(4);
+    for (const label of ['Vehicle', 'Driver', 'E-way bill', 'Packages']) {
+      expect(words(html)).toContain(label);
+    }
+  });
+
+  it('has room for who hands over and who receives, naming only a driver who is recorded', () => {
+    const signs = (data: ChallanForPrint) =>
+      words(
+        /<section class="signs[\s\S]*?<\/section>/.exec(
+          renderChallan(data, company, '2026-11-29').html,
+        )?.[0] ?? '',
+      ).trim();
+    const received =
+      'Received by All came in good condition, except what is written below. Name Date and time Missing or damaged Signature';
+    expect(signs(delivery)).toBe(
+      `Handed over by Name Test driver Date and time Signature ${received}`,
+    );
+    // Who hands over a collection is not recorded; the driver is the customer's.
+    expect(signs({ ...delivery, kind: 'collect' })).toBe(
+      `Handed over by Name Date and time Signature ${received}`,
+    );
+  });
+
+  it('says a cancelled challan is cancelled', () => {
+    const page = words(
+      renderChallan({ ...delivery, state: 'cancelled' }, company, '2026-11-29').html,
+    );
+    expect(page).toContain('Cancelled Please do not send or hand over goods against this challan.');
+    expect(words(renderChallan(delivery, company, '2026-11-29').html)).not.toContain('Cancelled');
   });
 
   it('prints a transfer between hubs with the two hubs and no value', () => {
@@ -147,10 +184,10 @@ describe('the delivery challan', () => {
       lines: delivery.lines.map((l) => ({ ...l, value: null, kit: false, components: [] })),
     };
     const { html } = renderChallan(transfer, company, '2026-11-29');
-    expect(html).toContain('Delivery challan for stock transfer');
-    expect(words(html)).toContain('Sent from Jaipur hub Plot 9, Sitapura, 302022 JPR');
-    expect(words(html)).toContain('Sent to Kota factory Road No. 5, Kota KTA');
-    expect(html).toContain('Not a sale');
+    expect(html).toContain('Delivery challan, stock transfer');
+    expect(words(html)).toContain('Leaves from Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(words(html)).toContain('Goes to Kota factory Road No. 5, Kota KTA');
+    expect(html).toContain('This is not a sale');
     expect(html).not.toContain('Value with GST');
     expect(html).not.toMatch(/₹/);
   });

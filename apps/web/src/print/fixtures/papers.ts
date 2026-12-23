@@ -487,7 +487,7 @@ function purchaseOrder(
       stockUnit: line.unit,
       unitFactor: '1.000',
       qtyReceived: '0.000',
-      hsn: line.hsn ?? '',
+      hsn: line.hsn,
       taxRatePct: line.taxRatePct,
       unitRate: `${line.unitPrice}25`,
       amount: line.taxableValue,

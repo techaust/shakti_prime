@@ -5,8 +5,8 @@
 | Branch | `feat/vs-print` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for the papers (part A), B for labels and emails (part B) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)); lead to confirm |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high |
-| State | brief drafted |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), Opus 5.6 at high |
+| State | part A being built |
 | Next step | the lead reads the brief, answers its questions 10 and 11 and names part B's branch; then the build lanes, once the slices it needs have merged |
 
 ## Brief
@@ -187,6 +187,44 @@ A paper and an email load no page script. The count sheet's page stays inside it
 - **Part B:** the three labels at 203 dpi with their read-back, and the invitation in both forms. Then stop.
 
 ### Review checklist
+- No template adds, multiplies or rounds; every sum on paper equals the record's; the tax rows equal the heads, for a works contract too.
+- The UPI code is absent whenever one of its four conditions fails, and says the amount, payee and number of its own proforma.
+- A cancelled paper shows nowhere to pay.
+- No cost, margin, supplier rate or office note on a customer's paper; no customer's phone number; nothing from another company.
+- Nothing is printed as known that no record holds; every blank to fill in has room for a pen.
+- The definers keep their grants and checks, and start from the latest version on `main`.
+- Each paper opened and looked at page by page: with a letterhead and without, one line and forty, the longest names; in black and white too.
+- Labels: nothing that identifies is cut; the report does not claim a scan from paper.
+- Emails: one address, the site's own; no remote content; markup in a name stays text; the text form is complete alone; no link in a log.
+- Every word by §11, one name for one thing; the 10/10 checklist of `visual-build.md` for the count sheet's screen, and its points 1, 5, 9 and 10 for each paper and email.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: vs-print <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: vs-print blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Report
+
+### Early check, 23-12-2026, seat 3
+Part A, points 1 to 10. The base is `fix/fu-stock-truth` at `4956db1a2` with `main` at `809114a64`; no other branch is taken in, and that one is not followed if it moves. The migration follows 0445.
+
+- **The figures first.** `print/fixtures/papers.ts` makes 55 papers from records, their amounts worked out by the tax engine: every kind, one line and forty, 5, 12 and 18 %, both places of supply, the solar split, zero values, cancelled, the longest names, nothing recorded. What each printed before anything changed is in `print/fixtures/figures-before.json`; `print/figures.test.ts` holds today's papers to it (every line, total, amount in words, amount, rate, quantity and date). It is kept. The one figure gone is the bank account of a cancelled proforma, as point 6 asks.
+- **The definers.** `app.proforma_for_print()` answers each payment's `paidAmount` and `dueOn` and the proforma's `cancelledAt`; `app.handover_kit_for_print()` answers the unit of each other item. Guard, company filter, empty `search_path` and grants are as they were. Tests on Postgres, on both request pools: every staff role, every agent, the worker without its permission, the worker of another company, no context, and the exact list of fields answered. Eleven changes were made to the two functions on this slot's database, one at a time (permission check, whole guard, company filter, each field, a leaked cancel reason, the reader's grant); each one failed a test, and the originals were put back.
+- **The pure functions.** `proformaAsk()` (`finance/proforma-ask.ts`), `taxByRate()` (`tax/tax-by-rate.ts`, held over the golden set) and `upiPayeeLink()` (`finance/upi-payee.ts`).
+- **The one style** is `print/paper.ts`; the quotation, the proforma, the challan and the purchase order are made of it, the signing block with it. Seven lines fit one page on the quotation and on a proforma of two payments, with nothing made smaller. What closes a paper (totals, words, terms, signatures) is the last row of the lines' table: Chromium keeps nothing else with the last line once a table has run over a page.
+
+Next: the count sheet, the kit, the pack, the proof page, the guides, the renderer's flag, the note of what a paper lacks, the journeys, then the screen of point 9.
+
+## Review checklist
 - No template adds, multiplies or rounds; every sum on paper equals the record's; the tax rows equal the heads, for a works contract too.
 - The UPI code is absent whenever one of its four conditions fails, and says the amount, payee and number of its own proforma.
 - A cancelled paper shows nowhere to pay.

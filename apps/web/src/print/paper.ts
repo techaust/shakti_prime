@@ -54,6 +54,7 @@ table.lines>tbody>tr>td.num,table.lines>tbody>tr>td.code{overflow-wrap:normal;}
 table.lines>*>tr>:first-child,table.small tr>:first-child{padding-left:0;}
 table.lines>*>tr>:last-child,table.small tr>:last-child{padding-right:0;}
 table.lines>tbody>tr{break-inside:avoid;}
+table.lines>tbody>tr>td.no{text-align:left;}
 table.lines .detail{color:var(--text-muted);font-size:12px;line-height:16px;}
 .whole{display:inline-block;max-width:100%;overflow-wrap:anywhere;}
 table.lines>tbody>tr.ending{break-before:avoid;}

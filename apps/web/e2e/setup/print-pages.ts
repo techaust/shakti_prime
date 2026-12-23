@@ -80,7 +80,7 @@ export async function writePrintPages(): Promise<void> {
       WORKSHOP_DEFAULTS.labels.sizeByKind.package,
     ),
     // FN1: the proforma, on the same letterhead.
-    proforma: renderProforma({ ...spikeProforma(), company }).html,
+    proforma: (await renderProforma({ ...spikeProforma(), company })).html,
     // J11: the handover kit, with six warranty cards and its commissioning report as a photo.
     'handover-kit': renderHandoverKit(
       spikeHandoverKit(6, picture(1200, 1600, [232, 236, 240])),

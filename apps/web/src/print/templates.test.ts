@@ -22,7 +22,7 @@ import { escapeHtml, html, trusted } from './html';
 import { renderLabelsHtml } from './label-template';
 import { renderLetterheadProof } from './letterhead-proof-template';
 import { QUIET_ZONE, qrMatrix, qrSvg } from './qr';
-import { renderProforma } from './proforma-template';
+import { renderProforma, type ProformaPrint } from './proforma-template';
 import { renderQuote } from './quote-template';
 import { renderStockCountSheet, type StockCountPrint } from './stock-count-template';
 import { baseCss, lightColor } from './styles';
@@ -128,10 +128,13 @@ describe('quotation template', () => {
   });
 });
 
+/** A page without its styles, whose embedded font could spell any short word. */
+const shown = (page: string) => page.replace(/<style>[\s\S]*?<\/style>/g, '');
+
 describe('proforma template (FN1)', () => {
-  it('prints the proforma with its order, the tax split, the total in words and the payments', () => {
+  it('prints the proforma with its order, the tax split, the total in words and the payments', async () => {
     const proforma = spikeProforma();
-    const { html: page, options } = renderProforma(proforma);
+    const { html: page, options } = await renderProforma(proforma);
     expect(page).toContain(en.print.proforma.title);
     expect(page).toContain(proforma.number);
     expect(page).toContain(proforma.orderNumber);
@@ -145,31 +148,72 @@ describe('proforma template (FN1)', () => {
     }
     for (const payment of proforma.payments) expect(page).toContain(payment.label);
     expect(page).toContain(escapeHtml(en.print.proforma.note));
-    expect(page).not.toContain(en.print.proforma.cancelled);
+    expect(page).not.toContain(en.print.paper.cancelled);
     expect(options.format).toBe('A4');
     expect(options.margin).toMatchObject({ left: '15mm', right: '15mm' });
     expect(options.footerTemplate).toContain(proforma.number);
   });
 
-  it('prints the bank account and the UPI ID, and neither when none is recorded', () => {
+  it('prints the bank account, the UPI ID and its code, and none of them when none is recorded', async () => {
     const proforma = spikeProforma();
-    const { html: page } = renderProforma(proforma);
+    const { html: page } = await renderProforma(proforma);
     expect(page).toContain(en.print.company.bankHeading);
     expect(page).toContain(proforma.upiId ?? '');
-    const bare = renderProforma({
+    expect(page).toContain(await qrSvg(proforma.payLink ?? ''));
+    const bare = await renderProforma({
       ...proforma,
       upiId: null,
+      payLink: null,
       company: { ...proforma.company, bank: null },
     });
     expect(bare.html).not.toContain(en.print.company.bankHeading);
-    expect(bare.html).not.toContain(en.print.proforma.payHeading);
+    expect(shown(bare.html)).not.toMatch(/UPI|<svg/);
+    expect(bare.html).toContain(
+      formatRupees(proforma.ask.kind === 'now' ? proforma.ask.amount : '').replace('.00', ''),
+    );
   });
 
-  it('marks a cancelled proforma, and escapes a customer name instead of running it', () => {
+  it('draws a code only for an amount that is due now, whatever link it is handed', async () => {
+    const proforma = spikeProforma();
+    const asks: ProformaPrint['ask'][] = [
+      { kind: 'next', amount: '100.00', position: 1, of: 2 },
+      { kind: 'total', amount: proforma.totals.total },
+      { kind: 'settled' },
+      { kind: 'cancelled' },
+    ];
+    for (const ask of asks) {
+      const page = shown((await renderProforma({ ...proforma, ask })).html);
+      expect(page, ask.kind).not.toContain('<svg');
+      expect(page, ask.kind).not.toContain('Pay now');
+    }
+    // Nothing to pay is said in words, with the payment that comes next and when.
+    const { html: next } = await renderProforma({
+      ...proforma,
+      ask: { kind: 'next', amount: '100.00', position: 2, of: 2 },
+    });
+    expect(next).toContain(en.print.proforma.pay.nothing);
+    expect(next).toContain('₹100<');
+  });
+
+  it('says a cancelled proforma is cancelled, and when, and shows nowhere to pay', async () => {
     const proforma = spikeProforma();
     proforma.customer.name = '<img src=x onerror=alert(1)>';
-    const { html: page } = renderProforma({ ...proforma, cancelled: true });
-    expect(page).toContain(en.print.proforma.cancelled);
+    const { html: page } = await renderProforma({
+      ...proforma,
+      ask: { kind: 'cancelled' },
+      cancelledOn: '2026-10-02',
+    });
+    expect(page).toContain('Cancelled on 02-10-2026');
+    for (const gone of [
+      en.print.company.bankHeading,
+      proforma.company.bank?.accountNumber ?? '',
+      proforma.company.bank?.ifsc ?? '',
+      proforma.upiId ?? '',
+      'UPI',
+      '<svg',
+    ]) {
+      expect(shown(page)).not.toContain(gone);
+    }
     expect(page).not.toContain('<img src=x');
   });
 });
@@ -242,6 +286,7 @@ describe('the company block', () => {
     const { phone, email, website } = en.print.company;
     const bare = companyBlock(spikeCompany(), t).value;
     for (const label of [phone, email, website]) expect(bare).not.toContain(label);
+    expect(bare).not.toContain('@');
     const known = {
       ...spikeCompany(),
       phone: '+91 98123 45678',
@@ -249,20 +294,26 @@ describe('the company block', () => {
       website: 'agrosolarhub.in',
     };
     const block = companyBlock(known, t).value;
-    expect(block).toContain(`<p>${phone}: +91 98123 45678</p>`);
-    expect(block).toContain(`<p>${email}: office@agrosolarhub.in</p>`);
-    expect(block).toContain(`<p>${website}: agrosolarhub.in</p>`);
+    expect(block).toContain(`<span>${phone}: +91 98123 45678</span>`);
+    expect(block).toContain('<span>office@agrosolarhub.in</span>');
+    expect(block).toContain('<span>agrosolarhub.in</span>');
     const phoneOnly = companyBlock({ ...known, email: null, website: null }, t).value;
     expect(phoneOnly).toContain(phone);
-    expect(phoneOnly).not.toContain(email);
-    expect(phoneOnly).not.toContain(website);
+    expect(phoneOnly).not.toContain('agrosolarhub.in');
+  });
+
+  it('prints the address on one line, its PIN code tied to the word before it', () => {
+    const block = companyBlock(spikeCompany(), printCopy()).value;
+    expect(block).toContain(
+      '<p>Plot 14, Sitapura Industrial Area, Jaipur, Rajasthan\u00a0302022</p>',
+    );
   });
 
   it('is printed by every paper that carries the company', async () => {
     const company = { ...spikeCompany(), phone: '+91 98123 45678', website: 'agrosolarhub.in' };
     const papers = {
       quote: (await renderQuote({ ...spikeQuote(), company })).html,
-      proforma: renderProforma({ ...spikeProforma(), company }).html,
+      proforma: (await renderProforma({ ...spikeProforma(), company })).html,
       kit: renderHandoverKit(spikeHandoverKit(1), company, '2026-10-04').html,
       pack: renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
       proof: renderLetterheadProof({ company, upiId: null, printedOn: '2026-10-04' }).html,
@@ -438,7 +489,7 @@ describe('the handover kit (J11)', () => {
   it('escapes a customer name and an item instead of running them', () => {
     const print = spikeHandoverKit(1);
     print.kit.customerName = '<img src=x onerror=alert(1)>';
-    print.kit.items = [{ name: '<script>alert(1)</script>', qty: '1.000' }];
+    print.kit.items = [{ name: '<script>alert(1)</script>', qty: '1.000', unit: 'nos' }];
     const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
     expect(page).not.toContain('<img src=x');
     expect(page).not.toContain('<script>alert(1)');

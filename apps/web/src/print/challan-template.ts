@@ -104,7 +104,7 @@ export function renderChallan(
   const lines = data.lines.map(
     (line, index) =>
       html`<tr>
-        <td>${index + 1}</td>
+        <td class="num no">${index + 1}</td>
         <td>
           ${line.description}
           <div class="detail">${line.sku}</div>

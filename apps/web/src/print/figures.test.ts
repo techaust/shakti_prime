@@ -26,6 +26,12 @@ const more = (figures: string, than: string) => {
     .join(' ');
 };
 
+/** What a paper no longer prints, each with its reason. */
+const GONE: Record<string, string> = {
+  // The bank account: a cancelled proforma shows nowhere to pay.
+  'proforma-cancelled': '32145698710',
+};
+
 describe('every paper prints the figures it printed before it took the one style', () => {
   it('covers every paper, and none that is gone', () => {
     expect(Object.keys(PAPERS)).toEqual(Object.keys(BEFORE));
@@ -39,6 +45,27 @@ describe('every paper prints the figures it printed before it took the one style
     expect(now.totals).toEqual(was.totals);
     expect(now.words).toEqual(was.words);
     expect(now.lines).toEqual(was.lines);
-    expect(more(was.all, now.all)).toBe('');
+    expect(more(was.all, now.all)).toBe(GONE[name] ?? '');
+  });
+});
+
+describe('the tax for each rate, as a quotation and a proforma print it', () => {
+  const paise = (amount: string) => BigInt(amount.replace(/[^\d-]/g, ''));
+  const priced = Object.keys(PAPERS).filter((name) => /^(quote|proforma)-/.test(name));
+
+  it.each(priced)('%s: its rows add up to the value before GST and to each tax', async (name) => {
+    const page = (await PAPERS[name]?.())?.html ?? '';
+    const table = /<table class="small rates">([\s\S]*?)<\/table>/.exec(page)?.[1] ?? '';
+    const rows = [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
+      .map((row) =>
+        [...(row[1] ?? '').matchAll(/<td class="num">([^<]*)</g)].map((c) => c[1] ?? ''),
+      )
+      .filter((row) => row.length > 0);
+    expect(rows.length).toBeGreaterThan(0);
+    const sums = (rows[0] ?? []).map((_, column) =>
+      rows.reduce((sum, row) => sum + paise(row[column] ?? ''), 0n),
+    );
+    // Before GST and the taxes; the rounding and the total stand under them.
+    expect(sums).toEqual(figuresOf(page).totals.slice(0, -2).map(paise));
   });
 });
