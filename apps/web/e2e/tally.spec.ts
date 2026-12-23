@@ -125,7 +125,10 @@ test.describe('the Tally connector as an Executive', () => {
     const setUp = async (at: Page) => {
       await at.goto('/admin/integrations/tally');
       await hydrated(at.getByLabel('Connector name'));
-      return at.getByRole('listitem').filter({ has: at.getByRole('heading', { name }) });
+      // Found behind an open question too, where the page is hidden from a screen reader.
+      return at
+        .getByRole('listitem', { includeHidden: true })
+        .filter({ has: at.getByRole('heading', { name, includeHidden: true }) });
     };
     const card = await setUp(page);
     await page.getByLabel('Connector name').fill(name);

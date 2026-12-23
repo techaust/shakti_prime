@@ -391,7 +391,7 @@ test.describe('Save always answers, for the Executive', () => {
     const line = {
       'desktop-light': 'Farmer pumps',
       'desktop-dark': 'Home rooftop solar',
-      phone: 'C&I rooftop',
+      phone: 'Commercial solar projects',
     }[projectName()];
     const reads = await screenReads(page);
     await page.goto('/settings/pipelines');
