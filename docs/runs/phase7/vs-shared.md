@@ -38,7 +38,7 @@ A choice marked "(lead to confirm)" is this brief's own.
 3. **SECURITY §8, its first line,** gains: "a page draws pictures from its own address and from the environment's file bucket alone (`apps/web/src/csp.ts`)". The comment above the function says the same.
 4. **One picture viewer,** `apps/web/src/components/files/picture-viewer.tsx`, built of parts that are on `main` (`Dialog`, `Button`, `Skeleton`). The kit's new parts can take their place later without a change for its users.
    - `Picture` draws one file: its loading shape, then the picture, or a sentence with Try again. `PictureViewer` adds "Picture 2 of 6", Previous, Next, and See it larger, which opens a dialog that is loaded when pressed.
-   - **It is told how to open a file** and never decides: the prop `sign` is `openFile` unless the user names another action. A customer's paper opens by `openDocument` and a check-in's photo by its own action, and both record who looked. So nothing is signed before it is shown: the next picture is never fetched ahead.
+   - **It is told how to open a file** and never decides: the prop `sign` is `openFile` unless the user names another action. A customer's paper opens by `openDocument` alone, which records the opening of an identity or bank paper. So nothing is signed before it is shown: the next picture is never fetched ahead.
    - **Never kept:** the address lives in the component's memory while the picture stands there. It goes into no URL bar, log, storage or error report, and `referrerPolicy="no-referrer"` is set.
    - **The address ends after 15 minutes** (`PRESIGN_SECONDS`). A picture opened again after 10 minutes is signed again. A picture that fails is signed again once, as the vault's player does (`knowledge-file-screen.tsx`); a second failure shows the sentence.
    - **A file that is no picture** (a receipt may be a PDF) shows Open the file, by the `useOpenFile()` that exists. The viewer has to know the kind, and `ExpenseLineDto` holds a file's id alone (`contracts/src/finance/expenses.ts:90`), so **`openFile` also answers `contentType`**, one field more from the row it has read (lead to confirm). Where an action gives no kind, the viewer tries it as a picture, and a failure offers Open the file.
@@ -56,7 +56,7 @@ The two briefs say it differently. `leads`: at Qualified or past it, sized by to
 | The lead is open and not archived | `closed` | `opportunities.state`, `archived_at` |
 | No quote stands: none accepted, and none in draft or sent that has not run out | `quoted` | `shownQuoteState()`, so a quote past its day no longer counts, even before the daily job has marked it |
 | It is at its pipeline's Qualified stage or past it | `too_early` | `needsQuote` of the converters' board, taken out as a function they share. A pipeline with no live Qualified stage is always `too_early`, as today |
-| Farmer pumps and home rooftop only: the newest size of the kind that work needs, recorded by a person, is from today's engine and within bounds; for a pump, a pump was chosen | `missing`: `size_missing`, `size_old`, `size_out_of_bounds` or `pump_not_chosen` | `SIZED_KIND` (`sizing/quote-facts.ts:36`), `SIZING_ENGINE_VERSION`, `sizings.in_bounds`, `item_id` |
+| Farmer pumps and home rooftop only: the newest size of the kind that work needs, recorded by a person, is from today's engine and within bounds; for a pump, a pump was chosen | `missing`: `size_missing`, `size_old`, `size_out_of_bounds` or `pump_not_chosen` | `SIZED_KIND` (`sizing/quote-facts.ts:32`), `SIZING_ENGINE_VERSION`, `sizings.in_bounds`, `item_id` |
 | The customer has a price tier, and an approved list of that tier is in use today for the company, else for the group | `missing`: `price_tier_missing` or `price_list_missing` | `quoteTier()`, `livePriceList()`, the day in India |
 | Everything holds | `ready` | |
 
@@ -64,7 +64,7 @@ The two briefs say it differently. `leads`: at Qualified or past it, sized by to
 8. **`packages/domain/src/queries/sales/quote-readiness.ts`** (new; lead to confirm the second file) reads the facts of at most 200 leads at once, `CONVERTING_BOARD_LIMIT`, and calls the rule: `quoteReadinessOf(ctx, { leadIds }, now)`. Without it both users would write the same four reads. It is for people, not assistants, as the converters' board is, and asks for `crm.lead.read` and `sales.quote.create` at `own` and for `pricing.read`; without them it refuses, because a person who may not read price lists would be told there are none. A lead the person may not quote (`app.scope_ok('sales.quote.create', …)`, the insert policy's own test; `reader-parity` proves that the reader's pool may call it) is absent from the answer, never "missing".
 9. **What it does not promise.** The pump on the quote being the sized one, the panels' origin and the sanctioned load depend on the lines, and are judged when the quote is made. The comment and the words of both users must not claim more than "ready".
 10. **Said for the lead, not changed here:**
-    - `sizing_missing` of the converters' list asks a size of every kind of work but dealers (`next-best-action.ts:49`), while a quote needs one for pumps and home rooftop alone. Once `leads` adds `quote_ready`, a commercial lead without a size would show both "ready" and "size it". `leads` should take the size's part of this rule for both.
+    - `sizing_missing` of the converters' list asks a size of every kind of work but dealers (`next-best-action.ts:41`), while a quote needs one for pumps and home rooftop alone. Once `leads` adds `quote_ready`, a commercial lead without a size would show both "ready" and "size it". `leads` should take the size's part of this rule for both.
     - No tier follows from a customer's kind (`tierByAccountType` is empty, PRICE-1), so a customer whose list nobody has chosen is never ready.
     - A lead whose quote ran out is ready again here, and stands in `sales`' Follow up at the same time. Both are true; its words should send the person to quote again.
     - `leadHasLiveQuote()` still counts a quote that ran out until the daily job. An assistant reads it, so it stays.
@@ -163,7 +163,7 @@ export function useHeld<I, T>(options: {
 | `customers` | `openLeadsByStage` for the board and the kinds of work (part of its R9); `openLeadsByPerson` for Lead converters | nothing |
 | `sales` | `quoteReadinessOf` and `QuoteGap` for Who a new quote is for (its R3). The page of leads, the search and, over 100 ms, the cut at 90 days stay its own | `ready-to-quote.ts` from its files |
 | `projects`, `visits` | the policy; `Picture`, `PictureViewer`, `SignFile` for the photos of Survey and Checks | `csp.ts` from its files, and check 8 of its review list. Caption and signing many at once stay |
-| `money`, `people` | the policy; `PictureViewer` for a receipt, and for a check-in's photo by that photo's own action | `csp.ts` and `receipt-viewer.tsx`, or that file as a thin caller |
+| `money`, `people` | the policy; `PictureViewer` for a receipt and a check-in's photo, both by `openFile`, as today. `money` speaks of "the audit it has today" for that photo; it opens through `openFile` (`team-attendance-screen.tsx:190`), which writes no audit row, so one would be new work for `people` | `csp.ts` and `receipt-viewer.tsx`, or that file as a thin caller |
 | `assistants` | `useHeld` for a decision of the inbox | the hold as a piece of its own in its early check |
 | `settings` | `openLeadsByPerson` for the list of people and Needs you: an Executive alone reads them, so the count is whole in the companies viewed | its own grouped read |
 | `settings-work` | `openLeadsByStage` | the count to take out of `list-board-leads.ts` |
@@ -209,14 +209,14 @@ After the merge, `list-board-leads.ts` is `customers`', the four older files of 
 - **Any rule of a price, a size, a quote or a stage:** `workshop-defaults.ts`, `sizing/` but for the one word, `quote-facts.ts`, `quote-builder.ts`, the quote machine, `next-best-action.ts` (`leads` adds the row), `use-command.ts`.
 - Policies, definers, grants, migrations, seeds. If a read cannot do without one, stop and report.
 - `home.ts`; `packages/domain/src/ai` and every assistant's file; `leadHasLiveQuote()`.
-- `use-open-file.ts`, `send-file.ts`, `wait-for-file.ts`, `photo-place.tsx`; `actions/documents.ts` and the attendance photo's action.
+- `use-open-file.ts`, `send-file.ts`, `wait-for-file.ts`, `photo-place.tsx`; `actions/documents.ts`.
 - `docs/10-status.md`, `docs/11-decisions.md`, `CHANGELOG.md`, the PRD.
 
 **Expect a small conflict:** `openFile` is also changed by fu-inbox-knowledge (it signs through `signUpload()`) and by fu-messaging-controls (voice notes refused). Their refusals stay and this slice adds its field to the answer. fu-settings-safety exports `leaveIfSignedOut()`: use it if it has merged.
 
 ## Review checklist
 - **The header, line by line against `main`:** only `img-src` differs, by one origin, which a request, an address or a person can never influence. No wildcard, no `https:`, no `blob:`. With the variables unset the header is the same to the letter.
-- **A signed address** is in no log, error report, storage, history or later markup, and nothing is signed that the person did not open. A customer's paper and a check-in's photo cannot be reached through `openFile`, as before.
+- **A signed address** is in no log, error report, storage, history or later markup, and nothing is signed that the person did not open. A customer's paper cannot be reached through `openFile`, as before; a check-in's photo still opens for its own person, HR and an Executive alone.
 - **`ready` never lies:** take a lead of each kind of work it calls ready and make its quote; take one of each gap and see the command refuse for that reason.
 - **Nobody learns of a lead, a price list or a count they could not read before.** No answer holds a price, a phone number or a name. The three reads run under the caller's policies, with no definer, and refuse before they read.
 - **The counts** equal the board's, for one company, for four, and for a team lead of two.
