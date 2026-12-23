@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, signedInAs, test } from './support/fixtures';
+import { expect, expectNoAxeViolations, signedInAs, snap, test } from './support/fixtures';
 
 /*
- * The shared parts of docs/08-design-system.md §6 on the design preview, worked by the keyboard
- * alone and drawn on the smallest phone with text at twice its size. Their picture and their
- * accessibility check are the design preview's journey in admin.spec.ts.
+ * The shared parts of docs/08-design-system.md §6 on their view of the design preview: pictured,
+ * checked for accessibility, worked by the keyboard alone, and drawn on the smallest phone with
+ * text at twice its size.
  */
 test.use(signedInAs('executive'));
 
@@ -13,13 +13,25 @@ const light = (page: Page) => page.getByRole('region', { name: 'Light', exact: t
 
 /** Opens the page and waits until its parts answer: their code comes after the page itself. */
 async function openParts(page: Page): Promise<void> {
-  await page.goto('/design/parts');
+  await page.goto('/design?view=parts');
   const mine = light(page).getByRole('button', { name: 'Mine' });
   await expect(async () => {
     await mine.press('Enter');
     await expect(mine).toHaveAttribute('aria-pressed', 'true', { timeout: 500 });
   }).toPass();
 }
+
+test('the shared parts in the four themes', async ({ page }) => {
+  // Every part in four themes gives axe much to read, as the design preview does.
+  test.slow();
+  await page.goto('/design?view=parts');
+  await expect(page.getByRole('link', { name: 'Shared parts' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await snap(page, 'design-parts');
+  await expectNoAxeViolations(page);
+});
 
 test('a question is asked, answered and left by the keyboard', async ({ page }) => {
   await openParts(page);
