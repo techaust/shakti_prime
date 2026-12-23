@@ -21,6 +21,7 @@ export const inviteUser = defineCommand({
   name: 'admin.user.invite',
   permission: 'admin.users.write',
   minScope: 'all',
+  peopleOnly: true,
   input: InviteUserInput,
   output: UserDto,
   auditFields: ['displayName', 'email', 'phone', 'status', 'entityRoles'],

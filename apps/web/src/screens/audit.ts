@@ -785,7 +785,7 @@ export type ChangeValue =
       density: string;
     }
   | { kind: 'endReason'; value: string }
-  | { kind: 'roles'; roles: { entityId: number; roleKey: string }[] }
+  | { kind: 'roles'; roles: { entityId: number; roleKey: string; team: string | null }[] }
   | { kind: 'grants'; grants: { permission: string; scope: string }[] }
   | { kind: 'date'; iso: string }
   | { kind: 'percent'; value: string }
@@ -1879,7 +1879,13 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
       kind: 'roles',
       roles: value.flatMap((r) =>
         isRecord(r) && typeof r.entityId === 'number' && typeof r.roleKey === 'string'
-          ? [{ entityId: r.entityId, roleKey: r.roleKey }]
+          ? [
+              {
+                entityId: r.entityId,
+                roleKey: r.roleKey,
+                team: typeof r.teamName === 'string' ? r.teamName : null,
+              },
+            ]
           : [],
       ),
     };

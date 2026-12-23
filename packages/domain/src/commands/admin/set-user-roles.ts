@@ -9,6 +9,7 @@ import {
   insertEntityRoles,
   lockExecutiveChanges,
   moveWorkToTeam,
+  readEntityRoles,
   resolveEntityRoles,
   revokeUserSessions,
   ROLE_TEAM_REASONS,
@@ -31,6 +32,7 @@ export const setUserRoles = defineCommand({
   name: 'admin.user.role.set',
   permission: 'admin.users.write',
   minScope: 'all',
+  peopleOnly: true,
   input: SetUserRolesInput,
   output: UserDto,
   auditFields: [
@@ -68,11 +70,7 @@ export const setUserRoles = defineCommand({
 
     const uer = schema.userEntityRoles;
     const inRequest = and(eq(uer.userId, input.userId), inArray(uer.entityId, [...ctx.entityIds]));
-    const before = await ctx.tx
-      .select({ entityId: uer.entityId, roleId: uer.roleId, teamId: uer.teamId })
-      .from(uer)
-      .where(inRequest)
-      .orderBy(uer.entityId);
+    const before = await readEntityRoles(ctx, input.userId);
     const rows = await resolveEntityRoles(ctx, input.entityRoles, before);
     await ctx.tx.delete(uer).where(inRequest);
     await insertEntityRoles(ctx, input.userId, rows);

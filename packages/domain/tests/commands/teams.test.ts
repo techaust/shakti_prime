@@ -343,6 +343,47 @@ describe('the team on a role', () => {
     }
   });
 
+  it('is on the audit row by its name, with the role by its key, before and after', async () => {
+    const [north, south] = [await newTeam(E, 'North'), await newTeam(E, 'South')];
+    const user = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    await giveRole(user.id, 'tele_caller_cc', north.id);
+    await giveRole(user.id, 'tele_caller_lc', south.id);
+    const [row] = await asMigrator(
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json -> 'entityRoles' as before, after_json -> 'entityRoles' as after
+          from audit_logs where command = 'admin.user.role.set' and aggregate_id = ${user.id}
+         order by created_at desc, id desc limit 1`,
+    );
+    expect(row).toMatchObject({
+      before: [{ entityId: E, roleKey: 'tele_caller_cc', teamId: north.id, teamName: north.name }],
+      after: [{ entityId: E, roleKey: 'tele_caller_lc', teamId: south.id, teamName: south.name }],
+    });
+  });
+
+  it('is given by a person alone, by the invitation as by Change roles', async () => {
+    const team = await newTeam();
+    const user = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    const grant = { permissions: [{ key: 'admin.users.write' as const, scope: 'all' as const }] };
+    const agent = AGENT_PRINCIPAL_SEED[0];
+    if (!agent) throw new Error('no seeded agent');
+    const entityRoles = [{ entityId: E, roleKey: 'tele_caller_cc', teamId: team.id }];
+    for (const who of [
+      principalFor(agent.roleKey, [E], { ...grant, id: agent.id }),
+      await createTestVoicePrincipal('executive', [E], grant),
+    ]) {
+      const invite = { email: `${testTag(12)}@shakti.test`, displayName: 'Not by an agent' };
+      expect(await failed(run(who, inviteUser, { ...invite, entityRoles }))).toEqual({
+        code: 'forbidden',
+        reason: 'people_only',
+      });
+      expect(await failed(run(who, setUserRoles, { userId: user.id, entityRoles }))).toEqual({
+        code: 'forbidden',
+        reason: 'people_only',
+      });
+    }
+    expect(await teamOf(user.id)).toBeNull();
+  });
+
   it('stays when the role changes, unless the change says otherwise', async () => {
     const team = await newTeam();
     const user = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);

@@ -14,11 +14,40 @@ export const ROLE_TEAM_REASONS = {
   user_entity_roles_team_live: 'team_missing',
 };
 
-/** A role row as it is written, and as it was read before the change. */
+/**
+ * A role row as it is written, and as it was read before the change, with the role's key and the
+ * team's name of that moment beside their ids: the audit row keeps both, so the Activity log says
+ * which team somebody left or joined, whatever is renamed later.
+ */
 export interface EntityRoleRow {
   entityId: number;
   roleId: string;
+  roleKey: string;
   teamId: string | null;
+  teamName: string | null;
+}
+
+/** A person's roles in the request's companies, in the order of the companies. */
+export async function readEntityRoles(
+  ctx: CommandContext,
+  userId: string,
+): Promise<EntityRoleRow[]> {
+  const uer = schema.userEntityRoles;
+  const r = schema.roles;
+  const t = schema.teams;
+  return ctx.tx
+    .select({
+      entityId: uer.entityId,
+      roleId: uer.roleId,
+      roleKey: r.key,
+      teamId: uer.teamId,
+      teamName: t.name,
+    })
+    .from(uer)
+    .innerJoin(r, eq(r.id, uer.roleId))
+    .leftJoin(t, eq(t.id, uer.teamId))
+    .where(and(eq(uer.userId, userId), inArray(uer.entityId, [...ctx.entityIds])))
+    .orderBy(uer.entityId);
 }
 
 /**
@@ -58,9 +87,10 @@ export async function resolveEntityRoles(
       r.teamId === undefined
         ? (current.find((c) => c.entityId === r.entityId)?.teamId ?? null)
         : r.teamId;
+    let teamName: string | null = null;
     if (teamId !== null) {
       const [team] = await ctx.tx
-        .select({ id: schema.teams.id })
+        .select({ name: schema.teams.name })
         .from(schema.teams)
         .where(
           and(
@@ -76,8 +106,9 @@ export async function resolveEntityRoles(
           reason: 'team_missing',
         });
       }
+      teamName = team.name;
     }
-    resolved.push({ entityId: r.entityId, roleId, teamId });
+    resolved.push({ entityId: r.entityId, roleId, roleKey: r.roleKey, teamId, teamName });
   }
   return resolved;
 }

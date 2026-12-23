@@ -440,11 +440,12 @@ function Value({ value, companies }: { value: ChangeValue; companies: Record<num
           <span className="flex flex-col">
             {value.roles.map((r) => (
               <span key={r.entityId}>
-                {users('roleIn', {
+                {users(r.team === null ? 'roleIn' : 'roleInTeam', {
                   company: companies[r.entityId] ?? '',
                   role: roles.has(r.roleKey as RoleNameKey)
                     ? roles(r.roleKey as RoleNameKey)
                     : r.roleKey,
+                  team: r.team ?? '',
                 })}
               </span>
             ))}

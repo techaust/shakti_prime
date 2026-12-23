@@ -136,6 +136,7 @@ const {
 const { setCompositeRule, setTaxRate } = await import('../src/actions/tax');
 const { saveTheme } = await import('../src/actions/profile');
 const { defaultAuthDeps } = await import('../src/auth/deps');
+const { auditChanges } = await import('../src/screens/audit');
 const { screenAccess, screenTitle } = await import('../src/screens/access');
 const { navRequires } = await import('../src/nav');
 
@@ -1043,6 +1044,20 @@ describe('command and query actions answer a result, never a thrown error (revie
 
     const roles = [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: null }];
     ok(await setUserRoles({ userId: member.id, entityRoles: roles }, crypto.randomUUID()));
+    // The Activity log says, from the command's own row, which team they left.
+    const [row] = await asMigrator(
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where command = 'admin.user.role.set' and aggregate_id = ${member.id}`,
+    );
+    expect(
+      auditChanges(row?.before, row?.after, 'user').find((c) => c.field === 'entityRoles'),
+    ).toMatchObject({
+      before: {
+        roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: `${wanted.name} new` }],
+      },
+      after: { roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: null }] },
+    });
     const archived = ok(await archiveTeam({ teamId: team.id }, crypto.randomUUID()));
     expect(archived.archivedAt).not.toBeNull();
   });
