@@ -17,7 +17,7 @@ import {
   movedIndex,
   groupByStage,
 } from '../../screens/converting';
-import { Search } from '../calling/calling-parts';
+import { Search, UnsavedCalls } from '../calling/calling-parts';
 import { useCallLogging } from '../calling/use-call-logging';
 import { useOpenLead } from '../calling/use-open-lead';
 import { FailureMessage } from '../screens/failure';
@@ -221,6 +221,7 @@ export function ConvertingScreen({
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <FailureMessage failure={failure} />
+        <UnsavedCalls calls={calling.unsaved} onOpen={openLead} onClose={calling.settled} />
         {lead === null ? (
           <NoLead />
         ) : (

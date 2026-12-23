@@ -6,6 +6,14 @@ import { loadCallLead } from '../../actions/calling';
 import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 
+/** One ask for a lead. */
+interface LeadAsk {
+  opportunityId: string;
+  onOpen: (() => void) | undefined;
+  /** Its answer has not come yet. */
+  waiting: boolean;
+}
+
 /**
  * The lead open in a calling workspace, and the next one on its way. Another lead opens only when
  * it was the last one asked for, however the answers come in, and `leaving` says the open one is
@@ -14,34 +22,45 @@ import { useQuery } from '../screens/use-command';
  */
 export function useOpenLead(initial: CallLeadDto | null) {
   const [lead, setLead] = useState(initial);
-  // The lead asked for and not open yet, and a count of the leads asked for.
+  // The lead asked for and not open yet, and the last ask: for whom, what runs as the lead opens,
+  // and whether it still waits.
   const [coming, setComing] = useState<string>();
-  const asks = useRef(0);
+  const last = useRef<LeadAsk>(undefined);
   // Counts the leads opened; the heading takes the keyboard once it is on the page.
   const [opened, setOpened] = useState(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { load, pending, failure } = useQuery<CallLeadDto>();
 
-  /** Asks for a lead; `onOpen` runs as it opens, unless another was asked for since. */
+  /**
+   * Asks for a lead; `onOpen` runs as it opens, unless another was asked for since. A lead already
+   * on its way is not asked for again, so a second press on a slow line does not put it off; it
+   * opens as the last press asked.
+   */
   const open = useCallback(
     (ref: { entityId: number; opportunityId: string }, onOpen?: () => void) => {
       // Only the lead's reference: the input is strict, and a queue row, a card or a lead carries more.
       const input = { entityId: ref.entityId, opportunityId: ref.opportunityId };
-      const ask = (asks.current += 1);
+      if (last.current?.waiting === true && last.current.opportunityId === input.opportunityId) {
+        last.current.onOpen = onOpen;
+        return;
+      }
+      const ask: LeadAsk = { opportunityId: input.opportunityId, onOpen, waiting: true };
+      last.current = ask;
       setComing(input.opportunityId);
       load(
         async () => {
           const answer = await settle(() => loadCallLead(input));
+          ask.waiting = false;
           // It did not load: the lead still open takes its keys back.
-          if (!answer.ok && asks.current === ask) setComing(undefined);
+          if (!answer.ok && last.current === ask) setComing(undefined);
           return answer;
         },
         (loaded) => {
-          if (asks.current !== ask) return;
+          if (last.current !== ask) return;
           setComing(undefined);
           setLead(loaded);
           setOpened((n) => n + 1);
-          onOpen?.();
+          ask.onOpen?.();
         },
       );
     },
@@ -52,7 +71,7 @@ export function useOpenLead(initial: CallLeadDto | null) {
   const reread = useCallback(
     (onRead?: () => void) => {
       if (lead === null) return;
-      const ask = asks.current;
+      const ask = last.current;
       load(
         () => loadCallLead({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
         (loaded) => {
@@ -60,7 +79,7 @@ export function useOpenLead(initial: CallLeadDto | null) {
           setLead((current) =>
             current?.opportunityId === loaded.opportunityId ? loaded : current,
           );
-          if (asks.current === ask) onRead?.();
+          if (last.current === ask) onRead?.();
         },
       );
     },

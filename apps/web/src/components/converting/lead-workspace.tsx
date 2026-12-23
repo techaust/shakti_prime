@@ -127,7 +127,7 @@ function CallsPanel({
   onPlan: (lead: string, allowed: boolean) => void;
 }) {
   const t = useTranslations('calling');
-  const { dial, save, picked } = calling;
+  const { dial, saving, picked } = calling;
   const copilot = useCopilot(lead);
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -136,16 +136,17 @@ function CallsPanel({
         shown={calling.shown}
         failure={dial.failure}
         pending={dial.pending}
+        leaving={calling.leaving}
         onShow={calling.showNumber}
       />
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
       <Outcomes
         lead={lead}
-        pending={save.pending || calling.leaving}
+        pending={saving || calling.leaving}
         onPick={calling.pick}
         suggestedId={copilot.preselectId}
       />
-      <FailureMessage failure={picked === undefined ? save.failure : undefined} />
+      <FailureMessage failure={picked === undefined ? calling.failure : undefined} />
       <CopilotPanel copilot={copilot} leaving={calling.leaving} />
       <Panel id="converting-activity" title={t('activity.title')}>
         {lead.recentActivity.length === 0 ? (
@@ -162,8 +163,8 @@ function CallsPanel({
         <OutcomeDialog
           outcome={picked.outcome}
           need={picked.need}
-          pending={save.pending}
-          failure={save.failure}
+          pending={saving}
+          failure={calling.failure}
           onSave={(detail) => {
             calling.saveCall(picked.outcome, detail);
           }}

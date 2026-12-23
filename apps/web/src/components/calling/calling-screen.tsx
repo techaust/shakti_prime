@@ -14,7 +14,7 @@ import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { DialNumber, Key, Outcomes, Panel, Search } from './calling-parts';
+import { DialNumber, Key, Outcomes, Panel, Search, UnsavedCalls } from './calling-parts';
 import { useCallLogging } from './use-call-logging';
 import { useOpenLead } from './use-open-lead';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
@@ -219,7 +219,7 @@ export function CallingScreen({
   }, [reread, headingRef, refreshQueue]);
 
   const calling = useCallLogging(lead, leaving, saved);
-  const { pick, showNumber, picked, dial, save } = calling;
+  const { pick, showNumber, picked, dial, saving } = calling;
 
   const goNext = useCallback(() => {
     const next = nextLead(queue.items, lead?.opportunityId);
@@ -289,6 +289,7 @@ export function CallingScreen({
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <FailureMessage failure={failure} />
+        <UnsavedCalls calls={calling.unsaved} onOpen={open} onClose={calling.settled} />
         {lead === null ? (
           <EmptyState message={t('lead.empty')} />
         ) : (
@@ -333,6 +334,7 @@ export function CallingScreen({
                 shown={calling.shown}
                 failure={dial.failure}
                 pending={dial.pending}
+                leaving={leaving}
                 onShow={showNumber}
               />
               <LeadCall
@@ -362,11 +364,11 @@ export function CallingScreen({
             </section>
             <Outcomes
               lead={lead}
-              pending={save.pending || leaving}
+              pending={saving || leaving}
               onPick={pick}
               suggestedId={copilot.preselectId}
             />
-            <FailureMessage failure={picked === undefined ? save.failure : undefined} />
+            <FailureMessage failure={picked === undefined ? calling.failure : undefined} />
             <CopilotPanel copilot={copilot} leaving={leaving} />
             <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
               <ScriptCard lead={lead} />
@@ -390,8 +392,8 @@ export function CallingScreen({
         <OutcomeDialog
           outcome={picked.outcome}
           need={picked.need}
-          pending={save.pending}
-          failure={save.failure}
+          pending={saving}
+          failure={calling.failure}
           onSave={(detail) => {
             calling.saveCall(picked.outcome, detail);
           }}

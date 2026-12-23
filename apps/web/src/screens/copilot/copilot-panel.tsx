@@ -222,9 +222,9 @@ export function CopilotPanel({ copilot, leaving }: { copilot: CopilotState; leav
   const id = useId();
   const { lead, panel, reload, setAskedAt } = copilot;
   const ask = useCommand(requestCopilotBrief, lead?.opportunityId);
-  const approve = useCommand(approveSuggestion);
-  const reject = useCommand(rejectSuggestion);
-  const dismiss = useCommand(dismissSuggestion);
+  const approve = useCommand(approveSuggestion, lead?.opportunityId);
+  const reject = useCommand(rejectSuggestion, lead?.opportunityId);
+  const dismiss = useCommand(dismissSuggestion, lead?.opportunityId);
   const off = leaving || approve.pending || reject.pending || dismiss.pending;
 
   const decided = useCallback(
@@ -239,8 +239,8 @@ export function CopilotPanel({ copilot, leaving }: { copilot: CopilotState; leav
     (kind: 'approve' | 'reject', item: InboxItemDto | undefined) => {
       if (item === undefined || off) return;
       const ref = { entityId: item.entityId, itemId: item.id };
-      if (kind === 'approve') approve.run(ref, decided(inbox('approved')));
-      else reject.run(ref, decided(inbox('rejected')));
+      if (kind === 'approve') approve.run(ref, decided(inbox('approved')), { subject: item.id });
+      else reject.run(ref, decided(inbox('rejected')), { subject: item.id });
     },
     [approve, reject, off, decided, inbox],
   );
@@ -373,6 +373,7 @@ export function CopilotPanel({ copilot, leaving }: { copilot: CopilotState; leav
                                   dismiss.run(
                                     { entityId: item.entityId, itemId: item.id },
                                     decided(inbox('dismissed')),
+                                    { subject: item.id },
                                   );
                                 }}
                               >

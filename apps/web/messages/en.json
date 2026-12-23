@@ -6563,6 +6563,11 @@
       "lost": "Call saved. The lead is marked as lost.",
       "saved": "Call saved."
     },
+    "unsaved": {
+      "refused": "The call with {name} was not saved. Open the lead to see why.",
+      "unsure": "The call with {name} may not be saved. Open the lead and check its recent activity. If the call is missing, save it again.",
+      "open": "Open lead"
+    },
     "team": {
       "caption": "Team queues",
       "caller": "Caller",

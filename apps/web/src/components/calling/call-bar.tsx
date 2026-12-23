@@ -29,6 +29,8 @@ export interface DialledCall {
 
 type Refusals = Extract<DialOutcomeDto, { kind: 'refused' }>['refusals'];
 
+/** How long after a failed ask the bar asks again whether Call is offered. */
+export const READY_RETRY_MS = 20_000;
 /** How often the bar reads the call again while the provider reports it. */
 const POLL_MS = 2_000;
 /**
@@ -167,7 +169,7 @@ export function CallBar({
   const refusalT = useTranslations('calling.plan.refusal');
   const keys = useTranslations('calling.keys');
   const ready = useQuery<DialReadinessDto>();
-  const dial = useQuery<DialOutcomeDto>();
+  const dial = useQuery<DialOutcomeDto>(lead.opportunityId);
   const [readiness, setReadiness] = useState<{ entityId: number; dto: DialReadinessDto }>();
   const [held, setHeld] = useState<HeldCalls>({});
   const [refusals, setRefusals] = useState<{ lead: string; reasons: Refusals }>();
@@ -176,15 +178,29 @@ export function CallBar({
   const [now, setNow] = useState(() => Date.now());
 
   const { entityId, opportunityId } = lead;
+  // Whether Call is offered is asked once a company. An ask that failed is made again after a pause,
+  // or when another lead opens, never at once: offline it would go on without end.
+  const { load: ask, failure: notAnswered } = ready;
+  const [askAgain, setAskAgain] = useState(0);
+  const known = readiness?.entityId === entityId;
   useEffect(() => {
-    if (readiness?.entityId === entityId) return;
-    ready.load(
+    if (known) return;
+    ask(
       () => dialReadiness({ entityId }),
       (dto) => {
         setReadiness({ entityId, dto });
       },
     );
-  }, [entityId, readiness?.entityId, ready]);
+  }, [entityId, opportunityId, known, ask, askAgain]);
+  useEffect(() => {
+    if (notAnswered === undefined) return;
+    const timer = setTimeout(() => {
+      setAskAgain((n) => n + 1);
+    }, READY_RETRY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [notAnswered]);
 
   // Another lead opened: the bar shows that lead's own call, if it holds one, since the call and
   // the refusals shown are only ever the open lead's.
