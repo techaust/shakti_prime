@@ -120,6 +120,22 @@ describe('mobile_devices fail closed', () => {
       ),
     ).rejects.toThrow();
   });
+
+  it('keeps when a phone last gave an authenticator code to the auth module (SR1-M1)', async () => {
+    const [row] = await withoutContext<Record<string, boolean>>(sql`
+      select has_column_privilege('app_user', 'mobile_devices', 'second_factor_at', 'SELECT') as app,
+             has_column_privilege('app_user', 'mobile_devices', 'second_factor_at', 'UPDATE') as app_write,
+             has_column_privilege('app_reader', 'mobile_devices', 'second_factor_at', 'SELECT') as reader,
+             has_column_privilege('auth_service', 'mobile_devices', 'second_factor_at', 'SELECT') as auth_read,
+             has_column_privilege('auth_service', 'mobile_devices', 'second_factor_at', 'UPDATE') as auth_write`);
+    expect(row).toEqual({
+      app: false,
+      app_write: false,
+      reader: false,
+      auth_read: true,
+      auth_write: true,
+    });
+  });
 });
 
 describe('who reads a phone', () => {
@@ -148,7 +164,10 @@ describe('who signs a phone out', () => {
   it('a holder of field.device.revoke for a company of the person, and nobody else', async () => {
     expect(await rowsAs(principalFor('general_manager', [1]), revoke(engineerPhone))).toBe(1);
     expect(await rowsAs(principalFor('general_manager', [1]), revoke(elsewherePhone))).toBe(0);
-    expect(await rowsAs(principalFor('executive', [3]), revoke(elsewherePhone))).toBe(1);
+    // The grant at all reads every phone, and signs out those of the request's companies.
+    expect(await rowsAs(principalFor('executive', [3]), revoke(elsewherePhone))).toBe(0);
+    expect(await rowsAs(principalFor('executive', [2]), revoke(elsewherePhone))).toBe(1);
+    expect(await rowsAs(principalFor('executive'), revoke(elsewherePhone))).toBe(1);
     // The person signs their own phone out only as themselves (SR1-L1, `mobile_devices_sign_out_own`):
     // a sign-out that names nobody, as an administrator's statement here does, breaks its check.
     await expect(

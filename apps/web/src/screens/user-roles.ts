@@ -36,15 +36,24 @@ export function entityRolesFrom(
   });
 }
 
-/** What an administrator may do to a row of the team list. */
+/** Whether a row's changes wait for every company to be viewed, which the screen then says. */
+export function needsEveryCompany(user: UserDto, selfId: string): boolean {
+  return user.id !== selfId && user.status !== 'offboarded' && !user.canChangeAccess;
+}
+
+/**
+ * What an administrator may do to a row of the team list. Their roles, status and authenticator
+ * reach every company they work in, so those change only where all of them are being viewed.
+ */
 export function userActions(user: UserDto, selfId: string) {
   const self = user.id === selfId;
   const gone = user.status === 'offboarded';
+  const access = !self && user.canChangeAccess;
   return {
-    changeRoles: !self && !gone,
-    suspend: !self && (user.status === 'active' || user.status === 'invited'),
-    reactivate: !self && user.status === 'suspended',
-    resetAuthenticator: !self && !gone && user.twoFactorEnabled,
+    changeRoles: access && !gone,
+    suspend: access && (user.status === 'active' || user.status === 'invited'),
+    reactivate: access && user.status === 'suspended',
+    resetAuthenticator: access && !gone && user.twoFactorEnabled,
     liftLock: !self && !gone,
     // Leads move out of a person who works on them in some company; the screen checks the rest.
     moveLeads: !self && user.entityRoles.length > 0,

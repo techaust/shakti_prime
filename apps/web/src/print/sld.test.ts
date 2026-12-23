@@ -48,6 +48,17 @@ describe('the single-line diagram', () => {
     expect(svg).toContain('role="img"');
   });
 
+  it('draws every box whole, as far from the right edge as the first is from the left', () => {
+    const drawing = singleLineDiagram(FACTS, t).value;
+    const width = Number(/viewBox="0 0 (\d+) /.exec(drawing)?.[1]);
+    const boxes = [...drawing.matchAll(/<rect x="(\d+)" y="\d+" width="(\d+)"/g)].map(
+      ([, x, w]) => ({ left: Number(x), right: Number(x) + Number(w) }),
+    );
+    const left = Math.min(...boxes.map((b) => b.left));
+    expect(left).toBeGreaterThan(0);
+    expect(width - Math.max(...boxes.map((b) => b.right))).toBe(left);
+  });
+
   it('draws no fuse, isolator or surge protector and no rating the records do not hold', () => {
     const svg = singleLineDiagram(FACTS, t).value.toLowerCase();
     for (const word of ['fuse', 'isolator', 'surge', 'spd', 'mcb', 'amp', ' a ']) {

@@ -1,6 +1,6 @@
 import { DuplicateRowDto, type DuplicateSideDto } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { openLeadOf } from './merge-dialog';
+import { countsShown, openLeadOf } from './merge-dialog';
 
 vi.mock('../../actions/duplicates', () => ({
   mergeCustomers: vi.fn(),
@@ -18,6 +18,9 @@ function side(n: number, state: LeadState): DuplicateSideDto {
     phoneLast4: '4321',
     village: null,
     entityIds: [1],
+    addedAt: '2026-10-01T04:30:00.000Z',
+    addedByName: null,
+    holds: { leads: 1, quotes: 0, orders: 0 },
     opportunityId: `01990000-0000-7000-8000-00000000c00${n}`,
     pipelineName: 'Farmer pumps',
     stageName: 'New',
@@ -51,5 +54,28 @@ describe('openLeadOf', () => {
     expect(openLeadOf(row('lead', 'open', 'open'))).toBeUndefined();
     expect(openLeadOf(row('lead', 'nurture', 'nurture'))).toBeUndefined();
     expect(openLeadOf(row('customer', null, null))).toBeUndefined();
+  });
+});
+
+describe('countsShown', () => {
+  const none = {
+    contacts: 0,
+    sites: 0,
+    relationships: 0,
+    leads: 1,
+    archivedLeads: 0,
+    tasks: 0,
+    tags: 0,
+    consents: 0,
+    activities: 0,
+  };
+
+  it('names archived leads beside the leads, only where there are any', () => {
+    expect(countsShown(none)).not.toContain('archivedLeads');
+    expect(countsShown(none)).toHaveLength(8);
+    expect(countsShown({ ...none, archivedLeads: 1 }).slice(0, 2)).toEqual([
+      'leads',
+      'archivedLeads',
+    ]);
   });
 });

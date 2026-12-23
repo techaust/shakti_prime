@@ -3,6 +3,7 @@ import { fakeApi, me, no, ok, tokenPair } from '../test/fake-api';
 import type { Api } from './api';
 import {
   createSession,
+  endsSession,
   LOCK_AFTER_BACKGROUND_MS,
   nextPatch,
   PIN_TRIES,
@@ -24,6 +25,23 @@ function phoneClock() {
       at += ms;
     },
   };
+}
+
+/** An answer the test gives when it chooses. */
+function later<T>() {
+  let give: (answer: T) => void = () => undefined;
+  const answer = new Promise<T>((resolve) => {
+    give = resolve;
+  });
+  return { answer, give };
+}
+
+/** Waits until a call was sent. */
+async function untilSent(call: jest.Mock): Promise<void> {
+  for (let turn = 0; turn < 100 && call.mock.calls.length === 0; turn += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  expect(call).toHaveBeenCalled();
 }
 
 const ACCESS_MS = 15 * 60 * 1000;
@@ -52,8 +70,37 @@ describe('the session', () => {
     await s.choosePin('2468');
     expect(s.getState()).toEqual({
       status: 'ready',
+      userId: tokenPair(1).userId,
       person: { name: 'Rakesh Meena', email: 'rakesh.meena@shaktisupreme.in' },
       offline: false,
+    });
+  });
+
+  it('knows whose work it is with no signal since the sign-in, and never opens without', async () => {
+    const s = session(fakeApi({ me: jest.fn(() => no('offline')) }));
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await s.choosePin('2468');
+    expect(s.getState()).toEqual({
+      status: 'ready',
+      userId: tokenPair(1).userId,
+      person: null,
+      offline: true,
+    });
+    // The id is on the phone before the token: an app closed in between is not signed in.
+    const native = SecureStore as unknown as { setItemAsync: jest.Mock };
+    const written = native.setItemAsync.mock.calls.map(([key]) => key as string);
+    expect(written.lastIndexOf('shakti.user_id')).toBeLessThan(
+      written.lastIndexOf('shakti.refresh_token'),
+    );
+    // A store that lost it: signed out, and the office told, rather than work kept for nobody.
+    values.delete('shakti.user_id');
+    const lost = session(fakeApi({ refresh: jest.fn(() => no('offline')) }));
+    await lost.start();
+    await lost.unlockWithPin('2468');
+    expect(lost.getState()).toEqual({ status: 'signedOut', notice: 'errors.unauthorized' });
+    expect(await tokenStore.refreshToken()).toBeNull();
+    expect(await tokenStore.owedSignOut()).toMatchObject({
+      refreshToken: tokenPair(1).refreshToken,
     });
   });
 
@@ -219,8 +266,37 @@ describe('the session', () => {
     const s = session(api);
     await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
     await s.signOut();
-    expect(api.revoke).toHaveBeenCalledWith(tokenPair(1).accessToken);
+    expect(api.revoke).toHaveBeenCalledWith(tokenPair(1).refreshToken, await tokenStore.deviceId());
     expect(s.getState()).toEqual({ status: 'signedOut' });
+    expect(await tokenStore.owedSignOut()).toBeNull();
+  });
+
+  it('leaves the next sign-in alone when the answer to a Sign out from before it comes', async () => {
+    const api = fakeApi();
+    const s = session(api, { pause: () => Promise.resolve() });
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await s.choosePin('2468');
+    const late = later<Awaited<ReturnType<typeof no>>>();
+    api.revoke.mockImplementation(() => late.answer);
+    const leaving = s.signOut();
+    await untilSent(api.revoke);
+    // Signed out here at once; the office is slow, and a colleague signs in meanwhile.
+    expect(s.getState()).toEqual({ status: 'signedOut' });
+    api.signIn.mockImplementation(() => ok(tokenPair(5)));
+    await s.signIn('sunita.rao@shaktisupreme.in', 'monsoon pump 2026 river');
+    // The app opens although the old Sign out still waits.
+    await s.choosePin('1357');
+    expect(s.getState()).toMatchObject({ status: 'ready' });
+    late.give(await no('device_revoked'));
+    await leaving;
+    expect(s.getState()).toMatchObject({ status: 'ready' });
+    expect(await tokenStore.refreshToken()).toBe(tokenPair(5).refreshToken);
+    expect(await tokenStore.pinMatches('1357')).toBe(true);
+    // The new sign-in's own Sign out ends it as ever.
+    api.revoke.mockImplementation(() => no('offline'));
+    await s.signOut();
+    expect(s.getState()).toEqual({ status: 'signedOut' });
+    expect(await tokenStore.refreshToken()).toBeNull();
   });
 
   it('names the phone’s model and Android version at sign-in, so its owner’s phones differ', async () => {
@@ -279,17 +355,89 @@ describe('the session', () => {
     });
   });
 
-  it('refreshes before signing out with an old token, so the server ends the phone’s sign-in', async () => {
+  it('refreshes again, signing nobody out, when the new token ran out on its way to the phone', async () => {
+    const clock = phoneClock();
+    const api = fakeApi();
+    const s = session(api, { now: clock.now });
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await s.choosePin('2468');
+    let n = 2;
+    // The phone puts the app to sleep while the first refresh is answered.
+    api.refresh.mockImplementation(() => {
+      if (n === 2) clock.pass(ACCESS_MS);
+      return ok(tokenPair(n++));
+    });
+    const send = (token: string) =>
+      token === tokenPair(3).accessToken ? ok(me()) : no('unauthorized');
+    expect(await s.withBearer(send)).toMatchObject({ ok: true });
+    expect(api.refresh).toHaveBeenCalledTimes(2);
+    expect(s.getState()).toMatchObject({ status: 'ready' });
+    // The time is counted from when the token was asked for, not from when it came.
+    n = 2;
+    clock.pass(ACCESS_MS);
+    expect(await s.accessToken()).toBe(tokenPair(2).accessToken);
+    expect(await s.accessToken()).toBe(tokenPair(3).accessToken);
+  });
+
+  it('refreshes again, signing nobody out, when the new token ran out on its way to the office', async () => {
+    const clock = phoneClock();
+    const api = fakeApi();
+    const s = session(api, { now: clock.now });
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await s.choosePin('2468');
+    let n = 2;
+    api.refresh.mockImplementation(() => ok(tokenPair(n++)));
+    const send = jest.fn((token: string) => {
+      if (token === tokenPair(3).accessToken) return ok(me());
+      clock.pass(ACCESS_MS);
+      return no('unauthorized');
+    });
+    expect(await s.withBearer((token) => send(token as never))).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(s.getState()).toMatchObject({ status: 'ready' });
+  });
+
+  it('signs out with its refresh token alone, however old the access token is', async () => {
     const clock = phoneClock();
     const api = fakeApi();
     const s = session(api, { now: clock.now });
     await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
     clock.pass(ACCESS_MS + 60_000);
     await s.signOut();
-    expect(api.refresh).toHaveBeenCalledTimes(1);
-    expect(api.revoke).toHaveBeenCalledWith(tokenPair(2).accessToken);
+    expect(api.refresh).not.toHaveBeenCalled();
+    expect(api.revoke).toHaveBeenCalledWith(tokenPair(1).refreshToken, await tokenStore.deviceId());
     expect(s.getState()).toEqual({ status: 'signedOut' });
     expect(await tokenStore.refreshToken()).toBeNull();
+  });
+
+  it('drops an answer that comes after the sign-in it was asked under has ended', async () => {
+    const s = session(fakeApi());
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    const late = later<{ ok: true; data: string }>();
+    const sent = jest.fn();
+    const call = s.withBearer(() => {
+      sent();
+      return late.answer;
+    });
+    await untilSent(sent);
+    await s.signOut();
+    late.give({ ok: true, data: 'the work of the person signed out' });
+    expect(await call).toEqual({ ok: false, reason: 'sign_in_gone' });
+  });
+
+  it('never opens, for the next person, what the one before was opening as they signed out', async () => {
+    const api = fakeApi();
+    const s = session(api);
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    const late = later<{ ok: false; reason: string }>();
+    api.me.mockImplementation(() => late.answer);
+    const opening = s.choosePin('2468');
+    await untilSent(api.me);
+    await s.signOut();
+    await s.signIn('sunita.rao@shaktisupreme.in', 'monsoon pump 2026 river');
+    late.give({ ok: false, reason: 'offline' });
+    await opening;
+    expect(s.getState()).toEqual({ status: 'locked', hasPin: false });
   });
 
   it('asks for the PIN again after five minutes in the background, not after less', async () => {
@@ -308,6 +456,35 @@ describe('the session', () => {
     expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
     expect(await s.unlockWithPin('2468')).toBeUndefined();
     expect(s.getState()).toMatchObject({ status: 'ready' });
+  });
+
+  it('shows the sign-in screen, never the unlock, when the sign-in ends as the app comes back', async () => {
+    const readPin = tokenStore.hasPin;
+    for (const endsFirst of [true, false]) {
+      const clock = phoneClock();
+      const s = session(fakeApi(), { now: clock.now });
+      await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+      await s.choosePin('2468');
+      const states: string[] = [];
+      s.subscribe(() => states.push(s.getState().status));
+      s.wentToBackground();
+      clock.pass(LOCK_AFTER_BACKGROUND_MS);
+      const slow = later<undefined>();
+      const read = jest.spyOn(tokenStore, 'hasPin').mockImplementation(async () => {
+        await slow.answer;
+        return readPin();
+      });
+      // The sign-in ends before the PIN is looked up, or while it is.
+      const ending = endsFirst ? s.refused('device_revoked') : undefined;
+      const back = s.cameToForeground();
+      const endingNow = ending ?? s.refused('device_revoked');
+      await endingNow;
+      slow.give(undefined);
+      await back;
+      read.mockRestore();
+      expect(states).toEqual(['signedOut']);
+      expect(s.getState()).toEqual({ status: 'signedOut', notice: 'errors.device_revoked' });
+    }
   });
 
   it('drops the access token with the lock, so the unlock fetches a new one (F5)', async () => {
@@ -336,5 +513,288 @@ describe('the session', () => {
     await restarted.start();
     expect(await restarted.unlockWithPin('2468')).toBeUndefined();
     expect(await tokenStore.userId()).toBe(me().principal.id);
+  });
+
+  describe('the authenticator code asked again every 12 hours (SR1-M1)', () => {
+    const due = () => no('second_factor_due');
+
+    it('asks for the code after the PIN, never ending the sign-in, and opens once it is given', async () => {
+      await session(fakeApi()).signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      const api = fakeApi({ refresh: jest.fn(due) });
+      const restarted = session(api);
+      await restarted.start();
+      expect(restarted.getState()).toEqual({ status: 'locked', hasPin: true });
+      expect(api.refresh).not.toHaveBeenCalled();
+      expect(await restarted.unlockWithPin('2468')).toBeUndefined();
+      expect(restarted.getState()).toEqual({ status: 'codeDue' });
+      expect(endsSession('second_factor_due')).toBe(false);
+      // The refresh token is kept: the code goes with it.
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(1).refreshToken);
+
+      expect(await restarted.giveCode(' 492039 ')).toEqual({ ok: true });
+      expect(api.secondFactor).toHaveBeenCalledWith(
+        tokenPair(1).refreshToken,
+        await tokenStore.deviceId(),
+        '492039',
+      );
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(3).refreshToken);
+      expect(restarted.getState()).toMatchObject({ status: 'ready', offline: false });
+      expect(await restarted.accessToken()).toBe(tokenPair(3).accessToken);
+    });
+
+    it('keeps asking after a wrong code, and acts on a refusal that ends the sign-in', async () => {
+      await session(fakeApi()).signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      const api = fakeApi({
+        refresh: jest.fn(due),
+        secondFactor: jest.fn(() => no('totp_invalid')),
+      });
+      const s = session(api);
+      await s.start();
+      await s.unlockWithPin('2468');
+      expect(await s.giveCode('000000')).toEqual({ ok: false, error: 'errors.totp_invalid' });
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      api.secondFactor.mockImplementation(() => no('account_locked'));
+      expect(await s.giveCode('000001')).toEqual({ ok: false, error: 'errors.account_locked' });
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(1).refreshToken);
+
+      api.secondFactor.mockImplementation(() => no('device_revoked'));
+      await s.giveCode('000002');
+      expect(s.getState()).toEqual({ status: 'signedOut', notice: 'errors.device_revoked' });
+      expect(await tokenStore.refreshToken()).toBeNull();
+    });
+
+    it('asks while the app is open, at the next refresh, and leaves a locked phone to its unlock', async () => {
+      const clock = phoneClock();
+      const api = fakeApi();
+      const s = session(api, { now: clock.now });
+      await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+      await s.choosePin('2468');
+      api.refresh.mockImplementation(due);
+      clock.pass(ACCESS_MS);
+      expect(await s.accessToken()).toBeUndefined();
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      // Another call hears why it has no token: the same screen, nothing ended.
+      expect(await s.withBearer(() => ok(me()))).toEqual({
+        ok: false,
+        reason: 'second_factor_due',
+      });
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+
+      // Five minutes away locks the code screen too; a call made while locked leaves it locked.
+      s.wentToBackground();
+      clock.pass(LOCK_AFTER_BACKGROUND_MS);
+      await s.cameToForeground();
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+      expect(await s.refused('second_factor_due')).toBe(true);
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+      await s.unlockWithPin('2468');
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+    });
+
+    it('works offline as before, asking for nothing until the office answers', async () => {
+      await session(fakeApi()).signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      const api = fakeApi({ refresh: jest.fn(() => no('offline')) });
+      const s = session(api);
+      await s.start();
+      await s.unlockWithPin('2468');
+      expect(s.getState()).toMatchObject({ status: 'ready', offline: true });
+      expect(api.secondFactor).not.toHaveBeenCalled();
+    });
+
+    type PairAnswer = Awaited<ReturnType<typeof ok<ReturnType<typeof tokenPair>>>>;
+    const pair = (n: number): PairAnswer => ({ ok: true, data: tokenPair(n) });
+
+    /** An open app whose next refresh is told the code is due; `clock` moves its time. */
+    async function codeDuePhone() {
+      const clock = phoneClock();
+      const api = fakeApi();
+      const s = session(api, { now: clock.now });
+      await s.signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+      await s.choosePin('2468');
+      api.refresh.mockImplementation(due);
+      clock.pass(ACCESS_MS);
+      await s.accessToken();
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      return { api, clock, s };
+    }
+
+    it('stays locked when the yes comes after five minutes away, and opens with the new pair', async () => {
+      const { api, clock, s } = await codeDuePhone();
+      const late = later<PairAnswer>();
+      api.secondFactor.mockImplementation(() => late.answer);
+      const given = s.giveCode('492039');
+      s.wentToBackground();
+      clock.pass(LOCK_AFTER_BACKGROUND_MS);
+      await s.cameToForeground();
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+      late.give(pair(3));
+      expect(await given).toEqual({ ok: true });
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+      // The pair is kept, so the unlock asks for no second code.
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(3).refreshToken);
+      api.refresh.mockImplementation(() => ok(tokenPair(4)));
+      await s.unlockWithPin('2468');
+      expect(s.getState()).toMatchObject({ status: 'ready', offline: false });
+    });
+
+    it('stays signed out when the yes comes after Sign out, or while the phone signs out', async () => {
+      const first = await codeDuePhone();
+      const late = later<PairAnswer>();
+      first.api.secondFactor.mockImplementation(() => late.answer);
+      const given = first.s.giveCode('492039');
+      await first.s.signOut();
+      late.give(pair(3));
+      expect(await given).toEqual({ ok: true });
+      expect(first.s.getState()).toEqual({ status: 'signedOut' });
+      expect(await tokenStore.refreshToken()).toBeNull();
+
+      const second = await codeDuePhone();
+      const refreshed = later<Awaited<ReturnType<typeof due>>>();
+      second.api.refresh.mockImplementation(() => refreshed.answer);
+      const states: string[] = [];
+      second.s.subscribe(() => states.push(second.s.getState().status));
+      const call = second.s.withBearer((token) => ok(token));
+      await untilSent(second.api.refresh);
+      const code = second.s.giveCode('492039');
+      const leaving = second.s.signOut();
+      expect(await code).toEqual({ ok: true });
+      refreshed.give(await due());
+      await Promise.all([leaving, call]);
+      expect(states).toEqual(['signedOut']);
+      expect(await tokenStore.refreshToken()).toBeNull();
+    });
+
+    it('ignores a due code heard by a refresh sent before the code was accepted', async () => {
+      const { api, s } = await codeDuePhone();
+      const stale = later<Awaited<ReturnType<typeof due>>>();
+      api.refresh.mockImplementation(() => stale.answer);
+      const call = s.withBearer((token) => ok(token));
+      expect(await s.giveCode('492039')).toEqual({ ok: true });
+      expect(s.getState()).toMatchObject({ status: 'ready' });
+      stale.give(await due());
+      // The call goes on with the accepted code's own token.
+      expect(await call).toEqual({ ok: true, data: tokenPair(3).accessToken });
+      expect(s.getState()).toMatchObject({ status: 'ready' });
+      // Nor does the sync loop, passing the same reason on later, ask again.
+      expect(await s.refused('second_factor_due')).toBe(true);
+      expect(s.getState()).toMatchObject({ status: 'ready' });
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(3).refreshToken);
+    });
+
+    it('ignores a refresh answered after Sign out, a yes and a refusal alike', async () => {
+      for (const answer of [pair(2), { ok: false as const, reason: 'device_revoked' }]) {
+        const clock = phoneClock();
+        const api = fakeApi();
+        const s = session(api, { now: clock.now });
+        await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+        await s.choosePin('2468');
+        const late = later<typeof answer>();
+        api.refresh.mockImplementation(() => late.answer);
+        clock.pass(ACCESS_MS);
+        const call = s.withBearer((token) => ok(token));
+        // The office signs the phone out meanwhile, as another call hears.
+        await s.refused('device_revoked');
+        await s.signIn('sunita.rao@shaktisupreme.in', 'monsoon pump 2026 river');
+        late.give(answer);
+        expect(await call).toMatchObject({ ok: false });
+        expect(s.getState()).toEqual({ status: 'locked', hasPin: false });
+        expect(await tokenStore.refreshToken()).toBe(tokenPair(1).refreshToken);
+      }
+    });
+
+    it('stays locked when the code is found due after five minutes away, and asks once the PIN is typed again', async () => {
+      const clock = phoneClock();
+      const api = fakeApi();
+      const s = session(api, { now: clock.now });
+      await s.signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      clock.pass(ACCESS_MS);
+      const late = later<Awaited<ReturnType<typeof due>>>();
+      api.refresh.mockImplementation(() => late.answer);
+      const unlock = s.unlockWithPin('2468');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(api.refresh).toHaveBeenCalledTimes(1);
+      s.wentToBackground();
+      clock.pass(LOCK_AFTER_BACKGROUND_MS);
+      await s.cameToForeground();
+      late.give(await due());
+      await unlock;
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+      api.refresh.mockImplementation(due);
+      await s.unlockWithPin('2468');
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+    });
+
+    it('asks for the code when a PIN typed after the lock hears the refresh sent before it', async () => {
+      const clock = phoneClock();
+      const api = fakeApi();
+      const s = session(api, { now: clock.now });
+      await s.signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      clock.pass(ACCESS_MS);
+      const late = later<Awaited<ReturnType<typeof due>>>();
+      api.refresh.mockImplementation(() => late.answer);
+      const first = s.unlockWithPin('2468');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      s.wentToBackground();
+      clock.pass(LOCK_AFTER_BACKGROUND_MS);
+      await s.cameToForeground();
+      const second = s.unlockWithPin('2468');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      late.give(await due());
+      await Promise.all([first, second]);
+      expect(api.refresh).toHaveBeenCalledTimes(1);
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+    });
+
+    it('stays locked when the person’s details come after five minutes away', async () => {
+      const { api, clock, s } = await codeDuePhone();
+      const late = later<Awaited<ReturnType<typeof ok<ReturnType<typeof me>>>>>();
+      api.me.mockImplementation(() => late.answer);
+      const given = s.giveCode('492039');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(api.me).toHaveBeenCalledTimes(2);
+      s.wentToBackground();
+      clock.pass(LOCK_AFTER_BACKGROUND_MS);
+      await s.cameToForeground();
+      late.give({ ok: true, data: me() });
+      await given;
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+    });
+
+    it('tries the refresh first when the answer to the code is lost, and opens with its pair', async () => {
+      const { api, s } = await codeDuePhone();
+      const used = tokenPair(1).refreshToken;
+      expect(await tokenStore.refreshToken()).toBe(used);
+      api.secondFactor.mockImplementation(() => no('offline'));
+      api.refresh.mockImplementation(() => ok(tokenPair(3)));
+      expect(await s.giveCode('492039')).toEqual({ ok: true });
+      expect(api.secondFactor).toHaveBeenCalledTimes(1);
+      expect(api.refresh.mock.calls.at(-1)?.[0]).toBe(used);
+      expect(s.getState()).toMatchObject({ status: 'ready', offline: false });
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(3).refreshToken);
+    });
+
+    it('says there is no connection when neither gets through, and keeps asking', async () => {
+      const { api, s } = await codeDuePhone();
+      api.secondFactor.mockImplementation(() => no('offline'));
+      api.refresh.mockImplementation(() => no('offline'));
+      expect(await s.giveCode('492039')).toEqual({ ok: false, error: 'errors.offline' });
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(1).refreshToken);
+    });
+
+    it('opens the app when a refresh succeeds while the code is asked for', async () => {
+      const { api, s } = await codeDuePhone();
+      api.refresh.mockImplementation(() => ok(tokenPair(3)));
+      expect(await s.accessToken()).toBe(tokenPair(3).accessToken);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(s.getState()).toMatchObject({ status: 'ready', offline: false });
+      expect(api.secondFactor).not.toHaveBeenCalled();
+    });
   });
 });

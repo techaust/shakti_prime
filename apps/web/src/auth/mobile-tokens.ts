@@ -103,6 +103,26 @@ export function refreshTokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/**
+ * Whether rotations led from this refresh token to the live one with the hash given, within the
+ * number of rotations given. Each token is derived from the one before it, so the server can walk
+ * forward from a token it no longer keeps; a token of another phone, of another sign-in or of
+ * nobody never arrives.
+ */
+export function refreshTokenLedTo(
+  token: string,
+  liveHash: string,
+  keys: Pick<MobileKeys, 'refreshKey'>,
+  rotations: number,
+): boolean {
+  let next = token;
+  for (let made = 0; made < rotations; made += 1) {
+    next = nextRefreshToken(next, keys);
+    if (refreshTokenHash(next) === liveHash) return true;
+  }
+  return false;
+}
+
 /** The bearer token of an `Authorization` header, or undefined. */
 export function bearerToken(headers: Headers): string | undefined {
   const value = headers.get('authorization');

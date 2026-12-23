@@ -235,6 +235,7 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
     phoneShown,
     managerName,
     shift: shift === undefined ? null : toShiftDto(shift),
+    leaveTypes: offered,
     balances,
     requests,
     movements: movements.map((m) => ({

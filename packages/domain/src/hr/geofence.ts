@@ -2,8 +2,8 @@
  * The geofence check of a check-in (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): pure, so
  * the command and its tests share it. A check-in is never refused for where it was; it is marked
  * for review when it is outside the nearest place's radius, when the phone's fix is less precise
- * than that radius, or when there is no place to measure from (no office named yet, or a visit's
- * site with no coordinates).
+ * than that radius, when there is no place to measure from (no office named yet, or a visit's site
+ * with no coordinates), or when the phone sent no position (its location was off).
  */
 
 export interface GeoPlace {
@@ -43,20 +43,21 @@ export function distanceMetres(
 /**
  * Measures a check-in at `point`, with the fix's accuracy radius, against the nearest of
  * `places`. Within the geofence means no farther than that place's radius; a fix whose accuracy
- * radius is wider than the geofence cannot show that, so it is marked for review either way.
+ * radius is wider than the geofence cannot show that, so it is marked for review either way. With
+ * no `point` nothing is measured, and the check-in names no office.
  */
 export function measureCheckIn(
-  point: { lat: number; lng: number; accuracyM: number },
+  point: { lat: number; lng: number; accuracyM: number } | undefined,
   places: readonly GeoPlace[],
 ): GeofenceOutcome {
+  const unmeasured = { placeId: null, distanceM: null, withinGeofence: false, needsReview: true };
+  if (point === undefined) return unmeasured;
   let nearest: { place: GeoPlace; metres: number } | undefined;
   for (const place of places) {
     const metres = distanceMetres(point, place);
     if (nearest === undefined || metres < nearest.metres) nearest = { place, metres };
   }
-  if (nearest === undefined) {
-    return { placeId: null, distanceM: null, withinGeofence: false, needsReview: true };
-  }
+  if (nearest === undefined) return unmeasured;
   const distanceM = Math.round(nearest.metres);
   const withinGeofence = distanceM <= nearest.place.radiusM;
   return {

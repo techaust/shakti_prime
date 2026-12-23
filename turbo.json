@@ -146,6 +146,7 @@
         "WHATSAPP_BUTTON_SECRET",
         "E2E_APP_HOST",
         "E2E_PORT",
+        "E2E_PART",
         "E2E_REAL_TURNSTILE",
         "DATABASE_URL_READER",
         "APP_READER_PASSWORD",

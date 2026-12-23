@@ -2,6 +2,7 @@ import logger from '@nozbe/watermelondb/utils/common/logger';
 import { formatFieldStatus, parseFieldStatus, type FieldStatus } from '@shakti/contracts';
 import { createApi } from '../auth/api';
 import {
+  PERSON,
   ENTITY,
   fakeOffice,
   milestoneRecord,
@@ -41,6 +42,7 @@ function phoneWithStatus(options: Pick<EngineOptions, 'photosWaiting'> = {}) {
   };
   n += 1;
   const engine = createSyncEngine(memoryDatabase(`status-${String(n)}`), transport, {
+    owner: PERSON,
     now: office.now,
     ...options,
   });

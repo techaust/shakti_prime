@@ -22,7 +22,13 @@ import {
 } from '../../src/commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../../src/commands/inventory/stock';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
-import { onHand, serialOf, stockFixture, type StockFixture } from '../stock/stock-fixture';
+import {
+  onHand,
+  removeHubAtEnd,
+  serialOf,
+  stockFixture,
+  type StockFixture,
+} from '../stock/stock-fixture';
 
 afterAll(closeDb);
 
@@ -39,16 +45,27 @@ const tag = testTag(6).toUpperCase();
 let seq = 0;
 const code = (prefix: string) => `${prefix}${tag}${String((seq += 1))}`;
 
-function run<T = Record<string, unknown>>(
+/**
+ * Has a hub this file made removed at its end: about 130 a run, and a transit hub holds a bin for
+ * every pair of them. Kept apart from `run()`, which would otherwise name `createHub` for every
+ * case that calls it, and `refusal-coverage.test.ts` reads the commands a case names there.
+ */
+function removeIfHub(command: AnyCommand, answer: unknown): void {
+  if (command === createHub) removeHubAtEnd((answer as { id: string }).id);
+}
+
+async function run<T = Record<string, unknown>>(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
   entityIds?: readonly number[],
 ): Promise<T> {
   const who = entityIds === undefined ? principal : { ...principal, entityIds: [...entityIds] };
-  return asPrincipal(who, (context) =>
+  const answer: unknown = await asPrincipal(who, (context) =>
     runCommand(command, { context, audit, outbox }, input),
-  ) as Promise<T>;
+  );
+  removeIfHub(command, answer);
+  return answer as T;
 }
 
 interface HubOut {
@@ -101,12 +118,54 @@ describe('inventory.hub.* and inventory.bin.*', () => {
     }
   });
 
+  it('are refused to an Executive acting for fewer than every company, who holds the grant everywhere', async () => {
+    const hub = await run<HubOut>(exec, createHub, godown());
+    const bin = await run<{ id: string }>(exec, createBin, {
+      hubId: hub.id,
+      code: 'N-01',
+      kind: 'storage',
+    });
+    const site = { code: hub.code, name: 'Renamed', stateCode: '08', pinCode: '302022' };
+    const inputs: [AnyCommand, unknown][] = [
+      [createHub, godown()],
+      [updateHub, { hubId: hub.id, ...site }],
+      [archiveHub, { hubId: hub.id }],
+      [createBin, { hubId: hub.id, code: 'N-02', kind: 'storage' }],
+      [updateBin, { binId: bin.id, code: 'N-03' }],
+      [archiveBin, { binId: bin.id }],
+    ];
+    for (const who of [
+      { ...exec, entityIds: [2] },
+      { ...exec, entityIds: [1, 2, 3] },
+    ]) {
+      for (const [command, input] of inputs) {
+        await expect(run(who, command, input), command.name).rejects.toMatchObject({
+          code: 'forbidden',
+          details: { reason: 'hub_needs_all_companies' },
+        });
+      }
+    }
+    const [left] = await asMigrator(
+      (m) => m<{ name: string; archived: boolean; bins: string[] }[]>`
+        select w.name, w.archived_at is not null as archived,
+               array(select b.code from bins b
+                      where b.warehouse_id = w.id and b.archived_at is null order by b.code) as bins
+          from warehouses w where w.id = ${hub.id}`,
+    );
+    expect(left).toEqual({
+      name: 'Jaipur godown',
+      archived: false,
+      bins: ['DISPATCH', 'N-01', 'RECEIVING'],
+    });
+  });
+
   it('make a godown with its receiving and dispatch bins, audited for no one company', async () => {
     const recorded = memoryAuditSink();
     const input = godown();
     const hub = (await asPrincipal(exec, (context) =>
       runCommand(createHub, { context, audit: recorded, outbox: memoryOutboxSink() }, input),
     )) as HubOut;
+    removeHubAtEnd(hub.id);
     expect(hub).toMatchObject({ code: input.code, kind: 'godown' });
     expect(hub.bins.map((b) => b.kind).sort()).toEqual(['dispatch', 'receiving']);
     expect(recorded.records.every((r) => r.entityId === null)).toBe(true);
@@ -273,11 +332,10 @@ describe('inventory.hub.* and inventory.bin.*', () => {
       },
       [3],
     );
-    // Acting for company 1, whose stock this is not.
-    await expect(run(exec, archiveBin, { binId: bin.id }, [1])).rejects.toMatchObject({
+    await expect(run(exec, archiveBin, { binId: bin.id })).rejects.toMatchObject({
       details: { reason: 'bin_holds_stock' },
     });
-    await expect(run(exec, archiveHub, { hubId: hub.id }, [1])).rejects.toMatchObject({
+    await expect(run(exec, archiveHub, { hubId: hub.id })).rejects.toMatchObject({
       details: { reason: 'hub_holds_stock' },
     });
   });

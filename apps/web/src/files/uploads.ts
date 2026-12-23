@@ -15,6 +15,7 @@ import {
   getStoredFile,
   type ExecuteOptions,
   type FileStore,
+  type UploadPlace,
 } from '@shakti/domain';
 import { fileStore } from './store';
 
@@ -32,6 +33,22 @@ export function requireFileStore(store: FileStore | undefined = fileStore()): Fi
     });
   }
   return store;
+}
+
+/**
+ * A short-lived address of a checked upload: shown in the browser, or saved with `download`. Bytes
+ * kept in another store than this runtime's have none.
+ */
+export async function signUpload(upload: UploadPlace, download: boolean): Promise<{ url: string }> {
+  const store = requireFileStore();
+  if (store.bucket !== upload.bucket) {
+    throw new DomainError('not_found', 'file kept in another store', { reason: 'file_missing' });
+  }
+  const get = await store.presignGet(upload.key, {
+    filename: upload.name,
+    disposition: download ? 'attachment' : 'inline',
+  });
+  return { url: get.url };
 }
 
 /**

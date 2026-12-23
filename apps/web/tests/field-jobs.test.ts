@@ -24,6 +24,7 @@ import {
   tierId,
 } from '@shakti/db/testing';
 import {
+  bookVisit,
   deliverDispatch,
   executeCommand,
   executeQuery,
@@ -100,6 +101,9 @@ async function removeRows(): Promise<void> {
       await tx`delete from qc_inspections where project_id in (${projects})`;
       await tx`delete from checklists where step_key = ${STEP}`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
+      await tx`delete from crew_members where crew_id::text like ${`${P}%`}`;
+      await tx`delete from crews where id::text like ${`${P}%`}`;
+      await tx`delete from subsidy_applications where project_id in (${projects})`;
       await tx`delete from dispatches where sales_order_id in (${orders})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
@@ -240,6 +244,20 @@ async function makeJob(assignees: readonly string[], entityId = E): Promise<Job>
     }),
   );
   return { id: project, orderId: order, steps };
+}
+
+/** The job's project put on the subsidy flow, so it has stages and no steps. */
+async function onSubsidy(job: Job): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from project_milestones where project_id = ${job.id}`;
+      await tx`update projects set segment = 'residential_rooftop', scheme = 'pm_surya_ghar',
+                                   flow = 'surya_ghar' where id = ${job.id}`;
+      await tx`insert into subsidy_applications (id, entity_id, project_id, created_by)
+        values (${nextId()}, ${E}, ${job.id}, ${office.id})`;
+    }),
+  );
 }
 
 /** A visit of the job's survey step by the engineer, in the state given, from `hours` ahead. */
@@ -519,6 +537,109 @@ describe('the pull of the F3 collections', () => {
     const { status, body } = await pullOnce(colleague, cursor);
     expect(status).toBe(400);
     expect(ErrorEnvelope.parse(body).error.details?.reason).toBe('cursor_expired');
+  });
+
+  it('a PM Surya Ghar visit reaches the engineer on it only, by its stage, and is recorded done from the phone', async () => {
+    const engineer = await phone('field_engineer');
+    const colleague = await phone('field_engineer');
+    const elsewhere = await phone('field_engineer', OTHER);
+    const job = await makeJob([]);
+    await onSubsidy(job);
+    const start = Date.now() + 2 * 3_600_000;
+    const booked = await executeCommand(office, {}, bookVisit, {
+      entityId: E,
+      projectId: job.id,
+      subsidyStage: 'survey',
+      engineerId: engineer.principal.id,
+      startsAt: new Date(start).toISOString(),
+      endsAt: new Date(start + 3_600_000).toISOString(),
+    });
+
+    const { changes } = await pullAll(engineer);
+    const record = changes.find((c) => c.id === booked.id);
+    expect(record).toMatchObject({
+      collection: 'schedule_slots',
+      record: { projectId: job.id, milestoneId: null, subsidyStage: 'survey', state: 'confirmed' },
+    });
+    expect(ids(changes, 'projects')).toEqual([job.id]);
+    for (const other of [colleague, elsewhere]) {
+      const theirs = (await pullAll(other)).changes;
+      expect(ids(theirs, 'schedule_slots')).not.toContain(booked.id);
+      expect(ids(theirs, 'projects')).not.toContain(job.id);
+    }
+
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set starts_at = now() - interval '1 hour', ends_at = now()
+                  where id = ${booked.id}`;
+      }),
+    );
+    const results = await pushed(engineer, [
+      command('projects.slot.done', booked.id, { entityId: E, slotId: booked.id }),
+    ]);
+    expect(results).toMatchObject([{ status: 'applied' }]);
+  });
+
+  it('each person on a project holds their own visits and their crew’s, never a colleague’s there', async () => {
+    const [surveyor, installer, leader, helper] = [
+      await phone('field_engineer'),
+      await phone('field_engineer'),
+      await phone('field_engineer'),
+      await phone('field_engineer'),
+    ];
+    const runner = await phone('project_manager');
+    const everyone = [surveyor, installer, leader, helper].map((p) => p.principal.id);
+    const crewId = nextId();
+    const standard = await makeJob(everyone);
+    const rooftop = await makeJob(everyone);
+    await onSubsidy(rooftop);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set owner_id = ${runner.principal.id}
+                  where id in (${standard.id}, ${rooftop.id})`;
+        await tx`insert into crews (id, entity_id, name, lead_id, created_by)
+          values (${crewId}, ${E}, ${`Field jobs crew ${crewId.slice(-6)}`}, ${leader.principal.id}, ${office.id})`;
+        for (const member of [leader, helper]) {
+          await tx`insert into crew_members (id, entity_id, crew_id, person_id, created_by)
+            values (${nextId()}, ${E}, ${crewId}, ${member.principal.id}, ${office.id})`;
+        }
+      }),
+    );
+    for (const job of [standard, rooftop]) {
+      const book = async (who: { engineerId: string } | { crewId: string }, hours: number) => {
+        const start = Date.now() + hours * 3_600_000;
+        const slot = await executeCommand(office, {}, bookVisit, {
+          entityId: E,
+          projectId: job.id,
+          ...(job === rooftop
+            ? { subsidyStage: 'survey' as const }
+            : { milestoneId: job.steps.survey ?? '' }),
+          ...who,
+          startsAt: new Date(start).toISOString(),
+          endsAt: new Date(start + 3_600_000).toISOString(),
+        });
+        return slot.id;
+      };
+      const base = job === rooftop ? 40 : 10;
+      const survey = await book({ engineerId: surveyor.principal.id }, base);
+      const installation = await book({ engineerId: installer.principal.id }, base + 5);
+      const crewVisit = await book({ crewId }, base + 10);
+      for (const [person, own] of [
+        [surveyor, [survey]],
+        [installer, [installation]],
+        [leader, [crewVisit]],
+        [helper, [crewVisit]],
+        // Whoever runs the project goes on none of them; the board shows them the visits.
+        [runner, []],
+      ] as const) {
+        const { changes } = await pullAll(person);
+        expect(ids(changes, 'projects')).toContain(job.id);
+        const held = ids(changes, 'schedule_slots');
+        expect([survey, installation, crewVisit].filter((v) => held.includes(v))).toEqual(own);
+      }
+    }
   });
 });
 
