@@ -198,6 +198,9 @@ test.describe('as Accounts, the review queue', () => {
     if (!(await linkedRow(page).isVisible())) await linkIt(page);
     const question = await unlinkOn(page);
     await expect(question).toContainText(`is linked to order ${receipt.soNo}.`);
+    // The notice of the link goes first: its colours as it fades are not the ones axe should read.
+    const notice = page.getByText(`Linked to order ${receipt.soNo}.`, { exact: true });
+    await expect(notice).toHaveCount(0, { timeout: 30_000 });
 
     // Somebody else unlinks it meanwhile and links it again: another link than the one asked about.
     const other = await context.newPage();
