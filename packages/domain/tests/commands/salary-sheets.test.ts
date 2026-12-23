@@ -26,7 +26,7 @@ import {
 } from '../../src/commands/hr/salary-sheets';
 import { withdrawLeave } from '../../src/commands/hr/leave';
 import { attendancePerson } from '../../src/hr/attendance-load';
-import { isoWeekday } from '../../src/hr/leave-days';
+import { isoWeekday, spanDays } from '../../src/hr/leave-days';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { attendanceMonthTotals } from '../../src/queries/hr/attendance';
 import { getLeaveWithdrawal } from '../../src/queries/hr/hr';
@@ -739,6 +739,10 @@ describe('leave cancelled after the month’s sheet was made', () => {
   let person: Staff;
   let paid: { id: string; first: string; last: string };
   let unpaid: { id: string; first: string; last: string };
+  // A day off inside a leave is a day of leave on the sheet (leave comes before a day off), so the
+  // days a leave has in M are its calendar days there, whatever weekday the year's dates fall on.
+  let paidInM: number;
+  let unpaidInM: number;
   const working = (m: number) =>
     Array.from({ length: daysIn(m) }, (_, i) => dayOf(m, i + 1)).filter((d) => isoWeekday(d) !== 7);
 
@@ -772,6 +776,8 @@ describe('leave cancelled after the month’s sheet was made', () => {
     unpaid = await leave(unpaidType, unpaidFirst, unpaidLast, 2);
     const [lastTwo, inNext] = [working(M).slice(-2), working(NEXT).slice(0, 2)];
     paid = await leave(paidType, lastTwo[0] ?? '', inNext[1] ?? '', 4);
+    unpaidInM = spanDays(unpaid.first, unpaid.last);
+    paidInM = spanDays(paid.first, dayOf(M, daysIn(M)));
     // On the last working day of the month they came to work all the same.
     await worked(person, lastTwo[1] ?? '', '09:30', '18:00');
   });
@@ -779,7 +785,11 @@ describe('leave cancelled after the month’s sheet was made', () => {
   it('keeps the version as it was made, names the person, and the next version has the new days', async () => {
     const v1 = await issue(hr, M, 0);
     const line = lineOf(v1, person);
-    expect(line).toMatchObject({ daysPresent: 0, paidLeaveDays: 2, unpaidLeaveDays: 2 });
+    expect(line).toMatchObject({
+      daysPresent: 0,
+      paidLeaveDays: paidInM,
+      unpaidLeaveDays: unpaidInM,
+    });
     const absentBefore = line?.absentDays ?? 0;
     const read = async () =>
       JSON.stringify(
@@ -821,7 +831,7 @@ describe('leave cancelled after the month’s sheet was made', () => {
       changed: true,
       daysPresent: 1,
       paidLeaveDays: 0,
-      unpaidLeaveDays: 2,
+      unpaidLeaveDays: unpaidInM,
       absentDays: absentBefore + 1,
     };
     expect(await checked(M)).toMatchObject(paidGone);
