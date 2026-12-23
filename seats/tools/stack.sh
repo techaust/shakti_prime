@@ -14,7 +14,7 @@ if [ $go = 0 ]; then
   done
   rest=$(git diff --name-only --diff-filter=U | grep -vE "$gen" || true); [ -z "$rest" ] || exit 2
 fi
-node tools/integration/renumber-migrations.mjs "$2" "origin/$1" 2>&1 | grep -E "\->|base last|rror|stop"
+node tools/integration/renumber-migrations.mjs "$2" "origin/$1" 2>&1 | { grep -E "\->|base last|rror|stop" || true; }
 pnpm db:docs >/tmp/push/dbdocs.log 2>&1 || { tail -5 /tmp/push/dbdocs.log; exit 3; }
 pnpm db:generate 2>&1 | tail -1
 git add -A docs/data packages/db/migrations; git diff --name-only --diff-filter=U

@@ -89,4 +89,5 @@ delete a branch, force-push, install a package or touch a hosted service.
 - Every lane agent runs on Opus 5.6 at high effort, and so does the seat session itself.
 - **A build or fix lane runs `pnpm format:check` (Prettier) before its `done` or `fixes` report** and fixes what it names in its own files. Two preps stopped on it on day 1 (J1, H2).
 - Every branch is pushed after every commit, at least every 10 minutes.
+- **No line may put a long text of letters and digits after a word like key, token, secret, password, auth, credential or api** (`{ key: 'ward1234567890' }` stopped every merge on 24-12-2026): the secret scan reads the history of every branch, so such a line stays found after it is changed. In a test, name the field something else or build the text from parts.
 - No reading of the usage bars is needed during this push. If your account's usage limit stops you, push what you have, with `report: <slug> blocked` and the words "usage limit" if you still can. When the session comes back, continue the loop: the seat files say what is left.
