@@ -1,4 +1,5 @@
 import {
+  AGENT_PRINCIPAL_IDS,
   CONVERTING_BOARD_LIMIT,
   newId,
   type Principal,
@@ -426,9 +427,8 @@ describe('the size', () => {
   });
 
   it('is never one an assistant proposed', async () => {
-    const agent = await createTestPrincipal('agent:sizing', [E]);
     const lead = await newLead();
-    await storeSize(lead, { by: agent.id });
+    await storeSize(lead, { by: AGENT_PRINCIPAL_IDS['agent:sizing'] });
     expect(await readOne(lead)).toEqual(missing('size_missing'));
     // Nor does it stand before the person's own.
     await sizePump(lead);

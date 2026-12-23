@@ -44,7 +44,9 @@ const ASKED = 200;
 const RUNS = 20;
 const PIPELINES = PIPELINE_SEED.map((p) => p.id);
 
-type Query = { toSQL(): { sql: string; params: unknown[] } };
+interface Query {
+  toSQL(): { sql: string; params: unknown[] };
+}
 
 /** The query with its parameters written in, so `explain` can run it as one statement. */
 function inline(query: { sql: string; params: unknown[] }): string {
