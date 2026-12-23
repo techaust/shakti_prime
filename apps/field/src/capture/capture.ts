@@ -101,9 +101,11 @@ export function keepReceipt(
 
 export interface DraftLine {
   id: string;
-  category: ExpenseCategory;
+  /** Null until the person has chosen: no kind of spend is taken for granted. */
+  category: ExpenseCategory | null;
+  /** The day as typed, `23-12-2026`. */
   spentOn: string;
-  /** Rupees with paise, as typed: `640.50`. */
+  /** Rupees as typed: `640`, `640.50` or `1,240`. */
   amount: string;
   description: string;
   /** The office's file id, or a local photo id until it is uploaded; null with no photo yet. */
@@ -142,15 +144,32 @@ export const claimUnsaved = (work: ClaimWork): boolean =>
 export type DraftProblem = 'noLines' | 'receiptMissing' | 'amountInvalid' | 'detailsMissing';
 
 const AMOUNT = /^\d{1,12}(\.\d{1,2})?$/;
+/** Commas part the thousands, lakhs and crores; `640,50` is no amount, and never ₹64,050. */
+const PARTED = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,2})?$/;
 
 /** An amount as typed, in the contract's form (`640.5` → `640.50`), or undefined. */
 export function moneyText(typed: string): string | undefined {
-  const value = typed.trim();
+  const value = PARTED.test(typed.trim()) ? typed.trim().replace(/,/g, '') : typed.trim();
   if (!AMOUNT.test(value)) return undefined;
   const [rupees = '0', paise = ''] = value.split('.');
   const text = `${String(Number(rupees))}.${paise.padEnd(2, '0')}`;
   return /^0+\.00$/.test(text) ? undefined : text;
 }
+
+const DAY = /^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4})$|^(\d{2})(\d{2})(\d{4})$/;
+
+/** A day as typed, `23-12-2026` or `23122026`, in the contract's form, or undefined for no day. */
+export function dayTyped(typed: string): string | undefined {
+  const [day, month, year] = (DAY.exec(typed.trim()) ?? []).slice(1).filter((part) => part);
+  if (day === undefined || month === undefined || year === undefined) return undefined;
+  const iso = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const at = new Date(`${iso}T00:00:00.000Z`);
+  // The 31st of a month with 30 days would be read as the 1st of the next.
+  return Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== iso ? undefined : iso;
+}
+
+/** A day of the contract's form as a person types it: `2026-12-23` → `23-12-2026`. */
+export const typedDay = (iso: string): string => iso.split('-').reverse().join('-');
 
 /** An amount as people here read it: `124750.00` → `1,24,750.00`. */
 export function rupees(amount: string): string {
@@ -165,29 +184,52 @@ const OWED: ReadonlySet<string> = new Set(['submitted', 'manager_approved', 'app
 /** An amount in the contract's form (`640.50`) in paise. */
 const paiseOf = (amount: string) => Number(amount.replace('.', ''));
 
-/**
- * What is to be paid back to the person, in rupees with paise: the sum of the claims the office has
- * and has neither paid back nor turned down, of those on the phone, counted in paise so that no
- * paisa is lost. A draft is not sent, so it is no part of it.
- */
-export function toBePaidBack(claims: readonly { state: string; total: string }[]): string {
-  const paise = claims
-    .filter(({ state }) => OWED.has(state))
-    .reduce((sum, { total }) => sum + paiseOf(total), 0);
+/** Amounts in the contract's form added up, in paise so that no paisa is lost. */
+export function sumOf(amounts: readonly string[]): string {
+  const paise = amounts.reduce((sum, amount) => sum + paiseOf(amount), 0);
   return `${String(Math.floor(paise / 100))}.${String(paise % 100).padStart(2, '0')}`;
 }
 
+/**
+ * What is to be paid back to the person, in rupees with paise: the sum of the claims the office has
+ * and has neither paid back nor turned down, of those on the phone. A draft is not sent, so it is
+ * no part of it.
+ */
+export const toBePaidBack = (claims: readonly { state: string; total: string }[]): string =>
+  sumOf(claims.filter(({ state }) => OWED.has(state)).map(({ total }) => total));
+
+/** What a spend can still lack, in the order of its boxes. */
+export type LineGap = 'amount' | 'receipt' | 'category' | 'description' | 'day';
+
+/** What a spend still lacks before the office takes it; a receipt may follow until it is sent. */
+export function lineGaps(line: DraftLine): LineGap[] {
+  const missing: Record<LineGap, boolean> = {
+    amount: moneyText(line.amount) === undefined,
+    receipt: line.receiptFileId === null,
+    category: line.category === null,
+    description: line.description.trim().length < 2,
+    day: dayTyped(line.spentOn) === undefined,
+  };
+  return (Object.keys(missing) as LineGap[]).filter((gap) => missing[gap]);
+}
+
+/** A spend opened and left with nothing in it. */
+export const untouched = (line: DraftLine): boolean =>
+  line.amount.trim() === '' &&
+  line.description.trim() === '' &&
+  line.category === null &&
+  line.receiptFileId === null;
+
 /** The first problem of a draft to save (`submit` false) or send for approval. */
-export function draftProblem(draft: DraftClaim, submit: boolean): DraftProblem | undefined {
-  if (submit && draft.lines.length === 0) return 'noLines';
-  for (const line of draft.lines) {
-    if (moneyText(line.amount) === undefined) return 'amountInvalid';
-    if (line.description.trim().length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(line.spentOn)) {
-      return 'detailsMissing';
-    }
-  }
-  if (submit && draft.lines.some((l) => l.receiptFileId === null)) return 'receiptMissing';
-  return undefined;
+export function draftProblem(
+  { lines }: { lines: readonly DraftLine[] },
+  submit: boolean,
+): DraftProblem | undefined {
+  if (submit && lines.length === 0) return 'noLines';
+  const gaps = lines.flatMap(lineGaps);
+  if (gaps.includes('amount')) return 'amountInvalid';
+  if (gaps.some((gap) => gap !== 'receipt')) return 'detailsMissing';
+  return submit && gaps.length > 0 ? 'receiptMissing' : undefined;
 }
 
 /** A claim's lines as its command carries them. */
@@ -195,7 +237,7 @@ export const claimLines = (lines: readonly DraftLine[]) =>
   lines.map((l) => ({
     id: l.id,
     category: l.category,
-    spentOn: l.spentOn,
+    spentOn: dayTyped(l.spentOn),
     amount: moneyText(l.amount),
     description: l.description.trim(),
     receiptFileId: l.receiptFileId,

@@ -1,6 +1,20 @@
 import { SITE_EDIT_FIELDS } from '@shakti/contracts';
 import type { MessageKey } from '../i18n';
 
+/** One field of a change, theirs beside the office's. */
+export interface ConflictRow {
+  field: string;
+  label: MessageKey;
+  mine: Shown;
+  office: Shown;
+  /** The office kept its own: the person chooses. The change's other fields were made. */
+  asked: boolean;
+  /** When the person changed it, and when someone else did after them, and who, where known. */
+  mineAt?: string | undefined;
+  officeAt?: string | undefined;
+  officeBy?: string | undefined;
+}
+
 /**
  * What the Conflicts screen shows of a command waiting for the person (ADR 0012: both versions and
  * their choice): what they did, why it was not made as sent, and, field by field, theirs beside
@@ -9,9 +23,13 @@ import type { MessageKey } from '../i18n';
 export interface ConflictView {
   title: MessageKey;
   why: MessageKey;
-  rows: { label: MessageKey; mine: Shown; office: Shown }[];
+  rows: ConflictRow[];
   /** An edit whose fields someone changed later: the person may send theirs again. */
   canSendAgain: boolean;
+  /** A step both marked done: when the person did, and who did first, and when. */
+  alreadyDone?: { by: string | undefined; at: string | undefined };
+  /** The step whose checklist the person can put right, where that is what stopped the change. */
+  checklistStep?: string;
 }
 
 /** A value as the screen shows it: the person's or the office's text, or a catalogue word. */
@@ -35,6 +53,12 @@ const COMMAND_TITLES: Readonly<Record<string, MessageKey>> = {
   'finance.expense.claim.submit': 'conflicts.commands.sendClaim',
 };
 
+/** What a command did, in the catalogue's words. */
+export const commandTitle = (name: string, input: Record<string, unknown>): MessageKey =>
+  name === 'hr.attendance.check_in'
+    ? checkInTitle(input)
+    : (COMMAND_TITLES[name] ?? 'conflicts.commands.other');
+
 /** A check-in says whether the person came or left. */
 function checkInTitle(input: Record<string, unknown>): MessageKey {
   return input.type === 'office_out' || input.type === 'site_out'
@@ -57,6 +81,7 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   sync_command_unknown: 'conflicts.refused.sync_command_unknown',
   site_edit_no_fields: 'conflicts.refused.site_edit_no_fields',
   documents_missing: 'conflicts.refused.documents_missing',
+  qc_not_signed_off: 'conflicts.refused.qc_not_signed_off',
   // F4: the phone no longer has the photo the change names.
   photo_missing: 'conflicts.refused.photo_missing',
   // F3: a survey, its photos, the signature, an arrival, a checklist and a visit refused.
@@ -88,9 +113,12 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   attendance_selfie_missing: 'conflicts.refused.attendance_selfie_missing',
   expense_receipt_missing: 'conflicts.refused.expense_receipt_missing',
   expense_project_missing: 'conflicts.refused.expense_project_missing',
+  expense_receipts_missing: 'conflicts.refused.expense_receipts_missing',
+  expense_claim_missing: 'conflicts.refused.expense_claim_missing',
+  expense_claim_not_draft: 'conflicts.refused.expense_claim_not_draft',
 };
 
-/** A change refused to a claim the office has: the claim is still in My expenses, to open again. */
+/** A change refused to a claim the office has: the claim is still under Claims, to open again. */
 const CLAIM_CHANGE_REFUSALS: Readonly<Record<string, MessageKey>> = {
   expense_receipt_missing: 'conflicts.refused.expense_change_receipt_missing',
   expense_project_missing: 'conflicts.refused.expense_change_project_missing',
@@ -191,7 +219,7 @@ function surveyRows(
   input: Record<string, unknown>,
   server: Record<string, unknown> | null,
   kept: readonly string[],
-): ConflictView['rows'] {
+): ConflictRow[] {
   const named = input.editedAt;
   const mine = (input.answers ?? {}) as Record<string, unknown>;
   const office = (server?.answers ?? {}) as Record<string, unknown>;
@@ -199,12 +227,23 @@ function surveyRows(
     typeof named === 'object' && named !== null ? field in named : mine[field] !== undefined,
   );
   const first = SURVEY_FIELDS.filter((field) => kept.includes(field));
+  const at = (server?.answeredAt ?? {}) as Record<string, string | undefined>;
+  const by = (server?.answeredBy ?? {}) as Record<string, string | undefined>;
   return [...first, ...edited.filter((field) => !first.includes(field))].map((field) => ({
+    field,
     label: `conflicts.fields.${field}` as MessageKey,
     mine: surveyValue(field, mine[field]),
     office: server === null ? GONE : surveyValue(field, office[field]),
+    asked: kept.length === 0 || first.includes(field),
+    mineAt: editedAt(input, field),
+    officeAt: at[field],
+    officeBy: by[field],
   }));
 }
+
+/** When the person changed a field, as the edit dates it. */
+const editedAt = (input: Record<string, unknown>, field: string): string | undefined =>
+  (input.editedAt as Record<string, string | undefined> | undefined)?.[field];
 
 export function describeConflict(item: {
   name: string;
@@ -215,10 +254,6 @@ export function describeConflict(item: {
   /** The fields the office kept as it has them (`field_newer_on_server`). */
   kept?: readonly string[];
 }): ConflictView {
-  const title =
-    item.name === 'hr.attendance.check_in'
-      ? checkInTitle(item.input)
-      : (COMMAND_TITLES[item.name] ?? 'conflicts.commands.other');
   // A step someone else finished first is as the person wanted it: there is nothing to compare.
   const alreadyDone =
     item.status === 'conflict' &&
@@ -233,32 +268,58 @@ export function describeConflict(item: {
           : undefined) ??
         REFUSALS[item.reason ?? ''] ??
         'conflicts.refused.other');
-  const rows: ConflictView['rows'] = [];
+  const rows: ConflictRow[] = [];
   const server = item.server;
   if (item.status === 'conflict' && item.name === 'projects.milestone.complete' && !alreadyDone) {
     const state = server === null ? undefined : STATES[String(server.state)];
     rows.push({
+      field: 'step',
+      asked: false,
       label: 'conflicts.fields.step',
       mine: { key: 'conflicts.states.done' },
       office: server === null ? GONE : state === undefined ? NOT_FILLED : { key: state },
     });
   }
   if (item.status === 'conflict' && item.name === 'crm.site.upsert') {
-    for (const field of siteFieldsShown(item.input, item.kept ?? [])) {
+    const kept: readonly string[] = item.kept ?? [];
+    for (const field of siteFieldsShown(item.input, kept)) {
       rows.push({
+        field,
         label: `conflicts.fields.${field}`,
         mine: siteField(field, item.input, true),
         office: server === null ? GONE : siteField(field, server, false),
+        asked: kept.length === 0 || kept.includes(field),
+        mineAt: editedAt(item.input, field),
       });
     }
   }
   if (item.status === 'conflict' && item.name === 'projects.survey.save') {
     rows.push(...surveyRows(item.input, server, item.kept ?? []));
   }
+  const step = item.input.milestoneKey;
   return {
-    title,
+    title: commandTitle(item.name, item.input),
     why,
     rows,
     canSendAgain: item.status === 'conflict' && item.reason === 'field_newer_on_server',
+    ...(alreadyDone
+      ? { alreadyDone: { by: textOf(server?.doneByName), at: textOf(server?.doneAt) } }
+      : {}),
+    ...(item.status === 'rejected' &&
+    CHECKLIST_REFUSALS.has(item.reason ?? '') &&
+    typeof step === 'string'
+      ? { checklistStep: step }
+      : {}),
   };
 }
+
+const textOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined;
+
+/** What the person puts right in the step's checklist itself. */
+const CHECKLIST_REFUSALS: ReadonlySet<string> = new Set([
+  'qc_not_signed_off',
+  'qc_checklist_changed',
+  'qc_answers_missing',
+  'qc_photo_missing',
+]);

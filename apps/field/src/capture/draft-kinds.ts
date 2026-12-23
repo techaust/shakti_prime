@@ -1,6 +1,6 @@
 import type { ChecklistAnswer } from '../jobs/job-actions';
 import type { Stroke } from '../jobs/png';
-import { claimLines, type CheckInType, type ClaimWork } from './capture';
+import { claimLines, typedDay, type CheckInType, type ClaimWork, type OpenClaim } from './capture';
 
 /**
  * What each screen keeps of work not saved yet (`drafts.ts`), and what is left of it once a
@@ -52,13 +52,27 @@ export interface CheckInDraft {
 export const claimKind = (claimId: string) => `claim:${claimId}`;
 
 /**
- * The draft as this version keeps it: the app kept one claim at a time under the kind `claim`, and
- * that one goes on under its own id. One of no claim (left as it was closed) holds nothing.
+ * The draft as this version keeps it: the app kept one claim at a time under the kind `claim`, its
+ * days in the contract's form, and that one goes on under its own id with its days as a person
+ * types them. One of no claim (left as it was closed) holds nothing.
  */
 export function carriedOver<T extends { kind: string; value: unknown }>(draft: T): T | undefined {
   if (draft.kind !== 'claim') return draft;
-  const { claim } = draft.value as ClaimWork;
-  return claim === null ? undefined : { ...draft, kind: claimKind(claim.id) };
+  const { claim, saved, ...work } = draft.value as ClaimWork;
+  if (claim === null) return undefined;
+  const typed = (kept: OpenClaim): OpenClaim => ({
+    ...kept,
+    lines: kept.lines.map((l) => ({
+      ...l,
+      spentOn: /^\d{4}-\d{2}-\d{2}$/.test(l.spentOn) ? typedDay(l.spentOn) : l.spentOn,
+    })),
+  });
+  const value: ClaimWork = {
+    ...work,
+    claim: typed(claim),
+    saved: saved === null ? null : typed(saved),
+  };
+  return { ...draft, kind: claimKind(claim.id), value };
 }
 
 /** The survey's fields answered by a choice, with their values. */

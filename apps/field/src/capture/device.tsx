@@ -29,11 +29,8 @@ export interface CameraProps {
    */
   onTaken: (photo: TakenPhoto, replaces?: string) => Promise<unknown>;
   onCancel: () => void;
-  /**
-   * What the camera says when it fills the screen, as it does for the work of a job. Without it, it
-   * stands in the page of the screen that opened it (Check in and Claims, until their own slice).
-   */
-  page?: CameraPage;
+  /** What the camera says; it fills the screen. */
+  page: CameraPage;
 }
 
 export interface CameraPage {
@@ -42,7 +39,8 @@ export interface CameraPage {
   who: string;
   /** What the photo should show. */
   note?: string;
-  place: Reading;
+  /** Whether the phone knows the place, or null for a photo that carries none (a receipt). */
+  place: Reading | null;
   /** The person looked at the photo and keeps it. */
   onUse: () => void;
 }
@@ -95,39 +93,7 @@ function useShutter({ onTaken }: Pick<CameraProps, 'onTaken'>) {
 
 function DeviceCamera(props: CameraProps) {
   useWithoutBar();
-  const { page, ...rest } = props;
-  return page === undefined ? <CameraInPage {...rest} /> : <FullCamera {...rest} page={page} />;
-}
-
-function CameraInPage({ facing, onTaken, onCancel }: Omit<CameraProps, 'page'>) {
-  const [permission, requestPermission] = useCameraPermissions();
-  const { camera, pending, failed, shoot } = useShutter({ onTaken });
-  if (permission?.granted !== true) {
-    return (
-      <View className="gap-3">
-        <Body>{t('capture.cameraAsk')}</Body>
-        <Button label={t('capture.allowCamera')} onPress={() => void requestPermission()} />
-        <Button variant="secondary" label={t('capture.cancel')} onPress={onCancel} />
-      </View>
-    );
-  }
-  return (
-    <View className="gap-3">
-      {/* As high as it is wide, on any phone: the picture fills its box, which needs a height. */}
-      <View className="aspect-square overflow-hidden rounded-lg">
-        <CameraView ref={camera} facing={facing} style={{ flex: 1 }} />
-      </View>
-      {failed ? <Notice>{t('capture.photoFailed')}</Notice> : null}
-      <Button label={t('capture.shoot')} pending={pending} onPress={shoot} />
-      {/* Off while a photo is being kept: it is there to be removed once it is. */}
-      <Button
-        variant="secondary"
-        label={t('capture.cancel')}
-        pending={pending}
-        onPress={onCancel}
-      />
-    </View>
-  );
+  return <FullCamera {...props} />;
 }
 
 /** The shutter's width, as a thumb finds it without looking. */
@@ -144,7 +110,7 @@ function FullCamera({
   onTaken,
   onCancel,
   page: { title, who, note, place, onUse },
-}: CameraProps & { page: CameraPage }) {
+}: CameraProps) {
   const [permission, requestPermission] = useCameraPermissions();
   const { camera, pending, failed, kept, shoot, again } = useShutter({ onTaken });
   const { footInPage } = useTextSize();
@@ -217,9 +183,14 @@ function FullCamera({
                 {note === undefined ? null : (
                   <Text className="text-body-phone text-text">{note}</Text>
                 )}
-                <Text accessibilityLiveRegion="polite" className="text-body-phone text-text-muted">
-                  {placeWords(place)}
-                </Text>
+                {place === null ? null : (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    className="text-body-phone text-text-muted"
+                  >
+                    {placeWords(place)}
+                  </Text>
+                )}
               </View>
               <View className="flex-row items-center gap-3">
                 {/* In large text the word needs more than its half: the button stands beside it. */}

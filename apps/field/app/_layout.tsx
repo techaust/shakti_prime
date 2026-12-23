@@ -193,6 +193,7 @@ function AppTabs() {
         <Tabs.Screen name="expenses" options={{ title: t('tabs.expenses') }} />
         <Tabs.Screen name="conflicts" options={{ title: t('tabs.conflicts') }} />
         <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
+        <Tabs.Screen name="kept" options={{ href: null }} />
         {/* F3: a job and its work, opened from Today, which stays marked in the bar. */}
         <Tabs.Screen name="job/[id]" options={{ href: null }} />
         <Tabs.Screen name="job/survey/[id]" options={{ href: null }} />

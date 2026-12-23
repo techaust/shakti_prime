@@ -300,15 +300,19 @@ export interface Draft<T> {
 }
 
 /** Every draft of a form, as the claims being filled; empty until the phone has read them. */
-export function useDraftsOf(engine: Store, form: string): { ready: boolean; values: unknown[] } {
+export function useDraftsOf(
+  engine: Store,
+  form: string,
+): Pick<Draft<unknown>, 'ready' | 'unkept'> & { values: unknown[] } {
   const drafts = useMemo(() => draftsOf(engine), [engine]);
   const ready = useSyncExternalStore(drafts.subscribe, drafts.ready);
+  const unkept = useSyncExternalStore(drafts.subscribe, drafts.unkept);
   const list = useSyncExternalStore(drafts.subscribe, drafts.list);
   const values = useMemo(
     () => list.filter((d) => d.kind.split(':')[0] === form).map((d) => d.value),
     [list, form],
   );
-  return { ready, values };
+  return { ready, unkept, values };
 }
 
 /** The draft of `kind` for a job, or of no one job; `empty` (a constant) has nothing typed. */
