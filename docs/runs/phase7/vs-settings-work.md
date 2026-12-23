@@ -1,0 +1,159 @@
+# How sales and projects run: stages, call results, lead sources, steps, checklists, papers (vs-settings-work)
+
+| | |
+|---|---|
+| Branch | `feat/vs-settings-work` on GitHub, from `main` |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026 |
+| State | brief cut out, ready for the lead to read |
+| Next step | the lead reads the brief and the points under *For the lead*; then the early check, once `vs-shared` and `fu-settings-safety` are on `main` |
+
+## Brief
+The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).
+
+**How a choice is marked.** "(confirmed, mark 5)" is a choice the lead has confirmed, by its number in the rows *settings* of `visual-borders.md` §2; "border 5" is a row of its §1; "(ruled by the lead, 23-12-2026, answer 5)" is one of the lead's twelve answers to the brief of the whole area; another source is named in words. "(lead to confirm)" is still open, and all of those stand under *For the lead*.
+
+**What this slice is.** Part B of the settings, how sales and projects run: stages, call results, lead sources, steps, checklists, papers. The components are about 3,700 lines, and six addresses are new. The other parts are `vs-settings` (A: company, people, teams and a person's own profile), `vs-settings-systems` (C: what runs by itself) and `vs-settings-people` (the settings of HR). They meet in no folder and can be built side by side; they merge in the order A, B, C (confirmed, mark 2; border 2).
+
+**Needs, merged first.** On `main` at `dbef41625`: `fu-page-weight`, and `fu-sales-truth`, which `vs-shared` stands on. **Not on `main` on 23-12-2026, 15:45 UTC:**
+
+| Slice | What it brings |
+|---|---|
+| `vs-kit-more` | the fold and a plain table's sorting sign; every other part named below came with `vs-kit`, on `main` since #465 |
+| `vs-shell` | the page's header with the way back, badge, actions and More, the count of unsaved changes among them; tabs, the filter row; the settings list |
+| `vs-shared` | `openLeadsByStage()` (`queries/crm/open-leads.ts`) |
+| `fu-settings-safety` | the one guard, the questions, `useScopedList()` and `ListWait` (rules 4 and 6); it changes files of all three slices of the settings |
+
+The early check needs neither the kit nor the shell (`visual-borders.md` §4, step 1): it starts once `vs-shared` and `fu-settings-safety` are on `main`. The screens wait for the whole table.
+
+Line numbers below are `main`'s at `dbef41625`, under `apps/web/src/` unless the path says otherwise. The slices above move them: find the code again first.
+
+### What vs-shell gives (this slice changes no shell file but for its two lines)
+- **The settings list,** `/settings`, from each person's grants (`apps/web/src/menu.ts`, `SETTINGS_GROUPS`; built on `feat/vs-shell`): Company, Sales, Projects, People, Safety, Connections. From 1280 px the list stands at the left of each of these screens; below that the header's way back says **Settings**. Neither is drawn by a page. A page below a listed one gives its own way back.
+- **Its lines are the names of the screens.** Each page takes its line's name as its title: Checklists, Papers to collect. The words are the group `settingsList` of `en.json`.
+- **Two lines more** (confirmed, mark 3): **Call results and scores** (`/settings/call-results`) and **Referral partners** (`/settings/referrals`), both under `crm.config.write:all`. They have no page yet, so this slice adds them with their pages, and `vs-shell` adds none (border 18; `vs-shell`'s early check, 5.2; ruled by the lead, 23-12-2026, answer 9): the `nav.ts` ids `settings-call-results` and `settings-referrals`, their two lines in `menu.ts`, and a help file each, since every id has one (`help/registry.test.ts:28`). It changes nothing else there.
+- **The header of a form:** it holds a record's badge, takes Save and Cancel, counts the unsaved changes, stays in sight on a long page and becomes the bar at the foot of a phone. A pipeline needs it (point 2). `vs-shell` builds it (border 30; ruled by the lead, 23-12-2026, answer 4, who gives it to that slice's next lane), beside its `back`, `badge`, `primary`, `secondary` and `more`.
+- **No numbers on the list** (confirmed, mark 4).
+
+### Rules for every screen of the area
+The three slices of the settings keep the same ten rules under the same numbers.
+1. **Kit parts only.** Each point names its parts; a part that is missing is reported, not built here.
+2. **One company per page.** Where a page is one company's, its **page tabs** are the companies the person works in; one company shows no tabs. The page opens at the company chosen at the top, else the first, and the address carries it (`?company=<id>`, as `components/projects/steps-screen.tsx` and `screens/agent-runs.ts` do today) so that Back and a link keep it (S12). A company chosen at the top narrows the request to it, so the first company is that one already (`fu-settings-safety`'s report, point 9): keep its journeys.
+3. **Reading and changing are two states.** A page shows its values; one button in the header changes them. No setting saves by itself except a switch that names itself.
+4. **One guard, one question.**
+   - Unsaved changes are counted in the badge, and leaving asks. The guard is `fu-settings-safety`'s `useLeaveGuard(unsaved)` (`components/screens/use-leave-guard.tsx`), which holds a link, Back, Forward and the closing of the tab; its `ask` is for a choice on the page that would drop the changes, such as another company's tab. What leaves by code calls `askBeforeLeaving()` (`components/screens/unsaved.ts`). No other guard is written or used: `fu-money-confirm`'s `leave-guard.ts` is not for these pages.
+   - A question before a serious action is the kit's `Question`. The strong actions that `fu-settings-safety` made ask (its point 5) keep their words, one key for each opening, and Cancel, Escape and the corner button held while the action runs.
+5. **Permissions, checks, audit rows and events stay as they are.** The new commands and reads are only those listed under *New in the domain*.
+6. **Every state:** each `loading.tsx` uses the kit's shape of its page. The three addresses here without one (S25: pipelines, lead sources, document requirements) and each new page get one. **A list that is read in the browser waits as `fu-settings-safety` has it:** `useScopedList()` holds one company's list at a time, and `ListWait` stands in its place while it is read or after it failed, with Try again; Add and Save are off meanwhile, and nothing of the company before stays. A failed read keeps the page and offers Try again. An empty list has its one button.
+7. **Words** go in `en.json` only, by §11. Business lines have one set of names in the whole area: Farmer pumps, Home rooftop solar, Commercial solar projects, Dealers (S22). They are the catalogue's labels; the pipelines' own names in the database are the client's to rename on the page. A page whose message group is not in its line of `i18n/client-namespaces.ts` shows no words; the first of the three slices to merge owns that file's lines and `layout.tsx` of `/settings` and `/admin`, the others add theirs (border 24).
+8. **Weight.** `fu-page-weight` set each page's limit about 5 % over its measured size, some 9 kB. Dialogs, editors, charts and More load where they are used. No limit rises. **A new page needs a line of its own in `js-budget.json`** (a page with none fails), and that file is a check, so this slice's pull request needs the owner's `checks-ok`, which is asked for at the pull request (ruled by the lead, 23-12-2026, answer 12).
+9. **Help:** the pages under `apps/web/help/` named after a screen of this slice say what the screen now is, and go with it (border 26); *Files owned* lists them.
+10. **What cannot be done from here is not offered** (`fu-group-writes`; ADR 0016). The server's answer decides, never a role's name.
+    - **A record of the whole group** is changed only while the person acts for every active company: the referral commission, a pipeline, call results or scores shared by all.
+    - **A record of one company** is changed while that company is in the request: its steps, checklists, papers.
+    - What is left out is said once on the page, in the words of `users.groupNote`: choose All companies at the top, and "If you do not work in every company, ask an Executive who does."
+
+## The screens
+The guard, the question, the waiting lists and what is offered from one company are rules 4, 6 and 10; each point's lists and editors take them.
+
+1. **Pipelines and stages** (`/settings/pipelines`; five settings on one page of 5,800 px, S9).
+   - Business lines as **page tabs with their open leads**; a table Stage, Needed before a lead moves on, Open leads; the Times as a label-and-value list; **Change this pipeline** in the header. When a company has a pipeline of its own it is a tab beside the shared ones, named with the company.
+   - The page reads only its own setting; today it reads six at once (`app/(bos)/settings/pipelines/page.tsx:37`).
+2. **Change a pipeline, new page** (`/settings/pipelines/[key]/edit`): names, order, needs and times, saved **once**. Rows with the name on its own line, move up and down as buttons, remove, Add a stage; Won and Lost close the list. The needs open in a small dialog of tick boxes over `RECORDED_STAGE_EXIT_FIELDS`. A stage that cannot be removed says why on the row, not after Save, for what the page can know (protected, first, closing, open leads).
+   - **New command `crm.pipeline.save`** (`crm.config.write:all` as the five it joins, and people only). One transaction: it locks the pipeline and its stages as the five commands do, applies names, needs, times, new stages, removed stages and the order, and writes one audit row per changed thing. It **shares the five commands' own checks** by taking them out as functions (`packages/domain/src/commands/crm/pipeline-settings.ts:143`, `:158`, `:172` and `archiveStage`'s refusals), never copying them. It carries the pipeline as the person opened it and refuses with `conflict` when another Executive changed it meanwhile; the page keeps what was typed. A shared pipeline still needs a request for every company, and a company's own one that company (rule 10): where the save would be refused, **Change this pipeline** is not offered and the note says why. (Confirmed: `visual-borders.md` §2, the new commands.)
+   - The five commands stay in the registry, since API callers and tests use them (confirmed, mark 11).
+   - Save with nothing changed answers "Nothing has changed" (`components/pipelines/pipeline-card.tsx:89` is silent, S8).
+3. **Call results and scores, new address** (`/settings/call-results`; confirmed, mark 3). Tabs: Shared by all, then each company. The call results as a read table with the number key a caller presses; the score as a read list; **Change call results** and **Change the score** each open today's editor.
+   - **The business line stays.** A list can belong to a company, a business line or both (`packages/domain/src/queries/crm/pipeline-settings.ts:234`); the drawing shows the company alone. Chips below the tabs keep the choice, and the page says which list applies where: "This company uses the shared list" (`dispositionPrecedence()`).
+   - "A lead starts at 50" is true (`packages/db/src/schema/opportunities.ts:49`) and is said from that constant, not typed.
+4. **Referral partners, new address** (`/settings/referrals`), with the commission rules as its second tab: `referrals-editor.tsx` moved, not changed in what it does. Commission figures nobody has set show as not set.
+5. **Lead sources** (`/settings/lead-sources`): company tabs; a table Source, Where its leads go, Last lead, State (Connected, Not finished, Website key off); a row opens the source with its keys. **Add a source** in the header. A source whose questions are not matched is "Not finished", from `mapIsComplete()`.
+6. **Steps** (`/settings/project-steps`): company tabs, then per business line a table Step, What it asks for; **Change these steps** opens a page of its own (`/settings/project-steps/edit?company=&line=`) with each name on its own line (the name box is unusable on a phone today, S1; `fu-settings-safety` point 3 mends the row). Publishing asks: "Projects already running keep the steps they have." **The number of them is left out:** counting them needs a new read, and the sentence is enough (confirmed, mark 12).
+   - **What the step's line shows, new:** the number of checks in its checklist and of papers asked for. Checklists join by the step's key (`listChecklists` answers by step, `packages/domain/src/queries/projects/qc-queries.ts:100`). Papers belong to fixed steps per kind of installation (`DOCUMENT_STEP_KEYS`, `packages/contracts/src/documents/index.ts:62`), so a step of the client's own never has papers: it says nothing, never "none". Both are existing reads run side by side, one company at a time.
+7. **Checklists** (`/settings/checklists`): company tabs and business-line chips; a table Step, What is asked, Last changed; a row opens the checklist's page (`/settings/checklists/edit?company=&line=&step=`) with one row an item, and Save publishes a new version as today. Saving an empty list asks first, since it removes the checklist.
+8. **Papers to collect** (`/settings/document-requirements`): company tabs, chips Standard installation and PM Surya Ghar; the papers under each step with Must have or Good to have; the switch "A person looks at every paper before it is filed" with its question (`trial-setting.tsx`).
+   - **Add a paper, new page** (`/settings/document-requirements/new`): the step, the paper, must or good. Papers the step has are shown and cannot be chosen, with a link to change them (`requirementsToAdd()` and the command's `mode`, both `fu-settings-safety`'s).
+   - **The order stays changeable:** a requirement has a position (`packages/domain/src/queries/documents/documents.ts:127`), which the drawing forgets. The row's More has Move up and Move down: two calls of `documents.requirement.set`, and one that fails leaves the order as the page then reads it again.
+
+### New in the domain
+**One write:** `crm.pipeline.save`, as point 2 says.
+
+**No read of its own:** the open leads of each stage come from `openLeadsByStage()` of `vs-shared` (`packages/domain/src/queries/crm/open-leads.ts`), which the leads board uses too. For whether a stage can go, ask it with `states: ['open', 'nurture']`, since leads set aside hold a stage as well. The figure is of the companies the person views, while a removal is refused for any lead in any company (`app.stage_has_open_leads()`), so the refusal still needs its sentence.
+
+**Early check:** before any screen, `crm.pipeline.save` with denied, wrong-company, one-company-on-a-shared-pipeline and happy-path tests; every refusal of the five commands met through it; two Executives at once; a lead moved into a stage while it is removed; all or nothing (a refused removal leaves the new names unsaved); the audit rows; the command in the registry's lists. A property test that the save equals the five commands run in turn is worth its time.
+
+**Journeys:** mend `pipelines` and `lead-sources`, and in the files of others only the steps on these pages: `projects`, `qc-costs` (`vs-projects`), `documents` (`vs-customers`), `settings-safety` (from `fu-settings-safety`). New `settings-pipeline-save.spec.ts` (change three things, save once, a second Executive is told). Pictures of points 1 to 8, each editor on a phone with a long name.
+
+**Files owned:** `app/(bos)/settings/{pipelines,call-results,referrals,lead-sources,project-steps,checklists,document-requirements}/**`; `components/{pipelines,lead-sources}/**`; `components/projects/{steps-screen,checklists-screen}.tsx`; `components/documents/{requirements-screen,trial-setting}.tsx`; `screens/{pipeline-settings,lead-sources}.ts`; `actions/{crm-settings,lead-sources}.ts`; `commands/crm/pipeline-settings.ts`, `queries/crm/pipeline-settings.ts`; its two ids in `nav.ts` and two lines in `menu.ts`; their contracts, tests and `en.json` keys; the help files `settings-{pipelines,lead-sources,project-steps,checklists,document-requirements}.md` and the new `settings-{call-results,referrals}.md`; their lines of `js-budget.json` and `client-namespaces.ts`.
+
+**Do not touch:** `components/documents/flow-choice.tsx` beyond its use (the customer's papers use it, `customer-documents.tsx`); the rest of `components/projects` and `components/documents` (`vs-projects`, `vs-customers`); the leads board and `queries/crm/list-board-leads.ts` (`vs-customers`, border 14); `unownedIngestLeads()` in `actions/lead-sources.ts` (`vs-close` takes it out); any default of `workshop-defaults.ts`.
+
+## Not in this area
+| Screen | Where | Why |
+|---|---|---|
+| Who takes leads (`/converters`) | `vs-customers`, the second part of the leads' brief | no lane drew it; it shares the handover with the leads' screens (confirmed, mark 20) |
+| The settings list itself, the menu, theme, Taking new leads and Sign out | `vs-shell` | |
+| May a Project Manager read steps, checklists and papers | the owner | open; nothing changes until it is answered (`visual-borders.md` §2) |
+
+## For the lead
+**Settled.** The choices the draft had marked are answered by `visual-borders.md` §2, rows *settings*, which the lead confirmed on 23-12-2026: here 1 to 4, 11, 12 and 20, and the new command `crm.pipeline.save`. The lead's answers of 23-12-2026 that concern this slice stand in the text by their numbers: 4, 9 and 12.
+
+**For the lead to know:**
+1. **Answer 9 and the borders page.** `visual-borders.md` §2 says of mark 3 "put them in `shell`'s table now"; its border 18 and answer 9 have this slice add the two ids and lines. This file follows the answer.
+2. **`fu-group-writes` is not under *Needs*,** as in the old brief: rule 10 quotes its words, and no point here uses its code.
+
+## Review checklist
+- **The 10/10 checklist** of `visual-build.md`, screen by screen, for each role that opens it: Executive all. A person with one company sees no company tabs.
+- **Nothing lost:** each action, box and sentence of today's page has its new place, listed in the report beside the drawing's differences. The note for one company is among them, and `?company=` still works.
+- **Access:** every new page has `screenAccess()`; an id in the address outside the person's companies is not found, with the same answer as one that does not exist; every new read and write is refused for the wrong role and company on the server, whatever the page hides. From one company, nothing is offered that the server would refuse, and the note says what to do.
+- **Writes:** one press one transaction; the checks are shared, not copied; `conflict` keeps what was typed; one audit row per change, no secret in it; a double press acts once.
+- **Serious actions:** each question names what happens; one guard holds every page with unsaved work, and no second question or guard is made.
+- **Truth:** a missing value says so; no figure, limit, name or date of the drawing is in the code, a test's expected copy or a picture.
+- **Phone:** the header's actions in the bar at the foot, names on their own line in every editor, no table cut, 44 px targets, focus never under the bar.
+- **Weight and speed:** no limit raised; a page reads only what it shows; `EXPLAIN (ANALYZE)` for each new read.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: vs-settings-work <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: vs-settings-work blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Built beside you
+| Slice | Meets this one where |
+|---|---|
+| `vs-kit`, `vs-kit-more`, `vs-shell` | before it; their files are closed to it |
+| `vs-shared` | before it: the count of open leads by stage |
+| `vs-settings`, `vs-settings-systems` | parts A and C; shared lists only. C links to the page of lead sources |
+| `vs-settings-people` | the five settings pages of HR; it shares no file |
+| `vs-leads`, `vs-customers` | Who takes leads, the leads board |
+| `vs-projects` | the rest of `components/projects` and `components/documents` |
+| `vs-close` | last: it takes `unownedIngestLeads()` out, and what is left of older questions and guards |
+| The `fu-*` slices | those under **Needs**; the others meet this area in the shared lists |
+
+## Taken from the brief of the whole settings area
+The brief stood in `vs-settings.md` on `feat/vs-settings` at `7129170f9`, with this slice as its part B.
+
+| Of the old brief | Here |
+|---|---|
+| Points of part B | 1 to 8, all, with their numbers |
+| Rules for every screen | 1 to 10, with their numbers; in rules 6, 7 and 10 what belongs to these screens |
+| What `vs-shell` gives | the settings list, its names, the two lines more, the header of a form, no numbers |
+| Domain, early check, journeys, files owned, do not touch | all those marked (B) |
+| Marks | 1 (tier), 2 (the split), 3 (two lines more), 4 (no numbers), 11 (the five commands stay), 12 (the number of running projects), 20 (Who takes leads); the command `crm.pipeline.save` |
+| Borders | 2, 14, 18, 24, 26, 30 |
+| Findings | S1 (point 6), S2 (8), S3 (rule 6), S5 (the header's one place, every point), S7 (5, with rule 4), S8 (2), S9 (1 to 4), S12 (rule 2), S22 (rule 7), S25 (rule 6) |
+| The lead's answers | 4 (the header of a form), 9 (the two lines), 12 (the branch, this file, `checks-ok` in rule 8) |
+| Not in this area | who takes leads, the settings list, what a Project Manager may read |
+
+## Report
+
+## Review
