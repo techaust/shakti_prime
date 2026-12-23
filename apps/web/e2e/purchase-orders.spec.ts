@@ -80,7 +80,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     page,
   }) => {
     await page.goto('/procurement/orders/new');
-    const vendor = await hydrated(page.getByLabel('Vendor'));
+    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
     await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
     const add = page.getByLabel('Add an item');
     await add.selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
