@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
 | Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads the brief, confirms or changes the marked choices and puts *For the owner* to the owner; the build waits for everything under "Needs" |
+| State | briefed; every choice of the draft confirmed by the lead, 23-12-2026 |
+| Next step | the owner answers *For the owner*; the build waits for that and for everything under "Needs" |
 
 ## Brief
 A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
@@ -30,9 +30,9 @@ A seat that starts before all three are on `main` reports `blocked`.
 - **Only an Executive can open Phones.** `field.device.revoke` is held by the Executive (all companies), the General Manager and the Project Manager (their companies), but Admin › Team members needs `admin.users.write` for the whole group (`apps/web/src/nav.ts`, `admin-users`). INCIDENTS §19 tells the Project Manager and General Manager to act there, and they cannot. F1's report asked about it on 27-11-2026 and I found no answer (*For the owner*, 1).
 
 ### What to build
-1. **Who may do it.** The holders of `field.device.revoke`, for the same people as Sign out: no new permission, people only, never an agent (lead to confirm). A lost phone cannot wait for a second role, and the same people read INCIDENTS §19. A person who works in several companies loses unsent work of all of them; the question says so. A person cannot empty their own phone from Settings › Profile, where Sign out stays as it is: they ask the office (lead to confirm).
+1. **Who may do it.** The holders of `field.device.revoke`, for the same people as Sign out: no new permission, people only, never an agent (the lead confirms it). A lost phone cannot wait for a second role, and the same people read INCIDENTS §19. A person who works in several companies loses unsent work of all of them; the question says so. A person cannot empty their own phone from Settings › Profile, where Sign out stays as it is: they ask the office (the lead confirms it).
 
-2. **The order, on the phone's row.** `mobile_devices` gains (lead to confirm the names):
+2. **The order, on the phone's row.** `mobile_devices` gains (the lead confirms the names):
 
    | Column | Written by | Says |
    |---|---|---|
@@ -49,7 +49,7 @@ A seat that starts before all three are on `main` reports `blocked`.
    - **`field.device.empty`** (`id`, `confirm: true`): signs the phone out if it still is signed in, as `field.device.revoke` does, and sets the order, in one update. A row already signed out, by whoever, keeps its own time and reason. Refused with a plain sentence: no such phone; already ordered; already emptied; **someone else has signed in on the phone since** (`phone_used_by_another`, found by the guard, since `app_user` cannot read the installation id): the order is then given from that person's Phones.
    - **`field.device.empty.withdraw`** (`id`): takes the order back while the phone has not been told. The phone stays signed out. After `empty_told_at` it is refused: the phone may already be empty.
 
-4. **What it says before it is done.** In the Phones sheet a phone signed in has **Sign out** and **Sign out and empty**; one signed out has **Empty this phone**, and one with an order not yet heard **Keep what is on it**. **Sign out and empty** and **Empty this phone** ask first, with `vs-kit`'s question if it is on `main`, else the dialog `fu-money-confirm` asks with; the red button is the serious one. Its words (lead to confirm):
+4. **What it says before it is done.** In the Phones sheet a phone signed in has **Sign out** and **Sign out and empty**; one signed out has **Empty this phone**, and one with an order not yet heard **Keep what is on it**. **Sign out and empty** and **Empty this phone** ask first, with `vs-kit`'s question if it is on `main`, else the dialog `fu-money-confirm` asks with; the red button is the serious one. Its words (the lead confirms it):
    > **Empty {phone}?**
    > Use this for a phone that is lost or stolen. If {name} still has it, press Sign out instead: what they have not sent then stays on it for their next sign-in.
    > Shakti Field removes everything it keeps on the phone, for every company and for everyone who used it. Work that has not reached the office is lost for good: changes, photos, signatures and forms not finished.
@@ -59,11 +59,11 @@ A seat that starts before all three are on `main` reports `blocked`.
 
    It also shows when the phone was last used, so a phone in use this morning is not taken for the lost one. It never says how much is lost, only what the phone last said. The rest of the phone (its own photos, other apps) is not touched, and the help page says so.
 
-5. **How the phone hears it.** One new route, `POST /api/v1/auth/mobile/check`, with the phone's refresh token, installation id and app version; the answer is `{ ended, empty }` (lead to confirm the route in place of a new field on every refusal).
+5. **How the phone hears it.** One new route, `POST /api/v1/auth/mobile/check`, with the phone's refresh token, installation id and app version; the answer is `{ ended, empty }` (the lead confirms the route in place of a new field on every refusal).
    - **It changes no sign-in:** nothing rotates or ends, no code is asked, and it answers no name. SR1's retry and code rules are not touched. `ended` is true only when the row that holds this token, now or before its last rotation, is signed out; any doubt is left to the refresh.
    - **`empty` is looked up by the installation id**, whatever the token: all it can do is make the phone that asks empty itself, and a phone whose last refresh was lost holds an old token. The first such answer sets `empty_told_at`.
    - **It answers an app below the oldest version too**, the only mobile route that does, or an old app on a lost phone would never hear. So its contract never changes after the first release. SECURITY says so. No app has been released yet, so no phone is without this.
-   - The refresh's body limit and JSON rule, and caps of its own: 30 per phone and 600 per address in 15 minutes (lead to confirm).
+   - The refresh's body limit and JSON rule, and caps of its own: 30 per phone and 600 per address in 15 minutes (the lead confirms it).
    - **When the app asks:** while the sign-in, unlock or update screen shows: at once, back on the screen, every 5 minutes, and every 30 seconds with no signal (`startSyncLoop`). An open app needs no question: its next call is refused as signed out, the sign-in screen comes up, and it asks there.
    - **After a sign-out the app keeps the ended token** in the secure store until someone signs in on the phone or it is emptied, whether or not work is left. Today it forgets it once the office has answered. The office accepts an ended token for nothing else.
    - **A locked phone told `ended` signs itself out**, so a plain Sign out now reaches a phone whose finder has no PIN, and the pulled records leave it too.
@@ -95,7 +95,7 @@ A seat that starts before all three are on `main` reports `blocked`.
    - told: "Reached on {time}. It has not said that it is done.";
    - emptied: "Emptied on {time}. {changes} and {photos} not sent went with it.", in place of the "Waiting on the phone" line.
 
-   On the phone, the sign-in screen says that the office signed it out and removed the work kept on it. Whoever presses the button tells the person first (INCIDENTS); no new kind of notice is built (lead to confirm).
+   On the phone, the sign-in screen says that the office signed it out and removed the work kept on it. Whoever presses the button tells the person first (INCIDENTS); no new kind of notice is built (the lead confirms it).
 
 9. **The audit rows.**
 
