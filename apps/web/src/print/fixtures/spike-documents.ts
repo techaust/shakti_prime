@@ -386,9 +386,9 @@ export function spikeHandoverKit(serials = 25, photo: PrintImage | null = null):
         endsOn: i % 5 === 4 ? null : '2051-11-27',
       })),
       items: [
-        { name: 'DC cable, 4 sq mm', qty: '30.000' },
-        { name: 'Earthing kit', qty: '1.000' },
-        { name: 'Lightning arrester', qty: '1.000' },
+        { name: 'DC cable, 4 sq mm', qty: '30.000', unit: 'metre' },
+        { name: 'Earthing kit', qty: '1.000', unit: 'set' },
+        { name: 'Lightning arrester', qty: '1.000', unit: 'nos' },
       ],
       certificates: [
         {

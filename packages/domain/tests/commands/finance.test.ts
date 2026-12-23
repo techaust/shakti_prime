@@ -820,6 +820,12 @@ describe('the proforma PDF (finance.proforma.pdf.attach and its print loader)', 
       ['8544', '85.50', '18.00'],
     ]);
     expect(printed.milestones.map((m) => m.amount)).toEqual(['34105.00', '34104.00']);
+    // What the paper asks for now: the advance fell due as it was planned, and nothing is paid yet.
+    expect(printed.milestones.map((m) => [m.state, m.paidAmount, m.dueOn !== null])).toEqual([
+      ['due', '0.00', true],
+      ['pending', '0.00', false],
+    ]);
+    expect(printed.cancelledAt).toBeNull();
     await expect(
       asPrincipal(accounts, (ctx) => loadProformaForPrint(ctx, proforma.id)),
     ).rejects.toThrow();

@@ -684,7 +684,7 @@ describe('app.handover_kit_for_print()', () => {
           endsOn: '2027-11-30',
         },
       ],
-      items: [{ name: 'Handover suite cable', qty: '30.000' }],
+      items: [{ name: 'Handover suite cable', qty: '30.000', unit: 'metre' }],
       certificates: [
         {
           requirementKey: 'commissioning_report',

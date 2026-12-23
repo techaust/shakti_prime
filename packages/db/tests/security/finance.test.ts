@@ -1,16 +1,27 @@
-import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import {
+  AGENT_ROLE_KEYS,
+  newId,
+  STAFF_ROLE_KEYS,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+} from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { tierId } from '../../seeds/price-tiers';
 import {
   asMigrator,
   asPrincipal,
+  asPrincipalOn,
   closeDb,
   createTestPrincipal,
   createTestTeam,
   PIPELINE_SEED,
   principalFor,
   stageId,
+  SWEEP_POOLS,
+  withoutContextOn,
+  withoutGrants,
+  type SweepPool,
   INDIA_TODAY,
 } from '../../src/testing/index';
 
@@ -256,6 +267,122 @@ describe('proformas and proforma_lines', () => {
         asMigrator((m) => m`update proforma_lines set unit_price = 1 where proforma_id = ${id}`),
       ),
     ).toMatch(/append-only/);
+  });
+});
+
+describe('app.proforma_for_print(): what a proforma asks for now, and when it was cancelled', () => {
+  const printOf = (id: string) => sql`select app.proforma_for_print(${id}::uuid) as proforma`;
+  interface Printed {
+    [field: string]: unknown;
+    cancelledAt: string | null;
+    milestones: Record<string, unknown>[];
+  }
+  /** The proforma as `by` reads it on `pool`; null when it is not theirs to read. */
+  const printed = async (by: Principal, pool: SweepPool, id: string): Promise<Printed | null> =>
+    asPrincipalOn(by, pool, async ({ tx }) => {
+      const [row] = (await tx.execute(printOf(id))) as unknown as { proforma: Printed | null }[];
+      return row?.proforma ?? null;
+    });
+  /** An issued proforma with its two payments: the first due and part paid, the second waiting. */
+  async function asked(): Promise<{ id: string; orderId: string }> {
+    const orderId = await confirmedOrder();
+    const id = newId();
+    await asPrincipal(accounts, async ({ tx }) => {
+      await tx.execute(insertProforma(id, orderId, accounts));
+      await tx.execute(copyLine(id, orderId));
+    });
+    await record(accounts, orderId, rows(orderId, ['590.00', '590.00']));
+    await asMigrator(
+      (m) => m`update payment_milestones set state = 'part_paid', paid_amount = 90.50
+                where sales_order_id = ${orderId} and seq = 1`,
+    );
+    return { id, orderId };
+  }
+
+  it('answers the render worker what was paid of each payment and the day it fell due, and nothing more than it did', async () => {
+    const { id } = await asked();
+    for (const pool of SWEEP_POOLS) {
+      const proforma = await printed(workers(), pool, id);
+      expect(proforma?.milestones, pool).toEqual([
+        {
+          label: 'Advance',
+          amount: '590.00',
+          paidAmount: '90.50',
+          dueRule: 'on_confirmation',
+          dueDays: null,
+          dueOn: '2098-04-01',
+          state: 'part_paid',
+        },
+        {
+          label: 'Balance',
+          amount: '590.00',
+          paidAmount: '0.00',
+          dueRule: 'before_dispatch',
+          dueDays: null,
+          dueOn: null,
+          state: 'pending',
+        },
+      ]);
+      expect(proforma?.cancelledAt, pool).toBeNull();
+      // The whole answer, by name: a field added to it is a decision, never an accident.
+      expect(Object.keys(proforma ?? {}).sort(), pool).toEqual(
+        [
+          ...['id', 'entityId', 'proformaNo', 'state', 'createdAt', 'cancelledAt', 'soNo'],
+          ...['placeOfSupplyState', 'supplyKind', 'subtotal', 'cgst', 'sgst', 'igst', 'roundOff'],
+          ...['grandTotal', 'customerName', 'customerGstin', 'site', 'preparedBy', 'lines'],
+          'milestones',
+        ].sort(),
+      );
+      expect(JSON.stringify(proforma), pool).not.toMatch(/phone|email|cost|margin|reason/i);
+    }
+  });
+
+  it('says when a cancelled proforma was cancelled, never why or by whom', async () => {
+    const { id } = await asked();
+    await asPrincipal(accounts, async ({ tx }) =>
+      tx.execute(sql`update proformas set state = 'cancelled', cancel_reason = 'office words only',
+                       cancelled_at = '2098-04-03T05:00:00Z', cancelled_by = ${accounts.id},
+                       updated_by = ${accounts.id} where id = ${id}`),
+    );
+    for (const pool of SWEEP_POOLS) {
+      const proforma = await printed(workers(), pool, id);
+      expect(proforma?.state, pool).toBe('cancelled');
+      expect(new Date(proforma?.cancelledAt ?? '').toISOString(), pool).toBe(
+        '2098-04-03T05:00:00.000Z',
+      );
+      expect(JSON.stringify(proforma), pool).not.toContain('office words only');
+    }
+  });
+
+  it('refuses every role and every agent, though they read the order’s payments on the screen', async () => {
+    const { id } = await asked();
+    const people = STAFF_ROLE_KEYS.map((role) =>
+      principalFor(role, [E], {
+        id: lc.id,
+        ...(lc.teamId === undefined ? {} : { teamId: lc.teamId }),
+      }),
+    );
+    const agents = AGENT_ROLE_KEYS.map((role) => principalFor(role, [E]));
+    for (const by of [...people, ...agents, accounts, exec, withoutGrants(workers())]) {
+      for (const pool of SWEEP_POOLS) {
+        expect(await failure(printed(by, pool, id)), `${by.roleKey} on ${pool}`).toBe(
+          'files.process is required',
+        );
+      }
+    }
+  });
+
+  it('answers nothing to the worker of another company, and nothing at all without a context', async () => {
+    const { id } = await asked();
+    for (const pool of SWEEP_POOLS) {
+      for (const entityId of [1, 2, 3]) {
+        const elsewhere = { ...workers(), entityIds: [entityId] };
+        expect(await printed(elsewhere, pool, id), `company ${entityId} on ${pool}`).toBeNull();
+      }
+      expect(await failure(withoutContextOn(pool, printOf(id))), pool).toBe(
+        'files.process is required',
+      );
+    }
   });
 });
 
