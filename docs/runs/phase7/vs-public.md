@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
 | Built by | seat 12 (lane 699; the fix round, lane 743; the pictures, lane 800), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason; `main` taken in by the lead (`3e5a33a7c`); the 45 pictures made, opened and verified |
-| Next step | the lead: seat 20's check of the fixes, the journey "on paper the privacy notice is light" that now and then reads the theme too early (the report of the pictures), GitHub's run and the pull request |
+| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason; seat 20's check says it may go to the merge; `main` taken in by the lead (`3e5a33a7c`); the 45 pictures made, opened and verified |
+| Next step | N1 and N3 of seat 20's check (the lead's note of 24-12-2026), then the lead: the journey "on paper the privacy notice is light" that now and then reads the theme too early (the report of the pictures), GitHub's run and the pull request |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
@@ -333,6 +333,11 @@ A first run of the new journeys failed twice on one of them, "a form pressed aga
 
 **For the lead:** the push alert's `sitePath()` and S5 are the two follow-ups; the state on the phone's day line is one for the kit.
 
+### 24-12-2026, the lead: GitHub's run on `3e5a33a7c`, and the check
+
+Run [51454440292](https://github.com/techaust/shakti_prime/actions/runs/51454440292): everything passes but nine pictures in each project (`privacy-notice`; `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password-expired`, `set-password`, `two-factor-enrol`, `two-factor-verify`), which are the ones lane 800 makes, and one figure: `/leads` weighs 55.4 kB of 55 for a tele-caller. The limit stays. `fix/fu-error-words` takes the error sentences out of every staff page and goes to the merge before this branch.
+From seat 20's check, for seat 12 while the branch is open: **N1**, the form itself is remembered, not a yes or no, with a journey of four presses; **N3**, one line. Then the landing page's picture is made after N3. N2 and N4 are `main`'s and go on the lead's list.
+
 ### The pictures, 23-12-2026, seat 12 (lane 800)
 
 Made on the production build of `59ae09587` (the tip with `main` in it, `3e5a33a7c`), in the Linux image by `e2e:snap`, `public.spec.ts`, `privacy.spec.ts` and `session.spec.ts` alone, one project at a time, each run on a database made fresh for it (54331) and through the heavy-command lock. No page, spec, mask or threshold was changed.
@@ -366,6 +371,8 @@ The 47 are 28 journeys and the 19 of the set-up.
 **Mended:** nothing; no picture showed a fault of a page.
 
 **For the lead: one journey can fail GitHub's run,** which counts a flaky journey as a failure. "on paper the privacy notice is light, whatever the theme" (`public.spec.ts:53`) failed once in the dark update run, at line 68. Run alone, 40 times in each desktop project with no retry, it failed once in each: in light the colours after the switch to dark were still the light ones, and in dark the first reading, after the switch to light, was still the dark one. The journey reads the colours at once after `emulateMedia()`, while the app's theme script (`next-themes`, `app/providers.tsx`) sets `data-theme` on the page a moment later. That is the journey's haste and not the page's: paper takes its colours from CSS alone, and line 69, which reads them, never failed. I left it, as the lane asks for a report here. What I would do, not tried: wait in `looks()`, before the colours are read, for `html` to have `data-theme` equal to `colorScheme`; no assertion gets looser.
+
+**N1 and N3 of seat 20's check are still open.** The lead's note above came to the branch while the pictures were being made, and this lane is the pictures alone, so neither is in it. N3 (`xl:grid-cols-4`) changes the page only from 1024 to 1279 px: our `xl` starts at 1280, the width of the computer's pictures, and the phone's are 400, so by reading it needs no new picture of the landing page. N1 changes no look. The nine pictures that GitHub's run names are among the ten changed here; `two-factor-scan`, the tenth, stands behind `two-factor-enrol` in the same journey, which stopped there.
 
 ## Review
 
@@ -507,3 +514,80 @@ The old text is the same on this branch's base and on today's `main`. **No sente
 - The slot's database (54332) now holds the review's own people and three invented officers. The journeys need a fresh one.
 
 **The verdict: S1 blocks the merge.** With S1 fixed and tested the slice can go on; S2 is worth its fix in the same round, since it touches how every person signs in, and P1 to P5 cost little beside it. The rest are follow-ups.
+
+### The check of the fixes, 23-12-2026, seat 20 (lane 744), Opus 5.6 at high
+
+**The verdict: yes, it may be prepared for the merge.** S1 to S4 and P1 to P9 are closed for the cases the review named; S5 is left on purpose. No finding is High or Medium. Four are Low, N1 to N4, and none has to be mended first; N1 is worth its few lines while the branch is open.
+
+**What was read and run.** Run at `8099730fa` (the code of `d18ddcd32`), on its production build, with the slot's own database, stand-ins for the robot check and the leaked-password list, and nothing sent outside the machine. The lead's merge `3e5a33a7c` was only read, not run (below).
+
+#### Findings
+
+| # | Severity | Where | What goes wrong, and for whom | How confirmed | The smallest fix |
+|---|---|---|---|---|---|
+| N1 | Low | `components/auth/use-checked-form.ts:58-68` | **The sign-in form pressed more than once before the page's scripts arrive goes more than once** when the check answers at once. Two presses send two forms, and the first carries no answer. The right password still signs in. A wrong one, pressed three times or more, ends on "We couldn't confirm you're a person" and not on "That email and password don't match". The cause, by reading: one `ready` mark serves every form, so the next form waiting in line uses it up. The report's "goes once" holds for one press, which is all its journey tries; Send link went once however often it was pressed. | Running: 32 sign-ins of one to four presses, the same result each time, with a stand-in that takes an answer once, as the vendor says it does. No extra wrong try is counted then | Remember which form has waited (the form itself, not a yes or no) and drop any other that came before the scripts. Let the journey press three times |
+| N2 | Low, `main`'s | `session-gate.ts:108`, `(bos)/hr/salary-sheets/[month]/file/route.ts` | Someone signed out who opens a salary sheet's download address signs in and lands on an empty page: the address the app writes keeps the path without its query, and this file needs its query. | Running | Send that person to the month's page, not to the file |
+| N3 | Low | `(public)/page.tsx:127` | With officers named, an ordinary email on the landing page breaks before its last letters from 1024 px to somewhere under 1180 px ("privacy@shaktisupreme.exa", "mple"). It is P6 on the other page. | Running, 1024 and 1100 px; whole at 1180 | `xl:grid-cols-4` in place of `lg:` |
+| N4 | Low, `main`'s | `components/agents/print-sheet.tsx:9-15` | The assistants' review sheet, printed from the dark theme with backgrounds on, has a black edge round a white sheet. The sheet reads well. The rule is `main`'s; this round only moved its tokens. | Running, two PDFs; that it is `main`'s, by reading | Put `LightOnPaper` in the sheet as well |
+
+#### S1 to S5
+
+| # | Result | How |
+|---|---|---|
+| S1, the function | **Closed** | My own list, written before I read the builder's: 184 addresses, 19 things that are no text and 20 with another site inside the query or the fragment. None leaves our site or our screens, also when the answer is decoded up to three times. 159 of the 184 are not in the builder's list. 60,000 made at random (seed 744744): no fault. 10,919 answers given to Chromium itself: none leaves |
+| S1, wrongly refused | Nothing that matters | Filters, dates, a field twice, Hindi words, a coded space, slash, percent sign or backslash all come back. Only a space or a backslash left uncoded goes to Home, and a browser codes the space |
+| S1, the browser | **Closed** | 18 addresses, each with the hidden field put back by hand, for a person already signed in, and on the code page: always Home. Two each with a code and with a backup code, one through the set-up and six through the company switch: always Home. No request left the site. A real address with Hindi words, dates and a fragment came back whole on every way but the switch, where the query was tried and not the fragment |
+| The query and the fragment | They do nothing a direct link does not | No screen reads the fragment. A question in Ask's address is not asked. One address under our screens does act when opened: the salary sheet's file, which writes its download to the audit trail; it asks for the same grant as a direct link. A searched word stands in the addresses of `/sign-in` and `/two-factor` and in the referrer sent to our own site only; the server's log did not hold it, and error reports cut the query off (read) |
+| S2 | **Closed**, but for N1 | 20 trials: three forms, the check held back or blocked (Send it again only held back), leaving by a link, the logo, the foot's link and the browser's way back. The page was gone in under 0.1 s and nothing was sent, also when the check answered afterwards. Pressed six times while waiting: one form, on all three. One press before the scripts: one form. A check that never answers: refused after 10.4 s, and the next press works |
+| S2, no way past the check | Holds | The answer forged, taken out, emptied, doubled with a forged one, and the vendor unreachable: the server refused each |
+| S3 | **Closed** | Seven addresses with a field twice, as a list or empty: each opens its page |
+| S4 | **Closed** | With the session gone at step 3 the page says so and Sign out leads to sign-in; with a live session it ends it |
+| S5 | Left, as decided | `create-auth.ts` is as on `main` |
+
+**The other places that take an address.** I searched for them again and found none the table lacks that takes one from outside. Each verdict is right by reading. The push alert's `sitePath()`: 5 of my 184 pass it and would leave the site, a backslash and also a tab or a line break after the first slash, which the table does not name. Its text is made by `noticeHref()` from a notice's kind and ids, so nobody outside reaches it, and the follow-up stands.
+
+#### P1 to P9
+
+| # | Seen | |
+|---|---|---|
+| P1 | Closed | Twice the text size, a 70-letter address, after Send it again: 390 px of 390 |
+| P2 | Closed | No signal: the cursor is in the first box; two that differ: in the second; too short: in the first |
+| P3 | Closed | The glow stands clear of "12" at 768, 820 and 1280 px |
+| P4 | Closed | 16 px, and the ways on in one group, at three sizes |
+| P5 | Closed | 8 and 12 px of space inside the box, on the public pages and in the app |
+| P6 | Closed on the notice | Two, three and four officers, one with a 65-letter email: one in a row at 768, 820 and 1023 px, every ordinary email whole. See N3 for the landing page |
+| P7 | Closed | The notice and the codes from the dark theme, backgrounds on and off: dark on white, to the edge of the paper |
+| P8 | Closed | The credit's link is as high as its line and underlined |
+| P9 | Closed | The region is there and empty before, and the sentence comes into it. Not heard with a real screen reader |
+
+#### The pages, my own scores
+
+22 states looked at beside the drawing, in light and dark, at 1280, 820 and 390 px. axe found nothing in any of them, and no page is wider than its screen, also at 320 px and at twice the text size.
+
+| Point | Landing | Sign in | Forgotten password | New password | The code | The set-up | Privacy notice |
+|---|---|---|---|---|---|---|---|
+| 1 Tokens and shared parts | y | y | y | y | y | y | y |
+| 2 The layout of its kind | N3 | y | y | y | y | y | y |
+| 3 One place for actions | y | y | y | y | y | y | y |
+| 4 The way in and back | y | y | y | y | y | y | y |
+| 5 Plain words and states | y | N1 | y | y | y | y | P10, the adviser's |
+| 6 axe, targets, focus | y | y | y | y | y | y | y |
+| 7 Weight; Lighthouse | the report's figures; Lighthouse is CI's | the same | the same | the same | the same | the same | the same |
+| 8 Journeys and pictures | read, not run; the baselines are lane 800's | the same | the same | the same | the same | the same | the same |
+| 9 Beside the drawing | y | y | y | y | y | y | y |
+| **10 My score** | **8** | **9** | **9** | **9** | **9** | **9** | **9** |
+| What keeps it from 10 | On a phone the day is a long list that says "Done" or "To come" nine times (the kit's); N3 | The real check's look is not proven; N1 | The first step is long, as it names two emails | A leaked password is told only after sending | A lost phone with lost codes needs an Executive | Three things to do on step 3 | The wording, its day and P10 wait for the adviser |
+
+The landing page is at 9 on a computer and a tablet. Its 8 comes from the phone and is under the checklist's 9; the lead has already placed that change in the kit, so I do not hold the slice for it.
+
+#### The lead's merge, `3e5a33a7c`, by reading only
+
+**Nothing is lost.** Of the 35 files the fix round changed, `main` had changed three: `en.json`, SECURITY and the design system. The other 32 are the same to the letter after the merge. In `en.json` all 184 entries the slice changed and all 220 that `main` changed are there, and no entry was changed by both. Ten files of the whole slice were changed on both sides; in nine the slice's change is the same before and after, and the button list of the copy lint holds every key of both. Nothing on the merged branch uses the parts the slice removed. How the pages look with `main`'s newer kit was not seen.
+
+#### What was not checked
+
+- The merged code was not built, run or looked at; everything above was seen at `8099730fa`.
+- The journeys, `pnpm test:security`, `js-budget`, and the whole-repository lint and typecheck were not run. The unit tests of the slice's folders were: 214 passed in 16 files.
+- The real robot check, the real list of leaked passwords, Lighthouse, a real phone, an authenticator app opening from its link, and a real screen reader.
+- A link pressed after the wait, while the server is already answering a sign-in.
+- The slot's database (54332) holds the journeys' seed, the check's own people and four invented officers; the journeys and the pictures need a fresh one.
