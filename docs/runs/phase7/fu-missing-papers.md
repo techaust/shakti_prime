@@ -143,4 +143,8 @@ An earlier round showed no case for the owner's customer, so one was added (`3cc
 - No list or search changed, so there is no `EXPLAIN`.
 - No skill of the repository covers a changed definer; none was loaded.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved: the definer and its proof stand; go straight on. Point 3 whole, with these: `first-load.test.ts` gets its limit here too, since both branches that touch the file leave that case alone. `nudgeOutbox()` runs until a claim comes back empty, with a bound, and `handover.spec.ts`'s own save can go when `feat/vs-shell` has merged. And one more, since it stopped your suite: `dcr-loan-gates.test.ts:574` takes a price list of its own in place of the first row (`duplicates.test.ts` is `fix/fu-customers-across`'s). Take in `origin/main` (#475). Then `done`.
+
 ## Review
