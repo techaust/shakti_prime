@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by a definer |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026 |
-| State | early check being built (seat 1); production waits for it |
+| State | early check: built, waiting for the whole security run on a fresh database (seat 1); production waits for it |
 | Next step | the build lane, from `fix/fu-joined-customers` |
 
 ## Brief
@@ -45,6 +45,26 @@ A person asks for their data to be erased. When theirs is the only person on the
 
 ## Report
 
+### 23-12-2026, seat 1: questions for the lead
+Each with what the code does until it is answered.
+1. **A project's papers.** BLUEPRINT §7.9 keeps identity copies, bills and subsidy papers for the project's life and 8 years; point 3 says they go when it closes. *Now:* kept as before, with their reason; only an order under way is waited for. *Proposal:* keep it so, and let the blueprint hold.
+2. **Not recorded at the source** (stop trigger): a lead does not say who asked, nor a note, task or upload whom it is about. *Now:* what nothing else shows is asked of the handler. *Proposal:* one nullable `contact_id` on `opportunities`, set wherever a lead is made, in a slice of its own.
+3. **An erasure asked for by lead** takes every person of the customer. *Now:* unchanged, as documented. *Proposal:* refuse it when there are several, and ask for the person.
+4. **An order has no planned closing day.** *Now:* the request names the order, stays in hand, and the handler runs Erase again. *Proposal:* a nightly look that puts it back in front of the handler, later.
+5. **Outside this slice:** the text of agent drafts, a lead's facts in `agent_actions` and the words of outbound WhatsApp messages stay after any erasure. *Now:* unchanged. *Proposal:* a slice of its own.
+
+### 23-12-2026, seat 1: after the lead's whole run on `305732697` (2 failures)
+**The audit trail's guard** (`lead-anonymise.test.ts`, its expectation unchanged). The cause was this slice's: `app.audit_logs_append_only()` accepted the full blanking of any row named by its own id in `app.lead_anonymise_scope`, a refusal's included. `main` allows that only by the customer or lead of the row.
+- *Why a row must be named by itself at all:* on a customer others share, naming the customer in the scope deletes the assistants' traces and voice commands about it, and opens the notes and audit rows of its other people.
+- *What is open now, beyond `main`:* a row named by its own id may be blanked by exactly `app.audit_blank()`, and a note named by its own id, or a Co-pilot note named by its call, removed, **only while the scope names a person** (`app.erasing_a_person()`). No request role can write the scope; `app.erase_privacy_subject()` alone names a row that way.
+- *What stays refused:* a row named by its own id with no person beside it, any other change, any row not named, any removal from the audit trail. `privacy-items.test.ts` holds each.
+
+**What a join does to an item** (`KEYLESS_IDS`): it stays, since no join changes a record's id and the erasure reads again what each record is. `shared-erasure.test.ts` has three cases, "a join while a request is open": a choice stays with its record and what is new is asked; a choice about a record an undoing took away does nothing. The third found a fault, now fixed: a customer chosen to lose its name and then joined away could be called by someone of another customer the asker was on. It is called by its own people, and the erasure stops when there is none.
+
+**The base** is now `fix/fu-joined-customers` at `f5d7ff248`, with `fu-group-writes` and `fu-shell-search`; this slice's migrations are 0448 and 0449. In `shared-writes.ts`, `erase_privacy_left` stands under `customer`, as the erasure does. `privacy_request_items`, `app.choose_privacy_item()` and its command write one company's row with that company in the request, which the lists do not ask for.
+
+**Not run:** the three new or changed suites on Postgres since this merge. The slot's database has the old numbering applied and refuses the migrations.
+
 ### 23-12-2026, seat 1 (cloud worktree): the early check, before its whole security run
 **State:** the list, the definers, the commands and their tests are written and pushed, with no screen. The whole `pnpm test:security` has **not** run on the final code: taking the joins in rewrote a migration this slot's database already had, so it needs a fresh one. Until that run is green this is not the `early check` report.
 
@@ -71,12 +91,5 @@ A person asks for their data to be erased. When theirs is the only person on the
 - A kept chat on a shared number goes on under the other person's number.
 - *Erase* on a customer's name calls the customer by the person who has been on it longest, and clears its GSTIN.
 - The asker's own copy does not yet hold their records on a customer others share (the brief asks only that the other person's copy holds none of them). An undecided chat on a shared number stays in the copy of the person whose record it names.
-
-**Questions for the lead**
-1. BLUEPRINT §7.9 keeps a project's identity copies, bills and subsidy papers for its life and 8 years (field photos 5); point 3 says they are erased when it closes. Built: a project's papers stay as today, with their reason, and only an order under way is waited for. Which holds?
-2. Stop trigger, not recorded at the source: a lead has no "who asked", and a note, a task and an upload no "about whom". One nullable `contact_id` on `opportunities`, set where a lead is made, would answer for most of what is asked now.
-3. An erasure asked for by lead still erases every person of the customer, as documented. Proposal: refuse it and ask for the person when there are several.
-4. An order has no planned closing day, so the request names the order, and the handler runs Erase again when it closes. Is a nightly look wanted?
-5. Outside this slice, and so even for a person alone on a customer: the text of agent drafts and of a lead's facts in `agent_actions`, and the words of outbound WhatsApp messages, stay after an erasure.
 
 ## Review
