@@ -2,6 +2,7 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   signedInAs,
   snap,
   test,
@@ -23,6 +24,31 @@ test.describe('as an Executive', () => {
     await expectNoAxeViolations(page);
     // snap() leaves the main menu out of every picture (e2e/support/snap.ts).
     await snap(page, 'team-members');
+  });
+
+  test('changes a person only while every company they work in is viewed', async ({ page }) => {
+    // Kavita Rawat works in all four companies.
+    const note = page.getByRole('note').filter({ hasText: /^Some people here also work in/ });
+    const open = async () => {
+      await (
+        await hydrated(page.getByRole('button', { name: 'Actions for Kavita Rawat' }))
+      ).click();
+      const items = page.getByRole('menu').getByRole('menuitem');
+      await expect(items.filter({ hasText: 'Sign-ins' })).toBeVisible();
+      return items.filter({
+        hasText: /^(Change roles|Suspend|Reactivate|Reset authenticator app)$/,
+      });
+    };
+    await page.goto('/admin/users');
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(note).toBeVisible();
+    await expect(await open()).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+
+    await showCompany(page, 'All companies');
+    await expect(note).toHaveCount(0);
+    await expect(await open()).toHaveText(['Change roles', 'Suspend']);
   });
 
   test('activity log', async ({ page }) => {

@@ -27,7 +27,7 @@ import { useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { userActions } from '../../screens/user-roles';
+import { needsEveryCompany, userActions } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
@@ -241,6 +241,11 @@ export function UsersScreen({
         </Button>
       </div>
       <FailureMessage failure={failure} />
+      {!rows.some((u) => needsEveryCompany(u, selfId)) ? null : (
+        <p role="note" className="bg-info-soft border-border rounded-md border px-4 py-3">
+          {t('groupNote')}
+        </p>
+      )}
       <DataGrid
         caption={t('caption')}
         columns={columns}

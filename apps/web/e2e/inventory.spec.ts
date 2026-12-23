@@ -194,7 +194,16 @@ test.describe('as an Executive, the stock screens', () => {
       page.getByRole('button', { name: `Print labels for ${hub.name}`, exact: true }),
     ).toBeVisible();
     await expect(changes).toHaveCount(0);
+    // A bin's menu prints its label and offers no change either.
+    const menuOf = page.getByRole('region', { name: `${hub.name} (${hub.code})` });
+    const actions = menuOf.getByRole('button', { name: /^Actions for / }).filter({ visible: true });
+    await (await hydrated(actions.first())).click();
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([
+      'Print the label',
+      'Print the label again',
+    ]);
     await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
 
     await showCompany(page, 'All companies');
     await expect(note).toHaveCount(0);

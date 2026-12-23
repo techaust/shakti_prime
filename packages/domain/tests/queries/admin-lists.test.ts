@@ -88,6 +88,7 @@ describe('listUsers', () => {
       { entityId: 2, roleKey: 'store_manager', teamId: null },
     ]);
     expect(Object.keys(found ?? {}).sort()).toEqual([
+      'canChangeAccess',
       'displayName',
       'email',
       'entityRoles',
@@ -98,6 +99,24 @@ describe('listUsers', () => {
       'theme',
       'twoFactorEnabled',
       'updatedAt',
+    ]);
+  });
+
+  it('says of each whether every company they work in is in the request, as the commands ask', async () => {
+    const can = async (entityIds: number[]) => {
+      const page = await asPrincipal(principalFor('executive', entityIds), (ctx) =>
+        listUsers(ctx, { limit: 3, cursor: start }),
+      );
+      return page.items.map((u) => [u.id, u.canChangeAccess]);
+    };
+    expect(await can([1])).toEqual([
+      [inBoth.id, false],
+      [third.id, true],
+    ]);
+    expect(await can([1, 2])).toEqual([
+      [inBoth.id, true],
+      [onlyTwo.id, true],
+      [third.id, true],
     ]);
   });
 

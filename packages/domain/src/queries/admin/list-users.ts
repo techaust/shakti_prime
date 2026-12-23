@@ -21,6 +21,7 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
+import { canChangeAccess } from './user-dto';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -52,7 +53,7 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
   });
 
   const rows = await ctx.tx
-    .select({ user: u, sortValue: sortText(order) })
+    .select({ user: u, sortValue: sortText(order), canChangeAccess })
     .from(u)
     .where(
       and(
@@ -68,7 +69,7 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
     .orderBy(...orderTerms(order))
     .limit(input.limit + 1);
 
-  const page = rows.map((r) => r.user).slice(0, input.limit);
+  const page = rows.slice(0, input.limit);
   const roles =
     page.length === 0
       ? []
@@ -84,13 +85,13 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
           .where(
             inArray(
               uer.userId,
-              page.map((r) => r.id),
+              page.map((r) => r.user.id),
             ),
           )
           .orderBy(asc(uer.entityId));
   const last = rows.slice(0, input.limit).at(-1);
   return UserPageDto.parse({
-    items: page.map((user) =>
+    items: page.map(({ user, canChangeAccess }) =>
       UserDto.parse({
         id: user.id,
         email: user.email,
@@ -107,6 +108,7 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
             roleKey: StaffRoleKeySchema.parse(r.roleKey),
             teamId: r.teamId,
           })),
+        canChangeAccess,
         updatedAt: user.updatedAt.toISOString(),
       }),
     ),
