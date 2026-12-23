@@ -52,8 +52,10 @@ describe('the field list', () => {
 });
 
 describe('stepOf and stepStatus', () => {
-  it('puts every job state at a step', () => {
-    const steps = Object.fromEntries(ImportJobStateSchema.options.map((s) => [s, stepOf(s)]));
+  it('puts every job state at a step, but that of an import thrown away, which shows none', () => {
+    const steps = Object.fromEntries(
+      ImportJobStateSchema.options.filter((s) => s !== 'discarded').map((s) => [s, stepOf(s)]),
+    );
     expect(steps).toEqual({
       uploaded: 'map',
       mapped: 'check',

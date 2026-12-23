@@ -1,17 +1,16 @@
 'use client';
 
-import type { ImportJobState } from '@shakti/contracts';
 import { cn } from '@shakti/ui';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { IMPORT_STEPS, stepStatus } from '../../screens/import-wizard';
+import { IMPORT_STEPS, stepStatus, type ImportStepState } from '../../screens/import-wizard';
 
 /**
  * The four steps of an import, with the one the job waits at marked. Before a job exists (the
  * upload form) the first step is current. On a phone only the current step keeps its name on
  * screen; the others keep theirs for screen readers.
  */
-export function ImportSteps({ state }: { state: ImportJobState | undefined }) {
+export function ImportSteps({ state }: { state: ImportStepState | undefined }) {
   const t = useTranslations('imports.steps');
   return (
     <nav aria-label={t('label')}>

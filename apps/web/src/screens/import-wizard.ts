@@ -214,8 +214,11 @@ export function isDefaultable(
 export const IMPORT_STEPS = ['upload', 'map', 'check', 'add'] as const;
 export type ImportStep = (typeof IMPORT_STEPS)[number];
 
+/** The states with a place among the steps: an import thrown away has none, and its page shows none. */
+export type ImportStepState = Exclude<ImportJobState, 'discarded'>;
+
 /** The step a job in this state is waiting at; a finished job stays on the last step. */
-export function stepOf(state: ImportJobState): ImportStep {
+export function stepOf(state: ImportStepState): ImportStep {
   switch (state) {
     case 'uploaded':
       return 'map';
@@ -228,7 +231,7 @@ export function stepOf(state: ImportJobState): ImportStep {
 }
 
 /** Whether a step is behind the job, is where it waits, or is still to come. */
-export function stepStatus(step: ImportStep, state: ImportJobState): 'done' | 'current' | 'next' {
+export function stepStatus(step: ImportStep, state: ImportStepState): 'done' | 'current' | 'next' {
   const finished = state === 'committed' || state === 'rolled_back';
   const at = IMPORT_STEPS.indexOf(stepOf(state));
   const index = IMPORT_STEPS.indexOf(step);

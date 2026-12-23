@@ -181,6 +181,21 @@ describe('the end of an import', () => {
     );
   });
 
+  it('says of an import thrown away that nothing was added, with no step, count or undo', () => {
+    const page = render({ state: 'discarded', purgedAt: at }, { to: '/procurement/vendors' });
+    expect(page).toContain(en.imports.done.discardedTitle);
+    expect(page).toContain(en.imports.done.discardedIntro);
+    for (const absent of [
+      en.imports.steps.label,
+      en.imports.reconcile.title,
+      en.imports.done.rollback,
+      check.correctRows,
+      'See the vendors',
+    ]) {
+      expect(page).not.toContain(absent);
+    }
+  });
+
   it('names a sold product by its serial number, never by a customer name its file has none of', () => {
     const page = render({
       kind: 'installed_base',
