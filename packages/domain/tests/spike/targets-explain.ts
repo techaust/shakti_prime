@@ -4,9 +4,12 @@
 // quotes, 200 dealers with credit entries, 600 targets) and prints `EXPLAIN (ANALYZE, BUFFERS)`
 // for the progress definer, the target in force, the history, the pipeline by stage, the response
 // times, the month's sales and the dealer credit counts, run under the policies as the callers,
-// team lead, General Manager, Executive and Accounts run them. Everything it made is removed at
+// team lead, General Manager, Executive and Accounts run them. The grid of the Targets page
+// (docs/runs/phase7/vs-insight.md) is explained statement by statement, and timed over 100 runs on
+// both pools, as the team lead, the General Manager and the Executive. Everything it made is removed at
 // the end. Local database only (prepareDatabase refuses any other host). Not part of CI.
 import { newId, type Principal } from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
@@ -26,12 +29,15 @@ import {
   responseTimeSql,
   salesThisMonthSql,
 } from '../../src/queries/home/home';
+import { explainQuery } from './job-costs-explain';
+import { timed } from './finance-volume';
 import { periodBounds, periodStartOn } from '../../src/sales/targets';
 import { teamQueueCountsSql } from '../../src/queries/calls/call-queue';
 import {
   effectiveTargetsSql,
   targetActualsSql,
   targetHistorySql,
+  targetsGrid,
   currentStarts,
 } from '../../src/queries/sales/targets';
 
@@ -188,6 +194,16 @@ async function main() {
     caller,
     effectiveTargetsSql(E, 'caller', [caller.id], starts),
   );
+  for (const [who, name] of [
+    [lead, 'team lead'],
+    [gm, 'GM'],
+    [exec, 'Executive'],
+  ] as const) {
+    const label = `the grid of this month, the ${name}`;
+    const grid = (ctx: RequestContext) => targetsGrid(ctx, { entityId: E }, NOW);
+    await explainQuery(label, who, false, grid);
+    for (const reader of [false, true]) await timed(label, who, reader, grid);
+  }
   await explain('history, the team lead', lead, targetHistorySql(E, 30));
   await explain('history, the GM', gm, targetHistorySql(E, 30));
   await explain('home queue counts, a caller', caller, teamQueueCountsSql([caller.id], [E], NOW));
