@@ -365,7 +365,7 @@ Tier A, the second of two, Opus 5.6 at high, on `review/fu-customers-across-2`. 
 - **One company failing** (a policy that errors for company 2 alone, removed after): customers, inbox, chats and duplicates each say "Something went wrong on our side" with a reference, and never a short list as if it were all. **One company slow:** the whole page waits for it, up to the 30-second limit, then says the same.
 - On the phone the company switcher runs under the search icon, as the builder reported (the shell's).
 
-**Plans and times at volume.** 110,427 relationships, 25,000 customers in each company and a tenth shared, 20 teams in each, 100,332 leads, 20,042 chats, 12,922 inbox items, 10,042 pairs; 25 runs each on 4 processors; p50 / p95 ms on `app_reader`. On `app_user` nearly all are within 15 % of these; the General Manager's and one company's search are up to 30 % slower there.
+**Plans and times at volume.** 110,427 relationships, 25,000 customers in each company and a tenth shared, 20 teams in each, 100,332 leads, 20,042 chats, 12,922 inbox items, 10,042 pairs; 25 runs each on 4 processors; p50 / p95 ms on `app_reader`. On `app_user` the 50th percentiles are within about 16 % of these, but for the General Manager's and one company's customer search, 30 % and 18 % slower there; the 95th vary more.
 
 | Read | General Manager, one read | Team lead, one company | Team lead, four | Reads, connections at once |
 |---|---|---|---|---|
