@@ -16,6 +16,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { LocalityOptions, PinHint, usePinLookup } from './pin-lookup';
+import { useFormGuard } from './use-form-guard';
 
 const FIELDS = [
   'entityId',
@@ -57,6 +58,7 @@ export function WalkInForm({
   const { setPin, found } = usePinLookup();
   const nameRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const guard = useFormGuard(formRef);
   const offered = entityId === undefined ? [] : pipelinesFor(pipelines, entityId);
   const segment = offered.find((p) => p.key === pipelineKey)?.segment;
   const asksPlace = segment === undefined || WALK_IN_KINDS[segment].site !== undefined;
@@ -106,154 +108,171 @@ export function WalkInForm({
         setPipelineKey('');
         setPin('');
         nameRef.current?.focus();
+        guard.saved();
       },
     );
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-5" noValidate>
-      {companies.length === 1 ? (
-        <input type="hidden" name="entityId" value={String(companies[0]?.id ?? '')} />
-      ) : (
-        <Field id="walk-in-company" label={t('company')} error={fieldError('entityId')}>
-          <Select
-            name="entityId"
+    <>
+      <form
+        ref={formRef}
+        onSubmit={submit}
+        {...guard.boxes}
+        className="flex flex-col gap-5"
+        noValidate
+      >
+        {companies.length === 1 ? (
+          <input type="hidden" name="entityId" value={String(companies[0]?.id ?? '')} />
+        ) : (
+          <Field id="walk-in-company" label={t('company')} error={fieldError('entityId')}>
+            <Select
+              name="entityId"
+              required
+              value={entityId === undefined ? '' : String(entityId)}
+              onChange={(e) => {
+                const next = Number(e.currentTarget.value);
+                setEntityId(Number.isInteger(next) && next > 0 ? next : undefined);
+                setPipelineKey('');
+              }}
+            >
+              <option value="">{t('choose')}</option>
+              {companies.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        <Field id="walk-in-name" label={t('name')} error={fieldError('contact.name')}>
+          <Input
+            ref={nameRef}
+            name="name"
             required
-            value={entityId === undefined ? '' : String(entityId)}
-            onChange={(e) => {
-              const next = Number(e.currentTarget.value);
-              setEntityId(Number.isInteger(next) && next > 0 ? next : undefined);
-              setPipelineKey('');
-            }}
-          >
-            <option value="">{t('choose')}</option>
-            {companies.map((c) => (
-              <option key={c.id} value={String(c.id)}>
-                {c.name}
+            minLength={2}
+            maxLength={120}
+            autoComplete="off"
+          />
+        </Field>
+        <Field
+          id="walk-in-phone"
+          label={t('phone')}
+          helper={t('phoneHelper')}
+          error={fieldError('contact.phone')}
+        >
+          <Input
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            required
+            maxLength={20}
+            autoComplete="off"
+          />
+        </Field>
+        <Field id="walk-in-language" label={t('language')}>
+          <Select name="language" defaultValue="hinglish">
+            {CUSTOMER_LANGUAGES.map((language) => (
+              <option key={language} value={language}>
+                {leads(`language.${language}`)}
               </option>
             ))}
           </Select>
         </Field>
-      )}
-      <Field id="walk-in-name" label={t('name')} error={fieldError('contact.name')}>
-        <Input
-          ref={nameRef}
-          name="name"
-          required
-          minLength={2}
-          maxLength={120}
-          autoComplete="off"
-        />
-      </Field>
-      <Field
-        id="walk-in-phone"
-        label={t('phone')}
-        helper={t('phoneHelper')}
-        error={fieldError('contact.phone')}
-      >
-        <Input name="phone" type="tel" inputMode="tel" required maxLength={20} autoComplete="off" />
-      </Field>
-      <Field id="walk-in-language" label={t('language')}>
-        <Select name="language" defaultValue="hinglish">
-          {CUSTOMER_LANGUAGES.map((language) => (
-            <option key={language} value={language}>
-              {leads(`language.${language}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field
-        id="walk-in-interest"
-        label={t('interest')}
-        error={fieldError('pipelineKey') ?? fieldError('account.type')}
-      >
-        <Select
-          name="pipelineKey"
-          required
-          value={pipelineKey}
-          onChange={(e) => {
-            setPipelineKey(e.currentTarget.value);
-          }}
+        <Field
+          id="walk-in-interest"
+          label={t('interest')}
+          error={fieldError('pipelineKey') ?? fieldError('account.type')}
         >
-          <option value="">{t('choose')}</option>
-          {offered.map((p) => (
-            <option key={p.id} value={p.key}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {asksPlace ? (
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Field
-            id="walk-in-village"
-            label={t('village')}
-            helper={t('placeHelper')}
-            error={villageNeeded ? t('villageNeeded') : fieldError('site.village')}
+          <Select
+            name="pipelineKey"
+            required
+            value={pipelineKey}
+            onChange={(e) => {
+              setPipelineKey(e.currentTarget.value);
+            }}
           >
-            <Input
-              name="village"
-              maxLength={120}
-              autoComplete="off"
-              list="walk-in-village-offices"
-            />
-          </Field>
-          <LocalityOptions id="walk-in-village-offices" found={found} />
-          <Field
-            id="walk-in-pin"
-            label={t('pin')}
-            helper={found === undefined ? undefined : <PinHint found={found} />}
-            error={fieldError('site.pin')}
-          >
-            <Input
-              name="pin"
-              inputMode="numeric"
-              maxLength={6}
-              autoComplete="postal-code"
-              onChange={(e) => {
-                setPin(e.currentTarget.value);
-              }}
-            />
-          </Field>
+            <option value="">{t('choose')}</option>
+            {offered.map((p) => (
+              <option key={p.id} value={p.key}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {asksPlace ? (
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Field
+              id="walk-in-village"
+              label={t('village')}
+              helper={t('placeHelper')}
+              error={villageNeeded ? t('villageNeeded') : fieldError('site.village')}
+            >
+              <Input
+                name="village"
+                maxLength={120}
+                autoComplete="off"
+                list="walk-in-village-offices"
+              />
+            </Field>
+            <LocalityOptions id="walk-in-village-offices" found={found} />
+            <Field
+              id="walk-in-pin"
+              label={t('pin')}
+              helper={found === undefined ? undefined : <PinHint found={found} />}
+              error={fieldError('site.pin')}
+            >
+              <Input
+                name="pin"
+                inputMode="numeric"
+                maxLength={6}
+                autoComplete="postal-code"
+                onChange={(e) => {
+                  setPin(e.currentTarget.value);
+                }}
+              />
+            </Field>
+          </div>
+        ) : null}
+        <Field
+          id="walk-in-referral"
+          label={t('referral')}
+          helper={t('referralHelper')}
+          error={fieldError('referralCode')}
+        >
+          <Input
+            name="referralCode"
+            maxLength={12}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
+        </Field>
+        {consent === undefined ? null : (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-text-muted mb-1 text-sm font-medium">{t('consent')}</legend>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="consent"
+                value="yes"
+                className="accent-accent mt-0.5 size-4 shrink-0 cursor-pointer"
+              />
+              {consent.text}
+            </label>
+            {fieldError('consent') === undefined ? null : (
+              <p className="text-danger text-sm">{fieldError('consent')}</p>
+            )}
+          </fieldset>
+        )}
+        <FailureMessage failure={formFailure} />
+        <div className="flex justify-end">
+          <Button type="submit" pending={pending} className="max-sm:w-full">
+            {t('walkInSubmit')}
+          </Button>
         </div>
-      ) : null}
-      <Field
-        id="walk-in-referral"
-        label={t('referral')}
-        helper={t('referralHelper')}
-        error={fieldError('referralCode')}
-      >
-        <Input
-          name="referralCode"
-          maxLength={12}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-        />
-      </Field>
-      {consent === undefined ? null : (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-text-muted mb-1 text-sm font-medium">{t('consent')}</legend>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="consent"
-              value="yes"
-              className="accent-accent mt-0.5 size-4 shrink-0 cursor-pointer"
-            />
-            {consent.text}
-          </label>
-          {fieldError('consent') === undefined ? null : (
-            <p className="text-danger text-sm">{fieldError('consent')}</p>
-          )}
-        </fieldset>
-      )}
-      <FailureMessage failure={formFailure} />
-      <div className="flex justify-end">
-        <Button type="submit" pending={pending} className="max-sm:w-full">
-          {t('walkInSubmit')}
-        </Button>
-      </div>
-    </form>
+      </form>
+      {guard.question}
+    </>
   );
 }

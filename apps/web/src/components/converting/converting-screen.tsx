@@ -35,6 +35,7 @@ import { leadHeader, useLeadQuestions } from '../leads/lead-actions';
 import { useSizeWords } from '../leads/lead-band';
 import { LeadBody } from '../leads/lead-body';
 import { leadPlace } from '../leads/lead-place';
+import { askFirst } from '../leads/use-form-guard';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
@@ -144,9 +145,11 @@ export function ConvertingScreen({
 
   const openLead = useCallback(
     (ref: { entityId: number; opportunityId: string }, to: LeadPageTab = 'size') => {
-      open(ref, () => {
-        setTab(to);
-        setQuoting(false);
+      askFirst(() => {
+        open(ref, () => {
+          setTab(to);
+          setQuoting(false);
+        });
       });
     },
     [open],
@@ -213,9 +216,25 @@ export function ConvertingScreen({
     else buttons.current.set(key, button);
   };
 
-  const onTab = useCallback((next: LeadPageTab) => {
-    setTab(next);
-    setQuoting(false);
+  const onTab = useCallback(
+    (next: LeadPageTab, then?: () => void) => {
+      if (next === tab && !quoting) {
+        then?.();
+        return;
+      }
+      askFirst(() => {
+        setTab(next);
+        setQuoting(false);
+        then?.();
+      });
+    },
+    [tab, quoting],
+  );
+  const onQuoting = useCallback((open: boolean, then?: () => void) => {
+    askFirst(() => {
+      setQuoting(open);
+      then?.();
+    });
   }, []);
   const mayQuote = lead !== null && lead.can.quote && lead.state === 'open';
   const outcomes = lead?.dispositions;
@@ -251,22 +270,27 @@ export function ConvertingScreen({
           if (first !== undefined) openLead(first, tabOfAction(first));
           break;
         case 'log':
-          onTab('calls');
-          focusSoon(bodyRef.current, 'li > button[aria-keyshortcuts]');
+          onTab('calls', () => {
+            focusSoon(bodyRef.current, 'li > button[aria-keyshortcuts]');
+          });
           break;
         case 'callback': {
           const outcome = outcomes?.find((d) => d.nextAction === 'callback');
-          onTab('calls');
-          if (outcome !== undefined) pick(outcome);
+          onTab('calls', () => {
+            if (outcome !== undefined) pick(outcome);
+          });
           break;
         }
         case 'sizing':
-          onTab('size');
-          focusSoon(bodyRef.current, 'form select, form input');
+          onTab('size', () => {
+            focusSoon(bodyRef.current, 'form select, form input');
+          });
           break;
         case 'quote':
-          setQuoting(true);
-          focusSoon(bodyRef.current, 'form select, form input, [role="status"] a');
+          if (quoting) break;
+          onQuoting(true, () => {
+            focusSoon(bodyRef.current, 'form select, form input, [role="status"] a');
+          });
           break;
         case 'dial':
           press();
@@ -295,6 +319,7 @@ export function ConvertingScreen({
     moveTo,
     openLead,
     onTab,
+    onQuoting,
     press,
     pick,
   ]);
@@ -435,7 +460,7 @@ export function ConvertingScreen({
                 quote: {
                   making: quoting,
                   onMake: () => {
-                    setQuoting(true);
+                    onQuoting(true);
                   },
                 },
                 messages: {
@@ -456,7 +481,7 @@ export function ConvertingScreen({
                   tab={tab}
                   onTab={onTab}
                   quoting={quoting}
-                  onQuoting={setQuoting}
+                  onQuoting={onQuoting}
                   call={call}
                   copilot={copilot}
                   keys={keys}

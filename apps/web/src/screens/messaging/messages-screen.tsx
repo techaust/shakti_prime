@@ -18,6 +18,7 @@ import {
 import { listChats, recheckChats } from '../../actions/messaging';
 import { ShortTime } from '../../components/calling/near-time';
 import { PartFailure, SignalPlace } from '../../components/calling/signal';
+import { askFirst } from '../../components/leads/use-form-guard';
 import { settle } from '../../components/screens/settle';
 import { useQuery } from '../../components/screens/use-command';
 import { isTypingTarget } from '../calling';
@@ -192,13 +193,20 @@ export function MessagesScreen({
   const chosenId = beside?.threadId;
 
   const choose = useCallback(
-    (chat: { id: string; entityId: number }) => {
+    (chat: { id: string; entityId: number }, then?: () => void) => {
+      if (chat.id === chosenId) {
+        then?.();
+        return;
+      }
       const href = chatHref(view, { entityId: chat.entityId, threadId: chat.id });
       // Beside its list a chat is no step of its own, so the way back leaves the page.
-      if (wide) window.history.replaceState(null, '', href);
-      else window.history.pushState(null, '', href);
+      askFirst(() => {
+        if (wide) window.history.replaceState(null, '', href);
+        else window.history.pushState(null, '', href);
+        then?.();
+      });
     },
-    [view, wide],
+    [view, wide, chosenId],
   );
 
   // The list is read again while the page is in view and when it comes back into view, so an
@@ -237,8 +245,7 @@ export function MessagesScreen({
         const next = items[key === 'j' ? Math.min(at + 1, items.length - 1) : Math.max(at - 1, 0)];
         if (next === undefined) return;
         e.preventDefault();
-        choose(next);
-        rows.current.get(next.id)?.focus();
+        choose(next, () => rows.current.get(next.id)?.focus());
       } else if (key === 'r' && reply.current !== null) {
         e.preventDefault();
         reply.current.focus();
@@ -333,7 +340,9 @@ export function MessagesScreen({
           <button
             type="button"
             onClick={() => {
-              window.history.pushState(null, '', chatHref(view));
+              askFirst(() => {
+                window.history.pushState(null, '', chatHref(view));
+              });
             }}
           >
             <BackIcon aria-hidden className="size-4" />

@@ -12,6 +12,7 @@ import { useNearMoment } from '../../components/calling/near-time';
 import { neverAnswered } from '../../components/calling/signal';
 import { FailureMessage } from '../../components/screens/failure';
 import { useCommand, type CommandFailure } from '../../components/screens/use-command';
+import { useLeaveGuard } from '../../components/screens/use-leave-guard';
 import type { Draft } from '../concierge/draft-line';
 
 /** The longest reply the assistant's draft may be changed to; a person's own holds more. */
@@ -83,6 +84,7 @@ export const ReplyBox = forwardRef<
   }
   const draft = read !== undefined && read.itemId === taken?.itemId ? read : undefined;
   const way = replyWay(body, draft);
+  const guard = useLeaveGuard(!untouched);
 
   const send = useCommand(sendWhatsAppMessage, `send:${threadId}`);
   const approve = useCommand(approveSuggestion, `draft-send:${threadId}`);
@@ -127,62 +129,65 @@ export const ReplyBox = forwardRef<
   }
 
   return (
-    <form
-      aria-label={t('label')}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-      className="md:border-border-strong md:focus-within:border-focus flex min-w-0 flex-col gap-2 md:rounded-xl md:border md:p-3.5"
-      data-testid="reply-box"
-    >
-      {draft === undefined ? null : (
-        <p id={`${id}-draft`} className="text-text-muted text-body-dense flex items-start gap-2">
-          <GoodToKnowIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">{t(way === 'own' ? 'tooLong' : 'drafted')}</span>
-        </p>
-      )}
-      <label htmlFor={`${id}-body`} className="sr-only">
-        {thread('reply')}
-      </label>
-      <Textarea
-        id={`${id}-body`}
-        ref={ref}
-        rows={3}
-        maxLength={OWN_MAX}
-        value={body}
-        placeholder={t('write')}
-        aria-describedby={
-          draft === undefined ? `${id}-until ${id}-care` : `${id}-draft ${id}-until ${id}-care`
-        }
-        onChange={(event) => {
-          setBody(event.target.value);
+    <>
+      <form
+        aria-label={t('label')}
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
         }}
-        className="max-h-60 md:border-0 md:bg-transparent md:p-0 md:outline-none"
-      />
-      <NotSent failure={failure} />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="text-text-muted text-caption min-w-0 grow basis-52">
-          <span id={`${id}-until`} className="block">
-            {windowOpenUntil === null ? null : t.rich('until', near(windowOpenUntil))}
-          </span>
-          <span id={`${id}-care`} className="block max-md:sr-only">
-            {thread('replyHelper')}
-          </span>
-        </p>
-        <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-          {draft === undefined && body === '' ? null : (
-            <Button type="button" variant="secondary" disabled={pending} onClick={clear}>
-              {t('clear')}
+        className="md:border-border-strong md:focus-within:border-focus flex min-w-0 flex-col gap-2 md:rounded-xl md:border md:p-3.5"
+        data-testid="reply-box"
+      >
+        {draft === undefined ? null : (
+          <p id={`${id}-draft`} className="text-text-muted text-body-dense flex items-start gap-2">
+            <GoodToKnowIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0">{t(way === 'own' ? 'tooLong' : 'drafted')}</span>
+          </p>
+        )}
+        <label htmlFor={`${id}-body`} className="sr-only">
+          {thread('reply')}
+        </label>
+        <Textarea
+          id={`${id}-body`}
+          ref={ref}
+          rows={3}
+          maxLength={OWN_MAX}
+          value={body}
+          placeholder={t('write')}
+          aria-describedby={
+            draft === undefined ? `${id}-until ${id}-care` : `${id}-draft ${id}-until ${id}-care`
+          }
+          onChange={(event) => {
+            setBody(event.target.value);
+          }}
+          className="max-h-60 md:border-0 md:bg-transparent md:p-0 md:outline-none"
+        />
+        <NotSent failure={failure} />
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="text-text-muted text-caption min-w-0 grow basis-52">
+            <span id={`${id}-until`} className="block">
+              {windowOpenUntil === null ? null : t.rich('until', near(windowOpenUntil))}
+            </span>
+            <span id={`${id}-care`} className="block max-md:sr-only">
+              {thread('replyHelper')}
+            </span>
+          </p>
+          <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+            {draft === undefined && body === '' ? null : (
+              <Button type="button" variant="secondary" disabled={pending} onClick={clear}>
+                {t('clear')}
+              </Button>
+            )}
+            <Button type="submit" pending={pending} disabled={body.trim() === ''}>
+              <SendIcon aria-hidden />
+              {thread('send')}
             </Button>
-          )}
-          <Button type="submit" pending={pending} disabled={body.trim() === ''}>
-            <SendIcon aria-hidden />
-            {thread('send')}
-          </Button>
+          </div>
         </div>
-      </div>
-    </form>
+      </form>
+      {guard.question}
+    </>
   );
 });
 
@@ -211,91 +216,97 @@ export function ReadyMessage({
   const [tried, setTried] = useState(false);
   const chosen = view.templates.find((template) => template.name === name);
   const { windowOpen } = view.thread;
+  const guard = useLeaveGuard(values.some((value) => value.trim() !== ''));
   return (
-    <form
-      noValidate
-      aria-label={t('readyLabel')}
-      onSubmit={(event) => {
-        event.preventDefault();
-        setTried(true);
-        if (send.pending || chosen === undefined || values.some((v) => v.trim() === '')) return;
-        send.run(
-          {
-            entityId,
-            threadId: view.thread.id,
-            kind: 'template',
-            templateName: chosen.name,
-            params: values,
-          },
-          () => {
-            toast.success(thread('sent'));
-            onSent();
-          },
-        );
-      }}
-      className="md:border-border-strong flex min-w-0 flex-col gap-3 md:rounded-xl md:border md:p-3.5"
-    >
-      {windowOpen ? null : <p>{t('windowClosed')}</p>}
-      {view.templates.length === 0 ? (
-        <p className="text-text-muted">{t('noReady')}</p>
-      ) : (
-        <>
-          <Field
-            id={`${id}-ready`}
-            label={t('ready')}
-            error={tried && chosen === undefined ? t('chooseReady') : undefined}
-          >
-            <Select
-              value={name}
-              onChange={(event) => {
-                const next = view.templates.find((tpl) => tpl.name === event.target.value);
-                setName(event.target.value);
-                setTried(false);
-                setValues(next === undefined ? [] : next.params.map(() => ''));
-              }}
-            >
-              <option value="" disabled>
-                {t('chooseReady')}
-              </option>
-              {view.templates.map((template) => (
-                <option key={template.id} value={template.name}>
-                  {template.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {chosen?.params.map((meaning, index) => (
+    <>
+      <form
+        noValidate
+        aria-label={t('readyLabel')}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setTried(true);
+          if (send.pending || chosen === undefined || values.some((v) => v.trim() === '')) return;
+          send.run(
+            {
+              entityId,
+              threadId: view.thread.id,
+              kind: 'template',
+              templateName: chosen.name,
+              params: values,
+            },
+            () => {
+              setValues([]);
+              setName('');
+              toast.success(thread('sent'));
+              onSent();
+            },
+          );
+        }}
+        className="md:border-border-strong flex min-w-0 flex-col gap-3 md:rounded-xl md:border md:p-3.5"
+      >
+        {windowOpen ? null : <p>{t('windowClosed')}</p>}
+        {view.templates.length === 0 ? (
+          <p className="text-text-muted">{t('noReady')}</p>
+        ) : (
+          <>
             <Field
-              key={`${chosen.name}-${String(index)}`}
-              id={`${id}-value-${String(index)}`}
-              label={meaning}
-              error={tried && (values[index] ?? '').trim() === '' ? t('fillIn') : undefined}
+              id={`${id}-ready`}
+              label={t('ready')}
+              error={tried && chosen === undefined ? t('chooseReady') : undefined}
             >
-              <Input
-                maxLength={1024}
-                value={values[index] ?? ''}
+              <Select
+                value={name}
                 onChange={(event) => {
-                  setValues((all) => all.map((v, i) => (i === index ? event.target.value : v)));
+                  const next = view.templates.find((tpl) => tpl.name === event.target.value);
+                  setName(event.target.value);
+                  setTried(false);
+                  setValues(next === undefined ? [] : next.params.map(() => ''));
                 }}
-              />
+              >
+                <option value="" disabled>
+                  {t('chooseReady')}
+                </option>
+                {view.templates.map((template) => (
+                  <option key={template.id} value={template.name}>
+                    {template.label}
+                  </option>
+                ))}
+              </Select>
             </Field>
-          ))}
-        </>
-      )}
-      <NotSent failure={send.failure} />
-      <div className="flex flex-wrap justify-end gap-2 max-md:[&>*]:flex-1">
-        {onClose === undefined ? null : (
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('writeOwn')}
-          </Button>
+            {chosen?.params.map((meaning, index) => (
+              <Field
+                key={`${chosen.name}-${String(index)}`}
+                id={`${id}-value-${String(index)}`}
+                label={meaning}
+                error={tried && (values[index] ?? '').trim() === '' ? t('fillIn') : undefined}
+              >
+                <Input
+                  maxLength={1024}
+                  value={values[index] ?? ''}
+                  onChange={(event) => {
+                    setValues((all) => all.map((v, i) => (i === index ? event.target.value : v)));
+                  }}
+                />
+              </Field>
+            ))}
+          </>
         )}
-        {view.templates.length === 0 ? null : (
-          <Button type="submit" pending={send.pending}>
-            <SendIcon aria-hidden />
-            {thread('send')}
-          </Button>
-        )}
-      </div>
-    </form>
+        <NotSent failure={send.failure} />
+        <div className="flex flex-wrap justify-end gap-2 max-md:[&>*]:flex-1">
+          {onClose === undefined ? null : (
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('writeOwn')}
+            </Button>
+          )}
+          {view.templates.length === 0 ? null : (
+            <Button type="submit" pending={send.pending}>
+              <SendIcon aria-hidden />
+              {thread('send')}
+            </Button>
+          )}
+        </div>
+      </form>
+      {guard.question}
+    </>
   );
 }
