@@ -1,8 +1,11 @@
 import {
+  LABEL_KINDS,
   newId,
+  PDF_DOCUMENT_TYPES,
   PdfRenderResult,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type DeliveredEvent,
+  type FilePurpose,
   type LabelKind,
   type LabelSheetDto,
   type LabelSize,
@@ -82,6 +85,7 @@ const { POST } = await import('../src/app/api/v1/workers/pdf/render/route');
 const { renderPdfJob } = await import('../src/workers/pdf/render-job');
 const { renderDeps } = await import('../src/workers/pdf/deps');
 const { deliverEvent } = await import('../src/workers/events/deliver');
+const { documentType } = await import('../src/print/documents');
 
 // Low-entropy phrases, so the secret scan never mistakes them for real keys (CLAUDE.md).
 const CURRENT_KEY = 'label-route-test-current-signing-key';
@@ -333,12 +337,16 @@ describe('a sheet of labels through the render route', () => {
 });
 
 describe('Print labels, from the command to the sheet a person opens', () => {
-  it('prints in the process that committed it, and only a stock handler opens the sheet', async () => {
+  /** A sheet asked for by the Inventory Manager, and the event its command left for the worker. */
+  async function asked(
+    labelKind: LabelKind,
+    ids: string[],
+  ): Promise<{ sheet: LabelSheetDto; event: DeliveredEvent }> {
     const sheet = await asPrincipal<LabelSheetDto>(manager, (context) =>
       runCommand(
         printLabels,
         { context, audit: databaseAuditSink, outbox: databaseOutboxSink },
-        { entityId: ENTITY, labelKind: 'serial', ids: [f.serialA] },
+        { entityId: ENTITY, labelKind, ids },
       ),
     );
     const [row] = await asOutboxPublisher(
@@ -356,6 +364,43 @@ describe('Print labels, from the command to the sheet a person opens', () => {
       aggregateId: sheet.sheetId,
       payload: { ...row.payload_json, v: 1 },
     };
+    return { sheet, event };
+  }
+
+  it('stores each kind of label under its own purpose, the packages’ apart from the others', async () => {
+    const kinds: [LabelKind, string[], FilePurpose][] = [
+      ['serial', [f.serialA], 'label_sheet'],
+      ['bin', [f.binA], 'label_sheet'],
+      ['package', [f.packageA, f.packageB], 'package_label_sheet'],
+    ];
+    expect(kinds.map(([kind]) => kind).sort()).toEqual([...LABEL_KINDS].sort());
+    for (const [labelKind, ids, purpose] of kinds) {
+      const { sheet, event } = await asked(labelKind, ids);
+      const result = await deliverEvent(event, { keyValue: memoryKeyValue(), requestId: newId() });
+      expect(result, labelKind).toMatchObject({ outcome: 'done' });
+      expect(await fileRow(sheet.sheetId), labelKind).toMatchObject({
+        purpose,
+        status: 'ready',
+        key: uploadKey(ENTITY, purpose, sheet.sheetId, 'application/pdf'),
+      });
+      const read = (who: Principal) =>
+        executeQuery(who, {}, (ctx) => getFile(ctx, sheet.sheetId), { name: 'labels.test' });
+      expect(await read(manager), labelKind).toMatchObject({ id: sheet.sheetId, purpose });
+      expect(
+        await read(await createTestPrincipal('store_manager', [ENTITY])),
+        labelKind,
+      ).toBeUndefined();
+    }
+  });
+
+  it('prints no other paper under the packages’ purpose, whose files are deleted', () => {
+    for (const type of PDF_DOCUMENT_TYPES) {
+      expect(documentType(type)?.purpose, type).not.toBe('package_label_sheet');
+    }
+  });
+
+  it('prints in the process that committed it, and only a stock handler opens the sheet', async () => {
+    const { sheet, event } = await asked('serial', [f.serialA]);
     const result = await deliverEvent(event, { keyValue: memoryKeyValue(), requestId: newId() });
     expect(result).toEqual({ eventId: event.id, outcome: 'done' });
     expect(await fileRow(sheet.sheetId)).toMatchObject({ purpose: 'label_sheet', status: 'ready' });

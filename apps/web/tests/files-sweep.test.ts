@@ -16,14 +16,18 @@ import {
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Domain from '@shakti/domain';
 import type * as PurgeImports from '../src/workers/files/purge-imports';
 
 // The sweep of abandoned uploads (docs/03-roadmap-appendix/phase1.md §6.3) outside a Next.js request: the file
 // store is a stand-in; the upload command, the sweep, its query and the database are real.
-const state = vi.hoisted((): { store: FileStore | undefined; purgeFails: boolean } => ({
-  store: undefined,
-  purgeFails: false,
-}));
+const state = vi.hoisted(
+  (): { store: FileStore | undefined; purgeFails: boolean; recordFails: boolean } => ({
+    store: undefined,
+    purgeFails: false,
+    recordFails: false,
+  }),
+);
 vi.mock('../src/files/store', () => ({ fileStore: () => state.store }));
 // The import purge is the real one, unless a test has it fail.
 vi.mock('../src/workers/files/purge-imports', async (importOriginal) => {
@@ -35,6 +39,15 @@ vi.mock('../src/workers/files/purge-imports', async (importOriginal) => {
         ? Promise.reject(new Error('the import purge failed'))
         : real.purgeImports(deps),
   };
+});
+// So is the command that records the package labels deleted.
+vi.mock('@shakti/domain', async (importOriginal) => {
+  const real = await importOriginal<typeof Domain>();
+  const executeCommand: typeof real.executeCommand = (principal, scope, command, ...rest) =>
+    state.recordFails && command.name === 'files.package_label.expire'
+      ? Promise.reject(new Error('the record failed'))
+      : real.executeCommand(principal, scope, command, ...rest);
+  return { ...real, executeCommand };
 });
 
 const { presignUpload } = await import('../src/files/uploads');
@@ -185,6 +198,36 @@ async function replacedProofIn(store: FileStore, entityId = 1) {
   return { earlier, newer };
 }
 
+/** A sheet of package labels as the render worker stores it, printed `age` ago. */
+async function packageLabelsIn(store: FileStore, entityId = 1, age = '31 days') {
+  const workers = principalFor('system:workers', [entityId], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+  const id = newId();
+  const key = uploadKey(entityId, 'package_label_sheet', id, 'application/pdf');
+  await store.put(key, PAGE, 'application/pdf');
+  await executeCommand(workers, { entityIds: [entityId], requestId: newId() }, recordRenderedFile, {
+    entityId,
+    fileId: id,
+    purpose: 'package_label_sheet',
+    bucket: store.bucket,
+    key,
+    name: '3 labels.pdf',
+    size: PAGE.length,
+    sha256: sha256Hex(PAGE),
+  });
+  // The days run by the database's clock, so a test ages the file, never the sweep's clock.
+  await asMigrator(
+    (m) => m`update files set created_at = now() - ${age}::interval where id = ${id}`,
+  );
+  return { id, key };
+}
+
+async function deletedAt(id: string) {
+  const [row] = await asMigrator(
+    (m) => m<{ at: Date | null }[]>`select deleted_at as at from files where id = ${id}`,
+  );
+  return row?.at;
+}
+
 describe('the sweep of retired files', () => {
   /** The clock of a run past the hour a retired file waits. */
   const later = () => new Date(Date.now() + RETIRED_AFTER_MS + 60_000);
@@ -195,13 +238,6 @@ describe('the sweep of retired files', () => {
   });
 
   const replacedProof = (entityId?: number) => replacedProofIn(store, entityId);
-
-  async function deletedAt(id: string) {
-    const [row] = await asMigrator(
-      (m) => m<{ at: Date | null }[]>`select deleted_at as at from files where id = ${id}`,
-    );
-    return row?.at;
-  }
 
   it('tries a refused deletion again every run until the store does it, then records it', async () => {
     const { earlier, newer } = await replacedProof();
@@ -251,6 +287,7 @@ describe('the sweep of retired files', () => {
       companies: 0,
       deleted: 0,
       failures: 0,
+      packageLabels: { companies: 0, deleted: 0, failures: 0 },
     });
     expect(store.objects.has(earlier.key)).toBe(true);
     expect(await deletedAt(earlier.id)).toBeNull();
@@ -362,6 +399,210 @@ describe('the sweep of retired files', () => {
   });
 });
 
+describe('the sweep of package labels', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const silent = { log: () => undefined };
+  /** The clock of a run past the hour a retired file waits. */
+  const later = () => new Date(Date.now() + RETIRED_AFTER_MS + 60_000);
+  let store: ReturnType<typeof memoryFileStore>;
+  beforeEach(() => {
+    store = memoryFileStore(`labels-${newId()}`);
+  });
+
+  /** The store, refusing every key `refuses` names; each deletion it is asked for is noted. */
+  function refusing(refuses: (key: string) => boolean, asked: string[] = []): FileStore {
+    return {
+      ...store,
+      delete: (key) => {
+        asked.push(key);
+        return refuses(key)
+          ? Promise.reject(new Error('the store refuses this file'))
+          : store.delete(key);
+      },
+    };
+  }
+  const isLabel = (key: string) => key.includes('/package_label_sheet/');
+  const companyCount = async () => {
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from entities`,
+    );
+    return row?.n ?? 0;
+  };
+
+  it('deletes a sheet past its days, in every company, once the store has let its bytes go', async () => {
+    const [mine, theirs] = [await packageLabelsIn(store, 1), await packageLabelsIn(store, 2)];
+    const fresh = await packageLabelsIn(store, 1, '29 days 23 hours');
+    const lines: { event: string; fields: string }[] = [];
+    const logger = {
+      log: (_level: string, event: string, fields?: unknown) => {
+        lines.push({ event, fields: JSON.stringify(fields) });
+      },
+    };
+    const refused = await sweepRetiredFiles({
+      store: refusing((key) => key === mine.key),
+      requestId: newId(),
+      logger,
+    });
+    expect(refused).toMatchObject({ deleted: 0, failures: 0 });
+    expect(refused.packageLabels).toMatchObject({ deleted: 1, failures: 1 });
+    // Logged by its ids alone: neither the file's name nor its key.
+    const [line] = lines.filter((l) => l.event === 'files.package_labels_delete_failed');
+    expect(line?.fields).toContain(mine.id);
+    expect(line?.fields).not.toContain('3 labels');
+    expect(line?.fields).not.toContain(mine.key);
+    // The refused sheet is not recorded deleted while its bytes remain; the other company's is.
+    expect(await deletedAt(mine.id)).toBeNull();
+    expect(store.objects.has(mine.key)).toBe(true);
+    expect(await deletedAt(theirs.id)).toBeInstanceOf(Date);
+    expect(store.objects.has(theirs.key)).toBe(false);
+
+    const run = await sweepRetiredFiles({ store, requestId: newId(), logger });
+    expect(run.packageLabels).toMatchObject({ deleted: 1, failures: 0 });
+    expect(store.objects.has(mine.key)).toBe(false);
+    expect(await deletedAt(mine.id)).toBeInstanceOf(Date);
+    // The row stays as it was, and the younger sheet keeps its bytes.
+    expect(await fileOf(mine.id)).toEqual({ status: 'ready', reason: null });
+    expect(store.objects.has(fresh.key)).toBe(true);
+    expect(await deletedAt(fresh.id)).toBeNull();
+    const again = await sweepRetiredFiles({ store, requestId: newId(), logger });
+    expect(again.packageLabels).toMatchObject({ deleted: 0, failures: 0 });
+
+    const audited = await asMigrator(
+      (m) => m<{ entity: number; id: string }[]>`
+        select entity_id as entity, aggregate_id as id from audit_logs
+         where command = 'files.package_label.expire' and aggregate_id in ${m([mine.id, theirs.id, fresh.id])}
+         order by entity_id`,
+    );
+    expect(audited).toEqual([
+      { entity: 1, id: mine.id },
+      { entity: 2, id: theirs.id },
+    ]);
+  });
+
+  it('deletes no younger sheet, however far ahead the app’s own clock runs', async () => {
+    const fresh = await packageLabelsIn(store, 1, '29 days 23 hours');
+    const run = await sweepRetiredFiles({
+      store,
+      requestId: newId(),
+      now: () => new Date(Date.now() + 365 * 24 * HOUR_MS),
+    });
+    expect(run.packageLabels).toMatchObject({ deleted: 0, failures: 0 });
+    expect(store.objects.has(fresh.key)).toBe(true);
+    expect(await deletedAt(fresh.id)).toBeNull();
+  });
+
+  it('counts the refusals of each kind of file apart, and of each company', async () => {
+    // Five replaced proof pages of company 1, and four sheets of labels in each of two companies.
+    for (let i = 0; i < 3; i += 1) await replacedProofIn(store, 1);
+    const sheets = [];
+    for (let i = 0; i < 4; i += 1) {
+      sheets.push(await packageLabelsIn(store, 1), await packageLabelsIn(store, 2));
+    }
+    const kept = () => sheets.filter((s) => store.objects.has(s.key)).map((s) => s.key[0]);
+
+    // The store refuses every proof page: company 1's labels go all the same. It refuses company
+    // 2's labels: that company is left after three.
+    const run = await sweepRetiredFiles({
+      store: refusing((key) => !isLabel(key) || key.startsWith('2/')),
+      requestId: newId(),
+      logger: silent,
+      now: later,
+    });
+    expect(run).toMatchObject({ deleted: 0, failures: RETIRED_REFUSALS_PER_COMPANY });
+    expect(run.packageLabels).toMatchObject({ deleted: 4, failures: RETIRED_REFUSALS_PER_COMPANY });
+    expect(kept()).toEqual(['2', '2', '2', '2']);
+  });
+
+  it('takes the replaced files of every company first, then the labels in the time left', async () => {
+    const start = later().getTime();
+    let clock = start;
+    for (let i = 0; i < 2; i += 1) {
+      await replacedProofIn(store, 1);
+      await replacedProofIn(store, 2);
+      await packageLabelsIn(store, 1);
+      await packageLabelsIn(store, 2);
+    }
+    // Three replaced pages and two sheets in each company; a deletion takes two seconds.
+    const asked: string[] = [];
+    const slow = refusing(() => false, asked);
+    const slowly: FileStore = {
+      ...slow,
+      delete: (key) => {
+        clock += 2_000;
+        return slow.delete(key);
+      },
+    };
+    const sweep = (budgetMs?: number) =>
+      sweepRetiredFiles({
+        store: slowly,
+        requestId: newId(),
+        logger: silent,
+        now: () => new Date(clock),
+        ...(budgetMs === undefined ? {} : { budgetMs }),
+      });
+    // Five seconds: the replaced files stop at the third, the labels have the two that are left.
+    expect(await sweep(5_000)).toMatchObject({ deleted: 2, packageLabels: { deleted: 1 } });
+    expect(asked.map(isLabel)).toEqual([false, false, true]);
+    // With no limit, everything left, both companies' replaced files before any label.
+    asked.length = 0;
+    expect(await sweep()).toMatchObject({ deleted: 4, packageLabels: { deleted: 3 } });
+    expect(asked.map(isLabel)).toEqual([false, false, false, false, true, true, true]);
+  });
+
+  it('comes to the labels every hour, however slowly the store refuses the replaced files', async () => {
+    await replacedProofIn(store, 1);
+    const sheets = [await packageLabelsIn(store, 1), await packageLabelsIn(store, 2)];
+    const start = later().getTime();
+    let clock = start;
+    // One refusal takes twice the run's whole time.
+    const stuck: FileStore = {
+      ...store,
+      delete: (key) => {
+        if (isLabel(key)) return store.delete(key);
+        clock += 10_000;
+        return Promise.reject(new Error('the store refuses this file'));
+      },
+    };
+    for (let hour = 0; hour < (await companyCount()); hour += 1) {
+      clock = start + hour * HOUR_MS;
+      await sweepRetiredFiles({
+        store: stuck,
+        requestId: newId(),
+        logger: silent,
+        budgetMs: 5_000,
+        now: () => new Date(clock),
+      });
+    }
+    for (const sheet of sheets) expect(await deletedAt(sheet.id)).toBeInstanceOf(Date);
+  });
+
+  it('reaches every company’s labels, whichever company’s the store refuses slowly', async () => {
+    for (let i = 0; i < 3; i += 1) await packageLabelsIn(store, 1);
+    const theirs = await packageLabelsIn(store, 2);
+    const start = later().getTime();
+    let clock = start;
+    const slow: FileStore = {
+      ...store,
+      delete: (key) => {
+        if (key.startsWith('2/')) return store.delete(key);
+        clock += 2_000;
+        return Promise.reject(new Error('the store refuses this file'));
+      },
+    };
+    for (let hour = 0; hour < (await companyCount()); hour += 1) {
+      clock = start + hour * HOUR_MS;
+      await sweepRetiredFiles({
+        store: slow,
+        requestId: newId(),
+        logger: silent,
+        budgetMs: 5_000,
+        now: () => new Date(clock),
+      });
+    }
+    expect(await deletedAt(theirs.id)).toBeInstanceOf(Date);
+  });
+});
+
 const CURRENT_KEY = 'files-sweep-route-test-current-signing-key';
 const ROUTE_URL = 'http://localhost:3000/api/v1/workers/files/sweep';
 const QSTASH_ENV = ['QSTASH_TOKEN', 'QSTASH_CURRENT_SIGNING_KEY', 'QSTASH_NEXT_SIGNING_KEY'];
@@ -457,5 +698,31 @@ describe('POST /api/v1/workers/files/sweep', () => {
       vi.useRealTimers();
     }
     expect(files.objects.has(earlier.key)).toBe(false);
+  });
+
+  it('answers the package labels’ counts beside the replaced files’', async () => {
+    const sheet = await packageLabelsIn(files);
+    const response = await call('{}', sign('{}'));
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as Record<string, Record<string, unknown>>;
+    expect(answer.packageLabels?.deleted).toBeGreaterThanOrEqual(1);
+    expect(answer.packageLabels?.failures).toBe(0);
+    expect(Object.keys(answer.retired ?? {}).sort()).toEqual(['companies', 'deleted', 'failures']);
+    expect(files.objects.has(sheet.key)).toBe(false);
+  });
+
+  it('records a sheet the next hour when its bytes went but the record failed', async () => {
+    const sheet = await packageLabelsIn(files);
+    state.recordFails = true;
+    try {
+      expect((await call('{}', sign('{}'))).status).toBe(500);
+    } finally {
+      state.recordFails = false;
+    }
+    expect(files.objects.has(sheet.key)).toBe(false);
+    expect(await deletedAt(sheet.id)).toBeNull();
+    // A key already gone is no error to the store, so the next run records it.
+    expect((await call('{}', sign('{}'))).status).toBe(200);
+    expect(await deletedAt(sheet.id)).toBeInstanceOf(Date);
   });
 });
