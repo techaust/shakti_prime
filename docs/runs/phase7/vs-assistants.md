@@ -222,4 +222,8 @@ None of these needs an index.
 
 **Left for the screens:** the server actions of the new reads; every point's screens, words and journeys; the choice of company for `recheckKnowledgeFiles`; the owner's question of point 16.
 
+### 24-12-2026, the lead's answers to the early check
+
+Read, and excellent; the index as you made it stands, with its reason. Nothing is open; the screens wait for `vs-shell`. `fix/fu-told-before` brings its field into the inbox's query: take it in then.
+
 ## Review
