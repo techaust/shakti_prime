@@ -1,25 +1,57 @@
 # Spike: the Cold Caller queue and the team view
 
-**PRD TEL-01** and design §7.2 (the queue, the workspace's lead and the team lead's view, under 300 ms p95, `SLOW_CALL_MS`). Status (06-10-2026): **met on the run of 06-10-2026 for every caller and every case**, through the `app_reader` pool, on a quiet cloud machine; the final measure is taken by the lead engineer at integration, and on the hosted stack. Owner: the lead engineer. Slice T1.
+**PRD TEL-01** and design §7.2 (the queue, the workspace's lead and the team lead's view, under 300 ms p95, `SLOW_CALL_MS`). Status (23-12-2026): **met on the runs of 06-10-2026 and 23-12-2026 for every caller and every case**, through the `app_reader` pool, on a cloud machine; the final measure is taken by the lead engineer at integration, and on the hosted stack. Owner: the lead engineer. Slice T1.
 
-Run it with `pnpm spike:calling` (`packages/domain/tests/spike/calling.ts`; options `-- --callers 10 --leads 2000 --runs 100 --warmup 10 --keep`). It needs the local Docker Postgres and is not part of CI. [results/calling.json](results/calling.json) holds the run of 06-10-2026, with its full plans.
+Run it with `pnpm spike:calling` (`packages/domain/tests/spike/calling.ts`; options `-- --callers 10 --leads 2000 --runs 100 --warmup 10 --keep`). It needs the local Docker Postgres and is not part of CI. [results/calling.json](results/calling.json) holds the run of 23-12-2026, with its full plans.
 
 ## What it does
 - **Seed:** as `app_user`, through the import commit's set-based lead path, 2,000 made-up leads of company 1 for each of 10 made-up tele-callers of one team (20,000 leads; the company had 20,423 with the suites' own on the recorded run).
-- **Call history:** as the migrator, on the first caller's leads, as a working queue has it: a third called once without an answer with the retry due tomorrow, a tenth with a callback due now, a twentieth nurtured with its day-7 call due and a twentieth moved to Qualified (866 calls and 966 tasks). Scores are spread from 20 to 89.
+- **Call history:** as the migrator, on the first caller's leads, as a working queue has it: a third called once without an answer with the retry due tomorrow, a tenth with a callback due now, a twentieth nurtured with its day-7 call due and a twentieth moved to Qualified (866 calls and 966 tasks). Since 23-12-2026 one in thirty has a call set for later today, and one in fifty of the last caller's leads belongs to nobody. Scores are spread from 20 to 89.
 - **Callers:** the tele-caller who owns the leads, the team lead of that team and the General Manager of the company; the team lead and the General Manager read the tele-caller's queue through `callerId`.
-- **Cases:** the queue's first page of 50, its second page, the workspace's lead (`loadCallLead`) and the team view (`listTeamQueues`, not for the tele-caller).
+- **Cases:** the queue's first page of 50, its second page, the workspace's lead (`loadCallLead`) and the team view (`listTeamQueues`, not for the tele-caller); since 23-12-2026 also the calls of later today, the lead's own page (`loadLeadPage`) and the team view with the leads nobody has (`loadCallingTeam`).
 - **Timing:** through `executeQuery`, 10 untimed and 100 timed runs per case; the time is the `durationMs` of the `query.completed` line.
 - **Plans:** `EXPLAIN (ANALYZE, BUFFERS)` under RLS of the queue page's own statement (`callQueuePageSql`) for the tele-caller and for the team lead, and of the team view's counts (`teamQueueCountsSql`) for the team lead over the team's 10 callers.
 - **Clean-up:** the spike removes its leads, customers, calls and tasks at the end unless `--keep` is given; their timeline rows stay, since the timeline is append-only. The made-up callers stay, so the General Manager's team view lists the callers of earlier runs too (98 rows on the recorded run).
 
 ## Runs
-Three runs are recorded, all on 06-10-2026 (IST) in a Claude Code cloud session (4 cores, 16 GB, nothing else running, load average about 1), through the `app_reader` pool as the app reads (`DATABASE_URL_READER` set).
+The first three runs were made on 06-10-2026 (IST) in a Claude Code cloud session (4 cores, 16 GB, nothing else running, load average about 1), through the `app_reader` pool as the app reads (`DATABASE_URL_READER` set).
 - **00:09 IST, before the change below:** the queue and the lead met the target; the team view did not.
 - **00:14 IST, after it:** every case under 300 ms at the 95th percentile.
-- **12:01 IST, after the review's fixes** (the one in `results/calling.json`): every case under 300 ms at the 95th percentile.
+- **12:01 IST, after the review's fixes** (its numbers are recorded here only): every case under 300 ms at the 95th percentile.
 
 The raw results of the first two runs were not kept; their numbers are recorded here only.
+
+### Run of 23-12-2026 (the leads area's reads, slice vs-leads)
+A cloud session (4 cores, 16 GB) with other agents at work beside it; company 1 had 20,046 leads. The queue's counts of now and later today come from the page's own scan, and the team view now also says since when each caller is behind, in the same statement: its counts took 114.0 ms under `EXPLAIN (ANALYZE, BUFFERS)`, the queue page 20.8 ms for the tele-caller and 18.6 ms for the team lead. The leads nobody has are read off `opportunities_entity_owner_idx` in 0.1 ms.
+
+| Caller | Queue p50 / p95 ms | Page 2 p50 / p95 ms | Later today p50 / p95 ms | Lead p50 / p95 ms | Lead's page p50 / p95 ms | `listTeamQueues` p50 / p95 ms | `loadCallingTeam` p50 / p95 ms |
+|---|---|---|---|---|---|---|---|
+| Tele-caller, own queue | 43.5 / 68.0 | 39.6 / 63.5 | 37.6 / 48.6 | 37.0 / 45.6 | 58.0 / 71.4 | | |
+| Team lead, the caller's queue | 36.8 / 44.0 | 37.8 / 47.9 | 36.0 / 47.2 | 34.5 / 42.9 | 63.2 / 78.4 | 96.2 / 108.0 (11 callers) | 98.8 / 116.1 |
+| General Manager, 1 company | 38.3 / 53.2 | 38.3 / 49.1 | 37.6 / 50.9 | 36.6 / 47.7 | 64.5 / 80.9 | 93.5 / 100.0 (17 callers) | 93.9 / 99.7 |
+
+**The other reads of the leads area, the same day.** Converting (`pnpm --filter @shakti/domain spike:converting`: 20,000 leads at Qualified of 21 converters in one company, 150 of them the reader's; 40 timed runs, 45 with the warm-up, in process):
+
+| Read | Lead Converter p50 / p95 ms | Team lead p50 / p95 ms | Executive p50 / p95 ms |
+|---|---|---|---|
+| The board with the step Ready for a quote (`loadConvertingBoard`) | 71 / 81 | | |
+| The team, each converter's counts (`loadConvertingTeam`) | | 168 / 212 | 198 / 294 |
+| A lead's page (`loadLeadPage`) | 68 / 89 | 67 / 110 | 77 / 97 |
+| People to give a lead to (`listLeadPeople`) | | 18 / 26 | 18 / 37 |
+
+The team is four statements that count by owner: late calls (9 to 37 ms), held orders (7 ms), quotes that run out within a week (28 to 31 ms, off `quotes_open_valid_until_idx`) and sizes (112 to 116 ms, the newest size of every lead at Qualified off `sizings_opportunity_kind_latest_idx`, the one that grows with the leads). An earlier run of the same day, with less beside it, took 170 ms for the team lead and 192 ms for the Executive at the 95th percentile.
+
+The chats (`packages/domain/tests/spike/whatsapp-explain.ts`: 20,000 chats of one company, a third of them waiting, 200,000 messages), execution time in ms under `EXPLAIN (ANALYZE, BUFFERS)`:
+
+| Statement (`chatsSql`, a page of 25; `waitingCountSql`) | General Manager | Team lead of all 20,000 | Caller of 400 chats | Caller of two |
+|---|---|---|---|---|
+| Waiting for us | 33 | 549 | 56 | 31 |
+| Answered today | 4 | 7 | 9 | 61 |
+| All chats | 4 | 7 | 9 | 87 |
+| How many wait | 19 | 546 | 45 | 31 |
+
+- Answered today and All chats read `whatsapp_threads_entity_latest_idx` backwards and stop at the page's last row (26 rows read for the General Manager). The customer's last message is one probe of each month's index for each of those rows.
+- A team lead pays about 0.08 ms for each waiting chat of the team, since `app.whatsapp_send_scope_ok()` is asked for each: 200 waiting chats take about 16 ms, and the 6,600 of this fill, all in one team, are not a team's day. A reader of the whole company is asked once.
 
 ### Run of 06-10-2026, 12:01 IST (after the review's fixes)
 The queue's next call reads a nurture task only for a lead in nurture, and the page returns the last call's attempt and outcome for `unansweredAttempts()`. Same VM, on a database the suites and the journeys had used (company 1 has 20,423 leads). The plans keep their shape: the queue page took 37.0 ms for the tele-caller and 28.9 ms for the team lead; the team view's counts took 188.2 ms with 88,914 buffers.
