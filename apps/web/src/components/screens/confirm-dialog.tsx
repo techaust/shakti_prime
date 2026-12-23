@@ -16,6 +16,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from './failure';
 import { useCommand, type CommandFailure } from './use-command';
@@ -49,6 +50,10 @@ function QuestionDialog({
   onConfirm: () => void;
 }) {
   const common = useTranslations('common');
+  // The dialog has no trigger of its own to go back to, so what held focus is read as it opens.
+  const [asker] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
   return (
     <Dialog
       open
@@ -56,7 +61,7 @@ function QuestionDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo ?? (() => [asker])}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{body}</DialogDescription>
