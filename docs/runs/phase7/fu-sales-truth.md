@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | done: all ten points built; Duplicates under All companies reported, not built |
-| Next step | the lead's review, then the prep: `main` taken in and the Linux pictures checked |
+| State | fix round: findings 1, 2 and 4 fixed; the changed journey still to run on a freshly seeded database |
+| Next step | the seat makes 54332 an empty database, then the builder runs the journeys and reports the fixes |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -50,6 +50,51 @@ Lists that hide rows without saying so, and buttons that offer the wrong next st
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026 (UTC), seat 7: fix round, findings 1, 2 and 4
+Built on the slot's new Postgres (54332). No migration, policy, permission or definer changed.
+
+**What changed**
+- **1. A teammate's customer opens.** `customerScope()` (`queries/across-companies.ts`) narrows a request to the company named, only for the readers `readsTeamsApart()` picks out and only for a company of the request. Account 360 uses it, on the first read and after each change. Everyone else keeps the one wide read, with the customer's other companies.
+- **The page's other reads:**
+
+| Read | What was done |
+|---|---|
+| The customer's chats, opening one, and answering, taking over or handing back | narrowed the same way: they said "none" for a teammate's customer, and the chat's buttons were refused |
+| Loans, projects, documents, history | already read the company alone |
+| A consent's proof file | left: its rule has no team in it |
+| Duplicate cards | **left wide on purpose.** A merge runs with every company, so a narrowed read would offer Merge on a teammate's customer and hide the customer's other companies, and the merge would then meet finding 6. The page shows no card and says nothing false |
+
+- **2. Whose count it is.** The card and each choice of the merge question read "You can see: 1 lead, no quotes, no orders".
+- **4. One number of leads.** "What moves" gives the same number of leads as the card. Archived leads, which move too, have their own line, "Archived leads", shown only where there are any.
+
+**Tests, each seen failing without its fix**
+
+| Test | Without the fix |
+|---|---|
+| `actions.test.ts`: every lead a team lead's list shows opens its customer | `account_missing` |
+| `actions.test.ts`: so does every quote and order, and the page shows them | `account_missing` |
+| `actions.test.ts` (new case): the page and chats of two companies; another team's customer and a company outside the request stay shut; a General Manager keeps the other companies | `account_missing`; with only the chat reads put back, no chats; with only the chat's commands put back, `whatsapp_thread_missing` |
+| `duplicate-card.test.tsx`: the words | the old words |
+| `duplicates.test.ts` (new case): one number of leads, archived apart, both moved | 2 leads, no archived count |
+| `merge-dialog.test.ts` (new case): the archived line only where there are any | the function did not exist |
+| `across-companies.test.ts` (3, new file): who is narrowed | new code, nothing to run before it |
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, empty database, before anything else ran on it | passed: db 3,554, domain 2,759, web 754 (3 skipped) |
+| Unit tests | contracts 377, domain 4,259, web 1,779 (1 skipped) |
+| `pnpm typecheck`; ESLint on what was touched; `format:check`; `copy-lint` | passed |
+| `pnpm build`, `js-budget` | passed, 137 pages within budget |
+| `check-doc-links.py` | one finding, as before: no page links to this run file |
+| Journeys | not run yet: they need a freshly seeded database |
+
+**For the lead**
+- A team lead of several companies no longer sees "Also with" on a customer's page under All companies, since the page reads one company alone.
+- `fix/fu-messaging-controls` replaces the body of `loadThread` in `actions/messaging.ts`. Whichever branch merges second must keep the narrowing there, or a teammate's chat is listed and does not open. Its new `openVoiceNote` already reads the company alone.
+- No journey signs in as a team lead of two companies; finding 1 is held by the action tests. The merge question's words are held by the `duplicates` journey.
 
 ### 23-12-2026 (UTC), seat 7: done
 Built on the seat's VM, on the slot's own Postgres (54331). **No migration, policy, permission or definer changed**, and the credit rule is the same. No new layout or component: the order page gains one section made of the dispatch sheet's own parts, and nothing moved. No point was already fixed.
