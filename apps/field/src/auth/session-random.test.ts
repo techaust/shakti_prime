@@ -17,11 +17,14 @@ const SHORT = '1-2000';
  * moves the seeds.
  */
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [
-  [6, 'a code due heard after a lock opened the code screen with no PIN'],
-  [45042, 'an access token that ran out on its way to the phone signed it out'],
+  [190, 'a code due heard after a lock opened the code screen with no PIN'],
   [10675, 'an access token that ran out on its way to the office signed the phone out'],
-  [22441, 'coming back as the sign-in ended showed the unlock screen'],
-  [516, 'a refresh begun as the phone signed out left its new token there'],
+  [15937, 'coming back as the sign-in ended showed the unlock screen'],
+  [348, 'a refresh begun as the phone signed out left its new token there'],
+  [3712, 'an app closed as it signed out kept the PIN and the person at its next start'],
+  [4225, 'too many wrong PINs signed the phone out and the office never heard'],
+  [1386, 'a newer token owed was forgotten with the office’s answer to the older one'],
+  [8928, 'an app opening as its person signed out opened for the next one with no PIN'],
 ];
 
 /** The range to play, first and last seed. */
