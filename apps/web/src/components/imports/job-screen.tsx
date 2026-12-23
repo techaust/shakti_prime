@@ -11,7 +11,7 @@ import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useState, useTransition, type ComponentProps } from 'react';
 import { formatDateTime } from '../../screens/format';
 import {
   formatCount,
@@ -28,9 +28,22 @@ import { RowsGrid } from './rows-grid';
 
 /**
  * One import at the step it waits at. Every change is a command; after it the page is read again
- * and this screen starts afresh from the job's new state (the page keys it by state and time).
+ * and the step starts afresh from the job's new state. What has to outlast that is kept here: that
+ * adding sent the rows back to be looked at.
  */
-export function JobScreen({
+export function JobScreen(props: Omit<ComponentProps<typeof JobStep>, 'sentBack' | 'onSentBack'>) {
+  const [sentBack, setSentBack] = useState(false);
+  return (
+    <JobStep
+      key={`${props.job.state}-${props.job.updatedAt}`}
+      {...props}
+      sentBack={sentBack}
+      onSentBack={setSentBack}
+    />
+  );
+}
+
+function JobStep({
   job,
   company,
   templates,
@@ -42,6 +55,8 @@ export function JobScreen({
   batchSize,
   reconciliation,
   seeAdded,
+  sentBack,
+  onSentBack,
 }: {
   job: ImportJobDto;
   company: string;
@@ -56,6 +71,8 @@ export function JobScreen({
   reconciliation?: ImportReconciliationDto | undefined;
   /** Where what the import added is seen, for a person who may open it. */
   seeAdded?: Route | undefined;
+  sentBack: boolean;
+  onSentBack: (sentBack: boolean) => void;
 }) {
   const t = useTranslations('imports');
   const router = useRouter();
@@ -111,7 +128,10 @@ export function JobScreen({
                   setRemapping(false);
                 }
           }
-          onDone={refresh}
+          onDone={() => {
+            onSentBack(false);
+            refresh();
+          }}
         />
       ) : job.state === 'mapped' ? (
         <CheckPanel
@@ -128,11 +148,15 @@ export function JobScreen({
             <CommitPanel
               job={job}
               suggested={suggested}
+              sentBack={sentBack}
               refreshing={refreshing}
               onRemap={() => {
                 setRemapping(true);
               }}
-              onDone={refresh}
+              onDone={(next) => {
+                onSentBack(next.state === 'previewed');
+                refresh();
+              }}
             />
           ) : isCommitting(job.state) ? (
             <ProgressPanel job={job} refreshing={refreshing} onChanged={refresh} />

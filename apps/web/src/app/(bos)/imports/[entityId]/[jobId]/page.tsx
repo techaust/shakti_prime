@@ -91,8 +91,7 @@ export default async function ImportJobPage({ params }: { params: Promise<Params
     <Page title={t('job.title', { file: job.file.name })} actions={back} width="detail">
       {templates.ok && top.ok && options.ok && rows.ok && reconciliation.ok ? (
         <JobScreen
-          // A fresh page for each change of the job, so every step starts from what was read.
-          key={`${job.state}-${job.updatedAt}`}
+          key={job.id}
           job={job}
           company={companyNames(access)[job.entityId] ?? ''}
           templates={templates.data}

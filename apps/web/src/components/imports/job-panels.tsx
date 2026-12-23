@@ -130,11 +130,13 @@ export function CheckPanel({
  * Step three: the counts, and adding the ready rows; or matching the columns again, or taking the
  * rows to correct away as a file. Ready rows that may already be on the list are said first, since
  * adding takes every ready row; for opening stock, so is that the rest cannot be added
- * from a file later.
+ * from a file later. When adding sent the rows back here, since a customer or vendor one of them may
+ * be has come since, the panel says that before anything else.
  */
 export function CommitPanel({
   job,
   suggested,
+  sentBack,
   refreshing,
   onRemap,
   onDone,
@@ -142,9 +144,11 @@ export function CommitPanel({
   job: ImportJobDto;
   /** How many of the ready rows may already be on the list. */
   suggested: number;
+  /** Whether adding answered with the rows checked again and nothing added. */
+  sentBack: boolean;
   refreshing: boolean;
   onRemap: () => void;
-  onDone: () => void;
+  onDone: (job: ImportJobDto) => void;
 }) {
   const t = useTranslations('imports.check');
   const errors = useTranslations('errors');
@@ -153,6 +157,11 @@ export function CommitPanel({
   const left = job.invalidRows + job.skippedRows;
   return (
     <Panel title={t('title')} intro={t('intro')}>
+      {sentBack ? (
+        <p role="alert" className="border-warning bg-warning-soft rounded-lg border p-3">
+          {t(job.kind === 'vendors' ? 'sentBack.vendor' : 'sentBack.customer')}
+        </p>
+      ) : null}
       <Counts job={job} />
       {job.validRows === 0 ? (
         <p className="text-danger text-sm">{errors('import_nothing_to_commit')}</p>
