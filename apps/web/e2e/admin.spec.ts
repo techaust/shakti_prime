@@ -27,6 +27,40 @@ test.describe('as an Executive', () => {
     await snap(page, 'team-members');
   });
 
+  test('changes a person only while every company they work in is viewed', async ({ page }) => {
+    // Kavita Rawat works in all four companies.
+    const note = page.getByRole('note').filter({ hasText: /^Some people here also work in/ });
+    const open = async () => {
+      await (
+        await hydrated(page.getByRole('button', { name: 'Actions for Kavita Rawat' }))
+      ).click();
+      const items = page.getByRole('menu').getByRole('menuitem');
+      await expect(items.filter({ hasText: 'Sign-ins' })).toBeVisible();
+      return items.filter({
+        hasText: /^(Change roles|Suspend|Reactivate|Reset authenticator app)$/,
+      });
+    };
+    await page.goto('/admin/users');
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(note).toBeVisible();
+    await expect(await open()).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    // Her sign-ins are read, and none is ended from here.
+    const sheet = page.getByRole('dialog', { name: /^Sign-ins for Kavita Rawat/ });
+    const end = sheet.getByRole('button', { name: /^Sign out/ });
+    await page.getByRole('menuitem', { name: 'Sign-ins' }).click();
+    await expect(sheet.getByText('Signed in', { exact: true }).first()).toBeVisible();
+    await expect(end).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
+
+    await showCompany(page, 'All companies');
+    await expect(note).toHaveCount(0);
+    await expect(await open()).toHaveText(['Change roles', 'Suspend']);
+    await page.getByRole('menuitem', { name: 'Sign-ins' }).click();
+    await expect(end.first()).toBeVisible();
+  });
+
   test('activity log', async ({ page }) => {
     await page.goto('/admin/activity');
     await expect(page.getByRole('heading', { name: 'Activity log', level: 1 })).toBeVisible();
