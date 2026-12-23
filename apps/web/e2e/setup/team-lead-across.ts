@@ -84,9 +84,9 @@ export async function ensureTeamLeadAcross(ids: {
         const [low, high] = [customers.get(a), customers.get(b)].sort();
         if (low === undefined || high === undefined) throw new Error('a pair names no customer');
         await tx`insert into duplicate_candidates (id, entity_id, kind, account_id, other_account_id,
-                                                   reason, confidence, created_by)
+                                                   reason, signals_json, confidence, created_by)
           values (${newId()}, ${ACROSS_COMPANIES.one.entityId}, 'customer', ${low}, ${high}, 'name_village',
-                  60, ${ids.callers.one})`;
+                  ${tx.json(['same_village'])}, 60, ${ids.callers.one})`;
       }
     }),
   );
