@@ -62,6 +62,7 @@ describe('the purchase order mailer (review findings 4 and R2)', () => {
     const [message] = d.mailer.sent;
     expect(message).toMatchObject({
       to: 'sales@vendor.example.in',
+      fromName: 'Shakti Supreme Private Limited',
       replyTo: 'buyer@shakti.example.in',
       subject: en.mail.purchaseOrder.subject
         .replace('{number}', 'SS/PO/2026-27/0007')
@@ -102,6 +103,15 @@ Shakti Supreme Private Limited`);
     expect(message).not.toHaveProperty('replyTo');
     expect(message?.text).not.toContain('reply');
     expect(message?.text).toMatch(/as a PDF\.\n\nShakti Supreme Private Limited$/);
+  });
+
+  it('is sent in the name of the company alone, on one line', async () => {
+    const d = deps({
+      ...mailTo({ name: 'Sales desk', email: 'sales@vendor.example.in' }),
+      companyName: 'Shakti Motor\r\nPumps',
+    });
+    expect(await mailPurchaseOrder(job, 'req-1', d.all)).toBe('mailed');
+    expect(d.mailer.sent[0]?.fromName).toBe('Shakti Motor Pumps');
   });
 
   it('mails nothing for an order no longer sent by email, and tells nobody', async () => {

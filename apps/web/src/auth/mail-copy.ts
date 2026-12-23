@@ -22,7 +22,12 @@ function staffMail(
   site?: string,
 ): MailMessage {
   const whole = { ...letter, from: en.app.name, foot: mailTranslator()('foot') };
-  return { to: user.email, subject, ...letterForms(whole, subject, site) };
+  return {
+    to: user.email,
+    fromName: en.app.name,
+    subject,
+    ...letterForms(whole, subject, site),
+  };
 }
 
 /**
@@ -54,11 +59,11 @@ export type AccountChange =
 
 type Questions = NonNullable<Letter['more']>;
 
-/** The two questions of a notice: it was the person themselves, or it was not. */
-function ifYouOrNot(ifNot: string): Questions {
+/** The two questions of a notice: it was the person themselves (nothing to do, or `ifYou`), or not. */
+function ifYouOrNot(ifNot: string, ifYou = mailTranslator()('ifYou.how')): Questions {
   const t = mailTranslator();
   return [
-    { when: t('ifYou.when'), answer: t('ifYou.how') },
+    { when: t('ifYou.when'), answer: ifYou },
     { when: t('ifNotYou.when'), answer: ifNot },
   ];
 }
@@ -217,6 +222,7 @@ const CHANGE_PASSWORD_BOX = '/settings/profile#change-password';
  * The notice after several wrong passwords: when the last was, and a button to the box where the
  * password is changed. It goes by the sign-in page, which brings the person back to the box (or
  * passes them on when they are signed in), since a browser never tells the site what follows a #.
+ * Whoever reads it may be locked out or have forgotten the password, so it says what helps then too.
  */
 export function signInAttemptsMail(user: Person, at: Date, site: string): MailMessage {
   const t = mailTranslator();
@@ -228,10 +234,10 @@ export function signInAttemptsMail(user: Person, at: Date, site: string): MailMe
     action: {
       text: t('signInAttempts.changePassword'),
       url: url.href,
-      note: t('signInAttempts.note'),
+      note: t('signInAttempts.note', { forgot: en.auth.signIn.forgot }),
     },
     more: [
-      ...ifYouOrNot(t('signInAttempts.ifNotHow')),
+      ...ifYouOrNot(t('signInAttempts.ifNotHow'), t('signInAttempts.ifYouHow')),
       {
         when: t('signInAttempts.find'),
         answer: t('signInAttempts.findHow', {

@@ -3,13 +3,13 @@ import { mailTranslator } from '../auth/mail-copy';
 import { letterForms, oneLine } from './letter';
 
 /**
- * The letter an order goes to the vendor with: the company's own, not Shakti Prime's, and signed by
- * the person who sent it. It says no total and no rate, which stand in the order alone, and offers
+ * The letter an order goes to the vendor with: sent and written in the company's name, not Shakti
+ * Prime's, and signed by the person who sent it. It says no total and no rate, which stand in the order alone, and offers
  * a reply only when one reaches the sender.
  */
 export function purchaseOrderLetter(
   mail: Omit<PurchaseOrderMailTo, 'to'> & { to: { name: string } },
-): Pick<MailMessage, 'subject' | 'text' | 'html'> {
+): Pick<MailMessage, 'fromName' | 'subject' | 'text' | 'html'> {
   const t = mailTranslator();
   const { poNo: number, replyTo } = mail;
   const company = oneLine(mail.companyName);
@@ -24,5 +24,5 @@ export function purchaseOrderLetter(
     ],
     signed: [oneLine(mail.senderName ?? ''), company].filter((line) => line !== ''),
   };
-  return { subject, ...letterForms(letter, subject) };
+  return { fromName: company, subject, ...letterForms(letter, subject) };
 }

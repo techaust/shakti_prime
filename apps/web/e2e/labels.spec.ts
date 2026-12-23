@@ -187,28 +187,50 @@ async function labelModules() {
 
 /**
  * A picture's dots as a thermal printer lays them, black or nothing, read by the browser: the
- * runner in the Linux image loads nothing native.
+ * runner in the Linux image loads nothing native. `shades` is a driver that turns every shade into
+ * dots, handing what a dot is too dark or too light on to its neighbours (Floyd and Steinberg's
+ * way), where the other only asks which of the two a dot is nearer to.
  */
-async function dotsOf(page: Page, png: Buffer) {
+async function dotsOf(page: Page, png: Buffer, driver: 'nearest' | 'shades' = 'nearest') {
   // One letter to a dot: a label's 320,000 dots as numbers take seconds to leave the browser.
-  const { dots, width, height } = await page.evaluate(async (base64) => {
-    const picture = new Image();
-    picture.src = `data:image/png;base64,${base64}`;
-    await picture.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = picture.naturalWidth;
-    canvas.height = picture.naturalHeight;
-    const context = canvas.getContext('2d');
-    if (context === null) throw new Error('no canvas');
-    context.drawImage(picture, 0, 0);
-    const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
-    const letters: string[] = [];
-    for (let at = 0; at < data.length; at += 4) {
-      const light = (data[at] ?? 0) + (data[at + 1] ?? 0) + (data[at + 2] ?? 0);
-      letters.push(light < 384 ? '#' : ' ');
-    }
-    return { dots: letters.join(''), width, height };
-  }, png.toString('base64'));
+  const { dots, width, height } = await page.evaluate(
+    async ([base64, driver]) => {
+      const picture = new Image();
+      picture.src = `data:image/png;base64,${base64}`;
+      await picture.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = picture.naturalWidth;
+      canvas.height = picture.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (context === null) throw new Error('no canvas');
+      context.drawImage(picture, 0, 0);
+      const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const letters: string[] = [];
+      // How light each dot is, of 765, with what its neighbours handed on.
+      const light = new Float32Array(width * height);
+      for (let i = 0; i < light.length; i += 1) {
+        const at = i * 4;
+        light[i] = (data[at] ?? 0) + (data[at + 1] ?? 0) + (data[at + 2] ?? 0);
+      }
+      for (let i = 0; i < light.length; i += 1) {
+        const was = light[i] ?? 0;
+        const black = was < 384;
+        letters.push(black ? '#' : ' ');
+        if (driver === 'nearest') continue;
+        const left = was - (black ? 0 : 765);
+        const x = i % width;
+        const hand = (to: number, part: number) => {
+          if (to < light.length) light[to] = (light[to] ?? 0) + (left * part) / 16;
+        };
+        if (x < width - 1) hand(i + 1, 7);
+        if (x > 0) hand(i + width - 1, 3);
+        hand(i + width, 5);
+        if (x < width - 1) hand(i + width + 1, 1);
+      }
+      return { dots: letters.join(''), width, height };
+    },
+    [png.toString('base64'), driver] as const,
+  );
   const pixels = new Uint8ClampedArray(dots.length * 4).fill(255);
   for (let i = 0; i < dots.length; i += 1) {
     if (dots[i] === '#') pixels.fill(0, i * 4, i * 4 + 3);
@@ -265,6 +287,11 @@ test.describe('labels as Chromium prints them (INV-07)', () => {
           const dots = await dotsOf(page, png);
           const read = jsQR(dots.pixels, dots.width, dots.height);
           expect.soft(read?.data, name).toBe(label.qrPayload);
+          // And from a driver that turns shades into dots: only pure black stays whole there.
+          const shaded = await dotsOf(page, png, 'shades');
+          expect
+            .soft(jsQR(shaded.pixels, shaded.width, shaded.height)?.data, `${name}, in dots`)
+            .toBe(label.qrPayload);
           // 4 dots of the printer to a module of the code; a package's has 9.9 (1.24 mm).
           const perModule = label.kind === 'package' ? 9.9 : 4;
           const { topLeftCorner: from, topRightCorner: to } = read?.location ?? {};

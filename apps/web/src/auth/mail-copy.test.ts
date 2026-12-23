@@ -1,4 +1,4 @@
-import type { InvitationFacts } from '@shakti/domain';
+import { lockoutDelaySeconds, SIGN_IN_ACCOUNT_CAP, type InvitationFacts } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { safeReturnPath } from '../session-gate';
@@ -22,6 +22,7 @@ describe('twoFactorResetMail', () => {
   it('says what was reset and when, what to do now, and names no one else', () => {
     const mail = twoFactorResetMail(meena, at);
     expect(mail.to).toBe('meena@shakti.test');
+    expect(mail.fromName).toBe('Shakti Prime');
     expect(mail.subject).toBe('Your Shakti Prime authenticator app was reset');
     expect(mail.text).toBe(`Shakti Prime
 
@@ -93,6 +94,7 @@ describe('accountChangeMail (SR1-M2)', () => {
     const { subject, heading, says } = NOTICES[kind];
     const mail = accountChangeMail(kind, meena, at);
     expect(mail.to).toBe('meena@shakti.test');
+    expect(mail.fromName).toBe('Shakti Prime');
     expect(mail.subject).toBe(subject);
     expect(mail.text.startsWith(`Shakti Prime\n\n${heading}\n\n`)).toBe(true);
     for (const words of says) expect(mail.text).toContain(words);
@@ -128,6 +130,7 @@ describe('passwordLinkMail', () => {
 
   it('says who invited the person, for which companies and as what, how long the link works and what to do after', () => {
     const mail = passwordLinkMail(link, { kind: 'invited', facts });
+    expect(mail.fromName).toBe('Shakti Prime');
     expect(mail.subject).toBe('Asha Verma invited you to Shakti Prime');
     expect(mail.text).toBe(`Shakti Prime
 
@@ -188,6 +191,7 @@ RCREF: HR Admin
 
   it('says the same without an inviter when an invited person asks for the link again', () => {
     const mail = passwordLinkMail(link, { kind: 'invited' });
+    expect(mail.fromName).toBe('Shakti Prime');
     expect(mail.subject).toBe('Your Shakti Prime sign-in');
     expect(mail.text).toContain('Meena, your sign-in is ready');
     expect(mail.text).toContain('This works once, for one day: until 24-12-2026 11:20');
@@ -219,6 +223,7 @@ RCREF: HR Admin
   it('says when a new password was asked for, until when the link works, and what to do if it was not them', () => {
     const askedAt = new Date('2026-12-24T04:50:00Z');
     const mail = passwordLinkMail(link, { kind: 'reset', askedAt });
+    expect(mail.fromName).toBe('Shakti Prime');
     expect(mail.subject).toBe('Choose a new Shakti Prime password');
     expect(mail.text).toBe(`Shakti Prime
 
@@ -247,19 +252,20 @@ describe('signInAttemptsMail', () => {
 
   it('gives the time of the last try, a button to the box for a new password, and what to do', () => {
     const mail = signInAttemptsMail(meena, at, site);
+    expect(mail.fromName).toBe('Shakti Prime');
     expect(mail.subject).toBe('Someone typed a wrong password for your Shakti Prime account');
     expect(mail.text).toBe(`Shakti Prime
 
 Meena, was this you?
 
-A wrong password was typed several times for your Shakti Prime account. The last time was on 30-11-2026 03:10 (India time).
+A wrong password was typed several times for your Shakti Prime account. The last time was on 30-11-2026 03:10 (India time). It may have been you.
 
 Change my password:
 ${button}
-Sign in first. The box to change it is on the page that opens.
+Once you are signed in, this opens the page where you change it. If you cannot sign in, press "${en.auth.signIn.forgot}" on the sign-in page and type this email address.
 
 If it was you
-There is nothing to do.
+If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.
 
 If it was not you
 Change your password now, and tell your manager today.
@@ -269,6 +275,12 @@ Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then open the m
 
 ${FOOT}`);
     expectSameLetter(mail, button);
+  });
+
+  it('is true for a person who is locked out: no wait is longer than the hour it names', () => {
+    expect(signInAttemptsMail(meena, at, site).text).toContain('try again in an hour');
+    expect(lockoutDelaySeconds(1000)).toBeLessThanOrEqual(3600);
+    expect(SIGN_IN_ACCOUNT_CAP.windowSeconds).toBeLessThanOrEqual(3600);
   });
 
   it('goes to the person’s own page through the sign-in, whatever path the site is given with', () => {

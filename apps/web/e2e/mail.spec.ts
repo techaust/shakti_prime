@@ -183,6 +183,9 @@ test.describe('the wrong-password email’s button', () => {
     const { pathname, search } = new URL(address ?? '');
     // The email says the real site; the journey opens the same page of the app it runs.
     await page.goto(`${pathname}${search}`);
+    // For whoever is locked out or has forgotten the password, by the words the email names.
+    const forgot = page.getByRole('link', { name: 'Forgot your password?' });
+    await expect(forgot).toHaveAttribute('href', '/forgot-password');
     await page.getByLabel('Email').fill(emailFor('teleCaller'));
     await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
     await waitForBotCheck(page);

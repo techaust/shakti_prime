@@ -51,6 +51,8 @@ export interface LabelRow {
   /** What the value is, before it on its own line ("Challan number"). */
   title?: string;
   text: string;
+  /** What tells it from another that begins alike, printed whole wherever its one line may be cut. */
+  code?: string;
   /** A line of its own over the text, close to it: a caption may go, a code's beginning never. */
   above?: { part: 'caption' | 'before'; text: string };
 }
@@ -251,6 +253,21 @@ export function linesAtMost(text: string, width: number, size: number): number {
   return lines;
 }
 
+/** Beside its code a cut name keeps at least this share of the line; a longer code goes under it. */
+export const START_SHARE = 0.5;
+/** The room between the two, as a share of the type's size. */
+export const CODE_GAP = 0.5;
+
+/** Whether a row's one line may be too short for its text, so that it ends in "…". */
+export const mayBeCut = ({ text }: Pick<LabelRow, 'text'>, width: number, size: number): boolean =>
+  linesAtMost(text, width, size) > 1;
+
+/** The lines a cut name's code is counted to take under it: none when it stands beside the name. */
+function codeLines(code: string, width: number, size: number): number {
+  const beside = width * (1 - START_SHARE) - CODE_GAP * size * MM_PER_POINT;
+  return linesAtMost(code, beside, size) === 1 ? 0 : linesAtMost(code, width, size);
+}
+
 /** The share of the design's size a row's part has in a step. */
 export function shareOf(part: LabelPart, s: LabelStep): number {
   if (part === 'lead') return s.lead;
@@ -296,7 +313,12 @@ export function heightAtMost(
       row.above === undefined || (row.above.part === 'caption' && !s.captions)
         ? 0
         : height(row.above.part, row.above, null);
-    return sum + over + height(row.part, row, most);
+    const { size: pt, line } = typeOf(kind, row.part, size, s);
+    const under =
+      row.code !== undefined && mayBeCut(row, width, pt)
+        ? codeLines(row.code, width, pt) * line
+        : 0;
+    return sum + over + height(row.part, row, most) + under;
   }, 0);
   return points * MM_PER_POINT + gap * s.rest * (rows.length - 1);
 }

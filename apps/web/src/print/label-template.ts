@@ -3,14 +3,18 @@
 // Light theme only. The QR code carries `SP1:<kind>:<id>` (`labelPayload()` in @shakti/domain),
 // so a scan opens the record whatever its name or code says by then.
 import type { LabelSize } from '@shakti/contracts';
+import { labelColors } from '@shakti/tokens';
 import { printCopy } from './copy';
 import { html, trusted, type Html } from './html';
 import {
   binCodeParts,
   breakable,
+  CODE_GAP,
   LABEL_BOX,
   labelStep,
   linesAtMost,
+  mayBeCut,
+  START_SHARE,
   stepClass,
   typeOf,
   type LabelPart,
@@ -47,6 +51,7 @@ export interface PackageLabelPrint {
   kind: 'package';
   qrPayload: string;
   hubName: string;
+  hubCode: string;
   challanNo: string;
   packageNo: number;
   packageCount: number;
@@ -64,8 +69,8 @@ export const LABEL_STOCK: Record<LabelSize, { widthMm: number; heightMm: number 
 
 // Label text is set in points for the printed size (`LABEL_BOX`); the design's smallest is 6.5 pt
 // (about 1.7 mm cap height), readable on a 203 dpi thermal print. Codes too long for it are set
-// smaller, never cut (`labelStep()`). Every word is in the text's own colour: a thermal printer
-// prints black or nothing, and a grey becomes loose dots.
+// smaller, never cut (`labelStep()`). Every word and the code are pure black on white
+// (`labelColors`): a thermal printer prints black or nothing, and a grey becomes loose dots.
 //
 // The code's picture holds its own four-module quiet zone, so it sits at the label's edge with no
 // padding on that side. Every payload is 42 characters, a version 3 code of 29 modules, 37 with
@@ -85,11 +90,14 @@ const frame: Record<LabelSize, string> = {
 };
 
 const shared = `
-.label{display:flex;align-items:center;overflow:hidden;break-after:page;}
+.label{display:flex;align-items:center;overflow:hidden;break-after:page;color:${labelColors.ink};background:${labelColors.paper};}
 .label .qr{flex:none;}
 .label .text{flex:1;min-width:0;display:flex;flex-direction:column;font-variant-numeric:tabular-nums;}
 .label .text div{overflow-wrap:anywhere;}
 .label .text .over{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.label .text .long{display:flex;flex-wrap:wrap;column-gap:${String(CODE_GAP)}em;overflow:visible;}
+.label .long .start{flex:1 1 ${String(START_SHARE * 100)}%;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.label .long .value{flex:none;white-space:normal;}
 .label .name,.label .before,.label .place{font-weight:510;}
 .label .lead,.package .name{font-weight:590;}
 .label .name{text-wrap:balance;}
@@ -156,7 +164,7 @@ export function labelRows(label: LabelPrint): LabelRow[] {
     }
     case 'package':
       return [
-        { part: 'over', text: label.hubName },
+        { part: 'over', text: label.hubName, code: label.hubCode },
         {
           part: 'lead',
           text: t('label.packageOf', { n: label.packageNo, count: label.packageCount }),
@@ -189,6 +197,13 @@ function rowHtml(kind: LabelPrint['kind'], row: LabelRow, size: LabelSize, step:
       ${title === undefined ? said : html`${title} <span class="value">${said}</span>`}
     </div>`;
   };
+  // One line holds whose it is: a name that may end in "…" there has its code whole beside it, or
+  // under it where the code is long.
+  if (row.code !== undefined && mayBeCut(row, width, typeOf(kind, row.part, size, step).size)) {
+    return html`<div class="${row.part} long">
+      <span class="start">${row.text}</span> <span class="value">${row.code}</span>
+    </div>`;
+  }
   const text = line(row.part, row.text, row.title);
   if (row.above === undefined) return text;
   if (row.above.part === 'caption') {
@@ -206,7 +221,8 @@ export async function renderLabelsHtml(
   size: LabelSize,
   options: TemplateOptions = {},
 ): Promise<string> {
-  const codes = await Promise.all(labels.map((l) => qrSvg(l.qrPayload, QUIET_ZONE)));
+  const ink = { dark: labelColors.ink, light: labelColors.paper };
+  const codes = await Promise.all(labels.map((l) => qrSvg(l.qrPayload, QUIET_ZONE, ink)));
   const set = labels.map((label) => {
     const rows = labelRows(label);
     return { kind: label.kind, rows, step: labelStep(label.kind, rows, size) };

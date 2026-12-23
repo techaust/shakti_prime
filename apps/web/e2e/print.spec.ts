@@ -120,7 +120,7 @@ test.describe('the print templates (ADR 0009), light only', () => {
         const cut = await tab.locator('.label').evaluate((label) => {
           const paper = label.getBoundingClientRect();
           const code = label.querySelector('.qr')?.getBoundingClientRect();
-          return [...label.querySelectorAll('.text div')]
+          return [...label.querySelectorAll('.text div, .text .value')]
             .filter((part) => {
               const box = part.getBoundingClientRect();
               const outside =

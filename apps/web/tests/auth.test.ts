@@ -770,8 +770,20 @@ describe('sign-in lock policy (AUDIT M6, L21)', () => {
     await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.10' })).rejects.toSatisfy(
       (e) => code(e) === 'account_locked',
     );
+    // What the notice tells a person who cannot sign in: a link for a new password still comes.
+    const anew = `${GOOD_PASSWORD} anew`;
+    await auth.api.requestPasswordReset({
+      body: { email: user.email, redirectTo: '/set-password' },
+    });
+    const token = /reset-password\/([^?\s]+)/.exec(mailer.sent.at(-1)?.text ?? '')?.[1] ?? '';
+    await auth.api.resetPassword({ body: { newPassword: anew, token }, headers: clientHeaders() });
+    await expect(signIn(user.email, anew, { ip: '10.0.8.12' })).resolves.toBeDefined();
+    // The place the wrong ones came from is asked to wait all the same, as the notice says too.
+    await expect(signIn(user.email, anew, { ip: '10.0.8.10' })).rejects.toSatisfy(
+      (e) => code(e) === 'account_locked',
+    );
     await clearSignInLock({ keyValue, now: () => clock }, user.email);
-    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.10' })).resolves.toBeDefined();
+    await expect(signIn(user.email, anew, { ip: '10.0.8.10' })).resolves.toBeDefined();
   });
 });
 

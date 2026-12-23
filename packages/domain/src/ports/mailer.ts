@@ -8,6 +8,8 @@ export interface MailAttachment {
 /** An outbound email. Templates and wording come from the message catalogue, never from here. */
 export interface MailMessage {
   to: string;
+  /** Who writes, shown before the sender's address: Shakti Prime, or the company an order is from. */
+  fromName: string;
   subject: string;
   /** The whole message in plain text, complete on its own. */
   text: string;

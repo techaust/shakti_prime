@@ -3,6 +3,7 @@ import { consoleMailer, memoryMailer, recipientOnlyMailer, type MailMessage } fr
 
 const message: MailMessage = {
   to: 'meena@shakti.test',
+  fromName: 'Shakti Prime',
   subject: 'Choose your password',
   text: 'Open https://bos.shakti.test/one-time-link to choose it.',
   html: '<p>Open <a href="https://bos.shakti.test/one-time-link">this</a> to choose it.</p>',

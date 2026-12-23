@@ -28,12 +28,13 @@ export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim(
 
 /**
  * How a letter to a colleague greets them (§11.1, rule 6): the first word of their name as it is
- * recorded, or the whole name when that word is a letter or initials ("K. Sharma", "A.K. Meena").
+ * recorded, or the whole name when that word is a letter, initials or a short form ("K Sharma",
+ * "A.K. Meena", "Md. Irfan").
  */
 export function firstName(name: string): string {
   const whole = oneLine(name);
   const [first = whole] = whole.split(' ');
-  return /^(\p{L}\.?|(\p{L}\.)+\p{L}?)$/u.test(first) ? whole : first;
+  return /^(\p{L}|(\p{L}\.)+\p{L}|\S*\.)$/u.test(first) ? whole : first;
 }
 
 function textForm(letter: Letter): string {

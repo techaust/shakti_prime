@@ -120,6 +120,13 @@ export const colors: Readonly<Record<ColorToken, Readonly<Record<Theme, string>>
   buildColors('standard');
 
 /**
+ * What a QR label is printed in, words and code alike, whatever the theme's text is
+ * (docs/08-design-system.md §2.2). A thermal printer prints black or nothing, and its driver may
+ * turn the text's near-black into dots with white specks between them, which a scanner cannot read.
+ */
+export const labelColors = { ink: '#000000', paper: '#FFFFFF' } as const;
+
+/**
  * The high-contrast variant of every colour token, for field phones in daylight (docs/08-design-system.md
  * §2.1): generated from `highContrastInputs`, with the fixed hues moved to the variant's
  * minimums (`contrastMinimums`: 7:1 for text, 4.5:1 for outlines and icons).

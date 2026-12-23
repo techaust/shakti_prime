@@ -1563,9 +1563,10 @@
     "signInAttempts": {
       "subject": "Someone typed a wrong password for your Shakti Prime account",
       "heading": "{name}, was this you?",
-      "intro": "A wrong password was typed several times for your Shakti Prime account. The last time was on {when} (India time).",
+      "intro": "A wrong password was typed several times for your Shakti Prime account. The last time was on {when} (India time). It may have been you.",
       "changePassword": "Change my password",
-      "note": "Sign in first. The box to change it is on the page that opens.",
+      "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
+      "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
       "ifNotHow": "Change your password now, and tell your manager today.",
       "find": "To find the box yourself",
       "findHow": "Open {site}, press \"{signIn}\" and sign in. Then open the menu of your account and choose \"{change}\"."

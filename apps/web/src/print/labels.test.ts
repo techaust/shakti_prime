@@ -1,5 +1,6 @@
 import { LABEL_SIZES, newId, type LabelSize } from '@shakti/contracts';
 import { parseLabelPayload, WORKSHOP_DEFAULTS } from '@shakti/domain';
+import { labelColors } from '@shakti/tokens';
 import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
@@ -63,6 +64,43 @@ function modulesOf(svg: string): { size: number; dark: Set<string> } {
 }
 
 /**
+ * The code as a printer driver that turns shades into dots prints it: 4 dots to a module, each
+ * black or white, with what a dot is lighter or darker than its colour handed on to its neighbours
+ * (Floyd and Steinberg's way). Pure black and pure white stay whole; any other colour gets specks.
+ */
+function decodeDithered(svg: string): string | undefined {
+  const { size, dark } = modulesOf(svg);
+  const ink = /<path stroke="#([0-9a-f]{6})"/i.exec(svg)?.[1] ?? '';
+  const [r = 0, g = 0, b = 0] = (ink.match(/../g) ?? []).map((part) => parseInt(part, 16));
+  const shade = 0.299 * r + 0.587 * g + 0.114 * b;
+  const scale = 4;
+  const width = size * scale;
+  const shades = Array.from({ length: width * width }, (_, i) => {
+    const [x, y] = [i % width, Math.floor(i / width)];
+    const cell = `${String(Math.floor(x / scale))},${String(Math.floor(y / scale))}`;
+    return dark.has(cell) ? shade : 255;
+  });
+  const pixels = new Uint8ClampedArray(width * width * 4).fill(255);
+  const hand = (x: number, y: number, part: number) => {
+    if (x >= 0 && x < width && y < width)
+      shades[y * width + x] = (shades[y * width + x] ?? 0) + part;
+  };
+  for (let y = 0; y < width; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const was = shades[y * width + x] ?? 255;
+      const dot = was < 128 ? 0 : 255;
+      const left = was - dot;
+      hand(x + 1, y, (left * 7) / 16);
+      hand(x - 1, y + 1, (left * 3) / 16);
+      hand(x, y + 1, (left * 5) / 16);
+      hand(x + 1, y + 1, left / 16);
+      pixels.fill(dot, (y * width + x) * 4, (y * width + x) * 4 + 3);
+    }
+  }
+  return jsQR(pixels, width, width)?.data;
+}
+
+/**
  * The code as RGBA pixels, 6 to a module, exactly as drawn: the quiet zone round it is only the
  * one the label's own picture holds, so a code drawn without one is not helped to a read.
  */
@@ -119,6 +157,20 @@ describe('every label’s QR code decodes back to its payload (INV-07)', () => {
       });
     }
   }
+
+  it('reads from a printer that turns shades into dots: the ink is pure black on white', async () => {
+    for (const [kind, labels] of KINDS) {
+      const size = WORKSHOP_DEFAULTS.labels.sizeByKind[labels[0]?.kind ?? 'serial'];
+      const page = await renderLabelsHtml(labels, size);
+      for (const [i, svg] of svgsOf(page).entries()) {
+        expect(decodeDithered(svg), `${kind} ${String(i + 1)}`).toBe(labels[i]?.qrPayload);
+        expect(svg.match(/#[0-9a-f]{3,8}/gi)).toEqual([labelColors.paper, labelColors.ink]);
+      }
+      // Its words are of the same ink, whatever colour the theme's text has.
+      expect(labelColors).toEqual({ ink: '#000000', paper: '#FFFFFF' });
+      expect(page).toMatch(/\n\.label\{[^}]*;color:#000000;background:#FFFFFF;/);
+    }
+  });
 
   it('reads the record’s id back from a sheet the worker loaded', async () => {
     const ids = [newId(), newId()];
@@ -184,6 +236,28 @@ describe('the label kinds', () => {
       'Village Rampura, Chomu',
       `${en.print.label.challan} <span class="value">ASH/DC/2026-27/000127`,
     ]);
+  });
+
+  it('a package label puts the hub’s code beside a name that may be cut, and only there', async () => {
+    const [label] = spikePackageLabels(1);
+    if (label === undefined) throw new Error('a label');
+    const over = async (hubName: string, hubCode = 'SMP-02') => {
+      const page = await renderLabelsHtml([{ ...label, hubName, hubCode }], '100x50');
+      return page.slice(page.indexOf('<div class="text">'), page.indexOf('<div class="lead">'));
+    };
+    // Two hubs that begin alike are told apart by the code, whole beside the name.
+    const long = 'Shakti Motor Pumps, second godown on the Ajmer road';
+    expect(await over(long)).toMatch(
+      /<div class="over long">\s*<span class="start">Shakti Motor Pumps, second godown on the Ajmer road<\/span>\s*<span class="value">SMP-02<\/span>/,
+    );
+    expect(await over('Jaipur godown')).not.toContain('SMP-02');
+    expect(await over('Jaipur godown')).toContain('<div class="over">');
+    // The longest code goes under the name, and its lines are counted.
+    const rows = (hubCode: string) => labelRows({ ...label, hubName: long, hubCode });
+    const height = (hubCode: string) =>
+      heightAtMost('package', rows(hubCode), '100x50', labelStep('package', [], '100x50'));
+    expect(height('SMP-02')).toBe(height(''));
+    expect(height('W'.repeat(20))).toBeGreaterThan(height('SMP-02'));
   });
 
   it('a package the customer collects names no place to deliver to', async () => {
@@ -290,6 +364,7 @@ describe('a label holds the longest words the contracts allow (INV-07)', () => {
         const page = (await renderLabelsHtml([label], size)).replaceAll('<wbr />', '');
         for (const row of rows) {
           expect(page).toContain(row.text);
+          if (row.code !== undefined) expect(page).toContain(`>${row.code}</span>`);
           if (row.title !== undefined) expect(page).toContain(row.title);
           if (row.above?.part === 'before') expect(page).toContain(`${row.above.text}${row.text}`);
         }

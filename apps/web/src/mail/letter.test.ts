@@ -107,6 +107,12 @@ describe('firstName', () => {
     ['A.K. Meena', 'A.K. Meena'],
     ['A.K Meena', 'A.K Meena'],
     ['Om Prakash', 'Om'],
+    // Nor would a short form before the name.
+    ['Md. Irfan', 'Md. Irfan'],
+    ['Dr. A K Meena', 'Dr. A K Meena'],
+    ['Smt. Kavita Devi', 'Smt. Kavita Devi'],
+    ['Lt.Col. Ajay Singh', 'Lt.Col. Ajay Singh'],
+    ['Md Irfan', 'Md'],
   ])('%j is greeted as %s', (name, greeted) => {
     expect(firstName(name)).toBe(greeted);
   });
