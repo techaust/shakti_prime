@@ -187,3 +187,7 @@ A journey stops at its first failure, so two later steps were not reached on the
 - The definer's row in `docs/05-database.md` cites its migration number, to change at the renumbering.
 
 ## Review
+
+**In progress, 23-12-2026, seat 15 (Opus 5.6 at high).** Findings so far, read in the code; probes wait for the heavy lock. The table is written once they have run.
+- Inbox keys act on `items[active]` and not on the focused card (`inbox-screen.tsx`, `onKeyDown`), as on `main`; the question now names the card it asks about, but two suggestions with the same words give the same question.
+- Ask: Back after a move inside the app is served from Next's page cache, rendered before the conversation was opened; a late answer checks only the path, not which conversation is open.
