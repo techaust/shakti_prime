@@ -14,6 +14,7 @@ import {
   Rows,
   Section,
 } from '../components/ui';
+import { useTextSize } from '../components/text-size';
 import { dayOf } from '../dates';
 import { t, type MessageKey } from '../i18n';
 import { Picture, usePhoto } from '../uploads/photo-state';
@@ -218,6 +219,7 @@ function SpendRow({
   place: string;
   onPress: () => void;
 }) {
+  const { stacked } = useTextSize();
   const amount = moneyText(line.amount);
   const total = amount === undefined ? undefined : t('expenses.rupees', { amount: rupees(amount) });
   const day = dayTyped(line.spentOn);
@@ -237,17 +239,19 @@ function SpendRow({
       <View
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
-        className="items-center justify-center overflow-hidden rounded-md border border-border bg-surface-2"
+        className={`items-center justify-center overflow-hidden rounded-md border ${
+          line.receiptFileId === null ? 'border-dashed border-danger' : 'border-border bg-surface-2'
+        }`}
         style={{ width: THUMB, height: THUMB }}
       >
         {line.receiptFileId === null ? (
-          <Icon name="photo" color="text-subtle" size={16} />
+          <Icon name="photo" color="danger" size={16} />
         ) : (
           <Receipt photoId={line.receiptFileId} />
         )}
       </View>
       <View className="flex-1">
-        <View className="flex-row items-start justify-between gap-3">
+        <View className={stacked ? '' : 'flex-row items-start justify-between gap-3'}>
           <Text className="shrink text-body-phone font-medium text-text">{name}</Text>
           {total === undefined ? null : (
             <Text

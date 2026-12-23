@@ -212,7 +212,7 @@ export function SpendPage({
             <Choice
               key={id}
               label={label}
-              detail={projectNo}
+              number={projectNo}
               selected={line.projectId === id}
               onPress={() => {
                 onChange({ projectId: id });

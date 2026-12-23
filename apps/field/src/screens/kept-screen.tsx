@@ -152,7 +152,11 @@ export function KeptScreen({
                       }),
                 ]}
                 standing={standingOf(change)}
-              />
+              >
+                {uploading !== null && change.photos.includes(uploading.photoId) ? (
+                  <Sent {...uploading} />
+                ) : null}
+              </KeptRow>
             ))}
           </Rows>
         </Section>
@@ -163,10 +167,6 @@ export function KeptScreen({
             {photos.map((photo) => {
               const change = changes.find((c) => c.photos.includes(photo.id));
               const going = uploading?.photoId === photo.id;
-              const percent =
-                !going || uploading.total === 0
-                  ? 0
-                  : Math.min(100, Math.floor((100 * uploading.sent) / uploading.total));
               return (
                 <KeptRow
                   key={photo.id}
@@ -181,9 +181,7 @@ export function KeptScreen({
                   ]}
                   standing={going ? 'sending' : 'waiting'}
                 >
-                  {going ? (
-                    <Progress done={percent} total={100} words={t('kept.percent', { percent })} />
-                  ) : null}
+                  {going && change === undefined ? <Sent {...uploading} /> : null}
                 </KeptRow>
               );
             })}
@@ -224,6 +222,12 @@ const photoLine = (
   place === undefined
     ? t('kept.notYet', { at: said(photo.takenAt) })
     : t('kept.ofChange', { change: place, at: said(photo.takenAt) });
+
+/** How far the photo being sent now is. */
+function Sent({ sent, total }: { sent: number; total: number }) {
+  const percent = total === 0 ? 0 : Math.min(100, Math.floor((100 * sent) / total));
+  return <Progress done={percent} total={100} words={t('kept.percent', { percent })} />;
+}
 
 /** A line of the list: what it is, what it is for, and where it stands. Nothing here is pressed. */
 function KeptRow({

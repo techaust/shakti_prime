@@ -349,18 +349,22 @@ function WhereChoice({
 }) {
   const [all, setAll] = useState(false);
   const visited = new Set(visits.map((v) => v.slot.projectId));
+  // Two visits of a day to one job are one place.
+  const places = [...new Map(visits.map((v) => [v.slot.projectId, v])).values()];
   const others = jobs.projects
     .filter((p) => p.state === 'active' && p.siteId !== null && !visited.has(p.id))
     .sort((a, b) => a.projectNo.localeCompare(b.projectNo));
   const folded =
-    others.length > JOBS_IN_SIGHT && !all && !others.some((p) => p.id === where.projectId);
-  const atJob = (project: Project, detail: string) => {
+    others.length > (places.length > 0 ? 0 : JOBS_IN_SIGHT) &&
+    !all &&
+    !others.some((p) => p.id === where.projectId);
+  const atJob = (project: Project, under: { detail: string } | { number: string }) => {
     const it = { entityId: project.entityId, projectId: project.id };
     return (
       <Choice
         key={project.id}
         label={jobName(project)}
-        detail={detail}
+        {...under}
         selected={same(it, where)}
         onPress={() => {
           onChoose(it);
@@ -368,18 +372,18 @@ function WhereChoice({
       />
     );
   };
-  // Two visits of a day to one job are one place.
-  const places = [...new Map(visits.map((v) => [v.slot.projectId, v])).values()];
   return (
     <View className="gap-2">
       <ChoiceGroup label={t('checkIn.where')}>
         {places.map(({ project, slot, step }) =>
           project === undefined
             ? null
-            : atJob(
-                project,
-                t('checkIn.visitAt', { visit: visitName(slot, step), hour: hourOf(slot.startsAt) }),
-              ),
+            : atJob(project, {
+                detail: t('checkIn.visitAt', {
+                  visit: visitName(slot, step),
+                  hour: hourOf(slot.startsAt),
+                }),
+              }),
         )}
         {records.companies.map(({ entityId, name }) => {
           const offices = records.places.filter((p) => p.entityId === entityId);
@@ -395,7 +399,7 @@ function WhereChoice({
             />
           );
         })}
-        {folded ? null : others.map((project) => atJob(project, project.projectNo))}
+        {folded ? null : others.map((project) => atJob(project, { number: project.projectNo }))}
       </ChoiceGroup>
       {folded ? (
         <Button
@@ -453,8 +457,12 @@ function Here({
             found.forReview ? t('checkIn.forReview') : undefined,
           ];
   return (
-    <View accessible accessibilityLiveRegion="polite" className="flex-row items-start gap-3">
-      <Icon name="checkIn" color="text-muted" />
+    <View
+      accessible
+      accessibilityLiveRegion="polite"
+      className="flex-row items-start gap-3 rounded-xl bg-surface-2 p-4"
+    >
+      <Icon name="directions" color="text-muted" />
       <View className="flex-1">
         <Text className="text-body-phone font-medium text-text">{first}</Text>
         {second === undefined ? null : (

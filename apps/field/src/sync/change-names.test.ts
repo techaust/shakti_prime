@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import type { JobRecords } from '../jobs/job-records';
-import { changePlace, changeTitle, projectOf, type Change } from './change-names';
+import { changePlace, changeSubject, changeTitle, projectOf, type Change } from './change-names';
 import { uuidv7 } from './uuid';
 
 // What a change is called, and whose job it is, wherever a person reads of it: from what the
@@ -52,6 +52,8 @@ describe('the name of a change', () => {
     expect(changeTitle(change('projects.milestone.complete', step), records)).toBe(
       'Switched on marked done',
     );
+    // Where it is said that it was not made, the step stands by its name.
+    expect(changeSubject(change('projects.milestone.complete', step), records)).toBe('Switched on');
     expect(changeTitle(change('projects.qc.submit', step), records)).toContain('Switched on');
     const id = uuidv7();
     const lines = [{ amount: '640.50' }, { amount: '1240.00' }];

@@ -38,6 +38,18 @@ export function changeTitle(change: Change, records: JobRecords): string {
   return t(commandTitle(name, input));
 }
 
+/** What a change was about, whether it was made or not: a step by its name alone, `Installation`. */
+export function changeSubject(change: Change, records: JobRecords): string {
+  const project = projectOf(change, records);
+  const step =
+    change.name === 'projects.milestone.complete'
+      ? records.milestones.find(
+          (m) => m.projectId === project?.id && m.key === change.input.milestoneKey,
+        )
+      : undefined;
+  return step === undefined ? changeTitle(change, records) : stepName(step);
+}
+
 /** What a change is for: its customer and place, a claim's day and total, or the office. */
 export function changePlace(change: Change, records: JobRecords): string | undefined {
   const { name, input } = change;

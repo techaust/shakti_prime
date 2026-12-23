@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import {
   keepReceipt,
+  moneyText,
+  rupees,
   typedDay,
   untouched,
   type ClaimWork,
@@ -239,7 +241,7 @@ export function ExpensesScreen({
         }}
         page={{
           title: t('expenses.receiptTitle'),
-          who: spendName(spend, spendAt),
+          who: spendWho(spend, spendAt),
           note: t('expenses.receiptNote'),
           place: null,
           onUse: () => {
@@ -333,4 +335,13 @@ export function ExpensesScreen({
       onBack={leaveClaim}
     />
   );
+}
+
+/** `Fuel, ₹1,240.00`, as much of it as is typed. */
+function spendWho(line: DraftLine, at: number): string {
+  const amount = moneyText(line.amount);
+  const name = spendName(line, at);
+  return amount === undefined
+    ? name
+    : [name, t('expenses.rupees', { amount: rupees(amount) })].join(', ');
 }

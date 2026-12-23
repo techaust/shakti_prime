@@ -100,10 +100,8 @@ describe('Changes to check', () => {
     async () => {
       const { engine } = await phoneWithConflicts();
       await show(engine);
-      for (const what of ['Installation marked done', t('conflicts.commands.saveSurvey')]) {
-        expect(
-          await screen.findByRole('header', { name: new RegExp(`${what}.*${JOB}`) }),
-        ).toBeOnTheScreen();
+      for (const what of ['Installation', t('conflicts.commands.saveSurvey')]) {
+        expect(await screen.findByRole('header', { name: `${what}, ${JOB}` })).toBeOnTheScreen();
       }
       expect(
         screen.getByRole('header', { name: `${t('conflicts.commands.editSite')}, ${JOB}` }),

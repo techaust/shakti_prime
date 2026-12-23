@@ -1,5 +1,6 @@
 import { Children, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { whole } from '../dates';
 import { Icon } from './icon';
 import { useTextSize } from './text-size';
 
@@ -56,18 +57,22 @@ export function Wrong({ children }: { children: string | undefined }) {
 export function Choice({
   label,
   detail,
+  number,
   selected,
   onPress,
 }: {
   label: string;
   detail?: string;
+  /** A document's number under it, drawn in one piece and read out as it is written. */
+  number?: string;
   selected: boolean;
   onPress: () => void;
 }) {
+  const { lines } = useTextSize();
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={detail === undefined ? label : `${label}, ${detail}`}
+      accessibilityLabel={[label, detail, number].filter((v) => v !== undefined).join(', ')}
       accessibilityState={{ selected }}
       onPress={onPress}
       className={`min-h-control grow flex-row items-center gap-3 rounded-md px-3 py-2 ${
@@ -83,7 +88,10 @@ export function Choice({
       >
         {selected ? <View className="h-2 w-2 rounded-full bg-accent" /> : null}
       </View>
-      <Words label={label} detail={detail} />
+      <Words
+        label={label}
+        detail={detail ?? (number === undefined ? undefined : lines(whole(number)))}
+      />
     </Pressable>
   );
 }

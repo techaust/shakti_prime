@@ -16,7 +16,7 @@ import {
 import { saidWhen, whenOf } from '../dates';
 import { t } from '../i18n';
 import { checklistOf, useJobRecords, type JobRecords } from '../jobs/job-records';
-import { changePlace, changeTitle, projectOf } from '../sync/change-names';
+import { changePlace, changeSubject, projectOf } from '../sync/change-names';
 import { describeConflict, type ConflictRow, type Shown } from '../sync/describe';
 import type { OutboxModel } from '../sync/models';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
@@ -184,7 +184,9 @@ function ToCheck({
   onChecklist: (projectId: string, stepKey: string) => void;
 }) {
   const view = describeConflict(item);
-  const title = [changeTitle(item, records), changePlace(item, records)]
+  // A claim is its day and its total: its place says it all.
+  const claim = item.name.startsWith('finance.expense.claim.');
+  const title = [claim ? undefined : changeSubject(item, records), changePlace(item, records)]
     .filter((part) => part !== undefined)
     .join(', ');
   const asked = askedOf(item);

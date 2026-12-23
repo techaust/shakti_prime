@@ -479,3 +479,39 @@ describe('the phone’s own text size', () => {
     expect(StyleSheet.flatten(icon.props.style)).toMatchObject({ width: side, height: side });
   });
 });
+
+describe('a choice with a number', () => {
+  it('is drawn in one piece, cut before its last part in very large text, and read as written', async () => {
+    const number = 'SMP/PRJ/2026-27/0142';
+    const marks = (text: string) => text.replaceAll('\u2060', '+').replaceAll('\u200B', '|');
+    for (const [scale, drawn] of [
+      [1, 'SMP/+PRJ/+2026-+27/+0142'],
+      [2, 'SMP/+PRJ/+2026-+27/|0142'],
+    ] as const) {
+      mockScale = scale;
+      const app = await render(
+        <Choice label="Mahendra Singh" number={number} selected={false} onPress={nothing} />,
+      );
+      expect(screen.getByRole('radio', { name: `Mahendra Singh, ${number}` })).toBeTruthy();
+      expect(words().map(marks)).toContain(drawn);
+      await app.unmount();
+    }
+  });
+});
+
+describe('a stop of the day that opens nothing', () => {
+  it('is read, and is no button', async () => {
+    await render(
+      <DayStop
+        hour="09:12"
+        state="done"
+        title="In at Bagru"
+        lines={[]}
+        words="09:12, In at Bagru"
+        last
+      />,
+    );
+    expect(screen.getByLabelText('09:12, In at Bagru')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
