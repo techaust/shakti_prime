@@ -18,7 +18,7 @@ import { runCommand } from '../../src/command/run-command';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { PEOPLE_ONLY_INPUTS, RESTRICTED_INPUTS } from './command-inputs';
 import { scanCommandWrites } from './command-writes';
-import { SHARED_WRITE_COMMANDS } from './shared-write-commands';
+import { SHARED_WRITE_COMMANDS, SHARED_WRITES_BESIDE } from './shared-write-commands';
 
 /**
  * ADR 0016 in the commands: the tables and definers that hold a record of several companies come
@@ -33,6 +33,10 @@ const registry: Readonly<Record<string, AnyCommand>> = commands;
 
 /** Tables the runner writes for every command, never a handler: its audit rows and its keys. */
 const RUNNER_TABLES = ['audit_logs', 'idempotency_keys'];
+
+/** What a failure of the list asks for. */
+const ADD =
+  'the source and packages/domain/tests/security/shared-write-commands.ts differ: file the command under the rule of the record it writes, and give a group command its refusal (docs/07-security.md §3.2)';
 
 const listed = SHARED_WRITE_COMMANDS.flatMap((g) => g.commands);
 const inGroup = (rule: string) =>
@@ -65,8 +69,29 @@ describe('the commands that write a record several companies use', () => {
           Object.keys(SHARED_WRITE_DEFINERS).some((f) => w.functions.has(f)),
       )
       .map(([name]) => name);
-    expect(found.sort()).toEqual([...listed].sort());
+    expect(found.sort(), ADD).toEqual([...listed].sort());
     for (const group of SHARED_WRITE_COMMANDS) expect(group.reason).not.toBe('');
+  });
+
+  it('are filed under the rule of every record they reach, or name the other rule and why', () => {
+    const beside: Record<string, string[]> = {};
+    for (const group of SHARED_WRITE_COMMANDS) {
+      for (const name of group.commands) {
+        const { tables, functions } = scan.commands.get(name) ?? { tables: [], functions: [] };
+        const rules = [
+          ...[...tables]
+            .filter((t) => !RUNNER_TABLES.includes(t))
+            .map((t) => SHARED_WRITE_TABLES[t]),
+          ...[...functions].map((f) => SHARED_WRITE_DEFINERS[f]),
+        ].flatMap((e) => (e === undefined || e.rule === group.rule ? [] : [e.rule]));
+        if (rules.length > 0) beside[name] = [...new Set(rules)].sort();
+      }
+    }
+    expect(beside, ADD).toEqual(
+      Object.fromEntries(
+        Object.entries(SHARED_WRITES_BESIDE).map(([name, rules]) => [name, Object.keys(rules)]),
+      ),
+    );
   });
 
   it('are the only way to the definers: none is left with no command', () => {

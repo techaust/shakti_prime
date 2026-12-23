@@ -143,11 +143,6 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     ],
   },
   {
-    rule: 'company',
-    reason: 'A milestone is one of its project, which belongs to a company.',
-    commands: ['projects.milestone.complete'],
-  },
-  {
     rule: 'person',
     reason: 'A person is administered from the companies they work in.',
     commands: [
@@ -240,3 +235,36 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     ],
   },
 ];
+
+const REVERSAL =
+  "The code it shares can note that an agent's work was undone, which demotes the agent in that company alone (`app.agent_note_reversal()`).";
+
+/**
+ * Records of another rule than its own that a command reaches too, and why it may. A command that
+ * writes a record of the whole group is filed under `group` or named here for it.
+ */
+export const SHARED_WRITES_BESIDE: Readonly<
+  Record<string, Readonly<Partial<Record<SharedWriteRule, string>>>>
+> = {
+  'admin.role.permissions.set': {
+    person: "A role's holders are signed out, so that no sign-in keeps the old grants.",
+  },
+  'agents.config.set': { company: REVERSAL },
+  'agents.promotion.signoff': { company: REVERSAL },
+  'crm.enquiry.take': { company: REVERSAL },
+  'crm.lead.create': { company: REVERSAL },
+  'imports.job.commit_batch': {
+    company: REVERSAL,
+    customer: 'A file of customers.',
+    group: 'A file of items or PIN codes, which is taken for every company only.',
+    supplier: 'A file of suppliers.',
+  },
+  'imports.job.rollback': {
+    customer: 'A file of customers taken back.',
+    group: 'A file of items or PIN codes taken back, for every company only.',
+    supplier: 'A file of suppliers taken back.',
+  },
+  'profile.phone.sign_out': { person: "The caller's own phone." },
+  'profile.session.end': { person: "The caller's own sign-in." },
+  'voice.session.start': { company: REVERSAL },
+};
