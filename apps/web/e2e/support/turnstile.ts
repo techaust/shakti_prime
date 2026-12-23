@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 
 /**
  * A stand-in for Cloudflare's Turnstile script in the browser. The real widget loads frames from
@@ -51,8 +51,9 @@ export async function standInForTurnstile(
   );
 }
 
-/** Gives the answer a `held` stand-in keeps back. */
+/** Gives the answer a `held` stand-in keeps back, once the page has drawn the check. */
 export async function answerTurnstile(page: Page): Promise<void> {
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toBeAttached();
   await page.evaluate(() => {
     (window as unknown as { e2eAnswerTurnstile: () => void }).e2eAnswerTurnstile();
   });
