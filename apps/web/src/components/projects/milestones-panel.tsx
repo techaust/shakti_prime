@@ -47,8 +47,6 @@ export function MilestonesPanel({
   const t = useTranslations('projects.milestones');
   const stepName = useStepName();
   const router = useRouter();
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(completeMilestone);
   const [asking, setAsking] = useState<ProjectMilestoneDto | undefined>();
   const next = milestones.find((m) => m.state === 'open');
 
@@ -103,43 +101,69 @@ export function MilestonesPanel({
         })}
       </ol>
       {asking === undefined ? null : (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setAsking(undefined);
+        <DoneDialog
+          entityId={entityId}
+          projectId={projectId}
+          milestone={asking}
+          onClose={() => {
+            setAsking(undefined);
           }}
-        >
-          <DialogContent closeLabel={common('close')}>
-            <DialogHeader>
-              <DialogTitle>{t('doneTitle', { step: stepName(asking) })}</DialogTitle>
-              <DialogDescription>{t('doneIntro')}</DialogDescription>
-            </DialogHeader>
-            <FailureMessage failure={failure} />
-            <DialogFooter>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setAsking(undefined);
-                }}
-              >
-                {common('cancel')}
-              </Button>
-              <Button
-                pending={pending}
-                onClick={() => {
-                  run({ entityId, projectId, milestoneKey: asking.key }, () => {
-                    setAsking(undefined);
-                    toast.success(t('markedDone'));
-                    router.refresh();
-                  });
-                }}
-              >
-                {t('markDone')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          onDone={() => {
+            setAsking(undefined);
+            toast.success(t('markedDone'));
+            router.refresh();
+          }}
+        />
       )}
     </div>
+  );
+}
+
+/** The question before a step is marked done; a refusal is shown here, and goes with the question. */
+function DoneDialog({
+  entityId,
+  projectId,
+  milestone,
+  onClose,
+  onDone,
+}: {
+  entityId: number;
+  projectId: string;
+  milestone: ProjectMilestoneDto;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = useTranslations('projects.milestones');
+  const common = useTranslations('common');
+  const stepName = useStepName();
+  const { run, pending, failure } = useCommand(completeMilestone);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')}>
+        <DialogHeader>
+          <DialogTitle>{t('doneTitle', { step: stepName(milestone) })}</DialogTitle>
+          <DialogDescription>{t('doneIntro')}</DialogDescription>
+        </DialogHeader>
+        <FailureMessage failure={failure} />
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {common('cancel')}
+          </Button>
+          <Button
+            pending={pending}
+            onClick={() => {
+              run({ entityId, projectId, milestoneKey: milestone.key }, onDone);
+            }}
+          >
+            {t('markDone')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
