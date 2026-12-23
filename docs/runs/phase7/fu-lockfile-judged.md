@@ -5,9 +5,9 @@
 | Branch | `fix/fu-lockfile-judged` on GitHub, from `fix/fu-close-out-ci` at `c4cbd0177` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice confirmed by the lead, 23-12-2026 |
-| Next step | the build lane, once fu-close-out-ci is on `main` |
+| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high |
+| State | built, every check run; two questions for the owner in the report |
+| Next step | the review, then the owner's `checks-ok` |
 
 ## Brief
 Finding 2 of the last check of [fu-close-out-ci](fu-close-out-ci.md#review). The merge workflow leaves the lockfile out of the checks files (`automerge.yml:107`) because "pnpm checks" it (`:164`). pnpm 12.10.1 does not check enough: with no `package.json` changed, `pnpm install --frozen-lockfile` took a `pnpm-lock.yaml` that puts a committed folder, a committed archive, a git repository, an archive at an address or another registry package in the place of a test runner, and the replacement then ran under the runner's name (the table below). Such a pull request merges today with no label. **Needs:** `fix/fu-close-out-ci` merged first, since this branch starts from it and changes the same definitions. Take `main` in before the first commit, and check the line numbers below again: they are those of `c4cbd0177`.
@@ -230,5 +230,82 @@ def lock_keys:
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 10 (lane 685): done
+Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none (the brief names none). `main` holds fu-close-out-ci (#458) and is taken in; the line numbers of the brief were those of the file I started from. The checks below ran on `1bc9bb991`; `main` has moved by 287 commits since (`454de48a4`). They do not change the lockfile, the workflows or this slice's test file, and they merge without a conflict (SECURITY is the one document both change); I did not take them in, since every check would then be to run again, and the integration does so. `CHECKS_PATH`, `PACKAGE_KEYS`, `EVAL_PATHS` and `APPROVED_COMMIT` are byte for byte `main`'s.
+
+**What was built**
+
+| Point | Where |
+|---|---|
+| 1 to 4 | `LOCK_KEYS` in `automerge.yml`, after `PACKAGE_KEYS`: `leaves` reads the file line by line, `lock_keys` gives the list, `lock_changes` the names that differ, `shown` what a summary says of them |
+| 5 | `READ_FILE`, two shell functions that the look and `PUSH_JUDGE` both read: `fetch` (contents, then the blob where the answer is `encoding: "none"`, then the bytes held against the `sha`) and `keys_of`. They take the place of two copies that did the same work |
+| 6 | `judge()`, `MERGE_RULE`, `judged` (a kind `lock`) and `PUSH_JUDGE` |
+| 7 | The two comments |
+| 8 | `AGENTS.md` §8, `CLAUDE.md`, TESTING §6, slice-integration §8, SECURITY §8 (two more points of what the label does not guard against) |
+
+**What differs from the prototype**
+- A version that ends as an archive's name (`5.1.2-a.tgz`, in any capitals, before the peers too) is not plain.
+- A list item is an entry of its own. The prototype passed over what stands in a list, so a change inside a section it did not know would have been missed.
+- The value of a name is its whole place and its text, and an entry of a document before the last one says so (`document 1 > …`), so moving an entry from one document or section to another is a change. A package's integrity is looked for in its own document.
+- A dependency's own name must be a package's name (`../../x` is none), the brackets of the peers must close, and a snapshot must have its package entry.
+- Every document must have a `lockfileVersion`, and control characters, Unicode's line ends, a byte-order mark and bytes that are not UTF-8 make the file unreadable.
+- The names in a summary: at most five, each cut to 80 characters, the peers left out, and any character outside a short list shown as `?`.
+
+**Tests:** 102 more in `merge-workflows.test.ts` (461 in the file, 359 before): 49 looks that wait by a name, 28 that wait since the file cannot be read whole, 9 that merge with no label, 7 after the label, 8 on the reading, and the repository's own lockfile. The case of a Dependabot group with a `package.json` now holds a lockfile with a bump, since a listed lockfile that is found nowhere waits. The file takes 106 seconds here, 73 of them the 359 cases of before: about 45 % more. On GitHub that would make about 6.5 of the unit-test job's 15 minutes out of the 4.4 of the last slice (an estimate, not measured).
+
+**Each look seen to fail.** 34 faults, one at a time in the workflow file, each put back, on the 111 cases that concern the lockfile or a file's read; with no fault none of the 111 failed. A fault that breaks more than its own case is counted whole.
+
+| Fault | Failed |
+|---|---|
+| The lockfile judged by nothing in the look; after the label | 89; 11 |
+| A link, a file, an address counted as ordinary; an alias | 26; 6 |
+| A package with no plain integrity; any kind of integrity; more beside the integrity | 14; 3; 1 |
+| A snapshot with no package; an unknown field of a snapshot, of a package, of a workspace package | 1; 1; 1; 3 |
+| The other sections (`overrides`, `settings`, unknown ones) | 13 |
+| An archive's name as a version; any name for a dependency; anything in the peers' brackets | 2; 1; 2 |
+| Any tool beside pnpm; the documents not told apart | 1; 4 |
+| The reader lets an unknown line pass | 15 |
+| The reader without its look at: characters; the end of the file; a line's place; an item's place; a name twice; `lockfileVersion`; items | 1; 1; 1; 1; 2; 1; 15 |
+| Unreadable at both commits counts as the same; unreadable after the label counts as empty; another order counts as a change | 1; 1; 1 |
+| No blob read; bytes not held against the `sha`; a failed read of a blob taken for a doubt | 3; 3; 1 |
+| Names not cleaned; not cut; more than five | 1; 1; 1 |
+
+**Tried with pnpm 12.10.1 again,** on the finished definitions: 97 changed lockfiles and the one with no change, in a throwaway workspace with four made-up packages, a store of its own and a stand-in registry, in a network namespace with loopback only, `--frozen-lockfile --ignore-scripts`. pnpm took 51 of the 98: 20 wait by a name, 20 cannot be read whole, and 11 are ordinary, in each of which the real runner ran, but for `hasBin` taken out (no command): the unchanged one, an older version, one more package in a snapshot, an importer for a folder that is no package, `os`, `hasBin` out, quotes round a version, two forms of peers, `bundledDependencies` and blank lines. Every form that brought a folder, an archive, a repository, an address or another package in waits. Each row of the brief's first table answered as the brief says, and so did each refused row I tried. Forms of my own that pnpm took and the brief does not name, all of which wait: a merge key, a tag, a name in double quotes, a `?` name, a folded or literal text, a value on the next line, two documents with the main one replaced.
+
+**The history, on the finished definitions:** all 48 versions of the lockfile since 16-10-2026 give what PyYAML gives, names, order and values. The 28 pull requests: 22 ordinary, 6 with a name (#261, #303, #306, #341, #350, #405), none unreadable, and each of the 6 also changes `pnpm-workspace.yaml` or a `package.json`: the brief's table holds.
+
+**GitHub, read only:** the finished `fetch` run by hand against GitHub at `main`: the lockfile (811,236 bytes, from the contents) and `packages/db/migrations/meta/0316_snapshot.json` (1,051,606 bytes, from its blob) both whole, with the blob names git has.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `vitest run src/merge-workflows.test.ts` | 461 passed |
+| `pnpm --filter web exec vitest run` | 247 files; 2,335 passed, 1 skipped (none of this slice's) |
+| `pnpm typecheck` | 12 of 12 tasks (1 from the cache) |
+| `pnpm lint` (the whole repository) | clean |
+| `pnpm format:check` | clean |
+| `pnpm build`, `pnpm --filter web js-budget` | 2 of 2 tasks (1 from the cache); 137 pages within budget |
+| `check-doc-links.py` | one orphan, `docs/runs/phase7/vs-kit.md`, which came with `main` and is not this slice's |
+
+**Not run, and what that leaves**
+- Of the pnpm trials: the second pass with `--offline`, the first document beside a `packageManager` (its two refused rows), a binary or `variations` in a resolution, `publishDirectory`, and everything the brief lists as not tried.
+- jq is 1.7 here; the runner's version was not looked up. The unit tests run the definitions there.
+- The workflow itself has not run: it takes effect only from `main`. No live run was started and no label touched.
+- The security suite, `copy-lint`, `db:docs`, `machines:docs` and journeys: nothing they cover changed.
+
+**Decisions I took**
+- `fetch` serves every file the workflow judges, so a checks file or a `package.json` over 1 MiB is read from its blob too, where it counted as unread before.
+- One name for a refused read in the look stays "the keys of … could not be read", for a lockfile too.
+- An error at a line stops nothing but the lockfile's own judging: the pull request waits.
+
+**To know**
+- A package whose deprecation text holds a line break would be written by YAML's rules as a block of text, which the reader does not know: then each change of the lockfile waits until the definitions learn it. None of the 48 versions has one.
+- A lockfile the reader cannot read loses its label each time `main` is taken in, since that is a push after the label.
+
+**For the owner, through the lead** (the brief's two questions, not answered here)
+1. The decision of 13-10-2026 names what waits for `checks-ok`, and this adds one more kind. The label on this slice's pull request can be the yes, with a line in DECISIONS by the lead. Is that enough?
+2. Is it acceptable that one more registry package inside another package's entry, at a plain version with its integrity, merges on green with no label (SECURITY §8)? Recommended in the brief: yes, as every added dependency does today.
 
 ## Review
