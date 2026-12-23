@@ -2127,14 +2127,39 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
       { what: 'a link in quotes', to: "'link:../../tools/fake'" },
       { what: 'a link with an escaped letter', to: '"\\x6cink:../../tools/fake"' },
       { what: 'a path', to: '../../tools/fake' },
-      { what: 'a patch', to: '5.1.2(patch_hash=0123abc)(zod@4.1.0)' },
-      { what: 'an archive’s name in the form of a version', to: '5.1.2-a.tgz' },
-      { what: 'an archive’s name before the peers', to: '5.1.2-a.TAR.GZ(zod@4.1.0)' },
-      { what: 'text after the peers', to: '5.1.2(zod@4.1.0)x(zod@4.1.0)' },
     ].map(({ what, to }) => ({
       what: `the runner as ${what}`,
       pushed: relocked([RUNNER_VERSION, `        version: ${to}\n`]),
       names: 'apps/web > vitest (new)',
+    })),
+    // Each with its entry and its snapshot, so nothing but the form of the version stops it.
+    ...[
+      {
+        what: 'a patch',
+        to: '5.1.2(patch_hash=0123abc)(zod@4.1.0)',
+        shown: '?patch_hash=0123abc?',
+      },
+      { what: 'text after the peers', to: '5.1.2(zod@4.1.0)x(zod@4.1.0)', shown: 'x' },
+      { what: 'brackets that do not close', to: '5.1.2((zod@4.1.0)', shown: '?' },
+    ].map(({ what, to, shown }) => ({
+      what: `the runner with ${what}`,
+      pushed: relocked(
+        [RUNNER_VERSION, `        version: ${to}\n`],
+        ['vitest@5.1.2(zod@4.1.0)', `vitest@${to}`],
+      ),
+      names: `apps/web > vitest (new), snapshots > vitest@5.1.2${shown} (new), string-width-cjs is string-width (gone)`,
+    })),
+    ...[
+      { what: 'an archive’s name in the form of a version', at: '5.1.2-a.tgz', peers: '' },
+      { what: 'an archive’s name before the peers', at: '5.1.2-a.TAR.GZ', peers: '(zod@4.1.0)' },
+    ].map(({ what, at, peers }) => ({
+      what: `the runner at ${what}`,
+      pushed: relocked(
+        [RUNNER_VERSION, `        version: ${at}${peers}\n`],
+        ['  vitest@5.1.2:', `  vitest@${at}:`],
+        ['vitest@5.1.2(zod@4.1.0)', `vitest@${at}${peers}`],
+      ),
+      names: `apps/web > vitest (new), packages > vitest@${at} (new), snapshots > vitest@${at} (new), string-width-cjs is string-width (gone)`,
     })),
     {
       what: 'the runner as another package',
