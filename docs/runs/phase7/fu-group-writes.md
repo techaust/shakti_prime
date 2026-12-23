@@ -186,4 +186,8 @@ No `EXPLAIN`: no list or search was added or changed.
 
 **The seat session makes the slot's database fresh now** (`fresh-db.sh` for its own slot, with no other agent using it), then the builder goes on: the whole security suite once, the seed, the slice's journeys, and `report: fu-group-writes done`. The same holds for any later time an applied migration of this slice changes: it needs no question.
 
+### 23-12-2026, the lead's second answer
+
+**Standing for this slice, no question needed:** the seat session recreates its slot's database whenever a step wants a fresh one (`fresh-db.sh`, no other agent on it). Now: a fresh database, the seed, the five journey files without the suite before them, then `report: fu-group-writes done`.
+
 ## Review
