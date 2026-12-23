@@ -49,9 +49,9 @@ export default defineConfig({
   updateSnapshots: process.env.CI === undefined ? 'missing' : 'none',
   workers: 2,
   timeout: 60_000,
-  // In CI a run that cannot finish in time stops with its report, before its step's limit (31
-  // minutes) and the job's (35) in ci.yml.
-  globalTimeout: process.env.CI === undefined ? 0 : 30 * 60_000,
+  // In CI a run that cannot finish in time stops with its report, before its step's limit (26
+  // minutes) and the job's (35, which counts the set-up before the step too) in ci.yml.
+  globalTimeout: process.env.CI === undefined ? 0 : 25 * 60_000,
   expect: {
     timeout: 15_000,
     // A fixed number of pixels, whatever the page's length, so a missing button or icon fails

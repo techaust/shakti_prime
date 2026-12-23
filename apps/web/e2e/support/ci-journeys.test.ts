@@ -45,7 +45,13 @@ describe('the journeys’ time limits', () => {
     const run = Number(
       /globalTimeout: .* : (\d+) \* 60_000/.exec(read('apps/web/playwright.config.ts'))?.[1],
     );
-    expect([run, minutes(step(e2e, 'Journeys, axe')), minutes(e2e)]).toEqual([30, 31, 35]);
+    const [journeys, whole] = [minutes(step(e2e, 'Journeys, axe')), minutes(e2e)];
+    expect(run).toBeLessThan(journeys);
+    // The job's minutes count its set-up too, 7.4 at the longest in 30 green jobs of 12-2026: with
+    // less than 8 between the two, the job is cut first, and leaves no report.
+    expect(whole - journeys).toBeGreaterThanOrEqual(8);
+    // A part's own journeys take about 9 minutes: a slow runner still has twice that.
+    expect(run).toBeGreaterThanOrEqual(20);
   });
 });
 
@@ -87,6 +93,17 @@ describe('the journeys’ parts in CI', () => {
     const journeys = (config.projects ?? []).filter((project) => project.name !== 'setup');
     return new Map(journeys.map((project) => [project.name ?? '', project.testMatch]));
   }
+
+  it('are cut from every file Playwright would run', () => {
+    // Playwright's own rule for a spec, wider than the parts' `*.spec.ts`: a file under any of its
+    // other names would run on a developer's machine and in no part.
+    const taken = filesUnder('apps/web/e2e')
+      .map((path) => path.slice('apps/web/e2e/'.length))
+      .filter(
+        (path) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path) && !path.startsWith('support/'),
+      );
+    expect(specFiles(folder)).toEqual(taken.sort());
+  });
 
   it('together are every spec, and none is in two', () => {
     const parts = JOURNEY_PARTS.map((part) => partTestMatch(folder, part) ?? []);
@@ -221,10 +238,32 @@ describe('the load harness in CI', () => {
     expect(needed.filter((path) => !picked(needed).includes(path))).toEqual([]);
   });
 
+  it('runs for what its job is made of', () => {
+    const needed = [
+      '.github/workflows/ci.yml',
+      'pnpm-lock.yaml',
+      'apps/web/src/test-clock.ts',
+      'tools/load/check-harness.mjs',
+      'tools/load/inside-calling-hours.mjs',
+    ];
+    for (const path of needed) expect(existsSync(join(root, path)), path).toBe(true);
+    expect(picked(needed)).toEqual(needed);
+  });
+
+  it('moves its callers’ clock with the cookie the server reads', () => {
+    const cookie = (path: string): string | undefined =>
+      /\bTEST_CLOCK_COOKIE = '([^']+)'/.exec(read(path))?.[1];
+    const served = cookie('apps/web/src/test-clock.ts');
+    expect(served).toBeDefined();
+    expect(cookie('tools/load/lib/calling-hours.js')).toBe(served);
+  });
+
   it('does not run for the rest of the app', () => {
     expect(
       picked([
         'apps/web/src/actions/hr.ts',
+        '.github/workflows/automerge.yml',
+        'apps/field/pnpm-lock.yaml',
         'apps/web/src/app/(bos)/quotes/page.tsx',
         'apps/web/src/app/(bos)/procurement/orders/new/page.tsx',
         'packages/domain/src/commands/crm/tags.ts',

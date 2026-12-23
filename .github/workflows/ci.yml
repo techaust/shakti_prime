@@ -45,14 +45,19 @@ jobs:
           BEFORE: ${{ github.event.before }}
           # What the load harness is made of, one extended pattern a line: its own files, the modules
           # its seed imports, and the server actions, pages, routes and input contracts its scenarios
-          # call. e2e/support/ci-journeys.test.ts fails when the harness reaches a file not named here.
+          # call; and what its job is made of: this file, the lockfile (Next's and React's own formats,
+          # which its scenarios read) and the test clock its callers carry.
+          # e2e/support/ci-journeys.test.ts fails when the harness reaches a file not named here.
           LOAD_PATHS: |-
             ^tools/load/
+            ^\.github/workflows/ci\.yml$
+            ^pnpm-lock\.yaml$
+            ^apps/web/src/test-clock\.ts$
             ^apps/web/scripts/demo-data-target\.ts$
             ^apps/web/e2e/support/totp\.ts$
             ^apps/web/src/auth/(create-auth|deps|operator-principal|session-principal)\.ts$
             ^apps/web/src/files/uploads\.ts$
-            ^apps/web/src/workers/(events/system-principal|files/handle-file-uploaded)\.ts$
+            ^apps/web/src/workers/(outbox|events/system-principal|files/handle-file-uploaded)\.ts$
             ^apps/web/src/actions/(calling|files|imports|orders|quotes|result|search|support)\.ts$
             ^apps/web/src/app/\(bos\)/(calling|home|imports/new|imports/\[entityId\]/\[jobId\]|orders/new|quotes/new)/page\.tsx$
             ^apps/web/src/app/api/v1/(health|ingest/leads)/route\.ts$
@@ -347,9 +352,10 @@ jobs:
     # request passed, since that pull request merges only on the main it was tested with.
     if: github.ref != 'refs/heads/main' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # A part takes about 14 minutes, so the limits leave room above it: 30 for Playwright's own
-    # (playwright.config.ts `globalTimeout`), 31 for its step and 35 for the job, in that order, so
-    # a run that cannot finish stops with its report. They move together (e2e/support/ci-journeys.test.ts).
+    # A part takes about 14 minutes, its set-up included. The limits leave room above it: 25 for
+    # Playwright's own (playwright.config.ts `globalTimeout`), 26 for its step and 35 for the job,
+    # whose minutes also count the set-up before that step (4.4 to 7.4 in 30 green jobs), so a run
+    # that cannot finish stops with its report. They move together (e2e/support/ci-journeys.test.ts).
     timeout-minutes: 35
     # Two jobs per project, each with half of the spec files (e2e/support/parts.ts) and its own
     # database, seed and sign-ins, so no journey may lean on a file of the other half. The image is
@@ -447,7 +453,7 @@ jobs:
         env:
           E2E_PART: ${{ matrix.part }}
         run: pnpm exec playwright test --project=${{ matrix.project }}
-        timeout-minutes: 31
+        timeout-minutes: 26
       - name: The app's log
         if: failure()
         working-directory: apps/web
@@ -528,8 +534,10 @@ jobs:
   # The load test's harness (docs/04-architecture-appendix/load-test.md §6), run only when it or
   # what it calls changed: its smallest data, then every scenario once, briefly, against this
   # runner's own production build. It judges that the harness still works, never how fast the app
-  # answers: a missed NFR-01 threshold (k6's exit code 99) passes, a call not answered as expected
-  # fails (tools/load/check-harness.mjs). Not a required check.
+  # answers: a missed NFR-01 threshold (k6's exit code 99) passes, a call never answered as expected
+  # fails, and so do more than one unexpected answer in a hundred (tools/load/check-harness.mjs).
+  # Not a required check of the ruleset, but its failure still stops the merge: the merge workflow
+  # merges only when the whole run passed.
   load:
     name: Load harness
     needs: changes
@@ -612,13 +620,15 @@ jobs:
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
         with:
           k6-version: '1.8.3'
-      # Half a minute of all five scenarios together, with short pauses, and an import of 50 rows.
+      # Half a minute of all five scenarios together, with short pauses, and two imports of 50 rows,
+      # so one dropped connection in an import leaves the other to show that each of its calls works.
       - name: Every scenario, once and briefly
         env:
           LOAD_BASE_URL: http://localhost:3000
           LOAD_SCENARIO: all
           LOAD_DURATION: '0.5'
           LOAD_THINK_SECONDS: '1'
+          LOAD_IMPORTS: '2'
           LOAD_IMPORT_ROWS: '50'
           LOAD_RESULTS_DIR: tools/load/results
           LOAD_RUNNER: a GitHub-hosted runner checking the harness, not the app's speed

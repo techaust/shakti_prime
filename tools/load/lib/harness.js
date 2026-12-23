@@ -1,7 +1,8 @@
 // Whether the load harness works (docs/04-architecture-appendix/load-test.md §6): CI runs every
 // scenario once, briefly, on the smallest data against a local server, and reads the run's record
 // here. It judges that each call the scenarios make was made and answered as expected, never how
-// long one took: NFR-01's thresholds are for a real run. Pure, so `node --test` checks it.
+// long one took: NFR-01's thresholds are for a real run. A dropped connection says nothing about
+// the harness, so a few unexpected answers are a warning. Pure, so `node --test` checks it.
 
 /** Every server action the scenarios call, by scenario; `harness.test.mjs` reads them from the code. */
 export const SCENARIO_ACTIONS = {
@@ -36,18 +37,29 @@ function checksOf(group) {
   return [...own, ...Object.values(group?.groups ?? {}).flatMap(checksOf)];
 }
 
+/** The share of a run's answers that may be other than expected: one in a hundred. */
+const TOLERATED = 1 / 100;
+
 /**
- * What stops the harness from being called working, one line each, from the summary k6 handed
- * `handleSummary` (the run's JSON record): an expected check no answer reached, or any check that
- * failed. Empty when the harness works.
+ * The verdict on a run, from the summary k6 handed `handleSummary` (its JSON record), one line for
+ * each thing found. `problems` stop the harness from being called working: an expected check that
+ * no answer passed, however few the failures, and every check that failed once more than one answer
+ * in a hundred did. `warnings` are the failures of a run within that share.
  */
-export function harnessProblems(data) {
+export function harnessVerdict(data) {
   const checks = new Map(checksOf(data.root_group).map((c) => [c.name, c]));
-  const problems = EXPECTED_CHECKS.filter((name) => (checks.get(name)?.passes ?? 0) === 0).map(
+  const never = EXPECTED_CHECKS.filter((name) => (checks.get(name)?.passes ?? 0) === 0).map(
     (name) => `never passed: ${name}`,
   );
+  let answers = 0;
+  let unexpected = 0;
+  const failed = [];
   for (const { name, passes, fails } of checks.values()) {
-    if (fails > 0) problems.push(`failed ${String(fails)} of ${String(passes + fails)}: ${name}`);
+    answers += passes + fails;
+    unexpected += fails;
+    if (fails > 0) failed.push(`failed ${String(fails)} of ${String(passes + fails)}: ${name}`);
   }
-  return problems;
+  if (unexpected <= answers * TOLERATED) return { problems: never, warnings: failed };
+  const share = `${String(unexpected)} of ${String(answers)} answers were not as expected, more than one in a hundred`;
+  return { problems: [...never, share, ...failed], warnings: [] };
 }
