@@ -336,7 +336,7 @@ function WithoutTeam({
         const rows = needing.filter((p) => p.gap === gap);
         return rows.length === 0 ? null : (
           <div key={gap} className="flex flex-col gap-1">
-            <p className="text-text text-sm">{t(gap)}</p>
+            <p className="text-text text-body">{t(gap)}</p>
             <PeopleList
               rows={rows}
               companyNames={companyNames}
@@ -372,7 +372,7 @@ function WorksWithoutTeam({
       <h2 id="people-may-do-without" className="text-h3">
         {t('mayHeading', { count: countPeople(rows) })}
       </h2>
-      <p className="text-text text-sm">{t('may_do_without')}</p>
+      <p className="text-text text-body">{t('may_do_without')}</p>
       <PeopleList rows={rows} companyNames={companyNames} />
     </section>
   );

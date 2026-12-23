@@ -2,7 +2,8 @@ import { consoleMailer } from '@shakti/domain';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { linkMailedTo, SERVER_LOG } from './mail';
+import { SERVER_LOG } from '../setup/server-env';
+import { linkMailedTo } from './mail';
 
 const link = (token: string) => `http://localhost:3000/api/auth/reset-password/${token}`;
 

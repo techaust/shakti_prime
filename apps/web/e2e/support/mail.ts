@@ -1,13 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect } from '@playwright/test';
+import { SERVER_LOG } from '../setup/server-env';
 
 /**
  * The mail the journeys' server sends. Off a hosted environment it goes to the console mailer,
- * which prints it (packages/domain/src/ports/mailer.ts), and whoever starts the server keeps its
- * output in this file: playwright.config.ts, `e2e:snap` and CI's journeys job.
+ * which prints it (packages/domain/src/ports/mailer.ts) into the server's log.
  */
-export const SERVER_LOG = 'next.log';
 const LOG = resolve(import.meta.dirname, '../..', SERVER_LOG);
 
 /** The set-password link in the last mail to this address, or undefined while none has gone. */

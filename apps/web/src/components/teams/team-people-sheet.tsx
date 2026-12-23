@@ -79,7 +79,7 @@ export function TeamPeopleSheet({
                     >
                       {p.displayName}
                     </Link>
-                    <span className="text-text-muted text-sm">{roles(p.roleKey)}</span>
+                    <span className="text-text-muted text-body">{roles(p.roleKey)}</span>
                   </span>
                   {p.status === 'active' ? null : (
                     <StatusBadge tone={p.status === 'invited' ? 'info' : 'warning'}>
@@ -112,7 +112,7 @@ export function LeadsLeft({
       <h3 id="team-leads-left" className="font-semibold">
         {t('leftHeading')}
       </h3>
-      <p className="text-text-muted text-sm">{t('leftIntro')}</p>
+      <p className="text-text-muted text-body">{t('leftIntro')}</p>
       <ul className="flex flex-col gap-3">
         {left.map(({ userId, displayName, openLeads }) => {
           const name = displayName ?? t('leftUnnamed');
@@ -123,7 +123,7 @@ export function LeadsLeft({
             >
               {userId === null ? (
                 <>
-                  <span className="min-w-0 text-sm">{t('leftNobody', { count: openLeads })}</span>
+                  <span className="min-w-0 text-body">{t('leftNobody', { count: openLeads })}</span>
                   <Button asChild variant="secondary" size="sm">
                     <Link href="/leads">{t('openLeads')}</Link>
                   </Button>
@@ -132,7 +132,7 @@ export function LeadsLeft({
                 <>
                   <span className="flex min-w-0 flex-col">
                     <span className="font-medium break-words">{name}</span>
-                    <span className="text-text-muted text-sm">
+                    <span className="text-text-muted text-body">
                       {t('leftBy', { count: openLeads })}
                     </span>
                   </span>

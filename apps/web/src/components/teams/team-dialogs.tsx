@@ -216,7 +216,7 @@ export function ArchiveTeamForm({
       {failure?.count === undefined || inTheWay === undefined ? (
         <FailureMessage failure={failure} />
       ) : (
-        <p key={failure.attempt} role="alert" className="text-danger text-sm">
+        <p key={failure.attempt} role="alert" className="text-danger text-body">
           {t(inTheWay, { count: failure.count })}
         </p>
       )}

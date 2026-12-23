@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { JOURNEY_SERVER_ENV } from './e2e/setup/server-env';
-import { SERVER_LOG } from './e2e/support/mail';
+import { JOURNEY_SERVER_ENV, SERVER_LOG } from './e2e/setup/server-env';
 import { partTestMatch } from './e2e/support/parts';
 
 /**
