@@ -316,6 +316,9 @@ function PostForm({ review }: { review: StockCountReviewDto }) {
   const common = useTranslations('common');
   const router = useRouter();
   const { count, lines } = review;
+  const [asking, setAsking] = useState<
+    { note: string; serialNotes: { lineId: string; note: string }[] } | undefined
+  >();
   const { run, pending, failure } = useCommand(async (input: unknown, key?: unknown) => {
     const answer = await postStockCount(input, key);
     if (!answer.ok && answer.error === 'concurrent_change') {
@@ -326,9 +329,6 @@ function PostForm({ review }: { review: StockCountReviewDto }) {
   });
   const { fieldError, formFailure } = useFieldFailure(failure, ['note']);
   const [problem, setProblem] = useState<string | undefined>();
-  const [asking, setAsking] = useState<
-    { note: string; serialNotes: { lineId: string; note: string }[] } | undefined
-  >();
   const submitButton = useRef<HTMLButtonElement>(null);
   const changes = linesChangingStock(lines);
   const missing = lines.filter(
