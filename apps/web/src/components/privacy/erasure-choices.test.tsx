@@ -176,12 +176,18 @@ describe('the records an erasure asks about', () => {
   });
 });
 
+type Kept = PrivacyErasure['kept'][number];
+const kept = (record: Kept['record'], reason: Kept['reason']): Kept => ({
+  record,
+  count: 1,
+  reason,
+});
 const ERASURE: PrivacyErasure = {
   erased: { people: 1, notes: 2 },
   kept: [
-    { record: 'audit_trail', count: 1, reason: 'audit_trail' },
-    { record: 'shared_customer', count: 1, reason: 'other_people' },
-    { record: 'chats', count: 1, reason: 'may_be_others' },
+    kept('audit_trail', 'audit_trail'),
+    kept('shared_customer', 'other_people'),
+    kept('chats', 'may_be_others'),
   ],
   waiting: [],
 };
@@ -254,8 +260,7 @@ describe('the answer to the person', () => {
   });
 
   it('never claims an erasure that took nothing, and never cuts a line short', () => {
-    const kept = { ...ERASURE, erased: {} };
-    expect(draftOf(kept)).toContain(en.privacy.answerDraft.nothing);
+    expect(draftOf({ ...ERASURE, erased: {} })).toContain(en.privacy.answerDraft.nothing);
     const short = draftOf(ERASURE, 260);
     expect(short.length).toBeLessThanOrEqual(260);
     expect(short.split('\n').at(-1)).toBe(en.privacy.answerDraft.more);
