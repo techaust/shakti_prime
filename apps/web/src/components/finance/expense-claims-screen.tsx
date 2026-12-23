@@ -29,8 +29,9 @@ import { formatDate, formatRupees } from '../../screens/format';
 /**
  * Finance › Expense claims (FN5, docs/03-roadmap-appendix/phase5.md §8.1): a company's claims past
  * their draft by view. "Waiting for me" holds the claims whose next step the caller may take, never
- * their own, and says which step that is; a claim's state reads as its person reads it; each row names the person, the day sent, the total and how many lines are over
- * their limit, and opens the claim. Pages follow the server's keyset (`cursor`).
+ * their own, and says which step that is; a claim's state reads as its person reads it. Each row
+ * names the person, the day sent, the total and how many lines are over their limit, and opens the
+ * claim. Pages follow the server's keyset (`cursor`).
  */
 export function ExpenseClaimsScreen({
   entityId,
