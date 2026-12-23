@@ -292,3 +292,7 @@ The whole review with 500 finds: 39 ms live, 23 to 31 ms posted.
 - On a phone the count sheet's frame shows the paper's width and is cut at the right, as it was; the new sentence under the net value is cut with it. `count-sheet-frame.tsx` is `vs-print`'s.
 
 ## Review
+
+### 23-12-2026, seat 9 (a cloud VM), the review
+
+**In progress.** Read so far: the whole diff, both functions against `main`'s latest text (`0391_r2_returns_surplus_rls.sql`). Run so far: 400 random batches through both texts of `app.stock_move()`, two and three sessions at once on the same bins in opposite order, and 125 orders walked through every stage against figures taken from the tables. No fault found yet in either function; the browser is next.
