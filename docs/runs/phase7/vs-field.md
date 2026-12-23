@@ -5,9 +5,9 @@
 | Branch | `feat/vs-field` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B for part one, A for part two ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 6, Opus 5.6 at high, 23-12-2026; the early check built by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | early check built and pushed; stopped for the lead's look at the pictures |
-| Next step | the lead looks at the pictures and answers the questions of the report; then points 4, 6 and 8 to 12 |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 6, Opus 5.6 at high, 23-12-2026; the early check and part one built by seat 13, Opus 5.6 at high, 23-12-2026 |
+| State | part one built and pushed; its report is under "done" below |
+| Next step | a review by another seat; then the owner's `checks-ok`, since the slice adds two stand-ins to `apps/field/src/test/setup.ts`; then part two, `vs-field-2` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice makes the field app read as the drawing does: the day as a line, a job that opens on its next work, one main button under the thumb, a bar with icons that is dark at night, and letters that hold in the sun and at twice their size. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/` (F1 to F29), the drawing's `pages/field.js` and `pages/field.css`, the report of the lane `field` (`git show origin/design/field:docs/runs/phase7/design-proposal.md`), [the Phase 4 design §7.4, §8.4 and §8.5](../../03-roadmap-appendix/phase4.md) and [the design system](../../08-design-system.md). Load the skills `vercel-react-native-skills` and `vercel-composition-patterns` where the session lists them.
@@ -119,10 +119,10 @@ Built in the cloud worktree `/home/user/shakti-wt/vs-field` on `feat/vs-field`, 
 - **`nextWork()`:** `src/jobs/next-work.ts`.
 - **Documents:** `phase4.md` §8.4's line on Today, and its line on where the app's colours come from; `vs-field-2.md` holds part two whole.
 
-**The pictures** are in `docs/14-reviews/2026-12-vs-field`, 20 sheets, the largest 170 KB. They are for the lead's look only and are removed before the slice's prep. Each shows light, dark, both with higher contrast and text at twice its size, with the drawing beside it where the drawing has that page; every record in them is invented.
-- Today: [today-looks](../../14-reviews/2026-12-vs-field/today-looks.png), [today-large-text](../../14-reviews/2026-12-vs-field/today-large-text.png), [today-no-signal](../../14-reviews/2026-12-vs-field/today-no-signal.png), [today-no-visits](../../14-reviews/2026-12-vs-field/today-no-visits.png), [today-reading](../../14-reviews/2026-12-vs-field/today-reading.png)
-- The way in: [way-in-sign-in](../../14-reviews/2026-12-vs-field/way-in-sign-in.png), [way-in-pin](../../14-reviews/2026-12-vs-field/way-in-pin.png), [way-in-choose-pin](../../14-reviews/2026-12-vs-field/way-in-choose-pin.png), [way-in-code](../../14-reviews/2026-12-vs-field/way-in-code.png), [way-in-update](../../14-reviews/2026-12-vs-field/way-in-update.png), [way-in-no-signal](../../14-reviews/2026-12-vs-field/way-in-no-signal.png)
-- The parts, with the bar under each: [parts-page-band-rows](../../14-reviews/2026-12-vs-field/parts-page-band-rows.png), [parts-boxes-choices](../../14-reviews/2026-12-vs-field/parts-boxes-choices.png), [parts-states-messages](../../14-reviews/2026-12-vs-field/parts-states-messages.png), [parts-more](../../14-reviews/2026-12-vs-field/parts-more.png), [parts-question](../../14-reviews/2026-12-vs-field/parts-question.png), [parts-serious-question](../../14-reviews/2026-12-vs-field/parts-serious-question.png), [parts-ends](../../14-reviews/2026-12-vs-field/parts-ends.png), [large-text-ends](../../14-reviews/2026-12-vs-field/large-text-ends.png), [look-chooser](../../14-reviews/2026-12-vs-field/look-chooser.png)
+**The pictures** are 20 sheets, the largest 170 KB. They were for the lead's look only and are out of the tree; the links open them at the commit that held them. Each shows light, dark, both with higher contrast and text at twice its size, with the drawing beside it where the drawing has that page; every record in them is invented.
+- Today: [today-looks](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/today-looks.png), [today-large-text](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/today-large-text.png), [today-no-signal](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/today-no-signal.png), [today-no-visits](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/today-no-visits.png), [today-reading](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/today-reading.png)
+- The way in: [way-in-sign-in](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/way-in-sign-in.png), [way-in-pin](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/way-in-pin.png), [way-in-choose-pin](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/way-in-choose-pin.png), [way-in-code](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/way-in-code.png), [way-in-update](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/way-in-update.png), [way-in-no-signal](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/way-in-no-signal.png)
+- The parts, with the bar under each: [parts-page-band-rows](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/parts-page-band-rows.png), [parts-boxes-choices](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/parts-boxes-choices.png), [parts-states-messages](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/parts-states-messages.png), [parts-more](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/parts-more.png), [parts-question](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/parts-question.png), [parts-serious-question](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/parts-serious-question.png), [parts-ends](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/parts-ends.png), [large-text-ends](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/large-text-ends.png), [look-chooser](https://github.com/techaust/shakti_prime/blob/b2b1de7357428202b71c890a631bbe4a852551ff/docs/14-reviews/2026-12-vs-field/look-chooser.png)
 
 **How they were made:** a stand-in outside the repository (scratch, `pic/`) bundles the app's own screens and parts with esbuild, puts plain HTML elements in place of React Native's, compiles the class names from `tailwind.config.js`, and feeds the screens invented records through the real `useJobRecords`. One script draws every look in the installed Chromium at 360 by 780, and the drawing's pages in the same browser. The script also names any text cut or off the screen and any button under 44 px: it named none on its last run. I opened all 20 sheets, and mended an hour broken over two lines, a date broken at its hyphens, "Directions" broken beside More, the gaps in the day's line, the count over the bar's edge and the PIN's small dots.
 
@@ -176,5 +176,136 @@ Not run: the security suite (no server code; the slot's Postgres is stopped) and
 ### 24-12-2026, the lead: the way to today's `main`
 
 `origin/fix/fu-phone-signout` holds today's `main` (pull request 472 in it) with the phone's code put back, and waits for the owner's label as pull request 473. Take that branch in now, by one merge commit, never `main` itself before 473 has merged. After the merge check that `apps/field/src/auth/signed-out-work.ts` and the rest of that slice are there, and that your own changes to its files stand.
+
+### 23-12-2026, seat 13: done
+
+Built in the cloud worktree `/home/user/shakti-wt/vs-field` on `feat/vs-field`. Opus 5.6 at high. Skills loaded: `vercel-react-native-skills`, `vercel-composition-patterns`. Part one is whole: points 1 to 12. No server code, no migration, no package, no hosted service.
+
+**What the branch stands on.** `origin/fix/fu-phone-signout` at `bcc45baf0` is merged in by one merge commit (`f422873d5`), as the lead's note asks, and with it `main` to pull request 472. `main` itself was not merged. After the merge every file of that slice is there, `src/auth/signed-out-work.ts` among them, and `apps/field` is byte for byte what it was before, so this slice's changes to its files stand. Pull request 473 was still open when I looked. The coordinator's last message, which knew the lead's first note only, asked that neither be taken in before the lead's word; the lead's second note is that word for the sign-out branch, and the merge was already pushed. `main` waits for the lead.
+
+**Built since the early check** (`apps/field`)
+- **Point 8, the job:** `src/jobs/job-screen.tsx`, `job-line.ts`, `work-row.tsx`, `src/components/step-line.tsx`. The band and the main button both come from `nextWork()`; the steps are a line with the open step's own work under it; the rest is under More.
+- **Point 9, the camera:** `src/capture/device.tsx`, one part for the survey, checklists, material, check-in and bills. The place is taken at the press, and Cancel is off while a photo is being kept.
+- **Point 10, the survey:** `survey-screen.tsx`, `survey-answers.ts`, `well-picture.tsx`.
+- **Point 11, checklists:** `checklist-screen.tsx`, `checklist-answers.ts`.
+- **Point 12, material and the signature:** `material-screen.tsx` (two presses kept), `signature-screen.tsx`, `signature-pad.tsx`, `signed.ts`.
+- **Points 4 and 6:** Back and large text on every page of a job (`work-page.tsx`, `src/components/text-size.ts`); `settings-screen.tsx` and `office-panel.tsx`.
+- **From the lead's look:** a section says a count only where it is news (photos taken), never of its own rows.
+- **Gone, each replaced by a part above:** `src/components/ui.tsx`, `src/jobs/parts.tsx`, `src/push/alerts-panel.tsx`, `src/sync/sync-status-panel.tsx`, `src/uploads/upload-panel.tsx`.
+- **`src/sync/engine.ts`, two lines:** `resolve()` forgets the "signed" mark of a signature the person removes, and the emptying at a sign-out forgets the signers' names kept on the phone. The second is one line beyond `resolve()`; how the engine sends is untouched.
+- **Documents:** `phase4.md` §8.4, the lines on the survey, checklists and drafts.
+
+**The pictures,** 43 sheets of invented records, the largest 174 KB. They were made as at the early check, are out of the tree, and open at commit `eacbeaaa0`. I opened every one.
+- The job: [job-looks](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/job-looks.png), [job-large-text](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/job-large-text.png), [job-next-work-1](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/job-next-work-1.png), [job-next-work-2](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/job-next-work-2.png), [job-more-and-question](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/job-more-and-question.png), [job-empty-and-reading](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/job-empty-and-reading.png)
+- The camera: [camera](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/camera.png)
+- The survey: [survey-looks](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/survey-looks.png), [survey-further-down](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/survey-further-down.png), [survey-ask-and-read](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/survey-ask-and-read.png), [survey-large-text](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/survey-large-text.png)
+- The checklist: [checklist-looks](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/checklist-looks.png), [checklist-errors-and-back](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/checklist-errors-and-back.png), [checklist-ask-and-read](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/checklist-ask-and-read.png), [checklist-large-text](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/checklist-large-text.png)
+- Material: [material-looks](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/material-looks.png), [material-photo-and-arrived](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/material-photo-and-arrived.png)
+- The signature: [signature-looks](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/signature-looks.png), [signature-missing-and-signed](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/signature-missing-and-signed.png), [signature-large-text](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/signature-large-text.png)
+- Settings: [settings-looks](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/settings-looks.png), [settings-no-signal-and-sign-out](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/settings-no-signal-and-sign-out.png), [look-chooser](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/look-chooser.png)
+- Today, taken again: [today-looks](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/today-looks.png), [today-large-text](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/today-large-text.png), [today-no-signal](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/today-no-signal.png), [today-no-visits](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/today-no-visits.png), [today-reading](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/today-reading.png)
+- The way in, taken again: [way-in-sign-in](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/way-in-sign-in.png), [way-in-choose-pin](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/way-in-choose-pin.png), [way-in-pin](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/way-in-pin.png), [way-in-code](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/way-in-code.png), [code-asks-to-sign-out](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/code-asks-to-sign-out.png), [way-in-update](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/way-in-update.png), [way-in-no-signal](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/way-in-no-signal.png)
+- The parts, taken again: [parts-page-band-rows](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/parts-page-band-rows.png), [parts-boxes-choices](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/parts-boxes-choices.png), [parts-states-messages](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/parts-states-messages.png), [parts-more](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/parts-more.png), [parts-question](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/parts-question.png), [parts-serious-question](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/parts-serious-question.png), [parts-ends](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/parts-ends.png), [large-text-ends](https://github.com/techaust/shakti_prime/blob/eacbeaaa0eda4b8de900537aaa86e2483c05570c/docs/14-reviews/2026-12-vs-field/large-text-ends.png)
+
+**The score,** each screen on the ten points of `visual-build.md`. Points 6 and 7 have no score, because no session can check them here.
+
+| Screen | 1 parts | 2 layout | 3 actions | 4 way back | 5 words, states | 6 axe | 7 weight | 8 journey, pictures | 9 the drawing | 10 critique |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Sign in | 10 | 10 | 10 | 10 | 9 | not checked | not checked | 9 | 10 | 9 |
+| Choose and confirm a PIN | 10 | 10 | 10 | 10 | 9 | not checked | not checked | 8 | not drawn | 9 |
+| Type the PIN | 10 | 10 | 10 | 8 | 10 | not checked | not checked | 9 | 9 | 8 |
+| Authenticator code | 10 | 10 | 8 | 10 | 10 | not checked | not checked | 10 | not drawn | 8 |
+| Update the app | 10 | 10 | 10 | 10 | 10 | not checked | not checked | 8 | not drawn | 9 |
+| Today | 9 | 10 | 10 | 10 | 10 | not checked | not checked | 10 | 9 | 9 |
+| Settings | 10 | 10 | 9 | 10 | 9 | not checked | not checked | 9 | 9 | 9 |
+| The job | 9 | 10 | 10 | 10 | 10 | not checked | not checked | 10 | 8 | 9 |
+| Camera | 9 | 9 | 10 | 10 | 9 | not checked | not checked | 8 | 9 | 9 |
+| Survey | 8 | 10 | 10 | 10 | 10 | not checked | not checked | 10 | 8 | 9 |
+| Checklist | 10 | 10 | 10 | 10 | 10 | not checked | not checked | 10 | 8 | 9 |
+| Material | 10 | 10 | 9 | 10 | 9 | not checked | not checked | 9 | 8 | 9 |
+| Signature | 9 | 10 | 9 | 10 | 10 | not checked | not checked | 9 | 8 | 9 |
+
+What a 10 rests on:
+- **1:** the screen uses the parts of `src/components` only, and `class-names.test.ts` refuses a class or spacing outside the theme.
+- **2:** a page of a job is `WorkPage`, the ways in are `Door`, the rest is `Page`.
+- **3:** the actions stand at the foot, a test counts the main button, and each serious press has a test of its question.
+- **4:** a test walks the way back.
+- **5:** the words pass the copy lint, and the empty, reading and failed states the screen has are in the sheets.
+- **8:** a journey through the real router, and every look opened.
+- **9:** no difference but those the brief itself asks for.
+
+What keeps each one from 10:
+- **Sign in.** 5: "Signing in" is tested, not drawn. 8: the link is tested to the website's address, not through the website. 10: at twice the text the main button is under the first screen.
+- **Choose and confirm a PIN.** 5 and 8: confirming is tested, not drawn; it is the same screen with other words. 10: at twice the text the sentence fills the screen before the box.
+- **Type the PIN.** 4 and 10: a person who forgot it has no button to sign in by email, and gets there only by five wrong tries. It needs `src/auth`, which is not this slice's. 8: a wrong PIN is drawn in one look only. 9: it does not name the person, for the same reason.
+- **Authenticator code.** 3 and 10: Continue is pale and silent until six digits are typed, where point 1 has a button say what is missing. A test of `sr1-sessions-lockout` ("keeps Continue off until the box holds six digits") holds it so, and I did not change that test. It is the lead's to turn.
+- **Update the app.** 8: tested as a screen, with no journey. 10: the two version numbers help the office more than the person.
+- **Today.** 1: the day line has a few measures of its own (its dots and line). 9: no "Checked in at", no pump size. 10: one long reason in "Waits for you" pushes the jobs under it far down.
+- **Settings.** 3: Send now and Sign out stand in the page, as drawn, not at the foot. 5: the Alerts line is tested, not drawn. 8: Send now and Sign out have journeys, Turn on alerts a test of its part. 9: no role after the name, which the phone does not have. 10: the choice of look takes the first screen, before the work at the office.
+- **The job.** 1: the step line has measures of its own. 9: the most differences of all, listed below. 10: a state stands under its row, which makes the open step tall.
+- **Camera.** 1 and 2: the shutter and the dark page are its own, needed once in the app. 5: "could not be kept" is tested, not drawn. 8: no real camera has been tried. 10: the preview is a stand-in, so its shape on a real phone is not seen.
+- **Survey.** 1: the well is a picture made of plain views with its own measures. 9: missing answers show in the whole form. 10: nine answers and photos are a long page at twice the text.
+- **Checklist.** 9: earlier answers stay as filled boxes. 10: the office's reason does not lead to the item it means, because the office gives one reason for the whole check.
+- **Material.** 3: with two deliveries on the way, the second one's button stands in the page. 5: a refused arrival is tested, not drawn. 8: the journey is the route test's, not a whole day. 9: two presses. 10: the photo and the record stand apart from the list of what came.
+- **Signature.** 1: the pad draws its own line. 3: at twice the text Save stands above the pad, as every main button does there. 8: drawn with a made-up line, not a finger. 9: no "Cannot sign with a finger". 10: in dark, the signed picture is a white card, since the file is.
+
+Not checked by anything here: sunlight, TalkBack, the camera, the keyboard over the foot, Android's own Back, focus order, axe, `js-budget` and Lighthouse. For point 6 there are tests of the contrast of every colour pair in the four looks, a name on everything pressed or typed in, 44 px, and text at 1, 1.3 and 2 on each page of a job.
+
+**What differs from the drawing, and why** (beside the early check's list)
+- The job: the project's number stands where the pump's size is drawn (point 17). "What is left over" is absent (point 18). The site is Place, Map point, Project manager and Customer's phone, not one address. A state stands under its row, because beside it the names broke on a 360 px screen. The main labels are shorter ("Correct it", "Record arrival", "Take signature") so that three buttons fit, and More is on every job. "The checklist was sent back" names the step and not the manager: the record does not say who decided. When a delivery left the store stands in the band, not under its step.
+- The survey: one sentence more, on what is kept; the heading "The well"; "metres" for "m". Submitted too early, it goes to the first missing answer in the whole form, as point 10 asks, where the drawing shows only the missing ones.
+- The checklist: every item stays as a filled box, where the drawing has "Kept from last time". A photo has its name, its hour, its state and Remove. No lines between items.
+- Material: vehicle and driver are both shown; the amount stands at the right of its item.
+- The camera: no metres, a line on what to show, and the photo to look at before it is used.
+- The signature: the sentence names the company and the project's number, not the pump. After signing, the page itself says who and when.
+
+**Tests:** 50 suites, 552 tests; 44 and 481 at the early check, 38 and 300 before the slice. New since then:
+- `job-journeys.test.tsx` 7: the day with no signal; the survey half done, locked and opened again; a checklist sent back and corrected; the signature; the phone's Back from a sheet, a question, the work and the job; the authenticator code over an open question on the real job screen, which is put away and comes back; the look across a restart and a sign-out.
+- `job-pages.test.tsx` 32: what the job offers in twelve states, among them that a step or a visit the office would refuse is never offered; six pages at 1, 1.3 and 2 times the text, with their names, one main button, and no coordinate, whole phone number or id.
+- `answers.test.ts` 19, `camera.test.tsx` 5, `office-panel.test.tsx` 5, `job-line.test.ts` 3.
+
+`session-random.test.ts` and its seeds are untouched.
+
+**Existing tests changed, where the brief changed the step or the words** (none removed, none skipped)
+- `job-screens.test.tsx`: visit done, the checklist and the signature are reached under More, and visit done asks; a survey is handed over by leaving it, not by Save; a wrong number says so under its box; "counts as a site photo" is a tick; each checklist item has its own error, and sending asks; the place of a photo is read from the phone's store, since no screen shows it; seven answers are named as missing; the signed view; numbers with their unseen joiners.
+- `job-routes.test.tsx`: work is opened by its row or More; Back closes the camera first and waits while a photo is kept; "Use this photo"; removing asks; Send now is in Settings; the question before signing out names what is not saved; numbers with their joiners.
+- `unsaved-work.test.tsx`: leaving the survey in place of Save, and the store read in place of the sentence "not saved"; submitting asks.
+- `screens.test.tsx`: Sign out on the code screen asks first, and one case also stays signed in.
+- `sign-out-app.test.tsx` and `tab-bar.test.tsx`: the question's button is "Sign out now".
+- `today-screen.test.tsx` "Sent back:", and `next-work.test.ts` a signature's state.
+- Test helpers: `fake-capture.tsx` presses "Use this photo"; `open-app.tsx` can wake the app and draw a line; `setup.ts` has stand-ins for the phone's small store and the system's background, from the early check.
+
+**Checks,** on the final code
+
+| Check | Exit | Summary |
+|---|---|---|
+| `pnpm --filter @shakti/field test` | 0 | 50 suites, 552 tests passed |
+| `pnpm --filter @shakti/field typecheck` | 0 | |
+| `pnpm typecheck` | 0 | whole repository, 12 of 12 |
+| `pnpm lint` | 0 | whole repository |
+| `pnpm format:check` | 0 | |
+| `pnpm copy-lint` | 0 | clean |
+| `pnpm --filter @shakti/contracts test` | 0 | 33 files, 382 tests; not touched by the slice, run for the merge |
+| `pnpm --filter @shakti/ui test` | 0 | 21 files, 253 tests; the same |
+| `check-doc-links.py` | 1 | one orphan, the run file of `vs-kit`, there before this slice; every link of this slice holds |
+
+Not run: the security suite, since the slice has no server code and the slot's Postgres is stopped; `pnpm build` and `js-budget`, since `apps/web` is not this slice's. What came with the merge (`apps/web`, `packages/ui`, `packages/contracts`) was checked by its own slices; here it passed the typecheck and the lint. No list or search reads a database here, so there is no `EXPLAIN`.
+
+**Assumptions, for the lead to accept or turn**
+- A job's Directions stands beside the main button, is the main one while the job waits, and is under More when a visit or a step is to be marked done.
+- An answer out of its range stays as typed with an error and is not handed over. Remarks the office already holds cannot be emptied: the box says so.
+- Before the first answer of a survey, the photos ask for one answer, since a photo needs a survey to belong to.
+- Earlier answers of a checklist are filled in only where the checklist is the same version, and photos only where this person sent them.
+- That a customer has signed is remembered on the phone until the office's record comes; the signer's name goes at sign-out.
+- The code screen's Sign out asks too, as every sign-out does.
+- After a lock the app opens on Today, as before.
+- New button labels are at most 24 characters, checked by hand: the button list of the copy lint is outside this slice.
+- Old words no longer used stay in the catalogue, since the list is append-only: 69 of them, `survey.save`, `jobs.surveyButton` and `unlock.submit` among them.
+
+**Uncertain**
+- Metro still cannot bundle the app from this install, with or without this slice (see the early check). It is left to the lead.
+- jest prints that a worker did not exit by itself at the end of the whole suite, on some runs. No test file added by this slice causes it alone, and I did not look for its cause further.
+- On a phone set to light with the app set to dark, the launch window may still show light for a moment.
+- Nothing here has been tried on a phone.
 
 ## Review
