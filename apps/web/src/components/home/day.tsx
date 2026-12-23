@@ -3,6 +3,7 @@ import { DayLine, type DayLane, type DayMark } from '@shakti/ui/day-line';
 import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import Link from 'next/link';
+import type { ComponentProps } from 'react';
 import { callerQueueHref } from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
 import { dispatchHref } from '../../screens/dispatch';
@@ -57,6 +58,11 @@ function markHref(
   }
   if (lane === 'quotes') return quoteHref(entityId, mark.opens);
   return lane === 'visits' ? projectHref(entityId, mark.opens) : dispatchHref(mark.opens);
+}
+
+/** The app's own link in the shape the kit's line asks for: an address that may be missing. */
+function MarkLink({ href = '', ref: _ref, ...rest }: ComponentProps<'a'>) {
+  return <Link href={href as Route} {...rest} />;
 }
 
 /**
@@ -214,7 +220,7 @@ export async function HomeDay({
         now={{ at: nowMinute, text: t('now', { time: clock(nowMinute) }) }}
         lanes={lanes}
         emptyText={t('empty')}
-        linkAs={Link}
+        linkAs={MarkLink}
       />
       {day.data.moreCallers > 0 ? (
         <p className="text-text-muted text-body-dense">

@@ -394,8 +394,9 @@ async function OtherRoles({ viewer, level }: { viewer: Viewer; level: 2 | 3 }) {
  * Home of the roles Part B gives a day of their own (`vs-home-work`): who they are, their figures
  * if they have any, and a card for every screen their grants open, as it was.
  */
-async function CardsHome({ access: { principal, access } }: { access: Access }) {
-  const viewer = viewerOf({ principal, access });
+async function CardsHome({ access: screen }: { access: Access }) {
+  const { principal, access } = screen;
+  const viewer = viewerOf(screen);
   const t = await getTranslations('home');
   const auth = await getTranslations('auth.home');
   const nav = await getTranslations('nav');
