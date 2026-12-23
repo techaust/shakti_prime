@@ -1,12 +1,12 @@
 seat: 12
 max_agents: 2
-updated: 23-12-2026 14:45 UTC
+updated: 23-12-2026 15:30 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 654
-role: prep
-branch: fix/fu-scope-null
-run_file: docs/runs/phase7/fu-scope-null.md
+lane: 693
+role: review
+branch: review/fu-rehearsal-flake
+run_file: docs/runs/phase7/fu-rehearsal-flake.md
 wait_for: none
-done_when: report: fu-scope-null prepped
-note: NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: then fu-money-confirm (0435, 0436): origin/fix/fu-money-confirm holds them all, take it in and number after 0436. The first review (seat 3) says ready; take its findings 1 and 2 (words of SECURITY and one test case) and 4 (the 24 functions that write) into this lane first, each with its test. The second review runs on review/fu-scope-null-2 (seat 13): when its commit 'review: fu-scope-null done' is there, copy it in and mend what it finds, before the journeys if you can. Take origin/fix/fu-ci-journeys in (pull request 454, the queue), or main once it holds it, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project and part (E2E_PART=1, then 2) with --update-snapshots=changed, each on a fresh database; the comparing run is CI's. Link the run file from a document the slice already changes.
+done_when: review: fu-rehearsal-flake done
+note: Your prep of fu-scope-null is complete and careful, thank you; the lead stacks it behind this one. Now a short review, first in line, since the queue waits for it: the mend of app.stock_count_review() (0437, commit 570e4e124; the builder still runs its suites on its own branch). By data on a fresh database: a serial found in another bin, in the same bin, missing, moved out and back since its line was counted, dispatched, scrapped, counted by two hubs at once, recounted, with movements of one time in both orders of their ids; the sums of the review, of the printed sheet and of what was posted agree every time; compare with the old text on histories where the order was never in doubt, over many made at random: no line may differ but the faulty ones. Who may call it is as before; its plan on 20,000 movements. Is there another reading that orders one transaction's movements by their ids? Push the report within the half hour.
