@@ -7,7 +7,9 @@ import en from '../../../messages/en.json';
 // catalogue, not listed here: a kind added later, or a message that starts to name the kind, is
 // walked without a change to this test, and fails until the kind has words.
 
-interface Catalogue { [key: string]: string | Catalogue }
+interface Catalogue {
+  [key: string]: string | Catalogue;
+}
 
 /** Every message under `imports` that chooses its words by the kind of file, by its key. */
 function byKind(node: Catalogue, path = 'imports'): [string, string][] {
