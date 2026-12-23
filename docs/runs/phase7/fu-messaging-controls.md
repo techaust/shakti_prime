@@ -5,9 +5,9 @@
 | Branch | `fix/fu-messaging-controls` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026 |
-| State | built and reviewed; every finding marked to fix is fixed, M6 in the cautious way until the owner answers; the `whatsapp-templates` and `help-panel` baselines are to be remade |
-| Next step | the lead reads the fix round (who may play a voice note), then integration |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026; who may play a voice note by seat 14 (lane 604), Opus 5.6 at high, 23-12-2026 |
+| State | built and reviewed; every finding marked to fix is fixed, and M6 is as the lead answered it: whoever may read a chat may play its voice notes; the `whatsapp-templates` and `help-panel` baselines are to be remade |
+| Next step | a prep lane takes `main` in, then integration |
 
 ## Brief
 INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or calling goes wrong. Build the ones the code can do now. Read the W1, S3, T3, T4 and E1 run files and INCIDENTS §13 to §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -194,6 +194,27 @@ Every finding marked to fix is fixed: H1, M1 to M5, L1 to L8, and M6 in the caut
 ### 23-12-2026, the lead's answer on M6
 
 **Whoever may read the chat may play its voice notes.** A voice note is a message the customer sent to the person answering, not a recording made of them: a tele-caller who cannot hear it cannot answer. What stays from a call recording's rules is the audit of every listen, the 12 months, and the removal once the customer is anonymised. So `app.whatsapp_listen_scope_ok()` and `voice-notes.ts` follow the rule by which the chat's messages are read, a chat with no team included, and the sentence for a person who may not play goes where nobody meets it any more. No agent plays or reads one. Agents, workers and a caller of another team stay refused, each by a test. The Team Lead's journey runs as a tele-caller on their own chat.
+
+### 23-12-2026, seat 14 (cloud, lane 604, slot 1): who may play a voice note
+The lead's answer on M6 is built; it replaces what lane 560's entry says of who may play one.
+
+- **The rule.** `app.whatsapp_listen_scope_ok(entity, thread)` answers yes for a person (`app.request_is_person()`) who reads the chat. It runs as the caller, so `whatsapp_threads_read` itself decides, a chat with no team or matched to no customer included. I edited the function in the slice's own migration, before it was applied to the new database.
+- **The command.** `messaging.voice_note.play` now asks for `crm.account.read` at any scope, the grant a chat is read with, in place of `calls.recording.listen`; it stays for people only and audits every listen. That choice of grant is mine: every role that reads chats holds it.
+- **The screen.** The sentence for a person who may not play, and `canListen` in the chat's contract, are gone: no one who reads a chat meets them.
+- **Unchanged:** `openFile` refuses a voice note, the 12 months, the removal once the customer is anonymised, and nothing to a model.
+- **Documents:** SECURITY §5 and §8, DATABASE §7, ARCHITECTURE §9, the phase 2 design, the Messages help, and a comment on `whatsapp_media` in the privacy register (its entry was already right). `pnpm db:docs` changed nothing.
+
+**Tests** (`voice-notes.test.ts` in domain and web): refused to `agent:concierge`, `agent:chief`, `agent:copilot` and the workers, and by the database itself to an agent that reads the chat; not found for a tele-caller and a Team Lead of another team; played by the customer's own tele-caller, on a chat with no team, and on an unmatched chat by a General Manager but not by that caller; each listen audited. One domain case more, one web unit case fewer (the removed sentence). The journey plays the note as the tele-caller on their own chat; the Executive's is gone.
+
+**Checks**
+- Typecheck 12 of 12, `pnpm lint`, format and copy-lint clean. Unit: contracts 378, domain 4,257, db 208, web 1,777 and 1 skipped.
+- Security suite on the clean database: db 3,555 passed; **domain 2,765 passed, 1 failed**; web 761 passed and 3 skipped. Turbo stopped at the failure, so web ran by its own command afterwards.
+- Build and js-budget (137 pages) passed, then `messages.spec.ts` in all three projects: 37 passed, with pictures not compared.
+- After those runs I reworded one help sentence and one test comment, and ran format, copy-lint, the domain typecheck and the web help tests again.
+
+**The failure is not this slice's.** `promotion-path.test.ts`, "the nightly check demotes it after a fresh sign-off", expects 9 of 11 to demote. Its `ownMoment()` draws one of 10,000 far-future days, and two cases of the run drew the same one: the rows left in the database show 200 approvals and the 11 decisions both on 04-12-4107. Alone it passed, 21 of 21. The fault is on `main`, in `agent-autonomy.test.ts` too, and will come back now and then; I left both files alone.
+
+**Still open:** the `whatsapp-templates` and `help-panel` baselines; a real WhatsApp voice note; the workshop pack's retention wording.
 
 ## Review
 

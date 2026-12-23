@@ -698,7 +698,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'calls.call.log': { entityId: 1, opportunityId: newId(), dispositionId: newId() },
   // Click-to-dial, a caller's own dial phone and listening to a recording (phase 2 design §6.3):
-  // no agent holds calls.dial or calls.recording.listen, and only people may use them.
+  // no agent holds calls.dial or calls.recording.listen, and only people may use them. A chat's
+  // voice note is heard by whoever reads the chat, and only people too (docs/07-security.md §8).
   'calls.call.dial': { entityId: 1, opportunityId: newId() },
   'calls.recording.play': { entityId: 1, providerCallId: newId() },
   'messaging.voice_note.play': { entityId: 1, messageId: newId() },

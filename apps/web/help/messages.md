@@ -15,5 +15,5 @@ WhatsApp chats waiting for a reply from you or your team, newest first.
 - A chat waiting 10 minutes in calling hours sends a notification to the person who looks after the customer.
 - An offer waits while WhatsApp rates the company's number Low, and does not go out by itself later. Send it again once the rating is better.
 - Videos are not kept. The chat says one came, so you can ask for a photo or call the customer.
-- Each time a voice note is played, the activity log records who played it. It is kept as long as a call recording, then removed.
+- Each time a voice note is played, the activity log records who played it. The voice note is kept as long as a call recording, then removed.
 - A customer who asked for no more messages is not messaged again.
