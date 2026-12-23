@@ -40,11 +40,59 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 
 ## Report
 
-### 2026-12-23, seat 5, lane 630: fix round, in progress
-- wip, 12:20 UTC, code at `56a268e66`: the fixes for seat 19's 1 to 9 and seat 5's 1 to 7 are in, with their tests.
-- Passed: typecheck and lint of the four workspaces, folder by folder; `format:check`; `copy-lint`; the unit tests of the four packages; the focused domain suites (204 tests). The db suite: 3,580 of 3,581; `handover-cmc` fails on this lane's worn database, whose repeated fixtures fill the first 200 contracts its run reads, so it is to be confirmed on a fresh one.
-- Running: the whole-repository lint, then typecheck, build and the JavaScript budget.
-- Not run yet: the whole security suite and the journeys, both on a fresh database.
+### 2026-12-23, seat 5, lane 630: fix round
+**State:** every finding of both reviews is fixed. The whole security suite and the journeys still have to run on a fresh database.
+
+`0415` is `packages/db/migrations/0415_fu_joined_customers_rls.sql`; the column is in `0414_fu_joined_payments.sql`. Both are this branch's own and were generated again in place. `main` has its own 0414 to 0416, so the prep renumbers them. "Old" below means the functions as they were before this round, put back on the lane's database.
+
+**Seat 19's findings**
+
+| # | Change | Test | Without the fix |
+|---|---|---|---|
+| 1 | An erasure marks every customer it reached: `accounts.erasure_reached_at`. Joining and undoing both refuse a marked customer (`0415:385`, and `app.unmerge_customers()`), and only an erasure can set the mark (`app.guard_account_erasure()`, `0415:235`) | `joined-erasure.test.ts:237` to `:318`: both kept for tax, one person left, a General Manager's undo, the mark forged or cleared | Failed on the old functions |
+| 2 | `app.same_person()` (`0415:1107`), `app.joined_customers_of_person()` (`:1135`), `app.privacy_erasure_reach()` (`:1172`). A customer that stays for others is in the answer (`shared_customer`, `other_people`) | `joined-erasure.test.ts`, "one person typed in twice" and "a joined customer whose only person asks" | Failed on the old, but for "never takes two people of two customers for one", which guards against erasing too much |
+| 3 | `app.customer_of_record()` (`0415:1023`) and `app.tax_record_customers()` (`:1061`) | `joined-erasure.test.ts:470`, `:505` | Failed on the old |
+| 4 | `app.erase_privacy_projects()` (`0415:1255`) | `joined-erasure.test.ts:576`, `:599`; `apps/web/tests/privacy-export.test.ts:358` (the bytes leave the store) | The first two failed on the old. The third failed too, but its run stops at the file's name, so it does not show the bytes staying |
+| 5 | `app.privacy_erasure_joined()` (`0415:1222`), `packages/domain/src/queries/privacy/privacy.ts:196`, `ErasePoints` in `privacy-dialogs.tsx:375` | `joined-erasure.test.ts:634` on; `erase-points.test.tsx` | Failed on the old; the second failed with the two lines taken out |
+| 6 | An erased file is named "Erased file" (`0415:1565`) | `joined-erasure.test.ts:620`; `privacy-export.test.ts:358` | Failed on the old |
+| 7 | `app.privacy_export_records()` (`0415:1833`), by the same rule as 2 | `joined-erasure.test.ts:699` to `:739` | Failed on the old |
+| 8 | `queries/crm/duplicates.ts:286`, `:306`; `account-duplicates.tsx:102` | `joined-erasure.test.ts:286`; `account-duplicates.test.tsx` | Each failed with its line taken out |
+| 9 | `customer-merge-coverage.test.ts:428` uses a paper the General Manager may read and asserts 1 for one company, 2 for both | Itself | A stricter test, no product change; not tried against a leak |
+
+**Seat 5's findings**
+
+| # | Change | Test | Without the fix |
+|---|---|---|---|
+| 1 | `app.follow_customer_merge()` (`0415:127`) leaves a dealer's terms and figures where they are when the kept dealer has its own | `customer-merge-coverage.test.ts:1100` | Failed on the old at the terms; it stops there, so the outstanding half was not seen to fail |
+| 2 | `app.unmerge_customers()` (`0415:597`): a claim follows its product | `:864` | Failed on the old |
+| 3 | `app.import_accounts_in_use()` (`0415:2239`) counts both sides of a live join | `imports.test.ts:426` | Failed on the old |
+| 4 | `route-enquiry.ts:25` holds the customer and looks again; `app.follow_customer_merge_inbox()` (`0415:211`) for any other writer | `customer-merge-coverage.test.ts:1180`, `:1217` | Both failed with the old command. The trigger's own assertion, the last lines of `:1217`, was not seen to fail |
+| 5 | The copied relationship goes with the last undo (`0415:968`) | `:954` | Failed on the old |
+| 6 | `app.recon_candidates()` (`0415:2312`) | `reconciliation.test.ts:442` | Failed on the old |
+| 7 | Eight more counts in the join's audit row (`merges.ts:65`, `:87`) | `customer-merge-coverage.test.ts:508` | Failed on the old |
+
+**Where each redefined function comes from**, read on `main` at `fcae5097c`: `merge_customers` and `unmerge_customers` 0185; `erase_privacy_subject`, `erase_privacy_projects` and `privacy_export_records` 0386; `import_accounts_in_use` 0151; `recon_candidates` 0325.
+
+**Two earlier tests changed, by the lead's rules** (`privacy.test.ts`): a customer that asked and only holds a joined one's claim now loses its name (seat 19's 3), and a joined customer whose only person asked now loses its own (2). `privacy-coverage.test.ts` no longer compares the mark and the two update stamps on a kept customer, and asserts the mark instead.
+
+**For the lead to decide or know**
+1. The product's own name key drops every letter that is not English, so two different Hindi names on one number would both be empty and count as one person. I compare with those letters kept. For a name in English letters it is the product's key. Names that are equal only because letters were dropped are treated as two people.
+2. "One person" holds within a customer, and through every customer the two records share.
+3. When a joined customer's only person asks and the kept one has others, the joined customer's name and GSTIN go. The leads and sites it brought stay with the kept customer, so a site's address can still hold a name.
+4. A proforma, delivery or payment made after the join counts as the kept customer's own tax record.
+5. A kept customer with no tax record of its own that holds a joined one's order is blanked and archived, but `anonymised_at` stays empty, because the order's next steps would otherwise be refused. That order is then listed under an empty name.
+6. A customer that one person left can never be joined again, even with its other people on it, as the rule says.
+7. An enquiry for a known customer that is joined away at that moment is refused with "We couldn't find who looks after this customer now"; one by phone number goes to the kept customer's colleague.
+8. The undo's audit row still gives no counts; the finding named the join's.
+
+**Checks**
+- At `56a268e66`: `pnpm format:check`, `pnpm copy-lint`, the whole `pnpm lint` and `pnpm typecheck` (12 of 12 tasks) passed. Only this file has changed since.
+- At `8b2907aa3`, before the journey and its seed were added: the unit tests, contracts 377, db 208, domain 4,252, web 1,753 (1 skipped).
+- At `56a268e66`: the focused domain suites, 8 files, 204 passed. The db suite, 3,580 of 3,581: `handover-cmc.test.ts` "the daily run" fails here, alone too. Its run reads the first 200 contracts of company 1, and this lane's repeated fixtures have left 323. Not confirmed on a fresh database yet.
+- `check-doc-links.py`: this run file is an orphan, as before.
+- Not run yet: the whole security suite, and the journeys `duplicates`, `privacy` (one new) and `customers`. The build and the JavaScript budget are running.
+
+Skill loaded: `add-command`, but only after the code was written, to check it against the list. No screenshot was made or looked at. `EXPLAIN` was not run: no list or search was added; the merge card's list gained one join by primary key.
 
 ### 2026-12-23, seat 10, lane 587: done
 Built in the cloud. Skill loaded: `add-command`. All three points of the brief and the four of the lead's note are built. The whole security suite passes on a database made from nothing.
