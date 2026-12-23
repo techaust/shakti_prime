@@ -460,7 +460,7 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 **7. Decisions the brief did not settle**
 - `/leads` pages: the words of one page alone are sent by that page, and `addWords()` joins them to the group its layout sent.
 - Whoever holds `audit.read` or `help.feedback.read` gets the names of all screens, since those lists name any screen.
-- fu-settings-safety was taken in at `e2886ba98`, its last change of code, because it mends the sign-in page's weight and the focus after leaving a claim. Later it pushed `be79ba89e` (how the page hears Back first), which is **not** taken in.
+- fu-settings-safety was taken in at `e2886ba98`, because it mends the sign-in page's weight and the focus after leaving a claim. Later it pushed `be79ba89e` (how the page hears Back first), which is **not** taken in.
 - `main` was last taken in at `809114a64`. **`main` after that (`e5d2ea37d`, #472, and since then `e3b147768`, #474) is left to the prep.**
   - `e5d2ea37d` conflicts in `docs/08-design-system.md`, `packages/ui/src/cn-classes.ts` and `tools/copy-lint/copy-lint.config.json`.
   - `e3b147768` adds `apps/web/messages/en.json`, `docs/05-database.md`, and `page.tsx` and `parts-gallery.tsx` of `/design`.
@@ -482,7 +482,7 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | The dispatch journeys the seat asked about | pass on a fresh seed, in the three projects |
 | `pnpm test:security`, the web part again, on `744b4c0aa` (the database the phone's journeys had used) | 832 passed, 3 skipped. The db and domain parts were not run again: nothing under `packages/db`, `packages/domain` or `packages/contracts` changed after their run |
 | `pnpm typecheck`, `pnpm lint` (whole), `pnpm format:check`, `pnpm copy-lint`, on `581a048c3` | clean. After it only `shell.spec.ts` and this file changed; that spec was linted, type-checked and formatted by itself |
-| `check-doc-links.py` | clean |
+| `check-doc-links.py` | one finding, `main`'s: no document names `docs/runs/phase7/vs-kit.md`. This line now does, so the check passes with it |
 
 ### 24-12-2026, the lead: GitHub's run on `1a6af3410` or the tip then
 
