@@ -1,15 +1,7 @@
 seat: 12
 max_agents: 2
-updated: 23-12-2026 23:27 UTC
+updated: 23-12-2026 23:36 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 808
-role: fix
-branch: feat/vs-public
-run_file: docs/runs/phase7/vs-public.md
-wait_for: none
-done_when: report: vs-public last points
-note: Fine pictures, thank you. Three small ones, then it is ready: N1 of seat 20's check (the form itself is remembered, with a journey of four quick presses before the scripts), N3 (one line), and the journey 'on paper the privacy notice is light' waits for the theme to have changed before it reads a colour (expect.poll or toHaveCSS), run 40 times in each desktop project. Only what these touch is run again.
 
 lane: 790
 role: review
