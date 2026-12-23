@@ -13,6 +13,8 @@ import {
   QUOTE_JOURNEY_COMPANY,
   SNAPSHOT_COMPANY,
   SNAPSHOT_DEALER,
+  SNAPSHOT_QUOTE_LEAD,
+  SNAPSHOT_VENDORS,
   seededUsers,
 } from './support/users';
 
@@ -54,6 +56,30 @@ test.describe('the search box, as an Executive', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/customers/${seededUsers().orders.snapshotDealerId}`));
     await expect(page.getByRole('heading', { name: SNAPSHOT_DEALER, level: 1 })).toBeVisible();
+  });
+
+  test('part of a mobile number finds the customer (UAT, Executive, step 12)', async ({ page }) => {
+    await page.goto('/home');
+    const palette = await openPalette(page);
+    await palette.getByRole('combobox').fill(SNAPSHOT_QUOTE_LEAD.phone.slice(-5));
+    const hit = palette.getByRole('option', { name: SNAPSHOT_QUOTE_LEAD.name });
+    await expect(hit).toBeVisible({ timeout: 15_000 });
+    await hit.click();
+    await expect(page).toHaveURL(/\/customers\/[0-9a-f-]+\?company=3$/);
+    await expect(
+      page.getByRole('heading', { name: SNAPSHOT_QUOTE_LEAD.name, level: 1 }),
+    ).toBeVisible();
+  });
+
+  test('a vendor found opens with their sheet', async ({ page }) => {
+    await page.goto('/home');
+    const palette = await openPalette(page);
+    await palette.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
+    const hit = palette.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
+    await expect(hit).toBeVisible({ timeout: 15_000 });
+    await hit.click();
+    await expect(page).toHaveURL(/\/procurement\/vendors\?vendor=/);
+    await expect(page.getByRole('dialog', { name: SNAPSHOT_VENDORS.solar })).toBeVisible();
   });
 
   test('offers no page for letters that only sit inside its name', async ({ page }) => {

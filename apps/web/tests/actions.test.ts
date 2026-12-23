@@ -18,7 +18,9 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { createSignInGuard } from '@shakti/domain';
+import { createTranslator } from 'next-intl';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../messages/en.json';
 
 // Server actions outside a Next.js request (AUDIT M41): the request headers and cookies, the
 // redirect and the signed-in caller are stand-ins; the commands and the database are real.
@@ -63,6 +65,11 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('not found');
   },
+}));
+
+vi.mock('next-intl/server', () => ({
+  getTranslations: (namespace: 'paletteFound') =>
+    Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
 }));
 
 vi.mock('../src/auth/current-principal', () => ({
@@ -637,7 +644,10 @@ describe('command and query actions answer a result, never a thrown error (revie
     const { found, words } = ok(await searchPalette({ q: `kamla ${tag}` }));
     // The lead is found as its customer, whose page lists it.
     expect(found.customers.map((c) => c.id)).toEqual([created.account.id]);
-    expect(words[`customer-${created.account.id}`]?.label).toBe(`Kamla ${tag}`);
+    expect(words[`customer-${created.account.id}`]).toEqual({
+      label: `Kamla ${tag}`,
+      hint: expect.stringMatching(/^Customer/) as string,
+    });
     expect(found.people).toEqual([]);
     await expect(searchPalette({ q: 'k' })).resolves.toMatchObject({ ok: false, field: 'q' });
 
