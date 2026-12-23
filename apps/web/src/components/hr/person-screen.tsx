@@ -38,7 +38,7 @@ import { useCommand } from '../screens/use-command';
 import {
   companyName,
   LEAVE_STATE_TONE,
-  useLeaveStateText,
+  useLeaveRequestStateText,
   useWeekdayText,
   type CompanyOption,
 } from './hr-text';
@@ -51,13 +51,23 @@ const AskLeaveForPersonDialog = dynamic(() =>
   import('./leave-request-form').then((m) => m.AskLeaveForPersonDialog),
 );
 
+// Its page's budget is small, so each question about a leave loads when it is first asked.
+const TakeBackDialog = dynamic(() => import('./take-back-dialog').then((m) => m.TakeBackDialog), {
+  loading: () => null,
+});
+const CancelLeaveDialog = dynamic(
+  () => import('./cancel-leave-dialog').then((m) => m.CancelLeaveDialog),
+  { loading: () => null },
+);
+
 type Open = 'edit' | 'ask' | 'left' | 'balance';
 
 /**
  * A person's page (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02): their details,
  * shift and manager, each leave balance, and their newest requests and balance changes. HR edits
  * the record, records the day the person left, grants or corrects leave and asks for leave for the
- * person, who may have no sign-in of their own.
+ * person, who may have no sign-in of their own. A waiting request is taken back, and approved leave
+ * cancelled whole or in part, by whoever the read says may.
  */
 export function PersonScreen({
   sheet,
@@ -72,9 +82,11 @@ export function PersonScreen({
   const hr = useTranslations('hr');
   const router = useRouter();
   const weekdays = useWeekdayText();
-  const stateText = useLeaveStateText();
+  const stateText = useLeaveRequestStateText();
   const [open, setOpen] = useState<Open | undefined>();
+  const [leave, setLeave] = useState<LeaveRequestRowDto | undefined>();
   const opener = useRef<HTMLButtonElement | null>(null);
+  const requestsHeading = useRef<HTMLHeadingElement | null>(null);
   const { employee, shift } = sheet;
   const editable = canEdit && employee.active;
 
@@ -89,7 +101,14 @@ export function PersonScreen({
     setOpen(undefined);
     router.refresh();
   };
-  const returnFocusTo: ReturnFocusTo = () => [opener.current];
+  const closeLeave = () => {
+    setLeave(undefined);
+  };
+  const leaveSaved = () => {
+    setLeave(undefined);
+    router.refresh();
+  };
+  const returnFocusTo: ReturnFocusTo = () => [opener.current, requestsHeading.current];
 
   const details: [string, ReactNode][] = [
     // The phone is HR's alone: the page shows it only when the read carries it (review finding 2).
@@ -136,6 +155,27 @@ export function PersonScreen({
       cell: (b) => hr('days', { count: b.days }),
     },
   ];
+  /** Why HR cancelled days of it, else what the approver said, else what was asked. */
+  const noteOf = (r: LeaveRequestRowDto) =>
+    r.state === 'approved' && r.approvedToDate !== null
+      ? t('cutShort', { date: formatDate(r.approvedToDate), reason: r.withdrawReason ?? '' })
+      : (r.withdrawReason ?? r.decisionNote ?? r.note ?? '');
+  const leaveAction = (r: LeaveRequestRowDto) =>
+    r.canTakeBack || r.canCancel ? (
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={t(r.canTakeBack ? 'takeBackLabel' : 'cancelLeaveLabel', {
+          from: formatDate(r.fromDate),
+        })}
+        onClick={(e) => {
+          opener.current = e.currentTarget;
+          setLeave(r);
+        }}
+      >
+        {r.canTakeBack ? t('takeBack') : t('cancelLeave')}
+      </Button>
+    ) : null;
   const requestColumns: DataGridColumn<LeaveRequestRowDto>[] = [
     {
       id: 'dates',
@@ -153,9 +193,19 @@ export function PersonScreen({
     {
       id: 'state',
       header: t('columns.state'),
-      cell: (r) => <StatusBadge tone={LEAVE_STATE_TONE[r.state]}>{stateText(r.state)}</StatusBadge>,
+      cell: (r) => <StatusBadge tone={LEAVE_STATE_TONE[r.state]}>{stateText(r)}</StatusBadge>,
     },
-    { id: 'note', header: t('columns.note'), cell: (r) => r.decisionNote ?? r.note ?? '' },
+    { id: 'note', header: t('columns.note'), cell: noteOf },
+    ...(sheet.requests.some((r) => r.canTakeBack || r.canCancel)
+      ? [
+          {
+            id: 'actions',
+            header: <span className="sr-only">{t('columns.actions')}</span>,
+            align: 'end' as const,
+            cell: leaveAction,
+          },
+        ]
+      : []),
   ];
   const movementColumns: DataGridColumn<LeaveMovementRowDto>[] = [
     {
@@ -234,7 +284,12 @@ export function PersonScreen({
         />
       </section>
       <section className="flex flex-col gap-2" aria-labelledby="person-requests">
-        <h2 id="person-requests" className="text-lg font-semibold">
+        <h2
+          ref={requestsHeading}
+          id="person-requests"
+          tabIndex={-1}
+          className="text-lg font-semibold"
+        >
           {t('requests')}
         </h2>
         <DataGrid
@@ -257,6 +312,21 @@ export function PersonScreen({
           empty={<EmptyState message={t('noMovements')} />}
         />
       </section>
+      {leave === undefined ? null : leave.canTakeBack ? (
+        <TakeBackDialog
+          request={leave}
+          returnFocusTo={returnFocusTo}
+          onClose={closeLeave}
+          onSaved={leaveSaved}
+        />
+      ) : (
+        <CancelLeaveDialog
+          request={leave}
+          returnFocusTo={returnFocusTo}
+          onClose={closeLeave}
+          onSaved={leaveSaved}
+        />
+      )}
       {open === 'edit' ? (
         <EmployeeFormDialog
           employee={employee}

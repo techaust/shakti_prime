@@ -28,7 +28,12 @@ import { formatDate } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
-import { companyName, LEAVE_STATE_TONE, useLeaveStateText, type CompanyOption } from './hr-text';
+import {
+  companyName,
+  LEAVE_STATE_TONE,
+  useLeaveRequestStateText,
+  type CompanyOption,
+} from './hr-text';
 import { LeaveRequestFields, useLeaveRequest } from './leave-request-form';
 
 interface Decision {
@@ -39,7 +44,8 @@ interface Decision {
 /**
  * HR › Leave (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02): a person asks for leave, sees
  * their balances and requests and takes back one that waits; an approver decides the requests of
- * the people they may decide for, never their own, seeing each person's balance.
+ * the people they may decide for, never their own, seeing each person's balance. One they asked for
+ * on the person's behalf they may turn down; someone else approves it.
  */
 export function LeaveScreen({
   initial,
@@ -52,7 +58,7 @@ export function LeaveScreen({
 }) {
   const t = useTranslations('hr.leave');
   const hr = useTranslations('hr');
-  const stateText = useLeaveStateText();
+  const stateText = useLeaveRequestStateText();
   const [screen, setScreen] = useState(initial);
   const [deciding, setDeciding] = useState<Decision | undefined>();
   const { load, failure } = useQuery<LeaveScreenDto>();
@@ -90,7 +96,7 @@ export function LeaveScreen({
     {
       id: 'state',
       header: t('columns.state'),
-      cell: (r) => <StatusBadge tone={LEAVE_STATE_TONE[r.state]}>{stateText(r.state)}</StatusBadge>,
+      cell: (r) => <StatusBadge tone={LEAVE_STATE_TONE[r.state]}>{stateText(r)}</StatusBadge>,
     },
     { id: 'note', header: t('columns.decisionNote'), cell: (r) => r.decisionNote ?? '' },
     {
@@ -152,17 +158,21 @@ export function LeaveScreen({
       header: <span className="sr-only">{t('columns.actions')}</span>,
       align: 'end',
       cell: (r) => (
-        <span className="flex justify-end gap-2">
-          <Button
-            ref={decideButtons.ref(`approve-${r.id}`)}
-            size="sm"
-            aria-label={t('approveLabel', { name: r.employeeName })}
-            onClick={() => {
-              setDeciding({ kind: 'approve', request: r });
-            }}
-          >
-            {t('approve')}
-          </Button>
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          {r.canApprove ? (
+            <Button
+              ref={decideButtons.ref(`approve-${r.id}`)}
+              size="sm"
+              aria-label={t('approveLabel', { name: r.employeeName })}
+              onClick={() => {
+                setDeciding({ kind: 'approve', request: r });
+              }}
+            >
+              {t('approve')}
+            </Button>
+          ) : (
+            <span className="text-text-muted max-w-80 text-left">{t('someoneElseApproves')}</span>
+          )}
           <Button
             ref={decideButtons.ref(`reject-${r.id}`)}
             variant="secondary"
