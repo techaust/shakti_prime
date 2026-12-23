@@ -15,7 +15,7 @@ type SignFile = (id: string, download?: boolean) => Promise<ActionResult<{ url: 
  * person's own, so no pop-up blocker stops it; the address is filled in when it arrives, and the
  * tab is closed again if it cannot be had. `save` downloads the file instead, on this page.
  */
-export function useOpenFile(sign: SignFile = openFile) {
+export function useOpenFile(sign?: SignFile) {
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
@@ -43,11 +43,11 @@ export function useOpenFile(sign: SignFile = openFile) {
   function open(fileId: string, onFailed?: () => void) {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
-    follow(tab, () => sign(fileId), onFailed);
+    follow(tab, () => (sign ?? openFile)(fileId), onFailed);
   }
 
   function save(fileId: string) {
-    follow(null, () => sign(fileId, true));
+    follow(null, () => (sign ?? openFile)(fileId, true));
   }
 
   return { open, save, opening, failure };
