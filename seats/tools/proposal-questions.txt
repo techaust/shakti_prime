@@ -58,3 +58,19 @@ Slice to brief: fu-lockfile-judged (fu-close-out-ci's check, finding 2, high, on
 - SLICES TO BRIEF before production, from fu-erase-own: fu-lead-asker (opportunities.contact_id, who asked, set wherever a lead is made); fu-erase-assistants (the text of agent drafts, a lead's facts in agent_actions and the words of outbound WhatsApp messages go with an erasure and the 24-month clean-up).
 - Volume notes: the projects board 472 ms for an Executive at 8,500 live projects (streamed); passes 200 ms at 3,000 to 4,000.
 - 02:25: fu-teams is ready for the label (3399e1ad7). It has four migrations, so it is put on top of main LAST, about 07:00, once the night's other merges are in; then CI; then the owner's label, and nothing with a migration merges between its last push and the label.
+- Lawyer's list, from fu-erase-assistants: O1 must the words of a message we sent (a reminder, a quote's total) be kept as proof; O3 does a draft never sent belong in the person's copy. Owner, with the workshop's periods: O4 90 days for Ask's questions and a period for voice sessions' files; O5 how long the words of an assistant's suggestion stay for a customer who is not erased. At the opening of accounts: O2 tell each supplier to erase, and how long each keeps a copy.
+- fu-label-files' check (fix/fu-label-files e06db4cd1, run file only) still to be taken into main's docs; its finding 1 (low): dropUnrecorded() should hold the row; follow-up.
+- ASK THE OWNER in the morning (vs-sales mark 15): whoever may make a dealer's order sees the dealer's credit limit and what they owe before making it (a new right). Advice: yes. Built so meanwhile, not on main.
+
+== Go-live (feat/production-only, brief of 24-12-2026, point 8) for the owner, all with advice ==
+O1 production emptied = a new empty database project, never a delete script (advice yes; price of a second project for some weeks)
+O2 load test on production's made-up database only, behind a mark (advice yes; loosens "never production")
+O3 pentest there too, before the clean start (yes)
+O4 named testers of the group sign in for UAT on made-up data (yes)
+O5 no point-in-time recovery, as decided 11-12 (up to ~7 h of work can be lost)
+O6 EC2 fallback decided at end of stage 3
+O7 the kept Supabase organisation and AWS account are used
+O8 Amplify Pro + Supabase Small from UAT on
+O9 vendors' test accounts in stages 5-7
+O10 a copy by hand before every release
+Lead: fix CLAUDE.md line 17 "the trial first", design par 5, accounts 50, DEPLOY 32/140 (the slice does DEPLOY)
