@@ -302,9 +302,10 @@ export type NewCommand<N extends string = string> = CommandBase<N> &
 
 export interface EngineOptions {
   /**
-   * Whose work the store holds (the signed-in person's id, known from their sign-in on): the records pulled for someone else,
-   * from an earlier sign-in on a shared phone, are emptied before the first sync, so no one reads
-   * another's; their commands stay, unsent, until they sign in again.
+   * Whose work the store holds: the signed-in person's id, known from their sign-in on. The
+   * records pulled for someone else, from an earlier sign-in on a shared phone, are emptied before
+   * the first sync, so no one reads another's; their commands stay, unsent, until they sign in
+   * again.
    */
   owner: string;
   /** The phone's clock, in milliseconds. */
@@ -363,8 +364,7 @@ async function emptyRecords(database: Database, at: number): Promise<void> {
  * The phone is signed out: the records pulled from the office leave it, whoever ended the sign-in.
  * What the office has not seen stays (the commands, their photos and signatures, and for 30 days
  * what was typed and not saved), each under its person, who alone sees and sends it once they sign
- * in again. The store then belongs to nobody, and a sync
- * still on its way writes nothing into it.
+ * in again. The store then belongs to nobody, and a sync still on its way writes nothing into it.
  */
 export async function forgetRecords(database: Database, at = Date.now()): Promise<void> {
   await database.write(async () => {

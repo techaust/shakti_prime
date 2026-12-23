@@ -279,8 +279,9 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   /**
    * Tells the office of a sign-out it has not heard of, until it answers, and then forgets the
    * token. One that has ended by the phone's clock, which can be wrong or put right by years, is
-   * sent too, and forgotten whatever the office says of it. The office ends only the sign-in whose token this is, so
-   * one that arrives late, after someone else signed in on the phone, changes nothing.
+   * sent too, and forgotten whatever the office says of it. The office ends only the sign-in whose
+   * token this is, so one that arrives late, after someone else signed in on the phone, changes
+   * nothing.
    */
   async function tellOffice(): Promise<LoopOutcome> {
     for (;;) {
