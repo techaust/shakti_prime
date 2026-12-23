@@ -255,6 +255,10 @@ With a yes, the prep lane can make the copy change itself, if the answer says so
 
 **Seen in a trial merge** with `main` at `abe37e9fa`, nothing kept: the only conflicts are the migration journal, the 0414 snapshot and the two generated documents in `docs/data/`. `main` has a 0414 of its own, so this slice's two migrations become 0415 and 0416 today.
 
+### 23-12-2026, the lead's answer to finding 3
+
+**Yes, keep it.** The phone holds a person's own visits and their crew's, and no others: Today is a list of what this person does, and another person's visit on it is wrong work or a refused button. A project's manager sees every visit on the website. The prep makes the copy change: `jobs.noVisits` in `apps/field/messages/en.json` becomes "You have no visits booked for this job.", and corrects any other sentence of the app, its help file or a document that still promises the project's visits on the phone.
+
 ## Review
 
 ### Review, 23-12-2026, seat 7 (lane 524)
