@@ -137,6 +137,7 @@ export function useCommand<T, I = unknown>(
           error: result.error,
           reference: result.reference,
           field: result.field,
+          count: result.count,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });
