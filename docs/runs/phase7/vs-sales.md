@@ -324,4 +324,8 @@ All through the lock, on the final code; only this report changed after them.
 
 **Not done:** every screen, journey and picture, which wait for `vs-shell`.
 
+### 24-12-2026, the lead's answers to the early check
+
+Read, and very good. **1:** yes: whoever reads an order is told that a payment is awaited, never how much; build it for the Store Manager and the cold caller by the gate's own answer, yes or no, in this area's next lane. **2:** border 33 is on the merge line with migrations 0453 and 0454; the Inventory Manager's views, counts and history are built on `app.order_dispatcher_entities()` once it is on `main`, with no total. **Mark 15** (whoever may make a dealer's order reads the dealer's limit and dues before it is made) is asked of the owner today, with the advice yes; it stays built meanwhile. Every decision the brief did not settle stands. The screens wait for `vs-shell`.
+
 ## Review
