@@ -655,6 +655,14 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     people: true,
     control: { by: 'owner:project_manager' },
   },
+  'app.import_vendors_undo(smallint,uuid,uuid[])': {
+    of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
+    people: true,
+    control: {
+      by: 'owner:executive',
+      refused: { code: '42501', message: /no vendors import of the company/ },
+    },
+  },
   'app.job_dispatches(uuid[])': { of: 'F3' },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
@@ -782,6 +790,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // A sheet that is not there is refused as its check refuses, so the call names company 1's.
     args: () => ({ 0: sql`${ids.sheet}::uuid` }),
   },
+  'app.record_leave_unavailability(smallint,uuid)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+  },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',
     args: () => ({ 1: sql`now()`, 2: sql`now() + interval '1 day'` }),
@@ -818,6 +830,17 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.visit_reminders_due(smallint,timestamp with time zone,uuid,integer)': {
     of: 'J9',
     control: { by: 'system:workers' },
+  },
+  // Talk to Shakti's start reads the stop switch from `feature_flags` alone, no record of a project.
+  // Its control reaches the check of the limits, past the grant, the person and the companies.
+  'app.voice_session_open(uuid,smallint[],text,boolean,integer,integer,integer)': {
+    of: 'V2, with the stop switch',
+    people: true,
+    control: {
+      by: 'owner:executive',
+      refused: { code: '23514', message: /a session, its mode, the recording answer/ },
+    },
+    args: () => ({ 1: sql`'{1}'::smallint[]`, 2: sql`'ask'`, 6: sql`0` }),
   },
   'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)': {
     of: 'S3, J9, J11',
