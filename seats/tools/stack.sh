@@ -10,7 +10,7 @@ if [ $go = 0 ]; then
   gen='^(docs/data/|packages/db/migrations/)'
   { git diff --name-only --diff-filter=U | grep -E "$gen" || true; } | xargs -r git checkout -q --theirs --
   for f in $(git diff --name-only --diff-filter=U | grep -vE "$gen" || true); do
-    python "$(cygpath -w /tmp/push/lines.py)" "$f" 2>/dev/null && git add "$f" || echo "BY HAND: $f"
+    { if [ "$f" = tools/copy-lint/copy-lint.config.json ]; then sed -i "s#^>>>>>>> .*#>>>>>>> origin/main#" "$f"; python tools/integration/merge-copylint.py; else python "$(cygpath -w /tmp/push/lines.py)" "$f" 2>/dev/null; fi; } && git add "$f" || echo "BY HAND: $f"
   done
   rest=$(git diff --name-only --diff-filter=U | grep -vE "$gen" || true); [ -z "$rest" ] || exit 2
 fi

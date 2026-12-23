@@ -10,7 +10,7 @@ git switch -q -C "$b" --no-track "origin/$b"; git merge --no-commit --no-ff "$ba
 gen='^(docs/data/|packages/db/migrations/)'
 { git diff --name-only --diff-filter=U | grep -E "$gen" || true; } | while read -r f; do git checkout -q --theirs -- "$f" 2>/dev/null || git rm -q --cached "$f" 2>/dev/null || true; done
 for t in "${OLD[@]}"; do rm -f $D/$t.sql; done
-for f in $(git diff --name-only --diff-filter=U | grep -vE "$gen" || true); do python "$(cygpath -w /tmp/push/lines.py)" "$f" 2>/dev/null && git add "$f" || echo "BY HAND: $f"; done
+for f in $(git diff --name-only --diff-filter=U | grep -vE "$gen" || true); do { if [ "$f" = tools/copy-lint/copy-lint.config.json ]; then sed -i "s#^>>>>>>> .*#>>>>>>> origin/main#" "$f"; python tools/integration/merge-copylint.py; else python "$(cygpath -w /tmp/push/lines.py)" "$f" 2>/dev/null; fi; } && git add "$f" || echo "BY HAND: $f"; done
 [ -z "$(git diff --name-only --diff-filter=U | grep -vE "$gen" || true)" ] || exit 2
 node tools/integration/renumber-migrations.mjs "$base" refs/tmp/view 2>&1 | grep -E "\->|base last|rror|stop|remov"
 pnpm db:docs >/tmp/push/dbdocs.log 2>&1 || { tail -5 /tmp/push/dbdocs.log; exit 3; }; pnpm db:generate 2>&1 | tail -1
