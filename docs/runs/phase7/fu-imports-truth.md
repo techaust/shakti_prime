@@ -250,3 +250,5 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
   - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: every step rc=0; typecheck 12 of 12, none cached.
   - `=== INTEGRATION PARTIAL (unit)`: rc=0, none cached. tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, field 249, domain 4,270, web 1,909 and 1 skipped.
   - `=== INTEGRATION PARTIAL (security dbverify)`: both rc=0. db 3,586 (111 files), domain 2,765 (181 files), web 782 and 3 skipped (70 files). This is the first unbroken run with `app.import_vendors_undo` in the Phase 4 sweep.
+  - `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: every step rc=0. Audit: 7 ignored (5 moderate, 2 high), all already reviewed; build 2 of 2, none cached; "Every page is within its budget (137 pages)"; gitleaks: 29 commits scanned, no leaks found.
+- **Fixed:** nothing in the code; the merge broke nothing, and Prettier found nothing.
