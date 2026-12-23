@@ -4,6 +4,7 @@ import type { GoodsReceiptRefDto, ReceiveGoodsDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Select, toast } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { postGoodsReceipt } from '../../actions/purchase-orders';
@@ -21,7 +22,9 @@ import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
-import { ConfirmDialog } from './confirm-dialog';
+
+/** Loads when it first asks, so the page carries none of its code until then. */
+const ConfirmDialog = dynamic(() => import('./confirm-dialog').then((m) => m.ConfirmDialog));
 
 /** A receipt read from the form, waiting for the person to accept what is short. */
 interface Checked {

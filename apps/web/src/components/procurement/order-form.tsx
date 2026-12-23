@@ -1,16 +1,7 @@
 'use client';
 
 import type { ItemVendorDto, PurchaseOrderRefDto } from '@shakti/contracts';
-import {
-  Button,
-  DateInput,
-  Field,
-  Input,
-  Select,
-  Textarea,
-  toast,
-  useFocusTargets,
-} from '@shakti/ui';
+import { Button, DateInput, Field, Input, Select, Textarea, toast } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -20,8 +11,7 @@ import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
-import { ConfirmDialog } from './confirm-dialog';
-import { useLeaveGuard } from './use-leave-guard';
+import type { OrderFormAsks } from './order-form-asks';
 
 /** A line as the form keeps it while the person writes. */
 export interface DraftLine {
@@ -104,14 +94,32 @@ export function OrderForm({
   const startHub = hubs.find((h) => h.id === initial?.hubId)?.id ?? onlyHub ?? '';
   const [touched, setTouched] = useState(false);
   const [asking, setAsking] = useState<Asking | undefined>();
+  const [Asks, setAsks] = useState<{ Dialog: typeof OrderFormAsks } | undefined>();
   const vendorSelect = useRef<HTMLSelectElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const addSelect = useRef<HTMLSelectElement>(null);
   const linesHeading = useRef<HTMLHeadingElement>(null);
-  const removeButtons = useFocusTargets<string>();
-  useLeaveGuard(touched, (href) => {
-    setAsking({ kind: 'leave', href });
-  });
+
+  // Once something is typed, leaving asks first. The guard and the questions load then, so the page
+  // carries neither until there is something to lose.
+  useEffect(() => {
+    if (!touched) return;
+    let stop: (() => void) | undefined;
+    let left = false;
+    void Promise.all([import('./leave-guard'), import('./order-form-asks')]).then(
+      ([guard, asks]) => {
+        if (left) return;
+        setAsks({ Dialog: asks.OrderFormAsks });
+        stop = guard.guardLeaving((href) => {
+          setAsking({ kind: 'leave', href });
+        });
+      },
+    );
+    return () => {
+      left = true;
+      stop?.();
+    };
+  }, [touched]);
 
   // The items the chosen vendor supplies (U1's links), the only ones an order of it lists.
   useEffect(() => {
@@ -160,11 +168,10 @@ export function OrderForm({
   }
 
   /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
-  function removeLine(key: string) {
-    const at = lines.findIndex((l) => l.key === key);
-    const next = lines[at + 1] ?? lines[at - 1];
-    const button = next === undefined ? undefined : removeButtons.get(next.key)[0];
-    (button ?? addSelect.current ?? linesHeading.current)?.focus();
+  function removeLine(key: string, button: HTMLButtonElement) {
+    const row = button.closest('li');
+    const near = row?.nextElementSibling ?? row?.previousElementSibling;
+    (near?.querySelector('button') ?? addSelect.current ?? linesHeading.current)?.focus();
     setTouched(true);
     setLines((current) => current.filter((l) => l.key !== key));
   }
@@ -393,11 +400,10 @@ export function OrderForm({
                   </label>
                 ) : null}
                 <Button
-                  ref={removeButtons.ref(line.key)}
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    removeLine(line.key);
+                  onClick={(e) => {
+                    removeLine(line.key, e.currentTarget);
                   }}
                   aria-label={t('removeLine', { item: itemName(line.itemId) })}
                 >
@@ -429,29 +435,17 @@ export function OrderForm({
           {t('back')}
         </Button>
       </div>
-      {asking === undefined ? null : asking.kind === 'vendor' ? (
-        <ConfirmDialog
-          title={t('vendorTitle')}
-          intro={t('vendorIntro', { count: lines.length })}
-          confirm={t('vendorConfirm')}
-          returnFocusTo={() => [vendorSelect.current]}
-          onConfirm={() => {
-            changeVendor(asking.vendorId);
+      {asking === undefined || Asks === undefined ? null : (
+        <Asks.Dialog
+          kind={asking.kind}
+          lineCount={lines.length}
+          returnFocusTo={() => [
+            asking.kind === 'vendor' ? vendorSelect.current : backButton.current,
+          ]}
+          onYes={() => {
             setAsking(undefined);
-          }}
-          onClose={() => {
-            setAsking(undefined);
-          }}
-        />
-      ) : (
-        <ConfirmDialog
-          title={t('leaveTitle')}
-          intro={t('leaveIntro')}
-          confirm={t('leaveConfirm')}
-          returnFocusTo={() => [backButton.current]}
-          onConfirm={() => {
-            setAsking(undefined);
-            leave(asking.href);
+            if (asking.kind === 'vendor') changeVendor(asking.vendorId);
+            else leave(asking.href);
           }}
           onClose={() => {
             setAsking(undefined);

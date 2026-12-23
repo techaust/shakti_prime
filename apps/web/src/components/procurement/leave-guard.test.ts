@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leavesFor } from './use-leave-guard';
+import { leavesFor } from './leave-guard';
 
 const HERE = 'https://bos.example/procurement/orders/new?company=1';
 const press = (over: Partial<Parameters<typeof leavesFor>[0]> = {}) => ({
