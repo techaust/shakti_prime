@@ -5,8 +5,8 @@
 | Branch | `fix/fu-error-words` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every screen shows a failure |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
-| State | briefed |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by Opus 5.6 at high, seat 6, 23-12-2026 |
+| State | building |
 | Next step | the build lane |
 
 ## Brief
@@ -39,5 +39,13 @@ Found by `vs-leads` (question 1 of its early check): the 955 sentences of `error
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 6
+A record on the way to `done`, as the lead asked; nothing waits for it.
+
+- **The file** (`apps/web/src/i18n/error-words-file.ts`, `app/error-words/[file]/route.ts`): all sentences of `errors` under a name made from their content, a year's cache, no session, as the menu's icons are. Another version's name gets a 404 that nobody keeps.
+- **The browser's copy** (`error-words.ts`, tested with a request and a clock of its own; `error-words-provider.tsx`; `use-error-words.ts`): asked for once the page stands, or at the first failure; one request however many ask; a failure waits four seconds at most, and only the first does.
+- **The one gate:** `settle()`, which every form, list, toast and upload already goes through, hands a refusal on once it can be said. So `useCommand`, `useQuery`, `FailureMessage` and `useFieldFailure()` say it whole, and a press counts as running until then.
+- **The short set** (`short-errors.ts`): `connection_lost` and `not_saved` are new; `unauthorized`, `rate_limited` and `internal` are the catalogue's own.
 
 ## Review
