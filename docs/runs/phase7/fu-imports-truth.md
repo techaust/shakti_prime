@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, fixed by seat 15, both Opus 5.6 at high |
-| State | built, reviewed and fixed; `main` taken in (the migration is 0417); the prep is running |
-| Next step | the rest of the prep: the suites, the build and the Linux baselines |
+| State | built, reviewed, fixed and prepped on `main` `fcae5097c`; the migration is 0417 |
+| Next step | the lead's pull request, whose CI makes the comparing run of the pictures |
 
 ## Brief
 Seven kinds of file go through screens written for three, and the counts of four are wrong. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -239,7 +239,7 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
 
 ## Integration prep
 
-### 23-12-2026 (UTC), seat 15, lane 595 (Postgres 54331, app 3031; the integration database on 54340), Opus 5.6 at high: in progress
+### 23-12-2026 (UTC), seat 15, lane 595 (Postgres 54331, app 3031; the integration database on 54340), Opus 5.6 at high
 - **The review's findings:** 1 to 6, 10 and 11 are fixed, each read in the code before the merge. Accepted follow-ups, not open work: 7 (names in Hindi script), 8 (a warning as old as the check), 9 (an items file after its undo) and the second half of 2 (a record kept because it is in use).
 - **`main`:** `fcae5097c` (pull request 450). Premerge `1b7a66a73`, merge commit `40b77610c`. Conflicts only in generated files (the journal, the 0414 snapshot, `data-dictionary.md`, `erd.md`): `main`'s were taken and made again by the tools. No list or code file conflicted, so no merge helper was needed.
 - **Migrations:** `0414_fu_import_vendors_undo` is now **`0417_fu_import_vendors_undo`**, its SQL byte for byte the slice's. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` run. The 0414 in the Report above is its number before the merge.
@@ -258,3 +258,17 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
   |---|---|---|
   | desktop-light | 417 passed (16.6 min) | 4 changed, 0 new |
   | desktop-dark | 396 passed, 23 skipped (16.0 min) | 4 changed, 0 new |
+  | phone | 397 passed, 22 skipped (15.0 min) | 4 changed, 0 new |
+
+  No journey failed or was retried.
+- **The three journeys that failed in the fix round** all pass, in all three projects: `leads.spec.ts:66` (so `/leads` is under its 55 kB on a fresh database, which fits the fix round's guess about leads left by an earlier run), `agents.spec.ts:118` and `concierge.spec.ts:82`. In `agents.spec.ts:118` the assertion on `sent` held each time: exactly one action was sent. So this is no second sighting of the wrong suggestion being approved, and `inbox-screen.tsx` is unchanged.
+- **Pictures:** the same four changed in each project. I looked at all twelve, each beside its old one.
+  - `imports-list`: the opening sentence now names vendors and stock. On the phone it takes three lines instead of two, so everything below sits 22 pixels lower.
+  - `imports-upload` and `imports-new-items`: the opening sentence says "Choose a spreadsheet and say what it holds"; nothing else moved.
+  - `imports-row-counts` (`uat.spec.ts`), **which neither the builder nor the fix round expected**: every word and count that both pictures show is the same; only how far the page is scrolled differs. On the desktops it now starts at the top, where the old one was 35 pixels down; on the phone it is 167 pixels further down.
+- **For the lead:**
+  - **`imports-row-counts` is the picture to watch in CI.** It is taken with `fullPage: false`, and `snap()` scrolls to the top only for a full page, so it shows wherever the last click left the screen. This slice changed that: the check step lost its counts table (point 5) and gained a button (point 4). That cause is read from the code, not measured. Each project ran once; light and dark agree with each other, and the phone has one sample only. If CI's picture differs by a scroll alone, the cure is to scroll to the top before that `snap` in `uat.spec.ts`. I did not change the spec, since the merge did not break it.
+  - Accepted follow-ups, each still open: 7, 8, 9, the second half of 2, and the missing index on `serials.vendor_id`.
+  - `main` was still `fcae5097c` when the last journey ended.
+  - `check-doc-links.py` finds this run file linked from no document: its line in `docs/runs/phase7/readme.md` is the lead's.
+  - The prep ran `docker images` by hand, once, against its rule never to run docker. It only lists images; nothing was changed by it.
