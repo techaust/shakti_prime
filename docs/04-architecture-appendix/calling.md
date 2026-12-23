@@ -22,35 +22,35 @@ The first three runs were made on 06-10-2026 (IST) in a Claude Code cloud sessio
 The raw results of the first two runs were not kept; their numbers are recorded here only.
 
 ### Run of 23-12-2026 (the leads area's reads, slice vs-leads)
-A cloud session (4 cores, 16 GB) with other agents at work beside it; company 1 had 20,046 leads. The queue's counts of now and later today come from the page's own scan, and the team view now also says since when each caller is behind, in the same statement: its counts took 114.0 ms under `EXPLAIN (ANALYZE, BUFFERS)`, the queue page 20.8 ms for the tele-caller and 18.6 ms for the team lead. The leads nobody has are read off `opportunities_entity_owner_idx` in 0.1 ms.
+A cloud session (4 cores, 16 GB), on the slice with `main`'s line taken in; company 1 had 20,191 leads. The queue's counts of now and later today come from the page's own scan, and the team view now also says since when each caller is behind, in the same statement: its counts took 103.1 ms under `EXPLAIN (ANALYZE, BUFFERS)`, the queue page 18.6 ms for the tele-caller and 17.6 ms for the team lead. The leads nobody has are read off `opportunities_entity_owner_idx` in 0.1 ms.
 
 | Caller | Queue p50 / p95 ms | Page 2 p50 / p95 ms | Later today p50 / p95 ms | Lead p50 / p95 ms | Lead's page p50 / p95 ms | `listTeamQueues` p50 / p95 ms | `loadCallingTeam` p50 / p95 ms |
 |---|---|---|---|---|---|---|---|
-| Tele-caller, own queue | 43.5 / 68.0 | 39.6 / 63.5 | 37.6 / 48.6 | 37.0 / 45.6 | 58.0 / 71.4 | | |
-| Team lead, the caller's queue | 36.8 / 44.0 | 37.8 / 47.9 | 36.0 / 47.2 | 34.5 / 42.9 | 63.2 / 78.4 | 96.2 / 108.0 (11 callers) | 98.8 / 116.1 |
-| General Manager, 1 company | 38.3 / 53.2 | 38.3 / 49.1 | 37.6 / 50.9 | 36.6 / 47.7 | 64.5 / 80.9 | 93.5 / 100.0 (17 callers) | 93.9 / 99.7 |
+| Tele-caller, own queue | 39.3 / 41.8 | 40.4 / 43.9 | 38.8 / 41.9 | 33.2 / 37.2 | 50.8 / 55.4 | | |
+| Team lead, the caller's queue | 35.2 / 37.0 | 34.3 / 36.1 | 32.9 / 34.6 | 28.8 / 33.6 | 47.5 / 52.4 | 83.2 / 96.4 (11 callers) | 85.3 / 88.8 |
+| General Manager, 1 company | 36.0 / 40.1 | 36.3 / 41.7 | 34.5 / 36.8 | 30.6 / 34.4 | 55.0 / 62.0 | 85.0 / 89.3 (45 callers) | 86.0 / 90.5 |
 
 **The other reads of the leads area, the same day.** Converting (`pnpm --filter @shakti/domain spike:converting`: 20,000 leads at Qualified of 21 converters in one company, 150 of them the reader's; 40 timed runs, 45 with the warm-up, in process):
 
 | Read | Lead Converter p50 / p95 ms | Team lead p50 / p95 ms | Executive p50 / p95 ms |
 |---|---|---|---|
-| The board with the step Ready for a quote (`loadConvertingBoard`) | 71 / 81 | | |
-| The team, each converter's counts (`loadConvertingTeam`) | | 168 / 212 | 198 / 294 |
-| A lead's page (`loadLeadPage`) | 68 / 89 | 67 / 110 | 77 / 97 |
-| People to give a lead to (`listLeadPeople`) | | 18 / 26 | 18 / 37 |
+| The board with the step Ready for a quote (`loadConvertingBoard`) | 62 / 77 | | |
+| The team, each converter's counts (`loadConvertingTeam`) | | 144 / 153 | 169 / 183 |
+| A lead's page (`loadLeadPage`) | 57 / 63 | 48 / 56 | 48 / 53 |
+| People to give a lead to (`listLeadPeople`) | | 11 / 12 | 11 / 12 |
 
-The team is four statements that count by owner: late calls (9 to 37 ms), held orders (7 ms), quotes that run out within a week (28 to 31 ms, off `quotes_open_valid_until_idx`) and sizes (112 to 116 ms, the newest size of every lead at Qualified off `sizings_opportunity_kind_latest_idx`, the one that grows with the leads). An earlier run of the same day, with less beside it, took 170 ms for the team lead and 192 ms for the Executive at the 95th percentile.
+The team is four statements that count by owner: late calls (9 to 37 ms), held orders (7 ms), quotes that run out within a week (28 to 31 ms, off `quotes_open_valid_until_idx`) and sizes (116 to 117 ms, the newest size of every lead at Qualified off `sizings_opportunity_kind_latest_idx`, the one that grows with the leads). Earlier runs of the same day, with other agents at work on the machine, took up to 212 ms for the team lead and 294 ms for the Executive at the 95th percentile.
 
 The chats (`packages/domain/tests/spike/whatsapp-explain.ts`: 20,000 chats of one company, a third of them waiting, 200,000 messages), execution time in ms under `EXPLAIN (ANALYZE, BUFFERS)`:
 
 | Statement (`chatsSql`, a page of 25; `waitingCountSql`) | General Manager | Team lead of all 20,000 | Caller of 400 chats | Caller of two |
 |---|---|---|---|---|
-| Waiting for us | 33 | 549 | 56 | 31 |
-| Answered today | 4 | 7 | 9 | 61 |
-| All chats | 4 | 7 | 9 | 87 |
-| How many wait | 19 | 546 | 45 | 31 |
+| Waiting for us | 34 | 546 | 53 | 33 |
+| Answered today | 4 | 8 | 63 | 62 |
+| All chats | 3 | 9 | 11 | 88 |
+| How many wait | 19 | 541 | 45 | 31 |
 
-- Answered today and All chats read `whatsapp_threads_entity_latest_idx` backwards and stop at the page's last row (26 rows read for the General Manager). The customer's last message is one probe of each month's index for each of those rows.
+- Answered today and All chats read `whatsapp_threads_entity_latest_idx` backwards and stop at the page's last row (26 rows read for the General Manager); a caller whose chats do not fill a page reads the whole company's index, 63 to 88 ms for these 20,000 (the caller of 400 had no chat answered since midnight on this run, and 9 ms on a run that had). The customer's last message is one probe of each month's index for each of those rows.
 - A team lead pays about 0.08 ms for each waiting chat of the team, since `app.whatsapp_send_scope_ok()` is asked for each: 200 waiting chats take about 16 ms, and the 6,600 of this fill, all in one team, are not a team's day. A reader of the whole company is asked once.
 
 ### Run of 06-10-2026, 12:01 IST (after the review's fixes)
