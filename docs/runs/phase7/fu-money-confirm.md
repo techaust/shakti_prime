@@ -150,3 +150,59 @@ Opus 5.6 at high, cloud VM. Points 1 and 4 are built with their tests and screen
 - Skills: the brief names none; none loaded.
 
 ## Review
+
+### 23-12-2026, seat 9: the review of `7d34076fe`
+**One high finding blocks the merge (1). Five medium and seven low follow.** The money itself is sound: every link, unlink and tombstone tried left the right sums. What is wrong is that a question can name an order or a count that is no longer true, and that an unsaved claim can still be lost in three ways. "Probe" below is a throwaway test or page of this review, deleted since.
+
+| # | Severity | Where | What is wrong, and what happens | Fix |
+|---|---|---|---|---|
+| 1 | **High**, confirmed | `packages/contracts/src/finance/reconciliation.ts:74` (`UnlinkVoucherInput`), `packages/domain/src/commands/finance/reconciliation.ts:790`, `apps/web/src/components/finance/reconciliation-screen.tsx` (`unlinkFrom`) | **Unlink can take money off an order the question did not name.** The command gets the record only, not the link the person was asked about, and the list does not refresh by itself. Probe: the first person's list says the receipt is on order A; a colleague moves it to order B; the first person confirms "is linked to order A". The unlink is accepted, A does not change, and B goes from `part_paid 1000.00` to `due 0.00`. The colleague's right link is gone and nobody is told. `main` has the same command; this slice is what now states the order | Send the link asked about (`linkId` on `LinkedVoucherDto` and in the input) and refuse with `concurrent_change` when the live link is another. Test it with two people |
+| 2 | Medium, confirmed | `apps/web/src/components/tally/tally-checks-screen.tsx:71` (`recordsOpened`), `:163` | **The Tally question can say "no payment changes" when one does.** The payment count is kept from when the records were opened. Probe: opened at 0 payments, a held receipt then linked by hand, the check confirmed: 1 payment undone. The record count is the check's own too: it said 26, and 25 were marked, as one had been read again since | Read both counts again when Confirm is pressed, before the question shows them |
+| 3 | Medium, confirmed | `apps/web/src/components/expenses/my-expenses-screen.tsx:162`, `claim-editor.tsx:155-167` | **A late answer throws away the next claim, unasked.** A person presses Save for later on a slow phone, leaves, and starts a second claim. When the first answer arrives, `onSaved` puts the first claim back in the form, or closes the form if it was Send. Probe with the real screen and a 1.5 s answer: the second claim was gone both times, with no question. `main` does the same, but losing a claim unasked is what point 5 is for | Let `onSaved` act only when the claim still open is the one saved: `setEditing((now) => (now?.id === saved ? next : now))` |
+| 4 | Medium, confirmed | `claim-editor.tsx:40` | **With no signal, the question itself loses the claim.** Its code is fetched when it is first asked. Probe with Next's own `dynamic` and the network off: Back to your claims gives "Failed to fetch dynamically imported module", which in the app is the error page, and the typed claim is gone | Fetch the question as soon as the claim has something unsaved, and never render it before it has arrived |
+| 5 | Medium, confirmed | `apps/web/src/components/expenses/claim-view.tsx:137-141`, `en.json` `expense_receipt_used` | **A person can be led into claiming one bill twice.** A claim turned down goes on offering the copy, and saying "To be paid for these spends, copy them", after its copy was sent. The second copy is refused with "This receipt is already on another line. Add the receipt for this spend." Whoever obeys photographs the same bill again, and probe C1 shows that claim accepted beside the first. The approver sees nothing that ties the two | On a claim turned down whose receipts are on another of the person's claims (the screen already holds them), show that claim in place of the copy. Give the refusal words of its own |
+| 6 | Medium, confirmed by reading | `apps/web/src/components/shell/profile-menu.tsx:140-148` | **Sign out drops an unsaved claim without asking.** It is a button that runs a server action and redirects, so neither the link guard nor the browser's question sees it. It is not one of the two ruled gaps | Send it with those two to vs-shell, and name it there |
+| 7 | Low, confirmed | `apps/web/src/components/screens/leave-guard.ts:53` | Going back two entries at once (a long press on Back, or two quick presses) leaves unasked when the pages before were opened inside the app: the guard returns as soon as the path differs. In the probe the page left with no question | See "The second to merge" |
+| 8 | Low, confirmed | `leave-guard.ts:50` | After a reload the guard's extra history entry stays, so the first Back does nothing | The same |
+| 9 | Low, plausible | `leave-guard.ts:72-74` | The code comment says closing or reloading gets the browser's own question. Safari on an iPhone is known not to ask, so there a reload loses the claim. Not tried on a phone | Say so in the comment and in the help page; keeping a draft on the device is the lead's to decide |
+| 10 | Low, confirmed | `claim-editor.tsx:326`, `en.json` `expense_receipt_missing` | A copy whose receipt the file checks refused says "A receipt is already saved for this spend" on every spend, then fails to save with "We couldn't find this receipt photo", not saying which one (probe C3) | Name the spend in the failure |
+| 11 | Low, confirmed by reading | `apps/web/src/components/screens/confirm-dialog.tsx:58,69`, `reconciliation-screen.tsx` (`close`) | Cancel can be pressed while the step runs. The step still happens, and its answer closes whichever question is open by then | Hold Cancel and Escape while `pending`; on an answer, close only the question it belongs to |
+| 12 | Low, confirmed by reading | `holidays-screen.tsx:35`, `offices-screen.tsx:35` | Both pages have a `loading.tsx`, and `dynamic()` is called without an empty loading state, so the page turns into its grey skeleton while the first question is fetched | `loading: () => null`, as fu-settings-safety does |
+| 13 | Low, confirmed by reading | `en.json` `hr.holidays.removeDialog.effect` | "That day counts like any other" is untrue when the whole group has a holiday on the same date: `holidaysBetween()` counts both | Say so when the list holds a group holiday that day |
+
+**The lead's question: an order found by its number.** The condition is not met.
+- **Before the press** the dialog does show it all: the record and amount at the top, and each order found with its customer and what it owes.
+- **After it** the answer is a notice of 4 seconds, "Linked to order {order}.", which names neither the record nor the amount and holds no Unlink. Unlink stands on the first row of Linked records, a separate list under everything still waiting, while the keyboard goes to the heading of the waiting list.
+- **So it should ask,** by the ruling. The smallest way is to have `FindOrderDialog`'s `onLink` open the `LinkDialog` that exists, which takes any order.
+
+**The second to merge, of this slice and fu-settings-safety** (`origin/fix/fu-settings-safety`)
+- **`components/screens/confirm-dialog.tsx` is added by both and conflicts.** Keep one file: this slice's `ConfirmDialog` as the base (its `danger`, its own corner-button name, its guard against a second press), with their `ConfirmCommand` and `LeaveQuestion` built on it in place of their private `QuestionDialog`.
+- **The leave guard is the trap: git reports no conflict.** Here it is `leave-guard.ts`, there `use-leave-guard.ts` with `leaving.ts`, and both export `useLeaveGuard` with different arguments. One must go, with its test file.
+  - Theirs uses the browser's Navigation API: by reading, it covers findings 7 and 8 and Forward, but a browser without that API leaves on Back unasked.
+  - This slice's works in every browser, and lets the pressed link's own handler run, so a phone's menu closes (`eea2b08e8`). Theirs stops the click, so the menu stays open behind the question.
+  - Take theirs where the API exists, this slice's history entry where it does not, and this slice's handling of the click.
+- **`loading: () => null`** on the seven `dynamic()` questions of this slice's five screens (finding 12), and finding 4's fix on their three leave questions, which are fetched the same way.
+- **The words:** their `common.unsaved` and this slice's `expenses.leaveDialog` say the same; keep one set.
+- `docs/03-roadmap-appendix/phase5.md` conflicts as well. `calls/auto-open.ts:6` says the app has no such guard, which is no longer true.
+
+**The two migrations against `main`'s latest text** (`5500b49a2`): they hold.
+- Nothing on `main` redefines `expense_lines_insert`, `expense_lines_receipt_unique` or the claims' guard after the text they start from. The policy is F4's word for word plus the one rule.
+- `main` has a 0414 of its own (`sr1_second_factor_at`), so these become 0415 and 0416. The numbers written in `docs/05-database.md:232` and `:894` move with them, and `docs/data` is generated again. The other conflicts with `main` are the journal and the 0414 snapshot.
+
+**What holds**
+- **Linked, unlinked and linked again:** each step sent twice under its key acted once. The order went 1,000 paid, 0, 1,000, on three payment rows that sum to 1,000.
+- **Two people linking one receipt to two orders at once:** one won, the other was refused, and one order was paid.
+- **Receipts:** a claim waiting, approved by the manager or approved for payment keeps its receipt. Of two copies at once, one is refused. The same receipt twice in one claim, a photo of another purpose and a colleague's receipt are refused.
+- **A claim turned down stays so:** no update by its person, the General Manager or Accounts moved it. Approving and turning down at the same moment, 12 times: 10 ended approved with the receipt held, 2 turned down with it released.
+- **The release trigger** sets `search_path = ''`, is revoked from `public` and `readonly_reporter`, and is listed in DATABASE. No request role can write the mark.
+- **My expenses** reads only the caller's own claims, for an Executive too.
+- **The leave guard** asks on one Back and on a link, asks nothing after a save, and does not ask by mistake when a box is cleared and typed in again (60 tries).
+- **Points 3, 6, 7, 8 and 9** of the brief: read, and as reported, but for finding 13.
+
+**What was run, on `7def3b269`** (no code after the reviewed commit)
+- **`pnpm test:security` in full,** forced, on the fresh slot: db 3,555, domain 2,749, web 750 passed and 3 skipped; 0 of 4 tasks from the cache. The slice's own database suites are among them.
+- **Unit tests:** web `src/components` and `src/screens` 538, db 208, domain `src/state-machines` 2,138. `copy-lint` is clean, and `db:docs` changed nothing.
+- **Probes:** 7 on the slot's Postgres, under the application's roles; the leave guard and the My expenses screen in headless Chromium, with stand-in server actions and router.
+- **Not run:** every journey, as this session cannot sign in to them. The specs of `expenses`, `expense-approval`, `reconciliation`, `tally`, `hr` and `attendance` were only read. None covers findings 1 to 4. Nor were `build`, `js-budget`, `lint`, `typecheck` and the `EXPLAIN` figures: those are the builder's.
+- **No picture was looked at.** The two new ones do not exist yet and the changed ones are not remade, so the layout and the light, dark and phone looks are unchecked.
+- **The slot's database** now holds the probes' rows: use a fresh one for journeys and pictures.
