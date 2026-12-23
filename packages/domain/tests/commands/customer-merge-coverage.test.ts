@@ -1068,12 +1068,16 @@ describe('a merge during another write', () => {
     mergedAccountId: pair.merged.accountId,
   });
 
-  /** A pair of dealers, each with terms and a figure of its own. */
+  /**
+   * A pair of dealers, each with terms and a figure of its own. Neither is in Tally's books, by
+   * GSTIN or by name: once the company is synced, a figure is not entered by hand for one that is.
+   */
   const dealers = async (): Promise<Pair> => {
     const pair = await seedCustomerPair();
     const both = [pair.kept.accountId, pair.merged.accountId];
     await asMigrator(
-      (m) => m`update accounts set type = 'dealer' where id = any (${both}::uuid[])`,
+      (m) => m`update accounts set type = 'dealer', gstin = null, name = 'Merge dealer ' || id::text
+                where id = any (${both}::uuid[])`,
     );
     return pair;
   };
