@@ -1,0 +1,276 @@
+import { type ImportJobDto, type Principal } from '@shakti/contracts';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createReadyImportFile,
+  createTestPrincipal,
+  testPhone,
+} from '@shakti/db/testing';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { z } from 'zod';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { Command } from '../../src/command/define-command';
+import { runCommand } from '../../src/command/run-command';
+import { createLead } from '../../src/commands/crm/create-lead';
+import { commitImportBatch, commitImportJob } from '../../src/commands/imports/commit-job';
+import { createImportJob } from '../../src/commands/imports/create-job';
+import { mapImportJob } from '../../src/commands/imports/map-job';
+import { previewImportJob } from '../../src/commands/imports/preview-job';
+import { matchKey } from '../../src/imports/leads';
+import { parseImportFile } from '../../src/imports/parse';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
+
+// Names an import compares, on real Postgres: `matchKey()` in the code and `app.match_key()` in the
+// database keep the same of every name, in any script; a name in Hindi script is put beside its
+// twin as one in Roman letters is; and the look-up is made again when adding starts, so two people
+// who checked the same new name do not both add it without a word.
+
+afterAll(closeDb);
+vi.setConfig({ testTimeout: 60_000 });
+
+let exec: Principal;
+let colleague: Principal;
+
+beforeAll(async () => {
+  exec = await createTestPrincipal('executive');
+  colleague = await createTestPrincipal('executive');
+});
+
+function run<I extends z.ZodType, O extends z.ZodType>(
+  principal: Principal,
+  command: Command<I, O>,
+  input: unknown,
+): Promise<z.output<O>> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, input),
+  );
+}
+
+/** Six letters no earlier run used, in Roman and in Devanagari, for names of this run alone. */
+const LETTERS = Array.from({ length: 6 }, () => Math.floor(Math.random() * 20));
+const roman = LETTERS.map((n) => String.fromCharCode(97 + n)).join('');
+const hindi = LETTERS.map((n) => String.fromCharCode(0x0915 + n)).join('');
+
+/** What a name is compared as; the names after the first are the same name typed another way. */
+const NAMES: readonly { key: string; names: readonly string[] }[] = [
+  { key: 'ramlal', names: ['Ram Lal', ' RAMLAL ', 'Ram-Lal.', 'ram  lal', 'R\u200Bam Lal'] },
+  { key: 'ramlal2', names: ['Ram Lal 2', 'RAM LAL (2)'] },
+  { key: 'dsouza', names: ["D'Souza", 'D\u2019SOUZA', 'd souza'] },
+  { key: '', names: ['', '  ', '-- . --', '\u0964', '\u20B9 /'] },
+  // The letters, vowel signs and digits of Hindi script; the danda and the spaces drop out.
+  { key: 'रामलालमीणा', names: ['रामलाल मीणा', ' रामलाल  मीणा। ', 'रामलाल-मीणा'] },
+  { key: 'राम१२', names: ['राम १२'] },
+  // Vowel signs tell names apart: Ram, Rama and Rami are three.
+  { key: 'राम', names: ['राम'] },
+  { key: 'रामा', names: ['रामा'] },
+  { key: 'रमी', names: ['रमी'] },
+  // Joined letters: the joiners a keyboard adds make no difference, the halant does.
+  { key: 'क्षत्रिय', names: ['क्षत्रिय', 'क्\u200Dषत्रिय', 'क्\u200Cषत्रिय'] },
+  { key: 'कषतरिय', names: ['कषतरिय'] },
+  // A letter with its dot below, as one character and as two.
+  { key: '\u091C\u093Cाकिर', names: ['\u095Bाकिर', '\u091C\u093Cाकिर'] },
+  // Accents, joined and apart.
+  { key: 'jos\u00E9', names: ['Jos\u00E9', 'JOSE\u0301', 'jose\u0301'] },
+  { key: 'gurpreetਸਿੰਘ', names: ['Gurpreet ਸਿੰਘ', 'GURPREET-ਸਿੰਘ'] },
+  { key: 'பாண்டியன்', names: ['பாண்டியன்'] },
+  { key: 'محمد', names: ['محمد', ' محمد،'] },
+  // Capitals whose small letter depends on where it stands.
+  { key: '\u03BD\u03B9\u03BA\u03BF\u03C3', names: ['\u039D\u0399\u039A\u039F\u03A3'] },
+  { key: 'i\u0307zmir', names: ['\u0130zmir'] },
+];
+
+describe('the name an import compares', () => {
+  const listed = NAMES.flatMap(({ key, names }) => names.map((name) => ({ name, key })));
+
+  it.each(listed)('is $key for "$name" in the code', ({ name, key }) => {
+    expect(matchKey(name)).toBe(key);
+  });
+
+  it('is the same in the database, where a contact and a site keep it', async () => {
+    const kept = await asMigrator(async (m) => {
+      let answer: { name: string; contact: string; site: string }[] = [];
+      await m
+        .begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`
+            insert into contacts (id, name, created_by)
+            select gen_random_uuid(), x, ${exec.id} from unnest(${listed.map((l) => l.name)}::text[]) x`;
+          await tx`
+            insert into customer_sites (id, account_id, type, village, created_by)
+            select gen_random_uuid(), gen_random_uuid(), 'borewell', x, ${exec.id}
+              from unnest(${listed.map((l) => l.name)}::text[]) x`;
+          answer = await tx<typeof answer>`
+            select c.name, c.name_key as contact, s.village_key as site
+              from contacts c join customer_sites s on s.village = c.name
+             where c.created_by = ${exec.id} and s.created_by = ${exec.id}`;
+          throw new Error('nothing is kept');
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof Error) || error.message !== 'nothing is kept') throw error;
+        });
+      return answer;
+    });
+    const byName = new Map(kept.map((k) => [k.name, k]));
+    for (const { name, key } of listed) {
+      expect(byName.get(name), JSON.stringify(name)).toMatchObject({ contact: key, site: key });
+    }
+  });
+
+  it('is the same on both sides for every character the database knows, between two letters', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ c: number; k: string }[]>`
+        select x as c, app.match_key('A' || chr(x) || 'b') as k from generate_series(1, 1114111) x
+         where x not between 55296 and 57343 and unicode_assigned(chr(x))`,
+    );
+    expect(rows.length).toBeGreaterThan(250_000);
+    const differ = rows.filter((r) => matchKey(`A${String.fromCodePoint(r.c)}b`) !== r.k);
+    expect(differ.map((r) => r.c.toString(16))).toEqual([]);
+  });
+});
+
+const PEOPLE = {
+  columns: { contactName: 'Name', phone: 'Mobile', village: 'Village' },
+  defaults: { pipelineKey: 'farmer_pumps', accountType: 'farm', siteType: 'borewell' },
+};
+
+/** A file checked by one person: its job, ready to add. */
+async function checked(
+  principal: Principal,
+  kind: 'leads' | 'accounts' | 'vendors',
+  lines: readonly string[],
+): Promise<ImportJobDto> {
+  const header = kind === 'vendors' ? 'Supplier' : 'Name,Mobile,Village';
+  const parsed = await parseImportFile(
+    new TextEncoder().encode(`${[header, ...lines].join('\n')}\n`),
+  );
+  const fileId = await createReadyImportFile(1, principal.id, { name: 'names.csv' });
+  const job = await run(principal, createImportJob, {
+    entityId: 1,
+    kind,
+    fileId,
+    format: parsed.format,
+    columns: parsed.columns,
+    rows: parsed.rows,
+  });
+  const mapping =
+    kind === 'vendors'
+      ? { columns: { vendorName: 'Supplier' } }
+      : kind === 'leads'
+        ? PEOPLE
+        : { ...PEOPLE, defaults: { accountType: 'farm', siteType: 'borewell' } };
+  const ref = { entityId: 1, jobId: job.id };
+  await run(principal, mapImportJob, { ...ref, mapping });
+  return run(principal, previewImportJob, ref);
+}
+
+/** Presses Add, and adds the rows to the end when the job lets it. */
+async function add(principal: Principal, job: ImportJobDto): Promise<ImportJobDto> {
+  const ref = { entityId: 1, jobId: job.id };
+  let current = await run(principal, commitImportJob, ref);
+  while (current.state === 'committing') current = await run(principal, commitImportBatch, ref);
+  return current;
+}
+
+const rowsOf = async (job: ImportJobDto) =>
+  (await asPrincipal(exec, (ctx) => listImportRows(ctx, { entityId: 1, jobId: job.id, limit: 50 })))
+    .rows;
+const countsOf = (job: ImportJobDto) =>
+  asPrincipal(exec, (ctx) => getImportReconciliation(ctx, { entityId: 1, jobId: job.id }));
+
+describe('a name in Hindi script', () => {
+  it('puts a customer of its name and village beside the row', async () => {
+    const known = await run(exec, createLead, {
+      entityId: 1,
+      pipelineKey: 'farmer_pumps',
+      contact: { name: `रामलाल मीणा ${hindi}`, phone: testPhone() },
+      account: { type: 'farm' },
+      site: { type: 'borewell', village: `नोहर ${hindi}` },
+    });
+    const job = await checked(exec, 'leads', [
+      `रामलाल-मीणा ${hindi},${testPhone()},नोहर  ${hindi}।`,
+      // Another vowel sign, another person.
+      `रामलीला मीणा ${hindi},${testPhone()},नोहर ${hindi}`,
+    ]);
+    expect((await rowsOf(job)).map((r) => r.dedupe)).toEqual([
+      {
+        inFileRowNo: null,
+        existing: [
+          {
+            accountId: known.account.id,
+            contactId: known.contact?.id,
+            matchedBy: 'name_village',
+          },
+        ],
+      },
+      null,
+    ]);
+  });
+
+  it('puts a vendor, and a second row, of its name beside the row', async () => {
+    const name = `श्री बालाजी पंप ${hindi}`;
+    const first = await add(exec, await checked(exec, 'vendors', [name]));
+    const vendor = (await rowsOf(first))[0]?.createdId;
+    const job = await checked(exec, 'vendors', [
+      `श्री  बालाजी पंप ${hindi}।`,
+      `दूसरा पंप ${hindi}`,
+      `दूसरा-पंप ${hindi}`,
+    ]);
+    expect((await rowsOf(job)).map((r) => r.dedupe)).toEqual([
+      { inFileRowNo: null, existing: [], vendors: [vendor] },
+      { inFileRowNo: null, existing: [], sameNameRowNo: 3 },
+      { inFileRowNo: null, existing: [], sameNameRowNo: 2 },
+    ]);
+  });
+});
+
+describe('two people who add the same new name', () => {
+  const files = {
+    leads: () => `Twin Farmer ${roman} lead,${testPhone()},Twin Village ${roman}`,
+    accounts: () => `Twin Farmer ${roman} customer,${testPhone()},Twin Village ${roman}`,
+    vendors: () => `Twin Pumps ${roman}`,
+  } as const;
+
+  it.each(Object.keys(files) as (keyof typeof files)[])(
+    'sends the second %s file back to its check with the twin shown, and adds it when they go on',
+    async (kind) => {
+      const other =
+        kind === 'vendors'
+          ? `Lone Pumps ${roman}`
+          : `Lone ${roman} ${kind},${testPhone()},Elsewhere`;
+      // Both checked while neither name was there.
+      const mine = await checked(exec, kind, [files[kind]()]);
+      const theirs = await checked(colleague, kind, [other, files[kind]()]);
+      expect((await countsOf(theirs)).suggested).toBe(0);
+      expect((await add(exec, mine)).state).toBe('committed');
+
+      const back = await add(colleague, theirs);
+      expect(back).toMatchObject({ state: 'previewed', validRows: 2, committedRows: 0 });
+      expect(await countsOf(theirs)).toMatchObject({ waiting: 2, created: 0, suggested: 1 });
+      const dedupe = (await rowsOf(theirs)).map((r) => r.dedupe);
+      expect(dedupe[0]).toBeNull();
+      expect((dedupe[1]?.vendors ?? dedupe[1]?.existing)?.length).toBe(1);
+
+      // They have seen it now: pressing Add again adds both.
+      const done = await add(colleague, theirs);
+      expect(done).toMatchObject({ state: 'committed', committedRows: 2 });
+    },
+  );
+
+  it('adds a customer file’s row to the customer who has its number by then', async () => {
+    const phone = testPhone();
+    const mine = await checked(exec, 'accounts', [
+      `First ${roman},${phone},Phone Village ${roman}`,
+    ]);
+    const theirs = await checked(colleague, 'accounts', [
+      `Second ${roman},${phone},Phone Village ${roman}`,
+    ]);
+    const made = (await rowsOf(await add(exec, mine)))[0]?.createdId;
+    expect(await add(colleague, theirs)).toMatchObject({ state: 'previewed' });
+    expect((await rowsOf(theirs))[0]?.dedupe).toMatchObject({ linkedTo: made });
+    const done = await add(colleague, theirs);
+    expect(done).toMatchObject({ state: 'committed' });
+    expect((await rowsOf(done))[0]).toMatchObject({ createdType: 'account_link', createdId: made });
+  });
+});
