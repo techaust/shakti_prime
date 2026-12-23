@@ -1,4 +1,4 @@
-import { getMessages } from 'next-intl/server';
+import type { DesignCopy } from './component-gallery';
 import { ControlsPreview } from './controls-preview';
 import { PartsGallery, WideParts } from './parts-gallery';
 import { PANELS, panelOf, ThemeFrame } from './theme-frame';
@@ -8,8 +8,7 @@ import { PANELS, panelOf, ThemeFrame } from './theme-frame';
  * own on the design preview: with the tokens on one page they are longer than a browser can
  * picture on a phone, and past that length a picture check compares blank paper.
  */
-export async function PartsView() {
-  const copy = (await getMessages()).design.controls;
+export function PartsView({ copy }: { copy: DesignCopy['controls'] }) {
   return (
     <>
       <WideParts />

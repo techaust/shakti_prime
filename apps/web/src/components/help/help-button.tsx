@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { helpScreenOf } from '../../help/registry';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
 import { OPEN_HELP_EVENT } from './open-help';
 
@@ -31,16 +30,16 @@ export function HelpButton() {
   const [open, setOpen] = useState(false);
   // Mounted from the first opening on, so the panel behaves like any sheet.
   const [wanted, setWanted] = useState(false);
-  // The screen the person is on now, read by the one key listener.
+  // The page the person is on now, read by the one key listener.
   const pathname = usePathname();
-  const screen = useRef(helpScreenOf(pathname));
+  const path = useRef(pathname);
   useEffect(() => {
-    screen.current = helpScreenOf(pathname);
+    path.current = pathname;
   }, [pathname]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (!isHelpShortcut(event, otherDialogOpen(), screen.current)) return;
+      if (!isHelpShortcut(event, otherDialogOpen(), path.current)) return;
       event.preventDefault();
       setWanted(true);
       setOpen((current) => !current);

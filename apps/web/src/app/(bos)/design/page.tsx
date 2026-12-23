@@ -103,7 +103,7 @@ export default async function DesignPage({
       <Page title={t('title')} description={t('parts.intro')}>
         {tabs}
         {shown === 'parts' ? (
-          <PartsView />
+          <PartsView copy={copy.controls} />
         ) : (
           <MoreView copy={copy} reply={typeof reply === 'string' ? reply : undefined} />
         )}
