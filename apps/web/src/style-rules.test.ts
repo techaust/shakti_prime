@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tokenBypasses } from '@shakti/ui/class-rules';
+import { sunUses, tokenBypasses } from '@shakti/ui/class-rules';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -44,6 +44,13 @@ describe('web source rules', () => {
       );
       expect({ name, found }).toEqual({ name, found: [] });
     }
+  });
+
+  it('never uses the sun, which only the day line of packages/ui may (docs/08-design-system.md §2.4)', () => {
+    const offenders = sources
+      .filter(({ text }) => sunUses(text).length > 0)
+      .map(({ name }) => name);
+    expect(offenders).toEqual([]);
   });
 
   it('keeps the token generator out of the browser: a client component imports only its types (WEB-9)', () => {

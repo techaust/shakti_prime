@@ -70,3 +70,15 @@ const OFF_SCALE_WEIGHT = /(?<=^|[\s"'`:])font-(?:thin|extralight|light|bold|extr
 export function tokenBypasses(source: string): string[] {
   return [...(source.match(ARBITRARY) ?? []), ...(source.match(OFF_SCALE_WEIGHT) ?? [])];
 }
+
+/** The sun as a class or as its variable; `Sun` in a word, or a weekday, is not it. */
+const SUN =
+  /(?<=[\s"'`:])(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke)-sun\b|--sun\b/g;
+
+/**
+ * Every use of the sun in `source`. It marks the present hour on the day line and nothing else
+ * (docs/08-design-system.md §2.4), so only that part may have one.
+ */
+export function sunUses(source: string): string[] {
+  return [...(source.match(SUN) ?? [])];
+}

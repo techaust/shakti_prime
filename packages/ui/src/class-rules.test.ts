@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tokenBypasses } from './class-rules';
+import { sunUses, tokenBypasses } from './class-rules';
 
 describe('tokenBypasses', () => {
   it('finds bracketed colours, type sizes, weights, radii and spaces', () => {
@@ -44,5 +44,17 @@ describe('tokenBypasses', () => {
       'top-[3px]',
       'm-[4px]',
     ]);
+  });
+});
+
+describe('sunUses', () => {
+  it('finds the sun as a class, after a variant and as its variable', () => {
+    expect(
+      sunUses(`className="bg-sun hover:stroke-sun" style={{ background: 'var(--sun)' }}`),
+    ).toEqual(['bg-sun', 'stroke-sun', '--sun']);
+  });
+
+  it('leaves weekdays and other words alone', () => {
+    expect(sunUses(`const days = ['mon', 'sun']; 'text-sunken' 'sun-first'`)).toEqual([]);
   });
 });

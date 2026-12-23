@@ -1,5 +1,6 @@
 import {
   aliases,
+  chartColors,
   colorsFor,
   contrastRatio,
   resolve,
@@ -63,7 +64,6 @@ const ALIAS_GROUPS = [
   { group: 'auto', names: ['auto-suggest', 'auto-approve', 'auto-automatic'] },
 ] as const;
 const ENTITY_DOTS = ['entity-1', 'entity-2', 'entity-3', 'entity-4'] as const;
-const CHARTS = Object.keys(aliases).filter((name) => name.startsWith('chart-'));
 const SPACES = Object.entries(scale.space);
 const RADII = Object.entries(scale.radius);
 const MOTIONS = Object.entries(scale.motion);
@@ -214,7 +214,7 @@ async function ThemePanel({
 
       <Section title={t('charts')}>
         <div className="flex h-24 items-end gap-2">
-          {CHARTS.map((chart, i) => (
+          {chartColors.map((chart, i) => (
             <span
               key={chart}
               aria-hidden

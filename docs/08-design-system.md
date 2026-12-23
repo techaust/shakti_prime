@@ -41,6 +41,7 @@ As in Linear, each theme is generated from three inputs in the LCH colour space.
 | Token | Derived from | Use |
 |---|---|---|
 | `--bg` | Base | Page background |
+| `--ground` | A shade below the base in light (`#F4F4F7`, the same in the high-contrast variant); the base itself in dark | Behind the menu and the top bar, so that the work on `--surface` stands out. Text and the focus ring stand on it; a box to type in stands on it only with a `--surface` fill of its own |
 | `--surface` | Base in light; one step above it in dark | Cards, panels, table body |
 | `--surface-2` | One step from `--surface` toward the text | Table header, sidebar, inset areas |
 | `--surface-3` | Two steps from `--surface` toward the text | Hover rows, pressed states |
@@ -77,12 +78,25 @@ Status colours are fixed hues, not generated, and pass the same contrast check.
 | Agent autonomy | `--auto-suggest` (info), `--auto-approve` (warning), `--auto-automatic` (success) |
 | Entities | `--entity-1` … `--entity-4`: small identifying dots only; never as surfaces |
 
-Charts use `--chart-1` … `--chart-6`, ordered for distinguishability in both themes: accent, info, success, warning, `#BE185D`/`#F472B6`, `--text-subtle`.
+Charts use five colours of their own, `--chart-1` … `--chart-5`, always in this order, so that no chart borrows the colour of a status:
+
+| Token | Light | Dark | Light, high contrast |
+|---|---|---|---|
+| `--chart-1` | `#5E6AD2` | `#7C86EA` | `#5E6AD2` |
+| `--chart-2` | `#E07A1F` | `#D97B22` | `#B75C00` |
+| `--chart-3` | `#0E9384` | `#1FA08F` | `#008476` |
+| `--chart-4` | `#A67C00` | `#B98B14` | `#956F00` |
+| `--chart-5` | `#C4407F` | `#D65A95` | `#C4407F` |
+
+The dark values serve the dark high-contrast variant too. Neighbours look different to every reader, and so do any two of the first three; `--chart-3` and `--chart-5`, and `--chart-2` and `--chart-4`, look alike with red-green colour-blindness. So every line or part of a chart carries its name, a line chart has three lines at most, one measure has one colour whatever its size, and the period before is grey.
+
+`--sun` (`#F2A61C` in both themes, `#A06A00` in light at high contrast) marks the present hour on Home's day line and nothing else; the source-rule tests refuse it anywhere but in the day line. It is faint on white, so the day line says the hour in words beside it.
 
 ### 2.5 Contrast rules
 - Body text on `--surface`: ≥ 4.5:1 (AA). Large text and UI components: ≥ 3:1.
 - `--accent` is for fills and icons; `--accent-text` for text. Status text uses the base status colour on a soft tint.
-- CI runs a contrast check over the generated tokens for both themes.
+- Chart colours: ≥ 3:1 on `--surface`, and between neighbours a distance (OKLab, times 100) of at least 15 for full colour sight and 8 with red-green colour-blindness.
+- CI runs a contrast check over the generated tokens for both themes, and the distance check over the chart colours, standard and high contrast.
 
 ## 3. Typography
 | Role | Family | Size / line height | Weight |
