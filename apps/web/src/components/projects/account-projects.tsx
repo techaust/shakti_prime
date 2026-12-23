@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PROJECT_STATE_TONE, projectHref } from '../../screens/projects';
 import { DEFAULT_PROJECT_STEPS } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
-import { wordsOf } from '../../screens/audit';
+import { wordsOf } from '../../screens/words';
 
 /**
  * Account 360's Projects (docs/03-roadmap-appendix/phase4.md §6.1): the customer's projects in the

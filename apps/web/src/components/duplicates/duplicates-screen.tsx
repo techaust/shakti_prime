@@ -93,7 +93,9 @@ export function DuplicatesScreen({
       {read.pending && rows.length === 0 ? (
         <Skeleton className="h-40 w-full" />
       ) : rows.length === 0 ? (
-        <EmptyState message={t('empty')} />
+        read.failure === undefined ? (
+          <EmptyState message={t('empty')} />
+        ) : null
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((row) => (

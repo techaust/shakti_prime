@@ -705,6 +705,7 @@
     "unavailability_person_outside": "This person doesn't work for this company. Choose someone from this company.",
     "unavailability_missing": "We couldn't find this time away. It may already have been removed.",
     "unavailability_time_invalid": "The end must come after the start, within 90 days.",
+    "slot_step_required": "Choose the step this visit is for.",
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
     "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours.",
     "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else.",
@@ -1363,6 +1364,7 @@
       "heading": "Dealer credit",
       "open": "Open dealer credit",
       "held": "Orders held for credit",
+      "openHeld": "{count} held for credit, open the list",
       "overLimit": "Dealers over their limit",
       "overdue": "Dealers with an overdue invoice"
     },
@@ -1781,6 +1783,7 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",
@@ -2031,6 +2034,10 @@
     "approveDialog": {
       "title": "Approve {list}",
       "intro": "From {from}, quotes use this list's prices. The list in use before it prices up to the day before.",
+      "counting": "Counting what has no price yet.",
+      "allPriced": "Every item and kit has a price on this list.",
+      "unpricedItems": "{count, plural, one {# item has no price on this list, so it can't be quoted from it.} other {# items have no price on this list, so they can't be quoted from it.}}",
+      "unpricedKits": "{count, plural, one {# kit has no price on this list, so it can't be quoted from it.} other {# kits have no price on this list, so they can't be quoted from it.}}",
       "submit": "Approve list",
       "done": "{list} is approved."
     },
@@ -2558,7 +2565,8 @@
       "referralPartnerCreate": "Referral partner added",
       "commissionRuleSet": "Commission rule set",
       "fileRendered": "Document printed to a file",
-      "fileRetired": "Earlier proof pages removed",
+      "fileRetired": "Earlier proof page or guide replaced",
+      "retiredFilesDeleted": "Earlier proof page or guide removed from storage",
       "printProofRequest": "Proof page asked for",
       "sizingRecord": "Lead sized",
       "callLog": "Call saved",
@@ -2806,7 +2814,7 @@
       "subsidyQcSignoff": "Quality check signed off",
       "subsidyNetMeterInstall": "Net meter installed",
       "subsidyCredit": "Subsidy received",
-      "subsidyCancel": "Subsidy steps cancelled",
+      "subsidyCancel": "Project cancelled, with its subsidy",
       "subsidyGateSubmit": "Sent for subsidy approval",
       "subsidyGateResubmit": "Sent again for subsidy approval",
       "subsidyGateApprove": "Subsidy approval recorded",
@@ -5064,6 +5072,7 @@
     "caption": "Customers",
     "searchLabel": "Find a customer",
     "searchHelper": "At least 3 letters of a name or village, or the last 4 digits of a phone number",
+    "searchTooShort": "Type at least 3 letters of a name or village, or the last 4 digits of a phone number.",
     "search": "Search",
     "clearSearch": "Show all",
     "empty": "No customers yet. A customer appears here when a lead is added for them.",
@@ -5852,6 +5861,7 @@
       "saved": "{name} is saved."
     },
     "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first.",
+    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them.",
     "quantities": {
       "nos": "{count, plural, one {# piece} other {# pieces}}",
       "set": "{count, plural, one {# set} other {# sets}}",
@@ -6632,6 +6642,9 @@
     "noPhone": "No phone recorded",
     "noVillage": "No village recorded",
     "withCompanies": "With {companies}",
+    "added": "Added on {when}",
+    "addedBy": "Added on {when} by {name}",
+    "holds": "You can see: {leads, plural, =0 {no leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}",
     "lead": "{pipeline}, {stage}",
     "owner": "Looked after by {name}",
     "noOwner": "Not handed to anyone yet",
@@ -6658,6 +6671,7 @@
         "sites": "Sites",
         "relationships": "Companies",
         "leads": "Leads",
+        "archivedLeads": "Archived leads",
         "tasks": "Tasks",
         "tags": "Tags",
         "consents": "Consents",
@@ -7883,6 +7897,7 @@
       "confirmed": "Order confirmed.",
       "release": "Release the hold",
       "releaseIntro": "As an Executive you may release the hold with a reason. The order can then be confirmed once.",
+      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel the order",
       "cancelled": "Order cancelled."
@@ -9975,7 +9990,15 @@
       "cancelledWithOrder": "Cancelled because its order was cancelled.",
       "suryaGhar": "This project follows the PM Surya Ghar subsidy steps, which are tracked apart from this checklist.",
       "orderLabel": "Order",
-      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule"
+      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule",
+      "visitBooked": "{step}: a visit is booked for {day}, {from} to {to}, with {who}.",
+      "visitProposed": "{step}: a visit is proposed for {day}, {from} to {to}, with {who}. It still needs to be confirmed.",
+      "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
+      "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
+      "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
+      "visitEnded": "This project has ended, but its visits stay until they are cancelled on the visit schedule.",
+      "visitNone": "No visit is booked.",
+      "visitSomeone": "someone"
     },
     "tabs": {
       "label": "Project sections",
@@ -9996,6 +10019,9 @@
       "next": "Next step",
       "markDone": "Mark done",
       "markedDone": "Step marked done.",
+      "doneTitle": "Mark {step} as done",
+      "doneIntro": "It is recorded as done today, under your name. It can't be opened again. A visit still booked for this step stays booked.",
+      "doneTellsCustomer": "The customer is then told on WhatsApp, if that message is set up.",
       "empty": "This project has no steps.",
       "doneBadge": "Done"
     },
@@ -10019,7 +10045,7 @@
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project.",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project. Visits already booked stay until you cancel them on the visit schedule.",
       "cancelSubmit": "Cancel project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
@@ -11574,6 +11600,11 @@
       "who": "Who goes",
       "customer": "Customer",
       "noCustomer": "Customer not shown",
+      "project": "Project",
+      "phone": "Phone",
+      "noPhone": "No number saved",
+      "noCalls": "{phone} (asked not to be called)",
+      "phoneLoading": "Getting the number",
       "village": "Village",
       "noVillage": "Not known",
       "status": "Status",
@@ -11627,6 +11658,8 @@
       },
       "removeLabel": "Remove time away for {person}",
       "removed": "Time away removed.",
+      "removeTitle": "Remove time away for {person}",
+      "removeIntro": "{kind} from {from} to {to}. Visits can then be booked with {person} for this time.",
       "remove": "Remove",
       "recorded": "Time away recorded.",
       "recordTitle": "Record time away",
@@ -11975,6 +12008,10 @@
       "chooseKind": "Choose one",
       "requirement": "Filed as",
       "noRequirement": "None of these",
+      "kindMissing": "Choose what the paper is.",
+      "requirementMissing": "Choose what it is filed as, or None of these.",
+      "elsewhere": "Papers are also waiting in:",
+      "elsewhereCompany": "{company} ({count})",
       "fileSubmit": "File document",
       "filedToast": "Document filed.",
       "rejectTitle": "Reject this document",
@@ -12114,7 +12151,7 @@
       },
       "quote_to_order": {
         "title": "Quotes to orders",
-        "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
+        "line": "Quotes sent to customers in the period (replaced quotes left out), those accepted, and the orders confirmed from them."
       },
       "fulfilment": {
         "title": "Time to deliver orders",
@@ -12167,6 +12204,7 @@
     "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
     "empty": "Nothing to show for this period.",
     "projectsStarted": "Projects started in the period: {count}",
+    "quotesWithoutSentTime": "{count, plural, one {At least {shown} quote made in the period was sent before sending dates were kept, so it is not counted here.} other {At least {shown} quotes made in the period were sent before sending dates were kept, so they are not counted here.}} Quotes from that time that have since expired or been withdrawn may have been sent too, and are not in this number.",
     "totals": "All",
     "totalOf": "{column}, all",
     "caption": {
@@ -12335,7 +12373,7 @@
       "notOpen": "This project's subsidy steps have not started yet.",
       "notOpenAsk": "A project manager starts them.",
       "completed": "The subsidy reached the customer on {date}. The project is complete.",
-      "cancelled": "The subsidy steps were cancelled because: {reason}",
+      "cancelled": "The project was cancelled because: {reason}",
       "documentsTitle": "Documents this stage needs",
       "documentsNone": "This stage needs no documents.",
       "filed": "Filed",
@@ -12354,7 +12392,7 @@
       "historyLine": "{event} by {name} on {date}",
       "someone": "Someone",
       "nextTitle": "Next step",
-      "nextNone": "The next step is an approval above.",
+      "nextNone": "The next step is this stage's approval, under Approvals below.",
       "nextQc": "A project manager or general manager signs off the quality check.",
       "nextManager": "A project manager records this step."
     },
@@ -12373,14 +12411,14 @@
       "installationDone": "Installation done",
       "signOffQc": "Sign off quality check",
       "subsidyReceived": "Subsidy received",
-      "cancelSteps": "Cancel subsidy steps",
+      "cancelSteps": "Cancel project",
       "sent": "Sent for approval.",
       "approved": "Approval recorded. The project moved on.",
       "returned": "Return recorded.",
       "moved": "The project moved on to its next stage.",
       "saved": "Details saved.",
       "credited": "Subsidy recorded. The project is complete.",
-      "cancelled": "Subsidy steps cancelled."
+      "cancelled": "Project cancelled."
     },
     "details": {
       "title": "Portal and electricity details",
@@ -12424,9 +12462,9 @@
       "creditedOn": "Received on",
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
-      "cancelTitle": "Cancel the subsidy steps of {projectNo}",
-      "cancelIntro": "The project is cancelled with them, and can't be opened again.",
-      "cancelSubmit": "Cancel subsidy steps",
+      "cancelTitle": "Cancel {projectNo}",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },
     "queue": {
@@ -12613,6 +12651,19 @@
     },
     "gates": {
       "title": "Checks before it leaves",
+      "orderTitle": "What the next dispatch waits for",
+      "ewayLabel": "E-way bill",
+      "eway": {
+        "eway_bill_required": "Waits for the e-way bill number",
+        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
+        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
+        "eway_bill_expired": "Waits: the e-way bill has lapsed"
+      },
+      "paymentLabel": "Payment",
+      "payment": {
+        "waiting": "Waits for a payment due before dispatch",
+        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
+      },
       "loanLabel": "Customer's loan",
       "loan": {
         "waiting": "Waits for the customer's loan",

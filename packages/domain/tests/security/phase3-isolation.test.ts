@@ -701,6 +701,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readDispatchGates: (ctx) =>
     dispatchGates.readDispatchGates(ctx, { entityId: E, dispatchId: ids.transfer }),
+  readOrderDispatchGates: (ctx) =>
+    dispatchGates.readOrderDispatchGates(ctx, { entityId: E, orderId: ids.order }),
   loadChallanForPrint: (ctx) => dispatchPrint.loadChallanForPrint(ctx, ids.challan),
   readJobDispatches: (ctx) => jobDispatches.readJobDispatches(ctx.tx, [ids.project]),
   readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: E, dispatchId: ids.transfer }),

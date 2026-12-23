@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, fixed by seat 15, both Opus 5.6 at high |
-| State | built, reviewed, fixed and prepped on `main` `fcae5097c`; the migration is 0417 |
-| Next step | the lead's pull request, whose CI makes the comparing run of the pictures |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migration is 0424 there) |
+| Next step | none; the names in Hindi script and an items file after its undo are fu-calls-lists |
 
 ## Brief
 Seven kinds of file go through screens written for three, and the counts of four are wrong. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
