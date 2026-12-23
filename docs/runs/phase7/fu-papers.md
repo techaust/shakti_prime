@@ -140,6 +140,8 @@ All ten points are built. Skills loaded: `add-command`, `vercel-react-best-pract
 
 A run on a fresh database, before any journey, settles it; CI's is one.
 
+**Settled by the seat (23-12-2026, seat 17):** one whole `pnpm test:security` on `273911c77`, on a fresh database before any journey, exit 0: db 3554 pass, domain 2755 pass, web 751 pass and 3 skipped.
+
 **Found by the journeys and the suites, and fixed:** the note of point 6 first showed raw message names, since its words were not in the lists sent to the browser (`i18n/client-namespaces.ts`); two new journey steps looked for the wrong text; the Phase 4 sweep and the two-pool comparison lacked the new reads.
 
 **Baselines that will change** (worked out from the change, not compared; none was made): `print-label-serial`, `print-label-package`, `print-proof`, `print-discom-pack`, `print-handover-kit`, and wherever the note shows: `discom-packs-card`, `subsidy-tab`, `project-handover`, `quote-builder`, `quote-page`, `finance-order-payments-accounts`.
