@@ -34,7 +34,7 @@ const REFUSED = {
   'any other site': 'https://pictures.test/roof.png',
 };
 
-test('a page draws pictures from its own address and the environment’s bucket alone', async ({
+test('a page draws pictures from its own address and its own file bucket alone', async ({
   page,
 }) => {
   test.skip(projectName() !== 'desktop-light', 'the policy is the same in every project');
@@ -44,7 +44,7 @@ test('a page draws pictures from its own address and the environment’s bucket 
     const url = route.request().url();
     if (url === PAGE) {
       await route.fulfill({
-        contentType: 'text/html',
+        contentType: 'text/html; charset=utf-8',
         headers: {
           'Content-Security-Policy': contentSecurityPolicy('journey', false, undefined, [BUCKET]),
         },
