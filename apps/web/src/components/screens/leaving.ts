@@ -7,8 +7,8 @@ export type LinkClick = Pick<
 /** The part of a link this reads: its address as the browser resolved it, and how it opens. */
 export type ClickedLink = Pick<
   HTMLAnchorElement,
-  'origin' | 'pathname' | 'search' | 'hash' | 'target' | 'download'
->;
+  'origin' | 'pathname' | 'search' | 'hash' | 'target'
+> & { hasAttribute: (name: string) => boolean };
 
 /**
  * Where a click on a link takes this tab inside the app, as a path; undefined when it stays on the
@@ -27,7 +27,7 @@ export function leavesFor(
     click.shiftKey ||
     click.altKey ||
     (link.target !== '' && link.target !== '_self') ||
-    link.download !== '' ||
+    link.hasAttribute('download') ||
     link.origin !== page.origin ||
     (pathname === page.pathname && search === page.search)
     ? undefined

@@ -10,9 +10,12 @@ const press: LinkClick = {
   altKey: false,
   defaultPrevented: false,
 };
-const link = (href: string, more: Partial<ClickedLink> = {}): ClickedLink => {
+const link = (
+  href: string,
+  { target = '', download = false }: { target?: string; download?: boolean } = {},
+): ClickedLink => {
   const { origin, pathname, search, hash } = new URL(href, PAGE);
-  return { origin, pathname, search, hash, target: '', download: '', ...more };
+  return { origin, pathname, search, hash, target, hasAttribute: () => download };
 };
 
 describe('leavesFor', () => {
@@ -29,7 +32,7 @@ describe('leavesFor', () => {
   it('lets a click that keeps this page open go through', () => {
     expect(leavesFor(press, link('#main-content'), PAGE)).toBeUndefined();
     expect(leavesFor(press, link('/leads', { target: '_blank' }), PAGE)).toBeUndefined();
-    expect(leavesFor(press, link('/file.csv', { download: 'file.csv' }), PAGE)).toBeUndefined();
+    expect(leavesFor(press, link('/file.csv', { download: true }), PAGE)).toBeUndefined();
     for (const held of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey'] as const) {
       expect(leavesFor({ ...press, [held]: true }, link('/leads'), PAGE)).toBeUndefined();
     }
