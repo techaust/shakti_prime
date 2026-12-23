@@ -1,14 +1,6 @@
 {
  "1": [
   {
-   "lane": 651,
-   "role": "prep",
-   "branch": "fix/fu-sales-truth",
-   "run_file": "docs/runs/phase7/fu-sales-truth.md",
-   "done_when": "report: fu-sales-truth on the queue",
-   "note": "Short. Very good prep. The lead has taken the queue in (origin/fix/fu-sales-assistants, which holds origin/fix/fu-ci-journeys, pull request 454) and joined two clashes by hand: lead-board-screen.tsx (CardMenu keeps the late menu and your cardActions(lead, can)) and list-dialogs.tsx (istToday from screens/ist). Check both by reading, look for any other new static import of audit.ts or of a deferred menu, and prove the tree: typecheck, web and domain unit tests, lint of apps/web/src, build, js-budget (limits are lower there; none is raised), the journeys leads, quotes, orders, duplicates, customers, messages, catalogue in desktop light. Mend what fails. A few lines of report, one push."
-  },
-  {
    "lane": 655,
    "role": "fix",
    "branch": "fix/fu-group-writes",
@@ -23,36 +15,37 @@
    "run_file": "docs/runs/phase7/fu-group-writes.md",
    "wait_for": "report: fu-group-writes fixes",
    "done_when": "report: fu-group-writes prepped",
-   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "2": [
-  {
-   "lane": 644,
-   "role": "fix",
-   "branch": "fix/fu-shell-search",
-   "run_file": "docs/runs/phase7/fu-shell-search.md",
-   "done_when": "report: fu-shell-search fixes",
-   "note": "Lane 622 ends here: its merge with the queue stands as pushed (556b0c7ad), its long checks are the prep's after these fixes, so stop them and start. The queue is now origin/fix/fu-ci-journeys: take it in. Seat 10's review is on review/fu-shell-search: copy it in word for word. Every finding 1 to 12, the two high ones first, each with its test seen to fail; every new screen of the visual build waits for this slice. 1: fix/fu-sales-truth mends the customer's page with customerScope(), reviewed and being prepared: take origin/fix/fu-sales-truth in, so that what the search finds opens, and add the journey as a team lead of two companies. 2: tried with a screen reader's tree at every press. 9: the focus goes back to the switcher here; asking before a changed form is left is vs-shell's. 11 with the search's own reads if it is a few lines."
-  },
   {
    "lane": 645,
    "role": "prep",
    "branch": "fix/fu-shell-search",
    "run_file": "docs/runs/phase7/fu-shell-search.md",
-   "wait_for": "report: fu-shell-search fixes",
+   "wait_for": "none",
    "done_when": "report: fu-shell-search prepped",
-   "note": "The queue before this slice is one pull request now, 454 (origin/fix/fu-ci-journeys, which holds fu-projects-truth, fu-files-guides, fu-page-weight and itself): take it in, or main once it is there. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project and part (E2E_PART=1, then 2, if the branch has fu-ci-journeys) with --update-snapshots=changed, each on a fresh database; the comparing run is CI's. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. The queue before this slice is one pull request now, 454 (origin/fix/fu-ci-journeys, which holds fu-projects-truth, fu-files-guides, fu-page-weight and itself): take it in, or main once it is there. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project and part (E2E_PART=1, then 2, if the branch has fu-ci-journeys) with --update-snapshots=changed, each on a fresh database; the comparing run is CI's. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "3": [
   {
-   "lane": 665,
+   "lane": 677,
    "role": "fix",
-   "branch": "fix/fu-close-out-ci",
-   "run_file": "docs/runs/phase7/fu-close-out-ci.md",
-   "done_when": "report: fu-close-out-ci ready",
-   "note": "Short, and the last push before the owner's label. Copy your check in from review/fu-close-out-ci-3. Then your findings 1 (parts.ts, and whatever else the Playwright config imports, found by reading its imports in a test, so that a new import fails until it is named), 3 and 4, each with its look seen to fail. Finding 2 is a slice of its own. The branch holds the queue's pull request 454; take main in if it has merged by then. The two test files, typecheck of web, ESLint and Prettier; one push, then nothing more on this branch."
+   "branch": "fix/fu-calling-lead",
+   "run_file": "docs/runs/phase7/fu-calling-lead.md",
+   "done_when": "report: fu-calling-lead fixes",
+   "note": "Every finding of your review, each with its test seen to fail; a low one that is more than a few lines is reported instead."
+  },
+  {
+   "lane": 678,
+   "role": "prep",
+   "branch": "fix/fu-calling-lead",
+   "run_file": "docs/runs/phase7/fu-calling-lead.md",
+   "wait_for": "report: fu-calling-lead fixes",
+   "done_when": "report: fu-calling-lead prepped",
+   "note": "It stands on fu-messaging-controls, which seat 14 is lining up on the queue (lane 662): start once its commit 'report: fu-messaging-controls on the queue' is on fix/fu-messaging-controls, take that branch in, and number after its last migration (this slice has none of its own). Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "4": [
@@ -62,7 +55,7 @@
    "branch": "fix/fu-teams",
    "run_file": "docs/runs/phase7/fu-teams.md",
    "done_when": "report: fu-teams done",
-   "note": "continue. The lead read your early check: very good; decisions 1 to 8 stand. On 5: when no one is left to review a sizing outside its limits, the screen says so at once and the customer's page keeps saying it, so that it is never silent. On 7: let the action's answer carry the number if that is a small change, else the page's list. Now the screens: the Team field in the invitation and in Change roles, the Teams page, the note where a team is needed, the sentences of point 8, the documents and set-up steps of point 9, and the journeys on people and a team made only through the screens. The seat session makes the slot's database fresh first, which also proves the migrations from nothing. fu-group-writes gets its fix round now: take it in again when it reports. The queue is origin/fix/fu-imports-truth now, which holds pull request 454: take it in; yours are numbered after 0424 for now. The new page needs its line in js-budget.json, so the owner's label: say its figure."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (sales assistants 0422 and 0423, sales), then origin/fix/fu-imports-truth (0424). continue. The lead read your early check: very good; decisions 1 to 8 stand. On 5: when no one is left to review a sizing outside its limits, the screen says so at once and the customer's page keeps saying it, so that it is never silent. On 7: let the action's answer carry the number if that is a small change, else the page's list. Now the screens: the Team field in the invitation and in Change roles, the Teams page, the note where a team is needed, the sentences of point 8, the documents and set-up steps of point 9, and the journeys on people and a team made only through the screens. The seat session makes the slot's database fresh first, which also proves the migrations from nothing. fu-group-writes gets its fix round now: take it in again when it reports. The queue is origin/fix/fu-imports-truth now, which holds pull request 454: take it in; yours are numbered after 0424 for now. The new page needs its line in js-budget.json, so the owner's label: say its figure."
   }
  ],
  "5": [
@@ -73,7 +66,7 @@
    "run_file": "docs/runs/phase7/vs-kit.md",
    "wait_for": "report: vs-kit fixes",
    "done_when": "report: vs-kit prepped",
-   "note": "NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (it holds main, fu-projects-truth, fu-files-guides and the lighter pages; pull request 453). deferred-menu.tsx, Button, cn() and the grid's Columns menu are in both: one way of loading a menu, theirs, with the kit's needs; new classes go into cn()'s table. /design has a lower limit there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (it holds main, fu-projects-truth, fu-files-guides and the lighter pages; pull request 453). deferred-menu.tsx, Button, cn() and the grid's Columns menu are in both: one way of loading a menu, theirs, with the kit's needs; new classes go into cn()'s table. /design has a lower limit there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   },
   {
    "lane": 630,
@@ -82,27 +75,36 @@
    "run_file": "docs/runs/phase7/fu-joined-customers.md",
    "done_when": "report: fu-joined-customers fixes",
    "note": "Two reviews: yours in the Review section, seat 19's on review/fu-joined-customers-2: copy it in word for word first. Fix every finding of both, high and medium first, each with a test seen to fail. Seat 19's 1: an erasure marks every customer it reached, the ones kept for tax and the ones a single person left too, and no join or undo touches a marked one again; SECURITY's sentence then holds. Seat 19's 2 and 7, the lead's rule: people of one customer who have the same phone number and the same name by the product's own key are one person, for the erasure and for the person's copy alike; a different name on a shared number (a family's phone) is another person and stays. Its 3: a name is kept only for the customer's own tax record, whichever join brought it. Its 4: files never filed count, their bytes go, and what is kept for tax is listed. Its 5: the question says how many joined customers go too and that a wrong join is undone first. Its 6: the file's name goes with the file. Yours: 1 as you advise; 2 the claim follows its product; 3 an import's undo counts a live join as in use, 4 to 7 too. app.privacy_export_records(), app.import_accounts_in_use() and app.recon_candidates() from main's latest text. The whole security suite on a fresh database."
+  },
+  {
+   "lane": 675,
+   "role": "prep",
+   "branch": "feat/vs-kit-more",
+   "run_file": "docs/runs/phase7/vs-kit-more.md",
+   "wait_for": "report: vs-kit-more fixes",
+   "done_when": "report: vs-kit-more prepped",
+   "note": "feat/vs-kit merges before it: take it in, or main once it is there. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "6": [
   {
-   "lane": 648,
+   "lane": 669,
+   "role": "fix",
+   "branch": "fix/fu-phone-signout",
+   "run_file": "docs/runs/phase7/fu-phone-signout.md",
+   "done_when": "report: fu-phone-signout fixes",
+   "note": "Two reviews: seat 13's in the Review section, seat 9's on review/fu-phone-signout-2: copy it in word for word. Every finding of both, high and medium first, each with its test seen to fail and the random run again with the new steps. Seat 13's 1 first: a sign-out with a token replaced long ago ends the family, as a refresh with it does, and SECURITY says so. The brief's 'changes nothing' for another phone's token stands. Beside your build of vs-shared; this one comes first when both want the machine."
+  },
+  {
+   "lane": 672,
    "role": "build",
    "branch": "feat/vs-shared",
    "run_file": "docs/runs/phase7/vs-shared.md",
-   "done_when": "report: vs-shared early check",
-   "note": "Tier A, the first slice of the visual build that other areas wait for. fix/fu-sales-truth is reviewed, corrected and being prepared: start from it (origin/fix/fu-sales-truth taken in by a merge commit) and from origin/fix/fu-ci-journeys, the queue; take main in once they are there. All four parts with their tests; there is no screen. Stop at the early check."
+   "done_when": "report: vs-shared done",
+   "note": "continue. The lead read your early check: very good; the names stand, and the readiness at 65 ms for 200 leads is accepted, its growth with the leads table noted for the next look at policies. Go on: the picture viewer and useHeld() whole, with their tests, the content-policy journey, leads and converting, and the whole-repository lint. main holds pull request 454 now, and origin/fix/fu-sales-truth is in its checks (pull request 456): take main in, and that branch until it merges. The seat session makes the database fresh. Your phone fixes (669) come first when both want the machine."
   }
  ],
  "7": [
-  {
-   "lane": 606,
-   "role": "build",
-   "branch": "fix/fu-orders-without-prices",
-   "run_file": "docs/runs/phase7/fu-orders-without-prices.md",
-   "done_when": "report: fu-orders-without-prices done",
-   "note": "continue. The lead read your early check: good, and inventory.dispatch.write is the right permission. Go on with point 3: the list, the page, the links from a dispatch, a hold and a stock card, the search, and the journeys. On your questions: 1, the owner was told on 23-12-2026 and the lead writes the decision's row: build it. 2, a dealer's own order opens as today until the owner answers: change nothing. 3, the delivery's value stays, since the e-way bill needs it. fu-sales-truth is corrected and about to be prepared: take origin/fix/fu-sales-truth in now, as your merge note says, since your screens stand on its. The whole security suite green on a fresh database that the seat session makes."
-  },
   {
    "lane": 620,
    "role": "fix",
@@ -110,18 +112,10 @@
    "run_file": "docs/runs/phase7/fu-orders-without-prices.md",
    "done_when": "report: fu-orders-without-prices dealers",
    "note": "The owner has answered your question 2 on 23-12-2026: a dealer's own order opens for the Inventory Manager without prices too. So one form for every order they open: no read of a sales order, its lines, its payments, proformas or quote answers this role with a rate, an amount, a tax or a total, by the page, the list, the search, a direct select as app_user and app_reader, or an answer of an agent. Find by which policy and permission they read a dealer's order today, and narrow that for this role alone, by the permission and not by the role's name: say who else holds it, and show by data that no other role loses anything. A delivery's value stays, since the e-way bill needs it. With its migration, tests seen to fail first, and SECURITY's line.",
-   "wait_for": "report: fu-orders-without-prices done"
+   "wait_for": "none"
   }
  ],
  "8": [
-  {
-   "lane": 650,
-   "role": "build",
-   "branch": "fix/fu-calling-lead",
-   "run_file": "docs/runs/phase7/fu-calling-lead.md",
-   "done_when": "report: fu-calling-lead done",
-   "note": "Tier B, small: go to done. What it waits for is reviewed, corrected and in its last preparation: start from origin/fix/fu-sales-assistants with origin/fix/fu-messaging-controls taken in, each by a merge commit, and the queue (origin/fix/fu-ci-journeys); main once they are there. Points 1 and 2 alone, each journey seen to fail on the old screen."
-  },
   {
    "lane": 664,
    "role": "prep",
@@ -129,52 +123,36 @@
    "run_file": "docs/runs/phase7/fu-stock-truth.md",
    "wait_for": "report: fu-stock-truth fixes",
    "done_when": "report: fu-stock-truth prepped",
-   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   },
   {
-   "lane": 667,
-   "role": "review",
+   "lane": 674,
+   "role": "fix",
    "branch": "feat/vs-kit-more",
    "run_file": "docs/runs/phase7/vs-kit-more.md",
-   "done_when": "review: vs-kit-more done",
-   "note": "Tier B, one review, as you did vs-kit: each part by keyboard, a screen reader's tree and touch, at 320 px and with text at twice its size, long Indian names and amounts in crores. Hardest at the search box (a late answer, a failure, inside a question, on a phone with its keyboard open) and the notice with the clock. Your build lane comes first."
+   "done_when": "report: vs-kit-more fixes",
+   "note": "Every finding of your review, high and medium first, each with its test seen to fail. Take origin/feat/vs-kit in first (its prep holds the queue): one conflict, design/page.tsx, as the builder's report says."
   }
  ],
  "9": [
-  {
-   "lane": 647,
-   "role": "review",
-   "branch": "review/fu-phone-signout-2",
-   "run_file": "docs/runs/phase7/fu-phone-signout.md",
-   "done_when": "review: fu-phone-signout done",
-   "note": "Tier A, the second of two; do not read the other's. The phone's side: what stays in the store, the secure store, the files and the alerts after each of the three sign-outs, with no signal, the app closed at each write, a sync or an upload under way, and another person signing in; that unsent work is never lost and never shown to another; the random run with seeds of your own and faults of your own planted. Lane 602 comes first when both want the machine."
-  },
   {
    "lane": 668,
    "role": "prep",
    "branch": "fix/fu-money-confirm",
    "run_file": "docs/runs/phase7/fu-money-confirm.md",
    "done_when": "report: fu-money-confirm on the queue",
-   "note": "Short, beside your review of the phone. Very good prep. The queue before this slice: origin/fix/fu-imports-truth, which holds pull request 454 (projects, files, lighter pages, the journeys in two parts), sales assistants, sales and imports; messaging is being lined up beside you and takes its own numbers. Merge it, renumber after 0424, join tools/copy-lint/copy-lint.config.json (both sides' keys). The page limits are lower there, /hr/holidays, /hr/offices and /tally-checks among them: none is raised; a question too heavy loads with its form and not before the page. Your six pictures again with its snap.ts, which leaves out the page's blocks behind a dialog, each project's part whole on a fresh database; no other picture changes. Typecheck, the unit tests, the security suite once, build, js-budget. Link the run file from the design (phase5.md), never from a table's row of 05-database.md. One push."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. Short, beside your review of the phone. Very good prep. The queue before this slice: origin/fix/fu-imports-truth, which holds pull request 454 (projects, files, lighter pages, the journeys in two parts), sales assistants, sales and imports; messaging is being lined up beside you and takes its own numbers. Merge it, renumber after 0424, join tools/copy-lint/copy-lint.config.json (both sides' keys). The page limits are lower there, /hr/holidays, /hr/offices and /tally-checks among them: none is raised; a question too heavy loads with its form and not before the page. Your six pictures again with its snap.ts, which leaves out the page's blocks behind a dialog, each project's part whole on a fresh database; no other picture changes. Typecheck, the unit tests, the security suite once, build, js-budget. Link the run file from the design (phase5.md), never from a table's row of 05-database.md. One push."
   }
  ],
  "10": [
-  {
-   "lane": 639,
-   "role": "fix",
-   "branch": "fix/fu-voice-fallbacks",
-   "run_file": "docs/runs/phase7/fu-voice-fallbacks.md",
-   "done_when": "report: fu-voice-fallbacks fixes",
-   "note": "Finding 4, the lead's ruling: in a Command talk typed words may go on as a request, since nothing runs without its card and the person's own press, and typing is heard more surely than speech. What must hold, by a test: a typed question from the text box outside a talk never reaches Command; inside a Command talk the box says that what is typed is a request; the same checks, limits and refusals as for spoken words; the documents say it so. Every finding of the review, the High one on the Command cards first, each with its test; a low one that is more than a few lines is reported instead. And the line you left out: it is not behind the AI gate (docs/runs/phase7/ai-held.md on feat/ai-held, section 5, row 1), and the lead approves the words: voice_speech_failed, 'Abhi aapki awaaz sun nahi pa rahi hoon. Dikkat hamari taraf hai. Screen par likh dijiye.', as a template, its entry in TALK_PROMPTS and one line in fallBack() for the cause speech; no eval path changes (check with the workflow's own rule)."
-  },
   {
    "lane": 640,
    "role": "prep",
    "branch": "fix/fu-voice-fallbacks",
    "run_file": "docs/runs/phase7/fu-voice-fallbacks.md",
-   "wait_for": "report: fu-voice-fallbacks fixes",
+   "wait_for": "none",
    "done_when": "report: fu-voice-fallbacks prepped",
-   "note": "NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (pull request 453) and renumber after 0421. /voice has a lower limit there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (pull request 453) and renumber after 0421. /voice has a lower limit there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "11": [
@@ -193,7 +171,7 @@
    "run_file": "docs/runs/phase7/fu-settings-safety.md",
    "wait_for": "report: fu-settings-safety fixes",
    "done_when": "report: fu-settings-safety prepped",
-   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   },
   {
    "lane": 663,
@@ -211,17 +189,18 @@
    "branch": "fix/fu-scope-null",
    "run_file": "docs/runs/phase7/fu-scope-null.md",
    "done_when": "report: fu-scope-null prepped",
-   "note": "The first review (seat 3) says ready; take its findings 1 and 2 (words of SECURITY and one test case) and 4 (the 24 functions that write) into this lane first, each with its test. The second review runs on review/fu-scope-null-2 (seat 13): when its commit 'review: fu-scope-null done' is there, copy it in and mend what it finds, before the journeys if you can. Take origin/fix/fu-ci-journeys in (pull request 454, the queue), or main once it holds it, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project and part (E2E_PART=1, then 2) with --update-snapshots=changed, each on a fresh database; the comparing run is CI's. Link the run file from a document the slice already changes."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. The first review (seat 3) says ready; take its findings 1 and 2 (words of SECURITY and one test case) and 4 (the 24 functions that write) into this lane first, each with its test. The second review runs on review/fu-scope-null-2 (seat 13): when its commit 'review: fu-scope-null done' is there, copy it in and mend what it finds, before the journeys if you can. Take origin/fix/fu-ci-journeys in (pull request 454, the queue), or main once it holds it, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project and part (E2E_PART=1, then 2) with --update-snapshots=changed, each on a fresh database; the comparing run is CI's. Link the run file from a document the slice already changes."
   }
  ],
  "13": [
   {
-   "lane": 652,
-   "role": "review",
-   "branch": "review/fu-scope-null-2",
-   "run_file": "docs/runs/phase7/fu-scope-null.md",
-   "done_when": "review: fu-scope-null done",
-   "note": "Taken over from seat 12, silent for an hour: its first notes are on the branch; check and keep what holds. Tier A, the second of two; do not read the other's. After your lane 613. Yours is the catalogue's test and the table of point 3: does the test see a new function of the kind, each way it could be written (plpgsql, a set, text, an operator)? Break five of the functions it lists, one fault each, and see it fail. Check ten rows of the table by data, not by reading. Then the plans at volume, and the seven refusals' sentences a person reads."
+   "lane": 670,
+   "role": "prep",
+   "branch": "fix/fu-phone-signout",
+   "run_file": "docs/runs/phase7/fu-phone-signout.md",
+   "wait_for": "report: fu-phone-signout fixes",
+   "done_when": "report: fu-phone-signout prepped",
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "14": [
@@ -232,15 +211,7 @@
    "run_file": "docs/runs/phase7/fu-inbox-knowledge.md",
    "wait_for": "report: fu-inbox-knowledge fixes",
    "done_when": "report: fu-inbox-knowledge prepped",
-   "note": "NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (pull request 453, unless main holds it by then) and renumber after main's last. The limits are lower there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
-  },
-  {
-   "lane": 662,
-   "role": "prep",
-   "branch": "fix/fu-messaging-controls",
-   "run_file": "docs/runs/phase7/fu-messaging-controls.md",
-   "done_when": "report: fu-messaging-controls on the queue",
-   "note": "Short. Very good prep. The queue before this slice is one line of branches: pull request 454 (projects, files, lighter pages, the journeys in two parts), then sales assistants, sales and imports: origin/fix/fu-imports-truth holds them all. Merge it and renumber after 0424. By hand: actions/messaging.ts (fu-sales-truth narrows loadThread() to the customer's company for a team lead: that stays, and your openVoiceNote() with it), call-bar.tsx and lead-workspace.tsx (fu-sales-assistants holds each lead's call: its form, with your phone sentence in it), contract-values.ts (its values stand by area now), the documents. help-panel is pictured without the page's blocks there: remake yours. Then typecheck, the unit tests, the security suite once on a fresh database, build, js-budget (lower limits; none is raised), and the journeys messages, whatsapp-quotes, calling, converting, click-to-dial, channels, help in three projects. Link the run file from the design (phase2.md), never from a table's row of 05-database.md. One push."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (pull request 453, unless main holds it by then) and renumber after main's last. The limits are lower there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "15": [
@@ -253,12 +224,12 @@
    "note": "Every finding of your review, high and medium first, each with its test seen to fail; a low one that is more than a few lines is reported instead. The keys act on the card that has the focus, whatever the list does meanwhile."
   },
   {
-   "lane": 657,
+   "lane": 679,
    "role": "prep",
    "branch": "fix/fu-imports-truth",
    "run_file": "docs/runs/phase7/fu-imports-truth.md",
-   "done_when": "report: fu-imports-truth on the queue",
-   "note": "Short, beside your inbox fixes. Very good prep. The lead has taken the queue in (origin/fix/fu-sales-truth, which holds sales assistants and pull request 454) and joined docs/05-database.md; the migration is 0424. Prove the tree: typecheck, web, domain and db unit tests, lint of the folders you touched, build, js-budget (lower limits; none is raised). Your four pictures: 454 brought a snap.ts and two parts. imports-row-counts must not depend on where the last click left the page, as you say: the journey goes to the page's top before it (projects.spec.ts does so before its hold question), and the picture is made again in the three projects, each part whole on a fresh database; see that no other picture changed. A few lines of report, one push."
+   "done_when": "report: fu-imports-truth pictures",
+   "note": "This takes the place of lane 657: the lead has taken the papers slice in as well (pull request 463: sales assistants, sales, papers; your migration is 0429 now) and pushed; take the branch as it stands. What is left is one thing and it is waited for: imports-row-counts made again in the three projects, now that the journey goes to the page's top (part 2 whole, or the part uat.spec.ts stands in, on a fresh database), with no other picture changed. The unit tests you ran stand; CI runs the rest. A few lines of report, one push."
   }
  ],
  "16": [
@@ -268,17 +239,17 @@
    "branch": "fix/fu-visits-end",
    "run_file": "docs/runs/phase7/fu-visits-end.md",
    "done_when": "report: fu-visits-end done",
-   "note": "continue. The lead read your early check: very good, its three assumptions stand. Go on: point 2, the questions with the number of visits and who is told, the ended project's page, and the journeys. The queue is origin/fix/fu-imports-truth now (it holds pull request 454, which holds fu-projects-truth and fu-files-guides, then the sales slices): take it in; your migration is numbered after 0424 for now. Pictures of a dialog are made with its snap.ts, one project and one part at a time. Your review of the stock slice runs beside it."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (sales assistants 0422 and 0423, sales), then origin/fix/fu-imports-truth (0424). continue. The lead read your early check: very good, its three assumptions stand. Go on: point 2, the questions with the number of visits and who is told, the ended project's page, and the journeys. The queue is origin/fix/fu-imports-truth now (it holds pull request 454, which holds fu-projects-truth and fu-files-guides, then the sales slices): take it in; your migration is numbered after 0424 for now. Pictures of a dialog are made with its snap.ts, one project and one part at a time. Your review of the stock slice runs beside it."
   }
  ],
  "17": [
   {
-   "lane": 629,
-   "role": "prep",
-   "branch": "fix/fu-papers",
-   "run_file": "docs/runs/phase7/fu-papers.md",
-   "done_when": "report: fu-papers prepped",
-   "note": "NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. Good stop, and the lead's yes to your four points: mend them in this lane (the exact label in purchase-orders.spec.ts and its whole spec; discom-packs.spec.ts waits until the notice has closed and the card stands clear of the top bar; print-label-package remade), each with its picture looked at. The queue before this slice is fu-projects-truth, fu-files-guides and fu-page-weight (pull requests 451 to 453): merge origin/fix/fu-page-weight, which holds main and all three, and renumber after 0421. /inventory/surplus and every other page have lower limits there: none is raised. app.handover_kit_for_print, the challan's and the DISCOM pack's functions against the queue's latest text. Then every part of integrate.sh once more, and the journeys: one run a project with --update-snapshots=changed on a fresh database. Link the run file from the design's line on the papers."
+   "lane": 676,
+   "role": "build",
+   "branch": "fix/fu-label-files",
+   "run_file": "docs/runs/phase7/fu-label-files.md",
+   "done_when": "report: fu-label-files early check",
+   "note": "Tier A; the owner was told of the 30 days on 23-12-2026 and did not object, and the lead writes the decision's row. fu-files-guides is on main; fu-papers is prepared and in the queue: start from origin/fix/fu-papers, which holds main and the sales slices; take main in once it holds it. Your migrations are numbered after 0428 for now. To the early check: the purpose, the two definers, the command and the sweep with their tests, then stop."
   }
  ],
  "18": [
@@ -288,18 +259,10 @@
    "branch": "feat/vs-shell",
    "run_file": "docs/runs/phase7/vs-shell.md",
    "done_when": "report: vs-shell early check",
-   "note": "The first slice of the visual build with screens, and you know the kit best. What it waits for is on its way in: begin on origin/fix/fu-shell-search as pushed, with origin/fix/fu-imports-truth (the queue, which holds pull request 454), origin/feat/vs-kit and origin/feat/vs-kit-looks taken in, each by a merge commit; take each in again when it reports, and main once it holds them. To the early check alone: what it lists, with its tests, no frame drawn yet. The five additions of the lead stand before it in the brief."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (sales assistants 0422 and 0423, sales), then origin/fix/fu-imports-truth (0424). The first slice of the visual build with screens, and you know the kit best. What it waits for is on its way in: begin on origin/fix/fu-shell-search as pushed, with origin/fix/fu-imports-truth (the queue, which holds pull request 454), origin/feat/vs-kit and origin/feat/vs-kit-looks taken in, each by a merge commit; take each in again when it reports, and main once it holds them. To the early check alone: what it lists, with its tests, no frame drawn yet. The five additions of the lead stand before it in the brief."
   }
  ],
  "19": [
-  {
-   "lane": 628,
-   "role": "prep",
-   "branch": "fix/fu-hr-leave",
-   "run_file": "docs/runs/phase7/fu-hr-leave.md",
-   "done_when": "report: fu-hr-leave on the queue",
-   "note": "NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. Short, and before your review lane. Very good prep. The queue before this slice is fu-projects-truth, fu-files-guides and fu-page-weight (pull requests 451 to 453): merge origin/fix/fu-page-weight, which holds main and all three, and renumber after 0421. By hand: away-panel.tsx (fu-projects-truth asks before Remove; an approved leave offers none; the new question reads its days with lastMinuteAway()), docs/05-database.md and schedule.test.ts: both sides' cases stay. app.schedule_slots_guard() and the guards of unavailability against the queue's latest text. The new limits are lower: none is raised; a dialog too heavy loads late. The picture schedule-time-away must not depend on hr.spec.ts: the journey makes or hides its own rows, as slice-integration section 10 says; remake it in each project after the whole project's run. Then typecheck, web and domain unit tests, the whole security suite on a fresh database, build, js-budget, and the journeys hr, schedule, projects, visits in three projects. Link the run file from the design's line on leave (docs/03-roadmap-appendix/phase5.md, section 6.4)."
-  },
   {
    "lane": 631,
    "role": "review",
@@ -308,6 +271,14 @@
    "wait_for": "report: fu-joined-customers fixes",
    "done_when": "review: fu-joined-customers check",
    "note": "The check of the fixes of both reviews, by data: your own cases (a) and (b) of finding 1 and the pair of finding 2 first, then chains, a family's shared phone, a customer kept for tax, and what the person's own copy holds. Short. Verdict: may it be prepared for the merge."
+  },
+  {
+   "lane": 680,
+   "role": "build",
+   "branch": "fix/fu-leave-cancel",
+   "run_file": "docs/runs/phase7/fu-leave-cancel.md",
+   "done_when": "report: fu-leave-cancel early check",
+   "note": "Tier A. The owner has answered every question (23-12-2026), and point 6a holds two decisions more. fu-hr-leave, which you know, is in the queue: start from origin/fix/fu-hr-leave, which holds main and the whole queue; take main in once it holds it. Your migrations are numbered after 0434 for now. Points 1 to 6a below the screens with their tests, then stop at the early check. Your check of the joined customers comes first when it opens."
   }
  ],
  "20": [
@@ -318,7 +289,7 @@
    "run_file": "docs/runs/phase7/fu-test-suites.md",
    "wait_for": "none",
    "done_when": "report: fu-test-suites prepped",
-   "note": "NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (it holds main, fu-projects-truth, fu-files-guides and the lighter pages; pull request 453) and renumber after 0421. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "note": "NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (0422, 0423), then origin/fix/fu-papers on it (0424 to 0428): take fu-papers in, it holds them all. 19:45: the line goes on: fu-imports-truth (0429), fu-messaging-controls (0430 to 0432), fu-hr-leave (0433, 0434), each on the one before: origin/fix/fu-hr-leave holds them all, take it in and number after 0434. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (it holds main, fu-projects-truth, fu-files-guides and the lighter pages; pull request 453) and renumber after 0421. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ]
 }
