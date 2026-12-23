@@ -163,14 +163,16 @@ export function SendAgainForm({
         attempt={state}
         nonce={nonce}
       />
-      <Link href="/sign-in" className={linkButton('secondary')}>
-        {t('back')}
-      </Link>
-      <div className="flex flex-col items-start">
-        <Button type="submit" variant="link" pending={pending}>
-          {t('sendAgain')}
-        </Button>
-        <button type="button" onClick={onDifferent} className={LINK}>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-x-5 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <Link href="/sign-in" className={linkButton('secondary')}>
+            {t('back')}
+          </Link>
+          <Button type="submit" variant="link" pending={pending} className="sm:self-auto">
+            {t('sendAgain')}
+          </Button>
+        </div>
+        <button type="button" onClick={onDifferent} className={`${LINK} self-start`}>
           {t('useDifferent')}
         </button>
       </div>

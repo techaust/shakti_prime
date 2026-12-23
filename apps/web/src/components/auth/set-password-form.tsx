@@ -38,7 +38,7 @@ export function SetPasswordForm({ token }: { token: string | undefined }) {
       <>
         <ColumnHeading headingRef={heading} title={t('savedTitle')} intro={t('savedIntro')} />
         <NoticeBand tone="done" title={t('savedNote')} detail={t('savedNext')} />
-        <Link href="/sign-in" className={linkButton('primary')}>
+        <Link href="/sign-in" className={`${linkButton('primary')} sm:self-start`}>
           {t('goSignIn')}
         </Link>
       </>
@@ -49,7 +49,7 @@ export function SetPasswordForm({ token }: { token: string | undefined }) {
     return (
       <>
         <ColumnHeading headingRef={heading} title={t('expiredTitle')} intro={t('expiredIntro')} />
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Link href="/forgot-password" className={linkButton('primary')}>
             {t('askNew')}
           </Link>
