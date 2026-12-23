@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test';
-import { expect, expectNoAxeViolations, projectName, snap, test } from './support/fixtures';
+import {
+  expect,
+  expectNoAxeViolations,
+  projectName,
+  signedOut,
+  snap,
+  test,
+} from './support/fixtures';
 import { loadCatalogueAsModule } from './support/quote-pdf';
+import { waitForBotCheck } from './support/sign-in';
+import { E2E_PASSWORD, emailFor } from './support/users';
 
 // The emails as a mail program shows them: the letters `src/auth/mail-copy.ts` writes, opened as
 // pages. Their two forms are compared word by word in the unit tests; here they are looked at, on
@@ -160,5 +169,28 @@ test.describe('the emails, as letters', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await open(page, (await letters()).invitation, 640);
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  });
+});
+
+test.describe('the wrong-password email’s button', () => {
+  test.use(signedOut);
+
+  test('leads through the sign-in to the page where the password is changed', async ({ page }) => {
+    await page.setContent((await letters())['wrong-password'].html ?? '');
+    const address = await page
+      .getByRole('link', { name: 'Change my password' })
+      .getAttribute('href');
+    const { pathname, search } = new URL(address ?? '');
+    // The email says the real site; the journey opens the same page of the app it runs.
+    await page.goto(`${pathname}${search}`);
+    await page.getByLabel('Email').fill(emailFor('teleCaller'));
+    await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
+    await waitForBotCheck(page);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.waitForURL((url) => url.pathname === '/settings/profile');
+    await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+    // Signed in already, the same button goes straight there.
+    await page.goto(`${pathname}${search}`);
+    await page.waitForURL((url) => url.pathname === '/settings/profile');
   });
 });
