@@ -82,7 +82,7 @@ export function filedPapersQuery(
  * `documents.sensitive.read` no identity or bank paper: a paper asked for that is filed and not
  * theirs to open is named as filed, and nothing more is said of it.
  */
-export async function projectPapers(
+export async function readProjectPapers(
   ctx: PapersContext,
   rawInput: unknown,
   now = new Date(),

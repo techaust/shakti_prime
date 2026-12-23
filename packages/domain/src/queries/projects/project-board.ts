@@ -213,7 +213,7 @@ export function finishedCountQuery(scope: ProjectScope): SQL {
  * `/projects` going on: the page of the view asked for, the counts of the five tabs under the same
  * filters, and the lanes, which whoever reads the company's projects sees.
  */
-export async function projectBoard(
+export async function readProjectBoard(
   ctx: BoardContext,
   rawInput: unknown,
   now = new Date(),
@@ -278,7 +278,7 @@ export async function projectBoard(
  * What one project waits for, for the band of its page: null once it has ended. Not found when the
  * caller does not read it.
  */
-export async function projectWait(
+export async function readProjectWait(
   ctx: BoardContext,
   rawInput: unknown,
   now = new Date(),
@@ -307,7 +307,7 @@ export async function projectWait(
 }
 
 /** The people the lists can be narrowed to: who runs or is on a project not finished, by name. */
-export async function projectBoardPeople(ctx: BoardContext): Promise<ProjectBoardPeopleDto> {
+export async function listProjectBoardPeople(ctx: BoardContext): Promise<ProjectBoardPeopleDto> {
   checkRead(ctx);
   const scope = await scopeOf(ctx, {});
   if (scope.only?.length === 0) return { people: [] };
@@ -315,7 +315,7 @@ export async function projectBoardPeople(ctx: BoardContext): Promise<ProjectBoar
   return ProjectBoardPeopleDto.parse({ people: [...people] });
 }
 
-/** The query `projectBoardPeople` runs, unexecuted, so its plan can be read. */
+/** The query `listProjectBoardPeople` runs, unexecuted, so its plan can be read. */
 export function boardPeopleQuery(scope: ProjectScope): SQL {
   return sql`
     with p as materialized (

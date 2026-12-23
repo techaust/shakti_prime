@@ -21,12 +21,12 @@ import { executeQuery } from '../../src/command/execute';
 import {
   listContracts,
   listFinishedProjects,
-  projectBoard,
-  projectBoardPeople,
-  projectWait,
+  readProjectBoard,
+  listProjectBoardPeople,
+  readProjectWait,
 } from '../../src/queries/projects/project-board';
-import { projectPapers } from '../../src/queries/projects/project-papers';
-import { projectStaff } from '../../src/queries/projects/project-staff';
+import { readProjectPapers } from '../../src/queries/projects/project-papers';
+import { listProjectStaff } from '../../src/queries/projects/project-staff';
 
 // The project screens' reads across the companies chosen in the top bar
 // (docs/runs/phase7/vs-projects.md, points 1 to 6, 8, 15 and 16): what each project waits for from
@@ -350,9 +350,9 @@ afterAll(async () => {
 });
 
 const board = (who: Principal, input: Record<string, unknown> = {}): Promise<ProjectBoardDto> =>
-  asPrincipal(who, (ctx) => projectBoard(ctx, { view: 'going', q: VILLAGE, ...input }));
+  asPrincipal(who, (ctx) => readProjectBoard(ctx, { view: 'going', q: VILLAGE, ...input }));
 const waitOf = (who: Principal, p: Made, entityId = E) =>
-  asPrincipal(who, (ctx) => projectWait(ctx, { entityId, projectId: p.id }));
+  asPrincipal(who, (ctx) => readProjectWait(ctx, { entityId, projectId: p.id }));
 const idsOf = (rows: readonly { id: string }[]) => rows.map((r) => r.id).sort();
 const ids = (...projects: (Made | undefined)[]) => projects.map((p) => p?.id ?? '').sort();
 
@@ -591,7 +591,7 @@ describe('the views of /projects', () => {
     const store = principalFor('store_manager', [E], { id: strangerEngineer.id });
     await expect(board(store)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(waitOf(store, ours.late)).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(asPrincipal(store, (ctx) => projectBoardPeople(ctx))).rejects.toMatchObject({
+    await expect(asPrincipal(store, (ctx) => listProjectBoardPeople(ctx))).rejects.toMatchObject({
       code: 'forbidden',
     });
   });
@@ -615,15 +615,15 @@ describe('the views of /projects', () => {
   });
 
   it('names the people of the projects going on, of one’s own for an engineer', async () => {
-    const all = await asPrincipal(gm, (ctx) => projectBoardPeople(ctx));
+    const all = await asPrincipal(gm, (ctx) => listProjectBoardPeople(ctx));
     expect(all.people.map((p) => p.id)).toEqual(
       expect.arrayContaining([manager.id, engineer.id, converter.id]),
     );
     const names = all.people.map((p) => p.name);
     expect(new Set(names).size).toBe(names.length);
-    const mine = await asPrincipal(engineer, (ctx) => projectBoardPeople(ctx));
+    const mine = await asPrincipal(engineer, (ctx) => listProjectBoardPeople(ctx));
     expect(mine.people.map((p) => p.id).sort()).toEqual([engineer.id, manager.id].sort());
-    expect(await asPrincipal(strangerEngineer, (ctx) => projectBoardPeople(ctx))).toEqual({
+    expect(await asPrincipal(strangerEngineer, (ctx) => listProjectBoardPeople(ctx))).toEqual({
       people: [],
     });
   });
@@ -672,7 +672,7 @@ describe('a project’s papers', () => {
   let p: Made;
   let identity: string;
   const papers = (who: Principal, of: Made = p, entityId = E) =>
-    asPrincipal(who, (ctx) => projectPapers(ctx, { entityId, projectId: of.id }));
+    asPrincipal(who, (ctx) => readProjectPapers(ctx, { entityId, projectId: of.id }));
 
   beforeAll(async () => {
     p = await project({ flow: 'surya_ghar', stage: 'survey', on: [engineer.id] });
@@ -714,10 +714,14 @@ describe('a project’s papers', () => {
   });
 
   it('an identity paper is said to be filed, and no more, without documents.sensitive.read', async () => {
-    for (const who of [gm, engineer]) {
+    // An engineer on the project opens the papers of customers they own only, so of none here.
+    for (const [who, seen, unseen] of [
+      [gm, ['electricity_bill'], ['identity_proof']],
+      [engineer, [], ['electricity_bill', 'identity_proof']],
+    ] as const) {
       const read = await papers(who);
-      expect(read.filed.map((f) => f.requirementKey)).toEqual(['electricity_bill']);
-      expect(read.filedUnseen).toEqual(['identity_proof']);
+      expect(read.filed.map((f) => f.requirementKey)).toEqual(seen);
+      expect([...read.filedUnseen].sort()).toEqual(unseen);
       expect(JSON.stringify(read)).not.toContain('4321');
       expect(JSON.stringify(read)).not.toContain(identity);
     }
@@ -747,7 +751,7 @@ describe('a project’s papers', () => {
 
 describe('the people a project can be given to', () => {
   const staff = (who: Principal, p: Made, input: Record<string, unknown> = {}, entityId = E) =>
-    asPrincipal(who, (ctx) => projectStaff(ctx, { entityId, projectId: p.id, ...input }));
+    asPrincipal(who, (ctx) => listProjectStaff(ctx, { entityId, projectId: p.id, ...input }));
 
   it('engineers first, then by name, each with the active projects they run or are on', async () => {
     const read = await staff(manager, ours.late, { q: 'board ' });
@@ -810,7 +814,9 @@ describe('the people a project can be given to', () => {
 describe('through the read pool', () => {
   it('answers as app_user does', async () => {
     const input = { view: 'going', q: VILLAGE, limit: 100 };
-    const read = await executeQuery(gm, { entityIds: [E] }, (ctx) => projectBoard(ctx, input, NOW));
+    const read = await executeQuery(gm, { entityIds: [E] }, (ctx) =>
+      readProjectBoard(ctx, input, NOW),
+    );
     expect(idsOf(read.rows)).toEqual(idsOf((await board(gm, { limit: 100 })).rows));
   });
 });

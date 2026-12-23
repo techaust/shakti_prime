@@ -1515,12 +1515,12 @@ export {
 export {
   listContracts,
   listFinishedProjects,
-  projectBoard,
-  projectBoardPeople,
-  projectWait,
+  readProjectBoard,
+  listProjectBoardPeople,
+  readProjectWait,
 } from './queries/projects/project-board';
-export { projectPapers } from './queries/projects/project-papers';
-export { projectStaff } from './queries/projects/project-staff';
+export { readProjectPapers } from './queries/projects/project-papers';
+export { listProjectStaff } from './queries/projects/project-staff';
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';

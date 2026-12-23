@@ -74,7 +74,7 @@ export function projectStaffQuery(input: {
  * (`projects.write` for the company, as `projects.project.assign`). Not found when the caller does
  * not read the project. Who is away is said only to a reader of the schedule.
  */
-export async function projectStaff(
+export async function listProjectStaff(
   ctx: StaffContext,
   rawInput: unknown,
   now = new Date(),
