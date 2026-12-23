@@ -175,16 +175,17 @@ async function placesOf(values: readonly string[]): Promise<string[]> {
        group by n.nspname, c.relname`;
     const found: string[] = [];
     for (const t of columns) {
+      // The rows that hold a value anywhere, then which of their columns do.
+      const texts = t.columns.map((c) => `x."${c}"::text`);
       const counts = t.columns
         .map(
-          (c) =>
-            `count(*) filter (where exists (select 1 from unnest($1::text[]) v
-                               where position(lower(v) in lower(x."${c}"::text)) > 0))::int as "${c}"`,
+          (c, i) => `count(*) filter (where lower(${texts[i] ?? ''}) like any ($1))::int as "${c}"`,
         )
         .join(', ');
       const [row] = await m.unsafe<Record<string, number>[]>(
-        `select ${counts} from ${t.schema}."${t.table}" x`,
-        [[...values]],
+        `select ${counts} from ${t.schema}."${t.table}" x
+          where lower(concat_ws(' ', ${texts.join(', ')})) like any ($1)`,
+        [values.map((v) => `%${v.toLowerCase()}%`)],
       );
       for (const [column, n] of Object.entries(row ?? {})) {
         if (n > 0) found.push(`${t.table}.${column}`);
