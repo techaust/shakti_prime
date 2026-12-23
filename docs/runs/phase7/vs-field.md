@@ -309,3 +309,10 @@ Not run: the security suite, since the slice has no server code and the slot's P
 - Nothing here has been tried on a phone.
 
 ## Review
+
+### 23-12-2026, seat 2, lane 764: first findings (the review goes on)
+
+| # | Severity | Shown by | Where | What a person meets | Smallest fix |
+|---|---|---|---|---|---|
+| 1 | high | a run (the real router, a scratch test) | `job-screen.tsx` `JobScreen`, `app/job/[id].tsx` | The question "Mark Handover done?" is open on job A. An alert of job B is tapped in the phone's tray. The app goes to job B, the question stays on top, and "Mark it done" records `projects.milestone.complete` with B's project and A's step: the wrong job's step is marked done, and only the office can open it again. The router keeps one job screen for every job, and it is the only screen of a job without a `key` | render the job as its work pages are: `<JobScreen key={projectId} …>` (or an outer part with the key), with this order as a test |
+| 2 | medium | a run of `nextWork()` | `next-work.ts:148` | Yesterday's visit was not marked done. The job says "Nothing for you to do now. The office books the next visit", with no main button for it, and Today shows no trace of the visit, although the office would take it for 7 days. The same for a survey visit of a PM Surya Ghar job left half filled overnight | look for the oldest visit that has begun and is not done, not only today's; the same two answers follow |
