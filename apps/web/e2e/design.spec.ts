@@ -471,19 +471,23 @@ test('with large text and little room the first suggestion can still be read', a
   await page.addStyleTag({ content: 'html { font-size: 200% }' });
   const panel = light(page);
   const box = panel.getByRole('combobox', { name: 'Add an item' });
-  await box.fill('pump');
+  // In the middle, so that there is little room on either side.
+  await box.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  await box.pressSequentially('pump');
   const options = page.getByRole('listbox', { name: 'Items' }).getByRole('option');
   await expect(options).toHaveCount(6);
-  await expect(options.first()).toBeInViewport({ ratio: 1 });
-  /** What of a part can be seen inside the list's own box, in pixels. */
-  const seen = (part: Locator) =>
-    part.evaluate((el) => {
-      const [own, around] = [el, el.closest('[popover]')].map((e) => e?.getBoundingClientRect());
-      if (own === undefined || around === undefined) return 0;
-      return Math.min(own.bottom, around.bottom) - Math.max(own.top, around.top);
-    });
-  // At least two lines of the name.
-  expect(await seen(options.first())).toBeGreaterThanOrEqual(100);
+  // Two lines of the name at least, of what the list and the screen show of it.
+  const seen = await options.first().evaluate((el) => {
+    const own = el.getBoundingClientRect();
+    const list = el.closest('[popover]')?.getBoundingClientRect() ?? own;
+    const screen = window.visualViewport;
+    const top = screen?.offsetTop ?? 0;
+    const foot = Math.min(own.bottom, list.bottom, top + (screen?.height ?? 0));
+    return foot - Math.max(own.top, list.top, top);
+  });
+  expect(seen).toBeGreaterThanOrEqual(120);
   // The line under the list is still there to scroll to, and the keys bring each row in sight.
   await box.press('ArrowUp');
   await expect(options.last()).toBeInViewport();
