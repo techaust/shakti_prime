@@ -337,3 +337,7 @@ The first type check after the last merge failed on `reader-parity.test.ts`, whe
 **Not run:** every journey after the last merge (only `team-lead-across` ran again), the audit and the secret scan of `integrate.sh`. **Not green:** the three journeys above that fail on an aged database. No list or search query changed in this lane, so the `EXPLAIN (ANALYZE)` evidence is the early check's. No skill was loaded in this lane.
 
 ## Review
+
+### 23-12-2026, seat 8 (lane 755): the second review, in progress
+
+Tier A, the second of two, Opus 5.6 at high, on `review/fu-customers-across-2` at `031f5cb06`, database on 54331. Walked so far as a made-up team lead of four companies, on the computer and at 400 px. The findings follow when the measurements are done.
