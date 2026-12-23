@@ -601,7 +601,9 @@ The Chief of Staff (AG3, [the run file](runs/phase6/ag3-chief-of-staff.md)) writ
 - **The owner's `checks-ok` on a change to the checks** ([TESTING §6](09-testing.md#6-what-ci-runs)) guards against a change that nobody read, made by someone trusted to push: a commit pushed after the label, or in the 15 minutes before it, does not merge under it, and a label that a workflow or another account added does not count. It does not guard against:
   - a hostile account that can push to a branch: a workflow of its own there could report checks under the required names and merge with its own token, asking for no label (not tried). Who may push, and what the ruleset of `main` requires, guard against that;
   - the lead's tools, which act as the owner's account (§4), so the rule that only the owner adds the label is kept by the lead and not by GitHub;
-  - a push made more than 15 minutes before the label while the owner has the page open: GitHub records when the label was added, not the commit that was read, so the owner opens the pull request afresh before adding it.
+  - a push made more than 15 minutes before the label while the owner has the page open: GitHub records when the label was added, not the commit that was read, so the owner opens the pull request afresh before adding it;
+  - one more registry package in the lockfile, at a plain version with its integrity, inside another package's entry: every bump adds such entries, and nothing in the file says which are wanted, so it merges on green with no label. It is only installed: it runs if something asks for it by name, and its install script is held by `allowBuilds` in `pnpm-workspace.yaml`;
+  - an older version of a package inside its range, which merges on green too; `pnpm audit` stops one with a known advisory.
 - Preview holds synthetic data only.
 
 ## 9. Infrastructure security
