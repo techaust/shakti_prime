@@ -292,6 +292,9 @@ The journey for 16 also found three things the review did not name, at 320 px wi
 
 **Decided here:** the thresholds of 448 px (table), 320 px (names above a chart) and 13 rem (figures); words on the amber band in the full text colour, because the muted one is 4.43:1 there in dark. **Skills:** the brief names none and none was loaded in this round.
 
+### Integration prep, 23-12-2026, seat 5 (lane 627), in the cloud
+Under way: the merge is pushed and typechecks; now `integrate.sh`, part 1 (install to typecheck).
+
 ## Review
 
 ### Review, 23-12-2026, seat 8 (lane 618), in the cloud
