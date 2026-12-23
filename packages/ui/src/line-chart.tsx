@@ -103,8 +103,14 @@ export function LineChart({
       className={join('w-3.5 shrink-0 border-t-2', line.dashed && 'border-dashed', line.look.edge)}
     />
   );
-  // On a narrow chart every name along the foot would run into the next.
+  // Names along the foot, counted back from the last: six at most, and half as many on a narrow
+  // chart, so that none runs into the next.
   const every = Math.ceil(steps.length / 6);
+  const shown = (i: number) => {
+    const back = last - i;
+    if (back % every !== 0) return 'hidden';
+    return steps.length > 4 && back % (every * 2) !== 0 && 'hidden @sm:inline';
+  };
 
   return (
     <figure className="@container flex min-w-0 flex-col gap-3">
@@ -221,7 +227,7 @@ export function LineChart({
                 className={join(
                   'absolute whitespace-nowrap',
                   i === 0 ? '' : i === last ? '-translate-x-full' : '-translate-x-1/2',
-                  i % every !== 0 && 'hidden',
+                  shown(i),
                 )}
                 style={{ left: percent(x(i)) }}
               >
