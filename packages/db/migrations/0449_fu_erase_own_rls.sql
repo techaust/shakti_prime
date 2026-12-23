@@ -468,7 +468,18 @@ grant execute on function app.choose_privacy_item(smallint, uuid, text, uuid, te
 --> statement-breakpoint
 
 -- 4. The append-only tables' one exception, as it stood, told by the row itself too: on a customer
---    others share the scope never names the customer, whose other rows stay.
+--    others share the scope never names the customer, whose other rows stay. A row named by its own
+--    id is opened only while a person is erased, whom the scope then names; without one the audit
+--    trail gives up, as before, no more than the personal fields of a refusal.
+create or replace function app.erasing_a_person() returns boolean
+  language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from app.lead_anonymise_scope s
+                   join public.contacts c on c.id = s.subject_id
+                  where s.tx = pg_catalog.pg_current_xact_id_if_assigned())
+$$;
+--> statement-breakpoint
+revoke execute on function app.erasing_a_person() from public, readonly_reporter, app_user;
+--> statement-breakpoint
 create or replace function app.activities_append_only()
   returns trigger
   language plpgsql security definer set search_path = '' as $$
@@ -481,7 +492,7 @@ begin
   if tg_op = 'DELETE'
      and old.type = 'note'
      and (app.in_lead_anonymise_scope(old.account_id::text)
-          or app.in_lead_anonymise_scope(old.id::text)) then
+          or (app.in_lead_anonymise_scope(old.id::text) and app.erasing_a_person())) then
     return old;
   end if;
   raise exception '% is append-only', tg_table_name using errcode = 'insufficient_privilege';
@@ -494,7 +505,7 @@ create or replace function app.copilot_notes_append_only()
 begin
   if tg_op = 'DELETE'
      and (app.in_lead_anonymise_scope(old.opportunity_id::text)
-          or app.in_lead_anonymise_scope(old.provider_call_id::text)) then
+          or (app.in_lead_anonymise_scope(old.provider_call_id::text) and app.erasing_a_person())) then
     return old;
   end if;
   raise exception 'copilot_notes is append-only' using errcode = 'insufficient_privilege';
@@ -516,7 +527,7 @@ begin
             or app.in_lead_anonymise_scope(old.input_json ->> 'opportunityId')
             or app.in_lead_anonymise_scope(old.input_json ->> 'existingAccountId')
             or app.in_lead_anonymise_scope(old.input_json #>> '{proposal,input,opportunityId}')
-            or app.in_lead_anonymise_scope(old.id::text)) then
+            or (app.in_lead_anonymise_scope(old.id::text) and app.erasing_a_person())) then
       return new;
     end if;
     if old.outcome <> 'ok'
@@ -1202,16 +1213,24 @@ begin
   v_counts := v_counts || pg_catalog.jsonb_build_object('sites', v_n);
 
   -- A customer that stays for others and bore the asker's name, chosen to be erased, is called by
-  -- the person who has been on it longest of those who stay.
+  -- the person who has been on it longest of those who stay: one of its own people, wherever a
+  -- join took them since, never someone of another customer the asker was on.
   update public.accounts x
      set name = n.name, gstin = null, updated_by = v_actor
     from (select distinct on (a.id) a.id, c.name
             from public.accounts a
-            join public.account_contacts ac on ac.account_id = a.id or ac.account_id = any (v_person_only)
-            join public.contacts c on c.id = ac.contact_id
+            cross join lateral pg_catalog.unnest(app.privacy_people_on(a.id)) p(id)
+            join public.contacts c on c.id = p.id
+            left join public.account_contacts ac
+              on ac.contact_id = c.id and ac.account_id = any (v_person_only)
            where a.id = any (v_renamed) and c.name <> '' and not (c.id = any (v_contacts))
-           order by a.id, (ac.account_id = a.id) desc, ac.created_at, c.id) n
+           order by a.id, ac.created_at nulls last, c.id) n
    where x.id = n.id;
+  get diagnostics v_n = row_count;
+  if v_n <> pg_catalog.cardinality(v_renamed) then
+    raise exception 'privacy request %: a customer chosen to lose its name has no one to be called by', p_request
+      using errcode = 'data_exception';
+  end if;
   -- A customer that loses its name but still holds a kept record of one joined into it is archived,
   -- not marked anonymised: an order under way there goes on, and app.refuse_anonymised_customer()
   -- would refuse its next step.

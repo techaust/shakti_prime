@@ -155,7 +155,7 @@ describe('the definers', () => {
          where p.pronamespace = 'app'::regnamespace
            and p.proname in ('privacy_people_on', 'privacy_whose', 'privacy_words_name', 'privacy_telling',
                              'privacy_shared_records', 'privacy_open_orders', 'privacy_asked_kinds',
-                             'privacy_waiting', 'privacy_erasure_items', 'choose_privacy_item',
+                             'privacy_waiting', 'erasing_a_person', 'privacy_erasure_items', 'choose_privacy_item',
                              'erase_privacy_left', 'erase_privacy_projects', 'erase_privacy_finance')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
            and has_function_privilege(r.rolname, p.oid, 'execute')
@@ -259,5 +259,73 @@ describe('a request something of waits for an order', () => {
     expect(
       await as(exec, sql`select address from customer_sites where id = ${site}::uuid`),
     ).toEqual(before);
+  });
+});
+
+describe('a row of the append-only tables named by its own id', () => {
+  const [ok, refusedTry, unnamed, said] = [newId(), newId(), newId(), newId()];
+  const input = { body: 'Gate is on the left', accountId: account };
+  beforeAll(async () => {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const [id, outcome] of [
+          [ok, 'ok'],
+          [refusedTry, 'failed'],
+          [unnamed, 'ok'],
+        ] as const)
+          await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
+                     aggregate_type, aggregate_id, outcome, error_code, input_json)
+            values (${id}, 1, ${exec.id}, 'user', 'crm.note.add', 'account', ${account}, ${outcome},
+                    ${outcome === 'ok' ? null : 'conflict'}, ${tx.json(input)})`;
+        await tx`insert into activities (id, entity_id, account_id, type, actor_principal_id, body)
+          values (${said}, 1, ${account}, 'note', ${exec.id}, 'Gate is on the left')`;
+      }),
+    );
+  });
+
+  /** One statement as the tables' owner, with these ids in the scope, always taken back. */
+  async function tried(scope: string[], statement: string): Promise<string> {
+    const back = new Error('taken back');
+    try {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          for (const id of scope)
+            await tx`insert into app.lead_anonymise_scope (tx, subject_id) values (pg_current_xact_id(), ${id})`;
+          const { count } = await tx.unsafe(statement);
+          expect(count).toBe(1);
+          throw back;
+        }),
+      );
+    } catch (e) {
+      return e === back ? 'done' : (e as Error).message;
+    }
+    return 'kept';
+  }
+  const blank = (id: string) =>
+    `update audit_logs set input_json = app.audit_blank(input_json) where id = '${id}'`;
+  const rid = (id: string) => `delete from activities where id = '${id}'`;
+
+  it('is not opened by that alone', async () => {
+    for (const id of [ok, refusedTry]) {
+      expect(await tried([id], blank(id))).toMatch(/append-only/);
+      // Nor beside a record that is no person: a lead, or another row.
+      expect(await tried([id, lead, unnamed], blank(id))).toMatch(/append-only/);
+    }
+    expect(await tried([said], rid(said))).toMatch(/append-only/);
+  });
+
+  it('is opened while a person is erased, to the blanking of that row and nothing else', async () => {
+    for (const id of [ok, refusedTry]) expect(await tried([id, asker], blank(id))).toBe('done');
+    expect(await tried([said, asker], rid(said))).toBe('done');
+    // A row not named, another change, and a removal stay refused.
+    expect(await tried([ok, asker], blank(unnamed))).toMatch(/append-only/);
+    expect(await tried([ok, asker], rid(said))).toMatch(/append-only/);
+    for (const change of [
+      `update audit_logs set input_json = '{}'::jsonb where id = '${ok}'`,
+      `update audit_logs set input_json = app.audit_without_personal(input_json) where id = '${ok}'`,
+      `update audit_logs set input_json = app.audit_blank(input_json), outcome = 'denied' where id = '${ok}'`,
+      `delete from audit_logs where id = '${ok}'`,
+    ])
+      expect(await tried([ok, asker], change), change).toMatch(/append-only/);
   });
 });

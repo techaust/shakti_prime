@@ -349,6 +349,8 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
+import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
+import { recordIsHere } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
 import {
   cmcRegisterCounts,
@@ -743,6 +745,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readPurchaseOrderReport: (ctx) =>
     readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
   searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
+  searchRecords: (ctx) => searchRecords(ctx, { q: 'zz9' }, QUOTES_AT),
+  searchRecordsAcross: (ctx) =>
+    searchRecordsAcross(ctx.principal, (_, read) => read(ctx), { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
   readOrderDispatchGates: (ctx) => readOrderDispatchGates(ctx, { entityId: 1, orderId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
@@ -967,6 +972,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // Whether a record of an address is in the caller's companies (the not-found page).
+  recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // P45: the vendors of a name, asked before one without a GSTIN is added.
   findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
   // J11: the CMC register's counts by state.

@@ -1,6 +1,6 @@
 import { hasGrant, type PermissionGrant } from '@shakti/contracts';
 import { NAV_ITEMS, type NavItem } from '../nav';
-import { PALETTE_ACTIONS, type PaletteAction } from './palette';
+import { PALETTE_ACTIONS, type PaletteAction, type SearchReach } from './palette';
 
 // What the principal's grants open in the shell: the menu's screens, the palette's actions and
 // its search. Decided on the server, where the layout builds what the shell draws (`shellNav()`):
@@ -21,13 +21,16 @@ export function visibleActions(grants: readonly PermissionGrant[]): PaletteActio
 }
 
 /**
- * Whether these grants can search anything: leads, team members for a user administrator, or
- * (H4) serials for whoever opens a serial's page.
+ * What these grants find in the palette's search besides pages (`searchRecords()`): customers and
+ * dealers with whatever else the person reads; quotes, projects, vendors, stock records or team
+ * members only; or nothing, for a role whose work is on none of them.
  */
-export function canSearch(grants: readonly PermissionGrant[]): boolean {
-  return (
-    hasGrant(grants, 'crm.lead.read', 'own') ||
-    hasGrant(grants, 'admin.users.write', 'all') ||
-    hasGrant(grants, 'inventory.stock.read', 'entity')
-  );
+export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
+  if (hasGrant(grants, 'crm.account.read', 'own')) return 'customers';
+  return hasGrant(grants, 'crm.lead.read', 'own') ||
+    hasGrant(grants, 'projects.read', 'own') ||
+    hasGrant(grants, 'inventory.stock.read', 'own') ||
+    hasGrant(grants, 'admin.users.write', 'all')
+    ? 'records'
+    : 'pages';
 }

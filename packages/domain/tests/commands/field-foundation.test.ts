@@ -151,6 +151,31 @@ describe('field.device.revoke', () => {
     expect(row?.revoked_at).toBeNull();
   });
 
+  it("sends an Executive of another company to All companies, and lets one of the person's company through", async () => {
+    const person = await createTestUser([
+      { entityId: 1, roleKey: 'field_engineer' },
+      { entityId: 3, roleKey: 'field_engineer' },
+    ]);
+    const id = await createTestMobileDevice(person.id);
+    const revoke = (entityIds: number[]) =>
+      createTestPrincipal('executive', entityIds).then((exec) =>
+        asPrincipal(exec, (context) =>
+          runCommand(revokeMobileDevice, { context, audit, outbox }, { id }),
+        ),
+      );
+    // They see the phone, so the answer says where to go for it.
+    await expect(revoke([2, 4])).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'device_outside_scope' },
+    });
+    // A person of several companies is reached from any of them.
+    expect(await revoke([3])).toMatchObject({ id, userId: person.id });
+    await expect(revoke([2, 4])).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'device_missing' },
+    });
+  });
+
   it('signs the phone of a person of the company out, once, and lists it as signed out', async () => {
     const person = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }]);
     const id = await createTestMobileDevice(person.id);

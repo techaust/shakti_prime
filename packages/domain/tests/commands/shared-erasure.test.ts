@@ -34,6 +34,7 @@ import {
   reasonOf,
   rowsOf,
   run,
+  undo,
   valuesOf,
   type Customer,
 } from './erasure-support';
@@ -479,6 +480,27 @@ describe('two people typed on one customer', () => {
     expect(await placesOf([...theirValues(asks), first.gstin])).toEqual([]);
   });
 
+  it('empties a refused try too, when its words name the asker, and no other of the customer', async () => {
+    const f = await family();
+    const [named, other] = [newId(), newId()];
+    await asMigrator(async (m) => {
+      for (const [id, body] of [
+        [named, `${f.asks.name} wants it changed`],
+        [other, 'Wants it changed'],
+      ] as const)
+        await m`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
+                                        aggregate_type, aggregate_id, outcome, error_code, input_json)
+          values (${id}, 1, ${exec.id}, 'user', 'crm.note.add', 'account', ${f.first.account}, 'failed',
+                  'conflict', ${m.json({ accountId: f.first.account, body })})`;
+    });
+    const before = await rowsOf('audit_logs', 'id', other);
+    await erase(contact(f.asks.person), 'keep');
+    expect(await rowsOf('audit_logs', 'id', named)).toMatchObject([
+      { row: { outcome: 'failed', input_json: { accountId: f.first.account, body: 'removed' } } },
+    ]);
+    expect(await rowsOf('audit_logs', 'id', other)).toEqual(before);
+  });
+
   it('never blanks a row for a name or a number both of them have', async () => {
     const same = `Ram Lal ${testTag(10)}`;
     const first = await customer({ personName: same });
@@ -745,6 +767,98 @@ describe('at the same time', () => {
       { row: { name: stays.personName } },
     ]);
     expect(await accounts(stays.account)).toMatchObject([{ name: stays.name, gstin: stays.gstin }]);
+  });
+});
+
+describe('a join while a request is open', () => {
+  it('leaves each choice with its record, and asks about what is new', async () => {
+    const [ours, theirs] = [await customer(), await customer()];
+    await addPerson(ours.account);
+    const chosen = await note(ours.account, `Gate is on the left ${testTag(10)}`);
+    const hers = await note(theirs.account, 'Has two fields');
+    const requestId = await inHand('erasure', contact(ours.person));
+    const [first] = await itemsOf(requestId);
+    if (first === undefined) throw new Error('nothing was asked');
+    expect(first.recordId).toBe(chosen);
+    await choose(requestId, first, 'erase');
+
+    await join(theirs.account, ours.account);
+    // The other customer's own note is its people's, and no choice about ours reaches it.
+    expect(await itemsOf(requestId)).toMatchObject([{ recordId: chosen, choice: 'erase' }]);
+    const later = await note(theirs.account, 'Wants a visit on Monday');
+    expect(await reasonOf(eraseNow(requestId))).toBe('privacy_erasure_choices_missing');
+    const [fresh] = (await itemsOf(requestId)).filter((i) => i.choice === null);
+    if (fresh === undefined) throw new Error('the new note was not asked about');
+    expect(fresh.recordId).toBe(later);
+    await choose(requestId, fresh, 'keep');
+    await eraseNow(requestId);
+    expect(await rowsOf('activities', 'id', chosen)).toEqual([]);
+    expect(await rowsOf('activities', 'id', hers)).toHaveLength(1);
+    expect(await rowsOf('activities', 'id', later)).toHaveLength(1);
+  });
+
+  it('calls a customer that is joined away by its own people, never another customer’s', async () => {
+    const mark = testTag(10);
+    // The oldest of the asker's customers, with someone who has nothing to do with the other two.
+    const elsewhere = await customer();
+    const ours = await customer({ personName: `Ramesh ${mark}` });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update accounts set name = ${`Ramesh ${mark} and family`} where id = ${ours.account}`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${elsewhere.account}, ${ours.person}, 'family', ${exec.id})`;
+      }),
+    );
+    const stays = await addPerson(ours.account);
+    const into = await customer();
+    const requestId = await inHand('erasure', contact(ours.person));
+    const named = (items: PrivacyItemDto[]) => items.filter((i) => i.kind === 'customer');
+    const [item] = named(await itemsOf(requestId));
+    if (item === undefined) throw new Error('the name was not asked about');
+    expect(item.recordId).toBe(ours.account);
+    await choose(requestId, item, 'erase');
+
+    await join(into.account, ours.account);
+    expect(named(await itemsOf(requestId))).toMatchObject([
+      { recordId: ours.account, choice: 'erase' },
+    ]);
+    await eraseNow(requestId);
+    expect(
+      (await accounts(ours.account, into.account, elsewhere.account)).map((a) => a.name),
+    ).toEqual([stays.name, into.name, elsewhere.name]);
+    expect(await placesOf([`Ramesh ${mark}`])).toEqual([]);
+  });
+
+  it('whose undoing takes a record away leaves the choice about it without effect', async () => {
+    const [ours, theirs] = [await customer(), await customer()];
+    // Their note, that names the asker: asked about while the two are one customer.
+    const hers = await note(theirs.account, `Neighbour of ${ours.personName}`);
+    const merge = await join(ours.account, theirs.account);
+    const requestId = await inHand('erasure', contact(ours.person));
+    const items = await itemsOf(requestId);
+    expect(items.map((i) => i.recordId)).toContain(hers);
+    for (const item of items) await choose(requestId, item, 'erase');
+
+    await undo(merge.id);
+    const before = await Promise.all(
+      (['opportunities', 'customer_sites', 'activities'] as const).map((t) =>
+        rowsOf(t, 'account_id', theirs.account),
+      ),
+    );
+    // The asker is alone on their customer again: nothing is asked, and theirs is not reached.
+    expect(await itemsOf(requestId)).toEqual([]);
+    await eraseNow(requestId);
+    expect(
+      await Promise.all(
+        (['opportunities', 'customer_sites', 'activities'] as const).map((t) =>
+          rowsOf(t, 'account_id', theirs.account),
+        ),
+      ),
+    ).toEqual(before);
+    expect(await accounts(theirs.account)).toMatchObject([
+      { name: theirs.name, gstin: theirs.gstin, reached: false },
+    ]);
+    expect((await accounts(ours.account))[0]).toMatchObject({ name: '', reached: true });
   });
 });
 
