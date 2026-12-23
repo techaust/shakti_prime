@@ -312,7 +312,7 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 
 **For the lead**
 1. **The card's sentence ends "Ask a General Manager or an Executive to do this."** It was written as the answer to a press of Merge. On a card with no Merge button, the only button near it is "Not the same", so "this" may be read as that. I kept the wording you decided. If you want it plainer on the card, "Ask a General Manager or an Executive to merge them." fits, as a key of its own, since the undo uses the present one.
-2. **On a 400 px phone the company switcher runs into the search button** when it says "All companies": its arrows lie under the search icon. It is the shell's, not this slice's, and no picture shows it, because every phone picture is of one company.
+2. **On a 400 px phone the company switcher runs into the search button** when it says "All companies": its arrows lie under the search icon. It is the shell's, not this slice's; seen on `/duplicates` and `/customers`.
 3. **A team lead of every company cannot take a group tag off the list from a customer's page.** #470 offers it only when the page was read for all companies (`canArchiveGroupTags`), while main reads that page in one company for such a person (`customerScope()`). The command itself would allow it. It is safe, only not offered. Both halves are on main; read in the code, not tried.
 4. `check-doc-links.py` reports one orphan, `docs/runs/phase7/vs-kit.md`, which is on main and not this slice's.
 
