@@ -256,6 +256,10 @@ After `172ba2a9e` only this file and this journey's spec, seed and fixtures chan
 - **The price list** (`pricing.read`, a seeded grant) waits for the owner, who is asked today. Leave the grant as it is, and write the test so that one line changes if it goes.
 - **6:** the owner's row is on `docs/status-23-12` and reaches `main` tonight.
 
+### 23-12-2026, the owner's answer on the price list
+
+**The Inventory Manager loses `pricing.read`.** Build it here: the seeded grant goes (`packages/db/seeds/role-permissions.ts`), SECURITY §3.2's matrix, the role matrix's test and the menu follow, and a role an Executive has customised is not touched. Then look at every page and answer that role uses for one that leaned on the grant: items, stock, dispatch, returns, purchase orders, labels, search and Ask still work and show no price; what cannot work without it says so in a plain sentence, and is named in the report.
+
 ## Review
 
 ### Review 1 (seat 15, lane 709)
