@@ -348,3 +348,54 @@ Reviewed `96d7f45fc` against `main` at `fcae5097c`, Opus 5.6 at high. The first 
 - The move and the undo of each table outside an erasure were read only: the other review's part.
 
 **For the prep:** `main` now ends at migration 0416, so both migrations move, and `docs/data/` is made again.
+
+### 2026-12-23, seat 7, lane 718: check of the fixes
+The branch at `271772fbc`, Opus 5.6 at high. The product code is that of `4b4187fc6`, where the fix round's full security suite passed; since then only this file and two test files changed (read from the diff). "Tried" means run on this slot's own database with the real commands, by throwaway scripts outside the repository, and judged by a search of every text, list and json column.
+
+**Verdict: yes, it may be prepared for the merge.** No critical or high finding is open. Two new medium findings do not block: N1 is one line, best taken in before the merge; N2 is a follow-up that needs a decision.
+
+**The named cases, tried**
+
+| Case | What was left |
+|---|---|
+| 1 (a): both customers have an order with a proforma | Both keep name and GSTIN, both are marked. The undo is refused with `merge_undo_erased` to an Executive, a General Manager and a Sales Team Lead; both rows are unchanged after it |
+| 1 (b): the person of the joined customer asks | The joined customer is blank and archived; the undo is refused. Its name is left in its site's address only, as the report says |
+| 2: one person typed in twice, joined | Nothing of either, whichever record was named and whichever customer was kept (4 runs). The undo is refused |
+| The same with another spelling of the name | They count as two people. The first request erases one and the answer names the customers that stay; a second request, for the other record, leaves nothing |
+| A chain of three, by a lead | With no tax record, nothing is left. With one on the top, the middle or the last customer, only that one keeps its name and GSTIN. Every join refused its undo |
+| A chain of three, each person asking in turn | Nothing is left after the third |
+| Erased first, joined after | Refused both ways round, for an erased customer and for one kept for tax |
+| Joined, undone, then one erased | The other is untouched and unmarked, and is erased by its own request later |
+| A join, or an undo, at the same moment as an erasure | 8 runs of each. Every join went through and both customers were marked; every undo came first, and the other customer stayed whole and unmarked. Nothing of the asker's was left by name, number or GSTIN |
+| A family's shared phone | The husband asks: his record and his row of the number go, his wife's stay. See N2 for what else stays |
+| Kept for tax, two companies | Only the customer with the claim keeps its name and GSTIN |
+| The person's own copy | Typed in twice, or three times through a chain: every customer of theirs is in it. The husband's copy holds his own customer and nothing that names his wife. See N1 |
+
+**The earlier findings**
+
+| Finding | State | How |
+|---|---|---|
+| Seat 19: 1, 3 | Closed | Tried, above |
+| 2 | Closed for the pair. For a joined customer whose only person asks, partly: its name and GSTIN go, the rest stays (N2) | Tried |
+| 4, 6 | Closed for a customer erased whole | Tried for a customer never joined; the joined cases by the slice's tests |
+| 5, 8, 9 | Closed | Read; the count of 5 tried |
+| 7 | Closed, but the fix brought N1 | Tried |
+| Seat 5: 1 to 7 | Closed | Fix and test read; TESTS_PENDING |
+
+**New findings**
+
+| # | Severity | Where | What is wrong | Fix |
+|---|---|---|---|---|
+| N1 | Medium, tried, new in the fix round. Does not block | `app.privacy_export_records()`, the two places that set `v_records` | **A person's copy can give them the name and GSTIN of someone else's customer.** B, with a warranty claim, is joined into A. B's person asks to be erased, so A's person is the only one left on A. Her copy, asked by person or by lead, then lists B's customer with its name and GSTIN, which were kept for tax and were never hers. | In both places add only `app.joined_customers_of_person()`, not every joined customer. Tried on this database: B is no longer listed, and a person typed in two or three times still gets all of theirs. The function was then put back and compared. Add this case to `joined-erasure.test.ts` |
+| N2 | Medium, tried. Does not block: a customer with two people that was never joined leaves the same on this code | `app.erase_privacy_subject()`, the customers in `own_accounts`; `en.json` `shared_customer` | **What was only the asker's stays when others are on the kept customer, and the answer does not name it.** B's person asks. Left: a note with their name and number, a light bill named after them (filed, and an upload never filed), the site and the lead. With the full fixture, B's identity papers too. The answer names "the customer, with its sites and leads", not papers or notes. The other person's copy then lists the note and B's papers, with the last four digits of an Aadhaar number. The same customer, not joined, is erased with nothing left. | The join recorded which papers, notes, sites and leads it brought. For the lead to decide with seat 19's question 1: erase those of an own customer, except what a tax record or a project holds. Until then, name papers and notes in the answer |
+| N3 | Low, tried | `app.erase_privacy_subject()`, the `shared_customer` line | A joined customer that an earlier request already blanked is counted again among those that stay "for other people": 3 were named where 2 had a name. | Leave out customers with no name |
+
+**Tests:** TESTS_PENDING
+
+**Not run**
+- The journeys `privacy`, `duplicates` and `customers`: this session cannot sign in. I read the new privacy case and its seed. The seed writes the join by SQL, with nothing moved, so the journey proves the words, not the erasure. The builder's one failing journey ("the duplicates of the snapshot company, show none") still needs a fresh database.
+- The whole security suite, lint, typecheck and build: the prep runs them after it takes `main`. No picture was looked at.
+
+**For the prep**
+- `main` as this clone has it (`454de48a4`) ends at migration 0440. By a search of its 0414 to 0440, none redefines a function this slice redefines, and none adds a column that names a customer.
+- This database holds rows my scripts made: use a fresh one.
