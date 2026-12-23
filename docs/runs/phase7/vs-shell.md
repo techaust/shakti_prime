@@ -502,3 +502,53 @@ Run [51442941327](https://github.com/techaust/shakti_prime/actions/runs/51442941
 **The web part of the security suite** ran again on the last code on a used database, the one the phone's journeys had filled, and not on a fresh one.
 
 ## Review
+
+### 23-12-2026, seat 11, lane 781: second review
+Read at `bf9e771aa` against `main` `809114a64` and fu-settings-safety `e2886ba98`, without reading the other review. Each finding was made to happen in the built app, unless it says "by reading". **One high finding holds the merge: journeys that fail on the phone. The menu itself is sound.** Findings 2 to 6 are in the parts the areas will build on: mend them before the first area starts.
+
+| # | Severity | Where | What is wrong | What happens | Mend |
+|---|---|---|---|---|---|
+| 1 | **High** | `e2e/leave-guard.spec.ts` (`goToSetting`), `e2e/shell.spec.ts:949` | Journeys fail on the phone. (a) `goToSetting` asks `/settings` for a link named exactly "Roles", but a line's name holds its description too. (b) With that mended, two journeys still end on "Team members", though a phone's way now goes through Settings. (c) `shell.spec.ts:949` presses Escape before the search box has come | All ten phone journeys of `leave-guard` open their page this way: the two that ran to their end as committed failed, and failed again on the retry, before I stopped the run. With (a) mended for a trial, eight passed. (c) failed two of three runs, and CI refuses a flaky journey | Find the line by its address or the start of its name; expect Settings on a phone; wait for the box before Escape |
+| 2 | Medium | `components/shell/list-filters.tsx` (`asked`) | A choice taken back while the first is on its way is lost: "off" equals the old address, so it is dropped, and then the first arrives | On a page that takes 0.8 s: "Late" pressed on and off within 0.25 s ends on; "marudhar" typed and cleared comes back into the box; "Clear them" soon after typing clears nothing. The journey presses two different filters only | Keep a choice until the address that carries it has arrived, not until the address equals it |
+| 3 | Medium | `components/shell/profile-menu.tsx`, its three links | Asked from My work, Notification settings or Password and devices, the question opens over the person's menu, which stays open: the guard stops the press, so the menu does not hear it | After "Leave" on a wide screen the next page lies under the open menu. After "Keep editing" on a phone the menu and its sheet still cover the form, against the lead's point 1 | Send the three through `onSelect` and `leavePage()`, as Sign out |
+| 4 | Medium | `components/shell/page.tsx`, border 30 | The form's header is half there: it stays from `md` only, and the bar at a phone's foot holds the buttons without the count | On a phone "2 changes not saved" scrolls away with the title. `vs-settings`, `vs-settings-work`, `vs-sales` and `vs-insight` wait for this part. `stays`, `back`, `badge` and `tabs` have no user and no test | The count in the bar on a phone, a place on `/design` and a journey |
+| 5 | Medium | `components/shell/page.tsx` (`stays`), `app/globals.css` | The header that stays covers the keyboard's place: the room kept at the top is the top bar's alone (WCAG 2.4.11) | A form of 30 boxes at 1280 px, walked with Shift+Tab: 5 boxes stand wholly behind the header, 10 with a title of three lines | Keep room for the header's own height |
+| 6 | Medium | `components/shell/page.tsx:52` (`hasBar`) | `false` and `null` count as a button | `primary={may && <Button/>}` for a person who may not: an empty strip of 21 px above the phone's bar and 72 px of empty page | Test for something to draw |
+| 7 | Medium, older than this slice | `components/calls/screen-pop.tsx:247` | "Add as new lead" on the card of an incoming call leaves by `router.push` and does not ask | With a role half changed the card says "Your page stays open, so nothing you were entering is lost"; its button then opened New lead with no question, and the change was gone | `leavePage()` round it |
+| 8 | Low, by reading | `e2e/project-handover.spec.ts` | "CMC register" is a line of no menu now, so its count of 0 cannot fail: this journey was made weaker. The page itself is still checked by its address | It no longer proves that a Field Engineer is shown no way there | Look for the tab on Papers and approvals |
+| 9 | Low | `screens/menu-access.ts`, `menuWords()` | Whoever reads the Activity log gets the names of every screen on every page | The page source of a General Manager names 26 screens they may not open, of Accounts 36 | Send them with the Activity log alone |
+| 10 | Low, older than this slice | `help/registry.ts`, taken in by `notification-panel.tsx` | The first press on the bell fetches all of `nav.ts`, with addresses and grants, though `menu.ts` and the design system say the table stays on the server | A Field Engineer's browser holds it | Have the server name the screen of a feedback notice |
+| 11 | Low | `components/shell/side-menu.tsx` (`row`) | In light the line round the open page is 2.93:1 against the ground; the brief asks for 3:1. Dark is 3.38 | The white of the open line is hardly seen on the ground, so the line marks the place | A shade darker in light, with the pair in `contrast.test.ts` |
+| 12 | Low | `components/shell/list-filters.tsx` | "Clear them" goes as it is pressed, and the keyboard's place with it | A person by keyboard starts again from the top | Focus to the search box, or the first filter |
+| 13 | Low | `components/shell/list-filter-address.ts` | A new filter keeps a page number or a cursor in the address | `?cursor=abc&page=3` stays beside `late=1`: a list that pages by its address would open in the middle | Let the row be told which names a choice takes off |
+| 14 | Low | `docs/08-design-system.md` §5; `docs/05-database.md` §4.2; `errors.session_is_current`; `docs/13-client-packs/design-signoff.md` lines 21, 46, 85 | `stays` is said to make the phone's bar (`primary` and `secondary` do); the search definers are said to come from 0431 (it is 0445); two texts name the old profile menu, and the pack a menu of 240 px | A builder or a client looks in the wrong place | One line each |
+
+**Checked and sound**
+- **The menu by data:** the 73 screens and 131 pages, for the eleven roles, each grant taken away, narrowed, widened or added, and each grant alone. Nothing shown is refused. No way in is lost but vendors for whoever reads stock at own or team scope, the named exception; and New lead and Walk-in for a role that writes leads and reads none, which no seeded role does.
+- **The menu in the browser,** signed in as all eleven: every screen opened by its address, set against every link of the menu, the tabs and the settings. The Executive, the Team Lead and HR in All companies and in one. The page source of the other nine roles names nothing they may not open.
+- **What draws again:** a link keeps the menu, the bar and `main` in place, and draws again about 50 components of the menu and 36 of the bar; the bell's read and an area opened touch only themselves. A change of company makes the whole shell afresh, so an area the person had opened is shut.
+- **Unsaved work:** the company list, search, Talk to Shakti, Sign out, the Agent Inbox, Home and the settings list all ask; "Keep editing" keeps the choice made and gives the focus back.
+- **The header, by a trial page of each kind** (list, record, long form, More alone, one button) at 1280, 400 and 320 px: nothing overlaps, and the last row ends above the bars. In a phone's bar, More stands at the top of the row when a button beside it takes two lines.
+- **The old headers in the new frame:** 93 addresses at 1280, 1440, 400 and 320 px, by measurement, and 19 of them by eye. No second way back, no second title. Where a page has views of its own, two rows of tabs stand (Catalogue, Returns, CMC register), for the areas. The page still moves sideways at 320 px on Procurement and its pages (65), Agents (47), Hubs and bins (29) and Integration health (13); all four did so before the slice. Orders and Customers, which did too, no longer do.
+- **Own presences:** the read, its policies and its suite; pressed three times quickly, the menu and the database agree.
+
+**Weights, `main` `809114a64` beside this branch, both built here.** By `js-budget`, a staff page's first load of JavaScript is 3.4 to 5.2 kB more, 3.7 in the middle (`/design` 6.4), and a public page's 0.1; all are inside their limits; the least room left is 1.6 kB, on one role and on Payment terms.
+
+| Page | As | JavaScript, kB | HTML before compression, kB | HTML compressed, kB |
+|---|---|---|---|---|
+| `/home` | Executive | 199.4 → 203.2 | 562 → 542 | 72.2 → 69.4 |
+| `/leads` | Executive | 208.2 → 211.9 | 437 → 426 | 61.6 → 60.9 |
+| `/leads` | Tele-caller | 208.2 → 211.9 | 253 → 249 | 49.9 → 48.2 |
+| `/leads/board` | Executive | 208.7 → 212.1 | 236 → 224 | 48.7 → 49.0 |
+| `/calling` | Tele-caller | 214.9 → 218.5 | 336 → 335 | 82.5 → 82.2 |
+| `/orders` | Executive | 205.6 → 209.2 | 400 → 388 | 65.6 → 65.9 |
+| `/inventory/stock` | Store Manager | 207.2 → 210.8 | 361 → 360 | 65.9 → 66.4 |
+| `/finance/ageing` | Accounts | 201.1 → 205.8 | 241 → 242 | 51.1 → 51.6 |
+| `/hr/people` | HR Admin | 203.8 → 207.4 | 229 → 229 | 51.8 → 51.4 |
+| `/projects` | Field Engineer | 201.7 → 205.2 | 246 → 245 | 56.8 → 56.5 |
+
+JavaScript here is what the browser fetched up to about a second after the page loaded, so it is above the figures of `js-budget`.
+
+**Journeys run,** pictures not compared: on desktop-light `shell`, `access`, `deferred-menus`, `leave-guard`, `help`, `expenses`, `inventory`, `notifications`, `procurement`, `purchase-orders`, `project-handover` and `profile`, all passed; on the phone the same but `procurement` and `purchase-orders`, all passed but those of finding 1.
+
+**Not checked:** desktop-dark; the pictures, which are the prep's; the security suite, typecheck and lint, which were not run again; Lighthouse; a real phone or a screen reader. A customised role was checked by data, not signed in. `main` after `809114a64` is not in this branch. The database on 54331 has been used by journeys and needs to be fresh for the prep; the trial page and its build are removed.
