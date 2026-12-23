@@ -200,7 +200,24 @@ All ten findings of the review are fixed; none is left to report as open. No mig
 - **9:** the two lines of `grants.test.ts` moved above Q1's comment.
 - **10:** a component test holds an answer back; the journey's fixed second is now two drawn frames.
 
-@@TESTS@@
+**Tests, each run on the code as it stood before the fixes** (the old source files put back, the tests run, the files restored)
+
+| Test | Before the fix |
+|---|---|
+| `inbox-keys.test.tsx` (new, 12): the card focused before the page is ready; an earlier answer arriving on another card; the key falling as the list changes; J and K from the focused card; the question closing with its card; two similar replies; an enquiry's note; two answers that cross; Show more while a decision waits | these 9 failed: the question named another customer, the focus was moved, the question stayed or said nothing of the card, a decided card came back, the new cards vanished |
+| The same file: focus while the page is becoming ready; another answer arriving under an open question; the focus going on after a decision | these 3 passed: the review's table says the first two were right already, and the third is as before |
+| `ask-screen.test.tsx` (new, 8): the late answer (4), Back (4) | 5 failed; the ordinary answer, no second read of what the server read, and giving way to the person passed |
+| `knowledge.test.ts`: the archived group file in another company | failed: the reason was `file_missing` |
+| `knowledge-file-screen.test.tsx`: the archived recording's words | failed: it told the person to check file storage |
+
+The journeys' changes, and finding 2's proof in a browser, are still to run.
+
+**Checks**
+- `pnpm typecheck`, `pnpm copy-lint`, `pnpm build`, `pnpm format:check`: passed. `js-budget` passed: `/inbox` 210.8 of 211 kB, `/ask` 204.2 of 205, `/knowledge/files/[knowledgeFileId]` 202.9 of 204.
+- eslint: clean on `packages/domain/src/queries`, `packages/domain/tests/commands`, `packages/db/tests`, `apps/web/src`, `apps/web/e2e`.
+- `pnpm test`: passed (web 1,779 and 1 skipped, domain 4,252, contracts 377, db 208, ui 114).
+- `check-doc-links.py`: `bad 1`, this run file, linked from no document.
+- **`pnpm test:security` has no clean web part yet.** The one full run passed db (3,602 in 110 files) and domain (2,768 in 181 files), then was cut off in web by my own limit of 1,700 seconds, with no web failure up to there. Web run again alone on the same database: 757 passed, 3 skipped, 1 failed, `orchestrator-scan.test.ts`, "hands a call cut short on". That test expects its own project to be the longest unchanged of company 4, dates it 2000-01-01 and never removes it; the cut-off run had already passed it and left its two projects, which the database still shows, so the older one came first. It is the second run on one database, not this slice's code. Web is to run once more on a fresh database to show it.
 
 **Assumptions**
 - Finding 7: the smallest honest answer is a sentence, not a hidden button: the page cannot know the file is out of reach before it asks, and the definer was left alone.
@@ -208,6 +225,7 @@ All ten findings of the review are fixed; none is left to report as open. No mig
 - The question about a suggested quote shows when it was suggested, not the quote's lines: they are wide and stay on the card. Two quotes for one customer suggested in the same minute would read the same, but the question is always about the card in focus.
 
 **For the lead**
+- `orchestrator-scan.test.ts` fails on any second run on one database (above); it should remove its projects. Not this slice's file.
 - `/inbox` is at 210.8 of 211 kB (210.5 before this round), so what `main` brings at the merge may take it over. The first thing to load later would be the project facts of an Orchestrator card.
 - Component tests with keys, focus and held answers are new here: `apps/web/src/testing/mount.tsx`, in jsdom, which the lockfile already installs with Vitest. No package was added.
 - **Not fixed, seen on the way:** nothing on a draft's card says that the customer has written again since; that needs a new fact from the query. In Ask, deleting a conversation and choosing another before the answer comes closes the one chosen, as on `main`.
