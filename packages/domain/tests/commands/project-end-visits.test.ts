@@ -208,7 +208,7 @@ async function cancelledEvents(slotIds: readonly string[]) {
     (p) => p<{ id: string; slot_id: string; payload: Record<string, unknown> }[]>`
       select id::text as id, aggregate_id::text as slot_id, payload_json as payload
         from outbox_events
-       where type = 'projects.visit.cancelled' and aggregate_id = any(${[...slotIds]}::uuid[])`,
+       where type = 'projects.visit.cancelled' and aggregate_id = any(${[...slotIds]}::text[])`,
   );
 }
 

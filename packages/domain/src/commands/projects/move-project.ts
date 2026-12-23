@@ -10,6 +10,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { milestoneFacts, readMilestones, readProject } from '../../queries/projects/project-dto';
+import { cancelVisitsToCome, ENDED_VISIT_AUDIT_FIELDS } from '../../projects/end-visits';
 // J11 handover, warranty and the CMC register
 import { recordHandover } from '../../projects/handover';
 import { transition } from '../../state-machines/define-machine';
@@ -209,7 +210,7 @@ export const resumeProject = defineCommand({
 
 /**
  * `projects.project.complete`: an active project with every step done, handed over in the same
- * change (J11: the warranty per serial and the kit).
+ * change (J11: the warranty per serial and the kit), its visits still to come cancelled.
  */
 export const completeProject = defineCommand({
   name: 'projects.project.complete',
@@ -218,9 +219,14 @@ export const completeProject = defineCommand({
   peopleOnly: true,
   input: ProjectRefInput,
   output: ProjectDto,
-  auditFields: [...MOVE_AUDIT_FIELDS],
+  auditFields: [...MOVE_AUDIT_FIELDS, ...ENDED_VISIT_AUDIT_FIELDS],
   async handler(ctx, input) {
     const row = await moveProject(ctx, input, 'complete');
+    await cancelVisitsToCome(
+      ctx,
+      { id: row.id, entityId: row.entityId, endedAs: 'completed' },
+      personActor(ctx),
+    );
     ctx.emit({
       type: 'projects.project.completed',
       entityId: row.entityId,
@@ -235,8 +241,8 @@ export const completeProject = defineCommand({
 });
 
 /**
- * `projects.project.cancel`: an active or held project ends, with the reason; its order may then
- * have a new project made by hand.
+ * `projects.project.cancel`: an active or held project ends, with the reason, and its visits still
+ * to come with it; its order may then have a new project made by hand.
  */
 export const cancelProject = defineCommand({
   name: 'projects.project.cancel',
@@ -245,9 +251,14 @@ export const cancelProject = defineCommand({
   peopleOnly: true,
   input: ProjectReasonInput,
   output: ProjectDto,
-  auditFields: [...MOVE_AUDIT_FIELDS],
+  auditFields: [...MOVE_AUDIT_FIELDS, ...ENDED_VISIT_AUDIT_FIELDS],
   async handler(ctx, input) {
     const row = await moveProject(ctx, input, 'cancel');
+    await cancelVisitsToCome(
+      ctx,
+      { id: row.id, entityId: row.entityId, endedAs: 'cancelled' },
+      personActor(ctx),
+    );
     ctx.emit({
       type: 'projects.project.cancelled',
       entityId: row.entityId,

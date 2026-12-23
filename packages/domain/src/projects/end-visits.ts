@@ -45,7 +45,7 @@ export async function cancelVisitsToCome(
     const moved = transition(
       scheduleSlotMachine,
       { state: visit.state_before, startsAt: new Date(visit.starts_at) },
-      'project.end',
+      'project_end',
       { actor, now: ctx.now, params: { reason } },
     );
     ctx.audit({
