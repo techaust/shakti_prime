@@ -193,7 +193,7 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 #### Checks
 | Check | Result |
 |---|---|
-| Full security suite on its own database (54340) | the first run failed on one file that is not this slice's (below); the second is running |
+| Full security suite on its own database (54340) | The second run, unchanged code, ended `INTEGRATION PARTIAL (security dbverify)`: db 112 files, 3,602 passed; domain 183 files, 2,880 passed; web 71 files, 800 passed and 3 skipped. **The first run failed** on `tax.test.ts` alone, before its first test, so the web part did not run (see "Found on the way"). Vitest runs a file that failed first the next time, so the second pass does not show that the order fault is gone |
 | Unit tests | domain 4,300, contracts 378, db 208, web 2,014 passed and 1 skipped, tally-connector 148 and 1 skipped, ui 122, tokens 146, voice 51, voice-agent 62, copy-lint 20 |
 | `pnpm typecheck`, `pnpm lint` (whole repository), `format:check`, `copy-lint`, the document links | passed |
 | `db:generate`, `db:docs`, `machines:docs` | no changes; nothing left to commit |
