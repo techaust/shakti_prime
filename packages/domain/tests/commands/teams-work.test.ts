@@ -413,10 +413,9 @@ describe("work set for a lead's owner while the owner changes team", () => {
         await someoneWaits(2);
       }),
     );
-    expect((await both)?.map((r) => (r.status === 'fulfilled' ? 'done' : r.reason))).toEqual([
-      'done',
-      'done',
-    ]);
+    expect(
+      (await both)?.map((r) => (r.status === 'fulfilled' ? 'done' : String(r.reason))),
+    ).toEqual(['done', 'done']);
     const rows = await asMigrator(
       (m) => m<{ team: string | null; assignee: string }[]>`
         select team_id as team, assignee_id as assignee from tasks where opportunity_id = ${lead.id}`,
