@@ -390,6 +390,19 @@ test.describe('Save always answers, for the Executive', () => {
     // Choosing one answers it.
     await update.selectOption({ label: 'Order confirmed' });
     await expect(problem).toHaveCount(0);
+    // Save now sends the choice with the tick as it was left. It is stopped on its way, since the
+    // other journeys count on this company's updates as the seed left them.
+    const sent: string[] = [];
+    await page.route('**/settings/whatsapp-templates', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      sent.push(route.request().postData() ?? '');
+      return route.abort();
+    });
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatch(/"templateId":"[0-9a-f-]{36}"/);
+    expect(sent[0]).toContain('"isActive":false');
+    await expect(form.getByRole('alert')).toBeVisible();
   });
 });
 
