@@ -248,7 +248,7 @@ In the Linux image, at `6c91ae099`, before `main` was taken in the second time. 
 - **The Complete question at phone width** was looked at once, with a picture not kept: the visits' line stands above the papers' box, nothing cut off.
 
 #### Checks
-**Not finished when this was pushed:** lint, format, copy-lint, the unit suites, build, the page budget and the full security suite. Done at `a0d37492a`: `db:generate` with no changes, and typecheck (12 of 12).
+**Not finished when this was pushed:** copy-lint, the unit suites, build, the page budget and the full security suite. Done at `a0d37492a`: `db:generate` with no changes, typecheck (12 of 12), the whole lint and the format check, each clean.
 
 #### Plans
 On 45,000 offers in a throwaway database, rolled back: the hold reads `visit_offers` by a bitmap of `visit_offers_action_idx` and `visit_offers_thanks_action_idx` (0.08 ms); a page of 50 cards the same way, then `projects_entity_state_updated_idx` (0.7 ms).
