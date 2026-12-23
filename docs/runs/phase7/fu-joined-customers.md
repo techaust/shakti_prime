@@ -186,16 +186,53 @@ Right already, so the claim does not cover them: contacts, sites, leads, quotes,
 
 ## Review
 
-### 23-12-2026, seat 5 (lane 614), unfinished
-Reviewed at `96d7f45fc`, on this slot's own database made from nothing. Scope: the join and its undo by data, the trigger, the payments' guard, every role and agent.
+### 23-12-2026, seat 5 (lane 614)
+Tier A, the first of two reviews; the other was not read. Reviewed at `96d7f45fc` on this slot's own Postgres, migrated from nothing. **No critical or high finding: nothing here blocks the merge.** Three are medium, and finding 2 is a small fix inside this slice.
 
-| # | Severity | Where | What fails | Fix | Evidence |
-|---|---|---|---|---|---|
-| 1 | medium | `packages/db/migrations/0415_fu_joined_customers_rls.sql`, triggers on `dealer_terms` and `dealer_outstanding` | A dealer's figures entered for the joined dealer while the join runs become the **kept** dealer's current ones. The join itself leaves such rows on the joined dealer when the kept one has its own; the trigger moves them. | No trigger on these two tables, or redirect only where the kept dealer has no row of its own in the company | ran |
-| 2 | medium | same file, the undo's update of `warranty_claims` (`or exists ... customer_sites`) | A claim raised after the join on the **kept** customer's own product, standing at a site that came with the joined one, goes to the joined customer. Its product stays with the kept one, and the claim can't go on. | Use the site only when the claim names no product | ran |
+`0415` below is `packages/db/migrations/0415_fu_joined_customers_rls.sql`. All seven were run, not only read; what they say of `main` is by reading.
 
-Random joins, undos and new work (4 runs, 160 rounds, 792 joins, 2,311 new rows): every row that existed before went home after every join was undone, and no paper, payment, project, product or claim was parted from what it belongs to. Finding 2 needs a claim whose site and product are of two customers, which those runs did not make.
+| # | Severity | Where | What fails | Smallest fix |
+|---|---|---|---|---|
+| 1 | medium | `0415:153-159`, the triggers on `dealer_outstanding` and `dealer_terms` | Accounts save the joined dealer's figures while the join runs. The entry waits, then lands on the **kept** dealer as its newest. Run with the real commands: the kept dealer went from a limit of ₹50,000 owing ₹4,80,000 to a limit of ₹9,00,000 owing nothing, which its next order is checked against. The join's own rule keeps the kept dealer's figures current, and on `main` such a row stays on the joined dealer. Only a save that overlaps the join does this; one made after it is refused. | In the trigger, leave a row of these two tables where it is when the kept dealer has its own in that company. DATABASE §4.1's line on the trigger changes with it |
+| 2 | medium | `0415:768-775`, the undo's update of `warranty_claims` | After a join, a claim is raised on the kept customer with a site that came from the joined one, and the kept customer's **own** product is identified on it (`inventory.warranty.raise`, then `identify_serial`). The undo sends the claim to the joined customer and leaves the product with the kept one. If a replacement was given, that goes to the joined customer too (`0415:777-786`; that state was set by SQL). A claim raised straight on the kept customer's product where it stands at such a site (the product's site was set by SQL) goes the same way, and then refuses its own serial: `warranty_serial_other_customer`. | Go by the site only when the claim names no product (`x.serial_id is null and exists (... customer_sites ...)`), and test it |
+| 3 | medium | `app.import_accounts_in_use()` (latest text in `0151_audit_sales_rls.sql`), not this slice's file | One person imports customers, joins an older customer into an imported one, then rolls the import back. The kept customer holds a paper and a product but does not count as in use, so it is archived. Both customers are then closed, and the undo is refused with `merge_undo_later_first`, which is not the reason. Neither can be opened again from the app. The gap is on `main`; papers and products now move into it. | Count a customer with a live join (`customer_merges.kept_account_id`, `undone_at is null`) as in use |
+| 4 | low | `packages/domain/src/commands/crm/route-enquiry.ts:85` | An enquiry passed to a colleague during the join does not wait, and its Agent Inbox item stays on the closed customer. `inbox_items` has no key to a customer, so it has no trigger, and the coverage test's check for late writes reads foreign keys only. | Hold the customer in that command, or follow the join for `inbox_items` too |
+| 5 | low | `0415:806-835` | Two customers of company 2 joined into one that has no dealings there, then both undone: the kept customer keeps a relationship with company 2 and nothing in it, so that company's people see it. | Remove the copy when the last join that needed it is undone, or accept it in DATABASE |
+| 6 | low | `app.recon_candidates()` (latest text in `0325_tc3_reconciliation_rls.sql`), not this slice's file | A receipt from Tally with the joined customer's GST number no longer finds its order, because the order now hangs on a customer with another number. Seen for confirmed, dispatched and invoiced orders. Accounts must match it by hand. An order not paid yet has this on `main`; a paid one could not be joined there. | Also look through the customers joined into the order's customer |
+| 7 | low | `packages/domain/src/commands/crm/merges.ts:60` | The join's audit row counts eight kinds and none of the new ones, so it does not say that payments, projects or identity papers moved. Their ids are in `customer_merges`, except payments and loans, which follow their order. | Add the new counts to `movedCounts`, `movedFields` and `auditFields` |
 
-The trigger's cost, 60,134 customers and 20,071 live joins: 10,000 products 0.72 s with it and 0.69 s without; 10,000 files 0.54 s and 0.46 s.
+**What was proved, by data**
 
-Proved so far: 19 roles, each in company 1 and in all four, tried the two commands, the two definers and a direct update of the customer on 21 tables with and without the join's setting.
+| Question | What was run | Result |
+|---|---|---|
+| Who can join or undo | All 19 roles of the seed (11 people, 6 agents, the workers and the Tally connector), each in company 1 and in all four: both commands and both definers called directly | Only an Executive or a General Manager with every company of the pair joined it. A Sales Team Lead did for customers and leads of their own team. A person of one company got `other_company`; all others `forbidden`, `people_only` or 42501 |
+| Can the trigger or the setting move a row | The same 38 principals: a direct update of the customer on 21 tables, with and without `app.customer_merge` set; direct calls of the trigger function, the payments' guard and `app.joined_customers()` | 1,710 of 1,710 refused (42501). The pair's rows were unchanged |
+| Everything that names a customer | My own reading of the catalogue's foreign keys against the builder's 31 columns, and a search of every id, text and json column for 60 joined customers' ids | The same list. Only the builder's stated leftovers were found |
+| Joins and undos of four customers, with new work between them | 160 random rounds: 792 joins, 792 undos, 2,311 pieces of new work (leads, orders, projects, deliveries, papers, claims, notes, reversed payments), 18 rules checked after each step | No rule broken, and every row that existed before was home after the last undo. These rounds never identified a product on a claim, so they do not reach finding 2 |
+| Joins of joins | A into K into L with B into L, undone out of order; and two customers into one, the first undone first | The wrong order is refused; all rows went home but for finding 5 |
+| A join during another write | Two real sessions on each of the 15 tables, the write first and the join first (30 cases) | 28 landed on the kept customer. The other two, a dealer's terms and outstanding written first, stayed on the joined dealer by the join's rule |
+| A payment being linked during a join | 5 times, the order locked first | The payment was saved and the join refused with "try again" (`concurrent_change`), then worked. The same happens with the payments' trigger off, so the trigger is not the cause |
+| Paid orders | Draft, confirmed, dispatched, invoiced and closed, joined and undone | The payment always went with its order and came back; no other change |
+
+**What the trigger costs** (60,134 customers, 20,071 live joins, 10,000 rows a statement)
+
+| Write | With the trigger | Without |
+|---|---|---|
+| Products | 0.70 to 0.72 s | 0.68 to 0.70 s |
+| Files | 0.52 to 0.55 s | 0.46 to 0.47 s |
+| Files naming a joined customer | 0.73 s | not run |
+
+That is under 0.01 ms a row for an ordinary write.
+
+**The builder's tests**
+- `customer-merge-coverage`, `duplicates` and `payment-customer` pass, on a database worn by the scripts above.
+- `phase4-sweep` passes 69 of 69 with a longer limit. One case first ran out of its 20 seconds, on a database where I had left about 5,500 customer papers.
+- Two rules broken on purpose (the trigger off on `projects`, and an undo that leaves reminders behind) failed one test each. Both were put back and compared with the original.
+
+**Not checked**
+- The journeys were not run: this session cannot sign in to them. `duplicates.spec.ts` was read; for `privacy.spec.ts` and `customers.spec.ts` only the list of tests was. The first checks the new sentences and an undo for a pair with leads only, not one with papers or payments.
+- No screenshot was looked at.
+- The erasure through joins was read, not tried. The words and counts of the question were read only.
+- Not run here: the whole security suite, lint, typecheck and build.
+- A write that overlaps an **undo** was reasoned through, not run.
+- `main` now has its own `0414` and `0415`, so the prep renumbers both migrations. I searched `main`'s `0414` and `0415` for the join's setting only and found none.
