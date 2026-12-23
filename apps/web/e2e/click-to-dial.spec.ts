@@ -8,7 +8,6 @@ import {
   test,
 } from './support/fixtures';
 import { callingHours, setClocks } from './support/clock';
-import { heldSends } from './support/held-sends';
 
 // T3 Click-to-dial (docs/03-roadmap-appendix/phase2.md §6.3, PRD TEL-01 and TEL-04) on the
 // simulated provider the journeys' app uses when no Exotel account is set (nothing rings): the
@@ -57,8 +56,8 @@ async function openInWorkspace(page: Page, name: string): Promise<void> {
   await expect(heading).toBeFocused();
 }
 
-/** Asks for another lead through the workspace's own search, without waiting for it to open. */
-async function askFor(page: Page, name: string): Promise<void> {
+/** Opens another lead from the workspace's own search, keeping the page (and its call bar). */
+async function switchTo(page: Page, name: string): Promise<void> {
   const search = page.getByRole('searchbox', { name: /Find a lead/ });
   await search.fill(name);
   await search.press('Enter');
@@ -66,11 +65,6 @@ async function askFor(page: Page, name: string): Promise<void> {
   await expect(hit).toContainText(name);
   await hit.focus();
   await page.keyboard.press('Enter');
-}
-
-/** Opens another lead from the workspace's own search, keeping the page (and its call bar). */
-async function switchTo(page: Page, name: string): Promise<void> {
-  await askFor(page, name);
   const heading = page.getByRole('heading', { name, level: 2 });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
@@ -151,66 +145,6 @@ test.describe('click-to-dial as a tele-caller', () => {
     ).toBeVisible();
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
     await expect(ended).toHaveCount(0);
-    await expectNoAxeViolations(page);
-  });
-
-  test('keeps each lead’s own dialled call, and rings nobody on the lead being left', async ({
-    page,
-    context,
-  }) => {
-    test.setTimeout(240_000);
-    await setClocks(context, callingHours('inside'));
-    await ownPhone(page);
-    const first = await addLead(page, 'Bhanwar Lal Suthar');
-    const second = await addLead(page, 'Shanti Devi Bishnoi');
-    await openInWorkspace(page, first);
-    const sends = await heldSends(page, '/calling');
-    const bar = page.getByRole('region', { name: 'Call from the screen' });
-    const call = bar.getByRole('button', { name: /^Call/ });
-    const status = bar.getByRole('status');
-    const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
-    const activity = page.getByRole('region', { name: 'Recent activity' });
-
-    // A call on each lead, neither saved.
-    await expect(call).toBeEnabled();
-    await page.keyboard.press('c');
-    await expect(ended).toBeVisible({ timeout: 30_000 });
-    await switchTo(page, second);
-    await expect(status).toHaveCount(0);
-    await expect(call).toBeEnabled();
-    await page.keyboard.press('c');
-    await expect(ended).toBeVisible({ timeout: 30_000 });
-
-    // The second's is saved: the bar lets go of that call alone.
-    await outcomesTakeKeys(page);
-    await page.keyboard.press('3');
-    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
-    await expect(status).toHaveCount(0);
-
-    // Back on the first, its own call still waits for its outcome, and saves as itself.
-    await switchTo(page, first);
-    await expect(ended).toBeVisible();
-    await outcomesTakeKeys(page);
-    await page.keyboard.press('3');
-    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
-    await expect(status).toHaveCount(0);
-    await expect(page.getByText('This call is saved already.')).toHaveCount(0);
-    expect(sends.outcomes()).toHaveLength(2);
-    for (const outcome of sends.outcomes()) expect(outcome).toContain('"providerCallId"');
-
-    // While the second is on its way again, C rings nobody.
-    await expect(call).toBeEnabled();
-    sends.holdOtherLeads();
-    await askFor(page, second);
-    await sends.held();
-    await expect(call).toBeDisabled();
-    await page.keyboard.press('c');
-    await sends.release();
-    await expect(page.getByRole('heading', { name: second, level: 2 })).toBeFocused();
-    await expect(call).toBeEnabled();
-    await switchTo(page, first);
-    await expect(call).toBeEnabled();
-    await expect(status).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 

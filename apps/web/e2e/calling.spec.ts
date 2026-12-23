@@ -19,7 +19,7 @@ function freshMobile(): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
 }
 
-/** A lead of the tele-caller's own, added through the lead form; answers the customer's name. */
+/** A lead of the caller's own, added through the lead form; answers the customer's name. */
 async function addLead(page: Page, first: string): Promise<string> {
   const name = `${first} ${String(Date.now()).slice(-6)}`;
   await page.goto('/leads/new');
@@ -179,6 +179,12 @@ test.describe('calling as a tele-caller', () => {
     await page.keyboard.press('n');
     await expect(page.getByRole('heading', { level: 2, name: qualified })).toHaveCount(0);
   });
+});
+
+// The Lead Converter works the same screen. The leads added here are hers: the tele-caller's list is
+// the one whose weight is measured (leads.spec.ts), so each lead left on it counts there.
+test.describe('calling as a Lead Converter', () => {
+  test.use(signedInAs('converter'));
 
   test('saves nothing on the lead being left while another is on its way', async ({
     page,
