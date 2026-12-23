@@ -155,7 +155,7 @@ export function CommandPalette({
             key={group.id}
             heading={group.heading}
             forceMount={group.prefiltered === true}
-            className="[&_[cmdk-group-heading]]:text-text-subtle [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium"
+            className="[&_[cmdk-group-heading]]:text-text-subtle [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-caption [&_[cmdk-group-heading]]:font-medium"
           >
             {group.items.map((item) => (
               <Command.Item
@@ -180,7 +180,7 @@ export function CommandPalette({
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.hint === undefined ? null : (
                   // On a phone these words give way, so a name or a number is read whole.
-                  <span className="text-text-muted text-xs max-md:max-w-3/10 max-md:shrink-0 max-md:truncate">
+                  <span className="text-text-muted text-caption max-md:max-w-3/10 max-md:shrink-0 max-md:truncate">
                     {item.hint}
                   </span>
                 )}
