@@ -5,9 +5,9 @@
 | Branch | `fix/fu-settings-safety` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): settings of a company, keys and connectors |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 469) and points 3 to 10 (lane 535) built by seat 13, Opus 5.6 at high |
-| State | done: points 1 to 10 built with their journeys; the security suite is not proven green, since its database holds rows of a stopped run |
-| Next step | the security suite on a fresh database, the pictures (`e2e:snap`), then the review |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 469) and points 3 to 10 (lane 535) built by seat 13, reviewed (lane 643) and fixed (lane 658) by seat 11, all Opus 5.6 at high |
+| State | fixes done: all twelve findings of the review, the security suite green on an empty database; pictures not made |
+| Next step | a second look at the leave guard by another seat (recommended), then the prep: `main` in, the pictures (`e2e:snap`), the two other guards replaced once they are on `main` |
 
 ## Brief
 Settings that save something other than what the person sees, and strong actions on one press. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`. **Needs:** nothing unmerged.
@@ -196,9 +196,22 @@ The first unit run found that `docs/data/data-dictionary.md` had been stale sinc
 
 ### Fixes, 23-12-2026, seat 11 (lane 658, cloud)
 
-All twelve findings are fixed. **The review and these fixes are both of seat 11** (two agents, neither built the slice), so whether another seat checks them again is the lead's to decide. No migration, table, policy or permission changed. No skill was loaded.
+All twelve findings are fixed. No migration, table, policy or permission changed. No skill was loaded.
 
-**Finding 1 is fixed another way than the review says.** It asks for a history entry of the page's own. I tried that with Chrome's own Back button (a real mouse press on the toolbar): the second Back passed over the page's entry, and over the pages before it, and the changes were gone. Chrome skips an entry a page adds with no press between. Playwright and CDP do not skip it, so no journey would have shown it. Instead the guard lets Back land, keeps it from the router and goes back: a small script in the root layout hears each Back before Next.js does. With the same real presses, five Backs and then three quick ones all stayed on the page, with the change and the scroll position kept, and *Leave* went one page back. The page adds nothing to the history, so nothing is left behind after a save, an undo or a reload.
+**Four things to know first:**
+- **I recommend that another seat checks the guard again.** The review and these fixes are both of seat 11 (two agents, neither built the slice), and the whole app keeps this guard.
+- **Finding 1 is fixed by a script in `app/layout.tsx`, so it runs on every page of the app,** the public pages and sign-in included (next paragraph).
+- **A role's page is at 206,990 of its 207,000 bytes.** The next change to it, or to what every page shares, breaks the limit. This is for the lead and for vs-shell, whose shell code is on that page too.
+- **Journeys ran by mistake, so the database was replaced.** My filter `settings-safety` matched the worktree's own path, and about 220 journeys of other files ran on desktop light before I stopped them. They used up rows other journeys need. The lead made 54332 again, and the journeys below ran on it.
+
+**Finding 1, and why it is not fixed as the review says.** The review asks for a history entry of the page's own. With Chrome's own Back button, the second Back passed over that entry, and over the pages before it, and the changes were gone: Chrome skips an entry a page adds with no press between. Instead the guard lets Back land, keeps it from the router, and goes back to the page.
+- **Why the root layout:** Next.js puts the page before on the screen as soon as it hears `popstate`, and what was typed goes. A window calls its listeners in the order they were added, so the guard must be added before Next.js starts. A person can come from any page to a guarded one without a new load, so a script on the guarded page alone would be too late.
+- **On a page with nothing unsaved** it sends one `historymove` event that nobody hears, and the router goes on as before. It adds nothing to the history, so nothing is left behind after a save, an undo or a reload.
+- **Content policy:** an inline script with the request's nonce, as the theme's script already is. The policy itself is not changed.
+- **Size:** 129 characters in the page's HTML, and none of a page's JavaScript budget.
+- **Playwright's Back cannot test this.** It goes to a history entry by its id, as CDP does, and never skips one. The journeys guard the rest of the behaviour.
+- **To repeat the real Back:** run Playwright's full Chromium (`channel: 'chromium'`, `headless: false`) under `xvfb-run -s "-screen 0 1400x1000x24"` with a 1280 by 700 viewport. Press the toolbar's Back at x 30, y 62 with libXtst (`XTestFakeMotionEvent`, `XTestFakeButtonEvent`, called from Python's `ctypes`). Between presses read only CDP's `Page.getNavigationHistory`, since anything evaluated in the page counts as a press.
+- **What it showed:** the page's own entry was lost at the second Back. With this fix five Backs, then three quick ones, all stayed, with the change and the scroll position kept, and *Leave* went one page back.
 
 | # | What it does now | Test, seen to fail before the fix |
 |---|---|---|
@@ -243,7 +256,7 @@ The guard adds about 1 kB to a page's first load, where fu-stock-truth fetched i
 
 **For the prep:**
 - `fix/fu-test-suites` changes the same command: keep its `assertTallyGroupScope()` and this comparison. Its tests call `retireTallyConnectorKey` with the connector only, and need the two hints.
-- **Budgets with almost nothing left:** a role's page is 206,990 of 207,000 bytes, Tally connector 204,997 of 205,000, Lead sources 209,957 of 210,000. None was raised. `main` has moved since, so measure again after the merge.
+- **Two more budgets with almost nothing left:** Tally connector 204,997 of 205,000, Lead sources 209,957 of 210,000. No limit was raised. `main` has moved since, so measure again after the merge.
 - **Pictures:** no Linux baseline was made. `tax-rates-one-company` changes (its words). The other pictures of these screens should not, since nothing at rest moved; the pictures this slice already named are still to be made.
 
 **Not a finding, not changed:** *Turn off* a website key and *Disconnect* a form also leave the old row after a refusal, as finding 10 describes for Tally. `ConfirmCommand` now has `onRefused` for it.
