@@ -46,6 +46,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   // does not, so it is refused here; documents.test.ts covers its writers.
   // Q1: a sheet of QR labels, stored by the render worker.
   label_sheet: { key: 'files.process', scope: 'entity' },
+  // The labels of a dispatch's packages, stored by the render worker as the other labels are.
+  package_label_sheet: { key: 'files.process', scope: 'entity' },
   // J6: a quality check's photo, taken by whoever writes the project.
   qc_photo: { key: 'projects.write', scope: 'own' },
   // U2: a purchase order's PDF, stored by the render worker.
@@ -86,6 +88,7 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   vendor_quote: 'procurement.rate.read',
   // Q1: a sheet of QR labels.
   label_sheet: 'inventory.stock.move',
+  package_label_sheet: 'inventory.stock.move',
   // J6: a quality check's photo, read with the project.
   qc_photo: 'projects.read',
   // U2: a purchase order's PDF prints its rates.
@@ -146,6 +149,15 @@ let customer: string;
 /** One ready file of every purpose in companies 1 and 2, uploaded by `uploader`. */
 const files = new Map<string, { purpose: FilePurpose; entityId: number }>();
 
+/**
+ * Where a file's bytes are said to be: a package label's file must name its own
+ * (`files_package_label_key_check`), as `uploadKey()` makes it.
+ */
+const keyOf = (entityId: number, purpose: FilePurpose, id: string): string =>
+  purpose === 'package_label_sheet'
+    ? `${String(entityId)}/${purpose}/${id}.pdf`
+    : `files/${id}.pdf`;
+
 async function insertFile(
   entityId: number,
   purpose: FilePurpose,
@@ -158,7 +170,7 @@ async function insertFile(
     (
       m,
     ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, account_id, created_by)
-      values (${id}, ${entityId}, ${purpose}, 'test', ${`files/${id}.pdf`}, 'file.pdf', 'application/pdf', 10, ${SHA}, ${status}, ${account}, ${createdBy})`,
+      values (${id}, ${entityId}, ${purpose}, 'test', ${keyOf(entityId, purpose, id)}, 'file.pdf', 'application/pdf', 10, ${SHA}, ${status}, ${account}, ${createdBy})`,
   );
   return id;
 }
@@ -276,7 +288,7 @@ describe('a file is created by the permission its purpose names', () => {
       const row = { entity_id: 1, status: 'pending', created_by: principal.id, ...overrides };
       const id = newId();
       return tx.execute(sql`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
-        values (${id}, ${row.entity_id}, ${purpose}, 'test', ${`files/${id}.pdf`}, 'f.pdf', 'application/pdf', 1, ${SHA}, ${row.status}, ${row.created_by})`);
+        values (${id}, ${row.entity_id}, ${purpose}, 'test', ${keyOf(row.entity_id, purpose, id)}, 'f.pdf', 'application/pdf', 1, ${SHA}, ${row.status}, ${row.created_by})`);
     }).then(
       () => true,
       () => false,
@@ -457,5 +469,244 @@ describe('the retired files’ definers (docs/05-database.md §6.10)', () => {
       select has_function_privilege('readonly_reporter', 'app.retired_files_due(text, timestamptz, integer)', 'EXECUTE') as reporter,
              has_function_privilege('app_reader', 'app.retired_files_gone(smallint, uuid[], timestamptz)', 'EXECUTE') as reader`);
     expect(row).toEqual({ reporter: false, reader: false });
+  });
+});
+
+describe('the package labels’ definers (docs/05-database.md §6.10)', () => {
+  const worker = (entityIds: number[]) =>
+    principalFor('system:workers', entityIds, { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+
+  /** A file as the store and the worker leave it, stored `age` ago by the database's clock. */
+  async function stored(
+    bucket: string,
+    entityId: number,
+    purpose: FilePurpose,
+    age: string,
+    { status = 'ready', scan = null }: { status?: string; scan?: string | null } = {},
+  ): Promise<string> {
+    const id = newId();
+    const account = purpose === 'customer_document' ? customer : null;
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, scan_result, account_id, created_by, created_at, updated_at)
+        values (${id}, ${entityId}, ${purpose}, ${bucket}, ${`${String(entityId)}/${purpose}/${id}.pdf`},
+                'file.pdf', 'application/pdf', 10, ${SHA}, ${status}, ${scan}::text::jsonb, ${account},
+                ${uploader.id}, now() - ${age}::interval, now() - ${age}::interval)`,
+    );
+    return id;
+  }
+
+  /** What `app.<fn>` offers the caller, a cut-off of now unless another is given. */
+  const due = (
+    who: Principal,
+    bucket: string,
+    fn: 'package_labels_due' | 'retired_files_due' = 'package_labels_due',
+    before = sql`now()`,
+    limit = 500,
+  ) =>
+    asPrincipal(who, async ({ tx }) => {
+      const rows = (await tx.execute(
+        sql`select file_id::text, entity_id, bucket, key
+              from app.${sql.raw(fn)}(${bucket}, ${before}, ${limit})`,
+      )) as unknown as { file_id: string; entity_id: number; bucket: string; key: string }[];
+      return [...rows];
+    });
+  const gone = (who: Principal, entityId: number | null, ids: string[], before = sql`now()`) =>
+    asPrincipal(who, async ({ tx }) => {
+      const rows = (await tx.execute(
+        sql`select app.package_labels_gone(${entityId}::smallint, ${`{${ids.join(',')}}`}::uuid[],
+                                           ${before})::text as id`,
+      )) as unknown as { id: string }[];
+      return rows.map((r) => r.id);
+    });
+  const deleted = async (ids: string[]) =>
+    (
+      await asMigrator(
+        (m) => m<{ id: string }[]>`
+          select id::text from files where id = any(${ids}::uuid[]) and deleted_at is not null`,
+      )
+    ).map((r) => r.id);
+
+  it('offer and mark a package label’s file alone, among an old file of every purpose', async () => {
+    const bucket = `labels-${newId()}`;
+    const made: { id: string; purpose: FilePurpose; entityId: number }[] = [];
+    for (const entityId of [1, 2]) {
+      for (const purpose of FILE_PURPOSES) {
+        made.push({ id: await stored(bucket, entityId, purpose, '31 days'), purpose, entityId });
+      }
+    }
+    // Beside them, a proof page a newer one replaced, which the other definer offers.
+    const replaced = await stored(bucket, 1, 'print_proof', '31 days', {
+      status: 'rejected',
+      scan: '{"rejectReason": "file_replaced"}',
+    });
+    const of = (purpose: FilePurpose, entityId = 1) => {
+      const file = made.find((f) => f.purpose === purpose && f.entityId === entityId);
+      if (file === undefined) throw new Error(`no ${purpose} of company ${String(entityId)}`);
+      return file.id;
+    };
+    const sheet = of('package_label_sheet');
+    const offered = (await due(worker([1]), bucket)).map((r) => r.file_id);
+    // The papers nearest to it: the challan it travels with, the photo of its arrival, the other
+    // labels and the quote are never offered.
+    for (const purpose of ['challan_pdf', 'arrival_photo', 'label_sheet', 'quote_pdf'] as const) {
+      expect(offered, purpose).not.toContain(of(purpose));
+    }
+    expect(await due(worker([1]), bucket)).toEqual([
+      { file_id: sheet, entity_id: 1, bucket, key: `1/package_label_sheet/${sheet}.pdf` },
+    ]);
+    // And the reverse: the replaced files' definer never answers a package label's file.
+    expect((await due(worker([1]), bucket, 'retired_files_due')).map((r) => r.file_id)).toEqual([
+      replaced,
+    ]);
+
+    const every = [...made.map((f) => f.id), replaced];
+    expect(await gone(worker([1]), 1, every)).toEqual([sheet]);
+    expect(await deleted(every)).toEqual([sheet]);
+    // Marked once: it is offered no more, and marked no more.
+    expect(await due(worker([1]), bucket)).toEqual([]);
+    expect(await gone(worker([1]), 1, every)).toEqual([]);
+    // Its row stays, `ready` as it was; the other company's waits for its own turn.
+    const [row] = await asMigrator(
+      (m) => m<{ status: string }[]>`select status from files where id = ${sheet}`,
+    );
+    expect(row?.status).toBe('ready');
+    expect((await due(worker([2]), bucket)).map((r) => r.file_id)).toEqual([
+      of('package_label_sheet', 2),
+    ]);
+  });
+
+  it('offer such a file whatever its status, from the bucket named alone, as many as asked', async () => {
+    const bucket = `labels-${newId()}`;
+    const ids = [
+      await stored(bucket, 1, 'package_label_sheet', '31 days'),
+      await stored(bucket, 1, 'package_label_sheet', '40 days', { status: 'pending' }),
+      await stored(bucket, 1, 'package_label_sheet', '400 days', {
+        status: 'rejected',
+        scan: '{"rejectReason": "file_infected"}',
+      }),
+    ];
+    const elsewhere = await stored(`${bucket}-2`, 1, 'package_label_sheet', '31 days');
+    const listed = (await due(worker([1]), bucket)).map((r) => r.file_id);
+    expect(listed.sort()).toEqual([...ids].sort());
+    expect((await due(worker([1]), `${bucket}-2`)).map((r) => r.file_id)).toEqual([elsewhere]);
+    expect(await due(worker([1]), bucket, 'package_labels_due', sql`now()`, 2)).toHaveLength(2);
+    expect(await due(worker([1]), bucket, 'package_labels_due', sql`now()`, 0)).toEqual([]);
+  });
+
+  it('keep every file 30 days by the database’s clock, whatever cut-off the caller passes', async () => {
+    const bucket = `labels-${newId()}`;
+    const young = await stored(bucket, 1, 'package_label_sheet', '29 days 23 hours');
+    const old = await stored(bucket, 1, 'package_label_sheet', '30 days 1 minute');
+    for (const before of [sql`now()`, sql`now() + interval '10 years'`]) {
+      const offered = await due(worker([1]), bucket, 'package_labels_due', before);
+      expect(offered.map((r) => r.file_id)).toEqual([old]);
+    }
+    // An earlier cut-off still holds, and with none nothing is due.
+    for (const before of [sql`now() - interval '31 days'`, sql`null::timestamptz`]) {
+      expect(await due(worker([1]), bucket, 'package_labels_due', before)).toEqual([]);
+      expect(await gone(worker([1]), 1, [young, old], before)).toEqual([]);
+    }
+    expect(await gone(worker([1]), 1, [young, old], sql`now() + interval '10 years'`)).toEqual([
+      old,
+    ]);
+    expect(await deleted([young, old])).toEqual([old]);
+  });
+
+  it('go by a purpose, a date and a key the worker itself cannot change', async () => {
+    const bucket = `labels-${newId()}`;
+    const sheet = await stored(bucket, 1, 'package_label_sheet', '1 day');
+    const challan = await stored(bucket, 1, 'challan_pdf', '31 days');
+    const update = (id: string, set: ReturnType<typeof sql>) =>
+      asPrincipal(worker([1]), ({ tx }) =>
+        tx.execute(sql`update files set ${set} where id = ${id}`),
+      );
+    for (const set of [
+      sql`purpose = 'package_label_sheet'`,
+      sql`created_at = now() - interval '31 days'`,
+      sql`deleted_at = now()`,
+    ]) {
+      expect(await failure(update(challan, set))).toMatch(/permission denied/);
+      expect(await failure(update(sheet, set))).toMatch(/permission denied/);
+    }
+    // Another paper's key, another company's, or another label file's.
+    const others = [
+      `1/challan_pdf/${challan}.pdf`,
+      `2/package_label_sheet/${sheet}.pdf`,
+      `1/package_label_sheet/${newId()}.pdf`,
+    ];
+    for (const key of others) {
+      expect(await failure(update(sheet, sql`key = ${key}`)), key).toMatch(
+        /files_package_label_key_check/,
+      );
+      const insert = asPrincipal(worker([1]), ({ tx }) =>
+        tx.execute(sql`insert into files (id, entity_id, purpose, bucket, key, name, content_type,
+                                          size, sha256, status, created_by)
+          values (${newId()}, 1, 'package_label_sheet', ${bucket}, ${key}, 'f.pdf', 'application/pdf',
+                  1, ${SHA}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`),
+      );
+      expect(await failure(insert), key).toMatch(/files_package_label_key_check/);
+    }
+  });
+
+  it('are the only way to such a file: it is never marked replaced, so never offered an hour later', async () => {
+    const bucket = `labels-${newId()}`;
+    const sheet = await stored(bucket, 1, 'package_label_sheet', '5 days');
+    const refuse = (reason: string) =>
+      asPrincipal(worker([1]), ({ tx }) =>
+        tx.execute(sql`update files set status = 'rejected',
+                         scan_result = ${JSON.stringify({ rejectReason: reason })}::jsonb
+                        where id = ${sheet}`),
+      );
+    expect(await failure(refuse('file_replaced'))).toMatch(
+      /files_package_label_never_replaced_check/,
+    );
+    // Refused for never being recorded, it still waits its 30 days.
+    await refuse('file_upload_abandoned');
+    expect(await due(worker([1]), bucket)).toEqual([]);
+  });
+
+  it('answer the worker alone, for a company in its request', async () => {
+    const bucket = `labels-${newId()}`;
+    const sheet = await stored(bucket, 1, 'package_label_sheet', '31 days');
+    const refused = { cause: { code: '42501' } };
+    for (const person of [
+      await createTestPrincipal('executive', [1]),
+      await createTestPrincipal('inventory_manager', [1]),
+      principalFor('agent:triage', [1]),
+    ]) {
+      await expect(due(person, bucket)).rejects.toMatchObject(refused);
+      await expect(gone(person, 1, [sheet])).rejects.toMatchObject(refused);
+    }
+    // Another company's worker: nothing listed, nothing marked, and this company refused.
+    expect(await due(worker([2]), bucket)).toEqual([]);
+    expect(await gone(worker([2]), 2, [sheet])).toEqual([]);
+    await expect(gone(worker([2]), 1, [sheet])).rejects.toMatchObject(refused);
+    await expect(gone(worker([1]), null, [sheet])).rejects.toMatchObject(refused);
+    const many = Array.from({ length: 501 }, () => newId());
+    await expect(gone(worker([1]), 1, many)).rejects.toMatchObject({ cause: { code: '22023' } });
+    // With no request context at all, neither answers.
+    await expect(
+      withoutContext(sql`select * from app.package_labels_due(${bucket}, now(), 10)`),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      withoutContext(
+        sql`select app.package_labels_gone(1::smallint, ${`{${sheet}}`}::uuid[], now())`,
+      ),
+    ).rejects.toMatchObject(refused);
+    expect(await deleted([sheet])).toEqual([]);
+
+    const [row] = await withoutContext<Record<string, boolean>>(sql`
+      with f(name, sig) as (values
+        ('due', 'app.package_labels_due(text, timestamptz, integer)'),
+        ('gone', 'app.package_labels_gone(smallint, uuid[], timestamptz)'))
+      select bool_or(has_function_privilege('readonly_reporter', sig, 'EXECUTE')) as reporter,
+             bool_or(has_function_privilege('public', sig, 'EXECUTE')) as public,
+             bool_or(has_function_privilege('app_reader', sig, 'EXECUTE')) filter (where name = 'due') as reader_due,
+             bool_or(has_function_privilege('app_reader', sig, 'EXECUTE')) filter (where name = 'gone') as reader_gone
+        from f`);
+    expect(row).toEqual({ reporter: false, public: false, reader_due: true, reader_gone: false });
   });
 });

@@ -772,6 +772,17 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:project_manager' },
     args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
   },
+  'app.merge_customers(uuid,uuid,uuid,smallint,uuid)': {
+    of: 'D1, the customer merge, which moves projects and papers too',
+    people: true,
+    control: { by: 'owner:executive' },
+    // The sweep's customer, with its orders, projects and payments, into the fixture's.
+    args: () => ({
+      1: uuid(matrixId(1, 0x02)),
+      2: uuid(SWEEP_RECORDS.account),
+      4: sql`null::uuid`,
+    }),
+  },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
     open: 'the next number of a series, read by whoever issues one in the company',
@@ -846,6 +857,20 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrder) }),
   },
   'app.order_loan_gate(uuid)': { of: 'J2' },
+  'app.package_labels_due(text,timestamp with time zone,integer)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it answers where a company’s package labels past their days are kept',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 0: sql`'matrix'`, 2: sql`50` }),
+  },
+  'app.package_labels_gone(smallint,uuid[],timestamp with time zone)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it writes that a company’s package labels are deleted',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.labelSheet)}]` }),
+  },
   'app.privacy_export_records(smallint,uuid,uuid)': {
     of: 'DP1',
     control: { by: 'system:workers' },
@@ -990,6 +1015,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.subsidy_module_lines(uuid)': { of: 'J4', args: () => ({ 0: uuid(SWEEP_RECORDS.project) }) },
   'app.sync_project_sites(uuid[])': { of: 'F2' },
+  'app.unmerge_customers(uuid)': {
+    of: 'D1, the undoing of a customer merge',
+    people: true,
+    control: { by: 'owner:executive' },
+    // The fixture's own merge of company 1.
+    args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
+  },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
     control: {

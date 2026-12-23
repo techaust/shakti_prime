@@ -38,6 +38,15 @@ const Moved = z
     tags: z.array(z.unknown()),
     consents: z.array(z.string()),
     activities: z.array(z.string()),
+    // Recorded by every merge from here on; one made before them moved none it recorded.
+    allOrders: z.array(z.string()).default([]),
+    payments: z.array(z.string()).default([]),
+    loans: z.array(z.string()).default([]),
+    projects: z.array(z.string()).default([]),
+    documents: z.array(z.string()).default([]),
+    identityDocuments: z.array(z.string()).default([]),
+    serials: z.array(z.string()).default([]),
+    warrantyClaims: z.array(z.string()).default([]),
   })
   .loose();
 
@@ -53,6 +62,14 @@ export function movedCounts(value: unknown): CustomerMergeMovedDto {
     tags: moved.tags.length,
     consents: moved.consents.length,
     activities: moved.activities.length,
+    orders: moved.allOrders.length,
+    payments: moved.payments.length,
+    loans: moved.loans.length,
+    projects: moved.projects.length,
+    documents: moved.documents.length,
+    identityDocuments: moved.identityDocuments.length,
+    products: moved.serials.length,
+    claims: moved.warrantyClaims.length,
   });
 }
 
@@ -67,6 +84,14 @@ function movedFields(moved: CustomerMergeMovedDto): Record<string, number> {
     movedTags: moved.tags,
     movedConsents: moved.consents,
     movedActivities: moved.activities,
+    movedOrders: moved.orders,
+    movedPayments: moved.payments,
+    movedLoans: moved.loans,
+    movedProjects: moved.projects,
+    movedDocuments: moved.documents,
+    movedIdentityDocuments: moved.identityDocuments,
+    movedProducts: moved.products,
+    movedClaims: moved.claims,
   };
 }
 
@@ -90,6 +115,14 @@ function refusal(status: string): DomainError {
     case 'kept_merged':
       return new DomainError('conflict', 'the kept customer was merged into another since', {
         reason: 'merge_undo_later_first',
+      });
+    case 'erased':
+      return new DomainError('conflict', 'an erasure reached a customer of the merge since', {
+        reason: 'merge_undo_erased',
+      });
+    case 'erased_customer':
+      return new DomainError('conflict', 'an erasure reached a customer of the merge', {
+        reason: 'merge_customer_erased',
       });
     case 'partner':
       return new DomainError('validation_failed', 'a referral partner is never merged away', {
@@ -174,12 +207,14 @@ async function relatedHere(
  * `crm.customer.merge`: the customer `mergedAccountId` is folded into `keptAccountId` (one record
  * for the group, ADR 0008). Its sites, its relationships with companies the kept customer has none
  * with, its contacts (its owner as another contact, since a customer has one owner) with their
- * consents, its leads with their tasks and tags, and its timeline move; it is archived; and the
+ * consents, its leads with their tasks, tags, quotes and orders, and its timeline move, with its
+ * projects, papers, products, warranty claims and reminders; it is archived; and the
  * merge is recorded in `customer_merges` with every id it moved, so `crm.customer.unmerge` can put
  * them back. Refused when a colleague looks after either customer in any of its companies, or any
  * of the merged customer's leads (`customer_held_by_colleague`, SECURITY §4), for a referral
  * partner, and for a pair of which one is a dealer and the other not (`merge_dealer_mismatch`:
- * only the Executive makes or unmakes a dealer). Made from a card, the card is closed as merged.
+ * only the Executive makes or unmakes a dealer), and for a customer an erasure reached, whether it
+ * was erased, kept or only left by the person who asked (`merge_customer_erased`). Made from a card, the card is closed as merged.
  */
 export const mergeCustomers = defineCommand({
   name: 'crm.customer.merge',
@@ -198,6 +233,14 @@ export const mergeCustomers = defineCommand({
     'movedTags',
     'movedConsents',
     'movedActivities',
+    'movedOrders',
+    'movedPayments',
+    'movedLoans',
+    'movedProjects',
+    'movedDocuments',
+    'movedIdentityDocuments',
+    'movedProducts',
+    'movedClaims',
     'archivedAt',
     'state',
   ],
@@ -253,10 +296,12 @@ export const mergeCustomers = defineCommand({
 
 /**
  * `crm.customer.unmerge`: what a merge moved goes back to the customer it came from, which is no
- * longer archived; a row changed since stays where it is now (`app.unmerge_customers()`), and the
+ * longer archived, with the work added since on an order, a project or a product that goes back; a
+ * row changed since stays where it is now (`app.unmerge_customers()`), and the
  * answer counts what actually came back. The card the merge was made from opens again. Refused
  * under the same rule as the merge, and while the kept customer has since been merged into another
- * (`merge_undo_later_first`: that merge is undone first).
+ * (`merge_undo_later_first`: that merge is undone first) or an erasure reached one of the two
+ * (`merge_undo_erased`).
  */
 export const unmergeCustomers = defineCommand({
   name: 'crm.customer.unmerge',
