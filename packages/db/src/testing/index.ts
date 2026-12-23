@@ -60,16 +60,20 @@ export {
   SWEEP_POOLS,
   argumentFor,
   asPrincipalOn,
+  asReporter,
   callDefiner,
   definerShapes,
   definersNaming,
   forbiddenFields,
+  INDIA_TODAY,
+  didNothing,
   isNothing,
   isPersonOwn,
   observeTables,
   ownProject,
   sweepPrincipals,
   withoutContextOn,
+  withoutGrants,
   type SweepArgumentNames,
   type SweepDefinerRow,
   type SweepDefinerShape,
@@ -84,6 +88,7 @@ export {
 } from './sweep';
 // G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
 export * from './phase5';
+export * from './sweep-records';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
@@ -174,6 +179,9 @@ export async function asWebhookReceiver<T>(fn: (sql: postgres.Sql) => Promise<T>
     await receiver.end();
   }
 }
+
+/** A transaction on the migrator's connection (`asMigrator((m) => m.begin(async (tx) => …))`). */
+export type MigratorTx = postgres.TransactionSql;
 
 /** Runs `fn` with a short-lived migrator connection (table owner, bypasses RLS) for fixtures. */
 export async function asMigrator<T>(fn: (sql: postgres.Sql) => Promise<T>): Promise<T> {

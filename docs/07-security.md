@@ -242,6 +242,8 @@ GST rates and composite-supply splits (`tax_rates`, `composite_supply_rules`) an
 
 The catalogue commands say so (`catalogue_needs_all_companies`) and the tables' write policies enforce it; a General Manager or Inventory Manager who holds the grant in one company reads the catalogue there and changes it from All companies only, holding the grant in every company.
 
+A Tally connector and a connector release serve every company, so registering a connector, rotating or retiring its key, revoking it and publishing a release (`admin.integrations.write`, an Executive in person) need the same request, refused with `tally_needs_all_companies`; mapping or unmapping a Tally company needs that company in the request.
+
 #### Quote permissions
 The quotes ([phase 1 design §7.3](03-roadmap-appendix/phase1.md#73-s1-quotes); the tables are [DATABASE §6.4](05-database.md#64-sales)) add the platform-only `sales.quote.expire` and no permission a person holds:
 - A quote, its lines, its versions and its PDF (`files_quote_pdf_read`, 0111) are read with their lead (`crm.lead.read` over the lead), so `/quotes`, the quote page, Account 360's quotes and ⌘K's quote numbers open for whoever reads leads, at their scope; a quote is made with `sales.quote.create` over the lead's owner and team, as the caller, which the builder's screen asks for too; sending and withdrawing take `sales.quote.send`, a re-quote `sales.quote.create`. A quote's prices, taxes and totals are frozen when it is made: the lines are written only in that transaction, and afterwards a person changes only its state, the time it was sent (once, as it is sent) and the reason it was withdrawn (column grants). A price, a rate or an amount in the input is refused (SAL-03).
