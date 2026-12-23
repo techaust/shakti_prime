@@ -1,0 +1,263 @@
+# Four things several visual slices need (vs-shared)
+
+| | |
+|---|---|
+| Branch | `feat/vs-shared` on GitHub, from `main` once `fix/fu-sales-truth` has merged. It adds no migration |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as the lead confirmed: it loosens a security header, and two of its reads cross companies |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026 |
+| State | brief drafted |
+| Next step | the lead reads and edits the brief and answers its five questions; the build starts once fu-sales-truth is on `main` |
+
+## Brief
+Four small things that several area slices would otherwise each build: pictures from the file store drawn on a page, the rule for a lead that is ready to quote, an action that waits ten seconds before it is sent, and the count of open leads. **No screen, menu, word on a screen or right changes here.** Each user takes its part by the names below.
+
+**Read first:** [the visual build's rules](visual-build.md); border 1 of `visual-borders.md` on the branch docs/visual-borders (`git show origin/docs/visual-borders:docs/runs/phase7/visual-borders.md`), which the lead has confirmed; BLUEPRINT [§6.1](../../01-blueprint.md#61-tenancy), [§7.10](../../01-blueprint.md#710-application-security) and [§8.3](../../01-blueprint.md#83-price-master-quotes--sales-orders); PRD [TEL-03 and SAL-04](../../02-prd.md); [SECURITY §8](../../07-security.md#8-application-security); [ARCHITECTURE §9](../../04-architecture.md#9-files-masking-and-print); the run file of fu-sales-truth, point 2. Read at: `main` 56f66893a, `fix/fu-sales-truth` 82822c2ba, docs/visual-borders be08f623a, and the briefs named under "Built beside you".
+
+A choice marked "(lead to confirm)" is this brief's own.
+
+**It waits for** fu-sales-truth alone: `list-board-leads.ts`, `across-companies.ts` and `list-leads.ts` are read and changed as that branch leaves them. It waits neither for the kit nor for the shell. `leads`, `sales`, `projects`, `money`, `settings`, `settings-work` and `assistants` wait for it (`customers`, `visits` and `people` through the first part of their area).
+
+### (a) Pictures from the file store
+1. **The policy.** `contentSecurityPolicy()` (`apps/web/src/csp.ts:49`) says `img-src 'self' data:` today. It becomes `img-src 'self' data:` and then `fileOrigins`, the list the function already receives and already gives to `connect-src` and `media-src`. `proxy.ts` passes that list today and does not change.
+
+   | Origin allowed for pictures | Since | What it is for |
+   |---|---|---|
+   | `'self'` | today | the app's own pictures; on a developer's machine and in CI also the files, which come from `/api/v1/files/local/<token>` |
+   | `data:` | today | the QR code of the second factor (`components/auth/two-factor-forms.tsx:212`) |
+   | `https://<FILES_BUCKET>.s3.<AWS_REGION>.amazonaws.com` | **new** | one bucket, the environment's own, for example `https://shakti-prime-dev-files.s3.ap-south-1.amazonaws.com`. Only when `FILES_BUCKET` and `FILES_KMS_KEY_ID` are both set (`fileUploadOrigins()`); otherwise the line stays as it is |
+
+2. **Why nothing wider is needed.**
+   - Every signed address names that one host: `presignGet()` signs for the bucket in its region, and `s3-store.test.ts:62` holds the host. Our bucket names have no dot (`infra/aws/files.yaml:134`), so the address never takes the form `s3.<region>.amazonaws.com/<bucket>`.
+   - **Never `https:`, `*.amazonaws.com` or `s3.ap-south-1.amazonaws.com`:** with those, markup that slipped into a page could send what it reads, in a picture's address, to a bucket of anybody's.
+   - **No `blob:`:** the only addresses made with `createObjectURL` are CSV downloads. **No map origin:** the schedule's tiles are fetched, under `connect-src`.
+   - **`frame-src` and `object-src` stay:** a PDF opens in its own tab, as today.
+   - The page can already send to and play from the same host, so the change opens no new place for data to go. The bucket blocks public access: an address with no valid signature answers nothing.
+   - Every page gets the one policy, the public ones too, as `connect-src` and `media-src` do today. A policy per page would be a second rule to keep.
+   - The picture needs no `crossorigin`. Do not set it: a picture that is only drawn asks for no CORS answer.
+3. **SECURITY §8, its first line,** gains: "a page draws pictures from its own address and from the environment's file bucket alone (`apps/web/src/csp.ts`)". The comment above the function says the same.
+4. **One picture viewer,** `apps/web/src/components/files/picture-viewer.tsx`, built of parts that are on `main` (`Dialog`, `Button`, `Skeleton`). The kit's new parts can take their place later without a change for its users.
+   - `Picture` draws one file: its loading shape, then the picture, or a sentence with Try again. `PictureViewer` adds "Picture 2 of 6", Previous, Next, and See it larger, which opens a dialog that is loaded when pressed.
+   - **It is told how to open a file** and never decides: the prop `sign` is `openFile` unless the user names another action. A customer's paper opens by `openDocument` and a check-in's photo by its own action, and both record who looked. So nothing is signed before it is shown: the next picture is never fetched ahead.
+   - **Never kept:** the address lives in the component's memory while the picture stands there. It goes into no URL bar, log, storage or error report, and `referrerPolicy="no-referrer"` is set.
+   - **The address ends after 15 minutes** (`PRESIGN_SECONDS`). A picture opened again after 10 minutes is signed again. A picture that fails is signed again once, as the vault's player does (`knowledge-file-screen.tsx`); a second failure shows the sentence.
+   - **A file that is no picture** (a receipt may be a PDF) shows Open the file, by the `useOpenFile()` that exists. The viewer has to know the kind, and `ExpenseLineDto` holds a file's id alone (`contracts/src/finance/expenses.ts:90`), so **`openFile` also answers `contentType`**, one field more from the row it has read (lead to confirm). Where an action gives no kind, the viewer tries it as a picture, and a failure offers Open the file.
+   - **Look:** the design system's 6 % dim on photos in the dark theme (§7), which no code holds yet; the picture fits its frame uncut; no animation. Buttons of 44 px; Left and Right work in the dialog; the text for a screen reader comes from the user of the part, who knows what the picture is.
+   - Words go under a new group `pictureViewer` in `en.json`. **A page that draws the viewer adds that group to its line of `i18n/client-namespaces.ts`.**
+   - Not built: zooming by hand, turning, a caption (`projects` has it) and signing thirty files in one call (`projects` has that too, and hands `sign` a function that gathers them). The kept picture may be 4,096 px wide and no small copy exists, so a tab of thirty is heavy: `loading="lazy"`, and `projects` measures it.
+5. **No page of this slice draws it,** so nobody sees it on a screen before `projects` or `money` does. Its proof here is its rendering tests and point 6 (lead to confirm; the other way is a line on `/design`, which is the kit's until it merges).
+6. **A browser proof of the policy** (lead to confirm). Locally a file comes from the app itself, so no journey can show a fault here. A new `apps/web/e2e/content-policy.spec.ts`, in one project, answers a made-up page through Playwright's `page.route()` with the header `contentSecurityPolicy()` writes for a made-up bucket. A picture from that bucket is drawn; one from another bucket, one from `s3.ap-south-1.amazonaws.com` and one from any other site are refused, each with its `securitypolicyviolation`. Nothing leaves the browser.
+
+### (b) Ready to quote, the rule whole
+The two briefs say it differently. `leads`: at Qualified or past it, sized by today's engine, no live quote. `sales`: sized where the work needs a size, a price list in use, no live quote. Neither has the size's bounds or the chosen pump, on which `sales.quote.create` refuses. **One rule for both, which agrees with that command's guards** (lead to confirm):
+
+| Asked in this order | Else | From |
+|---|---|---|
+| The lead is open and not archived | `closed` | `opportunities.state`, `archived_at` |
+| No quote stands: none accepted, and none in draft or sent that has not run out | `quoted` | `shownQuoteState()`, so a quote past its day no longer counts, even before the daily job has marked it |
+| It is at its pipeline's Qualified stage or past it | `too_early` | `needsQuote` of the converters' board, taken out as a function they share. A pipeline with no live Qualified stage is always `too_early`, as today |
+| Farmer pumps and home rooftop only: the newest size of the kind that work needs, recorded by a person, is from today's engine and within bounds; for a pump, a pump was chosen | `missing`: `size_missing`, `size_old`, `size_out_of_bounds` or `pump_not_chosen` | `SIZED_KIND` (`sizing/quote-facts.ts:36`), `SIZING_ENGINE_VERSION`, `sizings.in_bounds`, `item_id` |
+| The customer has a price tier, and an approved list of that tier is in use today for the company, else for the group | `missing`: `price_tier_missing` or `price_list_missing` | `quoteTier()`, `livePriceList()`, the day in India |
+| Everything holds | `ready` | |
+
+7. **`packages/domain/src/sales/ready-to-quote.ts`** holds the rule as a pure function, `quoteReadiness(facts, now)`. A lead with two gaps names both, size first, so `sales` can offer the first step.
+8. **`packages/domain/src/queries/sales/quote-readiness.ts`** (new; lead to confirm the second file) reads the facts of at most 200 leads at once, `CONVERTING_BOARD_LIMIT`, and calls the rule: `quoteReadinessOf(ctx, { leadIds }, now)`. Without it both users would write the same four reads. It is for people, not assistants, as the converters' board is, and asks for `crm.lead.read` and `sales.quote.create` at `own` and for `pricing.read`; without them it refuses, because a person who may not read price lists would be told there are none. A lead the person may not quote (`app.scope_ok('sales.quote.create', …)`, the insert policy's own test; `reader-parity` proves that the reader's pool may call it) is absent from the answer, never "missing".
+9. **What it does not promise.** The pump on the quote being the sized one, the panels' origin and the sanctioned load depend on the lines, and are judged when the quote is made. The comment and the words of both users must not claim more than "ready".
+10. **Said for the lead, not changed here:**
+    - `sizing_missing` of the converters' list asks a size of every kind of work but dealers (`next-best-action.ts:49`), while a quote needs one for pumps and home rooftop alone. Once `leads` adds `quote_ready`, a commercial lead without a size would show both "ready" and "size it". `leads` should take the size's part of this rule for both.
+    - No tier follows from a customer's kind (`tierByAccountType` is empty, PRICE-1), so a customer whose list nobody has chosen is never ready.
+    - A lead whose quote ran out is ready again here, and stands in `sales`' Follow up at the same time. Both are true; its words should send the person to quote again.
+    - `leadHasLiveQuote()` still counts a quote that ran out until the daily job. An assistant reads it, so it stays.
+
+### (c) The hold of an action
+11. **`apps/web/src/components/screens/use-held.ts`:** the press is kept on the page for ten seconds and then sent once, by the action that exists. **Nothing is ever taken back:** Undo means it was never sent. The logic stands apart from React in `held-action.ts`, with its clock and its page handed in, because the web tests run without a browser (`apps/web/vitest.config.ts`).
+12. **The rules, for both users:**
+    - The idempotency key and the time of the press are made at the press. A key is sent once by the hold; the action of a second press gets its own.
+    - It is sent when the ten seconds end, when something else is held, when the page is left by a link, and when the tab is hidden, even while the clock stands still. Never twice.
+    - The clock stops while the pointer or the keyboard is on the notice and goes on with what was left. Undo works until the send begins, and answers `null` after that.
+    - **Two held one after the other:** the first is sent at once and the second waits its own ten seconds.
+    - **Closing the tab: the two briefs differ.** `leads` sends at once, `insight` says nothing has run. Here (lead to confirm) it is sent at once, and the browser asks its own question while something is held or on its way. A browser on a phone may ask nothing and a closing page may lose the request, so the words never say more than "goes in 10 seconds", and "sent" only after the answer.
+    - **A refusal gives the press back** with its input and its key, also when the page that held it is gone (`gone: true`, for a toast). **An answer that never came may have been saved:** sending the same input again uses the same key, so a call is not recorded twice. A changed input gets a new key.
+    - An ended sign-in goes to sign-in as `useCommand` does (`signInAfter()`), after the user of the hook has been told.
+    - The listener for closing is on the page only while something is held or on its way: it would otherwise keep the page out of the browser's back cache.
+13. **The hook draws nothing and re-renders its page only when something changes,** not each second: it gives `endsAt`, and the notice counts by itself. The notice with a button and a clock is the kit's. What may be held is each user's: `leads` holds only an outcome saved on one press, `assistants` every decision of the inbox.
+14. **Check in the installed Next.js** (16.5) that an action called while the page is being left is still sent. By reading `next/dist/client/components/app-router-instance.js`, actions wait in one queue and a navigation goes past them, dropping the state of the one that runs but not its request. An action behind a slow one is lost if the tab closes: one more reason for the words above.
+
+### (d) Open leads by stage and by person
+15. **`packages/domain/src/queries/crm/open-leads.ts`,** two functions and no more. Open means `state = 'open'` and not archived. Both ask for `crm.lead.read` at `own` or wider, refuse a company outside the request, and answer rows that name their company; a stage or a person with none has no row.
+
+    | | `openLeadsByStage` | `openLeadsByPerson` |
+    |---|---|---|
+    | Table | `opportunities` alone | `opportunities` alone |
+    | Policy | `opportunities_read`: the companies of the request, then the whole company, the person's team there, or their own leads | the same |
+    | Filter | pipelines and companies named by the caller, with `scopeFilter()` (`list-leads.ts`) for the owner and team indexes | people and companies named by the caller |
+    | Index, by reading | `opportunities_pipeline_stage_idx` (pipeline, stage) or `opportunities_open_created_idx` (company; open leads only); `_entity_owner_idx` or `_entity_team_idx` for a narrower reader. The planner decides: name what the plan shows | `opportunities_entity_owner_idx` (company, owner). It holds no state, so a person's closed leads are read too |
+    | Cost | **Measured, for the nearest read there is** (`pipelineByStageSql`, two joins more): 9.2 ms for a General Manager and 5.7 ms for an Executive at about 6,400 leads (the run file r1-targets of Phase 1). **Estimate** at 50,000 leads in four companies: 15 to 25 ms for one company, 40 to 80 ms for all four | **Measured, for its first step:** 2,000 leads of one person come off that index in 1.3 ms ([calling](../../04-architecture-appendix/calling.md)). **Estimate** for 50 people with 20,000 leads: 15 to 40 ms |
+
+    No migration, index or definer. If a plan passes 100 ms, report it; do not add an index.
+16. **`listBoardLeads()` takes its count from here** (`list-board-leads.ts`, the first statement), so the board and the settings cannot disagree. That is why `openLeadsByStage` takes `states`, open alone unless told otherwise; the board hands over its own filter. `lead-board.test.ts` stays as it is and passes.
+17. **Traps for the users, written in the comments:**
+    - A stage cannot be removed while it holds open leads **or leads set to follow up later**, in any company (`app.stage_has_open_leads()`). `settings-work` therefore asks for `['open', 'nurture']` where it says whether a stage can go, and still needs the refusal's sentence.
+    - A team belongs to one company, so a team lead with All companies chosen would be counted their own leads alone. A page that counts for them calls it through `readAcrossCompanies()`; the rows name their company, so the parts are put one after the other.
+    - **"Holds 12 of 40":** the limit is per company and is judged by `app.handover_candidates()`, which counts every lead of the person there. A team lead's policy shows the leads of the team, so a lead still marked with an earlier team is not in the figure. `leads` should not say a person is full from this count (lead to confirm; the other way is a definer, with its migration).
+18. **Left as they are:** `homePipeline()` and `pipelineByStageSql()`, which Home and an assistant's tool read (`ai/ask/tools.ts:227`); `teamQueueCountsSql`, which ranks and does not only count; the definers of the handover.
+
+### What each later slice takes
+Import from `@shakti/domain` for (b) and (d). The names are fixed at the early check.
+
+```ts
+// packages/domain/src/sales/ready-to-quote.ts
+export type QuoteGap =
+  | 'size_missing' | 'size_old' | 'size_out_of_bounds' | 'pump_not_chosen'
+  | 'price_tier_missing' | 'price_list_missing';
+export type QuoteReadiness =
+  | { state: 'ready' }
+  | { state: 'missing'; gaps: readonly QuoteGap[] }
+  | { state: 'too_early' | 'quoted' | 'closed' };
+export function quoteReadiness(facts: QuoteReadinessFacts, now: Date): QuoteReadiness;
+
+// packages/domain/src/queries/sales/quote-readiness.ts
+export function quoteReadinessOf(
+  ctx: ReadContext, input: { leadIds: readonly string[] }, now?: Date,
+): Promise<ReadonlyMap<string, QuoteReadiness>>;
+
+// packages/domain/src/queries/crm/open-leads.ts
+export interface StageLeads { entityId: number; pipelineId: string; stageId: string; leads: number }
+export interface PersonLeads { entityId: number; ownerId: string; leads: number }
+export function openLeadsByStage(ctx: ReadContext, input: {
+  pipelineIds: readonly string[]; entityIds?: readonly number[]; states?: readonly OpportunityState[];
+}): Promise<StageLeads[]>;
+export function openLeadsByPerson(ctx: ReadContext, input: {
+  ownerIds: readonly string[]; entityIds?: readonly number[];
+}): Promise<PersonLeads[]>;
+
+// apps/web/src/components/files/picture-viewer.tsx
+export type SignFile = (id: string) => Promise<ActionResult<{ url: string; contentType?: string }>>;
+export interface ViewedFile { id: string; alt: string }
+export function Picture(props: { file: ViewedFile; sign?: SignFile }): ReactNode;
+export function PictureViewer(props: {
+  files: readonly ViewedFile[]; shown: number; onShow: (index: number) => void; sign?: SignFile;
+}): ReactNode;
+
+// apps/web/src/components/screens/use-held.ts
+export const HOLD_MS = 10_000;
+export interface HeldAction<I> { input: I; key: string; pressedAt: Date }
+export function useHeld<I, T>(options: {
+  send: (input: I, idempotencyKey: string) => Promise<ActionResult<T>>;
+  onSent: (action: HeldAction<I>, data: T) => void;
+  onRefused: (action: HeldAction<I>, failure: CommandFailure, page: { gone: boolean }) => void;
+}): {
+  held: HeldAction<I> | null;
+  sending: readonly HeldAction<I>[];
+  endsAt: number | null; // null while the clock stands still
+  hold: (input: I, again?: HeldAction<I>) => void; // `again`: a refused press, whose key it keeps
+  undo: () => HeldAction<I> | null;
+  pauseProps: Pick<HTMLAttributes<HTMLElement>, 'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur'>;
+};
+```
+`ReadContext` stands for `Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>`.
+
+| Slice | Takes | What its own brief then drops |
+|---|---|---|
+| `leads` | `useHeld` for a call's outcome; `quoteReadinessOf` for its rule `quote_ready` (its place in the list, the word and the PRD's line stay its own); `openLeadsByPerson` for Give to someone else (its R7) | `use-held.ts` from its files; its own wording of the rule |
+| `customers` | `openLeadsByStage` for the board and the kinds of work (part of its R9); `openLeadsByPerson` for Lead converters | nothing |
+| `sales` | `quoteReadinessOf` and `QuoteGap` for Who a new quote is for (its R3). The page of leads, the search and, over 100 ms, the cut at 90 days stay its own | `ready-to-quote.ts` from its files |
+| `projects`, `visits` | the policy; `Picture`, `PictureViewer`, `SignFile` for the photos of Survey and Checks | `csp.ts` from its files, and check 8 of its review list. Caption and signing many at once stay |
+| `money`, `people` | the policy; `PictureViewer` for a receipt, and for a check-in's photo by that photo's own action | `csp.ts` and `receipt-viewer.tsx`, or that file as a thin caller |
+| `assistants` | `useHeld` for a decision of the inbox | the hold as a piece of its own in its early check |
+| `settings` | `openLeadsByPerson` for the list of people and Needs you: an Executive alone reads them, so the count is whole in the companies viewed | its own grouped read |
+| `settings-work` | `openLeadsByStage` | the count to take out of `list-board-leads.ts` |
+
+## Early check
+Commit these with their tests, tests first, then stop with `report: vs-shared early check`. `leads` and `sales` write their own reads on these names.
+1. **(a)** the policy with its cases in `csp.test.ts`, SECURITY's line, and `contentType` in `openFile` with its case in `apps/web/tests/files.test.ts`.
+2. **(b)** the rule and its read. **(d)** both functions, and the board on the first.
+3. The types of the viewer and of the hook as they stand above, with no more behind them than the lead needs to read them.
+4. The plans of point 8's read and of (d).
+
+After it: the hold, the viewer, the browser proof, and the last whole run.
+
+## Tests
+- **The policy,** each on the whole `img-src` line and not on a part of it: with no store it is exactly `img-src 'self' data:`; with one it gains that origin and nothing else; one of the two variables alone, a bucket name that carries a directive and a wrong region add nothing; the Sentry, socket and tile origins never reach `img-src`; `connect-src`, `media-src`, `frame-src` and `object-src` are as before. One case signs a `GET` with `s3FileStore` and finds its origin in the policy, so the two can never part.
+- **The rule:** a case for each row of its table and for two gaps at once; the last instant of a quote's last day and the one after it; each of the four kinds of work. **A check against the command itself:** for every mix of size, tier and list, with lines that fit the size, `ready` and a `create` that its guards accept agree, and each gap goes with that guard's reason (`sizing_incomplete`, `pump_curve_out_of_bounds`, `quote_tier_missing`, `quote_price_list_missing`).
+- **Its read,** on Postgres: a company's own list over the group's; a list ended, not begun, not approved, archived; an inactive tier; a newer size of an old engine over a good one; a size of the wrong kind; a size an assistant proposed. The Executive, a General Manager, a team lead, a Lead Converter and a Store Manager each see only their leads; a Cold Caller, Accounts, an assistant and a person without `pricing.read` are refused; another company's lead is absent; 201 leads are refused. The tier and the list equal those of `loadQuoteBuilder()` for the same lead.
+- **The counts:** each role against a count by hand in the same request; a wrong company refused; Inventory, Field and HR refused; a closed, an archived and a follow-up lead left out, and the last let in by `states`; a person with leads in two companies while one is in the request; a team lead of two companies through `readAcrossCompanies()` equal to the sum of both; the board's counts equal to those of before.
+- All three reads join `reader-parity.test.ts`, so both pools answer alike.
+- **The hold,** on a clock of the test's own: Undo sends nothing; ten seconds send once with the key of the press; each way out sends once, also two at the same moment (the time ends as the tab hides); hidden while the clock stands still; pause and going on; a second press; Undo after the send began; a refusal with its input and key; an answer lost and sent again with the same key; the page gone before the answer; React's double mount in development sends nothing.
+- **The viewer:** `sign` is called for the picture shown and no other; a PDF offers Open the file; one new signing after a failure, then the sentence; the address is gone from the markup after closing; the text for a screen reader is there. Logic that needs no browser stands in functions of its own, as `use-command.test.ts` has it.
+
+**Plans:** `EXPLAIN (ANALYZE, BUFFERS)` under the policies, at 50,000 leads in four companies, a tenth of them closed, as the Executive, a General Manager, a team lead and a Lead Converter: both counts, and each statement of the readiness read for 200 leads. `tests/spike/converting-explain.ts` gains the readiness and a new `open-leads-explain.ts` the counts. The two nearest reads took 4.4 ms (sizes) and 6.5 ms (quotes) for 150 leads (the run file l1-converting of Phase 1). The four reads together are **an estimate** of 15 to 30 ms, not measured.
+
+**Journeys and pictures:** `content-policy.spec.ts` alone is new and takes no picture. Run `leads` and `converting` as they are, for the board's count. No baseline changes, no page grows, and `js-budget.json` stays, so no `checks-ok` is needed.
+
+**Skills:** `vercel-react-best-practices`, `web-design-guidelines`. Not `add-table` or `add-command`: there is neither.
+
+## Files owned
+- `apps/web/src/csp.ts`, `csp.test.ts`; the first line of SECURITY §8; `apps/web/e2e/content-policy.spec.ts` (new)
+- `apps/web/src/components/files/picture-viewer.tsx`, its dialog and its tests (new); the group `pictureViewer` in `en.json`; of `actions/files.ts` the answer of `openFile` alone, with its case in `apps/web/tests/files.test.ts`
+- `packages/domain/src/sales/ready-to-quote.ts` with its test (new); `packages/domain/src/queries/sales/quote-readiness.ts` (new)
+- `apps/web/src/components/screens/{held-action,use-held}.ts` with their tests (new)
+- `packages/domain/src/queries/crm/open-leads.ts` (new); of `list-board-leads.ts` the count alone
+- `packages/domain/tests/queries/{quote-readiness,open-leads}.test.ts`, `packages/domain/tests/spike/open-leads-explain.ts` (new)
+- **One line or word each:** the exports in `packages/domain/src/index.ts`; `SIZED_KIND` exported from `sizing/quote-facts.ts`; `needsQuote` in `converting-board.ts` through the shared function; the lines of `reader-parity.test.ts`; `converting-explain.ts`
+
+After the merge, `list-board-leads.ts` is `customers`', the four older files of `components/files` are `projects`', and `converting-board.ts` is `leads`'. A later change to a file that is new here goes to the lead.
+
+## Do not touch
+- **Any other line of the policy,** `proxy.ts`, `next.config.ts`, the bucket's CORS rule and `infra/`.
+- `packages/ui`, `packages/tokens`, `/design` (the kit); the shell; every screen. No page is changed to use a new part.
+- **Any rule of a price, a size, a quote or a stage:** `workshop-defaults.ts`, `sizing/` but for the one word, `quote-facts.ts`, `quote-builder.ts`, the quote machine, `next-best-action.ts` (`leads` adds the row), `use-command.ts`.
+- Policies, definers, grants, migrations, seeds. If a read cannot do without one, stop and report.
+- `home.ts`; `packages/domain/src/ai` and every assistant's file; `leadHasLiveQuote()`.
+- `use-open-file.ts`, `send-file.ts`, `wait-for-file.ts`, `photo-place.tsx`; `actions/documents.ts` and the attendance photo's action.
+- `docs/10-status.md`, `docs/11-decisions.md`, `CHANGELOG.md`, the PRD.
+
+**Expect a small conflict:** `openFile` is also changed by fu-inbox-knowledge (it signs through `signUpload()`) and by fu-messaging-controls (voice notes refused). Their refusals stay and this slice adds its field to the answer. fu-settings-safety exports `leaveIfSignedOut()`: use it if it has merged.
+
+## Review checklist
+- **The header, line by line against `main`:** only `img-src` differs, by one origin, which a request, an address or a person can never influence. No wildcard, no `https:`, no `blob:`. With the variables unset the header is the same to the letter.
+- **A signed address** is in no log, error report, storage, history or later markup, and nothing is signed that the person did not open. A customer's paper and a check-in's photo cannot be reached through `openFile`, as before.
+- **`ready` never lies:** take a lead of each kind of work it calls ready and make its quote; take one of each gap and see the command refuse for that reason.
+- **Nobody learns of a lead, a price list or a count they could not read before.** No answer holds a price, a phone number or a name. The three reads run under the caller's policies, with no definer, and refuse before they read.
+- **The counts** equal the board's, for one company, for four, and for a team lead of two.
+- **The hold:** find a way to send twice, or to send after Undo, or to lose a press without a word: two events at once, a slow answer, a second press, the page left, sign-in ended. The key of a lost answer is used again; that of a changed input is not.
+- **By keyboard and screen reader:** Undo's clock stops on focus; the dialog gives the focus back; the viewer's buttons have names and 44 px.
+- No agent file, migration, policy, limit or baseline changed; the names and types are those of this brief, or the report says which changed and why.
+
+## Questions for the lead
+1. **Closing the tab while something is held:** sent at once, as here, or nothing sent, as `insight` has it?
+2. **A price list as part of "ready" for the converters too?** Without it their list says ready where the quote is refused. Until the owner answers PRICE-1 that leaves out every customer with no list chosen.
+3. **`openFile` answers the file's kind:** yes, or should each DTO that names a file carry it?
+4. **The limit beside a person's count for a team lead** (point 17): the count they can see, as here, or a definer of its own in `leads`?
+5. **Where the viewer is first seen:** on `projects`' or `money`'s pages, as here, or on `/design` once the kit has merged?
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: vs-shared <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: vs-shared blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Built beside you
+| Slice | Where it stands | What it means here |
+|---|---|---|
+| fu-sales-truth (`fix/fu-sales-truth`) | built, waits for its review and prep | **merges first**: the board's query, `lead-sold.ts`, `readAcrossCompanies()` |
+| vs-kit (`feat/vs-kit`), with `feat/vs-kit-looks` | being built | shares no file but `en.json`. It builds the notice with a clock, which `useHeld` feeds |
+| vs-shell (`feat/vs-shell`) | brief drafted | may be built side by side; no file is shared but `en.json` |
+| vs-home (`feat/vs-home`) | brief drafted | reads `homePipeline()`, which stays |
+| vs-leads, vs-sales (`feat/vs-leads`, `feat/vs-sales`) | briefs drafted | start once this has merged; each brief still says "whichever merges first" or "import theirs": it is this slice |
+| vs-projects, vs-money (`feat/vs-projects`, `feat/vs-money`) | briefs drafted | both list `csp.ts` as theirs; it is changed here, once |
+| vs-insight (`feat/vs-insight`), its second part | brief drafted | takes the hold |
+| vs-settings (`feat/vs-settings`), parts A and B | brief drafted | take the counts |
+| fu-inbox-knowledge, fu-messaging-controls, fu-files-guides, fu-settings-safety, fu-papers | built or in review | the first two change `openFile`; the first and third change `use-open-file.ts`, which is only used here; fu-papers adds another file to `components/files` |
+
+## Report
+
+## Review
