@@ -5,9 +5,9 @@
 | Branch | `fix/fu-merge-guard` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what decides that a change to the checks may merge |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 5 (lanes 452 and 474), Opus 5.6 at high |
-| State | built: points 1 to 6 and the tested-commit point; point 7 left as documented |
-| Next step | the review lane, twice (Tier A) |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 5 (lanes 452 and 474) and fixed by seat 5 (lane 514), Opus 5.6 at high |
+| State | built and reviewed twice; every finding the lead marked is fixed; point 7 left as documented |
+| Next step | the lead's reading of the fixes, then integration; the owner's word on seat 10's finding 3 (15 minutes) |
 
 ## Brief
 **The guard is dead.** `checks-ok-lapse.yml` takes the owner's `checks-ok` label off when a later push changes the checks. It runs on `pull_request_target`, which GitHub refuses by default on public repositories: every run since 03-12-2026 ends in `startup_failure` (its page says so: "GitHub restricts `pull_request_target` on public repositories by default"). `automerge.yml` trusts the label alone, so a commit pushed after the owner's approval can merge a change to the checks that the owner never read. Merge this slice before every other follow-up that changes the checks. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -149,6 +149,67 @@ Built in the cloud VM of seat 5, on the early check as accepted.
 **Assumptions**
 - A merge GitHub refuses fails the run at its end, where it used to stop the look at once, so the other pull requests are still looked at.
 - A failed pull request that conflicts with `main` does not fail the look (above).
+
+### 23-12-2026, seat 5 (lane 514): fixes, both reviews
+Built in the cloud VM of seat 5. Every finding the lead marked is fixed: seat 10's 1 to 9 (3 as the lead settled it) and seat 12's 1 to 10. None was wrong against the code, and no two conflict. Skills loaded: none (the brief names none). The code is at `63e8fdb4c`, the documents at `c5ffa8c97`.
+
+Lines are of `automerge.yml`, cases of `merge-workflows.test.ts` unless another file is named. **Each case failed when its fix was taken out**, one fix at a time: 31 of 31 faults over the two test files, some findings with more than one.
+
+**Seat 10's**
+
+| # | What changed | Case |
+|---|---|---|
+| 1 | The path of a `package.json` goes into the address with each part %-encoded (617). `scripts_at()` (497) also takes only one JSON object GitHub gives whole, and tells a file that is not there from a failed read | 1345: four odd folder names; 1321 |
+| 2 | `changed_between()` (479) marks a path that is no plain file on either side, and the rule leaves it to a person, labelled or not (150) | 1370 |
+| 3 | `reading_seconds: 900`, with its reason (185); the summary names the time, in India's time, from which to add the label again (`add_from`, 187; 581) | 867, 931 to 947, 1146 |
+| 4 | Only a label the owner's account added counts (201). SECURITY §8 says what the label guards against and what not; SECURITY §4 and DEPLOY §1 4 e corrected | 845, 1158 |
+| 5 | `BASE_REF=refs/heads/main` (573) | 1170 |
+| 6 | The last read asks for the same details as the first, and any difference leaves the pull request to the next look (656) | 1300 |
+| 7 | A listed file found at none of the four commits ends the approval (380); a file or branch name holding U+FFFD waits for a person (148) | 704, 1410 |
+| 8 | The branch's name goes into the address %-encoded (441, 693) | 1487 |
+| 9 | A pull request that cannot be compared is named, the look goes on and its run ends red (595) | 1684 |
+
+**Seat 12's**
+
+| # | What changed | Case |
+|---|---|---|
+| 1 | Every read of one pull request is guarded: named in the summary, the others go on, the run ends red (`unread`, 435). When `main` cannot be read after a merge the look stops and says so (702), since the next pull request would be judged on the old one | 1684, 1716 |
+| 2 | Taking `main` into a red pull request starts no live evals (732); they start at the look after CI passes | 1562; `merge-evals-gate.test.ts` 'starts the live evals…' |
+| 3 | A red run takes `main` in only when `main`'s newest push is not older than the run (`main_moved`, 469; 158) | 1537 |
+| 4 | `CLAUDE.md`, TESTING §6 and slice-integration §8: the schedule asks for a look every 30 minutes, GitHub often starts it hours late, and the lead starts one by hand after the label or a re-run held run | documents, no case |
+| 5 | "Could not start CI on main; start it by hand (slice-integration, section 8)." (519) | 1498 |
+| 6 | Looks at every open pull request have cases, seat 12's six faults among the 31 | 1673 to the end |
+| 7 | A red Dependabot pull request is left to Dependabot (157) | 1578 |
+| 8 | A failed read merges nothing and leaves the label on (`unread`, 282 and 667); a definite answer (404, a file not given whole) still ends the approval | 668, 1193 |
+| 9 | A `pull_request` run of CI that is not held decides before a started one (`run_state`, 455). For *Agent evals* the latest still decides, since the ruleset does not count them | 1738 |
+| 10 | `--limit 200` (752) | 1764 |
+
+**The stand-in** in the suite now takes an address apart as the client and GitHub do (`#`, the first `?`, `%`, control characters, `contents` without a `ref` reading `main`), gives only the fields asked for, and lists 30 pull requests unless told otherwise.
+
+**Seat 10's attacks and random search, run again.** Seat 10's own scripts are not in the repository, so I wrote them anew from the review: a stand-in `gh` over a real git repository that parses addresses and can change the world at any call of a look, and a separate check of what each merge left on `main`. The scripts stay outside the repository.
+- 117 named scenes (attacks, attacks that failed before, controls) on the reviewed workflow (`740f8a449`) and on this one. The reviewed one shows every one of seat 10's nine findings (28 scenes); this one shows three, all the same: `hold`, the label's removal or a new base landing at the merge call itself, which seat 10 named as what stays open.
+- 600 random worlds of three looks each, some with a second look inside the first: 415 merges, 172 with the label in force, 73 that changed the checks. None left an unread checks file on `main`, but for 4 whose change landed at the merge call itself.
+- The search does find holes: 31 flagged in 60 worlds of the reviewed workflow, and 3, 4 and 4 in 120 worlds each with the judging, the 15 minutes or the check of who labelled taken out. The owner reads for under 15 minutes in it; a push longer than that before the label still counts as read.
+- **One accident:** in its first run the stand-in started itself without end and used up the VM's memory at about 06:56 UTC; the kernel killed one of its own processes. The fault was the stand-in's, not the workflow's. A planned step now fires once, nesting stops at two, and each run has a limit on time and processes. That run counts for nothing here; everything above was run after it.
+
+**Checks** (at `c5ffa8c97`, which this report's commit changes in this file only)
+- `pnpm format:check`: clean. `eslint --max-warnings 0 apps/web/src`: clean. `pnpm typecheck`: 12 successful, 12 total.
+- `merge-workflows.test.ts` 75 cases (24 more) and `merge-evals-gate.test.ts` 8: 83 passed. `pnpm --filter web test`: test files 229 passed (229), tests 1807 passed | 1 skipped (1808).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page is within its budget (137 pages).
+- `check-doc-links.py`: the one orphan, this run file, as before.
+- Not run: `pnpm test:security` and the journeys (no schema, command, query, suite or screen touched); actionlint (not in the VM; the file parses as YAML and its scripts pass `bash -n`). `EXPLAIN` does not apply.
+
+**Not verified:** nothing ran on GitHub, and I read nothing from it. Assumed: that `activity` lists `main`'s merges as it lists a branch's pushes (if it cannot be read, a red pull request is left alone and the run is red), and that GitHub lists a name that is not UTF-8 with U+FFFD (if not, the check of a file found nowhere still refuses it after the label).
+
+**For the lead and the owner**
+- **15 minutes is the lead's number until the owner decides.** Any push starts it, the workflow's own taking `main` in included.
+- A pull request that never can be read (no commit in common with `main`) turns every look red until it is closed.
+- From here on nothing may be pushed after the owner's label on this pull request, since the workflow on `main` still merges it on the label alone.
+
+**Assumptions**
+- Finding 2 asked for links at a checks path or a `package.json`. I made it any link or submodule: a link to a folder (`packages/domain/src/ai/new`) brings a prompt in under a name the rule never sees. The repository holds none, so nothing waits today.
+- Finding 8 of seat 12: I skip without removing the label, and do not read again within the look.
+- A run made in the same second as `main`'s push is tried again.
 
 ## Review
 
