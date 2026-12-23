@@ -371,7 +371,7 @@ test.describe('a stock count', () => {
         const start = page.getByRole('dialog', { name: 'Start a stock count' });
         await start.getByLabel('Hub', { exact: true }).selectOption({ label: hub.name });
         await start.getByLabel('Chosen bins').check();
-        await start.getByLabel(second, { exact: true }).check();
+        await start.getByLabel(new RegExp(`^${second} `)).check();
         await start.getByRole('button', { name: 'Start count' }).click();
         await expect(
           page.getByRole('heading', { name: `Count ${hub.name}`, level: 1 }),
