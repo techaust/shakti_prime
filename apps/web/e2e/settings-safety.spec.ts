@@ -402,8 +402,10 @@ test.describe('Save always answers, for the Executive', () => {
     await scores.getByLabel('Business line', { exact: true }).selectOption({ label: line });
     const save = scores.getByRole('button', { name: 'Save rules' });
     await expect(save).toBeEnabled();
+    const rules = scores.getByRole('group', { name: /^Rule \d+$/ });
+    const count = await rules.count();
     await scores.getByRole('button', { name: 'Add rule' }).click();
-    const rule = scores.getByRole('group', { name: /^Rule \d+$/ }).last();
+    const rule = rules.last();
     await rule
       .getByLabel('Looks at', { exact: true })
       .selectOption({ label: 'Days since the lead was added' });
@@ -424,7 +426,8 @@ test.describe('Save always answers, for the Executive', () => {
     reads.pass();
     await rule.getByRole('button', { name: /^Remove / }).click();
     await save.click();
-    await expect(scores.getByRole('group', { name: /^Rule \d+$/ })).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await expect(rules).toHaveCount(count);
     await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'Agro Solar Hub' });
     await expect(question).toHaveCount(0);
   });

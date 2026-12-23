@@ -177,6 +177,11 @@ test.describe("leaving a role's changes, for the Executive", () => {
   test('a question whose code did not arrive holds the page and comes at the next press', async ({
     page,
   }) => {
+    await page.goto('/admin/roles');
+    const role = await hydrated(
+      page.getByRole('link', { name: 'Change permissions of Store Manager' }),
+    );
+    await page.waitForLoadState('networkidle');
     let lost = true;
     let stopped = 0;
     await page.route('**/_next/static/chunks/*.js', async (route) => {
@@ -188,10 +193,13 @@ test.describe("leaving a role's changes, for the Executive", () => {
       }
       return route.fulfill({ response: answer });
     });
-    const leads = await openRole(page);
+    await role.click();
+    const leads = await hydrated(page.getByLabel('See leads'));
     const chosen = await change(page);
+    await expect.poll(() => stopped).toBe(1);
     await page.getByRole('link', { name: 'All roles' }).click();
-    await expect.poll(() => stopped).toBeGreaterThan(0);
+    // The press asked for it again, and it was stopped again.
+    await expect.poll(() => stopped).toBe(2);
     await expect(question(page)).toHaveCount(0);
     await expect(leads).toHaveValue(chosen);
     expect(new URL(page.url()).pathname).toBe(ROLE);
