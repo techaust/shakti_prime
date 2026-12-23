@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a visit booked twice at once |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 511), Opus 5.6 at high |
-| State | built |
-| Next step | the review |
+| State | built and reviewed; in the merge queue |
+| Next step | none; two older points of the review go to a later slice |
 
 ## Brief
 `packages/domain/tests/commands/visits.test.ts`, "takes one of two picks of different places made at once", fails now and then in a full run with `visit_project_missing` in place of `visit_offer_taken`. The R2, HR3 and HR4 run files, fu-finance-speed and fu-messaging-controls each met it, and it passes alone. **Needs:** nothing unmerged.
