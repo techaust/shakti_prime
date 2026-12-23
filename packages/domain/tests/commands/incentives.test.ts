@@ -262,7 +262,14 @@ async function link(voucherId: string, o: OrderMade): Promise<void> {
 }
 
 async function unlink(voucherId: string): Promise<void> {
-  await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, { entityId: E, voucherId });
+  const [live] = await asMigrator(
+    (m) => m<{ id: string }[]>`select app.recon_live_link(${voucherId}::uuid) as id`,
+  );
+  await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, {
+    entityId: E,
+    voucherId,
+    linkId: live?.id ?? '',
+  });
 }
 
 /** The ids of the order's events of a type, oldest first. */

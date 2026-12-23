@@ -13,6 +13,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { listVendors } from '../../actions/procurement';
 import { formatCount } from '../../screens/format';
@@ -53,17 +54,27 @@ export function VendorsScreen({
   initialPage,
   powers,
   uploadLimit,
+  openVendor,
 }: {
   initialPage: VendorListPageDto;
+  /** The vendor the address names, whose sheet opens: the palette's search brings a person here. */
+  openVendor?: string | undefined;
   powers: VendorPowers;
   uploadLimit: { contentTypes: readonly string[]; maxBytes: number };
 }) {
   const t = useTranslations('procurement');
   const common = useTranslations('common');
+  const router = useRouter();
   const [rows, setRows] = useState<VendorListRowDto[]>(initialPage.items);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [filters, setFilters] = useState<Filters>({ q: '', includeArchived: false });
-  const [open, setOpen] = useState<string | undefined>();
+  const [open, setOpen] = useState(openVendor);
+  // A vendor found by the palette while this list is on the screen opens as well.
+  const [arrived, setArrived] = useState(openVendor);
+  if (openVendor !== arrived) {
+    setArrived(openVendor);
+    if (openVendor !== undefined) setOpen(openVendor);
+  }
   const [adding, setAdding] = useState(false);
   const openButtons = useFocusTargets<string>();
   const addButton = useRef<HTMLButtonElement>(null);
@@ -238,12 +249,15 @@ export function VendorsScreen({
       />
       {open === undefined ? null : (
         <VendorSheet
+          key={open}
           vendorId={open}
           powers={powers}
           uploadLimit={uploadLimit}
           returnFocusTo={() => [openButtons.get(open)]}
           onClose={() => {
             setOpen(undefined);
+            // Off the address too, so finding the same vendor again changes it and opens the sheet.
+            if (openVendor !== undefined) router.replace('/procurement/vendors', { scroll: false });
           }}
           onChanged={(vendor, itemCount) => {
             setRows((all) => all.map((r) => (r.id === vendor.id ? rowOf(vendor, itemCount) : r)));

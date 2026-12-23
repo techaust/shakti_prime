@@ -17,6 +17,9 @@ import { recordCopilotNote } from '../commands/agents/notes';
 import { recordChiefBriefing } from '../commands/agents/briefing';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
+import { holdCallSummary } from '../commands/calls/summary-hold';
+import { recordTranscriptFailure } from '../commands/calls/transcript-failure';
+import { retryCallTranscript } from '../commands/calls/transcript-retry';
 import { inviteUser } from '../commands/admin/invite-user';
 import { revokeSession } from '../commands/admin/revoke-session';
 // F1 field app foundation.
@@ -301,6 +304,7 @@ import {
   refreshVoiceToken,
   startVoiceSession,
 } from '../commands/voice/sessions';
+import { setVoiceStop } from '../commands/voice/stop';
 // VC1 Voice Command mode
 import {
   confirmVoiceCommand,
@@ -613,6 +617,7 @@ export const commands = Object.freeze({
   [deleteCallRecording.name]: deleteCallRecording,
   [playCallRecording.name]: playCallRecording,
   [startVoiceSession.name]: startVoiceSession,
+  [setVoiceStop.name]: setVoiceStop,
   [refreshVoiceToken.name]: refreshVoiceToken,
   [recordVoiceSession.name]: recordVoiceSession,
   // VC1 Voice Command mode
@@ -759,6 +764,9 @@ export const commands = Object.freeze({
   [requestCopilotBrief.name]: requestCopilotBrief,
   [attachCallTranscript.name]: attachCallTranscript,
   [reserveCallTranscript.name]: reserveCallTranscript,
+  [recordTranscriptFailure.name]: recordTranscriptFailure,
+  [holdCallSummary.name]: holdCallSummary,
+  [retryCallTranscript.name]: retryCallTranscript,
   [approveInboxItem.name]: approveInboxItem,
   [editInboxItem.name]: editInboxItem,
   [rejectInboxItem.name]: rejectInboxItem,

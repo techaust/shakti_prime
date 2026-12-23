@@ -310,10 +310,14 @@ const ACTIONS = {
   'calls.recording.attach': 'callRecordingAttach',
   'calls.transcript.attach': 'callTranscriptAttach',
   'calls.transcript.reserve': 'callTranscriptReserve',
+  'calls.summary.hold': 'callSummaryHold',
+  'calls.transcript.record_failure': 'callTranscriptFailure',
+  'calls.transcript.retry': 'callTranscriptRetry',
   'calls.recording.delete': 'callRecordingDelete',
   'calls.recording.play': 'callRecordingPlay',
   'crm.caller_profile.set_dial_phone': 'callerProfileSetDialPhone',
   'voice.session.start': 'voiceSessionStart',
+  'voice.stop.set': 'voiceStopSet',
   'voice.session.token': 'voiceSessionToken',
   'voice.session.record': 'voiceSessionRecord',
   // VC1 Voice Command mode
@@ -634,6 +638,7 @@ const EVENT_NAMES = {
   'messaging.message.received': 'whatsappReceived',
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
+  'calls.transcript.requested': 'callTranscriptRequested',
   'agents.brief.requested': 'copilotBriefRequested',
   // AU1
   'agents.action.executed': 'agentActionExecuted',
@@ -888,6 +893,7 @@ const CODE_GROUPS = [
   'sourceProvider',
   'callPurpose',
   'callStatus',
+  'transcriptFailure',
   'copilotNoteKind',
   'templateOccasion',
   'inboundLine',
@@ -1275,6 +1281,8 @@ const FIELD_KINDS = [
   ['checks', 'number'],
   ['narrativeLength', 'number'],
   ['copilotBriefRequested', 'yesNo'],
+  ['transcriptFailure', 'transcriptFailure'],
+  ['transcriptRetried', 'yesNo'],
   ['occasion', 'templateOccasion'],
   // Calls customers made to the companies' lines (T4)
   ['inboundLine', 'inboundLine'],
@@ -1351,6 +1359,7 @@ const FIELD_KINDS = [
   // The feature switched on or off (admin.flag.set)
   ['feature', 'feature'],
   ['enabled', 'yesNo'],
+  ['voiceStopped', 'yesNo'],
   // AU1 promotion, Automatic and demotion
   ['decided', 'number'],
   ['unedited', 'number'],

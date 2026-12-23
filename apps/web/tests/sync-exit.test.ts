@@ -12,6 +12,7 @@ import {
   resumeProject,
   saveSurvey,
   WORKSHOP_DEFAULTS,
+  istCalendarDate,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FileRouteDeps } from '../src/files/routes';
@@ -263,7 +264,8 @@ describe('two phones five days offline, the office meanwhile, every command answ
           {
             id: lineId,
             category: 'fuel',
-            spentOn: at(2).toISOString().slice(0, 10),
+            // The day in India, as the phone dates it.
+            spentOn: istCalendarDate(at(2)),
             amount: '410.00',
             description: 'Diesel for the visit',
             receiptFileId: await upload('expense_receipt'),

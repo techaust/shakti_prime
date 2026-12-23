@@ -1,12 +1,23 @@
-import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  rowOf,
+  signedInAs,
+  test,
+} from './support/fixtures';
 import { runLetters } from './support/run-letters';
 import { snap } from './support/snap';
+import { TALLY_CHECK_JOURNEY as J } from './support/tally-checks';
 
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3): an Executive sets up a Tally
 // connector on Admin › Integrations › Tally (its number and key shown once), links a Tally
 // company, makes a new key and turns the old one off, unlinks the company and turns the connector
 // off; every layout pictures the key shown once and the connector's card; Accounts open Tally
-// checks, where no check waits; Integration health lists the Tally section. Each connector is
+// checks, where no check waits; an Executive confirms a held check, which waits until its records were
+// opened and then asks; Integration health lists the Tally section. Each connector is
 // this journey's own run.
 
 test.describe('the Tally connector as an Executive', () => {
@@ -90,6 +101,82 @@ test.describe('the Tally connector as an Executive', () => {
   test('Integration health shows the Tally section', async ({ page }) => {
     await page.goto('/admin/integrations');
     await expect(page.getByRole('heading', { name: 'Tally', level: 2 })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('a held Tally check as an Executive', () => {
+  test.use(signedInAs('executive'));
+
+  test('is confirmed only once its records were opened, and asks first', async ({ page }) => {
+    const company = J.tallyCompany[projectName()];
+    await page.goto('/tally-checks');
+    await expect(page.getByRole('heading', { name: 'Tally checks', level: 1 })).toBeVisible();
+    const grid = dataGrid(page, 'Daily Tally checks waiting for you');
+    const row = rowOf(grid, company);
+    const confirm = row.getByRole('button', { name: `Confirm the check of ${company}` });
+    await expect(confirm).toBeDisabled();
+    await expectNoAxeViolations(page);
+
+    await (
+      await hydrated(
+        row.getByRole('button', {
+          name: `See records the check of ${company} would mark removed`,
+        }),
+      )
+    ).click();
+    await expect(
+      dataGrid(page, `${String(J.records)} records the check would mark removed`).getByText(
+        'JRN/CHECK/1',
+      ),
+    ).toBeVisible();
+    await expect(confirm).toBeEnabled();
+
+    // It asks, saying what it does; Cancel changes nothing and gives the button back its focus.
+    await confirm.click();
+    const dialog = page.getByRole('dialog', { name: `Confirm the check of ${company}` });
+    await expect(
+      dialog.getByText(
+        `${String(J.records)} records will be marked removed. None of them pays an order, so no payment changes.`,
+      ),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'tally-check-confirm', { element: dialog });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(confirm).toBeFocused();
+
+    // What changed since the records were opened is counted: here a record read from Tally again and
+    // a payment linked by hand, in the office's answer as Confirm is pressed.
+    await page.route('**/tally-checks', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      const answer = (await response.text())
+        .replace(`"recordsMarked":${String(J.records)}`, `"recordsMarked":${String(J.records - 1)}`)
+        .replace('"paymentsUndone":0', '"paymentsUndone":1');
+      return route.fulfill({ response, body: answer });
+    });
+    await confirm.click();
+    await expect(
+      dialog.getByText(
+        `${String(J.records - 1)} records will be marked removed. 1 payment made by them will be taken off its order.`,
+      ),
+    ).toBeVisible();
+    await page.unroute('**/tally-checks');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // Pressed twice, it is confirmed once; the check leaves the list, which keeps the focus.
+    await confirm.click();
+    await dialog.getByRole('button', { name: 'Mark as removed' }).dblclick();
+    await expect(
+      page.getByText(`Confirmed. ${String(J.records)} records are marked removed.`),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(rowOf(grid, company)).toHaveCount(0);
+    await expect(
+      page.getByRole('group', { name: 'Daily Tally checks waiting for you' }),
+    ).toBeFocused();
     await expectNoAxeViolations(page);
   });
 });

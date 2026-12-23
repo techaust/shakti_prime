@@ -500,6 +500,9 @@ export {
   refreshVoiceToken,
   startVoiceSession,
 } from './commands/voice/sessions';
+export { setVoiceStop } from './commands/voice/stop';
+export { readVoiceStopped } from './queries/voice/stop';
+export { readVoiceSpend } from './queries/voice/spend';
 export {
   liveVoiceSession,
   liveVoiceSessionFacts,
@@ -663,6 +666,8 @@ export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads } from './queries/crm/search-leads';
+export { searchRecords, searchRecordsAcross } from './queries/search/records';
+export { recordIsHere } from './queries/shell/record-place';
 export {
   accountQuotes,
   getQuote,
@@ -1073,6 +1078,10 @@ export {
 } from './ai/chief/run-chief';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
+export { holdCallSummary } from './commands/calls/summary-hold';
+export { recordTranscriptFailure } from './commands/calls/transcript-failure';
+export { retryCallTranscript } from './commands/calls/transcript-retry';
+export { callTranscriptStates } from './queries/calls/transcript-states';
 export {
   approveInboxItem,
   completeInboxItem,
