@@ -45,8 +45,8 @@ export const LOCK_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
 /**
  * How long before its expiry the access token is replaced: a call made with a token about to end
  * would be refused on the way. The expiry is counted on the phone's own clock from when the token
- * arrived, with the lifetime the server gives every access token, since a phone's clock may be
- * minutes away from the server's.
+ * was asked for, with the lifetime the server gives every access token, since a phone's clock may
+ * be minutes away from the server's, and the answer may be long on its way.
  */
 export const REFRESH_BEFORE_EXPIRY_MS = 60 * 1000;
 
@@ -109,8 +109,14 @@ export interface Biometrics {
 
 type Store = typeof tokenStore;
 
+/** An access token, with the time on this phone's clock it stops being used. */
+interface Access {
+  token: string;
+  useUntil: number;
+}
+
 /** The bearer for a call, or why the phone has none: the reason its refresh was answered with. */
-type Bearer = { ok: true; data: string } | Refusal;
+type Bearer = { ok: true; data: Access } | Refusal;
 type Refusal = Extract<ApiResult<never>, { ok: false }>;
 
 /**
@@ -130,28 +136,39 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   const now = options.now ?? (() => Date.now());
   const phone = options.phone ?? phoneDetails;
   let state: SessionState = { status: 'loading' };
-  /** The access token in memory only, with the time on this phone's clock it stops being used. */
-  let access: { token: string; useUntil: number } | undefined;
+  /** The access token, in memory only. */
+  let access: Access | undefined;
   let refreshing: Promise<Bearer> | undefined;
   let backgroundSince: number | undefined;
-  /** True while the PIN or fingerprint is opening the app, which is when a due code is asked. */
-  let opening = false;
+  /**
+   * While the PIN or fingerprint is opening the app, which is when a due code is asked: `closed` as
+   * it stood then. An app that closed since needs them again, however late the opening ends.
+   */
+  let openingSince: number | undefined;
   /** The app opening once the code is no longer due; one at a time, however many ask. */
   let openingAfterCode: Promise<void> | undefined;
-  /** True from the person's Sign out until the phone is signed out: nothing opens the app then. */
-  let leaving = false;
+  /**
+   * The sign-in the person is signing out of, until Sign out ends or they sign in again: nothing
+   * opens the app meanwhile.
+   */
+  let leaving: number | undefined;
   /** Counts the phone's sign-ins and sign-outs, so a late answer is known for an earlier one's. */
   let signIn = 0;
   /** Counts the times the app closed (locked or signed out), so a late answer never opens it. */
   let closed = 0;
   const listeners = new Set<() => void>();
 
-  const keepAccess = (pair: MobileTokenResponse) => {
+  /** Keeps the access token of a pair asked for at `askedAt`. */
+  const keepAccess = (pair: MobileTokenResponse, askedAt: number): Access => {
     access = {
       token: pair.accessToken,
-      useUntil: now() + TOKEN_LIFETIMES.mobileAccess * 1000 - REFRESH_BEFORE_EXPIRY_MS,
+      useUntil: askedAt + TOKEN_LIFETIMES.mobileAccess * 1000 - REFRESH_BEFORE_EXPIRY_MS,
     };
+    return access;
   };
+
+  /** Whether the PIN or fingerprint is opening the app now, with nothing having closed it since. */
+  const opening = () => openingSince === closed;
 
   const setState = (next: SessionState) => {
     state = next;
@@ -193,7 +210,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   function askForCode(): void {
     access = undefined;
     if (state.status === 'codeDue') return;
-    if (state.status !== 'locked' || opening) setState({ status: 'codeDue' });
+    if (state.status !== 'locked' || opening()) setState({ status: 'codeDue' });
   }
 
   /**
@@ -224,14 +241,15 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     const at = signIn;
     const token = await store.refreshToken();
     if (token === null) return { ok: false, reason: 'unauthorized' };
-    const answer = await api.refresh(token, await store.deviceId());
+    const deviceId = await store.deviceId();
+    const askedAt = now();
+    const answer = await api.refresh(token, deviceId);
     const held = await store.refreshToken();
     if (signIn !== at || held === null) return SIGN_IN_GONE;
     if (held !== token) return freshAccess() ?? rotate();
     if (answer.ok) {
       await store.saveRefreshToken(answer.data.refreshToken);
-      keepAccess(answer.data);
-      return { ok: true, data: answer.data.accessToken };
+      return { ok: true, data: keepAccess(answer.data, askedAt) };
     }
     if (answer.reason === CODE_DUE) askForCode();
     else await refused(answer.reason);
@@ -259,7 +277,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
   /** The access token in memory, while it has more than a minute left. */
   const freshAccess = (): Bearer | undefined =>
-    access !== undefined && now() < access.useUntil ? { ok: true, data: access.token } : undefined;
+    access !== undefined && now() < access.useUntil ? { ok: true, data: access } : undefined;
 
   /** The access token while it has more than a minute left, else a new one. */
   const currentToken = (): Promise<Bearer> => {
@@ -270,24 +288,27 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   /**
    * A bearer call with a token that has time left. A refusal with no reason (the token ended
    * sooner than this phone's clock said) is answered by one refresh and one more try before
-   * anything else; only a second refusal signs the phone out. A call that never went, because the
-   * phone has no token for it, answers why (`offline`, `second_factor_due`, `rate_limited` and the
-   * rest), so only a reason that ends the sign-in ever signs the phone out.
+   * anything else; only a second refusal signs the phone out. A token whose time ran out while the
+   * call was on its way (the phone put the app to sleep) says nothing of the sign-in, so its
+   * refusal never counts as the second. A call that never went, because the phone has no token for
+   * it, answers why (`offline`, `second_factor_due`, `rate_limited` and the rest), so only a reason
+   * that ends the sign-in ever signs the phone out.
    */
   async function withBearer<T>(
     send: (token: string) => Promise<ApiResult<T>>,
   ): Promise<ApiResult<T>> {
     const at = signIn;
     let bearer = await currentToken();
-    if (!bearer.ok) return bearer;
-    let answer = await send(bearer.data);
-    if (!answer.ok && answer.reason === 'unauthorized' && signIn === at) {
+    for (let refreshed = false; ; refreshed = true) {
+      if (!bearer.ok) return bearer;
+      const answer = await send(bearer.data.token);
+      if (answer.ok) return answer;
+      if (signIn !== at) return SIGN_IN_GONE;
+      if (answer.reason !== 'unauthorized') return answer;
+      if (refreshed && now() < bearer.data.useUntil) return answer;
       access = undefined;
       bearer = await refresh();
-      if (!bearer.ok) return bearer;
-      answer = await send(bearer.data);
     }
-    return answer.ok || signIn === at ? answer : SIGN_IN_GONE;
   }
 
   async function readMe(): Promise<MeResponse | 'offline' | 'refused'> {
@@ -299,7 +320,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
   /** SR1-M1: opens the app from the code screen, unless the person is signing out from it. */
   function openAfterCode(): Promise<void> {
-    if (state.status !== 'codeDue' || leaving) return Promise.resolve();
+    if (state.status !== 'codeDue' || leaving !== undefined) return Promise.resolve();
     openingAfterCode ??= opened().finally(() => {
       openingAfterCode = undefined;
     });
@@ -312,14 +333,15 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
    */
   async function opened(): Promise<void> {
     const at = closed;
-    opening = true;
+    openingSince = at;
     let me: Awaited<ReturnType<typeof readMe>>;
     try {
       me = await readMe();
     } finally {
-      opening = false;
+      // Another opening, after a lock, may be under way by now.
+      if (openingSince === at) openingSince = undefined;
     }
-    if (me === 'refused' || closed !== at || leaving) return;
+    if (me === 'refused' || closed !== at || leaving !== undefined) return;
     if (me === 'offline') {
       // F5: offline, the minimum kept from the last answer still holds the gate.
       const kept = await store.keptMinimum();
@@ -377,12 +399,14 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     },
 
     async signIn(email: string, password: string, totpCode?: string): Promise<SignInOutcome> {
+      const deviceId = await store.deviceId();
+      const askedAt = now();
       const answer = await api.signIn({
         email,
         password,
         ...(totpCode === undefined || totpCode === '' ? {} : { totpCode }),
         device: {
-          deviceId: await store.deviceId(),
+          deviceId,
           platform: 'android',
           ...phone(),
           appVersion: appVersion(),
@@ -400,10 +424,12 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
         };
       }
       signIn += 1;
+      // A Sign out still waiting for the office was from the sign-in before this one.
+      leaving = undefined;
       await store.clear();
       await store.saveRefreshToken(answer.data.refreshToken);
       await store.saveUserId(answer.data.userId);
-      keepAccess(answer.data);
+      keepAccess(answer.data, askedAt);
       setState({ status: 'locked', hasPin: false });
       return { ok: true };
     },
@@ -420,12 +446,14 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
         await signOutHere();
         return { ok: false, error: 'errors.unauthorized' };
       }
-      const answer = await api.secondFactor(token, await store.deviceId(), code.trim());
+      const deviceId = await store.deviceId();
+      const askedAt = now();
+      const answer = await api.secondFactor(token, deviceId, code.trim());
       // Signed out, or opened by a refresh, meanwhile: the code screen is gone.
       if ((await store.refreshToken()) !== token) return { ok: true };
       if (answer.ok) {
         await store.saveRefreshToken(answer.data.refreshToken);
-        keepAccess(answer.data);
+        keepAccess(answer.data, askedAt);
         await openAfterCode();
         return { ok: true };
       }
@@ -471,22 +499,25 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
     /**
      * Signs this phone out at the server when it can, and here always. A token with little time
-     * left is refreshed first, so the server's row is ended rather than the call refused.
+     * left is refreshed first, so the server's row is ended rather than the call refused. A phone
+     * the office signed out while the answer was on its way may hold the next sign-in by then,
+     * which this one leaves alone.
      */
     async signOut(): Promise<void> {
-      leaving = true;
+      const at = signIn;
+      leaving = at;
       try {
         await withBearer((token) => api.revoke(token));
-        await signOutHere();
+        if (signIn === at) await signOutHere();
       } finally {
-        leaving = false;
+        if (leaving === at) leaving = undefined;
       }
     },
 
     /** The access token for a call: the one in memory while it has time left, else a new one. */
     accessToken: async (): Promise<string | undefined> => {
       const bearer = await currentToken();
-      return bearer.ok ? bearer.data : undefined;
+      return bearer.ok ? bearer.data.token : undefined;
     },
 
     /** A bearer call made elsewhere (the sync engine), with the same refresh and one retry. */
@@ -510,10 +541,12 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       if (since === undefined || now() - since < LOCK_AFTER_BACKGROUND_MS) return;
       // SR1-M1: a code screen left open locks too; the unlock asks for the code again. So does an
       // app still opening when it was left: its PIN was typed before the five minutes.
-      if (state.status !== 'ready' && state.status !== 'codeDue' && !opening) return;
+      if (state.status !== 'ready' && state.status !== 'codeDue' && !opening()) return;
       const at = signIn;
       const hasPin = await store.hasPin();
-      if (signIn !== at) return;
+      // A phone being signed out just now holds no token, or shows the sign-in screen already.
+      const signedIn = (await store.refreshToken()) !== null;
+      if (signIn !== at || !signedIn || state.status === 'signedOut') return;
       // F5: the access token is dropped with the lock; the unlock's `/me` fetches a new one.
       access = undefined;
       closed += 1;
