@@ -51,7 +51,8 @@ export function BarChart({
         <p className="font-semibold">{caption}</p>
         <p className="text-text-muted">{summary}</p>
       </figcaption>
-      <table className="w-full border-collapse">
+      {/* Fixed, so that a long name breaks in its third and the bars keep the rest. */}
+      <table className="w-full table-fixed border-collapse">
         <caption className="sr-only">{caption}</caption>
         <thead className="sr-only">
           <tr>
@@ -88,7 +89,7 @@ export function BarChart({
                       </span>
                     )}
                   </span>
-                  <span className="@md:w-36 @md:text-right">
+                  <span className="min-w-0 break-words @md:w-36 @md:text-right">
                     <span className="font-medium tabular-nums">{bar.text}</span>
                     {bar.before === undefined ? null : (
                       <span className="text-text-muted text-caption block tabular-nums">

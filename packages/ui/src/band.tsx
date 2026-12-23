@@ -55,8 +55,9 @@ export function Band({
         </div>
       </div>
       {who === undefined ? null : (
-        // At the end of the line, where the button of one who may decide stands.
-        <p className="text-text min-w-0 break-words max-md:w-full max-md:pl-7">{who}</p>
+        // At the end of the line, where the button of one who may decide stands; where that has no
+        // room, under the words.
+        <p className="text-text min-w-0 pl-7 break-words max-md:w-full">{who}</p>
       )}
       {action === undefined ? null : (
         <div

@@ -59,7 +59,7 @@ export function Figure({ label, value, comparison, action }: FigureProps) {
             {comparison.went === undefined ? null : (
               <Arrow aria-hidden className={join(ICON_SIZE.inline, 'mt-px shrink-0')} />
             )}
-            <span>{comparison.text}</span>
+            <span className="min-w-0 break-words">{comparison.text}</span>
           </>
         )}
       </dd>

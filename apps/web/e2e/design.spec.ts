@@ -160,11 +160,10 @@ test('a number goes with its form only once it is allowed', async ({ page }) => 
     form.id = 'journey-order';
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      form.dataset.sent = String(new FormData(form).get('pumps'));
+      form.dataset.sent = (box as HTMLInputElement).value;
     });
     document.body.append(form);
     box.setAttribute('form', form.id);
-    box.setAttribute('name', 'pumps');
   });
   const sent = page.locator('#journey-order');
   await pumps.fill('50');
