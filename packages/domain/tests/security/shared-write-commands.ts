@@ -9,8 +9,6 @@ import type { SharedWriteRule } from '@shakti/db/testing';
 export interface SharedWriteCommands {
   rule: SharedWriteRule;
   reason: string;
-  /** The gap another branch closes; the line goes when it merges. */
-  closedBy?: 'fix/fu-test-suites';
   commands: readonly string[];
 }
 
@@ -53,7 +51,6 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
   {
     rule: 'group',
     reason: 'A Tally connector and its releases serve every company.',
-    closedBy: 'fix/fu-test-suites',
     commands: [
       'tally.connector.register',
       'tally.connector.retire_key',
@@ -98,15 +95,13 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'pricing.price.set',
       'procurement.quote.record',
       'procurement.quote.withdraw',
-      'voice.stop.set',
       'webhooks.event.replay',
     ],
   },
   {
     rule: 'group_or_company',
     reason: 'A feature flag of the group or of one company.',
-    closedBy: 'fix/fu-test-suites',
-    commands: ['admin.flag.set'],
+    commands: ['admin.flag.set', 'voice.stop.set'],
   },
   {
     rule: 'group_or_company',

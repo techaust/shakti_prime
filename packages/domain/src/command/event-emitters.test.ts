@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeEventCatalogue, isEventType } from '@shakti/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { commands } from './registry';
 
 /**
@@ -16,6 +16,9 @@ import { commands } from './registry';
  * command that does through `ctx.run`, itself or in such a module function (a repeat enquiry
  * reopening a lead in nurture).
  */
+
+// The test reads every command's source, slow beside other checks.
+vi.setConfig({ testTimeout: 60_000 });
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..');
 

@@ -734,6 +734,7 @@
     "tally_snapshot_not_held": "This Tally check is no longer waiting. A newer one may have replaced it. Refresh the page.",
     "tally_company_already_mapped": "This company is already linked to a Tally company. Remove that link first.",
     "tally_connector_revoked": "This connector has been turned off. Set up a new connector instead.",
+    "tally_needs_all_companies": "The Tally connector serves every company in the group. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
     "tally_connector_no_next_key": "There is no new key waiting. Make a new key first.",
     "tally_no_release": "There is no new version of the Tally connector yet. Keep the one you have.",
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",

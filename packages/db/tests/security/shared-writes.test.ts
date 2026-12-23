@@ -396,7 +396,6 @@ describe('the list, made by the database', () => {
             p.texts.some((x) => REFUSES[entry.rule].some((world) => opens(name, x, world))),
         )
         .map((p) => (p.insert && entry.newRow !== undefined ? 'a new row' : p.policy));
-      if (entry.closedBy !== undefined) return; // The other branch's gap: true with and without it.
       expect(REFUSES[entry.rule]).not.toEqual([]);
       expect(open).toEqual(entry.newRow === undefined ? [] : ['a new row']);
     },
@@ -405,7 +404,6 @@ describe('the list, made by the database', () => {
   it.each(Object.entries(SHARED_WRITE_DEFINERS))(
     '%s: its body asks for its rule',
     (name, entry) => {
-      if (entry.closedBy !== undefined) return;
       const bodies = reached(definer(name));
       const calls = bodies.flatMap((f) => uses.get(f)?.calls ?? []);
       switch (entry.rule) {

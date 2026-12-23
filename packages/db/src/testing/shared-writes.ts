@@ -35,11 +35,6 @@ export interface SharedWrite {
    * A table whose insert policy does not ask for the rule, and why a new row reaches nobody.
    */
   newRow?: string;
-  /**
-   * A gap another branch closes: its rule is not checked until that branch merges, when this line
-   * goes.
-   */
-  closedBy?: 'fix/fu-test-suites';
 }
 
 const CATALOGUE = 'The catalogue: one row decides what every company sells.';
@@ -90,7 +85,6 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
   feature_flags: {
     rule: 'group_or_company',
     reason: GROUP_SETTING,
-    closedBy: 'fix/fu-test-suites',
   },
   holidays: { rule: 'group_or_company', reason: GROUP_SETTING },
   knowledge_files: { rule: 'group_or_company', reason: 'A vault file of the group, or of one.' },
@@ -161,11 +155,11 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
 export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // The group's records.
   recheck_site_pins: { rule: 'group', reason: 'Every site, after the one PIN code list changed.' },
-  tally_connector_register: { rule: 'group', reason: TALLY, closedBy: 'fix/fu-test-suites' },
-  tally_connector_retire_key: { rule: 'group', reason: TALLY, closedBy: 'fix/fu-test-suites' },
-  tally_connector_revoke: { rule: 'group', reason: TALLY, closedBy: 'fix/fu-test-suites' },
-  tally_connector_rotate: { rule: 'group', reason: TALLY, closedBy: 'fix/fu-test-suites' },
-  tally_release_publish: { rule: 'group', reason: TALLY, closedBy: 'fix/fu-test-suites' },
+  tally_connector_register: { rule: 'group', reason: TALLY },
+  tally_connector_retire_key: { rule: 'group', reason: TALLY },
+  tally_connector_revoke: { rule: 'group', reason: TALLY },
+  tally_connector_rotate: { rule: 'group', reason: TALLY },
+  tally_release_publish: { rule: 'group', reason: TALLY },
   webhook_replay: {
     rule: 'group_or_company',
     reason: 'A delivery belongs to no company until its handler names one.',
