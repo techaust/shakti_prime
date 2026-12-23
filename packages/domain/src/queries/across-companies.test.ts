@@ -1,11 +1,14 @@
-import type { PermissionScope, Principal } from '@shakti/contracts';
+import type { Principal } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { customerScope } from './across-companies';
 
 const TEAM = '01990000-0000-7000-8000-00000000f001';
 
 /** A person of companies 1 and 2 who reads leads and customers over `scope`. */
-const person = (scope: PermissionScope, over: Partial<Principal> = {}): Principal => ({
+const person = (
+  scope: Principal['permissions'][number]['scope'],
+  over: Partial<Principal> = {},
+): Principal => ({
   kind: 'user',
   id: '01990000-0000-7000-8000-00000000f002',
   entityIds: [1, 2],
