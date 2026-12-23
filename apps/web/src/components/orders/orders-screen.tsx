@@ -52,6 +52,7 @@ export function OrdersScreen({
   initial,
   initialShow,
   withoutPrices = false,
+  pickCompany = false,
   companies,
   showCompany,
 }: {
@@ -60,6 +61,8 @@ export function OrdersScreen({
   initialShow: OrderFilter | undefined;
   /** The rows are the dispatcher's, without their prices (`seesOrdersWithoutPrices()`). */
   withoutPrices?: boolean;
+  /** The companies viewed together list no order for the reader: an empty list says to pick one. */
+  pickCompany?: boolean;
   companies: Record<number, string>;
   showCompany: boolean;
 }) {
@@ -250,11 +253,13 @@ export function OrdersScreen({
           failure === undefined ? (
             <EmptyState
               message={
-                query !== undefined
-                  ? t('emptySearch')
-                  : show === undefined
-                    ? t('empty')
-                    : t('emptyState')
+                pickCompany
+                  ? t('emptyPickCompany')
+                  : query !== undefined
+                    ? t('emptySearch')
+                    : show === undefined
+                      ? t('empty')
+                      : t('emptyState')
               }
             />
           ) : null

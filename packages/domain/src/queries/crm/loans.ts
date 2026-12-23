@@ -15,6 +15,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 import { parseQueryInput } from '../parse-input';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 
@@ -230,7 +231,7 @@ export async function getOrderLoans(ctx: QueryContext, rawInput: unknown): Promi
 /**
  * Account 360's loans (docs/03-roadmap-appendix/phase4.md §6.2): the customer's loans in one
  * company, newest first, at most `ACCOUNT_LOANS_LIMIT`, each with its order's number when the
- * caller reads the order or sends it. Row security reads them with the customer; the
+ * caller reads the order or sends it, and its amounts unless they read no order's. Row security reads them with the customer; the
  * `(account_id, entity_id, created_at)` index serves the order.
  */
 export async function listAccountLoans(
@@ -266,6 +267,7 @@ export async function listAccountLoans(
     ctx,
     rows.filter((r) => r.soNo === null).map((r) => r.salesOrderId),
   );
+  const noAmounts = readsNoOrderAmounts(ctx.principal);
   return rows.map((r) =>
     AccountLoanRowDto.parse({
       id: r.id,
@@ -273,8 +275,8 @@ export async function listAccountLoans(
       salesOrderId: r.salesOrderId,
       soNo: r.soNo ?? orders.get(r.salesOrderId)?.soNo ?? null,
       lenderName: r.listLenderName ?? r.typedLenderName ?? '',
-      amount: r.amount,
-      sanctionedAmount: r.sanctionedAmount,
+      amount: noAmounts ? null : r.amount,
+      sanctionedAmount: noAmounts ? null : r.sanctionedAmount,
       state: r.state,
       stateChangedAt: r.stateChangedAt.toISOString(),
     }),

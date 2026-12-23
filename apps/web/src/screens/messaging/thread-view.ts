@@ -1,8 +1,9 @@
-import type {
-  Principal,
-  ReadThreadInput,
-  ThreadViewDto,
-  WhatsAppMessageDto,
+import {
+  HIDDEN_AMOUNT,
+  type Principal,
+  type ReadThreadInput,
+  type ThreadViewDto,
+  type WhatsAppMessageDto,
 } from '@shakti/contracts';
 import {
   activeWhatsAppNumber,
@@ -13,10 +14,23 @@ import {
   wasHeld,
   type KeyValue,
 } from '@shakti/domain';
+import { createTranslator } from 'next-intl';
+import en from '../../../messages/en.json';
 import { logger } from '../../log';
 
 /** An offer that has not gone. */
 const waits = (m: WhatsAppMessageDto): boolean => m.isOffer && m.status === 'queued';
+
+/** A message with the catalogue's words where the query left an amount out for this reader. */
+function sayAmounts(message: WhatsAppMessageDto): WhatsAppMessageDto {
+  const t = createTranslator({ locale: 'en', messages: en, namespace: 'messaging.thread' });
+  const said = (text: string) => text.replaceAll(HIDDEN_AMOUNT, t('anAmount'));
+  return {
+    ...message,
+    templateParams: message.templateParams?.map(said) ?? null,
+    body: message.body === null ? null : said(message.body),
+  };
+}
 
 /**
  * One chat as its screens show it: the query's view, and, when an offer on it still waits to be
@@ -31,18 +45,19 @@ export async function readThreadView(
   input: ReadThreadInput,
   keyValue: KeyValue,
 ): Promise<ThreadViewDto> {
-  const { view, number } = await executeQuery(
+  const { view: read, number } = await executeQuery(
     principal,
     { ...customerScope(principal, input.entityId), requestId },
     async (context) => {
-      const read = await readWhatsAppThread(context, input);
-      const number = read.messages.some(waits)
-        ? await activeWhatsAppNumber(context, read.thread.entityId)
+      const view = await readWhatsAppThread(context, input);
+      const number = view.messages.some(waits)
+        ? await activeWhatsAppNumber(context, view.thread.entityId)
         : null;
-      return { view: read, number };
+      return { view, number };
     },
     { name: 'loadThread' },
   );
+  const view = { ...read, messages: read.messages.map(sayAmounts) };
   const waiting = view.messages.filter(waits);
   if (waiting.length === 0) return view;
   try {

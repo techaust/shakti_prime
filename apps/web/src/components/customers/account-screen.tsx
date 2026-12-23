@@ -228,7 +228,11 @@ export function AccountScreen({
           </Detail>
         )}
       </dl>
-      {view.canEdit ? null : <p className="text-text-muted text-sm">{t('account.readOnly')}</p>}
+      {view.canEdit ? null : (
+        <p className="text-text-muted text-sm">
+          {view.readsLeads ? t('account.readOnly') : t('account.readOnlyNoLeads')}
+        </p>
+      )}
       {duplicates === undefined ||
       (duplicates.candidates.length === 0 && duplicates.merges.length === 0) ? null : (
         <AccountDuplicates
@@ -275,15 +279,18 @@ export function AccountScreen({
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Leads
-            view={view}
-            onAddTag={(opportunityId) => {
-              setDialog({ kind: 'tag', opportunityId });
-            }}
-            onChanged={reload}
-          />
+          {/* Whoever reads no lead has neither its leads nor its quotes, which are not "none". */}
+          {view.readsLeads ? (
+            <Leads
+              view={view}
+              onAddTag={(opportunityId) => {
+                setDialog({ kind: 'tag', opportunityId });
+              }}
+              onChanged={reload}
+            />
+          ) : null}
           <WhatsAppChats entityId={view.entityId} accountId={view.account.id} />
-          <Quotes view={view} />
+          {view.readsLeads ? <Quotes view={view} /> : null}
           <Orders view={view} />
           {projects}
           {loans === undefined ? null : <AccountLoans loans={loans} />}

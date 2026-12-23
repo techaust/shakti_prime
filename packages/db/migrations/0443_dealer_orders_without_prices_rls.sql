@@ -89,8 +89,10 @@ end
 $$;
 --> statement-breakpoint
 
--- 3. A customer's newest orders for whoever dispatches for the company and reads the customer, whose
---    page would otherwise say there are none: ids only, which app.orders_without_prices() answers.
+-- 3. A customer's newest orders for whoever dispatches for the company, whose page of the customer
+--    would otherwise say there are none: ids only, which app.orders_without_prices() answers. The
+--    caller lists every order of the company already (app.order_page_without_prices()), so how they
+--    read the customer (all of them, their own, or through a live lead) is not asked again.
 create or replace function app.account_orders_without_prices(
     p_entity smallint, p_account uuid, p_limit integer)
   returns setof uuid
@@ -106,7 +108,6 @@ begin
      where ae.account_id = p_account
        and ae.entity_id = p_entity
        and ae.entity_id = any (v_entities)
-       and app.scope_ok('crm.account.read', ae.owner_id, ae.team_id)
      order by so.created_at desc, so.id desc
      limit least(greatest(coalesce(p_limit, 0), 0), 50);
 end
@@ -117,3 +118,29 @@ revoke execute on function app.account_orders_without_prices(smallint, uuid, int
 --> statement-breakpoint
 grant execute on function app.account_orders_without_prices(smallint, uuid, integer)
   to app_user, app_reader;
+--> statement-breakpoint
+
+-- 4. A dealer's credit limit and what they owe, which were read with the dealer, follow the same
+--    rule: whoever reads the dealer only because they read every customer needs crm.lead.read too.
+--    Accounts, who enter them, read them by sales.credit.write as before.
+drop policy dealer_terms_read on public.dealer_terms;
+--> statement-breakpoint
+create policy dealer_terms_read on public.dealer_terms for select to app_user, app_reader using (
+  entity_id = any ((select app.entity_ids())::int[])
+  and ((select app.has_perm('sales.credit.write:entity'))
+    or (exists (select 1 from public.account_entities ae
+                 where ae.account_id = dealer_terms.account_id
+                   and ae.entity_id = dealer_terms.entity_id)
+        and (not (select app.has_perm('crm.account.read:entity'))
+             or (select app.has_perm('crm.lead.read:own'))))));
+--> statement-breakpoint
+drop policy dealer_outstanding_read on public.dealer_outstanding;
+--> statement-breakpoint
+create policy dealer_outstanding_read on public.dealer_outstanding for select to app_user, app_reader using (
+  entity_id = any ((select app.entity_ids())::int[])
+  and ((select app.has_perm('sales.credit.write:entity'))
+    or (exists (select 1 from public.account_entities ae
+                 where ae.account_id = dealer_outstanding.account_id
+                   and ae.entity_id = dealer_outstanding.entity_id)
+        and (not (select app.has_perm('crm.account.read:entity'))
+             or (select app.has_perm('crm.lead.read:own'))))));

@@ -61,6 +61,9 @@ export function seesOrdersWithoutPrices(principal: Principal): boolean {
   );
 }
 
+/** The most orders `app.orders_without_prices()` answers in one call. */
+const ORDERS_PER_CALL = 500;
+
 interface OrderFacts extends SiteFacts {
   id: string;
   entityId: number;
@@ -260,20 +263,27 @@ export async function orderNamesForDispatcher(
 ): Promise<ReadonlyMap<string, OrderNames>> {
   const names = new Map<string, { soNo: string; positions: Map<string, number> }>();
   if (orderIds.length === 0 || !seesOrdersWithoutPrices(ctx.principal)) return names;
-  const rows = (await ctx.tx.execute(sql`
-    select f.order_id as "orderId", f.so_no as "soNo", l.line_id as "lineId",
-           l.line_position as position
-      from app.orders_without_prices(${`{${[...new Set(orderIds)].join(',')}}`}::uuid[]) f
-      left join lateral app.order_lines_without_prices(f.order_id) l on true`)) as unknown as {
-    orderId: string;
-    soNo: string;
-    lineId: string | null;
-    position: number | null;
-  }[];
-  for (const row of rows) {
-    const order = names.get(row.orderId) ?? { soNo: row.soNo, positions: new Map() };
-    if (row.lineId !== null && row.position !== null) order.positions.set(row.lineId, row.position);
-    names.set(row.orderId, order);
+  // A report's download reads thousands of rows at once; the answer takes so many orders a call.
+  const ids = [...new Set(orderIds)];
+  for (let from = 0; from < ids.length; from += ORDERS_PER_CALL) {
+    const some = `{${ids.slice(from, from + ORDERS_PER_CALL).join(',')}}`;
+    const rows = (await ctx.tx.execute(sql`
+      select f.order_id as "orderId", f.so_no as "soNo", l.line_id as "lineId",
+             l.line_position as position
+        from app.orders_without_prices(${some}::uuid[]) f
+        left join lateral app.order_lines_without_prices(f.order_id) l on true`)) as unknown as {
+      orderId: string;
+      soNo: string;
+      lineId: string | null;
+      position: number | null;
+    }[];
+    for (const row of rows) {
+      const order = names.get(row.orderId) ?? { soNo: row.soNo, positions: new Map() };
+      if (row.lineId !== null && row.position !== null) {
+        order.positions.set(row.lineId, row.position);
+      }
+      names.set(row.orderId, order);
+    }
   }
   return names;
 }

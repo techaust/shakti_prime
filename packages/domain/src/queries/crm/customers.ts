@@ -587,9 +587,8 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     (hasGrant(perms, key, 'own') && here.ownerId === ctx.principal.id);
 
   // The customer's quotes in this company, read with their leads (docs/03-roadmap-appendix/phase1.md §7.3).
-  const quotes = hasGrant(perms, 'crm.lead.read', 'own')
-    ? await accountQuotes(ctx, accountId, entityId)
-    : [];
+  const readsLeads = hasGrant(perms, 'crm.lead.read', 'own');
+  const quotes = readsLeads ? await accountQuotes(ctx, accountId, entityId) : [];
   // Its orders in this company, read with their leads or, for a dealer's own order, with it; for
   // whoever sends them without reading every one, without a price.
   const withoutPrices = seesOrdersWithoutPrices(ctx.principal);
@@ -615,6 +614,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     canSetTier: hasGrant(perms, 'pricing.write', 'all') && covers('crm.account.write'),
     // Whether a customer is a dealer decides their credit check: the Executive's (owner, 13-10-2026).
     canChangeDealer: hasGrant(perms, 'sales.credit.write', 'entity') && covers('crm.account.write'),
+    readsLeads,
     canQuote: hasGrant(perms, 'sales.quote.create', 'own'),
     quotes,
     canOrder: here.account.type === 'dealer' && covers('sales.order.create'),

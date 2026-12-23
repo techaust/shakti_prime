@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { seesOrdersWithoutPrices } from '@shakti/domain';
+import { readsNoOrderAmounts, seesOrdersWithoutPrices } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import { listOrders, listOrdersWithoutPrices } from '../../../actions/orders';
 import { OrdersScreen } from '../../../components/orders/orders-screen';
@@ -41,6 +41,11 @@ export default async function OrdersPage({
           initialShow={show}
           withoutPrices={withoutPrices}
           companies={companyNames(access)}
+          // Several companies keep only what the person's roles in them share, which may read no order
+          // though each company alone lists its own.
+          pickCompany={
+            !withoutPrices && principal.entityIds.length > 1 && readsNoOrderAmounts(principal)
+          }
           showCompany={principal.entityIds.length > 1}
         />
       ) : (

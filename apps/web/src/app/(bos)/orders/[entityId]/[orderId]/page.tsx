@@ -147,7 +147,9 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     }
   }
   const company = companyNames(access)[entityId] ?? '';
-  const lineStock = availability.ok ? availability.data : undefined;
+  // A cancelled order asks for no stock, and its lines' answer names none: the column goes.
+  const lineStock =
+    availability.ok && shown.ok && shown.data.state !== 'cancelled' ? availability.data : undefined;
   const stock =
     reservations?.ok === true
       ? {

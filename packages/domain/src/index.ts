@@ -735,6 +735,7 @@ export {
   IST_OFFSET_MS,
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
+export { readsNoOrderAmounts } from './privacy/order-amounts';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,

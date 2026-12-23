@@ -5462,6 +5462,7 @@
       "billingState": "Billing state code",
       "alsoWith": "Also a customer of",
       "edit": "Edit details",
+      "readOnlyNoLeads": "You can see this customer but not change their details. Ask the person who looks after them to change anything.",
       "readOnly": "You can see this customer through your leads. Ask the person who looks after them to change their details.",
       "tier": "Price tier",
       "tierNone": "Not set",
@@ -8039,6 +8040,7 @@
       "template": "Template: {name}",
       "templateUnnamed": "a template no longer listed",
       "templateValues": "Filled in: {values}",
+      "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
       "videoNotKept": "The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.",
       "fileChecking": "It is being checked. Open the chat again in a few minutes.",
@@ -8401,6 +8403,7 @@
     "search": "Search",
     "clearSearch": "Show all",
     "emptySearch": "No orders have a number like this. Check the number and try again.",
+    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders.",
     "searchTooShort": "Type at least 2 characters of the order number.",
     "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one."
   },

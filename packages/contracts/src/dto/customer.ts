@@ -209,6 +209,8 @@ export const Account360Dto = z
      * (`sales.credit.write` at company scope besides the customer write scope, DOM-1).
      */
     canChangeDealer: z.boolean(),
+    /** Whether the caller reads leads, so the page names the customer's leads and quotes at all. */
+    readsLeads: z.boolean(),
     /** Whether the caller may make a quote on the customer's leads (`sales.quote.create`). */
     canQuote: z.boolean(),
     /** The customer's newest quotes in this company (`sales.quote.*`, read with their leads). */

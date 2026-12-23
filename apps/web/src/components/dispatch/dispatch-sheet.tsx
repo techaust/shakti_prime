@@ -14,7 +14,8 @@ import { Time } from './dispatch-table';
 
 /**
  * The dispatch sheet's details, lines, packages and e-way bills (docs/03-roadmap-appendix/phase3.md
- * §8.1), rendered on the server. A delivery's values are the order's prices with GST; a transfer's
+ * §8.1), rendered on the server. A delivery's values are the order's prices with GST, each line's
+ * only for whoever reads an order's amounts; a transfer's
  * consignment value arrives only for a holder of `finance.cost.read`, its lines never with one.
  */
 export async function DispatchSheet({
