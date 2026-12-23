@@ -188,6 +188,52 @@ A journey stops at its first failure, so two later steps were not reached on the
 
 ## Review
 
-**In progress, 23-12-2026, seat 15 (Opus 5.6 at high).** Findings so far, read in the code; probes wait for the heavy lock. The table is written once they have run.
-- Inbox keys act on `items[active]` and not on the focused card (`inbox-screen.tsx`, `onKeyDown`), as on `main`; the question now names the card it asks about, but two suggestions with the same words give the same question.
-- Ask: Back after a move inside the app is served from Next's page cache, rendered before the conversation was opened; a late answer checks only the path, not which conversation is open.
+### Seat 15, 23-12-2026, cloud, Opus 5.6 at high (code of `a75d34561`)
+
+**Verdict: one high finding, to fix before the merge.** No critical one. The rights, the new definer, the vault's files and the customer's message are sound. Findings 1, 2 and 3 should be fixed in this slice: 1 is the fault the lead asked about, 2 and 3 are the brief's point 5.
+
+**The lead's question: can a key still act on a card that does not have the focus? Yes.** The approval itself now waits for a second press, but the question can be about another card. I ran `main`'s inbox screen and this one in a component probe (jsdom, the real React, the server actions replaced; removed afterwards):
+
+| What happened | Result here |
+|---|---|
+| `main`, a Suggest card focused **before the page is ready**, then A | the first card is approved at once: the fault as reported, reproduced. Focused after the page is ready, nothing is sent |
+| The same here | the question names the first card ("For Asha") while the focus is on the second (Bina); its Approve approves Asha's |
+| Focus set while the page is becoming ready (React has started) | right card: React replays that focus |
+| An earlier approval's answer arrives while the person is on another card | the focus is moved from their card (Chetan) to the one after the decided card (Bina), and A asks about Bina |
+| The key falls between the list's change and that focus move | the focus is on Chetan, the question is about Bina |
+| The question is open when another answer arrives, then confirmed | right card: the question keeps its own card |
+| The card goes while its question is open (its own button was pressed first) | the question stays; its button closes it, sends nothing and says nothing |
+| Two suggestions of the same kind for the same customer | the two questions are word for word the same, so the words cannot show the mistake |
+
+**Findings**
+
+| # | Severity | Where | What is wrong, and what happens | Fix |
+|---|---|---|---|---|
+| 1 | High, confirmed | `apps/web/src/components/agents/inbox-screen.tsx`, `onKeyDown`, `decided`, `questionOf` | The keys use `items[active]`, not the card that holds the focus, and the question shows only the kind of work and the customer. A person focuses a card early, or is moved by a late answer, presses A, and confirms a question about another suggestion. With two follow-ups or two replies for one customer nothing on the question shows it, and a reply then goes to the customer. | Take the item from the focused card (the `li` around `event.target`), keep `active` as an item's id, and move the focus after a decision only when it was on the decided card or nowhere. Put in the question what tells two cards apart (the reply's words, the task's note and time). Close the question when its card has gone. Test each row above as a component test; none tests the keys today. |
+| 2 | Medium, confirmed by reading Next's code, not run in a browser | `apps/web/src/components/ask/ask-screen.tsx`, `keepInAddress` | Back returns to the conversation only after a full page load. `history.replaceState` changes the address but keeps Next's saved page for that entry (`app-router.js`, `copyNextJsInternalHistoryState`), and Back shows that saved page without asking the server (`render-tree.js`, the `HistoryTraversal` case). So: open a conversation, go to Knowledge from the menu, press Back: the address names the conversation, the screen shows "New conversation", or the one the page was first opened with. The journey misses it because an answer's source is a plain link, which loads the page anew. | When the screen appears and the address names another conversation than `initialOpen`, read that one. Add a journey step through the menu and Back. |
+| 3 | Medium, confirmed by a probe | same file, `answered` and `keepInAddress` | The guard for a late answer looks only at the path. (a) Ask in A, leave, come back to `/ask?conversation=B`: A's answer arrives, the screen shows B and the address says A, so a refresh opens A. (b) Ask in A, choose B while waiting: the answer replaces B with A showing only its newest turn, clears what was typed for B and changes the address. Case (b)'s screen change is as on `main`. | Drop the address change when the screen has gone; show the answer and change the address only when the conversation asked in is still the open one, otherwise only move it up the list. |
+| 4 | Medium, confirmed by a probe; as on `main` | `inbox-screen.tsx`, `decided` | It works from the list as it was when the button was pressed. Two approvals whose answers cross bring the decided card back. Show more pressed while a decision waits: the new cards vanish when its answer comes and the button is gone, so they are out of sight until the page is loaded again. | `setItems((all) => all.filter(…))`, with the index worked out from the current list. It belongs with finding 1. |
+| 5 | Medium, confirmed | `KNOWLEDGE_FARTHEST_MATCH`, `packages/domain/src/knowledge/search.ts:11` | That the limit must be set again is said in the code, the spike, `phase1.md` and this file, but not where the key is set: DEPLOY §1's `VOYAGE_API_KEY` line and "Still to measure" in `docs/04-architecture-appendix/knowledge.md` do not name it. The search starts as soon as the key is there, so it would run at 0.95, a number that says nothing about the real model. The builder's own figures show that even now 3 of 4 off-topic questions still get an answer, so F15 is only partly closed. | One line in each of the two documents: run `knowledge-floor.ts` with the key and set the constant before the search is used. The constant's place in the code is right. |
+| 6 | Low, confirmed | `apps/web/e2e/agents.spec.ts:87` and `:149` | `card.focus()` does not wait for the page to be ready, which is how the fault showed, and the questions are checked only for "Add a follow-up task" or their title, so a question about another card passes. | Wait with `hydrated(card)`, and expect the customer's name in the question. The early focus itself belongs in finding 1's component test. |
+| 7 | Low, confirmed by reading | `knowledge-file-screen.tsx` (`readable`), `openVaultFile()` | An archived file of the whole group does not open for a holder of `knowledge.vault.write` who does not work in the company its upload is under: the definer rightly leaves archived files out. The page still offers Open file, which answers that the file may have been removed; for a recording it says to check file storage. | Say it is archived, or offer nothing; or let the definer answer an archived file to a holder of `knowledge.vault.write`. The lead's choice. |
+| 8 | Low, confirmed | `InboxAnsweredMessageDto.sentAt` | It is read and sent, and never shown. A draft that has waited a day looks like one from a minute ago, and nothing says the customer has written again since. | Show the time beside "Customer wrote". |
+| 9 | Low, confirmed | `packages/db/tests/security/grants.test.ts:755` | The new line stands between Q1's comment and the function that comment is about (`app.labels_for_print`). | Move the two new lines above the comment. |
+| 10 | Low, confirmed | `apps/web/e2e/ask.spec.ts`, the late-answer journey | It waits a fixed second before checking that the address did not change. | A component test of finding 3 with a held answer proves it without the wait. |
+
+**Checked and sound**
+- **Who opens a group's file:** the definer checks that the caller is a person, acts in a company and holds the sensitivity's own permission, sets `search_path = ''`, is revoked from `public` and `readonly_reporter` and is granted to both pools. It gives the same answer as `knowledge_files_read` for all 11 roles in each of the 4 companies, and nothing for an agent, no company, or an archived, unchecked, refused or deleted file. `files` keeps its policies.
+- **Other roads to the bytes:** I followed every caller of `presignGet`. `openFile` refuses every vault upload, by anyone; the document, call and WhatsApp paths take only files of their own purpose; `fileStatus` gives no address.
+- **An archived recording:** the player, the download, signing again and the transcript all ask for `knowledge.vault.write`. Its title stays visible at the old address, as on `main`.
+- **The customer's message:** read under the viewer's own policies, so whoever sees it on a card can already open that chat, which asks no more. It is the masked text, shown as text. An agent is refused the inbox.
+- **What the inbox offers:** the list, the count, the chat's draft and the Co-pilot panel use one rule, the approval's own requirements; reject and dismiss ask it again on the server. I looked for a suggestion that everybody loses, through own and team reach, a lead that moved, a person with different roles in two companies, and unknown work, and found none. With All companies chosen, a person of mixed roles sees only what they may do in all of them, as the approval does.
+- **Ask with someone else's conversation:** read as the caller's own only; the answer is that it could not be found, the same as for one that does not exist.
+- **The Playbook's A** checks that the rule under review is still the one named. The colour and type rule finds what it says, and no exception was added to pass it.
+
+**What I ran:** on this slot's database, `inbox-rights`, `agent-inbox`, `knowledge` and `knowledge-audio` in domain (70 passed), `knowledge` and `grants` in db (497), `knowledge-files` in web (8); 14 probe cases in two component files, both removed.
+
+**What I did not run**
+- **The journeys:** `agents`, `ask`, `concierge`, `knowledge` and `playbook` were read only, and `handover`, `triage` and `orchestrator` not opened. Finding 2 therefore still wants one look in a browser.
+- **The whole security suite:** I rely on the builder's clean run of the same code.
+- **The pictures:** no new ones exist to look at. The builder's list of the ones to make again stands; finding 1's fix may change the question, which has no picture.
+
+**At the merge:** `main` (`fcae5097c`) already has 0414 to 0416, so this migration, its snapshot, its journal line, the number in `docs/05-database.md` and the two generated documents clash. `/inbox` has 0.5 kB left of its script budget, which finding 1's fix must fit in.
