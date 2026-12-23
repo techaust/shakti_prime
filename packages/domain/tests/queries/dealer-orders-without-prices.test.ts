@@ -51,9 +51,9 @@ import {
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 
-// A dealer's own order has no lead, so it is read with the dealer. Whoever reads a dealer only
-// because they read every customer of the company opens the order's amounts by reading its leads
-// too; the Inventory Manager reads every customer and no lead, so a dealer's order opens for them
+// A dealer's own order has no lead, so it is read with the dealer. Whoever reads a dealer because
+// they read every customer of the company opens the order's amounts only when they read leads too;
+// the Inventory Manager reads every customer and no lead, so a dealer's order opens for them
 // without prices, as every other order does. Nobody else reads less than before.
 
 const E = 2;
@@ -177,7 +177,7 @@ const READS_EVERY_CUSTOMER: readonly RoleKey[] = ROLE_KEYS.filter((role) =>
 );
 
 describe('who reads a dealer’s order with its amounts', () => {
-  it('names who reads every customer: all of them read the company’s leads but the Inventory Manager', () => {
+  it('names who reads every customer: all of them read leads but the Inventory Manager', () => {
     expect([...READS_EVERY_CUSTOMER].sort()).toEqual([
       'accounts',
       'agent:chief',
@@ -188,10 +188,7 @@ describe('who reads a dealer’s order with its amounts', () => {
       'project_manager',
     ]);
     const noLeads = READS_EVERY_CUSTOMER.filter(
-      (role) =>
-        !principalFor(role).permissions.some(
-          (g) => g.key === 'crm.lead.read' && (g.scope === 'entity' || g.scope === 'all'),
-        ),
+      (role) => !principalFor(role).permissions.some((g) => g.key === 'crm.lead.read'),
     );
     expect(noLeads).toEqual(['inventory_manager']);
   });
@@ -249,6 +246,11 @@ describe('who reads a dealer’s order with its amounts', () => {
     expect(await selects(await holding(everyCustomer), mine)).toEqual([]);
     expect(await selects(await holding(everyCustomer, dispatches), mine)).toEqual([]);
     expect(await selects(await holding(everyCustomer, everyLead), mine)).toEqual(mine);
+    // A read of leads at any scope does: nobody who reads leads loses anything.
+    for (const scope of ['team', 'own'] as const) {
+      const some = await holding(everyCustomer, { key: 'crm.lead.read', scope });
+      expect(await selects(some, mine), scope).toEqual(mine);
+    }
     expect(await selects(await holding(everyCustomer, dispatches, everyLead), mine)).toEqual(mine);
     // An Executive’s grant to the Inventory Manager’s own role does the same.
     const customised = await createTestPrincipal('inventory_manager', [E], {

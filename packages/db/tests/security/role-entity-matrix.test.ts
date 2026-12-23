@@ -78,7 +78,7 @@ const ACCOUNT_READ = grant('crm.account.read', 'own');
 const LEAD_READ = grant('crm.lead.read', 'own');
 /**
  * A dealer's own order, with its amounts: read with the dealer, but where the dealer is read only
- * because every customer of the company is, by whoever reads the relationship's leads too. So the
+ * because every customer of the company is, by whoever reads leads too. So the
  * Inventory Manager, who reads every customer and no lead, reads none.
  */
 const DEALER_ORDER_READ: Rule = {

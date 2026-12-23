@@ -1,14 +1,13 @@
--- A dealer's own order opens with its amounts to whoever reads the dealer and its leads.
+-- A dealer's own order opens with its amounts to whoever reads the dealer and reads leads.
 --
 -- An order made from a quote is read with its lead; a dealer's own order has none and was read with
 -- the dealer alone. Whoever reads every customer of the company so read every dealer's order with
 -- its amounts, the Inventory Manager among them, who reads no lead and opens every other order
 -- without its prices. Where the dealer is read only because every customer is
--- (crm.account.read for the company), the order now also needs a read of leads that covers the
--- relationship: crm.lead.read for the company, its team or its owner, or a lead of the dealer the
--- caller reads. Reading the dealer at the team's or one's own scope opens its orders as before. The
--- order's lines are read with the order, and its proformas and payments with finance.read, as
--- they were. No grant changes.
+-- (crm.account.read for the company), the order now also needs crm.lead.read, at any scope.
+-- Reading the dealer at the team's or one's own scope opens its orders as before. The order's lines
+-- are read with the order, and its proformas and payments with finance.read, as they were. No grant
+-- changes.
 
 -- 1. The read.
 drop policy sales_orders_read on public.sales_orders;
@@ -23,14 +22,9 @@ create policy sales_orders_read on public.sales_orders for select to app_user, a
         and exists (
           select 1 from public.account_entities ae
            where ae.account_id = sales_orders.account_id
-             and ae.entity_id = sales_orders.entity_id
-             and (not (select app.has_perm('crm.account.read:entity'))
-                  or (select app.has_perm('crm.lead.read:entity'))
-                  or app.scope_ok('crm.lead.read', ae.owner_id, ae.team_id)
-                  or exists (select 1 from public.opportunities lo
-                              where lo.account_id = ae.account_id
-                                and lo.entity_id = ae.entity_id
-                                and lo.archived_at is null))))
+             and ae.entity_id = sales_orders.entity_id)
+        and (not (select app.has_perm('crm.account.read:entity'))
+             or (select app.has_perm('crm.lead.read:own'))))
     )
   );
 --> statement-breakpoint
@@ -76,13 +70,10 @@ begin
                   or (v_lead_own and o.owner_id = v_user)))
          or (so.opportunity_id is null
              and ae.account_id is not null
-             and ((v_account_entity
-                   and (v_lead_entity
-                        or (v_lead_team and v_team is not null and ae.team_id = v_team)
-                        or (v_lead_own and ae.owner_id = v_user)))
-                  or (not v_account_entity
-                      and ((v_account_team and v_team is not null and ae.team_id = v_team)
-                           or (v_account_own and ae.owner_id = v_user)))
+             and (not v_account_entity or v_lead_own)
+             and (v_account_entity
+                  or (v_account_team and v_team is not null and ae.team_id = v_team)
+                  or (v_account_own and ae.owner_id = v_user)
                   or (v_person
                       and exists (
                         select 1 from public.opportunities lo
