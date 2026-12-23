@@ -293,7 +293,7 @@ The journey for 16 also found three things the review did not name, at 320 px wi
 **Decided here:** the thresholds of 448 px (table), 320 px (names above a chart) and 13 rem (figures); words on the amber band in the full text colour, because the muted one is 4.43:1 there in dark. **Skills:** the brief names none and none was loaded in this round.
 
 ### Integration prep, 23-12-2026, seat 5 (lane 627), in the cloud
-Under way: part 1 and the security suite pass; the unit tests run again, then the build
+Under way: every part of integrate.sh passes; the journeys and pictures run, desktop-light part 1 first
 
 ## Review
 
