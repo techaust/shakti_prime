@@ -14,12 +14,11 @@ export function stubBrowser() {
     nodeType: 9,
     visibilityState: 'visible',
     activeElement: null,
-    defaultView: undefined as unknown,
   });
   const visited: string[] = [];
   const window = Object.assign(new EventTarget(), {
     event: undefined,
-    HTMLIFrameElement: class {},
+    HTMLIFrameElement: EventTarget,
     location: {
       pathname: '/calling',
       assign: (address: string) => {
@@ -27,7 +26,7 @@ export function stubBrowser() {
       },
     },
   });
-  document.defaultView = window;
+  Object.assign(document, { defaultView: window });
   vi.stubGlobal('document', document);
   vi.stubGlobal('window', window);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
