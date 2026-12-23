@@ -23,6 +23,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { leadSoldSql } from '../../src/queries/crm/lead-sold';
 import { dealerCreditQuery } from '../../src/queries/sales/dealer-credit';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
+import { orderPageQuery } from '../../src/queries/sales/orders-without-prices';
 
 const ENTITY = 2;
 const LEADS = 2000;
@@ -78,6 +79,30 @@ async function explainSql(
     return Promise.resolve(inline(query));
   });
   await explainText(label, principal, text);
+}
+
+/**
+ * The statement a definer of `orders_without_prices` runs, planned as its owner with the values
+ * written in, since `explain` of the call shows only the function. The text is the function's own.
+ */
+async function explainDefiner(
+  label: string,
+  name: string,
+  values: Record<string, string>,
+): Promise<void> {
+  const plan = await asMigrator(async (m) => {
+    const [fn] = await m<{ body: string }[]>`
+      select prosrc as body from pg_proc where oid = to_regproc(${`app.${name}`})`;
+    let text = /return query\s([\s\S]*?);/.exec(fn?.body ?? '')?.[1] ?? '';
+    for (const [key, value] of Object.entries(values)) {
+      text = text.replaceAll(new RegExp(`\\b${key}\\b`, 'g'), () => value);
+    }
+    const rows = await m.unsafe<Record<string, string>[]>(
+      `explain (analyze, buffers, costs off) ${text}`,
+    );
+    return rows.map((r) => Object.values(r)[0]).join('\n');
+  });
+  process.stdout.write(`\n=== ${label} ===\n${plan}\n`);
 }
 
 async function cleanUp(): Promise<void> {
@@ -225,6 +250,51 @@ async function main(): Promise<void> {
       { ...firstPage, entityId: ENTITY, q: 'EXPLO/L/1' },
     ),
   );
+  // The same screen and search for a dispatcher, without a price.
+  const im = await createTestPrincipal('inventory_manager', [ENTITY]);
+  const nothing = {
+    p_entity: 'null::smallint',
+    p_state: 'null::text',
+    p_held: 'false',
+    v_pattern: 'null::text',
+    p_before_id: 'null::uuid',
+    p_before: 'null::timestamptz',
+    v_limit: '51',
+  };
+  const four = `'{1,2,3,4}'::int[]`;
+  await explainSql('/orders without prices, Inventory Manager, company 2', im, () =>
+    orderPageQuery({ ...firstPage, entityId: ENTITY }),
+  );
+  await explainDefiner('its page, four companies', 'order_page_without_prices', {
+    ...nothing,
+    v_entities: four,
+  });
+  await explainDefiner('its page, deep in the list', 'order_page_without_prices', {
+    ...nothing,
+    v_entities: four,
+    p_before_id: `'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid`,
+    p_before: `'${new Date(Date.now() - 15_000 * 60_000).toISOString()}'::timestamptz`,
+  });
+  await explainDefiner(
+    'its page, held for credit (none of the made-up orders is)',
+    'order_page_without_prices',
+    {
+      ...nothing,
+      v_entities: four,
+      p_held: 'true',
+    },
+  );
+  await explainDefiner('its page, a part of a number', 'order_page_without_prices', {
+    ...nothing,
+    v_entities: four,
+    v_pattern: `'%EXPLO/D/0090%'`,
+  });
+  await explainDefiner('its search, a number typed whole', 'order_search_without_prices', {
+    v_entities: four,
+    v_pattern: `'%EXPLO/D/009001%'`,
+    p_text: `'EXPLO/D/009001'`,
+    p_limit: '8',
+  });
   const [dealer] = await asMigrator(
     (m) => m<{ id: string }[]>`select id from accounts where name = 'EXPLO dealer 0001'`,
   );
@@ -235,6 +305,15 @@ async function main(): Promise<void> {
       where so.account_id = '${dealer?.id ?? ''}' and so.entity_id = ${String(ENTITY)}
       order by so.created_at desc, so.id desc limit 20`,
   );
+  // The same page for whoever sends the goods, without a price.
+  await explainDefiner("a dealer's newest orders without prices", 'account_orders_without_prices', {
+    p_account: `'${dealer?.id ?? ''}'::uuid`,
+    p_entity: `${String(ENTITY)}::smallint`,
+    v_entities: four,
+    p_limit: '20',
+    // The caller's scope, asked of no request here, so it is written in as held.
+    "app\\.scope_ok\\('crm\\.account\\.read', ae\\.owner_id, ae\\.team_id": '(true',
+  });
   await explainSql(
     "the board's leads that can be won, 200 cards, General Manager",
     gm,
