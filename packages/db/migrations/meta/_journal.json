@@ -3074,6 +3074,13 @@
       "when": 1798017629731,
       "tag": "0438_record_search",
       "breakpoints": true
+    },
+    {
+      "idx": 439,
+      "version": "7",
+      "when": 1798017630731,
+      "tag": "0439_fu_scope_never_null",
+      "breakpoints": true
     }
   ]
 }
