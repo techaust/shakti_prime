@@ -1,12 +1,12 @@
 seat: 19
 max_agents: 2
-updated: 23-12-2026 21:06 UTC
+updated: 23-12-2026 21:30 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 733
+lane: 779
 role: build
-branch: fix/fu-leave-cancel
-run_file: docs/runs/phase7/fu-leave-cancel.md
+branch: fix/fu-missing-papers
+run_file: docs/runs/phase7/fu-missing-papers.md
 wait_for: none
-done_when: report: fu-leave-cancel done
-note: continue. The lead read your early check: very good, and honest about its failed runs. All six assumptions stand. 1: an engineer who changes role with a visit still booked keeps the clash until that visit has passed or was given to somebody else: leave stays on the board while the person has a visit there. 2: a crew saved with a new member learns that person's leave by the same event; build it if it is the same worker, else name it. The salary sheet's older case reads every page or finds its person by name: mend it. Now the screens: point 5's button, point 7, what cancelling would do shown before it is done, and Approve not offered to whoever typed the request; then the journeys as HR, the Executive and the person. fix/fu-hr-leave is on main (pull request 466): take main in, or origin/fix/fu-shell-search, which is the line (migrations to 0445), and number after 0445. fu-teams changes set-user-roles.ts too and comes about when you do: whichever is second takes in the other's. Your review of the label files (730) comes first.
+done_when: report: fu-missing-papers early check
+note: Cancelling leave is with two reviewers: thank you, honest and complete work. Next, a small one, first the early check (points 1 and 2). What it waited for is on main: take origin/main in (#474, migrations to 0451); number after 0460. Of point 3 the channels journeys are already told to run in order, by the lead, on main; look at the rest as it is today, since fix/fu-aged-suites (seat 20) and others mended some.
