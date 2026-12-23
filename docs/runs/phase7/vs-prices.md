@@ -5,18 +5,18 @@
 | Branch | `feat/vs-prices` on GitHub, from `main`; the lead opens it |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted, as part 2 of [vs-sales.md](vs-sales.md); moved here whole on 23-12-2026 |
-| Next step | the lead opens the branch; it may start once `vs-sales` is past its early check. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 776), Opus 5.6 at high |
+| State | early check being built; the brief was drafted as part 2 of [vs-sales.md](vs-sales.md); moved here whole on 23-12-2026 |
+| Next step | the early check (seat 9, lane 776), then its review; the screens wait for `vs-shell` and `vs-sales`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
 
 **Read first:** `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); [the design system](../../08-design-system.md) §5, §6 and §11; BLUEPRINT [§8.3](../../01-blueprint.md) and PRD [SAL-01 to SAL-07](../../02-prd.md); the audit of this area (`git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`; its findings are S1 to S59 below); and the drawing, `pages/quotes.js`, `pages/quotes.css`, `pages/sales.js` in `origin/docs/design-proposal:docs/13-client-packs/design-proposal/` with the lane `quotes` in its report (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`). All of them could be read. Every name, price, tax share, limit and count in the drawing is invented: copy none of them.
 
-A choice marked "(lead to confirm)" is this brief's own. Roles are E Executive, G General Manager, TL Sales Team Lead, CC and LC Tele-caller (Cold Calling, Lead Calling), SM Store Manager, IM Inventory Manager, PM Project Manager, FE Field Engineer, AC Accounts. Code was read on 23-12-2026 at `origin/fix/fu-sales-truth`, which this slice builds on.
+Every mark and question was answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, rows sales, and the answer stands beside it. Roles are E Executive, G General Manager, TL Sales Team Lead, CC and LC Tele-caller (Cold Calling, Lead Calling), SM Store Manager, IM Inventory Manager, PM Project Manager, FE Field Engineer, AC Accounts. Code was read on 23-12-2026 at `origin/fix/fu-sales-truth`, which this slice builds on.
 
-### Split in two (lead to confirm)
+### Split in two (mark 3, ruled: yes)
 Some fourteen screens, fifteen reads and one new right to see credit figures are more than a day's build with their pictures. They split where the menu splits, and the parts share no screen:
 - **Part 1, `vs-sales`, this branch: points 1 to 7.** Quotes, who a quote is for, the two builders, a quote, Orders, an order.
 - **Part 2, `vs-prices`, a branch the lead opens (`feat/vs-prices`): points 8 to 12.** Prices and items, one item, a price list typed down, Dealer credit, one dealer.
@@ -39,10 +39,10 @@ None of them was on `main` on 23-12-2026. If `customer_search_ranked` is not the
 ## Part 2: prices, items and dealer credit
 
 **8. Prices and items** (`/price-master`; S7, S35, S38, S40, S52, S53). One page answers "what does it cost and do we have it?", which today takes three.
-- **Views** Items, Kits, Price lists, each with an address: `/price-master`, `/price-master/kits`, `/price-master/lists`. `/catalogue` and `/catalogue/kits` are sent there, with their search kept, since imports, Ask and old links open them. The `nav.ts` entry `catalogue` stays, for its grants and help, and points to `/price-master` (one line, `vs-shell`'s file; lead to confirm).
+- **Views** Items, Kits, Price lists, each with an address: `/price-master`, `/price-master/kits`, `/price-master/lists`. `/catalogue` and `/catalogue/kits` are sent there, with their search kept, since imports, Ask and old links open them. The `nav.ts` entry `catalogue` stays, for its grants and help, and points to `/price-master` (one line, `vs-shell`'s file; mark 16, ruled: yes).
 - **Items:** the item with code and unit; stock; a column for each price tier in use; "Not priced" in words. Filters: search, category, not priced, no longer sold. Order by name, code or last change; the saved views and columns stay, on the data grid.
   - **The columns are the tiers in the database** (`price_tiers`), so a fourth needs no change. Their names stay "Retail", "Dealer", "Commercial"; the drawing's "Farmer" is the owner's word to give (question 1).
-  - **Whose price:** for a company, its own list where one is in use, else the group's, by the rule of `livePriceList()`. With All companies chosen, the group's, and a line names the companies with a list of their own (lead to confirm).
+  - **Whose price:** for a company, its own list where one is in use, else the group's, by the rule of `livePriceList()`. With All companies chosen, the group's, and a line names the companies with a list of their own (mark 17, ruled: the group's price).
   - **Stock** is the company's, never a hub's: `app.preview_availability()` for one piece of each item on the page. A holder of `inventory.stock.read` sees how many are free; a person who may quote sees in stock, partly in stock or out of stock; CC and others see no column. **No expected day:** `app.free_availability()` has the column and always answers null, so the drawn "4 due on 29-12-2026" cannot be said. With All companies there is no stock column, because stock is a company's.
 - **Kits:** the same columns; what a kit holds under its name; "No kits yet" when there are none (S53).
 - **Price lists:** each with tier, company, from, to and state; the draft first. **For E, a band while a draft waits:** which list, from when, and how many items have no price, with Review the list. The figure is `countUnpriced()`.
@@ -60,17 +60,17 @@ None of them was on `main` on 23-12-2026. If `customer_search_ranked` is not the
 **10. A price list, typed down** (`/price-master/lists/[listId]`, **new**; S11, S35 to S37). A yearly revision is one page and the Tab key, where it was fifty dialogs.
 - **Views** Not priced, Changed, All, with counts, over items and kits; search and category.
 - **Columns:** item with code; price today; new price, a box; the change, "₹400 more". The change is worked out by the query (R12), never in the page.
-- **Typing:** a box saves when it is left or on Enter, which goes to the box below; Escape puts back what was there. Only a changed, valid price is sent, each by `pricing.price.set` with its own idempotency key: **no new command** (lead to confirm). "Saved" stands beside the box for a moment and is announced once for a run of boxes, never as a toast over the next one (S57). A refused or lost save keeps what was typed, marks the box and offers Try again; leaving with one unsaved asks.
+- **Typing:** a box saves when it is left or on Enter, which goes to the box below; Escape puts back what was there. Only a changed, valid price is sent, each by `pricing.price.set` with its own idempotency key: **no new command** (mark 18, ruled: yes). "Saved" stands beside the box for a moment and is announced once for a run of boxes, never as a toast over the next one (S57). A refused or lost save keeps what was typed, marks the box and offers Try again; leaving with one unsaved asks.
   - An emptied box goes back to its price, with "A price cannot be taken away. Type the new one."
   - A price that was typed stays in its row until the view is opened again, so that a row never jumps away under the hand.
   - Two people at once: the last one saved wins, as today, and both are in the log. The answer brings the stored price back into the box.
-- **Only a draft is typed down.** On a list in use or scheduled the boxes are text, and Set a price on the item's page asks first, because a slip there reaches quotes at once (lead to confirm).
+- **Only a draft is typed down.** On a list in use or scheduled the boxes are text, and Set a price on the item's page asks first, because a slip there reaches quotes at once (mark 19, ruled: yes).
 - **Approve** is the main action. Its question names the list, the day it starts and the number of items with no price, and its button says it: "Approve with 3 not priced". **Withdraw the list** is under More. A list whose start day has passed cannot be approved: the band says so and offers a new list.
 - **"Price today"** is the price the list in force today gives for the same tier and company, by `livePriceList()`'s rule; the drawn "the list before" is kept only in the audit trail.
 - On a phone each item is a card with the box in it; the list's name, day and state are never cut (S37).
 
 **11. Dealer credit** (`/dealer-credit`; E, AC; S28 to S32). It opens on the dealers who need a call.
-- **Views** Needs attention, Entered by hand, All dealers, with counts. **Needs attention:** over the limit, past the credit days, an order held, or no limit set while something is owed (lead to confirm the last). **Entered by hand:** a dealer whose figure does not come from Tally.
+- **Views** Needs attention, Entered by hand, All dealers, with counts. **Needs attention:** over the limit, past the credit days, an order held, or no limit set while something is owed (mark 20, ruled: yes, owing with no limit set counts). **Entered by hand:** a dealer whose figure does not come from Tally.
 - **Columns:** dealer with town and company; how it stands, one badge and its reason ("Over by ₹2,500", "Invoice <number>, 22 days late"); owes; limit; left, worked out by the query. **Late** is the invoice's age less the credit days, worked out by `creditStanding()`'s module, not the page (S28).
 - **One button a row,** Enter dues, only for a hand-entered dealer (S29). The rest is on the dealer's page.
 - **Company:** the top bar's; the page's own box goes (S31). With All companies chosen, a dealer of two companies is two rows, each with its company.
@@ -142,6 +142,15 @@ Commit before any screen, then stop with `report: vs-prices early check`:
 | `queries/home/home.ts` | `vs-home` | read only; if R14 shares a function with `homeCredit()`, it moves to `queries/sales/dealer-credit.ts` and Home imports it |
 | `components/screens/list-failure.test.tsx` | `vs-leads`, `vs-stock` | own cases only |
 
+### The borders that name this area
+From [visual-borders](visual-borders.md#1-borders), read on 23-12-2026; each holds over this page.
+- **18** one line in `nav.ts` after `vs-shell`: the entry points to `/price-master`. **`checks-ok`** from the owner for the new lines of `js-budget.json`.
+- **30** the form header that stays, and the bar at the foot, are `shell`'s. The bar against a limit, the fold, and the search box with suggestions are the kit's.
+- **33** the Inventory Manager loses `pricing.read` (the owner, 23-12-2026, in `fu-orders-without-prices`): every read of a price here refuses them, by a function of the database that each one asks.
+- **Section 3:** R14 and R15 are one function with `homeCredit()`, written here; `home-work` imports it for M22. The definer `app.dealer_order_credit` is `sales`'.
+- **Journeys:** `catalogue` is ours (with `settings`); `orders` is `sales`'; `imports` is `buying`'s and `customers` is `customers`': only the steps on our own screens change.
+- **Order:** after `sales`, in step 3.
+
 ### Do not touch
 - `packages/ui`, `packages/tokens`, the shell, the header and the filter row (`vs-kit`, `vs-shell`): a missing part is reported.
 - **Any price, tax, sizing or credit rule:** `packages/domain/src/{tax,sales,sizing}` but for the new file, `quote-facts.ts`, `quote-builder.ts`'s choices, `credit-check.ts`, `workshop-defaults.ts`. No command changes, and no state machine.
@@ -160,8 +169,8 @@ Commit before any screen, then stop with `report: vs-prices early check`:
 - The ten points of `visual-build.md` for every screen and role, with each difference from the drawing named.
 
 ### Questions for the lead
-- **1.** **Retail or Farmer?** The product, BLUEPRINT §8.3 and PRD SAL-01 say Retail; the drawing says Farmer. Retail stays until the owner says otherwise. The names stand in three places: `price_tiers.name` (seeded "Retail price"), `priceMaster.tiers` and one error sentence.
-- **5.** **The split, the name `vs-prices`, and Tier A for both:** part 1 for R6 and reads across companies; part 2 for reads across companies over credit and prices.
+- **1.** **Ruled: Retail stays, by the lead's advice; the owner may still say Farmer.** **Retail or Farmer?** The product, BLUEPRINT §8.3 and PRD SAL-01 say Retail; the drawing says Farmer. Retail stays until the owner says otherwise. The names stand in three places: `price_tiers.name` (seeded "Retail price"), `priceMaster.tiers` and one error sentence.
+- **5.** **Marks 1 and 3: yes.** **The split, the name `vs-prices`, and Tier A for both:** part 1 for R6 and reads across companies; part 2 for reads across companies over credit and prices.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
