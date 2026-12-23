@@ -450,7 +450,7 @@ async function summariseHeld(
   // finish what its answer starts.
   if (
     call.transcript !== null &&
-    (job.retry === true || (await deps.keyValue.get(copilotAnswerKey(job.eventId))) === null) &&
+    (job.retry === true || !(await deps.keyValue?.get(copilotAnswerKey(job.eventId)))) &&
     (await summaryRecorded(job))
   ) {
     return { outcome: 'recent', runs: {}, transcribed: false };

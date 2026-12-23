@@ -606,6 +606,8 @@ erDiagram
     text transcript_failure "null"
     timestamptz transcript_failed_at "null"
     timestamptz transcript_requested_at "null"
+    uuid summary_claim_id "null"
+    timestamptz summary_claimed_until "null"
     uuid call_id FK "null"
     timestamptz created_at
     timestamptz updated_at
