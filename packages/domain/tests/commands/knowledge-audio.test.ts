@@ -510,4 +510,12 @@ describe('a vault file’s page', () => {
     );
     expect(await page(gm, pdf.id)).toMatchObject({ sourceType: 'pdf', transcript: null });
   });
+
+  it('keeps an archived recording’s transcript for whoever may add files', async () => {
+    const vault = await indexedRecording(`Motor ${RUN} ki service`);
+    await run(gm, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: vault.id });
+    // Archived because it was tagged for the wrong people, its old address tells them nothing more.
+    expect(await page(caller, vault.id)).toMatchObject({ state: 'archived', transcript: null });
+    expect(await page(gm, vault.id)).toMatchObject({ transcript: `Motor ${RUN} ki service` });
+  });
 });

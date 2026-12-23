@@ -37,13 +37,14 @@ import {
   reindexKnowledgeFile,
 } from '../../src/commands/knowledge/files';
 import { recordKnowledgeIndex } from '../../src/commands/knowledge/record-index';
+import { viewKnowledgeFile } from '../../src/commands/knowledge/view-file';
 import {
   indexKnowledgeFile,
   KNOWLEDGE_READ_CLAIM_SECONDS,
   knowledgeReadKey,
   type IndexKnowledgeDeps,
 } from '../../src/knowledge/index-file';
-import { knowledgeQueryVector } from '../../src/knowledge/search';
+import { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from '../../src/knowledge/search';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue, type KeyValue } from '../../src/ports/key-value';
@@ -651,6 +652,146 @@ describe('knowledge.file.reindex and knowledge.file.archive', () => {
   });
 });
 
+describe('knowledge.file.view', () => {
+  const view = (who: Principal, knowledgeFileId: string) =>
+    run(who, viewKnowledgeFile, { knowledgeFileId });
+  const missing = { code: 'not_found', details: { reason: 'knowledge_file_missing' } };
+  /** Who opened the file, and what the Activity log says of it. */
+  const openings = (knowledgeFileId: string) =>
+    asMigrator(
+      (m) => m<{ actor: string; entity_id: number | null; after: unknown }[]>`
+        select actor_principal_id as actor, entity_id, after_json as after from audit_logs
+         where command = 'knowledge.file.view' and aggregate_id = ${knowledgeFileId}
+           and outcome = 'ok' order by created_at`,
+    );
+
+  it('opens a file for a reader of its sensitivity, each opening on the Activity log', async () => {
+    const fileId = await upload(gm);
+    const vault = await add(gm, fileId);
+    expect(await view(caller, vault.id)).toEqual({ knowledgeFileId: vault.id });
+    await view(caller, vault.id);
+    const opened = {
+      actor: caller.id,
+      entity_id: 1,
+      after: { title: 'Pump care guide', sensitivity: 'staff_ai_ok', sourceType: 'pdf' },
+    };
+    expect(await openings(vault.id)).toEqual([opened, opened]);
+  });
+
+  it('is refused to an agent, and to a person without the vault', async () => {
+    const vault = await add(gm, await upload(gm));
+    await expect(view(principalFor('agent:copilot', [1]), vault.id)).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'people_only' },
+    });
+    await expect(view({ ...caller, permissions: [] }, vault.id)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await openings(vault.id)).toEqual([]);
+  });
+
+  it('never opens management’s file for staff, nor an Executive’s for a General Manager', async () => {
+    const management = await add(gm, await upload(gm), { sensitivity: 'management' });
+    const executives = await add(executive, await upload(executive), { sensitivity: 'exec_only' });
+    for (const role of [
+      'sales_team_lead',
+      'tele_caller_cc',
+      'tele_caller_lc',
+      'store_manager',
+      'inventory_manager',
+      'project_manager',
+      'field_engineer',
+      'hr_admin',
+    ] as const) {
+      const staff = await createTestPrincipal(role, [1]);
+      await expect(view(staff, management.id)).rejects.toMatchObject(missing);
+      await expect(view(staff, executives.id)).rejects.toMatchObject(missing);
+    }
+    await expect(view(gm, executives.id)).rejects.toMatchObject(missing);
+    const accounts = await createTestPrincipal('accounts', [1]);
+    expect(await view(accounts, management.id)).toMatchObject({ knowledgeFileId: management.id });
+    expect((await openings(executives.id)).length).toBe(0);
+  });
+
+  it('opens no file of another company, and the whole group’s in every company', async () => {
+    const elsewhere = await createTestPrincipal('tele_caller_cc', [2]);
+    const vault = await add(gm, await upload(gm));
+    await expect(view(elsewhere, vault.id)).rejects.toMatchObject(missing);
+    const whole = await add(executive, await upload(executive), { wholeGroup: true });
+    try {
+      // Its upload is stored under company 1, which a person of company 2 does not work in.
+      expect(await view(elsewhere, whole.id)).toEqual({ knowledgeFileId: whole.id });
+      expect(await openings(whole.id)).toMatchObject([{ actor: elsewhere.id, entity_id: null }]);
+    } finally {
+      await run(executive, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: whole.id });
+    }
+    await expect(view(elsewhere, whole.id)).rejects.toMatchObject(missing);
+  });
+
+  it('a file of the whole group for management opens for management alone, in every company', async () => {
+    const whole = await add(executive, await upload(executive), {
+      wholeGroup: true,
+      sensitivity: 'management',
+    });
+    try {
+      const staff = await createTestPrincipal('tele_caller_cc', [2]);
+      await expect(view(staff, whole.id)).rejects.toMatchObject(missing);
+      const accounts = await createTestPrincipal('accounts', [2]);
+      expect(await view(accounts, whole.id)).toEqual({ knowledgeFileId: whole.id });
+    } finally {
+      await run(executive, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: whole.id });
+    }
+  });
+
+  it('an archived file opens for nobody but who may add files', async () => {
+    const vault = await add(gm, await upload(gm));
+    await run(gm, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: vault.id });
+    await expect(view(caller, vault.id)).rejects.toMatchObject(missing);
+    expect(await view(gm, vault.id)).toMatchObject({ knowledgeFileId: vault.id });
+  });
+
+  it('says the whole group’s file is archived to who adds files in another company', async () => {
+    const whole = await add(executive, await upload(executive), { wholeGroup: true });
+    await run(executive, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: whole.id });
+    const elsewhere = await createTestPrincipal('general_manager', [2]);
+    await expect(view(elsewhere, whole.id)).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'knowledge_file_archived' },
+    });
+    // Who may open it is as before: in its company, not without the right to add files.
+    expect(await view(gm, whole.id)).toEqual({ knowledgeFileId: whole.id });
+    await expect(view(caller, whole.id)).rejects.toMatchObject(missing);
+  });
+
+  it('an upload still in its checks, refused by them or deleted does not open', async () => {
+    // The end of an upload's checks, or its deletion, written as the owner with the guards off.
+    const change = (fileId: string, to: { status: string; deleted: boolean }) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update files set status = ${to.status},
+                     deleted_at = case when ${to.deleted} then now() end where id = ${fileId}`;
+        }),
+      );
+    const scanning = await add(gm, await upload(gm, { status: 'scanning' }));
+    await expect(view(caller, scanning.id)).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'knowledge_upload_not_ready' },
+    });
+    const refused = await add(gm, await upload(gm));
+    await change(refused.fileId, { status: 'rejected', deleted: false });
+    await expect(view(caller, refused.id)).rejects.toMatchObject({
+      details: { reason: 'knowledge_file_rejected' },
+    });
+    const gone = await add(gm, await upload(gm));
+    await change(gone.fileId, { status: 'ready', deleted: true });
+    await expect(view(caller, gone.id)).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'file_missing' },
+    });
+  });
+});
+
 describe('the vault list and the search', () => {
   it('show a reader only the sensitivities they hold', async () => {
     const managementOnly = await add(gm, await upload(gm, { contentType: WORD }), {
@@ -678,6 +819,26 @@ describe('the vault list and the search', () => {
       ).some((h) => h.knowledgeFileId === managementOnly.id);
     expect(await found(gm)).toBe(true);
     expect(await found(caller)).toBe(false);
+  });
+
+  it('finds nothing when no passage is near enough', async () => {
+    const vault = await add(gm, await upload(gm, { contentType: WORD }));
+    await index(vault.id, provider().provider, () => Promise.resolve(`Foot valve ${RUN} notes`));
+    const search = (question: readonly number[], farthest?: number) =>
+      executeQuery(
+        caller,
+        { entityIds: [1] },
+        (ctx) => searchKnowledge(ctx, question, undefined, farthest),
+        { name: 'test.searchKnowledge' },
+      );
+    const near = await search(fakeEmbedding(`foot valve ${RUN}`), KNOWLEDGE_FARTHEST_MATCH);
+    expect(near.some((h) => h.knowledgeFileId === vault.id)).toBe(true);
+    // The stand-in counts words, so no part of it is below zero: pointing the other way, a question
+    // is at least 1 from every passage, whatever files other suites left.
+    const nonsense = fakeEmbedding('xqzv').map((v) => -v);
+    expect(await search(nonsense, KNOWLEDGE_FARTHEST_MATCH)).toEqual([]);
+    // Without the limit, as Ask's lookup calls it, the nearest passages come back whatever they say.
+    expect((await search(nonsense)).length).toBeGreaterThan(0);
   });
 
   it('pages the list newest first', async () => {
