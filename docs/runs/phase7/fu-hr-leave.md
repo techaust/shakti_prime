@@ -191,6 +191,10 @@ Opus 5.6 at high. No skill loaded in this lane. Of the nine findings, six are fi
 
 **For the merge with `fix/fu-projects-truth`:** `away-panel.tsx` conflicts at the Remove button only. Keep that branch's button, which opens its question, inside this branch's `item.approvedLeave ? null : (...)`. Its question prints the end with `formatDateTime(item.endsAt)`; use `lastMinuteAway()` there too. The migrations and the generated documents clash as well, as with any two slices.
 
+### 23-12-2026, the lead's answer
+
+**The board: fix it here, in the prep.** The one line in `board-grid.tsx` with `lastMinuteAway()`, and its test in `schedule.test.tsx`, as written above; it is no change of layout. Finding 7 is asked of the owner and does not hold the merge: the rows stay as built until the answer. Findings 4 and 5, and cancelling an approved leave, go to a later slice.
+
 ## Review
 
 ### Review, 23-12-2026 (VM clock), seat 14, lane 528
