@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what a field engineer records, and under which job |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 18, Opus 5.6 at high |
-| State | done: all eight points built with their tests; not reviewed |
-| Next step | the review; at the merge its migration 0414 moves after SR1's 0414 |
+| State | the fix round is done: all ten findings of the review fixed as triaged; the fixes are not reviewed |
+| Next step | the lead's look at the fixes, then the merge, where its migration 0414 moves after SR1's 0414 |
 
 ## Brief
 The field app keeps one copy of each job screen for every job, so what was typed for one job is saved under the next. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -156,6 +156,67 @@ All eight points are built. Point 7 is built on the server and in the app, as th
 - A claim's company is fixed once a receipt is added, because the photo is filed under the company as it is taken; the screen says so. Changing it before that clears the job chosen on each spend, since a job is one company's.
 - Files outside the owned list: `src/sync/engine.ts` and `schema.ts` (the wipe, two key names), `settings-screen.tsx`, the route files under `app/`.
 - `checkIn.needs` is no longer shown; it stays in the catalogue, which is append-only.
+
+### 23-12-2026, seat 18: fixes
+All ten findings are fixed as the triage rules, finding 1 first and as its own commit. No skill was named, so none was loaded. No migration, command, policy or permission changed.
+
+| # | What changed | Where (`apps/field/src` unless said) | Commit |
+|---|---|---|---|
+| 1 | The photo is on the phone the moment the shutter closes, under its own job; its place is added when it comes. Cancel before the shutter leaves nothing. After it, "Remove this photo" is offered. **Record arrival now takes two presses:** the first opens the camera, the second records the arrival with the photo kept | `capture/device.tsx`, `jobs/job-actions.ts`, the three screens, `sync/engine.ts` (`placePhoto`, `removePhoto`), `uploads/uploader.ts` | `7f53e6d72` |
+| 9 | A place is judged by when the fix was made (`fix.timestamp`), within 30 seconds, with one more reading and then none | `capture/position.ts`, `capture/device.tsx` | `89f88e6f8` |
+| 2 | Each survey answer keeps the time it was typed, sent as its `editedAt`. A box not saved says "Not saved yet" | `capture/draft-kinds.ts` (new), `jobs/survey-screen.tsx`, `sync/engine.ts` | `8a5285052` |
+| 5 | A write the phone refused is tried again every 3 seconds and as the app is left. A notice shows meanwhile on the survey, checklist, signature, material and claim screens | `capture/drafts.ts`, `capture/not-kept.tsx` (new) | the same |
+| 6 | Sign out no longer names a submitted survey, a closed step or a delivery already recorded | `jobs/unsaved-work.ts`, `jobs/job-records.ts` | the same |
+| 7 | A draft stays 30 days after its job left, and is there if the job comes back | `capture/drafts.ts` | the same |
+| 8 | After a crash, what the outbox already holds leaves the draft. The signature's id is made with its draft, so it cannot be sent twice under two ids | `capture/draft-kinds.ts`, `jobs/signature-screen.tsx` | the same |
+| 3 | A job whose first save was refused, and of which the phone has no survey, gets an id of its own | `sync/survey-ids.ts` | `fd89bd3da` |
+| 4 | A refused new claim says to make it again. A refused change to a claim the office has says to open it in My expenses | `messages/en.json`, `sync/describe.ts` | `6b82d5123` |
+| 10 | The mark `no_place`, "No place was sent", in My attendance and each person's day. "Away from the office" stays for a check-in that has a place | `packages/domain/src/hr/attendance-day.ts` and its two loaders, the contract, the web catalogue | the same |
+
+**Found while fixing 3:** a survey's photos went in the same batch as its first save. When the office refused the save for now, it refused the photo for good. A command whose record is in the same batch now waits for the next round, which is one more call to the office for a new survey with photos.
+
+**Tests, and whether each was seen to fail without its fix**
+
+| # | Tests | Seen to fail |
+|---|---|---|
+| 1 | `job-routes.test.tsx`: Cancel and the phone's Back before the shutter (3 screens) and after it (3), and the place reaching the office even with Send photos now. `uploader.test.ts`: 3 | The three after the shutter and the place case: yes, on the old screens. The three before it pass on the old code too, so they are guards. The three uploader cases were not run on old code, which has no such function |
+| 9 | `position.test.ts`: 5 | 3 yes; 2 are guards |
+| 2, 5, 6, 7, 8 | `unsaved-work.test.tsx` and `draft-kinds.test.ts` (5) | Yes: at least one case for each finding fails with that fix taken out (5: with the timer out, and with the app-left retry out). The five of `draft-kinds.test.ts` test new functions, so were not run on old code |
+| 3 | `survey-ids.test.ts`: 1 | Yes |
+| 4 | `describe.test.ts`: 1 new, 1 changed | Yes, both, with the separate sentences for a change taken out |
+| 10 | `attendance-day.test.ts`: 1; an assertion in `attendance-review.test.ts` (My attendance); one in the journey (the person's day) | The first two yes. The journey's was not run on the old code |
+
+- **Changed because the ruling changes what they assert:** "is dropped once its job has left" is now the 30 days; the arrival cases in `job-routes`, `job-screens` and `offline-day` take the second press; `device.test.ts` reads the fix's time; `describe.test.ts` expects the new sentence for a change.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` in full, on the slot's fresh database | passed: db 3,555, domain 2,743, web 751 with 3 skipped, none by this slice |
+| `pnpm typecheck` | 12 of 12 |
+| eslint on `apps/field`, `apps/web`, `packages/contracts`, `packages/domain` | clean |
+| Unit tests | field 213, contracts 377, domain 4,254, web 1,747 with 1 skipped |
+| `pnpm build`, `js-budget` | passed, 137 pages within budget |
+| Journey `attendance.spec.ts`, every project | 31 passed |
+| `pnpm format:check`, `pnpm copy-lint`, `pnpm db:docs`, `machines:docs` | clean, nothing left to write |
+| `check-doc-links.py` | one finding, this run file linked from nowhere; left to the lead |
+
+- After those runs only documents changed. `attendance-review.test.ts` was run again after the journey and two of its cases failed there, with or without this change: the journey's seed adds a company holiday to the days they read. On the fresh database they passed.
+- **Not run:** the whole-repository lint (the four folders touched were linted), `@shakti/db`'s unit tests (nothing there changed), the other journeys, Linux screenshots (no baseline shows the new mark), the merge with SR1, and any phone or emulator. `EXPLAIN`: one column, `lat`, was added to an existing read of check-ins and no filter or order changed, so none was taken.
+
+**For the lead**
+1. **The second press on Record arrival** is this round's one change to how a person works. It follows from "nothing is recorded as arrived without the person's own press".
+2. **Still waiting for the place before anything is kept:** the check-in and the signature. The button stays pending for up to about 30 seconds. The signature's drawing is safe in its draft; a check-in selfie is not kept if the app is closed in that time. The review did not name them, so they were left.
+3. **Follow-ups:** opening a refused claim again; the receipts of a claim left unsaved still upload.
+
+**Assumptions**
+- A photo waits 60 seconds at most for its place, then goes without one; only an app closed in between comes to that.
+- Cancel is off for the moment the photo is being written.
+- A typed time is never sent as later than the save, in case the phone's clock was put back.
+- The 30 days count from when the phone first sees that the job has gone.
+- "Not saved yet" is on the survey only, the one form with a Save apart from Submit.
+- A draft that can no longer be saved is left out of the sign-out question, not deleted.
+- Files outside the owned list: `src/sync/engine.ts`, `schema.ts`, `survey-ids.ts`, `src/uploads/uploader.ts`, `src/test/`, and finding 10's contract, domain and web files. `_layout.tsx`, `src/auth` and `src/sync/sync-context.tsx` were not touched.
 
 ## Review
 
