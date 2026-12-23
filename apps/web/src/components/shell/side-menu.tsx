@@ -50,6 +50,8 @@ export function SideMenu({
   const areas = useTranslations('shell.menuAreas');
   const ids = useId();
   const marked = markedEntry(usePathname(), menu);
+  // A pinned screen marks its pin; the area that holds it as well is left alone.
+  const pinned = menu.lines.some((line) => line.key === marked);
   const [open, setOpen] = useState<MenuAreaKey | undefined>(() => areaToOpen(marked, menu));
   const nav = useRef<HTMLElement>(null);
 
@@ -86,7 +88,7 @@ export function SideMenu({
     <nav
       ref={nav}
       aria-label={t('mainMenu')}
-      className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 [scrollbar-width:thin] max-md:overflow-visible"
+      className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 [scrollbar-width:thin] max-md:flex-none max-md:overflow-visible"
     >
       <ul className="flex flex-col gap-0.5">
         <li>{entry(menu.home)}</li>
@@ -103,7 +105,7 @@ export function SideMenu({
           <ul className="flex flex-col gap-0.5">
             {menu.areas.map((area) => {
               const shown = !collapsed && open === area.key;
-              const here = area.entries.some((item) => item.key === marked);
+              const here = !pinned && area.entries.some((item) => item.key === marked);
               const list = `${ids}-${area.key}`;
               return (
                 <li key={area.key}>

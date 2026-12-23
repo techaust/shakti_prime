@@ -106,8 +106,10 @@ function TalkLink({ href, words = false }: { href: Route; words?: boolean }) {
   );
 }
 
-/** A line of the phone's sheet below the menu. */
-const sheetRow = 'text-text-muted w-full justify-start gap-2.5 px-2 [&_svg]:size-4.5';
+/** A line under the menu, at the foot of the side and in the phone's sheet: its words stand under the menu's. */
+const sheetRow = cn(
+  'text-text-muted w-full justify-start gap-2.5 px-2.25 [&_svg]:size-4.5 [&>span]:gap-2.5',
+);
 
 /**
  * The BOS app shell (docs/08-design-system.md §5): on the tinted ground, the menu at the left with
@@ -211,7 +213,7 @@ export function AppShell({
       <SideNames
         on={collapsed}
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col md:flex',
+          'sticky top-0 z-40 hidden h-dvh shrink-0 flex-col md:flex',
           'transition-[width] duration-(--motion-panel) ease-out',
           collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
         )}
@@ -234,10 +236,7 @@ export function AppShell({
             onClick={() => {
               fold(!collapsed);
             }}
-            className={cn(
-              'text-text-muted h-8.5 w-full justify-start gap-2.5 px-2 [&_svg]:size-4.5',
-              collapsed && 'justify-center px-0',
-            )}
+            className={cn(sheetRow, 'h-8.5', collapsed && 'justify-center px-0')}
           >
             {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
             {collapsed ? null : t('collapse')}
@@ -270,7 +269,7 @@ export function AppShell({
             </kbd>
           </Button>
 
-          <div className="flex items-center gap-2 max-md:gap-0.5 md:ml-auto">
+          <div className="flex items-center gap-2 max-md:gap-0.5 md:ml-auto [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
             {talk === undefined ? null : <TalkLink href={talk} />}
             {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
             <NotificationBell initial={noticeCount} pushKey={pushKey} />
@@ -299,7 +298,7 @@ export function AppShell({
         children: (
           <>
             <SideMenu menu={menu} iconSprite={iconSprite} onNavigate={closeSheet} />
-            <div className="border-border mx-2.5 flex flex-col gap-0.5 border-t pt-2">
+            <div className="border-border mx-2.5 mt-1 flex flex-col gap-0.5 border-t pt-2">
               {talk === undefined ? null : <TalkLink href={talk} words />}
               <Button
                 variant="ghost"

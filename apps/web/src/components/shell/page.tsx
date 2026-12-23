@@ -1,12 +1,6 @@
 import { cn } from '@shakti/ui';
 import type { ReactNode } from 'react';
-import {
-  HeaderBack,
-  HeaderMore,
-  HeaderTabs,
-  type PageBack,
-  type PageMore,
-} from './page-header-parts';
+import { HeaderBack, HeaderTabs, type PageBack } from './page-header-parts';
 
 /** Content widths (docs/08-design-system.md §5): forms 720 px, detail pages 1200 px, grids and boards full. */
 const WIDTHS = {
@@ -49,8 +43,8 @@ export function Page({
   primary?: ReactNode;
   /** The one button beside it. */
   secondary?: ReactNode;
-  /** The rest of what the page does; the serious ones stand last and open a question. */
-  more?: PageMore;
+  /** The rest of what the page does (`PageMore`); the serious ones stand last and open a question. */
+  more?: ReactNode;
   /** The page's own views (`PageTabs`), in place of the tabs of its menu entry. */
   tabs?: ReactNode;
   /** The header stays in sight on a long form, with its state and its buttons. */
@@ -65,7 +59,6 @@ export function Page({
   children: ReactNode;
 }) {
   const hasBar = primary !== undefined || secondary !== undefined;
-  const hasMore = more !== undefined && more.items.length > 0;
   return (
     <div
       className={cn(
@@ -104,11 +97,11 @@ export function Page({
             >
               {secondary === undefined ? null : <ActionPlace>{secondary}</ActionPlace>}
               {primary === undefined ? null : <ActionPlace>{primary}</ActionPlace>}
-              {hasMore ? <HeaderMore more={more} /> : null}
+              {more}
             </div>
-          ) : hasMore ? (
-            <HeaderMore more={more} />
-          ) : null}
+          ) : (
+            more
+          )}
         </div>
       </div>
       {tabs ?? <HeaderTabs />}

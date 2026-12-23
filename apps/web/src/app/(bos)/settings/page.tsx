@@ -20,29 +20,31 @@ export default async function SettingsPage() {
   const groups = await settingsAccess();
   const t = await getTranslations('settingsList');
   return (
-    <Page width="form" title={t('title')}>
-      {groups.map((group) => (
-        <Section key={group.key} title={t(`groups.${group.key}`)}>
-          <ul className="bg-surface border-border divide-border flex flex-col divide-y rounded-lg border">
-            {group.lines.map((line) => (
-              <li key={line.key}>
-                <Link
-                  href={line.href}
-                  className="hover:bg-highlight flex items-center gap-3 rounded-lg px-4 py-3 transition-colors duration-(--motion-fast) ease-out"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-medium">{t(`lines.${line.key}.name`)}</span>
-                    <span className="text-text-muted text-body-dense">
-                      {t(`lines.${line.key}.about`)}
+    <Page title={t('title')}>
+      <div className="grid gap-x-10 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
+        {groups.map((group) => (
+          <Section key={group.key} title={t(`groups.${group.key}`)}>
+            <ul className="divide-border border-border -mt-1 flex flex-col divide-y border-b">
+              {group.lines.map((line) => (
+                <li key={line.key}>
+                  <Link
+                    href={line.href}
+                    className="hover:bg-highlight -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors max-md:min-h-control-phone duration-(--motion-fast) ease-out"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="font-medium">{t(`lines.${line.key}.name`)}</span>
+                      <span className="text-text-muted text-body-dense">
+                        {t(`lines.${line.key}.about`)}
+                      </span>
                     </span>
-                  </span>
-                  <OpenIcon aria-hidden className="text-text-subtle size-4 shrink-0" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ))}
+                    <OpenIcon aria-hidden className="text-text-subtle size-4 shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ))}
+      </div>
     </Page>
   );
 }

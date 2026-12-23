@@ -1,7 +1,6 @@
 'use client';
 
 import { BackIcon } from '@shakti/ui/icons';
-import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
@@ -71,24 +70,5 @@ function TabsOfEntry({ shell }: { shell: ShellMenu }) {
         </PageTab>
       ))}
     </PageTabs>
-  );
-}
-
-/** What a page offers beside its buttons, under More: the kit's menu with the app's own link. */
-export interface PageMore {
-  /** The button's name: "More actions for SO-1184". */
-  label: string;
-  items: readonly MoreItem[];
-}
-
-export function HeaderMore({ more }: { more: PageMore }) {
-  const t = useTranslations('shell');
-  return (
-    <MoreMenu
-      label={more.label}
-      items={more.items}
-      failed={t('moreFailed')}
-      linkAs={Link as NonNullable<Parameters<typeof MoreMenu>[0]['linkAs']>}
-    />
   );
 }
