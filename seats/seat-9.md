@@ -1,15 +1,7 @@
 seat: 9
 max_agents: 2
-updated: 23-12-2026 13:09 UTC
+updated: 23-12-2026 13:12 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 647
-role: review
-branch: review/fu-phone-signout-2
-run_file: docs/runs/phase7/fu-phone-signout.md
-wait_for: none
-done_when: review: fu-phone-signout done
-note: Tier A, the second of two; do not read the other's. The phone's side: what stays in the store, the secure store, the files and the alerts after each of the three sign-outs, with no signal, the app closed at each write, a sync or an upload under way, and another person signing in; that unsent work is never lost and never shown to another; the random run with seeds of your own and faults of your own planted. Lane 602 comes first when both want the machine.
 
 lane: 668
 role: prep
