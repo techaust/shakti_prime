@@ -4,16 +4,13 @@ import type { BinDto, HubDto, HubListDto } from '@shakti/contracts';
 import {
   Button,
   DataGrid,
+  DeferredMenu,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   EmptyState,
   Field,
   Input,
@@ -60,8 +57,8 @@ const labelled = (hub: HubDto) => hub.bins.filter((b) => b.kind !== 'transit');
 
 /**
  * `/inventory/hubs` (docs/03-roadmap-appendix/phase3.md §5): the group's hubs and their bins. An
- * Executive (`inventory.stock.adjust` for every company) adds and edits hubs and bins and
- * archives one that holds no stock; everyone else reads them. A stock handler
+ * Executive (`inventory.stock.adjust` for every company, acting for all of them) adds and edits hubs
+ * and bins and archives one that holds no stock; everyone else reads them. A stock handler
  * (`inventory.stock.move` for the company, Q1) prints a hub's bin labels, and a bin's label, a
  * first one or one again with why. A bin's actions are in its row's menu, which fits a phone.
  */
@@ -126,55 +123,61 @@ export function HubsScreen({
         cell: (b) =>
           b.kind === 'transit' ? null : (
             // Not modal, so the dialog it opens takes focus cleanly when the menu closes.
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild ref={binMenus.ref(b.id)}>
+            <DeferredMenu
+              modal={false}
+              failed={common('openFailed')}
+              trigger={
                 <Button
+                  ref={binMenus.ref(b.id)}
                   variant="ghost"
                   size="icon"
                   aria-label={common('rowActions', { name: b.code })}
                 >
                   <Ellipsis aria-hidden />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {labelsFor === null ? null : (
-                  <>
-                    <DropdownMenuItem
+              }
+            >
+              {(menu) => (
+                <>
+                  {labelsFor === null ? null : (
+                    <>
+                      <menu.DropdownMenuItem
+                        onSelect={() => {
+                          askForBin({ kind: 'printBin', hub, bin: b }, b);
+                        }}
+                      >
+                        {labels('firstLabel')}
+                      </menu.DropdownMenuItem>
+                      <menu.DropdownMenuItem
+                        onSelect={() => {
+                          askForBin({ kind: 'reprintBin', hub, bin: b }, b);
+                        }}
+                      >
+                        {labels('reprintLabel')}
+                      </menu.DropdownMenuItem>
+                    </>
+                  )}
+                  {canEdit ? (
+                    <menu.DropdownMenuItem
                       onSelect={() => {
-                        askForBin({ kind: 'printBin', hub, bin: b }, b);
+                        askForBin({ kind: 'bin', hub, bin: b }, b);
                       }}
                     >
-                      {labels('firstLabel')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
+                      {t('editBin', { bin: b.code })}
+                    </menu.DropdownMenuItem>
+                  ) : null}
+                  {!canEdit || b.kind === 'receiving' || b.kind === 'dispatch' ? null : (
+                    <menu.DropdownMenuItem
                       onSelect={() => {
-                        askForBin({ kind: 'reprintBin', hub, bin: b }, b);
+                        askForBin({ kind: 'archiveBin', bin: b }, b);
                       }}
                     >
-                      {labels('reprintLabel')}
-                    </DropdownMenuItem>
-                  </>
-                )}
-                {canEdit ? (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      askForBin({ kind: 'bin', hub, bin: b }, b);
-                    }}
-                  >
-                    {t('editBin', { bin: b.code })}
-                  </DropdownMenuItem>
-                ) : null}
-                {!canEdit || b.kind === 'receiving' || b.kind === 'dispatch' ? null : (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      askForBin({ kind: 'archiveBin', bin: b }, b);
-                    }}
-                  >
-                    {t('archiveBin', { bin: b.code })}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                      {t('archiveBin', { bin: b.code })}
+                    </menu.DropdownMenuItem>
+                  )}
+                </>
+              )}
+            </DeferredMenu>
           ),
       });
     }
@@ -534,7 +537,7 @@ function HubForm({
       <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" pending={pending}>
           {t('submit')}
@@ -617,7 +620,7 @@ function BinForm({
       <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" pending={pending}>
           {t('submit')}
@@ -668,7 +671,7 @@ function ArchiveForm({
       <FailureMessage failure={failure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" variant="danger" pending={pending}>
           {t('archiveSubmit')}

@@ -24,6 +24,10 @@ export interface CompanyPrint {
   /** The registered address, one line each, without empty lines. */
   addressLines: string[];
   gstin: string | null;
+  /** How to reach the company, as printed; each is left out until it is recorded. */
+  phone: string | null;
+  email: string | null;
+  website: string | null;
   logo: PrintImage | null;
   /** The strip printed the full width of the page above everything else. */
   letterhead: PrintImage | null;
@@ -60,7 +64,7 @@ export function letterheadStrip(company: CompanyPrint): Html | '' {
     : html`<img class="letterhead-strip" src="${imageSource(company.letterhead)}" alt="" />`;
 }
 
-/** The logo, legal name, registered address and GSTIN; a missing detail is left out. */
+/** The logo, legal name, address, GSTIN and how to reach it; a missing detail is left out. */
 export function companyBlock(company: CompanyPrint, t: PrintCopy): Html {
   return html`<div class="company">
     ${
@@ -76,6 +80,9 @@ export function companyBlock(company: CompanyPrint, t: PrintCopy): Html {
       <h1>${company.legalName}</h1>
       ${company.addressLines.map((line) => html`<p>${line}</p>`)}
       ${company.gstin === null ? '' : html`<p>${t('company.gstin')}: ${company.gstin}</p>`}
+      ${company.phone === null ? '' : html`<p>${t('company.phone')}: ${company.phone}</p>`}
+      ${company.email === null ? '' : html`<p>${t('company.email')}: ${company.email}</p>`}
+      ${company.website === null ? '' : html`<p>${t('company.website')}: ${company.website}</p>`}
     </div>
   </div>`;
 }

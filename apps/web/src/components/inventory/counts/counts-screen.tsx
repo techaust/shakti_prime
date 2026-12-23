@@ -4,6 +4,7 @@ import type {
   HubDto,
   ItemDto,
   StockCountPageDto,
+  StockCountReviewDto,
   StockCountRowDto,
   StockCountScope,
   StockCountState,
@@ -22,6 +23,7 @@ import {
   Select,
   StatusBadge,
   toast,
+  useFocusTargets,
   type DataGridColumn,
   type ReturnFocusTo,
 } from '@shakti/ui';
@@ -30,7 +32,11 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
-import { listStockCounts, startStockCount } from '../../../actions/stock-counts';
+import {
+  getStockCountReview,
+  listStockCounts,
+  startStockCount,
+} from '../../../actions/stock-counts';
 import { STOCK_COUNT_SCOPES, STOCK_COUNT_STATES } from '../../../screens/contract-values';
 import { formatDateTime } from '../../../screens/format';
 import { countHref, countReviewHref, countStateTone } from '../../../screens/stock-counts';
@@ -38,13 +44,15 @@ import { FailureMessage, useFieldFailure } from '../../screens/failure';
 import { formText } from '../../screens/form-data';
 import { useCommand, useQuery } from '../../screens/use-command';
 import { useBinKindText } from '../use-inventory-text';
+import { CancelCountDialog } from './cancel-count-dialog';
 import { ItemFinder } from './item-finder';
 
 const PAGE_SIZE = 50;
 
 /**
  * `/inventory/counts`: one company's stock counts, newest first, by status; a counter opens a live
- * count to count it, the Inventory Manager starts counts and opens their review.
+ * count to count it, the Inventory Manager starts counts, opens their review and cancels one not
+ * yet started.
  */
 export function CountsScreen({
   initial,
@@ -70,6 +78,10 @@ export function CountsScreen({
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [starting, setStarting] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
+  const [cancelling, setCancelling] = useState<StockCountRowDto | undefined>();
+  const cancelButtons = useFocusTargets<string>();
+  const reread = useQuery<StockCountReviewDto>();
+  const [checking, setChecking] = useState<string | undefined>();
   const { load, pending, failure } = useQuery<StockCountPageDto>();
   const ids = Object.keys(companies).map(Number);
 
@@ -95,6 +107,23 @@ export function CountsScreen({
       (page) => {
         setRows((current) => [...current, ...page.items]);
         setNextCursor(page.nextCursor);
+      },
+    );
+  }
+
+  /** Reads the count again before it asks: one that has started since is shown so, not cancelled. */
+  function askToCancel(row: StockCountRowDto) {
+    setChecking(row.id);
+    reread.load(
+      () => getStockCountReview(row.entityId, { countId: row.id }),
+      ({ count }) => {
+        if (count.state === 'open') {
+          setCancelling(row);
+          return;
+        }
+        setRows((current) => current.map((r) => (r.id === row.id ? count : r)));
+        toast.error(t('cancelMovedOn'));
+        startButton.current?.focus();
       },
     );
   }
@@ -130,7 +159,7 @@ export function CountsScreen({
       id: 'open',
       header: t('columns.open'),
       cell: (r) => (
-        <span className="flex flex-wrap gap-3">
+        <span className="flex flex-wrap items-center gap-3">
           {canCount && live(r) ? (
             <Link
               className="text-accent-text underline-offset-4 hover:underline"
@@ -148,6 +177,20 @@ export function CountsScreen({
             >
               {t('openReview')}
             </Link>
+          ) : null}
+          {canReview && r.state === 'open' ? (
+            <Button
+              ref={cancelButtons.ref(r.id)}
+              size="sm"
+              variant="secondary"
+              aria-label={t('cancelFor', { hub: r.hubName })}
+              pending={reread.pending && checking === r.id}
+              onClick={() => {
+                askToCancel(r);
+              }}
+            >
+              {t('cancelCount')}
+            </Button>
           ) : null}
         </span>
       ),
@@ -198,7 +241,7 @@ export function CountsScreen({
           </Button>
         </div>
       </form>
-      <FailureMessage failure={failure} />
+      <FailureMessage failure={failure ?? reread.failure} />
       <DataGrid
         caption={t('caption')}
         columns={columns}
@@ -224,6 +267,21 @@ export function CountsScreen({
           }}
         />
       ) : null}
+      {cancelling === undefined ? null : (
+        <CancelCountDialog
+          entityId={cancelling.entityId}
+          countId={cancelling.id}
+          returnFocusTo={() => [cancelButtons.get(cancelling.id), startButton.current]}
+          onClose={() => {
+            setCancelling(undefined);
+          }}
+          onCancelled={() => {
+            setRows((current) =>
+              current.map((r) => (r.id === cancelling.id ? { ...r, state: 'cancelled' } : r)),
+            );
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -411,7 +469,7 @@ function StartDialog({
           <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             {hubs.length === 0 ? null : (
               <Button type="submit" pending={pending}>

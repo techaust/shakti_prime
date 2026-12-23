@@ -201,6 +201,8 @@ export const Account360Dto = z
     canWorkLeads: z.boolean(),
     /** Whether the caller may make tags (`crm.lead.assign`). */
     canManageTags: z.boolean(),
+    /** Whether they may take a tag of the whole group off the list: in a request for every company. */
+    canArchiveGroupTags: z.boolean(),
     /** Whether the caller may set the customer's price tier (`crm.account.tier.set`). */
     canSetTier: z.boolean(),
     /**

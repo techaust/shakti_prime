@@ -769,6 +769,8 @@ export const HR_JOURNEY = {
   entityId: 1,
   asker: { name: 'Neha Saini', office: 'Journey office', joinedOn: '2025-04-01' },
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
+  /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
+  noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -845,7 +847,11 @@ export interface SeededUsers {
    */
   recordings: { snapshot: string; reader: string };
   /** HR1: per project, the first day its leave journey may ask for (`e2e/setup/hr.ts`). */
-  hr: { leaveDays: Record<ProjectName, string> };
+  hr: {
+    leaveDays: Record<ProjectName, string>;
+    /** The same for the person with no sign-in, for whom HR asks. */
+    noSignInLeaveDays: Record<ProjectName, string>;
+  };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;
 }
@@ -1209,6 +1215,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': 'JRN/PRJ/2098-99/0052',
     phone: 'JRN/PRJ/2098-99/0053',
   },
+  /** The booked visits' projects, as the seed writes their ids. */
+  bookedIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e50201',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e50211',
+    phone: '01990000-0000-7000-8000-0000e2e50221',
+  },
   /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
   day: {
     'desktop-light': '2098-06-02',
@@ -1219,6 +1231,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-light': '02-06-2098',
     'desktop-dark': '03-06-2098',
     phone: '04-06-2098',
+  },
+  /** The journey's day as the day view says it. */
+  dayInWords: {
+    'desktop-light': 'Monday, 2 June 2098',
+    'desktop-dark': 'Tuesday, 3 June 2098',
+    phone: 'Wednesday, 4 June 2098',
   },
   /** The day the journey records the engineer away, the week after its own. */
   awayDay: {
@@ -1231,6 +1249,7 @@ export const SCHEDULE_JOURNEY = {
 } as const satisfies {
   waiting: Record<ProjectName, string>;
   booked: Record<ProjectName, string>;
+  bookedIds: Record<ProjectName, string>;
   day: Record<ProjectName, string>;
   typedDay: Record<ProjectName, string>;
   awayDay: Record<ProjectName, string>;
@@ -1519,6 +1538,8 @@ export interface VoiceCommandJourneySeed {
 export const RETURNS_JOURNEY = {
   entityId: 1,
   customer: 'Journey returns farm',
+  /** Cancelled returns long past, more than one page of the Returns list. */
+  historyReturns: 51,
   quarantineBin: 'JQ-01',
   surplusBin: 'JS-01',
   pump: {
@@ -1582,6 +1603,9 @@ export const RETURNS_IDS = {
   site: returnsId(0x003),
   project: (project: ProjectName, n: number): string =>
     returnsId(0x040 * (PROJECTS.indexOf(project) + 1) + n),
+  /** A cancelled transfer and its cancelled returns, more than one page of the list. */
+  history: returnsId(0x200),
+  historyReturn: (n: number): string => returnsId(0x201 + n),
 } as const;
 
 /**
@@ -1653,13 +1677,15 @@ export const FIELD_NOTICES_JOURNEY = {
  * (`e2e/setup/project-handover.ts`) afresh each run, in company 1: per journey project, a standard
  * project of a customer of its own with every step done, whose order delivered two of the dispatch
  * journeys' pumps, which the Project Manager completes; and a PM Surya Ghar project handed over
- * five years ago whose maintenance contract is due, which the General Manager renews. One more
- * PM Surya Ghar project, whose contract has ended, is only ever shown. Every name and number here
- * is a test value for these journeys alone.
+ * five years ago whose maintenance contract is due, which the General Manager renews. Three more
+ * PM Surya Ghar projects are only ever shown: one whose contract has ended, one waiting for its net
+ * meter's approval with a delivered panel whose item records no warranty months, and one waiting
+ * for the subsidy. Every name and number here is a test value for these journeys alone.
  */
 export const HANDOVER_JOURNEY = {
   entityId: 1,
-  // 0191 to 0193: F3's field job journeys hold 0161 to 0163.
+  // 0191 to 0193: F3's field job journeys hold 0161 to 0163. 0221 and 0222: the dispatch gate
+  // journeys hold 0181 to 0183.
   completed: {
     'desktop-light': 'JRN/PRJ/2098-99/0191',
     'desktop-dark': 'JRN/PRJ/2098-99/0192',
@@ -1689,5 +1715,40 @@ export const HANDOVER_JOURNEY = {
     phone: 'Journey rooftop, phone',
   },
   endedCustomer: 'Journey rooftop, ended',
+  /** At the net meter's approval, sent by the Project Manager: only ever shown. */
+  netMeter: 'JRN/PRJ/2098-99/0221',
+  netMeterId: '01990000-0000-7000-8000-0000e2eb0130',
+  /** Past the net meter's approval, waiting for the subsidy: only ever shown. */
+  creditWaits: 'JRN/PRJ/2098-99/0222',
+  creditWaitsId: '01990000-0000-7000-8000-0000e2eb0131',
   village: 'Journey village',
+} as const;
+
+/**
+ * Visits to a PM Surya Ghar project (project-visits.spec.ts, setup/project-visits.ts): per project,
+ * in company 1, a PM Surya Ghar project at its survey with no visit (it waits in the queue), and a
+ * crew of one person of its own, so a visit booked for this minute clashes with nobody else's.
+ * Every name here is a test value for these journeys alone.
+ */
+export const PROJECT_VISIT_JOURNEY = {
+  entityId: 1,
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0211',
+    'desktop-dark': 'JRN/PRJ/2098-99/0212',
+    phone: 'JRN/PRJ/2098-99/0213',
+  },
+  projectIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2a20100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2a20101',
+    phone: '01990000-0000-7000-8000-0000e2a20102',
+  },
+  crews: {
+    'desktop-light': 'Journey rooftop crew one',
+    'desktop-dark': 'Journey rooftop crew two',
+    phone: 'Journey rooftop crew three',
+  },
+  /** The day of the second visit, still booked when its project is cancelled. */
+  againDay: { 'desktop-light': '11-08-2098', 'desktop-dark': '12-08-2098', phone: '13-08-2098' },
+  customer: 'Journey rooftop visit customer',
+  village: 'Journey rooftop visit village',
 } as const;

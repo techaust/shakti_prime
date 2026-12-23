@@ -2,7 +2,7 @@
 
 <!-- Generated from packages/domain/src/state-machines by `pnpm --filter @shakti/domain machines:docs`. Do not edit by hand. -->
 
-`schedule_slots.state`. One engineer's or one crew's visit to a project's step, from a start to an end. Proposed by a scheduler, the Orchestrator, or the Concierge from a customer's pick; booked only when a person confirms it.
+`schedule_slots.state`. One engineer's or one crew's visit to a project's step, or to a stage of a PM Surya Ghar project, from a start to an end. Proposed by a scheduler, the Orchestrator, or the Concierge from a customer's pick; booked only when a person confirms it.
 
 Sources: docs/03-roadmap-appendix/phase4.md §7.2; PRD PRJ-04; docs/03-roadmap-appendix/phase4.md §2 question 6; docs/03-roadmap-appendix/phase4.md §8.2.
 

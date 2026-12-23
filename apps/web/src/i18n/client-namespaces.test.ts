@@ -1,10 +1,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTH_FORM_ERRORS, PUBLIC_ERROR_KEYS } from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
 import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
+
+// The test reads the source of every page and what it imports, slow beside other checks.
+vi.setConfig({ testTimeout: 60_000 });
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..');
 const app = join(src, 'app');

@@ -20,6 +20,7 @@ import {
   removeDcrDispatches,
   removeEntityMatrixFixture,
   withoutContext,
+  INDIA_TODAY,
 } from '../../src/testing/index';
 
 const P = '01990000-0000-7000-8000-000000e5';
@@ -556,7 +557,7 @@ describe('writes', () => {
 
   it('the guard holds the commands’ permissions: the credit for the company, the details for a writer', async () => {
     await setFlow(1, 'dbt_tracking');
-    const credit = sql`update subsidy_applications set state = 'completed', subsidy_credited_on = current_date
+    const credit = sql`update subsidy_applications set state = 'completed', subsidy_credited_on = ${INDIA_TODAY}
                         where id = ${application(1)} returning id`;
     // The engineer on the project writes it, but records no subsidy: that is the company's.
     expect(codeOf(await trial(engineer(), [credit]))).toBe('42501');
@@ -634,7 +635,7 @@ describe('writes', () => {
       expect(
         constraintOf(
           await trial(manager(), [
-            sql`update subsidy_applications set ${sql.identifier(column)} = current_date + 2
+            sql`update subsidy_applications set ${sql.identifier(column)} = ${INDIA_TODAY} + 1
                  where id = ${application(1)}`,
           ]),
         ),
@@ -643,14 +644,14 @@ describe('writes', () => {
     expect(
       constraintOf(
         await trial(manager(), [
-          sql`update subsidy_applications set state = 'completed', subsidy_credited_on = current_date + 2
+          sql`update subsidy_applications set state = 'completed', subsidy_credited_on = ${INDIA_TODAY} + 1
                where id = ${application(1)}`,
         ]),
       ),
     ).toBe('subsidy_date_in_future');
     expect(
       await trial(manager(), [
-        sql`update subsidy_applications set registered_on = current_date - 1 where id = ${application(1)} returning id`,
+        sql`update subsidy_applications set registered_on = ${INDIA_TODAY} where id = ${application(1)} returning id`,
       ]),
     ).toBe(1);
   });

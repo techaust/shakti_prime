@@ -27,3 +27,13 @@ export const COPILOT_JOURNEY = {
     'The farmer has a 150 foot bore and is comparing quotes. He will decide after the harvest.',
   shadowFacts: { pumpDepthFt: 150 },
 } as const;
+
+/**
+ * A lead of the Lead Converter, one per project and made afresh on every run, whose saved call has a
+ * recording and no transcript, since the speech service did not answer (`call-transcript.spec.ts`).
+ */
+export const TRANSCRIPT_LEADS: Record<ProjectName, string> = {
+  'desktop-light': 'Kajod Mal Bairwa',
+  'desktop-dark': 'Ghasi Ram Jangid',
+  phone: 'Prabhu Lal Raigar',
+};

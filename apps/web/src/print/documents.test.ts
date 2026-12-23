@@ -34,6 +34,9 @@ function entity(id: number, overrides: Partial<EntityRow> = {}): EntityRow {
     addressLine2: null,
     city: 'Jaipur',
     pin: '302022',
+    phone: null,
+    email: null,
+    website: null,
     bankDetailsSet: false,
     archivedAt: null,
     createdAt: new Date('2026-09-01T00:00:00Z'),
@@ -85,7 +88,12 @@ describe('the selling company as the templates print it', () => {
     const logo = file(3, 'entity_logo', 'image/png');
     const letterhead = file(3, 'letterhead', 'image/webp');
     const read: CompanyForPrint = {
-      entity: entity(3, { addressLine2: 'Near the water tank' }),
+      entity: entity(3, {
+        addressLine2: 'Near the water tank',
+        phone: '+919812345678',
+        email: 'office@company3.in',
+        website: 'company3.in',
+      }),
       logo,
       letterhead,
       sealedBank: await sealBankDetails(cipher, 3, ACCOUNT),
@@ -100,6 +108,9 @@ describe('the selling company as the templates print it', () => {
       brandName: 'Company 3',
       addressLines: ['Plot 14, Sitapura Industrial Area', 'Near the water tank', 'Jaipur 302022'],
       gstin: '08AAKFA4821M1Z3',
+      phone: '+91 98123 45678',
+      email: 'office@company3.in',
+      website: 'company3.in',
       logo: { contentType: 'image/png', base64: 'AQID' },
       letterhead: { contentType: 'image/webp', base64: 'AQID' },
       bank: ACCOUNT,
@@ -120,6 +131,9 @@ describe('the selling company as the templates print it', () => {
     expect(company).toMatchObject({
       addressLines: [],
       gstin: null,
+      phone: null,
+      email: null,
+      website: null,
       logo: null,
       letterhead: null,
       bank: null,

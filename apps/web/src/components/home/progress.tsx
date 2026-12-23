@@ -93,7 +93,15 @@ export async function PeriodProgress({
 }
 
 /** A figure with its name, for the counts on the home page. */
-export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+}) {
   return (
     <div className="bg-surface border-border flex flex-col gap-1 rounded-lg border p-4">
       <dt className="text-text-muted text-sm">{label}</dt>
