@@ -417,7 +417,7 @@ describe.each(screens)('$name, a customer of several companies', ({ start }) => 
   it('names none while one company is viewed', async () => {
     await start();
     await search([hit('b', 1)]);
-    expect(results()).toEqual([`${NAMES.a} · Bagru `]);
+    expect(results()).toEqual([`${NAMES.a} · Bagru`]);
     expect(text()).not.toContain(COMPANIES[1]);
   });
 });

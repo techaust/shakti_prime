@@ -288,26 +288,34 @@ export function Search({
         <p className="text-text-muted text-sm">{t('none')}</p>
       ) : (
         <ul aria-label={t('results')} className="flex flex-col gap-1">
-          {hits.map((hit) => (
-            <li key={hit.id}>
-              <Button
-                variant="ghost"
-                className={cn(
-                  'w-full justify-start',
-                  companies !== undefined && 'h-auto flex-col items-start gap-0.5 py-1.5',
-                )}
-                onClick={() => {
-                  setHits(undefined);
-                  onOpen(hit);
-                }}
-              >
-                <span className="max-w-full truncate">
-                  {[hit.customerName, hit.village].filter((v) => v !== null).join(' · ')}
-                </span>{' '}
-                <LeadCompany companies={companies} entityId={hit.entityId} />
-              </Button>
-            </li>
-          ))}
+          {hits.map((hit) => {
+            const words = [hit.customerName, hit.village].filter((v) => v !== null).join(' · ');
+            return (
+              <li key={hit.id}>
+                <Button
+                  variant="ghost"
+                  className={cn(
+                    'w-full justify-start',
+                    companies !== undefined && 'h-auto min-w-0 py-2 text-left whitespace-normal',
+                  )}
+                  onClick={() => {
+                    setHits(undefined);
+                    onOpen(hit);
+                  }}
+                >
+                  {companies === undefined ? (
+                    <span className="truncate">{words}</span>
+                  ) : (
+                    // The company on a line of its own, so a long name never pushes it out of sight.
+                    <span className="flex min-w-0 flex-col items-start">
+                      <span className="break-words">{words}</span>{' '}
+                      <LeadCompany companies={companies} entityId={hit.entityId} />
+                    </span>
+                  )}
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </form>

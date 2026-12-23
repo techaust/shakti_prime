@@ -113,10 +113,11 @@ for (const workspace of [
     };
     for (const { name: company } of Object.values(ACROSS_COMPANIES)) {
       await search();
-      const hits = page.getByRole('list', { name: 'Leads found' });
-      await expect(hits.getByRole('button')).toHaveCount(2);
+      // The search is by likeness, so other customers of the like name stand below these two.
+      const hits = page.getByRole('list', { name: 'Leads found' }).getByRole('button', { name });
+      await expect(hits).toHaveCount(2);
       await expectNoAxeViolations(page);
-      await hits.getByRole('button', { name: company }).click();
+      await hits.filter({ hasText: company }).click();
       // The lead that opens says whose it is, before a number is asked for or a call saved.
       const lead = page.getByRole('region', { name });
       await expect(lead).toContainText(company);
