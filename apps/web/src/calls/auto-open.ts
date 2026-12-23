@@ -13,6 +13,8 @@ const QUIET_PAGES: readonly RegExp[] = [
   /^\/customers\/[^/]+$/,
   /^\/leads$/,
   /^\/leads\/board$/,
+  // A lead's own page, `/leads/<company>/<lead>`.
+  /^\/leads\/[^/]+\/[^/]+$/,
 ];
 
 /** Whether the call may open its page on arrival, from this page in this state. */

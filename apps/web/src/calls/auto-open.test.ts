@@ -10,6 +10,7 @@ describe('where the screen-pop opens a page by itself', () => {
       '/customers/01a1e99a-af91-76d1-83ca-7bab32272e3b/',
       '/leads',
       '/leads/board',
+      '/leads/1/01990000-0000-7000-8000-00000000c001',
     ]) {
       expect({ path, opens: opensOnArrival(path, false) }).toEqual({ path, opens: true });
     }

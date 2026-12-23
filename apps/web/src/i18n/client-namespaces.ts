@@ -171,7 +171,7 @@ export const CLIENT_SCOPES = {
   ],
   '/leads/new': ['leadNew', 'pinLookup'],
   '/leads/walk-in': ['leadWalkIn', 'pinLookup'],
-  '/messages': ['messaging'],
+  '/messages': ['calling.near', 'calling.nearDay', 'messaging', 'signal'],
   '/orders': [
     'common',
     'dispatch',

@@ -1,4 +1,5 @@
 import type {
+  ChatView,
   EntityChannelKind,
   MessagingRefusal,
   WhatsAppHandoffReason,
@@ -62,6 +63,8 @@ export const WHATSAPP_MESSAGE_KINDS = [
   'button',
   'system',
 ] as const satisfies readonly WhatsAppMessageKind[];
+
+export const CHAT_VIEWS = ['waiting', 'answered', 'all'] as const satisfies readonly ChatView[];
 
 export const WHATSAPP_MESSAGE_STATUSES = [
   'queued',

@@ -8382,35 +8382,26 @@
   },
   "messaging": {
     "title": "Messages",
-    "intro": "WhatsApp chats waiting for a reply from you or your team, newest first.",
-    "listLabel": "Chats waiting for a reply",
-    "empty": "No chats are waiting for a reply.",
+    "intro": "WhatsApp chats with your customers. Who has waited longest comes first.",
     "loadMore": "Show more chats",
     "keysHelp": "Press J and K to move between chats, and R to write a reply.",
     "noChat": "Choose a chat to read it.",
     "unknownCustomer": "Customer not recorded yet",
-    "lastMessage": "Last message <time>{when}</time>",
     "thread": {
       "sectionTitle": "WhatsApp",
       "none": "No WhatsApp chat with this customer yet.",
-      "chatWith": "Chat with {number}",
       "numberRemoved": "Customer details removed",
-      "assistant": "The assistant drafts replies",
-      "people": "The team answers",
-      "peopleOnly": "Your team answers every WhatsApp chat. No assistant replies to customers yet.",
       "optedOut": "Stopped WhatsApp messages",
-      "windowOpen": "Replies can be typed freely until <time>{when}</time>.",
-      "windowClosed": "The customer last wrote more than 24 hours ago. Send an approved template.",
-      "takeOver": "Take over chat",
-      "giveBack": "Give back to assistant",
+      "takeOver": "Answer without the assistant",
+      "giveBack": "Let the assistant draft replies",
       "holders": "More than one customer has this number. Ask who is writing, then open that customer:",
       "noHolders": "No customer has this number yet. The chat is linked once the customer is recorded.",
       "showEarlier": "Show earlier messages",
       "messagesLabel": "Messages in this chat",
       "fromCustomer": "Customer",
       "fromSystem": "Sent automatically",
-      "template": "Template: {name}",
-      "templateUnnamed": "a template no longer listed",
+      "template": "Ready message: {name}",
+      "templateUnnamed": "no longer listed",
       "templateValues": "Filled in: {values}",
       "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
@@ -8434,17 +8425,17 @@
         "video": "Video from the customer"
       },
       "status": {
-        "queued": "Waiting to send",
-        "sent": "Sent",
-        "delivered": "Delivered",
-        "read": "Read",
-        "failed": "Not delivered",
-        "refused": "Not sent"
+        "queued": "waiting to send",
+        "sent": "sent",
+        "delivered": "delivered",
+        "read": "read",
+        "failed": "not delivered",
+        "refused": "not sent"
       },
       "refusal": {
         "opted_out": "The customer stopped WhatsApp messages.",
         "window_closed": "The customer last wrote more than 24 hours ago.",
-        "template_not_approved": "The template is not approved.",
+        "template_not_approved": "The ready message is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
         "output_filter": "It had a link, a phone number or an ID number that cannot be sent."
       },
@@ -8453,10 +8444,6 @@
       "reply": "Reply",
       "replyHelper": "Do not type ID or bank account numbers. They are hidden before the message is kept.",
       "send": "Send",
-      "templateLabel": "Template",
-      "templateChoose": "Choose a template",
-      "noTemplates": "No approved templates yet. An Executive adds them.",
-      "sendTemplate": "Send template",
       "sent": "Your message is on its way.",
       "takenOver": "You now answer this chat.",
       "givenBack": "The assistant drafts replies in this chat again.",
@@ -8476,24 +8463,21 @@
       },
       "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
       "offerWaiting": "This offer was held back and does not go out by itself. Send it again if it still suits the customer.",
-      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way."
+      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way.",
+      "loading": "Opening the chat",
+      "openCustomer": "Open the customer",
+      "sendReady": "Send a ready message",
+      "more": "More for {name}"
     },
     "draft": {
       "heading": "Reply drafted by the assistant",
-      "helper": "Read it first. Nothing goes to the customer until you send it.",
-      "keys": "Keys: S sends it, E edits it, D discards it.",
-      "send": "Send",
-      "edit": "Edit",
-      "discard": "Discard",
-      "cancel": "Cancel",
-      "editLabel": "Your reply",
-      "editHelper": "Change the words as you need, then send.",
-      "sent": "Your message is on its way.",
+      "discard": "Set it aside",
       "discarded": "The draft was set aside. Write your own reply if the customer needs one.",
-      "drafted": "Drafted {when}",
+      "drafted": "Written <time>{when}</time>",
       "suggestHelper": "The assistant only suggests this reply. Nothing goes to the customer from here. Decide on it in your Agent Inbox.",
       "openInbox": "Open the Agent Inbox",
-      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Discard it, and write to the customer yourself if they still wait for an answer."
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Set it aside, and write to the customer yourself if they still wait for an answer.",
+      "windowClosed": "The customer last wrote more than 24 hours ago, so this reply cannot be sent. Set it aside, then send a ready message."
     },
     "visitOffers": {
       "label": "Visit times offered by the assistant",
@@ -8512,6 +8496,64 @@
       },
       "waitsForPerson": "The customer's pick is a proposed visit until someone confirms it.",
       "openSchedule": "Open the visit schedule"
+    },
+    "viewsLabel": "Which chats",
+    "view": {
+      "waiting": "Waiting for us",
+      "answered": "Answered today",
+      "all": "All chats"
+    },
+    "waitingCount": "{count, plural, one {# chat waits for an answer} other {# chats wait for an answer}}",
+    "list": {
+      "waiting": "Chats waiting for a reply",
+      "answered": "Chats answered today",
+      "all": "All chats"
+    },
+    "none": {
+      "waiting": {
+        "title": "Nobody is waiting",
+        "message": "New messages from customers show here."
+      },
+      "answered": {
+        "title": "Nothing answered yet today",
+        "message": "Chats you or your team answer today show here."
+      },
+      "all": {
+        "title": "No chats yet",
+        "message": "WhatsApp chats with your customers show here."
+      }
+    },
+    "noChatTitle": "No chat is open",
+    "chatOf": "Chat with {name}",
+    "said": "“{words}”",
+    "sentFile": "Sent a file",
+    "notWritten": "The customer has not written yet.",
+    "waited": {
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "days": "{count, plural, one {# day} other {# days}}"
+    },
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "reply": {
+      "label": "Your reply",
+      "write": "Write a reply",
+      "drafted": "The assistant wrote this. Change it as you like.",
+      "tooLong": "This is longer than the assistant may write, so it goes as your own reply and the draft is set aside.",
+      "until": "You can write freely until <time>{when}</time>.",
+      "clear": "Clear",
+      "cleared": "The draft was set aside.",
+      "unsure": "This message may not be sent.",
+      "unsureDetail": "The answer did not reach us. Open the chat again and look before you send it once more.",
+      "readyLabel": "Send a ready message",
+      "ready": "Ready message",
+      "chooseReady": "Choose a ready message",
+      "fillIn": "Fill this in.",
+      "windowClosed": "The customer last wrote more than 24 hours ago. WhatsApp then takes ready messages only.",
+      "noReady": "There are no ready messages yet. An Executive adds them in Settings.",
+      "writeOwn": "Write your own"
     }
   },
   "pushAlerts": {
@@ -9065,9 +9107,9 @@
       "held": "{count, plural, one {# order held} other {# orders held}}",
       "unsized": "{count, plural, one {# lead needs a size} other {# leads need a size}}",
       "dueSince": "The oldest call back was due",
-      "note": "Open a name to see that person's leads. The most leads a person takes is set in Settings, under Who takes leads.",
+      "note": "Open a name to see that person's leads. The most leads a person takes is set in Settings, under Lead converters.",
       "emptyTitle": "No converters yet",
-      "empty": "A person shows here once Settings, Who takes leads, says they convert leads."
+      "empty": "A person shows here once they take leads in Settings, under Lead converters."
     }
   },
   "leadPage": {

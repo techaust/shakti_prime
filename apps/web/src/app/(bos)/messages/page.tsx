@@ -1,11 +1,16 @@
+import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { listWaitingThreads, loadThread } from '../../../actions/messaging';
+import Link from 'next/link';
+import { listChats, loadThread } from '../../../actions/messaging';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
-import { companyParam } from '../../../screens/customers';
+import { CHAT_VIEWS } from '../../../screens/contract-values';
+import { companyParam, isOneOf } from '../../../screens/customers';
+import { formatCount } from '../../../screens/format';
+import { chatHref } from '../../../screens/messaging/links';
 import { MessagesScreen } from '../../../screens/messaging/messages-screen';
 import { firstFailure } from '../../../screens/result';
 
@@ -18,8 +23,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Messages (docs/03-roadmap-appendix/phase2.md §6.1): the WhatsApp chats waiting for a reply that
- * the person may answer, and one chat beside them; a notice of a waiting chat opens it here.
+ * Messages (docs/runs/phase7/vs-leads.md, point 5): the WhatsApp chats the person may answer, those
+ * that wait for us first (`?view=answered` and `?view=all` for the others), and one chat beside
+ * them; a notice of a waiting chat opens it here (`?company=<id>&thread=<id>`).
  */
 export default async function MessagesPage({
   searchParams,
@@ -29,17 +35,46 @@ export default async function MessagesPage({
   const { access } = await screenAccess(navRequires('messages'));
   const query = await searchParams;
   const t = await getTranslations('messaging');
-  const page = await listWaitingThreads({});
+  const view =
+    typeof query.view === 'string' && isOneOf(CHAT_VIEWS, query.view) ? query.view : 'waiting';
   const raw = Array.isArray(query.thread) ? query.thread[0] : query.thread;
   const entityId = companyParam(query.company);
-  const asked =
+  const [page, asked] = await Promise.all([
+    listChats({ view }),
     raw !== undefined && UUID.test(raw) && entityId !== undefined
-      ? await loadThread({ entityId, threadId: raw })
-      : undefined;
+      ? loadThread({ entityId, threadId: raw })
+      : undefined,
+  ]);
+  const waiting = page.ok ? (page.data.waiting ?? 0) : 0;
   return (
-    <Page title={t('title')} description={t('intro')} width="full">
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      tabs={
+        <PageTabs label={t('viewsLabel')}>
+          {CHAT_VIEWS.map((name) => (
+            <PageTab
+              key={name}
+              asChild
+              current={name === view}
+              {...(name === 'waiting' && waiting > 0
+                ? {
+                    count: formatCount(waiting),
+                    urgentText: t('waitingCount', { count: waiting }),
+                  }
+                : {})}
+            >
+              <Link href={chatHref(name)}>{t(`view.${name}`)}</Link>
+            </PageTab>
+          ))}
+        </PageTabs>
+      }
+    >
       {page.ok ? (
         <MessagesScreen
+          // Another view is another list.
+          key={view}
+          view={view}
           initial={page.data}
           companies={companyNames(access)}
           {...(asked?.ok === true && entityId !== undefined

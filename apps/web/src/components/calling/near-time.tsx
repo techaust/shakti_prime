@@ -9,7 +9,7 @@ const DAY_MS = 86_400_000;
 const never = () => () => undefined;
 
 /** Today in India by this browser's clock; nothing on the server, whose clock may stand elsewhere. */
-function useToday(): string | undefined {
+export function useToday(): string | undefined {
   return useSyncExternalStore(
     never,
     () => istDay(new Date()),
