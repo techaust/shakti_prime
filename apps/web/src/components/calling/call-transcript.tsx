@@ -10,10 +10,16 @@ import { isOneOf } from '../../screens/customers';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
-/** A timeline row's `callTranscript` (`callTranscriptStates`), when it has one the screen knows. */
-export function transcriptStateOf(value: unknown): CallTranscriptStateDto | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const { state, entityId, failure, canRetry } = value as Record<string, unknown>;
+/** What a call's timeline row says of its transcript (`callTranscriptStates`), if anything. */
+export function transcriptStateOf(
+  payload: Readonly<Record<string, unknown>>,
+): CallTranscriptStateDto | undefined {
+  const {
+    transcriptState: state,
+    transcriptCompany: entityId,
+    transcriptFailure: failure,
+    transcriptCanRetry: canRetry,
+  } = payload;
   if (typeof entityId !== 'number') return undefined;
   if (state === 'requested') return { state, entityId };
   return state === 'failed' &&

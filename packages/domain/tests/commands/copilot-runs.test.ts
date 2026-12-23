@@ -1205,14 +1205,23 @@ describe('a call transcription that failed', () => {
       );
       const row = page.items.find((i) => i.payload.providerCallId === call);
       expect(row).toBeDefined();
-      return row?.payload.callTranscript;
+      return Object.fromEntries(
+        Object.entries(row?.payload ?? {}).filter(([key]) => key.startsWith('transcript')),
+      );
     };
-    expect(await shown()).toBeUndefined();
+    expect(await shown()).toEqual({});
     const eventId = newId();
     await refusal(summarise(call, deps(store, down(), provider), false, eventId));
-    expect(await shown()).toEqual(failed('service_unavailable'));
+    expect(await shown()).toEqual({
+      transcriptState: 'failed',
+      transcriptCompany: ENTITY,
+      transcriptFailure: 'service_unavailable',
+      transcriptCanRetry: true,
+    });
+    await run(l.owner, retryCallTranscript, { entityId: ENTITY, providerCallId: call });
+    expect(await shown()).toEqual({ transcriptState: 'requested', transcriptCompany: ENTITY });
     await summarise(call, deps(store, transcriber(HEARD), provider), false, eventId);
-    expect(await shown()).toBeUndefined();
+    expect(await shown()).toEqual({});
     await drop(cap);
   });
 

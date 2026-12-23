@@ -40,20 +40,29 @@ describe('a call whose recording has no transcript', () => {
   });
 
   it('takes only what the timeline sends of it', () => {
-    const failed = { state: 'failed', entityId: 1, failure: 'timed_out', canRetry: true };
-    expect(transcriptStateOf(failed)).toEqual(failed);
-    expect(transcriptStateOf({ state: 'requested', entityId: 1 })).toEqual({
+    const failed = {
+      providerCallId: 'c',
+      transcriptState: 'failed',
+      transcriptCompany: 1,
+      transcriptFailure: 'timed_out',
+      transcriptCanRetry: true,
+    };
+    expect(transcriptStateOf(failed)).toEqual({
+      state: 'failed',
+      entityId: 1,
+      failure: 'timed_out',
+      canRetry: true,
+    });
+    expect(transcriptStateOf({ transcriptState: 'requested', transcriptCompany: 1 })).toEqual({
       state: 'requested',
       entityId: 1,
     });
     for (const other of [
-      undefined,
-      null,
-      'failed',
-      { ...failed, failure: 'the vendor said no' },
-      { ...failed, entityId: '1' },
-      { ...failed, canRetry: undefined },
-      { ...failed, state: 'done' },
+      { providerCallId: 'c' },
+      { ...failed, transcriptFailure: 'the vendor said no' },
+      { ...failed, transcriptCompany: '1' },
+      { ...failed, transcriptCanRetry: undefined },
+      { ...failed, transcriptState: 'done' },
     ]) {
       expect(transcriptStateOf(other)).toBeUndefined();
     }

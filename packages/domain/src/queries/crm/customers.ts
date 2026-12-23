@@ -363,14 +363,20 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
       typeof p.dispositionId === 'string' ? outcomeNames.get(p.dispositionId) : undefined;
     const recordingCompany =
       typeof p.providerCallId === 'string' ? playable.get(p.providerCallId) : undefined;
-    const callTranscript =
+    const transcript =
       typeof p.providerCallId === 'string' ? transcripts.get(p.providerCallId) : undefined;
     return {
       ...p,
       ...(name === undefined ? {} : { tagName: name }),
       ...(outcome === undefined ? {} : { outcomeName: outcome }),
       ...(recordingCompany === undefined ? {} : { recordingCompany }),
-      ...(callTranscript === undefined ? {} : { callTranscript }),
+      // Flat, as every value of a row's payload is.
+      ...(transcript === undefined
+        ? {}
+        : { transcriptState: transcript.state, transcriptCompany: transcript.entityId }),
+      ...(transcript?.state === 'failed'
+        ? { transcriptFailure: transcript.failure, transcriptCanRetry: transcript.canRetry }
+        : {}),
     };
   };
   return {

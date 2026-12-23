@@ -14,8 +14,7 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
   const sizingT = useTranslations('sizing');
   const tagName = item.payload.tagName;
   const kind = item.payload.kind;
-  const transcript =
-    item.type === 'call_logged' ? transcriptStateOf(item.payload.callTranscript) : undefined;
+  const transcript = item.type === 'call_logged' ? transcriptStateOf(item.payload) : undefined;
   const detail =
     item.type === 'note'
       ? item.body
