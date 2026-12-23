@@ -1,4 +1,5 @@
 import {
+  HOME_WAITING_KINDS,
   newId,
   STAFF_ROLE_KEYS,
   type HomeWaitingDto,
@@ -10,12 +11,18 @@ import { asMigrator, closeDb, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unassignedLeadsSql } from '../../src/ai/chief/checks';
 import { listWaitingThreads } from '../../src/queries/messaging/whatsapp';
+import { listExpenseClaims } from '../../src/queries/finance/expense-approval';
+import { getLeaveScreen } from '../../src/queries/hr/hr';
+import { listCallQueue } from '../../src/queries/calls/call-queue';
+import { readPurchaseOrderReport } from '../../src/queries/inventory/reports';
+import { listSalesOrders } from '../../src/queries/sales/list-orders';
 import { readAgeing } from '../../src/queries/finance/ageing';
 import {
   homeCallbacks,
   homeChatsWaiting,
   homeLateFirstCalls,
   homeLeadsWithoutOwner,
+  homeNewLeads,
   homeTeamCallbacks,
 } from '../../src/queries/home/calls';
 import {
@@ -28,10 +35,13 @@ import {
   homeDispatches,
   homeDispatchesToCollect,
   homeDispatchesWithoutEway,
+  homePurchaseOrdersLate,
   homePurchaseOrdersToApprove,
 } from '../../src/queries/home/goods';
 import { homeHeldOrders, homeOrdersByDay, homeUnpricedLists } from '../../src/queries/home/orders';
 import { homePastDue } from '../../src/queries/home/past-due';
+import { homeClaimsToCheck, homeLeaveToDecide } from '../../src/queries/home/answers';
+import { HOME_WAITING_READS } from '../../src/queries/home/kinds';
 import { homePeople } from '../../src/queries/home/people';
 import { homeLateProjects, homeOwnVisits, homeVisits } from '../../src/queries/home/projects';
 import type { HomeCtx } from '../../src/queries/home/waiting';
@@ -260,6 +270,36 @@ const READS: Record<
   homeWeek: {
     run: (c) => homeWeek(c, NOW),
     roles: ['executive', 'general_manager', 'project_manager', 'accounts'],
+  },
+  homeNewLeads: {
+    run: (c) => homeNewLeads(c, {}, NOW),
+    roles: [
+      'executive',
+      'general_manager',
+      'sales_team_lead',
+      'tele_caller_cc',
+      'tele_caller_lc',
+      'store_manager',
+    ],
+  },
+  homePurchaseOrdersLate: {
+    run: (c) => homePurchaseOrdersLate(c, {}, NOW),
+    roles: [
+      'executive',
+      'general_manager',
+      'store_manager',
+      'inventory_manager',
+      'project_manager',
+      'accounts',
+    ],
+  },
+  homeLeaveToDecide: {
+    run: (c) => homeLeaveToDecide(c),
+    roles: ['executive', 'general_manager', 'sales_team_lead', 'project_manager', 'hr_admin'],
+  },
+  homeClaimsToCheck: {
+    run: (c) => homeClaimsToCheck(c),
+    roles: ['executive', 'general_manager', 'sales_team_lead', 'project_manager', 'accounts'],
   },
   homePeople: {
     run: (c) => homePeople(c, {}, NOW),
@@ -910,6 +950,106 @@ describe('a page of a waiting line', () => {
         cursor = page.next ?? undefined;
       }
       expect(ids).toEqual(all.ids.slice(0, 6));
+    }
+  });
+});
+
+describe('homeNewLeads', () => {
+  it('counts the caller’s own open leads nobody has called, as the queue lists them', async () => {
+    const who = d.people.tele_caller_cc;
+    const all = await walk(who, (c, input) => homeNewLeads(c, input, NOW));
+    const queue = await read(who, (c) => listCallQueue(c, { limit: 50 }, NOW));
+    const uncalled = queue.items
+      .filter((i) => i.reason === 'first_call_late' || i.reason === 'not_called')
+      .map((i) => i.opportunityId);
+    expect(uncalled.length).toBeGreaterThan(0);
+    expect([...all.ids].sort()).toEqual([...uncalled].sort());
+    expect(all.first.late).toBe(queue.items.filter((i) => i.reason === 'first_call_late').length);
+    expect(all.rows.every((r) => r.accountId !== null && r.name !== null)).toBe(true);
+  });
+});
+
+describe('homePurchaseOrdersLate', () => {
+  it('lists the orders the stock report calls overdue, with the days since they were due', async () => {
+    const all = await walk(d.people.general_manager, (c, input) =>
+      homePurchaseOrdersLate(c, input, NOW),
+    );
+    expect(all.ids).toContain(d.purchaseOrders.overdue);
+    expect(all.ids).not.toContain(d.purchaseOrders.expected);
+    expect(all.ids).not.toContain(twin.purchaseOrders.overdue);
+    const row = all.rows.find((r) => r.id === d.purchaseOrders.overdue);
+    expect(row).toMatchObject({ days: 9, name: expect.stringContaining('Home vendor') });
+    // No amount: who may read a supplier's rates sees it on the order.
+    expect(row?.amount).toBeNull();
+    const report = await read(d.people.general_manager, (c) =>
+      readPurchaseOrderReport(c, { entityId: E, view: 'overdue', limit: 200 }, NOW),
+    );
+    expect(JSON.stringify(report)).toContain(d.purchaseOrders.overdue);
+  });
+});
+
+describe('homeLeaveToDecide', () => {
+  it('lists what the leave page asks the same person to decide, never their own', async () => {
+    for (const who of [d.people.sales_team_lead, d.people.hr_admin, d.people.general_manager]) {
+      const all = await walk(who, homeLeaveToDecide);
+      const page = await read(who, (c) => getLeaveScreen(c));
+      expect(all.ids).toEqual(page.toDecide.map((r) => r.id));
+      expect(all.ids).toContain(d.leaves.asked);
+    }
+    const lead = await walk(d.people.sales_team_lead, homeLeaveToDecide);
+    expect(lead.ids).toEqual([d.leaves.asked]);
+    const [row] = lead.rows;
+    expect(row).toMatchObject({ name: expect.stringContaining('asked for leave') });
+    expect(row?.from).not.toBeNull();
+    expect(row?.to).not.toBeNull();
+    // Why a person asks is theirs and the decider's page's to say.
+    expect(JSON.stringify(lead.rows)).not.toContain('private reason');
+  });
+});
+
+describe('homeClaimsToCheck', () => {
+  it('lists the claims the expense page has waiting for the same person', async () => {
+    for (const who of [d.people.sales_team_lead, d.people.general_manager, d.people.accounts]) {
+      const all = await walk(who, homeClaimsToCheck);
+      const page = await read(who, (c) => listExpenseClaims(c, { entityId: E, view: 'waiting' }));
+      if (page.nextCursor === null) expect(all.ids).toEqual(page.items.map((i) => i.id));
+      expect(all.ids).not.toContain(d.claims.draft);
+      expect(all.ids).not.toContain(twin.claims.others);
+    }
+    const lead = await walk(d.people.sales_team_lead, homeClaimsToCheck);
+    expect(lead.ids).toEqual([d.claims.team]);
+    expect(lead.rows[0]).toMatchObject({ amount: '640.00' });
+  });
+});
+
+describe('homeHeldOrders beside the orders list', () => {
+  it('counts what the list shows held', async () => {
+    const who = d.people.executive;
+    const all = await walk(who, (c, input) => homeHeldOrders(c, input, NOW));
+    const list = await read(who, (c) => listSalesOrders(c, { heldForCredit: true, limit: 100 }));
+    if (list.nextCursor === null) {
+      expect([...all.ids].sort()).toEqual(list.items.map((o) => o.id).sort());
+    }
+  });
+});
+
+describe('HOME_WAITING_READS', () => {
+  it('answers every kind by its own name, with the count of its whole list', async () => {
+    const readers: Principal[] = Object.values(d.people);
+    for (const kind of HOME_WAITING_KINDS) {
+      let answered = 0;
+      for (const who of readers) {
+        try {
+          const all = await walk(who, (c, input) => HOME_WAITING_READS[kind](c, input, NOW));
+          expect(all.first.kind).toBe(kind);
+          expect(all.ids.length, `${kind} for ${who.roleKey}`).toBe(all.first.count);
+          expect(new Set(all.ids).size).toBe(all.ids.length);
+          answered += 1;
+        } catch (e) {
+          if ((e as { code?: string }).code !== 'forbidden') throw e;
+        }
+      }
+      expect(answered, kind).toBeGreaterThan(0);
     }
   });
 });

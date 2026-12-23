@@ -163,10 +163,13 @@ export async function seedHomeDay(
     ),
     vendor: newId(),
     item: newId(),
-    purchaseOrders: named('small', 'large', 'reorder', 'approved'),
+    claims: named('team', 'others', 'checked', 'own', 'draft'),
+    leaves: named('asked', 'own', 'approved'),
+    purchaseOrders: named('overdue', 'expected', 'small', 'large', 'reorder', 'approved'),
     priceLists: named('draft', 'archived'),
     shifts: named('day', 'late', 'wednesdayOff'),
     employees: named(
+      'lead',
       'atWork',
       'goneHome',
       'onLeave',
@@ -560,6 +563,11 @@ async function insertAll(
   await purchase(d.purchaseOrders.large, 'draft', 'manual', '900000.00', -2 * DAY);
   await purchase(d.purchaseOrders.reorder, 'draft', 'reorder', '1000.00', -DAY);
   await purchase(d.purchaseOrders.approved, 'approved', 'manual', '1000.00', -DAY);
+  // Expected 9 days ago is late by the workshop's 7 days; 7 days ago is not yet.
+  await purchase(d.purchaseOrders.overdue, 'approved', 'manual', '1000.00', -20 * DAY);
+  await purchase(d.purchaseOrders.expected, 'approved', 'manual', '1000.00', -20 * DAY);
+  await tx`update purchase_orders set expected_at = ${day(-9)} where id = ${d.purchaseOrders.overdue}`;
+  await tx`update purchase_orders set expected_at = ${day(-7)} where id = ${d.purchaseOrders.expected}`;
 
   const version = 1_000_000 + Math.floor(Math.random() * 1_000_000);
   await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at, created_by) values
@@ -592,15 +600,32 @@ async function insertAll(
   await check(m.atWork, 'office_in', -100 * MINUTE);
   await check(m.goneHome, 'office_in', -100 * MINUTE);
   await check(m.goneHome, 'office_out', -10 * MINUTE);
-  const leave = async (id: string, state: string) => {
+  const leave = async (request: string, id: string, state: string) => {
     await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days, state,
                                          note, requested_by, decided_by, decided_at)
-      values (${newId()}, ${E}, ${id}, ${newId()}, ${day(-1)}, ${day(1)}, 3, ${state},
+      values (${request}, ${E}, ${id}, ${newId()}, ${day(-1)}, ${day(1)}, 3, ${state},
               'A private reason', ${by}, ${state === 'requested' ? null : by},
               ${state === 'requested' ? null : t(-DAY)})`;
   };
-  await leave(m.onLeave, 'approved');
-  await leave(m.askedForLeave, 'requested');
+  await leave(d.leaves.approved, m.onLeave, 'approved');
+  await leave(d.leaves.asked, m.askedForLeave, 'requested');
+  // The team lead manages one of them and has a claim and a leave of their own.
+  await employee(d.employees.lead, 'team lead', d.shifts.wednesdayOff);
+  await tx`update employees set user_id = ${p.sales_team_lead.id} where id = ${d.employees.lead}`;
+  await tx`update employees set manager_id = ${d.employees.lead} where id = ${m.askedForLeave}`;
+  await leave(d.leaves.own, d.employees.lead, 'requested');
+  const claim = async (id: string, who: string, state: string, when: number) => {
+    const approved = state === 'manager_approved';
+    await tx`insert into expense_claims (id, entity_id, employee_id, state, total, submitted_at,
+                                         manager_approved_by, manager_approved_at, created_by)
+      values (${id}, ${E}, ${who}, ${state}, '640.00', ${state === 'draft' ? null : t(when)},
+              ${approved ? by : null}, ${approved ? t(when + HOUR) : null}, ${by})`;
+  };
+  await claim(d.claims.team, m.askedForLeave, 'submitted', -2 * DAY);
+  await claim(d.claims.others, m.atWork, 'submitted', -DAY);
+  await claim(d.claims.checked, m.atWork, 'manager_approved', -3 * DAY);
+  await claim(d.claims.own, d.employees.lead, 'submitted', -DAY);
+  await claim(d.claims.draft, m.askedForLeave, 'draft', 0);
 }
 
 /** Takes every row of the fixture away again, so no other suite's screen counts it. */
@@ -610,6 +635,7 @@ export async function removeHomeDay(d: HomeDayData): Promise<void> {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const people = of(d.employees);
+      await tx`delete from expense_claims where id = any(${of(d.claims)}::uuid[])`;
       await tx`delete from leave_requests where employee_id = any(${people}::uuid[])`;
       await tx`delete from attendance_events where employee_id = any(${people}::uuid[])`;
       await tx`delete from employees where id = any(${people}::uuid[])`;
