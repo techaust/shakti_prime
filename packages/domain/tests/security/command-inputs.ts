@@ -905,7 +905,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     refType: 'sales_order',
     refId: newId(),
   },
-  'finance.recon.unlink': { entityId: 1, voucherId: newId() },
+  'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // H4: a stock report's audited download.

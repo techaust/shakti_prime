@@ -1660,7 +1660,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   HeldTallyVoucherPageDto: {
     slice: 'TC2',
     fields: words(
-      'guid items nextCursor partyName paymentsUndone total type voucherDate voucherNo',
+      'guid items nextCursor partyName paymentsUndone recordsMarked total type voucherDate voucherNo',
     ),
   },
   ReconQueuePageDto: {
@@ -1673,7 +1673,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   LinkedVoucherPageDto: {
     slice: 'TC3',
-    fields: words(`amount applied entityId items linkedAt method nextCursor orderId partyName
+    fields: words(`amount applied entityId items linkId linkedAt method nextCursor orderId partyName
       refType soNo type voucherDate voucherId voucherNo`),
   },
   ReconCandidateDto: {
