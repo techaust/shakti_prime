@@ -84,13 +84,13 @@ const EWAY_MISSING = sql`not exists (select 1 from eway_bills e where e.dispatch
  * The dispatches that left on a day: still on the road, or delivered since that day began, for
  * nothing is delivered before it leaves. Over the alias `d`.
  */
-export const leftSinceSql = (entityId: number, from: Date): SQL => sql`
+const leftSinceSql = (entityId: number, from: Date): SQL => sql`
   from dispatches d
  where d.entity_id = ${entityId} and d.departed_at >= ${at(from)}
    and (d.state = 'in_transit' or (d.state = 'delivered' and d.delivered_at >= ${at(from)}))`;
 
 /** How many of the company's dispatches arrived between two times. */
-export const deliveredSql = (entityId: number, from: Date, to: Date): SQL => sql`
+const deliveredSql = (entityId: number, from: Date, to: Date): SQL => sql`
   select count(*)::int as n from dispatches d
    where d.entity_id = ${entityId} and d.state = 'delivered'
      and d.delivered_at >= ${at(from)} and d.delivered_at < ${at(to)}`;
@@ -158,7 +158,7 @@ export async function homeDispatches(
 }
 
 /** The ready dispatches of a company with a further condition, by when each was packed. */
-export const readySql = (entityId: number, where: SQL): SQL => sql`
+const readySql = (entityId: number, where: SQL): SQL => sql`
   select d.id, d.state_changed_at as at from dispatches d
    where d.entity_id = ${entityId} and d.state = 'ready' and ${where}`;
 
@@ -195,7 +195,7 @@ export async function homeDispatchesToCollect(
 }
 
 /** The purchase orders waiting for a person's approval (`awaitingApproval`), the oldest first. */
-export const toApproveSql = (entityId: number): SQL => sql`
+const toApproveSql = (entityId: number): SQL => sql`
   select p.id, p.created_at as at from purchase_orders p
    where p.entity_id = ${entityId} and ${awaitingApproval}`;
 

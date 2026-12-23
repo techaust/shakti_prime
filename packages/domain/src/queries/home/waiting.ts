@@ -40,7 +40,7 @@ export function oneCompany(ctx: HomeCtx): number {
 }
 
 /** A day in India as its date and its bounds in time: `from` up to, not including, `to`. */
-export interface HomeToday {
+interface HomeToday {
   day: string;
   from: Date;
   to: Date;
@@ -111,7 +111,7 @@ interface SetRow {
   at: Date | string;
 }
 
-export interface WaitingSet<Row extends SetRow, Also> {
+interface WaitingSet<Row extends SetRow, Also> {
   count: number;
   /** The first time of the whole set; null when it is empty. */
   at: string | null;
@@ -145,15 +145,15 @@ export async function readSet<Row extends SetRow, Also = null>(
         select s.*, ${microsecondText(sql`s.at`)} as set_key
           from s where ${after} order by s.at, s.id limit ${page.limit + 1}) p on true
      order by p.at, p.id`)) as unknown as (Row & {
-    id: string | null;
     set_count: number;
     set_at: Date | string | null;
     set_also: Also;
-    set_key: string;
+    /** Null on the one row of an empty page. */
+    set_key: string | null;
   })[];
   const [first] = rows;
   if (first === undefined) throw new DomainError('internal', 'a waiting set answered no row');
-  const found = rows.filter((r) => r.id !== null);
+  const found = rows.filter((r) => r.set_key !== null);
   const shown = found.slice(0, page.limit);
   const last = shown.at(-1);
   return {

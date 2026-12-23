@@ -75,7 +75,7 @@ const callbacksOf = (entityId: number, personId: string): SQL => sql`
  where t.entity_id = ${entityId} and t.kind = 'callback' and t.assignee_id = ${personId}::uuid`;
 
 /** The person's late callbacks, one entry a lead, by when the earliest was due. */
-export const lateCallbacksSql = (entityId: number, personId: string, now: Date): SQL => sql`
+const lateCallbacksSql = (entityId: number, personId: string, now: Date): SQL => sql`
   select t.opportunity_id as id, min(t.due_at) as at ${callbacksOf(entityId, personId)}
      and t.state = 'open' and t.due_at <= ${at(now)}
    group by t.opportunity_id`;
@@ -209,7 +209,7 @@ export async function homeTeamCallbacks(
  * The chats waiting for a reply that the person may answer (`messaging.send`): the messages
  * list's own condition (`listWaitingThreads`), so both hold the same chats.
  */
-export const chatsWaitingSql = (entityId: number): SQL => sql`
+const chatsWaitingSql = (entityId: number): SQL => sql`
   select t.id, coalesce(t.last_inbound_at, t.created_at) as at
     from whatsapp_threads t
    where t.needs_reply and t.entity_id = ${entityId}
@@ -237,7 +237,7 @@ export async function homeChatsWaiting(
  * The open leads whose first call is late: past their pipeline's first-contact limit with no call
  * at all, the rule of the response-time figure (`responseTimeSql`), by when each came in.
  */
-export const lateFirstCallsSql = (entityId: number, now: Date): SQL => sql`
+const lateFirstCallsSql = (entityId: number, now: Date): SQL => sql`
   select o.id, o.created_at as at, o.owner_id
     from opportunities o
     join pipelines pl on pl.id = o.pipeline_id
@@ -293,7 +293,7 @@ export async function homeLateFirstCalls(
 }
 
 /** The open leads nobody owns (`UNASSIGNED_LEAD`, the morning check's rule), by when each came in. */
-export const leadsWithoutOwnerSql = (entityId: number): SQL => sql`
+const leadsWithoutOwnerSql = (entityId: number): SQL => sql`
   select o.id, o.created_at as at from opportunities o
    where o.entity_id = ${entityId} and ${UNASSIGNED_LEAD}`;
 

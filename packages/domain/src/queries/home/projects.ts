@@ -50,7 +50,7 @@ const customersOf = (ctx: HomeCtx, projectIds: readonly string[]) =>
  * The projects that can be late: in progress and in that state for longer than a step's days. The
  * step clock never starts before either time, so no late project is left out.
  */
-export const lateCandidatesSql = (entityId: number, before: Date): SQL => sql`
+const lateCandidatesSql = (entityId: number, before: Date): SQL => sql`
   select p.id, p.project_no, p.owner_id, p.created_at, p.state_changed_at
     from projects p
    where p.entity_id = ${entityId} and p.state = 'active'
@@ -194,7 +194,7 @@ async function visitMarks(
 }
 
 /** The booked and done visits of a company that start on a day. */
-export const visitsOfDaySql = (entityId: number, from: Date, to: Date): SQL => sql`
+const visitsOfDaySql = (entityId: number, from: Date, to: Date): SQL => sql`
   from schedule_slots v
  where v.entity_id = ${entityId} and v.state in ('confirmed', 'done')
    and v.starts_at >= ${at(from)} and v.starts_at < ${at(to)}`;
@@ -227,7 +227,7 @@ export async function homeVisits(ctx: HomeCtx, now: Date = new Date()): Promise<
 }
 
 /** The person's own visits, as engineer or in the crew, found by their own indexes first. */
-export const ownVisitsSql = (entityId: number, personId: string, where: SQL): SQL => sql`
+const ownVisitsSql = (entityId: number, personId: string, where: SQL): SQL => sql`
   select v.* from schedule_slots v
    where v.engineer_id = ${personId}::uuid and v.entity_id = ${entityId} and ${where}
   union all

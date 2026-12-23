@@ -27,7 +27,7 @@ import {
 // this month and last, and price lists not yet live with items without a price.
 
 /** The orders held for credit, with why and the order's total. */
-export const heldSql = (entityId: number): SQL => sql`
+const heldSql = (entityId: number): SQL => sql`
   select so.id, so.credit_held_at as at, so.account_id, so.credit_hold_reason as reason,
          so.grand_total::numeric(14, 2)::text as amount
     from sales_orders so
@@ -40,14 +40,14 @@ interface HeldRow {
   reason: string;
 }
 
-type Position = {
+interface Position {
   id: string;
   credit_limit: string | null;
   credit_days: number | null;
   outstanding: string;
   confirmed_unpaid: string;
   oldest_unpaid_invoice_date: string | null;
-};
+}
 
 /**
  * How far each held order takes its dealer over the limit, by `creditStanding()` over the position
@@ -114,7 +114,7 @@ export async function homeHeldOrders(
 }
 
 /** Orders confirmed and not cancelled between two times, by their day in India. */
-export const ordersByDaySql = (entityId: number, from: Date, to: Date): SQL => sql`
+const ordersByDaySql = (entityId: number, from: Date, to: Date): SQL => sql`
   select (so.confirmed_at at time zone 'Asia/Kolkata')::date::text as day,
          count(*)::int as orders, sum(so.grand_total)::numeric(14, 2)::text as value
     from sales_orders so

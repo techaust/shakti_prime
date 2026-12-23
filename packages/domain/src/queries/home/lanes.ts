@@ -16,7 +16,7 @@ export interface LaneRow {
 }
 
 /** The rows of one lane at most `HOME_LANE_MARKS_MAX`, and how many the lane holds in all. */
-export interface LaneRows<Row extends LaneRow> {
+interface LaneRows<Row extends LaneRow> {
   rows: Row[];
   total: number;
 }

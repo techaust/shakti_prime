@@ -25,7 +25,7 @@ Eleven homes with about 20 new reads are more than a day of building, so the sli
 | **A, `vs-home`** | The frame, the day line's data, the waiting lines, and the homes of the cold caller, the Lead Converter, the Sales Team Lead, the General Manager and the Executive | 1 to 12 |
 | **B, [`vs-home-work`](vs-home-work.md)** | The homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR, on A's frame | 13 to 19, in that run file |
 
-B branches from `main` after A has merged, with a run file of its own that the lead makes from points 13 to 19 and the shared rules. Until B merges, its six roles keep today's Home as it is, the menu's cards included. Each role has its own files, so nothing of A is edited by B but the one table that names the roles.
+B branches from `main` after A has merged, with its own run file, [vs-home-work](vs-home-work.md), which holds points 13 to 19 and the shared rules. Until B merges, its six roles keep today's Home as it is, the menu's cards included. Each role has its own files, so nothing of A is edited by B but the one table that names the roles.
 
 ### Part A: the frame
 
@@ -85,12 +85,12 @@ B branches from `main` after A has merged, with a run file of its own that the l
 | E8 | `homeResponseTimes` `home/home.ts:169` | two counts and whether a limit is set | one look at the calls of each open lead under a limit (`calls_opportunity_started_idx`) |
 | E9 | `homeSales` `home/home.ts:213` | this month's quotes and orders | `sales_orders_entity_confirmed_idx` (`schema/sales-orders.ts:218`) |
 | E10 | `homeBriefing`: `readBriefingCard` `agents/briefing-card.ts:18` | the morning card and its checks | bounded; one a company |
-| E11 | `readAgeing` `finance/ageing.ts:41` | what is owed by customer in the four buckets | every payment due (`payment_milestones_open_due_idx`); 426 to 501 ms at the 95th before `fu-finance-speed`, by that slice's own report |
+| E11 | `readAgeing` `finance/ageing.ts:43` | what is owed by customer in the four buckets | every payment due (`payment_milestones_open_due_idx`); 426 to 501 ms at the 95th before `fu-finance-speed`, by that slice's own report |
 | E12 | `readInventoryHome` `inventory/home.ts:103` | the stock counts | one count a figure |
 | E13 | `homeSlas` `home/home.ts:624`; `listDispatches` `inventory/dispatch.ts:172` (neither on Today: M13 takes their place) | seven counts with their oldest; dispatches by view | seven statements one after another; `dispatches_entity_state_idx` |
 | E14 | `readPurchaseOrderReport` `inventory/reports.ts:829` | orders late, or waiting for approval | `purchase_orders_entity_state_idx` |
 | E15 | `homeCredit` `home/home.ts:304`; `listDealerCredit` `sales/dealer-credit.ts:103` | counts of held orders and dealers over their limit | one function call a dealer |
-| E16 | `scheduleBoard` `projects/schedule-board.ts:192`; `scheduleQueue` `:328` | a day's visits by engineer with clashes; steps with no visit | about nine reads, `schedule_slots_entity_starts_idx`; the queue is limited to 100 |
+| E16 | `scheduleBoard` `projects/schedule-board.ts:196`; `scheduleQueue` `:328` | a day's visits by engineer with clashes; steps with no visit | about nine reads, `schedule_slots_entity_starts_idx`; the queue is limited to 100 |
 | E17 | `listSubsidyQueue` `projects/subsidy.ts:225` | projects by stage and what each waits for | one company's open subsidy projects |
 | E18 | `getLeaveScreen` `hr/hr.ts:295`; `readTeamAttendanceDay` `hr/attendance.ts:289` | leave to answer; a day's attendance by page | `leave_requests_waiting_idx`; 50 people a page, no totals |
 | E19 | `listExpenseClaims` `finance/expense-approval.ts:239` | claims to check | `expense_claims_state_idx` |
@@ -118,7 +118,7 @@ Each is a query in `packages/domain/src/queries/home/`, one file a role or theme
 | M7 | **New.** This week beside last week to the same day: orders, first calls in time, visits done, dispatches delivered | G | four figures of two weeks: `sales_orders_entity_confirmed_idx`; leads by `opportunities_entity_owner_idx` or a plan of their own; `schedule_slots_entity_starts_idx`; dispatches need I1. One row a figure |
 | M8 | How many are at work, not in yet and on leave, and who is not in | G, P, H | `loadAttendanceDays` (`packages/domain/src/hr/attendance-load.ts:135`) for the company's active people for one day: a handful of statements a company, whatever the number of people (leave is read 500 people at a time); counts and at most 20 names |
 | M9 | **New.** Orders confirmed by day, this month and last | E | grouped by the day in India over `sales_orders_entity_confirmed_idx`; at most 62 rows a company. Replaces E9 on this page |
-| M10 | Purchase orders waiting for approval: vendor, number, amount | E, I | `awaitingApproval` (`procurement/order-queries.ts:95`) by `purchase_orders_entity_state_idx`; at most 3 rows and a count. The amount only with `procurement.rate.read`, as the orders' own DTO does it |
+| M10 | Purchase orders waiting for approval: vendor, number, amount | E, I | `awaitingApproval` (`procurement/order-queries.ts:97`) by `purchase_orders_entity_state_idx`; at most 3 rows and a count. The amount only with `procurement.rate.read`, as the orders' own DTO does it |
 | M11 | Money past its date, apart from money not yet due | E, A | E11's first bucket also holds payments not yet due, so it cannot be called past due; a sum and a count of customers with `due_on` before today, by `payment_milestones_open_due_idx`, in the buckets of `ageingBucketDays` (30, 60, 90). Added to `finance/ageing.ts`'s read as its own small query, after `fu-finance-speed` |
 | M12 | Held orders by name with what is over the limit; late projects and money past its date for each company; price lists with items without a price | E | held orders: E15's rule (`HELD_FOR_CREDIT` `home/home.ts:277`), at most 3, with one credit function call each, and I2; the company table is M6 and M11 counted by company; prices: the unpriced count of `fix/fu-sales-truth`, once for each list not yet live |
 | M13 | Dispatches of the day: left, packed and ready since, with or without an e-way bill, ready to be collected | S, I, G, E, A | on the road by `dispatches_in_transit_idx`, delivered by I1, ready by `dispatches_entity_state_idx`; `app.dispatch_needs_eway()` once for each ready one; at most 20 rows. Why one cannot leave comes from `readDispatchHolds` of `fix/fu-stock-truth` |
@@ -157,8 +157,8 @@ Each is a query in `packages/domain/src/queries/home/`, one file a role or theme
 | The customer who collects today | nothing records the day | goods ready to be collected, since when |
 | "An engineer is free from 13:00" | the board names clashes; it proposes nobody | the two visits and the way to the schedule |
 | How many points of a check are filled | the phone keeps the draft; the server has a check once it is sent | the check is sent or not yet |
-| A first-call limit, a target, a dealer's limit, a cash floor that nobody set | each is a setting; the first-call limit is unset by default (`workshop-defaults.ts:679`) | the line says it is not set and who sets it: an Executive for the first-call limit (`crm.config.write`); an Executive, the General Manager or the Sales Team Lead for a target (`sales.targets.write`); an Executive or Accounts for a dealer's limit (`sales.credit.write`). The cash floor has no screen, so Home does not mention it |
-| "Over 60 days" as the last bucket | the buckets are 30, 60 and 90 days (`workshop-defaults.ts:662`) | the four real buckets |
+| A first-call limit, a target, a dealer's limit, a cash floor that nobody set | each is a setting; the first-call limit is unset by default (`workshop-defaults.ts:685`) | the line says it is not set and who sets it: an Executive for the first-call limit (`crm.config.write`); an Executive, the General Manager or the Sales Team Lead for a target (`sales.targets.write`); an Executive or Accounts for a dealer's limit (`sales.credit.write`). The cash floor has no screen, so Home does not mention it |
+| "Over 60 days" as the last bucket | the buckets are 30, 60 and 90 days (`workshop-defaults.ts:668`) | the four real buckets |
 | "Past its limit" for a purchase order from the first late day | the product's own rule is 7 days | that rule, one place |
 
 No figure, name, limit or rate of the drawing is copied into the app, its seeds or its tests as a client's fact.

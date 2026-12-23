@@ -50,7 +50,7 @@ const shiftStart = (day: string, shift: AttendanceShift) =>
 const overnight = (shift: AttendanceShift) => shift.endTime <= shift.startTime;
 
 /** What says where a person is: yesterday and today as they would close, and their shift. */
-export interface PersonDays {
+interface PersonDays {
   yesterday: AttendanceDay;
   today: AttendanceDay;
   checkIns: ReadonlyMap<string, Pick<AttendanceCheckIn, 'type' | 'occurredAt' | 'review'>>;

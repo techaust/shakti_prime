@@ -23,7 +23,7 @@ import {
  * The person's open leads handed over and not yet called by them: the hand-over's lock still runs
  * (`locked_until`) and no call on the lead is theirs, by when the lock ends.
  */
-export const handedOverSql = (entityId: number, personId: string, now: Date): SQL => sql`
+const handedOverSql = (entityId: number, personId: string, now: Date): SQL => sql`
   select o.id, o.locked_until as at from opportunities o
    where o.entity_id = ${entityId} and o.owner_id = ${personId}::uuid and o.state = 'open'
      and o.archived_at is null and o.locked_until > ${at(now)}
@@ -63,11 +63,11 @@ const quotesOf = (entityId: number, personId: string): SQL => sql`
 const endsToday = (now: Date): SQL => sql`q.state in ('draft', 'sent')
    and q.valid_until > ${at(now)} and q.valid_until < ${at(homeToday(now).to)}`;
 
-export const quotesTodaySql = (entityId: number, personId: string, now: Date): SQL => sql`
+const quotesTodaySql = (entityId: number, personId: string, now: Date): SQL => sql`
   select q.id, q.valid_until as at ${quotesOf(entityId, personId)} and ${endsToday(now)}`;
 
 /** Sent quotes with no answer that hold past today, by when each was sent. */
-export const quotesUnansweredSql = (entityId: number, personId: string, now: Date): SQL => sql`
+const quotesUnansweredSql = (entityId: number, personId: string, now: Date): SQL => sql`
   select q.id, coalesce(q.sent_at, q.created_at) as at ${quotesOf(entityId, personId)}
      and q.state = 'sent' and q.valid_until >= ${at(homeToday(now).to)}`;
 
@@ -166,7 +166,7 @@ export async function homeQuotesUnanswered(
  * `readAgeing`): the orders of their leads, and those of the dealers they look after; what is late
  * of each, by the end of its earliest due date.
  */
-export const paymentsLateSql = (entityId: number, personId: string, day: string): SQL => sql`
+const paymentsLateSql = (entityId: number, personId: string, day: string): SQL => sql`
   select so.id, (min(m.due_on) + 1)::timestamp at time zone 'Asia/Kolkata' as at,
          sum(m.amount - m.paid_amount)::numeric(14, 2)::text as owed,
          ${day}::date - min(m.due_on) as days

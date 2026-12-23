@@ -12,14 +12,12 @@ import {
   type HomeCtx,
 } from './waiting';
 
-const BUCKETS = ['first', 'second', 'third', 'beyond'] as const;
-
 /**
  * The customers with a payment past its due date and what each owes of it, by days past the date:
  * the ageing view's open payments (`readAgeing`) without those not yet due, which its first bucket
  * holds as well.
  */
-export function pastDueSql(entityId: number, day: string): SQL {
+function pastDueSql(entityId: number, day: string): SQL {
   const [b1, b2, b3] = WORKSHOP_DEFAULTS.finance.ageingBucketDays;
   const owed = (days: SQL) => sql`coalesce(sum(d.owed) filter (where ${days}), 0)`;
   return sql`
@@ -56,7 +54,7 @@ export async function homePastDue(
     sql`coalesce(sum(${sql.raw(`s.${column}`)}), 0)::numeric(14, 2)::text`;
   const set = await readSet<
     { id: string; at: Date | string; owed: string; days: number },
-    Record<'amount' | (typeof BUCKETS)[number], string>
+    Record<'amount' | 'first' | 'second' | 'third' | 'beyond', string>
   >(
     ctx,
     pastDueSql(entityId, day),
