@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { LeaveQuestion } from './confirm-dialog';
 import { HISTORY_MOVE } from './history-first';
 import { leavesFor } from './leaving';
@@ -32,17 +32,11 @@ export function useLeaveGuard(unsaved: boolean): {
   question: ReactNode;
 } {
   const router = useRouter();
-  const held = useRef<UnsavedPart | undefined>(undefined);
   const [leaving, setLeaving] = useState<(() => void) | undefined>();
   const [Question, setQuestion] = useState<typeof LeaveQuestion | undefined>();
 
   function stay() {
     setLeaving(undefined);
-  }
-  function leave() {
-    setLeaving(undefined);
-    if (held.current !== undefined) held.current.givenUp = true;
-    leaving?.();
   }
 
   // Its code comes as the screen opens, since with no signal it could not come when it is asked;
@@ -64,7 +58,6 @@ export function useLeaveGuard(unsaved: boolean): {
       },
       givenUp: false,
     };
-    held.current = part;
     const release = holdUnsaved(part);
 
     const { navigation } = window as { navigation?: BrowserNavigation };
@@ -122,7 +115,6 @@ export function useLeaveGuard(unsaved: boolean): {
     return () => {
       listeners.abort();
       release();
-      held.current = undefined;
       setLeaving(undefined);
     };
   }, [unsaved, router]);
@@ -134,7 +126,13 @@ export function useLeaveGuard(unsaved: boolean): {
     },
     question:
       leaving === undefined || Question === undefined ? null : (
-        <Question onStay={stay} onLeave={leave} />
+        <Question
+          onStay={stay}
+          onLeave={() => {
+            stay();
+            leaving();
+          }}
+        />
       ),
   };
 }
