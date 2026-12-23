@@ -109,7 +109,8 @@ export function ListBeside({
           aria-label={chosen?.label}
           tabIndex={-1}
           className={join(
-            'flex min-w-0 scroll-mt-20 flex-col gap-3 rounded-lg outline-offset-4',
+            // An email or a code in the item breaks rather than push the page sideways.
+            'flex min-w-0 scroll-mt-20 flex-col gap-3 rounded-lg break-words outline-offset-4',
             chosen === null && '@max-2xl:hidden',
           )}
         >
@@ -118,7 +119,7 @@ export function ListBeside({
           ) : (
             <>
               {/* With both in sight it is for the keyboard: a list may be fifty rows long. */}
-              <div className="text-accent-text [&>*]:min-h-control-phone font-medium @2xl:sr-only @2xl:focus-within:not-sr-only [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1 [&>*]:underline-offset-4 [&>*:hover]:underline">
+              <div className="text-accent-text [&>*]:min-h-control-phone font-medium @2xl:sr-only @2xl:focus-within:not-sr-only [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1 [&>*]:text-left [&>*]:underline-offset-4 [&>*:hover]:underline">
                 {back}
               </div>
               {chosen.body}

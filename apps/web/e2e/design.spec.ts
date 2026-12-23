@@ -122,6 +122,18 @@ test('the choices answer to the keys the browser gives them', async ({ page }) =
   await expect(pumps).toHaveValue('20');
 });
 
+/** The view with the parts for lists, searching, waiting and limits, once they answer. */
+async function openMore(page: Page): Promise<void> {
+  await page.goto('/design?view=more');
+  await hydrated(light(page).getByRole('button', { name: 'Send the reply' }));
+}
+
+/** The parts drawn at a page's width, above the panels. */
+const atPageWidth = (page: Page) => page.getByRole('region', { name: 'With the width of a page' });
+
+/** A finger's press on the phone, the mouse's elsewhere. */
+const press = (target: Locator) => (projectName() === 'phone' ? target.tap() : target.click());
+
 /** The app's own code from now on waits until the answer is called, as on a weak signal. */
 async function holdDownloads(page: Page): Promise<() => void> {
   await page.waitForLoadState('networkidle');
@@ -254,16 +266,8 @@ function brokenAmounts(page: Page): Promise<string[]> {
     );
 }
 
-test('long names, an email and crores hold on every phone, with large text too', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await openParts(page);
-  // They are what this journey is about, so it says when one of them leaves the preview.
-  const panel = light(page);
-  await expect(panel.getByText('solar.pump.installations.rajasthan@').first()).toBeVisible();
-  await expect(panel.getByText('₹21,40,00,000')).toBeVisible();
-  await expect(panel.getByText('Shri Ramdev Ji Ki Dhani, Khatu Shyamji').first()).toBeVisible();
+/** Nothing runs past the edge and no amount breaks, from 320 to 430 px and with large text. */
+async function holdsOnEveryPhone(page: Page): Promise<void> {
   // The page's own part of the screen: the bar above it is the shell's.
   const tooWide = () =>
     page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth);
@@ -276,34 +280,72 @@ test('long names, an email and crores hold on every phone, with large text too',
       expect(await brokenAmounts(page), `${String(width)} px, text at ${text}`).toEqual([]);
     }
   }
+}
+
+test('long names, an email and crores hold on every phone, with large text too', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openParts(page);
+  // They are what this journey is about, so it says when one of them leaves the preview.
+  const panel = light(page);
+  await expect(panel.getByText('solar.pump.installations.rajasthan@').first()).toBeVisible();
+  await expect(panel.getByText('₹21,40,00,000')).toBeVisible();
+  await expect(panel.getByText('Shri Ramdev Ji Ki Dhani, Khatu Shyamji').first()).toBeVisible();
+  await holdsOnEveryPhone(page);
   await panel.getByRole('button', { name: 'Cancel the order' }).press('Enter');
   const question = page.getByRole('alertdialog', { name: /Khatu Shyamji/ });
   await expect(question).toBeVisible();
   expect(await question.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test('a small table sorts by its headings, and by the same choice on a phone', async ({ page }) => {
-  await openParts(page);
-  const rows = rowsHeld(light(page), 'Callers this week');
-  await expect(rows.first()).toContainText('Dealer desk');
-  const heading = light(page).getByRole('columnheader', { name: 'Late calls' });
-  const chosen = light(page).getByRole('button', { name: 'Late calls, most first' });
-  const phone = await chosen.isVisible();
-  if (!phone) await expect(heading).toHaveAttribute('aria-sort', 'descending');
-  else await expect(chosen).toHaveAttribute('aria-current', 'true');
+test('the further shared parts in the four themes', async ({ page }) => {
+  test.slow();
+  await openMore(page);
+  await expect(page.getByRole('link', { name: 'More shared parts' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await snap(page, 'design-more');
+  await expectNoAxeViolations(page);
+});
 
-  const late = phone ? chosen : heading.getByRole('button');
-  await late.press('Enter');
+test('a small table sorts by its headings, and by the same choice above its cards', async ({
+  page,
+}) => {
+  await openMore(page);
+  // Half a page has room for the cards alone, a whole page for the table too.
+  const cards = light(page);
+  const rows = rowsHeld(cards, 'Callers this week');
+  await expect(rows.first()).toContainText('Dealer desk');
+  const chosen = cards.getByRole('button', { name: 'Late calls, most first' });
+  await expect(chosen).toHaveAttribute('aria-current', 'true');
+  await chosen.press('Enter');
   await expect(rows.first()).toContainText('South desk');
-  if (!phone) await expect(heading).toHaveAttribute('aria-sort', 'ascending');
-  const now = phone
-    ? light(page).getByRole('button', { name: 'Late calls, fewest first' })
-    : heading.getByRole('button');
-  await expect(now).toBeFocused();
+  await expect(cards.getByRole('button', { name: 'Late calls, fewest first' })).toBeFocused();
+  await cards.getByRole('button', { name: 'Caller', exact: true }).click();
+  await expect(cards.getByRole('button', { name: 'Caller, Z to A' })).toBeVisible();
+  await expect(rows.first()).toContainText('South desk');
+
+  const wide = atPageWidth(page);
+  if (projectName() === 'phone') {
+    await expect(wide.getByRole('table', { name: 'Callers this week' })).toBeHidden();
+    return;
+  }
+  const heading = wide.getByRole('columnheader', { name: 'Late calls' });
+  await expect(heading).toHaveAttribute('aria-sort', 'descending');
+  await expect(wide.getByRole('columnheader', { name: 'Caller' })).toHaveAttribute(
+    'aria-sort',
+    'none',
+  );
+  await heading.getByRole('button').press('Enter');
+  await expect(heading).toHaveAttribute('aria-sort', 'ascending');
+  await expect(heading.getByRole('button')).toBeFocused();
+  await expect(rowsHeld(wide, 'Callers this week').first()).toContainText('South desk');
 });
 
 test('the search finds, chooses and says so, by the keyboard alone', async ({ page }) => {
-  await openParts(page);
+  await openMore(page);
   const box = light(page).getByRole('combobox', { name: 'Add an item' });
   await expect(box).toHaveAccessibleDescription(/two letters or more/);
   await box.press('p');
@@ -330,7 +372,7 @@ test('the search finds, chooses and says so, by the keyboard alone', async ({ pa
 
   // The mouse or a finger chooses as well, and the focus stays in the box.
   await box.fill('panel');
-  await list.getByRole('option', { name: /540 W/ }).click();
+  await press(list.getByRole('option', { name: /540 W/ }));
   await expect(light(page).getByText('Added: Solar panel, 540 W')).toBeVisible();
   await expect(box).toBeFocused();
 });
@@ -338,7 +380,7 @@ test('the search finds, chooses and says so, by the keyboard alone', async ({ pa
 test('the search shows the answer to the last words alone, and what to do without one', async ({
   page,
 }) => {
-  await openParts(page);
+  await openMore(page);
   const box = light(page).getByRole('combobox', { name: 'Add an item' });
   const list = page.getByRole('listbox', { name: 'Items' });
   await box.fill('slow');
@@ -370,7 +412,7 @@ test('the search shows the answer to the last words alone, and what to do withou
 test('in a question the search stays whole, and Escape closes the list before the question', async ({
   page,
 }) => {
-  await openParts(page);
+  await openMore(page);
   await light(page).getByRole('button', { name: 'Send another item' }).click();
   const question = page.getByRole('alertdialog', { name: 'Which item goes in its place?' });
   const box = question.getByRole('combobox', { name: 'The new item' });
@@ -388,7 +430,7 @@ test('in a question the search stays whole, and Escape closes the list before th
   await expect(options.first()).toBeHidden();
   await expect(question).toBeVisible();
   await box.press('ArrowDown');
-  await options.filter({ hasText: 'Surface pump' }).click();
+  await press(options.filter({ hasText: 'Surface pump' }));
   await expect(box).toHaveValue('Surface pump, 3 HP');
   await expect(box).not.toHaveAccessibleDescription(/Choose an item/);
   await box.press('Escape');
@@ -398,7 +440,7 @@ test('in a question the search stays whole, and Escape closes the list before th
 test('a question takes the one thing it needs, and says all that is missing at once', async ({
   page,
 }) => {
-  await openParts(page);
+  await openMore(page);
   const ready = light(page).getByRole('button', { name: 'Mark it ready' });
   await ready.press('Enter');
   const question = page.getByRole('alertdialog', { name: 'Is dispatch D-0451 ready?' });
@@ -423,8 +465,8 @@ test('a question takes the one thing it needs, and says all that is missing at o
 test('an item opens beside its list, and the way back keeps the place and the focus', async ({
   page,
 }) => {
-  await page.goto('/design?view=parts');
-  const wide = page.getByRole('region', { name: 'With the width of a page' });
+  await page.goto('/design?view=more');
+  const wide = atPageWidth(page);
   const row = wide.getByRole('link', { name: /^Bassi/ });
   await hydrated(row);
   await row.scrollIntoViewIfNeeded();
@@ -457,7 +499,7 @@ test('an item opens beside its list, and the way back keeps the place and the fo
 test('what waits can be taken back, and its clock stands still for the person', async ({
   page,
 }) => {
-  await openParts(page);
+  await openMore(page);
   const panel = light(page);
   const undo = panel.getByRole('button', { name: 'Undo' });
   await undo.press('Enter');
@@ -486,7 +528,7 @@ test('what waits can be taken back, and its clock stands still for the person', 
 });
 
 test('a fold opens by its name and for a link to what is inside', async ({ page }) => {
-  await openParts(page);
+  await openMore(page);
   const panel = light(page);
   const july = panel.getByText('From 01-07-2025');
   await expect(july).toBeHidden();
@@ -494,4 +536,76 @@ test('a fold opens by its name and for a link to what is inside', async ({ page 
   await expect(july).toBeInViewport();
   await panel.getByText('Earlier rates').press('Enter');
   await expect(july).toBeHidden();
+});
+
+test('the list stays in sight above a phone keyboard, in a question too', async ({ page }) => {
+  await openMore(page);
+  // What an open keyboard leaves of the screen.
+  await page.setViewportSize({ width: 400, height: 380 });
+  const inSight = async (options: Locator) => {
+    await expect(options).toHaveCount(6);
+    await expect(options.first()).toBeInViewport({ ratio: 1 });
+    const list = await options.first().locator('xpath=..').boundingBox();
+    expect(list?.height ?? 0).toBeGreaterThanOrEqual(90);
+    expect((list?.y ?? 0) + (list?.height ?? 0)).toBeLessThanOrEqual(380);
+  };
+  const box = light(page).getByRole('combobox', { name: 'Add an item' });
+  // At the foot of the screen, where the list has to go above it.
+  await box.evaluate((el) => {
+    el.scrollIntoView({ block: 'end' });
+  });
+  await box.pressSequentially('pump');
+  await inSight(page.getByRole('listbox', { name: 'Items' }).getByRole('option'));
+  await expect(box).toBeInViewport({ ratio: 1 });
+  await box.press('Escape');
+
+  await press(light(page).getByRole('button', { name: 'Send another item' }));
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('combobox').pressSequentially('pump');
+  await inSight(question.getByRole('option'));
+});
+
+test('what a finger presses in the further parts is 44 px high', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 860 });
+  await openMore(page);
+  const panel = light(page);
+  const tall = async (part: Locator, what: string) => {
+    expect((await part.boundingBox())?.height ?? 0, what).toBeGreaterThanOrEqual(44);
+  };
+  await tall(panel.getByRole('button', { name: 'Late calls, most first' }), 'an order');
+  await tall(panel.getByRole('button', { name: 'Undo' }), 'Undo');
+  await tall(panel.locator('summary').first(), 'a fold');
+  await tall(panel.getByRole('button', { name: /^Bassi/ }), 'a row');
+  await press(panel.getByRole('button', { name: /^Bassi/ }));
+  await tall(panel.getByRole('button', { name: 'All replies' }), 'the way back');
+  await panel.getByRole('combobox', { name: 'Add an item' }).pressSequentially('pump');
+  await tall(page.getByRole('option').first(), 'a suggestion');
+});
+
+test('a contrast theme keeps the bars and the chosen row', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openMore(page);
+  const panel = light(page);
+  const ground = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(panel.locator('.bg-chart-1').first()).not.toHaveCSS('background-color', ground);
+  await expect(panel.locator('.bg-danger').first()).not.toHaveCSS('background-color', ground);
+  const wide = atPageWidth(page);
+  await wide.getByRole('link', { name: /^Bassi/ }).click();
+  const row = wide.locator('[data-beside-row="bassi"]');
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(row).toHaveCSS('border-left-width', '2px');
+  await expect(wide.locator('[data-beside-row="chomu"]')).toHaveCSS('border-left-width', '0px');
+});
+
+test('the further parts hold on every phone, with large text too', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openMore(page);
+  const panel = light(page);
+  // The open item holds the long email, and its place has the long name.
+  await panel.getByRole('button', { name: /^Shri Ramdev/ }).press('Enter');
+  await expect(panel.getByText('solar.pump.installations.rajasthan@')).toBeVisible();
+  await expect(panel.getByText('₹21,40,00,000')).toBeVisible();
+  await holdsOnEveryPhone(page);
+  await panel.getByRole('button', { name: 'All replies' }).press('Enter');
+  await holdsOnEveryPhone(page);
 });

@@ -13,14 +13,14 @@ import { Question } from '@shakti/ui/question';
 import { RadioField } from '@shakti/ui/radio-field';
 import { Switch } from '@shakti/ui/switch';
 import { useRef, useState } from 'react';
-import { AskingParts, type AskingCopy } from './asking-gallery';
+import type { DesignCopy } from './component-gallery';
 import { Shelf } from './shelf';
 
 /**
  * The shared parts a person works, in one theme of the design preview (docs/08-design-system.md §6).
  * Nothing here is saved: each keeps its state on the page, so its every state can be seen.
  */
-export function ControlsGallery({ panel, copy }: { panel: string; copy: AskingCopy }) {
+export function ControlsGallery({ panel, copy }: { panel: string; copy: DesignCopy['controls'] }) {
   const [copyToo, setCopyToo] = useState(true);
   const [paid, setPaid] = useState<'cash' | 'loan'>('loan');
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('week');
@@ -184,8 +184,6 @@ export function ControlsGallery({ panel, copy }: { panel: string; copy: AskingCo
           onRetry={() => undefined}
         />
       </Shelf>
-
-      <AskingParts panel={panel} copy={copy} />
     </>
   );
 }

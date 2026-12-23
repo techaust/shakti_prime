@@ -1745,6 +1745,7 @@
     "views": "Views of the design preview",
     "viewTokens": "Colours, sizes and controls",
     "viewParts": "Shared parts",
+    "viewMore": "More shared parts",
     "parts": {
       "intro": "The parts that screens are built from, each in every state it has, in the light and dark themes and their higher-contrast versions. Figures, places and numbers on this page show formats; none of them is a record.",
       "wide": "With the width of a page",

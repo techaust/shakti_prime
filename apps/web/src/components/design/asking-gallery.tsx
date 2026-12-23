@@ -23,7 +23,8 @@ const CALLERS = [
 ] as const;
 type CallerColumn = 'name' | 'late';
 
-function SortedTable({ copy }: { copy: AskingCopy }) {
+/** A table that a person sorts, held here as a page with few rows would hold it. */
+export function SortedTable({ copy }: { copy: AskingCopy }) {
   const [sort, setSort] = useState<{ by: CallerColumn; order: 'asc' | 'desc' }>({
     by: 'late',
     order: 'desc',

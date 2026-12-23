@@ -224,7 +224,7 @@ export function SuggestBox<T>({
           search.typed(event.target.value, find);
         }}
         onKeyDown={onKeyDown}
-        className="pl-9"
+        className="scroll-mt-20 pl-9"
       />
       <SearchIcon
         aria-hidden

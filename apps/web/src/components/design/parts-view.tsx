@@ -8,12 +8,11 @@ import { PANELS, panelOf, ThemeFrame } from './theme-frame';
  * own on the design preview: with the tokens on one page they are longer than a browser can
  * picture on a phone, and past that length a picture check compares blank paper.
  */
-export async function PartsView({ reply }: { reply: string | undefined }) {
-  const { controls, parts } = (await getMessages()).design;
-  const copy = { ...controls, beside: parts.beside, besideRow: parts.besideRow, fact: parts.fact };
+export async function PartsView() {
+  const copy = (await getMessages()).design.controls;
   return (
     <>
-      <WideParts reply={reply} />
+      <WideParts />
       <div className="grid gap-6 xl:grid-cols-2">
         {PANELS.map(({ theme, contrast }) => {
           const panel = panelOf(theme, contrast);
