@@ -27,7 +27,11 @@ export { commands, getCommand } from './command/registry';
 export { executeCommand, executeQuery } from './command/execute';
 export type { ExecuteOptions } from './command/execute';
 export { updateEntity } from './commands/org/update-entity';
-export { archiveEntityChannel, setEntityChannel } from './commands/org/channels';
+export {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from './commands/org/channels';
 export { recordPhoneDnd } from './commands/crm/record-phone-dnd';
 export { sendWhatsAppMessage } from './commands/messaging/send-message';
 export { sendWhatsAppReply } from './commands/messaging/reply';
@@ -83,6 +87,11 @@ export type { FoundIngestSource } from './queries/crm/ingest-sources';
 export { dialCall, recordedDndState } from './commands/calls/dial-call';
 export { playCallRecording } from './commands/calls/play-recording';
 export {
+  deleteVoiceNote,
+  noteWhatsAppVideo,
+  playVoiceNote,
+} from './commands/messaging/voice-notes';
+export {
   attachCallRecording,
   callRecordingKey,
   deleteCallRecording,
@@ -101,6 +110,7 @@ export { placeDial } from './calls/place-dial';
 export {
   dialReadiness,
   dueCallRecordings,
+  dueVoiceNotes,
   ownDialPhone,
   ownProviderCall,
   playableRecordings,
@@ -118,7 +128,7 @@ export {
   unreachableClickToDial,
 } from './ports/click-to-dial';
 export type { ClickToDial, ClickToDialRequest, PlacedProviderCall } from './ports/click-to-dial';
-export { listEntityChannels } from './queries/org/list-channels';
+export { listEntityChannels, listOutOfUseEntityChannels } from './queries/org/list-channels';
 export { dialFacts, dndRecordInput, toDialPlanDto } from './queries/calls/dial-plan';
 export { createLead } from './commands/crm/create-lead';
 export { moveOpportunityStage } from './commands/crm/move-opportunity-stage';
@@ -462,6 +472,7 @@ export { setFeatureFlag } from './commands/admin/set-feature-flag';
 export { revokeMobileDevice } from './commands/field/revoke-device';
 export { listMobileDevices } from './queries/field/devices';
 export {
+  clickToDialOn,
   readFeatureFlags,
   resolveFeatureFlags,
   type FeatureFlagRow,
@@ -577,6 +588,8 @@ export type {
   StoredObject,
 } from './ports/file-store';
 export { loadUserDto } from './queries/admin/user-dto';
+export { invitationFacts } from './queries/admin/invitation';
+export type { InvitationFacts } from './queries/admin/invitation';
 export {
   groupUserGrants,
   intersectGrants,
@@ -1185,6 +1198,7 @@ export { checkZipArchive } from './imports/zip-guard';
 export {
   listAccountThreads,
   listWaitingThreads,
+  activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -1242,11 +1256,16 @@ export {
   type SendBudget,
   type SendDecision,
   type SendFacts,
+  type SendState,
 } from './messaging/send-checks';
+export { qualityRating } from './messaging/quality';
 export {
   noteConversation,
   budgetFor,
   messagingHealth,
+  noteHeld,
+  qualityIsLow,
+  wasHeld,
   recordQuality,
   tierLimit,
 } from './messaging/budget';
@@ -1524,6 +1543,7 @@ export {
   recordUnavailability,
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
+export { recordLeaveUnavailability } from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
   suggestSlots,
@@ -1677,4 +1697,6 @@ export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from
 export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
+export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

@@ -23,13 +23,20 @@ import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { recordPhoneDnd } from '../../src/commands/crm/record-phone-dnd';
 import { withdrawConsent } from '../../src/commands/crm/consent';
-import { archiveEntityChannel, setEntityChannel } from '../../src/commands/org/channels';
+import {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from '../../src/commands/org/channels';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { fixtureDndRegistry, unavailableDndRegistry, type DndRegistry } from '../../src/ports/dnd';
 import { dialNumber, loadCallLead } from '../../src/queries/calls/call-queue';
 import { loadAccount360 } from '../../src/queries/crm/customers';
 import { dialFacts, dndRecordInput, toDialPlanDto } from '../../src/queries/calls/dial-plan';
-import { listEntityChannels } from '../../src/queries/org/list-channels';
+import {
+  listEntityChannels,
+  listOutOfUseEntityChannels,
+} from '../../src/queries/org/list-channels';
 import { prepareDial } from '../../src/telecom/dial-plan';
 
 // E1 Channels and dial rules (docs/03-roadmap-appendix/phase2.md §5.2; PRD TEL-04 and CRM-10):
@@ -197,6 +204,150 @@ describe('org.channel.set and org.channel.archive', () => {
         set(exec, { channel: 'missed_call', number: '+918047112255', providerRef: ref }),
       ),
     ).toEqual({ code: 'conflict', reason: 'channel_provider_ref_taken' });
+  });
+});
+
+describe('org.channel.restore', () => {
+  const OTHER = 2;
+  const channel = (entityId: number, input: Record<string, unknown>) =>
+    run(entityId === ENTITY ? exec : execElsewhere, setEntityChannel, {
+      entityId,
+      verified: true,
+      ...input,
+    }) as Promise<EntityChannelDto>;
+  const archive = (c: EntityChannelDto) =>
+    run(c.entityId === ENTITY ? exec : execElsewhere, archiveEntityChannel, {
+      entityId: c.entityId,
+      channelId: c.id,
+    });
+  const restore = (c: { id: string }, who: Principal = exec, entityId: number = ENTITY) =>
+    run(who, restoreEntityChannel, { entityId, channelId: c.id }) as Promise<EntityChannelDto>;
+  const outOfUse = (who: Principal = exec) =>
+    asPrincipal(who, (ctx) => listOutOfUseEntityChannels(ctx, { entityId: ENTITY }));
+  /** Synthetic numbers of this run, so an earlier run's rows never stand in the way. */
+  const number = () => `+9180${testPhone().slice(-8)}`;
+
+  it("is denied to a General Manager, an agent, a caller and another company's Executive", async () => {
+    const c = await channel(ENTITY, { channel: 'ivr', number: number() });
+    await archive(c);
+    for (const who of [gm, caller, principalFor('agent:triage', [ENTITY]), execElsewhere]) {
+      expect(await refusal(restore(c, who))).toMatchObject({ code: 'forbidden' });
+    }
+    // Named under the Executive's own company, the row is not theirs to find.
+    expect(await refusal(restore(c, execElsewhere, OTHER))).toEqual({
+      code: 'not_found',
+      reason: 'channel_missing',
+    });
+  });
+
+  it('brings a number back as it was, once, audited, and lists what may come back', async () => {
+    const ref = `ivr_${testTag(12)}`;
+    const kept = await channel(ENTITY, {
+      channel: 'ivr',
+      number: number(),
+      providerRef: ref,
+      dltHeader: 'SHAKTI',
+    });
+    await archive(kept);
+    expect((await outOfUse()).filter((c) => c.id === kept.id)).toHaveLength(1);
+    const recorded = memoryAuditSink();
+    const back = await asPrincipal(exec, (context) =>
+      runCommand(
+        restoreEntityChannel,
+        { context, audit: recorded, outbox },
+        { entityId: ENTITY, channelId: kept.id },
+      ),
+    );
+    expect(back).toEqual({ ...kept, isActive: true });
+    expect(recorded.records.filter((r) => r.aggregateType === 'entity_channel')).toMatchObject([
+      { aggregateId: kept.id, before: { isActive: false }, after: { isActive: true } },
+    ]);
+    expect((await outOfUse()).map((c) => c.id)).not.toContain(kept.id);
+    expect(await refusal(restore(kept))).toEqual({
+      code: 'conflict',
+      reason: 'channel_already_active',
+    });
+    // The same number taken out twice is offered once, as its last row.
+    await archive(kept);
+    const again = await channel(ENTITY, { channel: 'ivr', number: kept.numberE164 });
+    expect((await outOfUse()).filter((c) => c.numberE164 === kept.numberE164)).toEqual([]);
+    await archive(again);
+    expect(
+      (await outOfUse()).filter((c) => c.numberE164 === kept.numberE164).map((c) => c.id),
+    ).toEqual([again.id]);
+  });
+
+  it('refuses while another number is in use on the channel, or the reference has moved on', async () => {
+    const ref = `ivr_${testTag(12)}`;
+    const old = await channel(ENTITY, { channel: 'ivr', number: number(), providerRef: ref });
+    const current = await channel(ENTITY, { channel: 'ivr', number: number() });
+    expect(await refusal(restore(old))).toEqual({ code: 'conflict', reason: 'channel_in_use' });
+    await archive(current);
+    const taker = await channel(ENTITY, {
+      channel: 'missed_call',
+      number: number(),
+      providerRef: ref,
+    });
+    expect(await refusal(restore(old))).toEqual({
+      code: 'conflict',
+      reason: 'channel_provider_ref_taken',
+    });
+    await archive(taker);
+    expect(await restore(old)).toMatchObject({ isActive: true });
+    await archive(old);
+  });
+
+  it('refuses a number another company has in use, even when both bring it back at once', async () => {
+    const shared = number();
+    const mine = await channel(ENTITY, { channel: 'ivr', number: shared });
+    await archive(mine);
+    const theirs = await channel(OTHER, { channel: 'missed_call', number: shared });
+    expect(await refusal(restore(mine))).toEqual({
+      code: 'conflict',
+      reason: 'channel_number_elsewhere',
+    });
+    await archive(theirs);
+    const both = await Promise.allSettled([restore(mine), restore(theirs, execElsewhere, OTHER)]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const active = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from entity_channels where number_e164 = ${shared} and is_active`,
+    );
+    expect(active).toHaveLength(1);
+    await asMigrator(
+      (m) => m`update entity_channels set is_active = false where number_e164 = ${shared}`,
+    );
+  });
+
+  it('refuses to set a number another company has in use, and keeps the one in use here', async () => {
+    const [kept, shared] = [number(), number()];
+    const mine = await channel(ENTITY, { channel: 'missed_call', number: kept });
+    const theirs = await channel(OTHER, { channel: 'ivr', number: shared });
+    expect(await refusal(channel(ENTITY, { channel: 'missed_call', number: shared }))).toEqual({
+      code: 'conflict',
+      reason: 'channel_number_elsewhere',
+    });
+    const listed = await asPrincipal(exec, (ctx) => listEntityChannels(ctx, { entityId: ENTITY }));
+    expect(listed.find((c) => c.channel === 'missed_call')).toMatchObject({
+      id: mine.id,
+      numberE164: kept,
+    });
+    // Out of use there, it can be set here; two companies setting one number at once take turns.
+    await archive(theirs);
+    await archive(mine);
+    const fresh = number();
+    const both = await Promise.allSettled([
+      channel(ENTITY, { channel: 'missed_call', number: fresh }),
+      channel(OTHER, { channel: 'ivr', number: fresh }),
+    ]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    await asMigrator(
+      (m) => m`update entity_channels set is_active = false where number_e164 = ${fresh}`,
+    );
+  });
+
+  it('refuses the list of numbers out of use outside the company', async () => {
+    expect(await refusal(outOfUse(execElsewhere))).toMatchObject({ code: 'forbidden' });
   });
 });
 

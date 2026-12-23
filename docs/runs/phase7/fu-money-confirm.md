@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payments, Tally checks and claims |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12, Opus 5.6 at high |
-| State | built, reviewed, the review's fixes made, and prepared, and on the queue after fix/fu-imports-truth `a75669fcd` (its migrations are 0425 and 0426 there) |
-| Next step | the queue has moved since: take its new tip and renumber, then the pull request; findings 6 to 10 are open, as the Integration prep says |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0435 and 0436 there) |
+| Next step | none; the one leave guard comes with fu-settings-safety |
 
 ## Brief
 One press does large things, and a person cannot reopen what they sent. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-finance-hr:docs/14-reviews/2026-12-ux-audit/finance-hr.md`. **Needs:** nothing unmerged.

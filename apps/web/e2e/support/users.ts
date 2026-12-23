@@ -769,6 +769,8 @@ export const HR_JOURNEY = {
   entityId: 1,
   asker: { name: 'Neha Saini', office: 'Journey office', joinedOn: '2025-04-01' },
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
+  /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
+  noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -845,7 +847,11 @@ export interface SeededUsers {
    */
   recordings: { snapshot: string; reader: string };
   /** HR1: per project, the first day its leave journey may ask for (`e2e/setup/hr.ts`). */
-  hr: { leaveDays: Record<ProjectName, string> };
+  hr: {
+    leaveDays: Record<ProjectName, string>;
+    /** The same for the person with no sign-in, for whom HR asks. */
+    noSignInLeaveDays: Record<ProjectName, string>;
+  };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;
 }
@@ -1666,13 +1672,15 @@ export const FIELD_NOTICES_JOURNEY = {
  * (`e2e/setup/project-handover.ts`) afresh each run, in company 1: per journey project, a standard
  * project of a customer of its own with every step done, whose order delivered two of the dispatch
  * journeys' pumps, which the Project Manager completes; and a PM Surya Ghar project handed over
- * five years ago whose maintenance contract is due, which the General Manager renews. One more
- * PM Surya Ghar project, whose contract has ended, is only ever shown. Every name and number here
- * is a test value for these journeys alone.
+ * five years ago whose maintenance contract is due, which the General Manager renews. Three more
+ * PM Surya Ghar projects are only ever shown: one whose contract has ended, one waiting for its net
+ * meter's approval with a delivered panel whose item records no warranty months, and one waiting
+ * for the subsidy. Every name and number here is a test value for these journeys alone.
  */
 export const HANDOVER_JOURNEY = {
   entityId: 1,
-  // 0191 to 0193: F3's field job journeys hold 0161 to 0163.
+  // 0191 to 0193: F3's field job journeys hold 0161 to 0163. 0221 and 0222: the dispatch gate
+  // journeys hold 0181 to 0183.
   completed: {
     'desktop-light': 'JRN/PRJ/2098-99/0191',
     'desktop-dark': 'JRN/PRJ/2098-99/0192',
@@ -1702,6 +1710,12 @@ export const HANDOVER_JOURNEY = {
     phone: 'Journey rooftop, phone',
   },
   endedCustomer: 'Journey rooftop, ended',
+  /** At the net meter's approval, sent by the Project Manager: only ever shown. */
+  netMeter: 'JRN/PRJ/2098-99/0221',
+  netMeterId: '01990000-0000-7000-8000-0000e2eb0130',
+  /** Past the net meter's approval, waiting for the subsidy: only ever shown. */
+  creditWaits: 'JRN/PRJ/2098-99/0222',
+  creditWaitsId: '01990000-0000-7000-8000-0000e2eb0131',
   village: 'Journey village',
 } as const;
 

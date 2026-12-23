@@ -70,6 +70,7 @@ export async function queueWhatsAppMessage(
   let templateName: string | null = null;
   let templateLabel: string | null = null;
   let templateParams: string[] | null = null;
+  let isOffer = false;
   let body: string | null = null;
   if (input.kind === 'text') {
     if (thread.windowOpenUntil === null || thread.windowOpenUntil <= ctx.now) {
@@ -87,6 +88,7 @@ export async function queueWhatsAppMessage(
         purpose: w.purpose,
         header: w.header,
         label: w.label,
+        category: w.category,
       })
       .from(w)
       .where(
@@ -113,6 +115,7 @@ export async function queueWhatsAppMessage(
     }
     templateName = input.templateName;
     templateLabel = template.label;
+    isOffer = template.category === 'marketing';
     templateParams = input.params.map(maskMessageText);
   }
 
@@ -156,8 +159,12 @@ export async function queueWhatsAppMessage(
     templateName,
     templateLabel,
     templateParams,
+    isOffer,
+    isHeld: false,
     body,
     fileId: null,
+    fileKind: null,
+    fileState: null,
     status: 'queued' as const,
     refusal: null,
     sentBy: ctx.principal.id,
