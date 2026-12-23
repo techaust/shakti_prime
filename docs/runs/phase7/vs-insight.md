@@ -128,7 +128,22 @@ No table, no migration and no new write are expected. An index is added only whe
 
 ### 23-12-2026, seat 12 (lane 742, Opus 5.6 at high): early check of part 1, in progress
 
-The domain and contract half, with no screen, page, component or redirect. **Still running or not yet run at this commit:** the security suite, the build, the page weight, and the plans at volume; no plan is measured yet.
+The domain and contract half, with no screen, page, component or redirect. **Not finished at this commit:** the web part of the security suite is running, and the plans at volume are not measured yet.
+
+**Checks**, on the code of `1be80f1fc` (only this report has changed since)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck`; `pnpm format:check`; `pnpm copy-lint`; `pnpm db:docs` (nothing changed) | pass |
+| ESLint on `packages/contracts`, `packages/domain`, `apps/web/src/screens` | pass, no warning |
+| Unit tests: contracts; domain; web | 382; 4,336; 2,648 and 1 skipped: pass |
+| `pnpm test:security`, `@shakti/db` | 117 files, 3,847 tests: pass |
+| `pnpm test:security`, `@shakti/domain` | 193 files, 3,080 tests: 3,079 pass, **1 fails, not from this slice** (below) |
+| `pnpm test:security`, `web` | turbo did not finish it after the domain failure; running alone now |
+| `pnpm build`; `pnpm --filter web js-budget` | pass; 137 pages within budget |
+| `check-doc-links.py` | `bad 1`: `ORPHAN docs/runs/phase7/vs-kit.md`, on the line before this slice |
+
+**The failing test:** `tests/security/shared-writes.test.ts`, "stand in the list, each once, with its rule and its reason". The commands `agents.inbox.dismiss` and `agents.inbox.reject` are missing from `shared-write-commands.ts`. It fails the same way on the untouched base `b07c1a38a` (1 failed, 28 passed), and this slice changes no command. `cf4c09d00` on `origin/feat/vs-kit-more` adds the two lines; it is not taken here.
 
 **Built**
 - Contracts: `packages/contracts/src/reports/pages.ts` (the library, the choice of dates, leads and orders, a report with its earlier days, job costs against budget), `commands/sales/targets-grid.ts`; `reports/library.ts` gains the funnel's grouping by business line, project cycle's `kind`, `p90Days` and `waitingNow`.
