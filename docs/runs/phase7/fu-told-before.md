@@ -189,3 +189,53 @@ Points 1, 3, 4 and 5 are built with their screens, tests and journeys. **Point 2
 - `agents.admin.levelCompany`, `agents.voice.chooseAll` and `knowledge.forHint` also ask for All companies without saying whom to ask. The brief does not name them, so they stand. Should they say it too?
 
 ## Review
+
+### Review, 23-12-2026, seat 3 (lane 748), cloud
+
+Of `7ab19253e`: the slice's own fifteen commits, not the slices it merged. **Verdict: nothing critical or high, so nothing here blocks the merge.** Finding 2 is one line and belongs in the prep. Point 2 of the brief is still open (see "Left for other slices").
+
+| # | Severity | Where | What is wrong, and when | Fix | Certainty |
+|---|---|---|---|---|---|
+| 1 | Medium | `packages/domain/src/queries/agents/inbox.ts` (`answeredMessagesSql()`), `packages/domain/src/ai/concierge/run-concierge.ts` (`runConcierge()`) | A message that comes while the assistant is still writing marks nothing. The run looks for a newer message before it asks the model, which may take up to 40 seconds, and not again; the draft is filed after. A customer writes "5 HP pump please" at :00 and "sorry, not 5 HP, a 3 HP one" at :06; the draft for the first is filed at :10. Its card shows the second message under "Customer wrote" and has no "written again", so a person approves the 5 HP answer. The second message gets a draft of its own, also unmarked. A message Meta delivers late does the same, since it keeps the time it was sent. The brief says "after the draft was filed", so the slice does what it asks | Read the chat's newest message again before the reply is recorded and stop as `superseded`, as the run does before the model: the newer message's own run answers both. In a slice that may touch the run; no prompt changes | Confirmed by data (both cards) and by reading the run; no model was run |
+| 2 | Medium, one line | `apps/web/src/components/agents/wrote-again.tsx:52` | The live region is not there before its words. `empty:hidden` makes it `display: none` while it is empty, so the browser leaves it out of what a screen reader gets, and it arrives together with the sentence: the case the comment above it says is not read out. Somebody using a screen reader has the question or the Edit dialog open, the customer writes, and nothing may be said. The unit test ("read out there") passes, because jsdom reads no style sheet | Without `empty:hidden`; `sr-only` while there is no note keeps the gap away. A journey step that finds the empty region by its role | The region's absence confirmed in the browser's accessibility tree, in all three projects: no `status` before, one after. That a given screen reader stays silent is plausible; none was run |
+| 3 | Low | `apps/web/src/components/expenses/claim-editor.tsx:433` | A refusal can be lost. While a save is under way the spends can still be changed. If the refused spend is taken off, or its photo or job changed, before the answer comes, the sentence has no place and is dropped: no alert, no "Claim saved", and the button is ready again. The person may think the claim is saved. Leaving still asks first | When the answer names a spend or value no longer in the form, say under the form that the claim is not saved yet and to save it again (one new sentence) | Confirmed in the browser, light, dark and phone, with the answer held back |
+| 4 | Low | `apps/web/src/components/agents/wrote-again.tsx:97` | After the signal returns, the inbox waits for its next 15-second read (11.5 to 12.5 s measured), and nothing says it is behind. The card's own Approve sends at once in that time | Read again on the window's `online` event too, beside `visibilitychange` | Confirmed in the browser |
+
+**Left for other slices: what is on `main`** (read at `e5d2ea37d`)
+
+| Slice | On `main`? | What this slice still has to add |
+|---|---|---|
+| fu-visits-end | No, its branch only (`f15206917`) | **Point 2 is open.** The branch's `orders.cancel.intro` says "If no step of its project is done, the project and its visits still to come are cancelled too". That is untrue for a PM Surya Ghar project with no step done, which `cancelForOrder` keeps. The sentence the brief and the report propose, "one with a subsidy, stays open", is untrue as well: a PM-KUSUM project has a subsidy and follows the standard steps, so with none done it is cancelled. True for every case: "A PM Surya Ghar project, or one with a step done, stays open for its Project Manager to close. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told." Best put there before it merges, else here after it, with the orders journey |
+| fu-group-writes | Yes | Nothing waits for it. Its own sentences (hubs, webhooks, team members, phones) already say whom to ask. The four errors and the catalogue's note of point 5 are unchanged on `main`, so this slice's words are still needed |
+| fu-stock-truth | Yes, since #472 | Nothing of the brief waits for it. It rewrote `use-command.ts`, which the claim form goes through; the two join without a conflict, and `claim-editor.test.tsx` should run after the merge |
+
+Still asking for All companies without saying whom to ask: `agents.voice.chooseAll` and `knowledge.forHint`, on no branch I read. `agents.admin.levelCompany` is reworded on fu-settings-safety. All three are outside the brief.
+
+**For the merge of `main`** (tried with `git merge-tree`, nothing committed)
+- `en.json` clashes at the catalogue's note: `main` moved `groupNoteAsk` to the end of its block. Keep this slice's `groupNote` and one `groupNoteAsk`, not two.
+- fu-inbox-knowledge's migration is 0446 on `main` and 0441 here: `main`'s stays.
+- `error-fields.test.ts`' scan finds no new `field` detail on `main`, fu-visits-end or fu-stock-truth.
+- fu-visits-end clashes in `inbox-screen.tsx` and `queries/agents/inbox.ts`. Its `visitEnded` is not in what `recheckAnsweredMessages()` reads again, so a card would learn of an ended visit only on a new load.
+
+**The tests called red are green.** `source-rules.test.ts` of the ui package: 7 passed. `orders.spec.ts:275` passed in all three projects, on a database only this review had used, so the builder was right that it was the used one.
+
+**Found sound**
+- *The inbox, by data:* a customer two companies share, read from either company and from both; a draft that names the other company's chat (nothing shown); a draft decided meanwhile; times equal to the microsecond; two messages of one moment; ours after theirs. No newer words reach the page, and the chat's id only a reader of the chat.
+- *The inbox, in the browser:* a message that comes with the question open and without signal; the tele-caller, General Manager and Executive are told and the link opens the chat; the team lead, Lead Converter, Accounts, Project Manager and another company's manager get no card and no chat id. With the company narrowed in another tab the card is not marked, but its approval is refused and nothing is sent.
+- *The refusal:* by position alone, for a stranger's, refused, deleted, unknown and used receipt and a job no longer read, first, middle, last and doubled. `/api/v1`, the phone's sync and the assistants take the reason alone from a refusal's details, so nothing new reaches them.
+- *The claim form:* saved by keyboard, two presses send once; the focus lands on the spend's Choose a file, which is described by the sentence; a second refusal is announced once; the sentence stays with its spend when one before it goes; without signal nothing is named and the next save names it.
+- *Ask:* a conversation chosen while the deletion is under way ends on the screen with its address and what was typed; deleted in one tab and again in another, it says so; a deletion without signal leaves everything.
+- *Pictures:* the card, question, Edit dialog, claim and catalogue note: nothing cut off, out of line or overlapping in those I opened (at least one each of light, dark and phone, not every screen in every one).
+- *Plans* (`EXPLAIN (ANALYZE, BUFFERS)` under row security):
+
+| Query | Before | After |
+|---|---|---|
+| The messages 50 drafts answer, chats of 2,000 messages | 1.9 ms | 2.4 ms; 0.9 ms when the chats are not the reader's |
+| The inbox's read again, 6,000 open items, none of them a drafted reply, six kinds of reader | none | 0.7 to 4.1 ms, against 2.3 to 7.6 ms for the page itself |
+| Ten receipts among 20,000 spends | none | 0.4 ms, by `expense_lines_receipt_unique` |
+
+**Do the tests fail without the change?** Yes. With the old code put back: `attendance-expenses` 5 of 33, `claim-editor` 5 of 8, `wrote-again` 9 of 10, `result` 1 of 9; `ask-screen` fails too. Smaller breaks are caught as well: a message of the draft's own moment, one of ours, an id handed on as a field, an older read taking the time back. One was caught by my own case only: `t.entity_id = w.entity` taken out of `answeredMessagesSql()`, so a case with another company's chat is worth adding to `inbox-rights.test.ts`. Every break and scratch file is undone.
+
+**Run:** a build; the three domain suites and nine web files that hold the slice's tests; `concierge`, `agents`, `expenses`, `expense-approval`, `ask`, `orders` and `webhooks` in the three projects, 144 passed with no retry, without comparing pictures; my own journey and data cases.
+
+**Not run:** the whole security suite (no finding needed it), typecheck and lint as commands of their own, `js-budget`, the picture comparison, a real screen reader, a live model, the field app, and anything on the code merged with `main`.
