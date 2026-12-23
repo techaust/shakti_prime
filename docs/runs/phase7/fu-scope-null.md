@@ -230,3 +230,5 @@ It needs rows that have a team, and nothing in the product makes a team yet, onl
 
 **The checks**, `integrate.sh` in parts on the merged tree, each on a fresh database on 54340:
 - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: the six steps rc=0 (typecheck 12 of 12).
+- `=== INTEGRATION PARTIAL (unit)`, on `74fe536af`: domain 4,272, web 1,925 with 1 skipped, contracts 378, db 208, tally-connector 148 with 1 skipped, tokens 146, ui 122, voice-agent 62, voice 51, copy lint 20.
+- `security dbverify`, on `74fe536af`, **does not count**: I stopped it by hand in the domain suite when the second review's findings arrived, since they change the migration and a suite. The db suite had passed whole (3,608). The script still ended with `INTEGRATION PARTIAL`, because turbo leaves with 0 when it is told to stop; the run that counts is below, on the final code.
