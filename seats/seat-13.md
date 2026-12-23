@@ -1,6 +1,6 @@
 seat: 13
 max_agents: 2
-updated: 23-12-2026 15:05 UTC
+updated: 23-12-2026 15:51 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 670
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-rehearsal-flake.md
 wait_for: none
 done_when: report: fu-rehearsal-flake done
 note: continue. An excellent find. Mend the review's reading as you say, in one migration from the function's latest text on main, with its test seen to fail (the ids set by hand, both orders), the other hub's live count too; look for any other reading in the stock's definers and queries that takes the order of two movements of one transaction from their ids. The line of the queue is origin/fix/fu-money-confirm (migrations to 0436): number after it for now.
+
+lane: 701
+role: fix
+branch: fix/fu-phone-signout
+run_file: docs/runs/phase7/fu-phone-signout.md
+wait_for: none
+done_when: report: fu-phone-signout fixes
+note: taken over from seat 6, which pushed nothing on it. Two reviews: seat 13's in the Review section, seat 9's on review/fu-phone-signout-2: copy it in word for word. Every finding of both, high and medium first, each with its test seen to fail and the random run again with the new steps. Seat 13's 1 first: a sign-out with a token replaced long ago ends the family, as a refresh with it does, and SECURITY says so. The brief's 'changes nothing' for another phone's token stands. Beside your build of vs-shared; this one comes first when both want the machine.
