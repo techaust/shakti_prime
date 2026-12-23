@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { readAcrossCompanies, readsTeamsApart, type CompanyRead } from '../across-companies';
 import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -184,8 +185,16 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
   const rows = (await ctx.tx.execute(
     noticeListSql(ctx, input.limit + 1, after),
   )) as unknown as NoticeRow[];
+  const page = rows.slice(0, input.limit);
+  // Whoever sends an order without reading it in full is still told which one it is.
+  const orders = await orderNamesForDispatcher(
+    ctx,
+    page
+      .filter((r) => r.subject_type === 'sales_order' && r.order_no === null)
+      .map((r) => r.subject_id),
+  );
   return {
-    rows: rows.slice(0, input.limit).map((r) => {
+    rows: page.map((r) => {
       const payload = NoticePayloadSchema.catch({}).parse(r.payload_json);
       const item = NoticeDto.parse({
         id: r.id,
@@ -198,7 +207,7 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         quoteId: payload.quoteId ?? null,
         customerName: r.customer_name,
         quoteNo: r.quote_no,
-        orderNo: r.order_no,
+        orderNo: r.order_no ?? orders.get(r.subject_id)?.soNo ?? null,
         feedback:
           r.feedback_screen === null || r.feedback_text === null
             ? null

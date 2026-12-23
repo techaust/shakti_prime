@@ -357,7 +357,7 @@ function ChangeDialog({
  * The orders waiting for an item (H2, the stock card), in the order its free stock goes to them:
  * first confirmed first, a hold that ended waiting behind those already waiting.
  */
-export function BackordersPanel({ list }: { list: BackorderListDto }) {
+export function BackordersPanel({ entityId, list }: { entityId: number; list: BackorderListDto }) {
   const t = useTranslations('holds.backorders');
   const holds = useTranslations('holds.reservations');
   const columns: DataGridColumn<BackorderRowDto>[] = [
@@ -370,7 +370,12 @@ export function BackordersPanel({ list }: { list: BackorderListDto }) {
           <span className="text-text-muted">{holds('orderHidden')}</span>
         ) : (
           <span className="flex flex-col">
-            <span className="tabular-nums">{b.soNo}</span>
+            <Link
+              href={orderHref(entityId, b.orderId)}
+              className="text-accent-text tabular-nums hover:underline"
+            >
+              {b.soNo}
+            </Link>
             {b.linePosition === null ? null : (
               <span className="text-text-muted text-xs">
                 {holds('line', { position: b.linePosition })}

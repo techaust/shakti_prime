@@ -267,7 +267,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'no team rule',
     reason:
-      'Stock, dispatches, returns and purchases are read with a grant over whole companies, and their row rules let that grant through.',
+      'Stock, dispatches, returns, purchases and the orders without prices are read with a grant over whole companies, and their row rules let that grant through.',
     calls: {
       'apps/web/src/actions/dispatch.ts': [
         'listDispatches listDispatches',
@@ -285,6 +285,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/inventory.ts': ['listHubs listHubs'],
       'apps/web/src/actions/labels.ts': ['resolveScannedCode resolveScannedCode'],
+      'apps/web/src/actions/orders.ts': ['listOrdersWithoutPrices listOrdersWithoutPrices'],
       'apps/web/src/actions/procurement.ts': [
         'compareQuotes readQuoteComparison',
         'findVendorsNamed findVendorsNamed',

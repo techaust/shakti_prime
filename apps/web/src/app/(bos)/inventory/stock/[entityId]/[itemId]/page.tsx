@@ -105,7 +105,9 @@ export default async function StockCardPage({ params }: { params: Promise<Params
           canAdjust={can('inventory.stock.adjust')}
         />
       ) : null}
-      {card.ok && backorders.ok ? <BackordersPanel list={backorders.data} /> : null}
+      {card.ok && backorders.ok ? (
+        <BackordersPanel entityId={entityId} list={backorders.data} />
+      ) : null}
       {/* U2: reorder rules, per hub, on the item's stock card, after H2's panels. */}
       {card.ok && hubs.ok && rules.ok ? (
         <ReorderRules

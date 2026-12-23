@@ -29,6 +29,7 @@ import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { decidable } from './inbox-rights';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
+import { repliesOfEndedVisits } from './visit-replies';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -234,6 +235,12 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
         input: proposed,
       })),
   );
+  const visitEnded = await repliesOfEndedVisits(
+    ctx.tx,
+    page
+      .filter((r) => r.actionType === CONCIERGE_ACTION_TYPES.reply)
+      .map((r) => r.item.agentActionId),
+  );
   const answered = await answeredMessages(
     ctx,
     typed
@@ -256,6 +263,7 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
         accountId: r.accountId,
         assigneeId: r.item.assigneeId,
         refusalReason: r.refusalReason,
+        visitEnded: visitEnded.has(r.item.agentActionId ?? ''),
         project: projects.get(r.item.id) ?? null,
         answers: answered.get(r.item.id) ?? null,
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
