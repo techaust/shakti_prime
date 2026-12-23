@@ -187,4 +187,13 @@ The failure was this slice's, on a list that came with `main`: `shared-writes.te
 
 **Whole-repository lint:** ESLint prints nothing when it finds nothing, so the log of a clean `pnpm lint` is one line and holds no success line to quote. I ran `tools/lint/run.mjs` again with ESLint's JSON output: all seven parts ended with a complete list, 3,859 files, 0 errors, 0 warnings, and an empty error log (no "heap out of memory"). That was before the change above; the folders of the change were linted again, clean.
 
+**The full security run, green and unbroken** (empty database, tree `19c1946ef`, `main` at `809114a64`, 19:53 to 20:22 UTC): db 3,799 passed (117 files), domain 3,052 (190), web 822 and 3 skipped (74), 4 of 4 tasks.
+
+**`main` moved during it, to `e5d2ea37d` (#472, `feat/vs-shared`, which holds `fu-calling-lead`), and is taken in**
+- Of `fu-calling-lead` it changed no product code this branch held: only `calling.spec.ts`, `converting.spec.ts`, `copilot.spec.ts` and `e2e/support/held-sends.ts`, and one line each in `workspaces.test.tsx` and `copilot-panel.test.tsx`. Those files now equal `main`'s.
+- The rest is new here: a migration with one new definer (`0446_fu_knowledge_group_upload`, `app.knowledge_group_upload`), commands and queries of dispatch, counts, purchase orders, the inbox, the vault and the boards, and shared parts of the UI kit.
+- It redefines nothing this slice redefines. This slice's migrations moved to `0447` to `0449`. By the lane's rule the new migration and definer ask for the full suite again.
+
+**Checks on this last merged tree:** typecheck 12 of 12; whole-repository lint by the JSON output 3,934 files, 0 errors, 0 warnings, all seven parts complete, empty error log; `format:check`, `copy-lint`; `db:generate` no changes; build, with 0 trace files naming a `.env`; `js-budget`, 137 pages within budget; unit tests db 240, contracts 382, domain 4,400, ui 253, web 2,766 and 1 skipped, the other packages green. `check-doc-links.py` names one orphan, `vs-kit.md`, which came with `main`.
+
 ## Review
