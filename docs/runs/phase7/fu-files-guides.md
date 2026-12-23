@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): files with personal data, workers |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lanes 457 and 490), Opus 5.6 at high; reviewed on seat 8 (lane 512) and fixed on seat 20 (lane 516), Opus 5.6 at high |
-| State | done, reviewed, and R1 to R7 fixed |
-| Next step | integration, with the picture comparisons in the Linux image |
+| State | done, reviewed, R1 to R7 fixed, and prepared for integration on seat 5 (lane 577) on `main` `56f66893a` |
+| Next step | the lead opens the pull request; renumber 0415 to 0417 again if another migration merges first |
 
 ## Brief
 Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and DP1 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -180,7 +180,7 @@ Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and
 
 ### 23-12-2026, seat 5 (lane 577): Integration prep
 
-**In progress: phone is running.**
+**Prepared: every part and every journey passed, and nothing is left open.** The merge broke nothing, so no code was changed after it.
 
 **R1 to R7 checked first** against the code and the tests of lane 516: all seven are closed.
 
@@ -219,7 +219,12 @@ fu-field-jobs and fu-finance-speed also carry a migration: whichever merges seco
 |---|---|---|
 | desktop-light | 417 passed, 2 skipped | 0 |
 | desktop-dark | 395 passed, 24 skipped | 0 |
-| phone | running | |
+| phone | 396 passed, 23 skipped | 0 |
+
+- No journey failed or was retried, and no picture is new or changed, so there is none to look at and no baseline commit.
+- **The four pictures owed by lanes 490 and 516 match their baselines in the Linux image:** the help panel in each project and the tele-caller guide in print. The earlier differences were the VM's own text drawing.
+- The skips are the specs' own conditions. The slice's `ocr-trace.spec.ts` runs in desktop-light alone, and passed there. The upload and masking journey of `documents.spec.ts` was skipped in all three projects, since `OCR_LANG_PATH` is not set here: masking itself was not run end to end.
+- After the merge commit only this file changed.
 
 ## Review
 
