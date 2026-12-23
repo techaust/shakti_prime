@@ -179,12 +179,13 @@ All twelve findings of seat 10's review are mended, and each was found to be rig
 
 **Where I left the review's suggestion:** in 4 it proposed holding the name at 70 % of the row. That would cut a long name beside a short word such as "Dealer", which is whole today, so the limit is on the words instead.
 
-**Journeys:** waiting for a fresh database.
+**Journeys**, on a second empty database, freshly seeded, pictures ignored (`--ignore-snapshots`): `shell`, `deferred-menus`, `access`, `procurement`, `customers`, `orders`, `quotes` and `help` at the three widths, 264 passed, 10 skipped, none failed or retried. The ten are tests for one width or theme only.
+- **Desktop dark** had not run in this round before: 81 passed, 4 skipped, 25 of the passes in `shell.spec.ts`, every new journey for a desktop among them. It showed nothing the other two widths did not. How the dark screens look is not judged, since the pictures were ignored.
 
 **Other checks**
 - Security suite files, on the database the journeys had used: domain 15 files, 269 passed (`record-place`, `search*`, `reader-parity`, `sales-lists-across`, `list-leads-scope`, `lead-board`, `catalogue-queries`, `duplicates`, `dcr-loan-gates`, `orders`, `quotes`, `phase3-isolation`); db 5 files, 917 passed (`record-search-candidates`, `lead-search-candidates`, `grants`, `phase4-sweep`, `fail-closed`); web 3 files, 60 passed (`record-place`, `actions`, `orchestrator-scan`). `phase4-sweep` passed, so the review's one failure there did not come back.
 - Unit tests: contracts 378, ui 125, domain 4,282, voice-agent 62, web 2,144 passed and 1 skipped.
-- `pnpm typecheck`: 12 of 12. `pnpm lint` in full found one error, in `shell.spec.ts`; that file is mended and lints clean, and the full run was not repeated.
+- `pnpm typecheck`: 12 of 12. `pnpm lint` in full found one error, in `shell.spec.ts`; that file is mended and lints clean, and **a second full lint was not run**.
 - `pnpm build`, then `js-budget`: "Every page is within its budget (137 pages)"; the pages grow by about 0.1 kB. No limit was changed.
 - `pnpm format:check` and `pnpm copy-lint`: clean. `pnpm db:docs`: no change.
 - `check-doc-links.py`: **fails**, `bad 1`: no document links `fu-sales-truth.md`, which came with the merge.
@@ -192,7 +193,7 @@ All twelve findings of seat 10's review are mended, and each was found to be rig
 
 **The voice-agent timing test of lane 622** (`turn-timing.test.ts`): it failed there with "expected 96 to be greater than or equal to 97". Alone it passed 15 times of 15, and in the whole workspace once. It compares the median of three totals with the sum of three medians, which need not agree, and allows 3 ms; a busy machine can pass that. This slice changes nothing it runs, so I left it. The lead may want it to compare turn by turn.
 
-**Not run, for the prep:** the security suite in full, the other journeys, and the pictures in the pinned image. No real screen reader was used; the accessibility tree is what the browser hands to one.
+**Not run, for the prep:** the whole security suite (only the 23 files above), a second full lint, the other journeys, and the pictures in the pinned image. No real screen reader was used; the accessibility tree is what the browser hands to one.
 
 **Not built:** asking before a changed form is left (finding 9) is the visual build's, as the lead's note says. The orders and quotes lists can still show the row of finding 11 with All companies chosen; only the search's reads were in this round.
 
