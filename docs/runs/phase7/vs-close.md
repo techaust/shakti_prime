@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Branch | `feat/vs-close` on GitHub, opened by the lead from `main` once every slice below has merged; this file was drafted on `docs/visual-close`, from `main` `5500b49a2` |
+| Branch | `feat/vs-close` on GitHub, opened by the lead from `main` once every slice below has merged; this file was drafted on a branch of its own, from `main` `5500b49a2` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it moves figures with margins to another page and takes parts out from under every screen; no new read and no new write (lead to confirm) |
 | Usage | brief drafted by seat 3 (lane 596), Opus 5.6 at high, 23-12-2026 |
@@ -129,14 +129,14 @@ Read whole or by search on 23-12-2026, each at the commit named. A line number i
 
 **10. The guides and the acceptance scripts tell the truth.** Six guides are yours: `accounts`, `executive`, `general-manager`, `sales`, `store` and `tele-caller` in `apps/web/help/guides`. `project.md` is `vs-projects`'; read it too. Walk through each as its role on the finished app, line by line: the screen opens, the button has that name, the thing happens. What is already known to change:
 
-| Guide | Lines that will be untrue |
+| Guide | Lines to check first, by what the briefs plan |
 |---|---|
 | tele-caller | Home shows "your calls due today and your targets"; the keys (one key for a call, by `vs-leads` :71, and a way to turn them off); "add a short note and save", now with ten seconds to undo |
-| sales | the lead on one screen; quotes that end soon are in Follow up; the leaderboard on Home; who the guide calls a Lead Converter |
+| sales | the lead on one screen; quotes that end soon are in Follow up; where the leaderboard now stands |
 | store | Procurement is Purchase orders; "Walk-in customer" is a way into New lead; Returns and leftovers is one place |
-| accounts | Home; Price lists and Tax rates by their new places; Tally checks are Tally work; receipts beside the claim |
-| executive | Agents are assistants; Integration health, Procurement and Price lists by their names; the settings are one list; the figures are in Reports |
-| general-manager | "first-call limit" and stages on Home; Ask the Business is Ask; their figures are in Reports; the word on what they do not see stays true |
+| accounts | Home; Price lists and Tax rates by their new places; Tally checks are Tally work |
+| executive | Agents are assistants; Integration health, Procurement and Price lists by their new names; the settings are one list; "quotes, orders and their value for each company" are in Reports, not on Home |
+| general-manager | "first-call limit" and stages on Home; Ask the Business is Ask; the word on what they do not see stays true |
 
 - **Limits that exist:** the help's own subset, links only to screens of the menu, 420 words, one printed page (`help/registry.test.ts`, and the page count of `vs-print`). Name what is on the screen, not where it stands. Each guide changed is printed anew by itself, because its words make its edition (fu-files-guides). `print-guide-tele-caller` is remade.
 - **The seven acceptance scripts** in `docs/13-client-packs/uat/` name the same screens (lead to confirm that they are corrected here). Each step keeps what it proves; only the way there and the names change. `uat.spec.ts` walks some of them: keep the two alike.
@@ -204,7 +204,7 @@ node "<scratch>/leftovers.mjs" . > "<scratch>/leftovers.txt"
 
 The 22 keys: `common.allCompanies`; `priceMaster.open`, `.ended`, `.startsOn`; `imports.fileSize.kb`, `.mb`; `taxSettings.rateDialog.item`; `pipelineSettings.loading`; `calling.outcomes.keyed`; `quotes.page.status`, `.customer`; `agents.copilotReport.proposalLine`; `notifications.companyLine`; `converting.lead.summary`, `.order`, `.orderHeld`, `.loading`; `converting.quote.cannot`; `inventory.counts.start.items`; `inventory.counts.sheet.foundCount`; `projects.page.segment`; `finance.jobCosts.showJobs`.
 
-**How far to trust it.** I took all 22 out of the catalogue in the compiler's memory, with no file changed, and checked the 1,675 files of `apps/web`: no error. I also planted, in a copy of `feat/vs-kit`, a dead key, a state no code names, a file nobody imports, a page that only sends on with two links to it, a picture without a journey, a budget line without a page and a broken help link: it found each. It leans to the safe side: a name it cannot follow counts as used. It does not see a class name in a string, a file read by its path (help, fonts, `next.config.ts`), or the phone app.
+**How far to trust it.** I took all 22 out of the catalogue in the compiler's memory, with no file changed, and ran the web app's compile over its 1,675 files: no error. I also planted, in a copy of `feat/vs-kit`, a dead key, a state no code names, a file nobody imports, a page that only sends on with two links to it, a picture without a journey, a budget line without a page and a broken help link: it found each. It leans to the safe side: a name it cannot follow counts as used. It does not see a class name in a string, a file read by its path (help, fonts, `next.config.ts`), or the phone app.
 
 #### Before a key or a part goes
 A key is often read by a name put together while the app runs, `` t(`states.${order.state}`) ``. The script calls such a key used, and names the file only when no code writes the value. Before you remove any key:
@@ -606,7 +606,7 @@ Nothing should be: this slice runs when the others are on `main`. Where they sto
 |---|---|---|
 | vs-kit (`feat/vs-kit`) | being built | first of all; the question, the header's parts and the rule of the type sizes come from it |
 | vs-shared (`feat/vs-shared`) | brief confirmed | its shared tables and rules are what Home's lines and the lists count by |
-| vs-shell (`feat/vs-shell`) | brief confirmed, two parts | the header, the menu's names, the list of old headers |
+| vs-shell (`feat/vs-shell`) | brief drafted, two parts | the header, the menu's names, the list of old headers |
 | vs-home (`feat/vs-home`) | brief drafted, two parts | Home's tab Figures and its own lists |
 | vs-leads, vs-sales, vs-stock, vs-projects, vs-money, vs-insight, vs-settings (`feat/vs-…`) | briefs drafted, two or three parts each | each reports its own leftovers; the lead sends one back whose report does not |
 | vs-settings-people (`feat/vs-settings-people`) | brief confirmed | moves Holidays and Offices to the kit's question |
