@@ -5,6 +5,7 @@ import { useCallback, useRef, useState, type ComponentType } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Actions, Body, Button, Notice } from '../components/ui';
+import { useTextSize } from '../components/text-size';
 import { t } from '../i18n';
 import { useWithoutBar } from '../navigation/tab-bar';
 import { DarkGround, useColors } from '../theme';
@@ -146,6 +147,7 @@ function FullCamera({
 }: CameraProps & { page: CameraPage }) {
   const [permission, requestPermission] = useCameraPermissions();
   const { camera, pending, failed, kept, shoot, again } = useShutter({ onTaken });
+  const { footInPage } = useTextSize();
   const close = kept === undefined ? onCancel : onUse;
   useFocusEffect(
     useCallback(() => {
@@ -220,7 +222,8 @@ function FullCamera({
                 </Text>
               </View>
               <View className="flex-row items-center gap-3">
-                <View className="flex-1 items-start">
+                {/* In large text the word needs more than its half: the button stands beside it. */}
+                <View className={footInPage ? '' : 'flex-1 items-start'}>
                   {/* Off while a photo is being kept: it is there to be looked at once it is. */}
                   <Button
                     variant="secondary"

@@ -22,7 +22,7 @@ import {
   type FakeOffice,
 } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
-import { officeApi, openApp } from '../test/open-app';
+import { drawLine, officeApi, openApp } from '../test/open-app';
 
 jest.mock('../../global.css', () => ({}));
 jest.mock('../observability/sentry', () => ({ startSentry: () => false }));
@@ -173,37 +173,6 @@ const outbox = async () =>
 const inputs = async (name: string) =>
   (await outbox()).filter((r) => r.name === name).map((r) => r.input);
 
-/** A line drawn on the signature pad. */
-async function sign(pad: ReturnType<typeof screen.getByLabelText>): Promise<void> {
-  const touch = {
-    touchActive: true,
-    startPageX: 10,
-    startPageY: 10,
-    startTimeStamp: 0,
-    currentPageX: 60,
-    currentPageY: 40,
-    currentTimeStamp: 1,
-    previousPageX: 10,
-    previousPageY: 10,
-    previousTimeStamp: 0,
-  };
-  const touchHistory = {
-    numberActiveTouches: 1,
-    indexOfSingleActiveTouch: 0,
-    mostRecentTimeStamp: 1,
-    touchBank: [touch],
-  };
-  await fireEvent(pad, 'layout', { nativeEvent: { layout: { width: 300, height: 200 } } });
-  await fireEvent(pad, 'responderGrant', {
-    nativeEvent: { locationX: 10, locationY: 10 },
-    touchHistory,
-  });
-  await fireEvent(pad, 'responderMove', {
-    nativeEvent: { locationX: 60, locationY: 40, touches: [] },
-    touchHistory,
-  });
-}
-
 /** The four pieces of a job's work, by what the row or the line that opens each begins with. */
 const WORK = {
   survey: t('survey.title'),
@@ -316,7 +285,7 @@ describe('two jobs, one phone', () => {
       const inked = () => screen.getByLabelText(t('signature.pad')).children.length - blank;
       await fromToday(a, work);
       await fireEvent.changeText(await name(), 'Bhanwar Lal');
-      await sign(screen.getByLabelText(t('signature.pad')));
+      await drawLine(screen.getByLabelText(t('signature.pad')));
       const drawn = inked();
       expect(drawn).toBeGreaterThan(0);
       for (const change of Object.values(WAYS)) {
@@ -332,7 +301,7 @@ describe('two jobs, one phone', () => {
       await press(t('signature.accept'));
       expect(await screen.findByText(t('signature.needsInk'))).toBeTruthy();
       await fireEvent.changeText(await name(), 'Kamla Devi');
-      await sign(screen.getByLabelText(t('signature.pad')));
+      await drawLine(screen.getByLabelText(t('signature.pad')));
       await press(t('signature.accept'));
       expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();
       expect(
@@ -456,7 +425,7 @@ describe("a job's work", () => {
 
       await fromToday(a, WORK.signature);
       await fireEvent.changeText(await screen.findByLabelText(t('signature.name')), 'Bhanwar Lal');
-      await sign(screen.getByLabelText(t('signature.pad')));
+      await drawLine(screen.getByLabelText(t('signature.pad')));
       const atHandover = move(4);
       await press(t('signature.accept'));
       expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();

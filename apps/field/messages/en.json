@@ -24,7 +24,8 @@
     "intro": "For your safety, the app asks for the code from your authenticator app every 12 hours. Your changes and photos stay on this phone.",
     "submit": "Continue",
     "pending": "Checking…",
-    "sixDigits": "Type the 6 digits of the code from your authenticator app."
+    "sixDigits": "Type the 6 digits of the code from your authenticator app.",
+    "askSignOutWhy": "What is not sent yet stays on this phone and is sent once you sign in here again."
   },
   "unlock": {
     "chooseTitle": "Choose a PIN",
@@ -778,9 +779,9 @@
     "allSent": "Every photo has reached the office.",
     "photosWaiting": "{count, plural, one {# photo waits} other {# photos wait}} on this phone to be sent.",
     "oldest": {
-      "minutes": "The oldest was taken {count, plural, one {# minute} other {# minutes}} ago.",
-      "hours": "The oldest was taken {count, plural, one {# hour} other {# hours}} ago.",
-      "days": "The oldest was taken {count, plural, one {# day} other {# days}} ago."
+      "minutes": "The oldest photo was taken {count, plural, one {# minute} other {# minutes}} ago.",
+      "hours": "The oldest photo was taken {count, plural, one {# hour} other {# hours}} ago.",
+      "days": "The oldest photo was taken {count, plural, one {# day} other {# days}} ago."
     },
     "sendNow": "Send photos now",
     "sendingNow": "Sending photos",

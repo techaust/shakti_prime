@@ -212,6 +212,7 @@ describe('the authenticator code asked again (SR1-M1)', () => {
     clear.mockImplementation(() => new Promise(() => undefined));
     await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '492039');
     await fireEvent.press(button(t('settings.signOut')));
+    await fireEvent.press(button(t('settings.signOutYes')));
     expect(button(t('codeAgain.submit'))).toBeDisabled();
     expect(session.getState()).toEqual({ status: 'codeDue' });
     clear.mockRestore();
@@ -236,7 +237,13 @@ describe('the authenticator code asked again (SR1-M1)', () => {
     const api = fakeApi({ refresh: jest.fn(() => no('second_factor_due')) });
     const { session, wrap } = await codeDuePhone(api);
     await render(wrap(<CodeAgainScreen />));
-    await fireEvent.press(screen.getByRole('button', { name: t('settings.signOut') }));
+    await fireEvent.press(button(t('settings.signOut')));
+    // It asks first, and nothing happens until the person says so.
+    expect(screen.getByText(t('codeAgain.askSignOutWhy'))).toBeTruthy();
+    await fireEvent.press(button(t('settings.stay')));
+    expect(session.getState()).toEqual({ status: 'codeDue' });
+    await fireEvent.press(button(t('settings.signOut')));
+    await fireEvent.press(button(t('settings.signOutYes')));
     await waitFor(() => {
       expect(session.getState()).toEqual({ status: 'signedOut' });
     });
