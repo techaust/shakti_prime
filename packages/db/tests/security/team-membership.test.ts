@@ -18,7 +18,7 @@ import {
   type TeamChange,
 } from '../../src/testing/index';
 
-// Who was in which team (docs/05-database.md §6.2): the record is written by its trigger alone and
+// Who was in which team (docs/05-database.md §6.1): the record is written by its trigger alone and
 // never changed, a team lead reads none of it, and app.team_actuals() answers a team's work to its
 // team lead and to the company's managers alone. The teams of a company and "no team" add up to
 // what app.target_actuals_figures() counts, person by person. The work is of June 2032.

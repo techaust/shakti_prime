@@ -1,4 +1,4 @@
--- A team's figures count the work done while a person was in it (docs/05-database.md §6.2, PRD
+-- A team's figures count the work done while a person was in it (docs/05-database.md §6.1, PRD
 -- TEL-06): the record of who was in which team and since when, the one trigger that writes it, and
 -- the definer that adds a team's work up from it. Work counts for the team its person was in at the
 -- moment of the work, and for no team when they were in none.

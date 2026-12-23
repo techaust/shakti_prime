@@ -1,4 +1,4 @@
-// A team's figures by day at size (docs/05-database.md §6.2, PRD TEL-06):
+// A team's figures by day at size (docs/05-database.md §6.1, PRD TEL-06):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/team-move-explain.ts`, on a local database of
 // its own: it removes nothing it writes. In company 4 it makes 40 teams of 700 people who changed
 // team five times in the year, 20,000 leads, 840,000 calls and 168,000 stage moves of 60 days and

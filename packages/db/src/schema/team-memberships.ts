@@ -5,7 +5,7 @@ import { principals } from './principals';
 import { teams } from './teams';
 
 /**
- * Which team a person was in, and since when, in each company (docs/05-database.md §6.2, PRD
+ * Which team a person was in, and since when, in each company (docs/05-database.md §6.1, PRD
  * TEL-06): a row says "from this moment this person is in this team", or in none when `team_id` is
  * empty. A stay runs from its row to the person's next row in that company, so two stays never
  * overlap, one is always open, and no row ever changes (append-only). A person's first row also

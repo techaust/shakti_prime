@@ -25,7 +25,7 @@ import { setTarget } from '../../src/commands/sales/set-target';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { myProgress, teamProgress } from '../../src/queries/sales/targets';
 
-// A team's figures count the work done while a person was in it (docs/05-database.md §6.2, PRD
+// A team's figures count the work done while a person was in it (docs/05-database.md §6.1, PRD
 // TEL-06), read as a team lead reads them, and the record they come from
 // (team_membership_changes) as the commands leave it. The days are of May 2031, so no other row
 // of the database falls in them; the people and teams are this file's own, in companies 2 and 3.
