@@ -157,7 +157,17 @@ Names and types as in its brief: `held` (a new `key` for each press, `null` when
 - **Do not forget the two facts at a new press.** The review advised that; it is no longer needed, and it would let the clock run under a pointer that rests on a notice while another press takes its place. A press made while either is true starts with `endsAt` null and its whole time.
 
 #### Checks
-CHECKS
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 tasks |
+| ESLint on `packages/ui`, the design components and page, `apps/web/e2e` | clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| Unit tests | ui 246, tokens 209, copy-lint 20, web 1,928 and 1 skipped (none of mine) |
+| `pnpm build`, `js-budget` | passed; 137 pages within their limits |
+| `design.spec.ts` and `admin.spec.ts`, three projects, no retries, with `--ignore-snapshots` | 127 passed (96 of design, 12 of admin, 19 before them), no failure |
+| `check-doc-links.py` | 1 line: no document links to `vs-kit.md` |
+
+After the whole typecheck, one line of `theme-frame.tsx` changed; the build, `js-budget`, both journeys, web's tests, typecheck and `format:check`, and ESLint on the design components ran again after it. New here: 6 unit cases and 9 journeys.
 
 **Held again:** a late answer never shows (its unit test and journey); the four themes by eye and by axe; axe with best practice on the view in light and on the phone, nothing; 320 px with double text; no part in the kit's index. In forced colours axe's contrast rule still reports the page's own fixed panels, as the review said.
 
