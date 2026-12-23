@@ -2,21 +2,333 @@
 
 | | |
 |---|---|
-| Branch | `feat/production-only` on GitHub, from `main` |
+| Branch | `feat/production-only` on GitHub, from `main`; the lead merges `main` into it by a merge commit before the build lane opens |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the release, the migrations and who may start them |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
-| State | outline, to be drafted into a brief |
-| Next step | the brief lane; the build is the last slice but the go-live pack |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 14 (lane 788), Opus 5.6 at high, 23-12-2026 UTC |
+| State | brief drafted |
+| Next step | the lead reads the brief and settles the points marked **(lead to confirm)**; the owner answers point 8; the build lane opens once every other slice but G7 has merged |
+
+**Contents:** [Brief](#brief) · [How this slice runs](#how-this-slice-runs) · [Built beside you](#built-beside-you) · [Report](#report) · [Review](#review)
 
 ## Brief
-**The owner, 20-12-2026:** production is the only environment: no trial, no dev, staging or preview. The plan's step 5: preview is taken out of `migrate.yml`, `load-test.yml` (its `load-test-preview` environment), DEPLOY, INCIDENTS and the design; DEPLOY's first step makes the GitHub environment `production` with the owner as reviewer and `main` only. **Needs:** every other slice but G7 merged, so the brief says what it reads today and is read again at the build.
+**The owner, 20-12-2026:** production is the only environment: no trial on Amplify, no dev, staging or preview; the trial's checks run on production's first deploy, and the pentest, UAT and load test on production, before any of the group's staff use it ([DECISIONS](../../11-decisions.md)).
 
-1. **Every place that names another environment,** from the code and the documents: workflows, actions, scripts, `infra/aws`, `tools/secrets`, `turbo.json`, the app's own guards (`BOS_ENVIRONMENT`, `productionConfigProblems()`), the load harness, the runbooks, the tests. For each: goes, stays, or changes, and why.
-2. **What preview did for us and what takes its place** before staff use production: the checks the trial would have made, the first live eval run, the load test, the pen test, UAT; on what data, by whom, in which order, and how production is emptied of it. No check is dropped without its place.
-3. **The first release, step by step,** as DEPLOY will have it: what the owner opens, sets and approves (accounts, secrets, the environment, the tag), what the lead prepares and reads, where each step can be stopped and undone. The lead approves no run, makes no tag, and changes no environment, secret or ruleset.
-4. **A release that goes wrong:** back to the version before, a migration that cannot go back, the backup before each release, who decides.
-5. **The checks files** the slice changes, for the owner's `checks-ok`, said so that they can be read in ten minutes.
+This slice makes the code, the workflows and the documents say that, and writes down how production is opened, tested, emptied and opened to the group. **It runs none of it:** no account, run, release or hosted service. Everything below was established by reading; nothing was run, tested or measured. Line numbers are those of 23-12-2026 (`f0ea7098f`): read each place again at the build.
+
+**In one paragraph.** Production is opened once, on a database made for testing (the *pre-launch project*). The trial's checks, UAT, the load test and the pentest run there on made-up data. Then production is given a new, empty database (the *live project*) by an ordinary release with new values: the *clean start*. Nothing in the repository can empty a production database, before or after.
+
+**Words used here.** *Pre-launch project*: the first Supabase project behind `https://shaktiprime.com`, holding made-up data only. *Live project*: the empty one that replaces it before the first real row. Both serve the one environment `production`: the same address, Amplify environment, GitHub environment and `BOS_ENVIRONMENT=production`.
+
+**Needs:** every other slice but G7 on `main` (point 0). **Holds up:** G7, and production itself.
+
+| Point | Settles |
+|---|---|
+| [0](#0-what-it-waits-for) | What it waits for |
+| [1](#1-every-place-that-names-another-environment) | Every place that names another environment: goes, stays or changes |
+| [2](#2-what-the-code-becomes) | What the code becomes |
+| [3](#3-the-order-to-go-live-and-where-every-check-goes) | The order to go live, and where every check of preview's goes |
+| [4](#4-the-clean-start-how-production-is-emptied) | How production is emptied, and why it cannot be repeated on real data |
+| [5](#5-the-first-release-step-by-step) | The first release: who acts, what they see, how it is stopped and undone |
+| [6](#6-a-release-that-goes-wrong) | A release that goes wrong; the copy before each release |
+| [7](#7-the-checks-files-for-the-owner) | The checks files, for `checks-ok` |
+| [8](#8-the-owners-choices) | The owner's choices |
+| [9](#9-decisions-that-disagree) | Decisions and documents that disagree |
+| [10](#10-assumptions-to-check) | What the repository does not show |
+
+### 0. What it waits for
+- **Every other slice but G7 merged,** the visual ones, `fix/fu-lockfile-judged` (`automerge.yml`) and the slices that edit the pages of this one: on 23-12-2026 `fu-teams`, `fu-team-day` and `fu-visit-cancelled` change `pentest-scope.md`, `cutover.md`, DEPLOY, the UAT sheets or exit-gate-actions; `vs-field`, `vs-money`, `vs-projects`, `vs-shell`, `fu-phone-signout` and `fu-settings-safety` change INCIDENTS; `vs-public` and `vs-labels-mail` change DEPLOY.
+- **Not CL1** (the client's answers): [phase7 §3](../../03-roadmap-appendix/phase7.md#3-slices) and G7's point 0 do not wait for it, while the [push plan](push-plan.md) (step 5) and STATUS's row of G7 say "CL1 included". **(lead to confirm)** Recommended: do not wait; a rule of the client's reaches production by a release like any other. Cost: UAT is repeated for what CL1 changes.
+- **Not `feat/ai-held`:** it waits for `ANTHROPIC_API_KEY`, which is set at production's set-up (DECISIONS, 20-12-2026), so it merges between the first release and UAT (point 3, stage 4).
+- **The owner's answers to O1 to O3** (point 8) before the load and demo guards are built. Without them the builder does points 1 and 2 apart from those guards and reports `blocked` on the rest.
+
+### 1. Every place that names another environment
+**The search.** `git grep` over every tracked file, the hidden folders included (`.github`, `.claude`), in `apps`, `packages`, `infra`, `tools`, `docs`, `turbo.json`, `.env.example` and the root files. Terms: `preview`, `staging`, `trial`, `dev environment`, `dev` in lists of environments, `BOS_ENVIRONMENT`, `BOS_HOSTING`, `load-test-preview`, `_STAGING`, `_DEV`, `--env preview`, `-Environment preview`, `shaktiprime.com`, `amplifyapp`, `cloudfront`, `vercel`; and every `environment:` of `.github/workflows`, by reading them. The builder runs it again and adds what the merged slices brought.
+
+**Workflows and actions** (checks files, point 7)
+
+| Place | Verdict | Why |
+|---|---|---|
+| `.github/workflows/migrate.yml` 24, 55-82 (the choice and the job `migrate-preview`), comments 7-19 | goes | no such database; the workflow keeps production alone, for a password rotation (point 2) |
+| `migrate.yml` 84-136, the production job: the newest `release-<n>` tag, the concurrency group, the owner's approval | stays, word for word | it is the only way to production's database between releases |
+| `.github/workflows/load-test.yml` 5-22, 32-43, 63, 84-93, 108-118 | changes | the only hosted site is production (point 2, O2) |
+| `.github/actions/migrate-database/action.yml` 12 | changes | a description names preview |
+| `.github/workflows/release.yml` | changes by one input, if L3 is confirmed | its header (3-7) already says there is no other environment |
+| `agent-evals.yml`, `tally-connector-release.yml` 85, `ci.yml` 448, 516, 617 (`BOS_ENVIRONMENT=local`), `automerge.yml` | stays | none names a hosted environment of ours but the connector's own signing environment |
+| `.github/pull_request_template.md` 17 | changes | asks for a copy of preview; point 6's rule replaces it |
+
+**The app**
+
+| Place | Verdict | Why |
+|---|---|---|
+| `apps/web/src/auth/deps.ts` 65, 122-124 (`BOS_ENVIRONMENTS`) | changes | `production` is the only hosted name; `dev` and `staging` make a hosted runtime refuse to start |
+| `deps.ts` 133-144 (`MAILER=log` off production), 145-156, 179-189 (Sentry, `BACKUP_BUCKET`, the phone keys "on production") | changes | every hosted runtime is production, so the softer branch has no user; the requirements stay |
+| `deps.ts` `hostedRuntime()`, `localRuntime()`; `hosting.ts`; `config/hosted-secrets.ts`; `turbo.json`'s `BOS_*` lines | stays | they tell hosted from local, not one hosted environment from another |
+| `workers/qstash-schedules.ts` 24, `scripts/qstash-schedule.ts` 7-8, 33-35 | changes | one environment; **every schedule id keeps its `-production` ending and every route its cron**, since QStash updates a schedule by its id; `qstashSchedules()` keeps its arguments, since G7's test calls it |
+| `observability/sentry-options.ts` 10-18, 34, 61 (one error in five) | goes | only dev and staging were sampled; production sends every error, unchanged |
+| `observability/check-ins.ts` 9, 18; `workers/backup-age.ts` 77, 83 | changes | comments |
+| `integrations/dnd/registry.ts` 5, 10, 16 | changes | the fixture register answers on local runtimes only; a hosted one has none, as production today, so a stale check still refuses a promotional dial |
+| `packages/domain/src/ports/dnd.ts` 5, 35; `packages/contracts/src/api/health.ts` 6 ("staging serves the commit") and `api/fixtures.ts` 313, 431, 436 (`shakti-prime-staging-files`) | changes | comments and sample names |
+| `packages/domain/src/ai/agent-defaults.ts` 457 | stays, reported | a comment names dev and staging, but the file is on the agents' eval path (a stop trigger); the lead puts it on `feat/ai-held` |
+| `apps/web/amplify.jsonc` 23 | changes | `"env": { "production": {} }` |
+| `apps/field/eas.json` 13-16 | changes | the internal test build calls `https://preview.shaktiprime.com/api/v1`; it calls production, under the name `internal` (L6) |
+| `scripts/demo-data-target.ts` and its users (`demo-data.ts`, `stock-audit-rehearsal.ts`, the load seed) | changes | point 2: the pre-launch project in place of `--staging-ref` |
+| `packages/domain` and `apps/web` measures with `--hosted-run-approved` (`g2.ts` 17, `g4.ts` 19, `field-measures.ts` 564) | changes | wording; the flag stays |
+
+**AWS, scripts and tools**
+
+| Place | Verdict | Why |
+|---|---|---|
+| `infra/aws/app.yaml` 20, 32, 49, 76-95 and the trial's notes 24-28; `infra/aws/files.yaml` 7, 17, 29, 180 | changes | `EnvironmentName` allows `production` only; no trial app; the bucket's browser origin is production's |
+| `infra/aws/backups.yaml` 39 | changes | a description speaks of preview's role; the rule itself (one role, production's) stays |
+| `tools/secrets/set-production-secrets.ps1` 1, 16-18, 21, 113; `production-lib.ps1` 2; `check-ai-keys.ps1` 14 | changes | `-Environment` goes |
+| `set-production-secrets.ps1` 216-229, its read-back | changes | it can answer "has every secret" while the first release would not start: it does not look for `MOBILE_JWT_PRIVATE_KEY` and `MOBILE_JWT_PUBLIC_KEY` (`deps.ts` 185 needs both), nor name `SENTRY_ORG`, `SENTRY_PROJECT` and `WEBHOOK_RECEIVER_PASSWORD`. It asks for the first four and lists the last as optional |
+| `set-production-schedules.ps1` 1 ("the eight QStash schedules") | changes | says a number that is no longer right: "each schedule of `qstashSchedules()`" |
+| `tools/load/lib/target.js`, `run.js` 3, 64, `lib/k6.js` 218, `seed/*.ts` (`kind: 'local' \| 'staging'`), `scenarios/ingestion.js` 9-10 | changes | point 2 |
+| `tools/ops/restore-drill.sh` 25-26, 225-235, 622 (`PREVIEW_PROJECT_REF`) | goes | it names a project that will not exist; the refusal of production by reference, `BOS_ENVIRONMENT=production` and the need for `--scratch` stay |
+| `.env.example` 57, 64, 87, 91, 103; `apps/voice-agent/.env.example` 4 | changes | comments |
+| `.claude/skills/migrate-hosted/SKILL.md` | goes (L7) | it migrates preview; production migrates by a release |
+
+**Documents that say how things are** (each line made true; a step for preview goes, a shared step keeps production's half)
+
+| Document | Lines on 23-12-2026 |
+|---|---|
+| [DEPLOY](../../runbooks/deploy.md) | 3, 8, 14-16, 23, 26-41, 43-94 (each Sentry rule "twice, once with each environment" becomes once), 97, 98, 104-107, 112, 115, 122, 124, 126, 133-135, 140-185, 205, 207, 217, 219-224, 251, 272-277 |
+| [The design](../../03-roadmap-appendix/new-deployment.md) | 12, 19-24, 31, 73-79, 88, 93-94, 97-103, 131; §5 (105-120) becomes "The first release's checks" and points to point 3's table in DEPLOY |
+| [cutover](../../runbooks/cutover.md) | 3, 7, 9, 27-30, 34-42, 45 (the words only; G7 owns the plan) |
+| [INCIDENTS](../../runbooks/incidents.md) | 3, 14, 69, 71, 94-97, 109 |
+| [exit-gate-actions](../../13-client-packs/exit-gate-actions.md) | 5, 32, 33, 41, 44, 45, 58, 81, 117, 142, 202, 224 |
+| [pentest-scope](../../13-client-packs/pentest-scope.md) | 3, 16-19, 24, 28, 33, 39-62, 67, 79, 88, 94-98 |
+| [load-test](../../04-architecture-appendix/load-test.md) | 3-9, 25-88 |
+| [accounts](../../runbooks/accounts.md), [files-setup](../../runbooks/files-setup.md) | 3, 8, 12, 14, 25, 50, 65; and 3, 5, 7-8, 22, 33, 38, 48, 58 |
+| Other runbooks | [slice-integration](../../runbooks/slice-integration.md) 70; [tooling](../../runbooks/tooling.md) 33-34 |
+| Numbered documents | [00](../../00-start-here.md) 7; [BLUEPRINT](../../01-blueprint.md) 10, 288, 429, 558; [PRD](../../02-prd.md) 271; [ARCHITECTURE](../../04-architecture.md) 5, 348; [DATABASE](../../05-database.md) 1041, 1057, 1060; [API](../../06-api.md) 179; [SECURITY](../../07-security.md) 92, 616, 620; [TESTING](../../09-testing.md) 206-208 |
+| Phase designs | [phase7](../../03-roadmap-appendix/phase7.md) 10, 15, 24, 35, 40; [phase3](../../03-roadmap-appendix/phase3.md) 315 |
+| Appendix | `asvs-l2.md` 320, 328; `restore-drill.md` 15; `exotel.md` 70-71; `field.md` 57, 65-66; `finance.md` 101; `import-scale.md` 64; `stock.md` 35, 37; `tally.md` 23, 26; `voice.md` 30, 105; `webhooks.md` 101-105; `readme.md` 5, 23 |
+| Client packs | `readme.md` 22; `wireframe-review.md` 8-9; `vendor-quotes.md` 64 |
+| [ADR 0022](../../adr/0022-amplify-hosting-mumbai.md) | 3, 11, 18, 22: a dated note under its status, "since 20-12-2026 there is no trial and no `preview`"; its text of 19-12-2026 stays |
+
+**Stays, everywhere.** History: `CHANGELOG.md`, `docs/11-decisions.md`, `docs/14-reviews`, the run files, ADR 0002 and 0017, the migrations, `tools/pc-setup/claude-memory`. Other meanings of the words: an import's, a quote's, an order's and a design's *preview*; Exotel's *trial* account; the projects' *trial run*; `TALLY_CONNECTOR_DEV`; the copy lint's banned words; `.gitignore`'s `.vercel/`.
+
+### 2. What the code becomes
+1. **One hosted name (L1, lead to confirm).** `BOS_ENVIRONMENTS` is `['production']`; a hosted runtime with any other value refuses to start and says so. `local` keeps its meaning and its limits. Recommended over keeping `staging` "in case": an unused name keeps the softer rules (no Sentry, no backup check, mail to a log) reachable on a hosted site. Cost: a future second environment has to add its name again, in a reviewed change.
+2. **`migrate.yml` keeps production alone.** The `environment` choice goes and the workflow has one job after the guard. The inputs `seed` and `rotate_passwords`, the guard, the tag check-out, the refusal before the first release and the concurrency group do not change. INCIDENTS and DEPLOY §5 lose `-f environment=…` in the same commit.
+3. **The mark of the pre-launch project (L2, lead to confirm; needs O1).** Today `demoTarget()` refuses `BOS_ENVIRONMENT=production` and production's project by name, and `checkTarget()` refuses production's site. Once production is the only site, a name cannot tell the pre-launch project from the live one. So a hosted database takes made-up data only when it says so itself:
+   - the owner runs one line in the pre-launch project's SQL editor: `comment on database postgres is 'shakti pre-launch: made-up data only';`. The live project never gets it, no migration, seed or script ever writes it, and a missing or different mark refuses;
+   - a helper in `packages/db` reads it (`shobj_description`), so no new raw client leaves that package;
+   - `demoTarget()` allows a database on this machine as today, or a hosted one when **all** hold: the project is named on the command line (`--pre-launch-ref`, in place of `--staging-ref`), every address is on that project, `BOS_ENVIRONMENT` is not set to `production` in the shell (so an environment file copied whole from production is still refused), and the mark is read. `PRODUCTION_PROJECT_REF` is still refused by name wherever it is set, and is required once the live project exists;
+   - the loader says the project's reference and the mark before it writes, and a wrong one stops with nothing written.
+
+   Alternative: a row in a settings table. Not chosen: it needs a migration, and a restored copy would carry it into another project.
+4. **The load test's target (O2).** `target.js` allows a `next start` on this machine as today and one hosted address, `https://shaktiprime.com`; every other name under the domain and the hosting's default addresses stay refused. A run against it needs an accounts file made **after** the mark was read. The seed writes into the file the project's reference, the site and the time it was made; `run.js` stops before its first scenario when the file is older than 12 hours, names another site, or its first session is refused by the site. After the clean start each of the three stops it: no file can be made (no mark), an old one is out of date, and its sessions are unknown to the new database. k6's `blockHostnames` keeps the other names. The files bucket becomes production's, `shakti-prime-production-files`.
+   - `load-test.yml`: the input `site` goes (the address is written in the file); the GitHub environment is `load-test`, with the owner as reviewer and `main` only, made for the test and deleted after it with its one secret. Ingestion stays refused on a hosted site.
+   - This loosens a guard that says "never production, no flag". It is built only on the owner's O2, and the builder says so at the top of the report.
+5. **One test that keeps it so.** A new `apps/web/src/one-environment.test.ts` reads the living files (the tables of point 1, without the history) and fails on the exact strings of a dropped environment: `preview.shaktiprime.com`, `shakti-prime-preview`, `shakti-prime-trial`, `load-test-preview`, `--env preview`, `-Environment preview`, `environment=preview`, `BOS_ENVIRONMENT=staging`, `BOS_ENVIRONMENT=dev`, `(staging)` in a Sentry rule's name. Never the bare word *preview*. If Turbo would replay it from the cache after a change to a document, say in the report which files its inputs lack: `turbo.json` is a checks file and is changed only if there is no other way.
+6. **Not built here:** a screen, a command, a table or a migration. If one seems needed, stop and report.
+
+### 3. The order to go live, and where every check goes
+Every stage waits for the one before. The owner gives a go-ahead for each; the lead prepares, reads back and records. The builder writes this into DEPLOY as "Before the group uses production", with a page for the results, `first-release.md` in the architecture appendix (in place of the trial's `amplify-trial.md`), its fields empty and each saying "not run yet". **(L4, lead to confirm: the order)**
+
+| Stage | What happens | On what data | Who |
+|---|---|---|---|
+| 1 Set-up | point 5, steps 1 to 6 | none | owner; the lead reads back |
+| 2 First release | point 5, steps 7 to 9 | the seed's reference data | owner approves |
+| 3 The trial's checks | the table below, the same day; the EC2 fallback is decided here (O6) | generated files, one made-up customer | owner in the consoles, lead reads |
+| 4 The first copy and the restore drill; the live AI check | the backup login, a copy by hand, the drill on a scratch project; `ANTHROPIC_API_KEY`, the first *Agent evals* run; `feat/ai-held` merged and released | made-up | owner runs; lead records |
+| 5 Demo data, screen review, UAT | one account per role; the seven UAT sheets; the stock-audit rehearsal; the cutover's first rehearsal with anonymised copies; the vendors' test accounts (O9) | made-up or anonymised | the group's testers per role (O4); the lead developer |
+| 6 The load test | with production's plans (O8); outside UAT's hours | the load seed, on the pre-launch project | owner approves each run |
+| 7 The pentest | after UAT's and the load test's fixes are released, so the auditor tests what goes live; fixes, a release, the retest | made-up | the auditor; owner; lead answers |
+| 8 The clean start | point 4 | none | owner; the lead reads back |
+| 9 Go-live | the real set-up, the rehearsal with the real files, the go or no-go, the weekend: [cutover](../../runbooks/cutover.md) and G7 | real | cutover lead, data owner |
+
+**The load test never runs while testers or the auditor are on the site,** no release is started during either, and the pentest keeps its pace limit and its ban on denial of service.
+
+**Each check preview would have made**
+
+| Check | Its old place | Its place now | Passes when | Again on the live project |
+|---|---|---|---|---|
+| Start-up with the secret, and refusal without the role's read | the trial, [design §5](../../03-roadmap-appendix/new-deployment.md#5-the-trial-nd5) | stage 3 | the instance starts; with the read taken from the role a new start refuses; the read is put back | start-up only |
+| `after()` | the trial | stage 3 | the sign-in mail and an error report arrive after the response | no |
+| Chromium | the trial | stage 3 | a quotation prints with the expected pages | one print |
+| OCR | the trial, DEPLOY §2 step 10 | stage 3 | a generated card is stored masked, then removed (never a real document) | no |
+| Request id; the runtime marker | the trial | stage 3 | a log line carries CloudFront's id and a caller's own is not taken; whether `AWS_LAMBDA_FUNCTION_NAME` is set is written down | no |
+| The visitor's address | the trial | stage 3 | what `X-Forwarded-For` holds is written down; a chain opens ND6 **before UAT**, since the sign-in caps count by it | no |
+| Build and deploy time and cost | the trial | stage 2 | written down | no |
+| A changed secret picked up without a new build | the trial, STATUS's row of ND4's M2 | stage 3 | the console starts the current deployment again; if it cannot, the follow-up for `release.yml` is opened | no |
+| A rollback in the console | none was planned | stage 3, on the second release | the earlier deployment serves, then the newer one again | no |
+| Source maps against the JavaScript budget | the first release | stage 2 | `pnpm --filter web js-budget` on that build | no |
+| Direct database port closed, TLS required | STATUS, SR1-M4 | stage 1 | the lead's written steps read back | yes |
+| The five database jobs; the schedules; the uptime and cron monitors | preview, then production | stage 2 | DEPLOY §2 steps 5 and 6, §1 step 8 | jobs and schedules, yes |
+| The webhook, dial and screen-pop measures, voice delay (G2, V1), consent routing | staging, the sandboxes | stage 5, with the vendors' test accounts (O9) | each page's own limits | no |
+| The field app and the photo and map measures (G4, G5) | preview | stage 5, with the `internal` build | the same | no |
+| First live eval run | preview's key | stage 4, on GitHub: it needs no hosted site | *Agent evals* passes on `main` | no |
+| A migration tried on a copy of preview | exit-gate-actions §3, DATABASE §8 item 5 | point 6: a copy of production on a scratch project | the release's migrations run on it | from go-live on |
+
+No check is dropped. **None of them can be done safely on the live project once it holds real rows:** the load test, the pentest, demo data and UAT belong to stages 5 to 7 only. If one has to be repeated after go-live, it needs a decision of the owner's first, since no place for it is planned.
+
+### 4. The clean start: how production is emptied
+**Recommended (O1): production is not emptied; its database is replaced once.** The alternatives:
+
+| | How | Safe against running after real data? | Cost |
+|---|---|---|---|
+| **A. A new, empty project (recommended)** | the environment's values name a new Supabase project; the next release migrates, seeds and serves it | yes: no step deletes a row, and pointing back undoes it | the owner's set-up of one more project and a second project's price while both exist |
+| B. A copy of the empty database put back over it | DATABASE §10, *Putting a copy back over production* | no: the same command after go-live wipes real work and cannot be undone; copies are kept about a day, so the empty one is gone by then, and migrations have moved on | a restore under a freeze |
+| C. A script that deletes the made-up rows | new code | no: the ledgers refuse deletion by design, and a tool that could do it would stay a danger for ever | never built |
+| D. Keep the made-up data | nothing | nothing is deleted | false customers, stock and activity in the group's figures for good |
+
+**The steps of A,** which the builder writes into DEPLOY as "The clean start (once, before the first real row)". Each is the owner's, the lead reading back:
+1. The retest is closed, UAT signed, the load test's results recorded. The lead reads the live project: no customer, no lead, no mark.
+2. QStash: every schedule paused, the queue empty, the dead letters cleared, so no old event reaches the new database.
+3. **While the site still serves the pre-launch project:** the bucket `shakti-prime-production-files` is emptied by hand in the S3 console. This is the one step that deletes, it is done now or never: if it is missed, the made-up files stay (nothing in the new database points at them) and nobody empties the bucket later, since files have no other copy.
+4. New values: the live project's (`SUPABASE_PROJECT_REF`, the migrator's address, new role passwords, the certificate, the pool addresses, `SUPABASE_URL` and its public key), a new Upstash Redis database, a new `BETTER_AUTH_SECRET`, new field app keys, the backup stack's `ProjectRef`; the vendors' test values taken out. `set-production-secrets.ps1` sets them.
+5. A release, as in point 5 steps 7 to 9. It must carry a commit newer than the one served: with the same commit, *Production serves this commit* is true before the new deployment is live, so the owner would have to read the deployment's time in Amplify.
+6. Checks: ready answers 200; the five database jobs; the first Executive; the backup login and a copy by hand; one print and one upload; every schedule started again; customers, leads and files count 0. The lead checks that the demo loader refuses the live project.
+7. Every note of a copy made before this day is struck out in the record: a pre-launch copy is never put back over the live project.
+8. The pre-launch project is deleted by the owner after the go-live sign-off. This cannot be undone.
+
+**Undo:** until the first real row, the old values are put back and released again. From the first real row on there is no way back to the pre-launch project, and the section is taken out of DEPLOY (a STATUS row for the lead, closed by G7's sign-off).
+
+### 5. The first release, step by step
+The lead approves no run, makes no tag and changes no environment, secret or ruleset (DECISIONS, 17-10-2026). DEPLOY §1 keeps its step numbers and loses preview's half; it says at its top that step 4 a to c, the GitHub environment and its reading back, is done before anything else ([STATUS](../../10-status.md#hosted-environments)). In DEPLOY §2, steps 2 to 4, preview's today, become the three things before a release (the lead's note, the copy by hand, the owner's go), so steps 5 to 10 keep the numbers other pages cite.
+
+| # | Who | What | What they see | Stop | Undo |
+|---|---|---|---|---|---|
+| 1 | Owner | GitHub: **New environment** `production`; the owner as required reviewer, no bypass, the one branch `main`, no tag rule (DEPLOY §1 step 4 a and b). It does not exist today | the environment's page | — | delete the environment |
+| 2 | Lead | reads it back with DEPLOY's two `gh api` reads; no secret goes in before that | reviewer and the one branch | a wrong reading stops here | — |
+| 3 | Owner | the accounts, each on a go-ahead: Supabase (the pre-launch project, then its mark, point 2), Upstash, Turnstile, Sentry | each service's page | before any of them | close the account or project |
+| 4 | Owner | AWS: the files, app and backup stacks; the Amplify app with one environment, its role, the domain and its records. The backup stack comes before the release, since production does not start without `BACKUP_BUCKET` | `CREATE_COMPLETE`, the certificate issued | before any stack | delete the stack; the buckets, keys and the secret are kept on purpose and removed by hand |
+| 5 | Owner | the values, with `set-production-secrets.ps1` | its read-back, corrected (point 1) | any part | run the part again |
+| 6 | Lead | reads: the environment's settings again, CI green on `main`'s newest commit, `release.yml` unchanged since the last `checks-ok` | a short note to the owner: the commit and what it migrates | the owner does not start | — |
+| 7 | Owner | **Run workflow** on `main`; *Ready to release*, then the first approval (*Production's variables*) | *Review deployments* | not approving, rejecting, cancelling | nothing changed |
+| 8 | Owner | the second approval: *Build, then migrate production* | the build, then the migrations, `db:verify`, the seed | **the last stop before the database changes is not giving this approval;** a failed build also leaves it as it was | migrations are not undone; on the pre-launch project a new project is the way back |
+| 9 | Owner | the third approval: *Deploy production*; the workflow, not a person, makes the tag `release-<n>` | the site names the commit and answers ready | not approving: the old commit stays served, or none on the first release | on the first release there is no earlier deployment: the fix is the next release |
+| 10 | Owner, then lead | the schedules, the first Executive, the backup login, a copy by hand, the Sentry monitors; the lead reads them back and records them | DEPLOY §2 step 10, *After the first release* | each on its own | each on its own |
+
+**Cannot be undone:** a migration (only a copy put back, with the work since lost), a copy put back over production, an emptied bucket, a deleted project, mail that was sent, a published release tag (which nobody moves or reuses).
+
+### 6. A release that goes wrong
+**Who decides:** the owner. The lead says what it reads and what it recommends; a rollback is the owner's, in the Amplify console.
+
+| It stops at | Production | What to do |
+|---|---|---|
+| *Ready to release*, *Production's variables*, the install or the build | unchanged, its database too | fix, start a new release |
+| The migrations | unchanged: they run in one transaction | a new migration, merged, released; never an edited one |
+| `db:verify` or the seed | migrated, serving the earlier commit | read the log ([INCIDENTS §3](../../runbooks/incidents.md#3-a-migration-failed)); re-run the failed job |
+| The deploy | migrated, serving the earlier commit, which expand/contract allows | re-run the failed job within a day, while the build is kept, or start a new release |
+| *Serves this commit* or *Is ready* | may serve the new commit, badly | roll back in Amplify at once, then find out |
+| Nothing, and a fault shows later | serves the new commit | roll back in Amplify; the fix is a new release |
+
+- **A migration does not go back.** Rolling the app back leaves the database, so the older code must run on it: a column is dropped in a later release than the code that stopped reading it (DATABASE §8 item 4). The lead's note of step 6 names every migration that drops, renames or rewrites rows; such a release is started outside office hours **(lead to confirm)**.
+- **When data is damaged,** the ways back are a copy put back over production (everything since the copy is lost, and it cannot be undone) and Supabase's daily backup, 7 days. The owner decides, after the lead has shown the damage and what would be lost, and after the drill's command has worked on a scratch project.
+- **The copy before each release (L3, lead to confirm; O10).** Today no step of `release.yml` takes or asks for a copy; the newest can be about 7 hours old. Recommended: the owner starts one by hand (CodeBuild › **Start build**) and pastes its last line, `Kept <key>, version … (SHA-256 …)`, into a new required input `backup` of the release. *Ready to release* checks its form and that the time in the key is under two hours old, and writes it into the run's summary; `none` is accepted only while no `release-*` tag exists. It proves that somebody looked, not that the copy can be restored. No AWS right is added. Cost: one more step before every release. Alternatives: the rule in DEPLOY alone (nothing enforces it), or the workflow starting the copy itself (the deploy role would need new rights on the backup: not recommended).
+- **A restore that has been tried once:** stage 4's drill on the pre-launch project, then by the quarter as today. No release after go-live before it has passed. No drill has ever run on a hosted copy (STATUS).
+- **A migration tried first (L5, lead to confirm).** In place of "a copy of preview": from go-live on, a release whose migration drops, renames or rewrites rows of a table in use is first run on a scratch project restored from the newest copy with the drill's script, by the owner; the scratch project is deleted the same day, since it holds real data. Other releases rely on CI's fresh databases. Cost: one restore for each such release.
+
+### 7. The checks files, for the owner
+`checks-ok` is the owner's, after reading. The builder puts this table into the pull request's description with the final line counts, keeps these files in commits of their own and changes nothing else in them.
+
+| File | The change in one line | Look for |
+|---|---|---|
+| `.github/workflows/migrate.yml` | preview's choice and job are gone | the production job, its environment, its tag check and its concurrency group are the same lines as before |
+| `.github/workflows/load-test.yml` | goes to `https://shaktiprime.com` only, in the environment `load-test` | `main` only, the environment named, ingestion refused, no other secret than the accounts file |
+| `.github/workflows/release.yml` (only with L3) | one input, `backup`, and one check in *Ready to release* | no other job, permission, environment or step changed; the input is read through `env:`, never written into a script |
+| `.github/actions/migrate-database/action.yml` | one description | nothing else |
+| `.github/pull_request_template.md` | one line | nothing else |
+
+No `package.json` script, `turbo.json`, lint, test or lockfile setting is meant to change. If one has to, the builder stops at the early check and says why.
+
+### 8. The owner's choices
+Each is **(owner)**. The recommendation stands as a proposal until the owner answers.
+
+| # | Question | Recommended | Its cost |
+|---|---|---|---|
+| O1 | How is production emptied after the tests? | A, the clean start on a new project (point 4) | one more project to set up, and its price while both exist |
+| O2 | The load test on production? | Yes, on the pre-launch project only, behind the mark, before the pentest; never on the live project | a guard that says "never production" is replaced by a narrower one. Otherwise: a hosted site made for a few days (against 20-12-2026), or on a developer's machine only, which says nothing about Amplify and Supabase |
+| O3 | The pentest on production? | Yes, on the pre-launch project, the retest too, before the clean start | go-live waits for the auditor's retest. Otherwise: after go-live on real data (not recommended), or a site made for it |
+| O4 | "Before any of the group's staff use it", while UAT's testers are the group's staff | Read "use" as working in it: named testers sign in at stage 5, on made-up data | the testers are told that nothing they enter is kept |
+| O5 | Point-in-time recovery: bought (27-11-2026) or not (11-12-2026)? | Not, as decided last; phase 7's design, the drill's page and G7's brief are corrected | up to about 7 hours of work can be lost |
+| O6 | When is the EC2 fallback decided, now that no trial decides it? | At the end of stage 3, before any tester signs in | if Amplify fails there, go-live waits for another build of the hosting |
+| O7 | "Different accounts" (17-12-2026), while the Supabase organisation and the AWS account with SES's identity were kept | Use the kept ones: SES's identity and its production access are there | the new deployment shares an account with the old one's remains |
+| O8 | From when are Amplify Pro and Supabase's Small compute paid? | From stage 5 (UAT is staff; a load test on smaller plans measures the wrong thing) | the monthly plan prices ([accounts](../../runbooks/accounts.md#productions-stack-and-monthly-budget)) start some weeks before go-live |
+| O9 | The vendors' test accounts (Exotel, WhatsApp, LiveKit) on production, which phase 2's question 13 left unset until the final phase | Yes, in stages 5 to 7, taken out at the clean start; the live values at go-live | the group's accounts are needed earlier |
+| O10 | A copy by hand before every release | Yes (point 6) | one more step before every release |
+
+**For the lead:** L1 one hosted name; L2 the mark; L3 the input `backup`; L4 the order of the stages; L5 a scratch copy for a migration that rewrites rows; L6 the field app's test build named `internal` (cost: one word in the pilot's steps; keeping the name `preview` would need an exception in point 2's test); L7 the skill `migrate-hosted` deleted, with its lines in `CLAUDE.md` and DEPLOY (cost: a rotation run is read from DEPLOY §5 alone). Recommended: yes to each.
+
+### 9. Decisions that disagree
+Quoted for the lead and the owner, with the line on 23-12-2026 after each document's name ("DECISIONS 30" is line 30 of `docs/11-decisions.md`); the builder settles none of them. `CLAUDE.md`, `docs/10-status.md` and `docs/11-decisions.md` are the lead's to change.
+
+| # | One says | The other says | What the brief assumes |
+|---|---|---|---|
+| 1 | `CLAUDE.md` 17: "no account of it is opened before the owner's go-ahead, **the trial first**"; the same in DEPLOY 3, accounts 3, the design's §5, ADR 0022 | DECISIONS 30 (20-12-2026): "There is **no trial on Amplify** (ND5 is dropped)"; 12: "as production alone: no trial, dev, staging or preview" | the later: no trial. The lead changes `CLAUDE.md` |
+| 2 | DECISIONS 39 (19-12-2026): "one EC2 server in Mumbai is the fallback **if the Amplify trial fails**"; 16 keeps the fallback | DECISIONS 30: no trial | O6 |
+| 3 | DECISIONS 37 (20-12-2026): "the release **and the preview build** run it with `pnpm exec adapter-nextjs build`" | DECISIONS 30, the same day: no preview | the release alone |
+| 4 | DECISIONS 40 (17-12-2026) keeps "the empty Supabase organisation" and "SES's verified identity" | DECISIONS 41, the same day: "in **different accounts**, and new deployments start from nothing there" | O7 |
+| 5 | DECISIONS 83 (27-11-2026) and phase 7 §2: load tests "on staging"; `load-test.md` and `target.js`: never production | DECISIONS 30: "the pentest, UAT and **load test on production**" | O2 |
+| 6 | `pentest-scope.md` 16 "**Preview only**"; its §5, production: "no request of any kind" | DECISIONS 30 | O3 |
+| 7 | phase 7 §2 question 2: "**Decided: (a)** buy Supabase's point-in-time recovery"; G7's brief lists it | DECISIONS 45 (11-12-2026): "Production keeps **no point-in-time recovery**" | O5 |
+| 8 | DECISIONS 30: "before any of the group's staff use it", with UAT in the same sentence | UAT's testers are the group's staff | O4 |
+| 9 | DEPLOY 32: "`production` exists already"; accounts 50 the same | DECISIONS 34 (20-12-2026): every environment deleted, "`production`, which DEPLOY's first step makes again" | it does not exist: point 5 step 1 |
+| 10 | DEPLOY 140: "Always preview first"; 217: "once preview serves the commit to release" | `release.yml` 3-7: "There is no other environment on the way"; DECISIONS 30 | CI, then production |
+| 11 | BLUEPRINT 288, SECURITY 616, cutover 7: preview holds made-up data only, "A real customer file never goes to preview" | no preview | the rule moves to the pre-launch project, word for word |
+| 12 | push plan, step 5, tier **B**; STATUS 48: G7 waits for "CL1 included" | this header, tier **A**; G7's brief, point 0: CL1 is not waited for | tier A; not waiting |
+
+DECISIONS 22 (23-12-2026) agrees with 30: "production only after all of it", and "no check, budget or rule is skipped or weakened to save time".
+
+### 10. Assumptions to check
+None of these is shown by the repository. Each is checked against the service's own documentation before the step that rests on it, and DEPLOY says so until it is.
+- **GitHub:** an approval is asked for each of the release's three jobs (DEPLOY already says the first release confirms the count); rejecting one leaves the later jobs unrun.
+- **Amplify:** the domain can be connected before the first deployment; how many earlier deployments are kept, and what the way back is called; whether the current deployment can be started again with a changed secret; whether Basic allows what stages 2 to 4 need.
+- **Supabase:** the `postgres` role may set the database's comment, and a restored copy does not carry it; the price of a second project in the organisation; what remains of its backups after a project is deleted.
+- **Upstash:** pausing every schedule, and seeing that the queue is empty.
+- **AWS:** emptying a versioned bucket in the console removes every version.
+- **Every vendor's rules on load tests and pentests,** read before stages 6 and 7: the auditor for the pentest (`pentest-scope.md` §8), the lead for the load test.
+- **SES:** whether demo, load or test accounts at made-up addresses are ever sent mail; a bounce counts against the group's own domain. The builder reads the loaders and reports which address each uses.
+
+### Early check (Tier A)
+There is no schema, migration or command here. The first layer is the guards: commit in this order, then push `report: production-only early check` and stop. The documents come after the lead has read the diff.
+1. **The tests first, failing:** `release-workflows.test.ts` (`migrate.yml` offers no environment and its production job is unchanged; `load-test.yml` names one address and the environment `load-test`; with L3, the forms of `backup` accepted and refused); `deps.test.ts` (a hosted runtime called `staging`, `dev` or nothing refuses to start; `production` starts; `local` as before); `demo-data-target.test.ts` (no mark, a wrong mark, another project, production's name and `BOS_ENVIRONMENT=production` each refused; the marked project and this machine allowed); `target.test.mjs` and `guard.test.mjs` (an old file, a file without the project, a refused session, another name under the domain); `infra-template.test.ts` (one environment); `one-environment.test.ts` over the code.
+2. **Then the change:** the workflows in commits of their own, the app's guards, the scripts, the tools.
+3. **Tests removed with what they tested** (preview's job in `release-workflows.test.ts` 148-243, the sampling cases of `sentry-scrub.test.ts` 281-334) are listed one by one in the report with the test that covers the rule now. No other test is deleted or loosened.
+
+### Files owned
+- `.github/workflows/migrate.yml`, `load-test.yml`, `release.yml` (the input alone), `.github/actions/migrate-database/action.yml`, `.github/pull_request_template.md`.
+- `infra/aws/app.yaml`, `files.yaml`, and `backups.yaml`'s description; `tools/secrets`; `tools/load`; `tools/ops/restore-drill.sh` and its test (that one variable); `apps/web/amplify.jsonc`; `apps/field/eas.json`; `.env.example` and `apps/voice-agent/.env.example` (comments); `.claude/skills/migrate-hosted`.
+- In `apps/web`: `src/auth/deps.ts`; `src/workers/qstash-schedules.ts` (the environments alone) and `backup-age.ts` (comments); `src/observability/sentry-options.ts` and `check-ins.ts` (comments); `src/integrations/dnd/registry.ts`; `scripts/qstash-schedule.ts`, `demo-data-target.ts`, `demo-data.ts`, `stock-audit-rehearsal.ts` and the measures' wording; `src/release-workflows.test.ts`, the new `src/one-environment.test.ts`, and the tests of each.
+- In `packages`: the helper that reads the mark in `packages/db/src` with its test; the comments in `packages/domain/src/ports/dnd.ts`, `packages/contracts/src/api/health.ts` and the sample names in `api/fixtures.ts`.
+- The documents of point 1's table, and the new page `first-release.md` in `docs/04-architecture-appendix`, with its row in that folder's readme.
+
+### Do not touch
+- `docs/10-status.md`, `docs/11-decisions.md`, `CHANGELOG.md`, `CLAUDE.md`, `AGENTS.md`: the report gives the lead the exact lines to change, `CLAUDE.md` 17 first.
+- G7's: the plan, roles and hours of `cutover.md`, `parallel-run.md`, the UAT sheets, its new sections of exit-gate-actions and INCIDENTS. **Keep every schedule id, every alert name and the numbering of DEPLOY §1 step 8 and §2 step 6,** which G7's test reads. The report lists the lines of G7's brief this slice makes untrue (its points 2, 3, 4 and 12, and the anchor of cutover §2.1).
+- Every AI agent file (`agent-defaults.ts`, the prompts, models, eval sets); `ci.yml`, `automerge.yml`, `agent-evals.yml`, `tally-connector-release.yml`, `audit.yml`.
+- Any migration, table, policy, command, permission, screen or message; the backup's schedule, lock and retention; `restore-drill.sh`'s refusal of production.
+- History, wherever it is. Any GitHub setting, environment, secret, tag or hosted service.
+
+### Review checklist
+**The guards**
+- [ ] No workflow, script or test reaches a hosted database or site but `migrate.yml` (production), `release.yml` and `load-test.yml`; each still starts by hand, from `main`, in a GitHub environment that asks the owner.
+- [ ] `migrate.yml`'s production job and `release.yml`'s jobs, permissions and environments are line for line what they were, but for the change of point 7.
+- [ ] A typed input reaches a shell through `env:` only, and its form is checked before use.
+- [ ] A hosted runtime with any name but `production` refuses to start; nothing production required before is now optional.
+- [ ] Made-up data reaches a hosted database only with the mark, the project named and every address on it. No mark, an unreadable one or a lost connection refuses. Nothing in the repository writes the mark.
+- [ ] The load run stops before its first scenario with an old file, a file for another project or a refused session; ingestion is still refused on a hosted site.
+- [ ] No code, script or step in the repository can empty, truncate or replace production's database, and no document gives a command for it outside DATABASE §10.
+- [ ] No test is skipped or loosened; each removed test is in the report with what covers its rule now.
+
+**The documents**
+- [ ] The search of point 1 is run again: every hit is changed, or stays for a reason in the table; the history is untouched.
+- [ ] Every check of point 3 has a place, a role, its data and a pass line in DEPLOY and `first-release.md`; nothing reads as already run.
+- [ ] The clean start is in DEPLOY as a one-time section, its single deleting step comes before the switch, and its undo ends at the first real row.
+- [ ] Each step of the first release says who acts, where it stops and how it is undone; those that cannot be undone say so.
+- [ ] DEPLOY starts with the GitHub environment (the owner as reviewer, `main` only, read back before any secret).
+- [ ] The lead approves nothing, tags nothing and changes no setting, in any step.
+- [ ] Every schedule id, alert name and heading that another page or G7's test reads still exists; `check-doc-links.py` passes.
+- [ ] No secret, account number, project reference or person's name is in any file; roles only. Every word is plain English.
+- [ ] An answer of the owner's is quoted with its date; where there is none, the text says the choice is open.
+
+**The pull request**
+- [ ] The checks files are in commits of their own, and the description carries point 7's table with the final line counts.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
@@ -31,6 +343,18 @@
 - **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
 - **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Built beside you
+Nothing is built beside this slice: it changes what every other one stands on. In the queue around it:
+
+| Slice | Branch | Its place |
+|---|---|---|
+| Every open slice of the push (the visual ones, the `fu-*` ones) | `feat/vs-*`, `fix/fu-*` | merged before the build lane opens (point 0) |
+| The merge workflow's lockfile rule | `fix/fu-lockfile-judged` | merged first: it owns `automerge.yml`, and its rules judge this slice's checks files |
+| CL1, the client's answers | none yet | whenever they come; not waited for (lead to confirm) |
+| The held AI change | `feat/ai-held` | after `ANTHROPIC_API_KEY` is set at production's set-up; it takes the comment in `agent-defaults.ts` |
+| G7, the go-live pack | `feat/g7-go-live` | after this slice; the lead corrects its brief first (preview, staging, point-in-time recovery) |
+| ND6, the visitor's address | none | only if stage 3 finds a chain |
 
 ## Report
 
