@@ -113,6 +113,40 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(table.getByText('₹64.75').first()).toBeVisible();
     await expectNoAxeViolations(page);
   });
+
+  test('warns before a vendor with no GSTIN is added under a name already on the list', async ({
+    page,
+  }) => {
+    const name = `Journey namesake ${projectName()} ${String(Date.now()).slice(-6)}`;
+    await page.goto('/procurement/vendors');
+    await (await hydrated(page.getByRole('button', { name: 'Add vendor' }))).click();
+    const form = page.getByRole('dialog', { name: 'Add a vendor' });
+    await form.getByLabel('Vendor name').fill(name);
+    await form.getByLabel('Town or city').fill('Nagaur');
+    await form.getByRole('button', { name: 'Save vendor' }).click();
+    // The new vendor's sheet opens by itself.
+    const sheet = page.getByRole('dialog', { name });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
+
+    await page.getByRole('button', { name: 'Add vendor' }).click();
+    await form.getByLabel('Vendor name').fill(name.toUpperCase());
+    await form.getByRole('button', { name: 'Save vendor' }).click();
+    const warning = form.getByRole('alert').filter({ hasText: 'already on the list' });
+    await expect(warning).toContainText(`${name}, Nagaur`);
+    await expect(form.getByRole('button', { name: 'Add anyway' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    // Another name is looked up again.
+    await form.getByLabel('Vendor name').fill(`${name} and Sons`);
+    await expect(warning).toHaveCount(0);
+    await form.getByLabel('Vendor name').fill(name);
+    await form.getByRole('button', { name: 'Save vendor' }).click();
+    await expect(warning).toBeVisible();
+    await form.getByRole('button', { name: 'Add anyway' }).click();
+    await expect(form).toBeHidden();
+    await expect(sheet).toBeVisible();
+  });
 });
 
 test.describe('as the Inventory Manager of company 1, on the vendor the managers open', () => {

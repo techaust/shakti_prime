@@ -48,6 +48,8 @@ import {
   loadSizingShadowReport,
 } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readVoiceSpend } from '../../src/queries/voice/spend';
+import { readVoiceStopped } from '../../src/queries/voice/stop';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';
 import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
@@ -101,6 +103,7 @@ import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-i
 import { listVoiceCommands } from '../../src/queries/voice/commands';
 // U1 vendors and supplier quotes.
 import {
+  findVendorsNamed,
   getVendor,
   listVendors,
   readQuoteComparison,
@@ -147,8 +150,10 @@ import {
 } from '../../src/queries/crm/duplicates';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
 import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-board-leads';
+import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
+import { openLeadsByPerson, openLeadsByStage } from '../../src/queries/crm/open-leads';
 import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
 import { listLeadSources, listPipelines } from '../../src/queries/crm/list-pipelines';
 import {
@@ -184,7 +189,10 @@ import {
 } from '../../src/queries/crm/loans';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
-import { listEntityChannels } from '../../src/queries/org/list-channels';
+import {
+  listEntityChannels,
+  listOutOfUseEntityChannels,
+} from '../../src/queries/org/list-channels';
 import { dialFacts } from '../../src/queries/calls/dial-plan';
 import {
   listIngestSources,
@@ -281,6 +289,7 @@ import {
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
 import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
+import { quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
 import {
@@ -342,6 +351,8 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
+import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
+import { recordIsHere } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
 import {
   cmcRegisterCounts,
@@ -350,6 +361,7 @@ import {
   listProjectMilestoneSends,
 } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
+import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import {
   readDispatchGates,
   readOrderDispatchGates,
@@ -568,6 +580,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // Its own read per company is `listLeads`'; here both are the caller's one context.
   listLeadsAcross: (ctx) => listLeadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countLeads: (ctx) => countLeads(ctx),
+  // The count of open leads a page asks company by company; here it is the caller's one context.
+  readAcrossCompanies: (ctx) =>
+    readAcrossCompanies(
+      ctx.principal,
+      ['crm.lead.read'],
+      undefined,
+      (_, read) => read(ctx),
+      (one) => openLeadsByStage(one, { pipelineIds: PIPELINE_SEED.map((p) => p.id) }),
+    ),
   listPipelines: (ctx) => listPipelines(ctx),
   listLeadSources: (ctx) => listLeadSources(ctx),
   listPipelineSettings: (ctx) => listPipelineSettings(ctx),
@@ -596,6 +617,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listImportTemplates: (ctx) => listImportTemplates(ctx, { entityId: 1, kind: 'leads' }),
   listEntities: (ctx) => listEntities(ctx),
   listEntityChannels: (ctx) => listEntityChannels(ctx, { entityId: 1 }),
+  listOutOfUseEntityChannels: (ctx) => listOutOfUseEntityChannels(ctx, { entityId: 1 }),
   // Settings › Lead sources, Integration health's leads with no owner and the qualification card (I1).
   listIngestSources: (ctx) => listIngestSources(ctx, { entityId: 1 }),
   listUnownedIngestLeads: (ctx) => listUnownedIngestLeads(ctx),
@@ -670,6 +692,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadOrchestratorSample: (ctx) =>
     loadOrchestratorSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
+  readVoiceSpend: (ctx) => readVoiceSpend(ctx, new Date(NOW)),
+  readVoiceStopped: (ctx) => readVoiceStopped(ctx),
   readTriageFacts: (ctx) =>
     readTriageFacts(
       ctx.tx,
@@ -733,7 +757,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readPurchaseOrderReport: (ctx) =>
     readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
   searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
+  searchRecords: (ctx) => searchRecords(ctx, { q: 'zz9' }, QUOTES_AT),
+  searchRecordsAcross: (ctx) =>
+    searchRecordsAcross(ctx.principal, (_, read) => read(ctx), { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
+  readDispatchHolds: (ctx) => readDispatchHolds(ctx, { entityId: 1, dispatchId: newId() }),
   readOrderDispatchGates: (ctx) => readOrderDispatchGates(ctx, { entityId: 1, orderId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
@@ -956,6 +984,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // Whether a record of an address is in the caller's companies (the not-found page).
+  recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
+  // P45: the vendors of a name, asked before one without a GSTIN is added.
+  findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
   // J11: the CMC register's counts by state.
   cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
@@ -1001,6 +1033,18 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J2: an order's loan gates, as app.order_loan_gate() answers them.
   orderLoanGate: (ctx) => orderLoanGate(ctx, newId()),
   latestSizing: (ctx) => latestSizing(ctx, { entityId: 1, opportunityId: newId() }),
+  // The open leads by stage and by person, and which of the newest a quote can be made for.
+  openLeadsByStage: (ctx) =>
+    openLeadsByStage(ctx, { pipelineIds: PIPELINE_SEED.map((p) => p.id), states: ['open', 'won'] }),
+  openLeadsByPerson: async (ctx) => {
+    const { items } = await listLeads(ctx, { limit: 50 });
+    const owners = items.flatMap((lead) => (lead.ownerId === null ? [] : [lead.ownerId]));
+    return openLeadsByPerson(ctx, { ownerIds: owners });
+  },
+  quoteReadinessOf: async (ctx) => {
+    const { items } = await listLeads(ctx, { limit: 50 });
+    return quoteReadinessOf(ctx, { leadIds: items.map((lead) => lead.id) }, QUOTES_AT);
+  },
   dialNumber: (ctx) =>
     dialNumber(ctx, { entityId: 1, opportunityId: newId() }, new Date('2026-10-05T06:00:00Z')),
   // The facts a dial is checked against (app.dial_facts(), design phase2 §5.2).
