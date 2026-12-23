@@ -135,4 +135,8 @@ No `EXPLAIN`: no list or search was added or changed.
 
 **Skills loaded:** none; the brief names none.
 
+### 23-12-2026, the lead's answer
+
+**The seat session makes the slot's database fresh now** (`fresh-db.sh` for its own slot, with no other agent using it), then the builder goes on: the whole security suite once, the seed, the slice's journeys, and `report: fu-group-writes done`. The same holds for any later time an applied migration of this slice changes: it needs no question.
+
 ## Review
