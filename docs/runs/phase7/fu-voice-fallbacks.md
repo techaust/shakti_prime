@@ -291,7 +291,7 @@ Seat 5's findings are on another branch, `claude/upbeat-maxwell-eqjlpg` (`e78178
 - **Typecheck right after the merge:** 12 of 12 tasks.
 
 **The lead's two answers**
-- **The stop-switch journey** stands in `e2e/agents.spec.ts`, which is in part 1 (the cut is `loans.spec.ts`); `voice.spec.ts` and `voice-command.spec.ts` are in part 2. In CI the two parts run on separate databases, so they cannot meet, and nothing was moved. If the cut in `parts.ts` ever moves before `agents.spec.ts` or after `voice.spec.ts`, this must be looked at again.
+- **The stop-switch journey** stands in `e2e/agents.spec.ts`, which is in part 1 (the cut is `loans.spec.ts`); `voice.spec.ts` and `voice-command.spec.ts` are in part 2. In CI the two parts run on separate databases, so they cannot meet, and nothing was moved. If the cut in `parts.ts` ever moves before `agents.spec.ts` or after `voice-command.spec.ts`, this must be looked at again.
 - **The Command cards' heading** is changed (`008b0491f`).
 
 **`integrate.sh`, in parts, through the lock, without e2e, on `008b0491f`**
@@ -306,3 +306,15 @@ Seat 5's findings are on another branch, `claude/upbeat-maxwell-eqjlpg` (`e78178
 **Weights, no limit raised:** `/voice` 182.8 kB of 191, Admin › Agents 201.0 of 211, Integration health 199.9 of 210, `/leads` 185.1 of 194.
 
 **Fixed:** nothing broke in the merge, and Prettier had no finding.
+
+**Journeys and pictures** in the Linux image, one run a project and part with `--update-snapshots=changed`, each on a fresh database. No comparing run was made: it is CI's on the pull request.
+
+| Project | Part 1 | Part 2 |
+|---|---|---|
+| desktop-light | 231 passed, 2 skipped | 240 passed |
+| desktop-dark | 223 passed, 10 skipped | 219 passed, 21 skipped |
+
+None failed and none was flaky. The same five pictures changed in each project. Every one was opened, and compared with its old one by pixels to find where it differs:
+- **`admin-agents`**: the new Talk to Shakti part, with the voice spend, the sentence about talks across several companies, and whether new talks may start. The page is taller by that part and nothing else differs.
+- **`integration-health`**: the new Talk to Shakti lines under AI spend, with the same sentence. Nothing else differs.
+- **`voice-command-cards`, `voice-command-decided`, `voice-command-gm`**: the heading's one line, "from what you said or typed". Nothing else differs.
