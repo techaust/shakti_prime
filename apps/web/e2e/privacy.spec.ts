@@ -200,9 +200,18 @@ test.describe('as the Executive, privacy cases', () => {
 
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: 'Grievance officers' })).toBeVisible();
-    await expect(
-      page.getByText(`${contactCompany.name}: ${officer.name}, ${officer.email}, +91 98765 43210`),
-    ).toBeVisible();
+    const shown = page
+      .getByRole('listitem')
+      .filter({ has: page.getByText(contactCompany.name, { exact: true }) });
+    await expect(shown.getByText(officer.name)).toBeVisible();
+    await expect(shown.getByRole('link', { name: officer.email })).toHaveAttribute(
+      'href',
+      `mailto:${officer.email}`,
+    );
+    await expect(shown.getByRole('link', { name: '+91 98765 43210' })).toHaveAttribute(
+      'href',
+      'tel:+919876543210',
+    );
   });
 });
 

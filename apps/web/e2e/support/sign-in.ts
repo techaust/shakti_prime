@@ -24,10 +24,8 @@ export async function submitSignIn(
 
 /** Types the current code of an authenticator app on the sign-in code screen. */
 export async function submitCode(page: Page, secret: string): Promise<void> {
-  await expect(
-    page.getByRole('heading', { name: 'Enter the code from your authenticator app' }),
-  ).toBeVisible();
-  await page.getByLabel('6-digit code from the app').fill(totpCode(secret));
+  await expect(page.getByRole('heading', { name: 'Enter the code from your phone' })).toBeVisible();
+  await page.getByLabel('6-digit code').fill(totpCode(secret));
   await page.getByRole('button', { name: 'Confirm' }).click();
 }
 

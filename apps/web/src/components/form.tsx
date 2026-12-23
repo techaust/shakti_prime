@@ -51,12 +51,10 @@ export function useFormFeedback(
   const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [attempt, setAttempt] = useState(0);
-  const first = useRef(true);
+  const seen = useRef(state);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (seen.current === state) return;
+    seen.current = state;
     setAttempt((n) => n + 1);
     formRef.current?.querySelector<HTMLElement>(focus)?.focus();
   }, [state, focus]);
