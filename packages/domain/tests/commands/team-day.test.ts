@@ -663,11 +663,41 @@ describe('what is written of who was in which team', () => {
     await asMigrator(
       (m) => m`update user_entity_roles set team_id = ${one} where user_id = ${who}`,
     );
+    const clock = () =>
+      asMigrator(async (m) => (await m<{ at: Date }[]>`select clock_timestamp() as at`)[0]?.at);
+    const released = await clock();
     go();
     const began = await last;
     const rows = await recordOf(who);
     expect(rows.map((r) => r.team_id)).toEqual([start, one, two]);
     expect(rows[1]?.from_at.getTime()).toBeGreaterThanOrEqual(began?.getTime() ?? Infinity);
+    // Dated as it was saved, after the wait, never when its transaction began.
+    expect(rows[2]?.from_at.getTime()).toBeGreaterThanOrEqual(released?.getTime() ?? Infinity);
+  });
+
+  it('a save waits for whoever holds the person’s team, as the move of their work does', async () => {
+    const [start, next] = [
+      await createTestTeam(E, 'record team'),
+      await createTestTeam(E, 'record team'),
+    ];
+    const who = await invite([{ entityId: E, teamId: start }]);
+    const save = () =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local lock_timeout = '300ms'`;
+          await tx`update user_entity_roles set team_id = ${next} where user_id = ${who}`;
+        }),
+      );
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(
+                   hashtextextended('team-of:' || ${E}::text || ':' || ${who}::text, 0))`;
+        await expect(save()).rejects.toMatchObject({ code: '55P03' });
+      }),
+    );
+    expect(await teamsOf(who)).toEqual([start]);
+    await save();
+    expect(await teamsOf(who)).toEqual([start, next]);
   });
 
   it('twenty saves by two Executives at once end with the role and the record agreeing', async () => {
