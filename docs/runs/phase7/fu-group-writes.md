@@ -5,9 +5,9 @@
 | Branch | `fix/fu-group-writes` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
+| State | early check: points 1 to 3 built with their tests; no screen yet |
+| Next step | the lead recreates the slot database for one whole security run, reads the diff and answers the question on people's principals; then a lane for point 4 (screens) |
 
 ## Brief
 fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
@@ -43,5 +43,78 @@ fu-test-suites found that a request for one company could change the group's Tal
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 1 (cloud, Opus 5.6 at high)
+
+Points 1, 2 and 3 are built. Point 4 (the screens) is not started, as the brief asks. No journey was run. **One check is open:** the whole security suite needs a run on a fresh database for this slot (Checks, below).
+
+**To confirm: principals.** The brief calls principals a record of the whole group. Built that way for every principal, inviting a person from one company would be refused, which an Executive does today and the review checklist protects. So the principal of an agent, a job or a connector needs every active company, and a person's follows the rule of their `users` row. ADR 0016 is written this way; if the lead wants the brief's words instead, `principals_insert` and `principals_update` change, and an invitation then needs All companies.
+
+**What each may write, before and after.** Permissions are unchanged; every role not named was refused before and still is.
+
+| Record | Who holds the permission | Before | After |
+|---|---|---|---|
+| `lead_sources`, `price_tiers`, `warehouses`, `bins`, a new row of `entities` | Executive | from any one company | only in a request for every active company |
+| `teams` | Executive | any company's team, from any company | a team of a company in the request; a team of no company only for every active company |
+| `principals`: agent, job, connector | Executive | from any one company | only for every active company |
+| `principals`: person | Executive | anyone, from any company | themselves, or a person whose every company is in the request; a new person from any company |
+| `users`, a new row | Executive | also in a request with no company | in a request with a company |
+| `mobile_devices`, sign out | Executive | any phone, from any company | a phone of a person who works in a company of the request; anyone's for every active company |
+| | General Manager, Project Manager | a person of their company | the same |
+| `app.webhook_replay()` | Executive | any failed delivery, from any company | for every active company, or the company the delivery was filed under |
+| `app.replay_dead_letter()` | Executive | the function reset any company's event, and the command then refused it and rolled back | the function itself answers nothing for an event outside the request |
+
+No agent or worker loses a write: none holds these permissions, and the seeds and fixtures write these tables as the owner. The hub commands' one caller outside the actions, `apps/web/scripts/stock-audit-rehearsal-loader.ts`, runs as an Executive for all companies; I read it and did not run it.
+
+**Built**
+- The migration `fu_group_writes`: 15 policies altered from `main`'s latest text, and the two functions above.
+- The list: `packages/db/src/testing/shared-writes.ts` (54 tables and the definers, each with its rule and reason) and `packages/domain/tests/security/shared-write-commands.ts` (the commands), checked against the catalogue and against the source of all 442 commands (`command-writes.ts`). A new table, definer or command fails until it is listed.
+- Commands: `assertHubGroupScope()` (`commands/inventory/group-scope.ts`) first in the six hub and bin commands (`hub_needs_all_companies`); `field.device.revoke` (`device_outside_scope`); `webhooks.event.replay` (`webhook_needs_all_companies`). Three sentences in `en.json`.
+- Documents: ADR 0016, SECURITY §3.2, DATABASE §4.1 and §6, TESTING, the phase 3 design's H1 record, INCIDENTS (the lost phone, and Process again).
+
+**Tests**
+- New: `shared-writes.test.ts` in `packages/db` (116 cases) and in `packages/domain` (23 cases).
+- One new case each in `inventory`, `field-foundation` and `webhooks` (domain commands), and in `webhooks` and `dead-letter-replay` (db).
+- `refusal-coverage.test.ts`: the seven entries that excused the hub, bin and Process again commands from a company case are removed, since they have one now.
+- **Expectations changed, for the lead to read.** These asserted or relied on the old rule:
+  - `mobile-devices` (db): an Executive in a company the person does not work in now signs out 0 phones, not 1.
+  - `inventory`: archiving a hub or bin that holds stock ran for company 1 and now runs for every company.
+  - `stock-ledger` (db): the hub writes run for every company, with the one-company refusal added.
+  - `database-errors`: its price tier insert runs for every company, and so does its row-security case, so only the own-scope grant can refuse it.
+
+**Seen to fail on the old rule** (the policies, functions and three command files put back, then restored)
+- `packages/db` `shared-writes`: 25 of 116 failed.
+- `packages/db` `webhooks`, `dead-letter-replay`, `mobile-devices`: 3 of 45 failed, the three cases of this slice.
+- `packages/domain` `shared-writes`, `inventory`, `field-foundation`, `webhooks`: 10 of 58 failed: the six hub and bin commands and the person case in the list, and the new case in each of the other three. The policies and the commands were put back together, so this does not separate the command's own refusal from the database's.
+
+**Checks**
+- **`pnpm test:security` is not green in one whole run on the final code.** The last run (commit `d25272f56`; only generated documents and this report follow it): db 3672 of 3672 passed; domain 2762 of 2768, with 6 cases over the 20-second limit; Turbo then never started the web suite.
+  - The six are `listHubs` in `queries/inventory.test.ts` and five callers in `queries/reader-parity.test.ts`. Run alone, both files still pass the limit (7 cases).
+  - Both files passed in the whole run before it, whose one domain failure was the `database-errors` case, corrected since.
+  - The likely cause is this slot's database after four whole or partial runs: 435 hubs and 386,787 transit bins, because each hub made gets a bin in every transit hub for each other hub. The transit hubs come from `main`'s fixture; this slice adds one hub per run and changes no read policy. I have not proved it: that needs a fresh database, which a builder does not make.
+  - Web suite by itself on the same commit: 750 passed, 3 skipped (753), 70 files. The slice changes nothing in `apps/web/tests`; the suite's only conditional skips are the cases that need the OCR model.
+- `pnpm typecheck`: 12 of 12 tasks. `eslint --max-warnings 0 packages/db packages/domain`: clean. `pnpm format:check`: clean. `pnpm copy-lint`: clean.
+- Unit tests after the last code commit: `@shakti/db` 208 passed; `@shakti/domain` 4252 passed; `web` 1747 passed, 1 skipped. The first db run failed on stale `docs/data`; `pnpm db:docs` rewrote it and the rerun is the count given.
+- `machines:docs`: no change. `pnpm build`: passed. `js-budget`: every page within its budget (137 pages).
+- `check-doc-links.py`: one finding, `ORPHAN docs/runs/phase7/fu-group-writes.md`: no document links this run file yet. The phase's list of runs is the lead's, so I left it.
+
+No `EXPLAIN`: no list or search was added or changed.
+
+**A mistake of mine, put right.** The first version of the domain list test kept the writes of its allowed calls, so one run left a GST rate for HSN 8413, a composite rule, a commission rule and an item in this slot's local database, and the next suite's fixture failed on them. I deleted those four rows and reopened the fixture rate it had closed. The test now rolls every such call back.
+
+**Assumptions**
+- A phone is signed out from any company its person works in. Account, role and sign-in changes keep today's stricter rule (every company of the person is in the request), so the brief's "administered from any of them, as today" holds for phones only; for the rest, today's code is already narrower and I left it.
+- Suppliers stay shared by design (phase 3 design §2, question 6) and customers follow ADR 0008; both are listed with that reason.
+- The list also found new companies, new users, webhook deliveries and dead letters, which the brief did not name; they are included.
+
+**For the merge**
+- fu-test-suites is not on `main` yet. Its flag policies and five Tally functions stand in the lists with `closedBy: 'fix/fu-test-suites'`, which skips only their rule check. Once it is merged, remove every `closedBy` line, so the rule is checked there too.
+- Both branches add a migration with the same number, and both edit `inventory.test.ts` and `refusal-coverage.test.ts`.
+
+**For the screens lane (point 4)**
+- `/inventory/hubs`: `canEdit` in `page.tsx` must also ask `requestCoversAllCompanies`. Until then an Executive of one company still sees the actions and is refused with the sentence.
+- Admin › Team members › Phones, and Integration health › Process again: the same for a person or a delivery outside the request.
+
+**Skills loaded:** none; the brief names none.
 
 ## Review
