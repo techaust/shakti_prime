@@ -202,7 +202,7 @@ Each rule was broken, the suite run, and the rule restored. "Before" is the suit
 
 #### Point 3: India's day
 - `INDIA_TODAY` in `sweep.ts` replaces `current_date` in the sweep and the five db suites named; `sync-exit.test.ts` uses `istCalendarDate()`. "After today" in `subsidy.test.ts` is now India's tomorrow, not two days on. The domain suites of the same names built no UTC day, and the monthly partition tests are unchanged.
-- Both sides of 18:30 UTC were real times, with no clock changed: @@BOTH@@
+- Both sides of 18:30 UTC were real times, with no clock changed: the named files passed at 22:21 to 22:27 UTC on 22-12-2026 (one sweep case then ran out of time beside a typecheck; its cost was fixed, below) and in the full suites at 23:03 to 23:25 UTC, all after 18:30; and again at 00:00 UTC on 23-12-2026, before it (db 423 passed, `sync-exit` 1 passed). `current_date` and India's day differ on the first side and agree on the second.
 - Only the subsidy guard compares its date with today, so only that change has a breaking proof. In `finance`, `imports`, the sweeps and `sync-exit` the date is an argument no rule there compares with today.
 
 #### Point 4: stock fixtures and `listHubs`
@@ -255,7 +255,22 @@ The sweep also counted written rows through a slow view, which took one case pas
 No case was dropped or skipped. The "before" of the db suite is worked out from the early check's count less its 4 new cases. The Tally suites' permission refusals act in all companies now, so that the permission refuses them and not the new rule.
 
 #### Checks
-@@CHECKS@@
+Run through `heavy.sh`, on this slot's Postgres. After `21614f3a0` only `inventory.test.ts` and this report changed, so the db and web suites, the build and the unit tests stand from that commit.
+
+| Check | Commit | Result |
+|---|---|---|
+| `pnpm --filter @shakti/db test:security` | `21614f3a0` | 110 files, 3,564 passed |
+| `pnpm --filter @shakti/domain test:security` | `21614f3a0`, and again at `066d8f35b` | 181 files, 2,747 passed, both times |
+| `pnpm --filter web test:security` | `21614f3a0` | 70 files, 750 passed, 3 skipped |
+| `pnpm typecheck` | `ff428ef99` | 12 of 12 tasks; `@shakti/domain` again on the final code, clean |
+| `eslint --max-warnings 0` on `packages/db`, `packages/contracts`, `packages/domain`, `apps/tally-connector`, and `apps/web`'s `src/i18n`, `src/voice` and `tests` | final code | clean |
+| `pnpm format:check` | `066d8f35b` | clean |
+| `pnpm copy-lint` | `ff428ef99` | clean |
+| Unit tests | `21614f3a0` | db 208, contracts 377, domain 4,252, connector 148 (1 skipped), web 1,747 (1 skipped) |
+| `pnpm build`, `js-budget` | `21614f3a0` | built; 137 pages within budget |
+| `pnpm db:docs`, `machines:docs` | `ff428ef99` | `docs/data` regenerated and committed; state machines unchanged |
+
+The three security suites ran as `pnpm test:security` runs them, each in a turn of its own. No journeys: no screen changed.
 
 #### Assumptions
 - The flags' fix counts as "the same one line", though it touches two policies and one command.
