@@ -1333,6 +1333,17 @@ describe('a pick and the end of its project at the same moment (fu-visits-end)',
 
 describe('an agent proposes no visit for a step that has one (fu-visits-end)', () => {
   const VISIT = ORCHESTRATOR_ACTION_TYPES.visit;
+  // One engineer for every visit made here, each on a day of its own past the days the finder
+  // offers: the finder answers at most 50 times, so many idle engineers would leave it one start.
+  let free: string;
+  let day = 20;
+  beforeAll(async () => {
+    free = (
+      await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+        name: 'Visit Suite Suggested Engineer',
+      })
+    ).id;
+  });
 
   async function orchestratorSetting(autonomy: 'needs_approval' | 'automatic'): Promise<void> {
     const id = newId();
@@ -1345,15 +1356,13 @@ describe('an agent proposes no visit for a step that has one (fu-visits-end)', (
     });
   }
 
-  /** The Orchestrator's visit for the project's step, by an engineer with an empty diary. */
+  /** The Orchestrator's visit for the project's step, at a time its engineer is free. */
   async function suggested(
     project: ProjectFacts,
     autonomy: 'needs_approval' | 'automatic' = 'needs_approval',
   ): Promise<AgentRunDto> {
     await orchestratorSetting(autonomy);
-    const free = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
-      name: 'Visit Suite Suggested Engineer',
-    });
+    day += 1;
     return run<AgentRunDto>(agentPrincipal('agent:orchestrator', E), recordAgentRun, {
       entityId: E,
       agent: 'agent:orchestrator',
@@ -1370,9 +1379,9 @@ describe('an agent proposes no visit for a step that has one (fu-visits-end)', (
           entityId: E,
           projectId: project.projectId,
           milestoneId: project.stepId,
-          engineerId: free.id,
-          startsAt: inIndia('10:00', 12),
-          endsAt: inIndia('11:00', 12),
+          engineerId: free,
+          startsAt: inIndia('10:00', day),
+          endsAt: inIndia('11:00', day),
         },
         subjectType: 'project',
         subjectId: project.projectId,
@@ -1411,7 +1420,7 @@ describe('an agent proposes no visit for a step that has one (fu-visits-end)', (
         run(manager, editInboxItem, {
           entityId: E,
           itemId,
-          changes: { startsAt: inIndia('12:00', 13), endsAt: inIndia('13:00', 13) },
+          changes: { startsAt: inIndia('12:00', day), endsAt: inIndia('13:00', day) },
         }),
       ),
     ).toMatchObject(taken);
@@ -1467,16 +1476,13 @@ describe('an agent proposes no visit for a step that has one (fu-visits-end)', (
   it('lets a person book a second visit for a step, proposed or in one save', async () => {
     const { customer, project, offer } = await both();
     await pick(customer, offer.id);
-    const free = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
-      name: 'Visit Suite Second Day Engineer',
-    });
-    const visit = (day: number) => ({
+    const visit = (onDay: number) => ({
       entityId: E,
       projectId: project.projectId,
       milestoneId: project.stepId,
-      engineerId: free.id,
-      startsAt: inIndia('10:00', day),
-      endsAt: inIndia('11:00', day),
+      engineerId: free,
+      startsAt: inIndia('10:00', onDay),
+      endsAt: inIndia('11:00', onDay),
     });
     expect(await run<ScheduleSlotDto>(manager, proposeSlot, visit(15))).toMatchObject({
       state: 'proposed',
