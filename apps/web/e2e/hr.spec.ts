@@ -266,7 +266,7 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     const balances = dataGrid(page, 'Days of each leave type');
     const asked = dataGrid(page, 'Leave asked for, newest first');
     const cancelButton = (on: Page) =>
-      on.getByRole('button', { name: `Cancel the leave from ${dmy(first)}` });
+      on.getByRole('button', { name: `Cancel leave from ${dmy(first)}` });
 
     await openPerson(page, name);
     const held = /(-?[\d.]+) days?/.exec((await rowOf(balances, type).textContent()) ?? '');

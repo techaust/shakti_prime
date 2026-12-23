@@ -11019,7 +11019,7 @@
       "takeBack": "Take back",
       "takeBackLabel": "Take back the leave from {from}",
       "cancelLeave": "Cancel leave",
-      "cancelLeaveLabel": "Cancel the leave from {from}",
+      "cancelLeaveLabel": "Cancel leave from {from}",
       "cutShort": "Ended early, it was to {date}. {reason}",
       "takeBackForm": {
         "title": "Take back this leave",

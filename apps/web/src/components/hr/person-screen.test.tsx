@@ -105,7 +105,7 @@ const withLeave = (over: Partial<LeaveRequestRowDto>, active = true) =>
     />,
   );
 const button = (label: string) => new RegExp(`<button[^>]*aria-label="${label}"`);
-const CANCEL = button('Cancel the leave from 07-12-2026');
+const CANCEL = button('Cancel leave from 07-12-2026');
 const TAKE_BACK = button('Take back the leave from 07-12-2026');
 
 describe("a leave on a person's page", () => {

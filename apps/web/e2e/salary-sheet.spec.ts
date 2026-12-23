@@ -257,9 +257,7 @@ test.describe('the salary sheet for the CA', () => {
     await page.goto('/hr/people');
     await (await hydrated(page.getByLabel('Search by name'))).fill(j.person);
     await rowOf(dataGrid(page, 'Staff'), j.person).getByRole('link', { name: j.person }).click();
-    await (
-      await hydrated(page.getByRole('button', { name: `Cancel the leave from ${day}` }))
-    ).click();
+    await (await hydrated(page.getByRole('button', { name: `Cancel leave from ${day}` }))).click();
     const dialog = page.getByRole('dialog', { name: `Cancel ${j.person}'s leave` });
     // One day of leave: there is no part of it to keep.
     await expect(dialog.getByRole('radio')).toHaveCount(0);
