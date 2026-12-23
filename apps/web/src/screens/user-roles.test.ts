@@ -1,4 +1,4 @@
-import { SetUserRolesInput, type UserDto } from '@shakti/contracts';
+import { SetUserRolesInput, type TeamOptionsDto, type UserDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   entityRolesFrom,
@@ -6,6 +6,7 @@ import {
   roleChoicesOf,
   teamNote,
   userActions,
+  type RoleChoice,
 } from './user-roles';
 
 const companies = [{ id: 1 }, { id: 2 }, { id: 3 }];
@@ -65,38 +66,67 @@ describe('the roles form', () => {
 });
 
 describe('what the form says under a team', () => {
-  const needing = ['sales_team_lead'];
+  const named = (id: string, hasLead: boolean) => ({
+    id,
+    entityId: 1,
+    name: 'A team',
+    archivedAt: null,
+    hasLead,
+  });
+  const options: TeamOptionsDto = {
+    teams: [named(team, true), named(otherTeam, false)],
+    rolesNeedingTeam: ['sales_team_lead'],
+    rolesNeedingTarget: ['tele_caller_cc'],
+  };
   const at = (teamId: string | null) => [
     { entityId: 1, roleKey: 'sales_team_lead' as const, teamId },
   ];
   const lead = (teamId: string) => ({ roleKey: 'sales_team_lead', teamId });
+  const caller = (teamId: string) => ({ roleKey: 'tele_caller_cc', teamId });
+  const accounts = (teamId: string) => ({ roleKey: 'accounts', teamId });
 
-  it('says what a changed team does, with the open leads that go along', () => {
-    expect(teamNote(lead(team), 1, at(null), needing, 3)).toEqual({ kind: 'joins', openLeads: 3 });
-    expect(teamNote(lead(otherTeam), 1, at(team), needing, 0)).toEqual({
+  it('says what a changed team does, with the open leads that go along and who will see them', () => {
+    expect(teamNote(lead(team), 1, at(null), options, 3)).toEqual({
+      kind: 'joins',
+      openLeads: 3,
+      sight: 'reaches',
+    });
+    expect(teamNote(caller(otherTeam), 1, at(team), options, 0)).toEqual({
       kind: 'moves',
       openLeads: 0,
+      sight: 'no_lead',
     });
-    expect(teamNote(lead(''), 1, at(team), needing, undefined)).toEqual({
+    expect(teamNote(lead(''), 1, at(team), options, undefined)).toEqual({
       kind: 'leaves',
       openLeads: undefined,
-      needsTeam: true,
+      need: 'team',
     });
   });
 
-  it('says that a role needing a team has none, and nothing of the kind for one that does not', () => {
-    expect(teamNote(lead(''), 1, [], needing, undefined)).toEqual({ kind: 'needs_team' });
-    expect(teamNote({ roleKey: 'accounts', teamId: '' }, 1, [], needing, undefined)).toEqual({
-      kind: 'no_team',
-    });
-    expect(teamNote(lead(team), 1, [], needing, undefined)).toEqual({ kind: 'reaches_team' });
-    expect(teamNote({ roleKey: 'accounts', teamId: team }, 1, [], needing, 0)).toEqual({
-      kind: 'in_team',
-    });
+  it('says what a role loses without a team, and nothing of the kind for one that loses nothing', () => {
+    const none = (choice: RoleChoice) => teamNote(choice, 1, [], options, undefined);
+    expect(none(lead(''))).toEqual({ kind: 'no_team', need: 'team' });
+    expect(none(caller(''))).toEqual({ kind: 'no_team', need: 'target' });
+    expect(none(accounts(''))).toEqual({ kind: 'no_team', need: undefined });
+    expect(none(lead(team))).toEqual({ kind: 'in_team', sight: 'reaches' });
+    expect(none(caller(team))).toEqual({ kind: 'in_team', sight: 'led' });
+    expect(none(caller(otherTeam))).toEqual({ kind: 'in_team', sight: 'no_lead' });
   });
 
   it('counts the leads of somebody who comes back to a company they had left', () => {
-    expect(teamNote(lead(team), 1, [], needing, 2)).toEqual({ kind: 'joins', openLeads: 2 });
+    expect(teamNote(caller(team), 1, [], options, 2)).toEqual({
+      kind: 'joins',
+      openLeads: 2,
+      sight: 'led',
+    });
+  });
+
+  it('warns them that the leads leave their old team when no team is chosen, as the form starts', () => {
+    expect(teamNote(caller(''), 1, [], options, 2)).toEqual({
+      kind: 'leaves',
+      openLeads: 2,
+      need: 'target',
+    });
   });
 });
 
@@ -125,6 +155,12 @@ describe('row actions', () => {
       false,
       false,
     ]);
+  });
+
+  it('offers Move all leads for anybody else, whether or not they still have a role', () => {
+    expect(userActions(user({ entityRoles: [] }), 'me').moveLeads).toBe(true);
+    expect(userActions(user({ status: 'offboarded' }), 'me').moveLeads).toBe(true);
+    expect(userActions(user({ id: 'me' }), 'me').moveLeads).toBe(false);
   });
 
   it('offers no change to the access of a person who also works in a company not being viewed', () => {

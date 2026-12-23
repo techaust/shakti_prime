@@ -25,7 +25,7 @@ import { useEffect, useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { needsEveryCompany, userActions } from '../../screens/user-roles';
+import { needsEveryCompany, roleNeed, userActions } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
@@ -204,7 +204,7 @@ export function UsersScreen({
                   company={companyNames[r.entityId] ?? ''}
                   role={roles(r.roleKey)}
                   team={teamOptions.teams.find((team) => team.id === r.teamId)?.name}
-                  needsTeam={r.teamId === null && teamOptions.rolesNeedingTeam.includes(r.roleKey)}
+                  needsTeam={r.teamId === null && roleNeed(r.roleKey, teamOptions) !== undefined}
                 />
               </li>
             ))}
@@ -412,7 +412,7 @@ export function UsersScreen({
   );
 }
 
-/** A role in a company with its team; No team only where the role is of little use without one. */
+/** A role in a company with its team; No team only where the role loses something without one. */
 function RoleInCompany({
   company,
   role,

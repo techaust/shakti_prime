@@ -76,7 +76,7 @@ export async function resolveEntityRoles(
   const roleIds = new Map(roleRows.map((r) => [r.key, r.id]));
 
   const resolved: EntityRoleRow[] = [];
-  for (const r of entityRoles) {
+  for (const [index, r] of entityRoles.entries()) {
     const roleId = roleIds.get(r.roleKey);
     if (roleId === undefined) {
       throw new DomainError('validation_failed', `role ${r.roleKey} is not available`, {
@@ -104,6 +104,8 @@ export async function resolveEntityRoles(
       if (!team) {
         throw new DomainError('validation_failed', 'team is not a live one of the entity', {
           reason: 'team_missing',
+          // Which of the roles it is, so the form names the company it is about.
+          issues: [{ path: `entityRoles.${String(index)}` }],
         });
       }
       teamName = team.name;

@@ -1034,7 +1034,9 @@ describe('command and query actions answer a result, never a thrown error (revie
     ]);
     expect(ok(await loadTeams()).teams.find((t) => t.id === team.id)).toMatchObject({ people: 1 });
     expect(ok(await listTeamOptions()).teams.map((t) => t.id)).toContain(team.id);
-    expect(ok(await listTeamPeople({ teamId: team.id })).map((p) => p.userId)).toEqual([member.id]);
+    const inIt = ok(await listTeamPeople({ teamId: team.id }));
+    expect(inIt.people.map((p) => p.userId)).toEqual([member.id]);
+    expect(inIt.leadsLeft).toEqual([]);
     expect(ok(await countOpenLeads({ userId: member.id }))).toEqual([]);
     await expect(archiveTeam({ teamId: team.id }, crypto.randomUUID())).resolves.toEqual({
       ok: false,

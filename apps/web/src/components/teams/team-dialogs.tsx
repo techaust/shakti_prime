@@ -55,7 +55,7 @@ function aboutName(failure: CommandFailure | undefined): CommandFailure | undefi
     : failure;
 }
 
-/** Add a team: its company, when more than one is being viewed, and its name. */
+/** Add a team: its company, asked for when more than one is being viewed, and its name. */
 export function NewTeamForm({
   companies,
   onDone,
@@ -68,7 +68,7 @@ export function NewTeamForm({
   const t = useTranslations('teams.addDialog');
   const { run, pending, failure } = useCommand(createTeam);
   const { fieldError, formFailure } = useFieldFailure(aboutName(failure), ['entityId', 'name']);
-  const only = companies.length === 1 ? companies[0]?.id : undefined;
+  const only = companies.length === 1 ? companies[0] : undefined;
   const [missing, setMissing] = useState<{ company: boolean; name: boolean }>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -76,7 +76,7 @@ export function NewTeamForm({
     if (pending) return;
     const data = new FormData(e.currentTarget);
     const name = formText(data, 'name');
-    const entityId = only ?? Number(formText(data, 'entityId'));
+    const entityId = only?.id ?? Number(formText(data, 'entityId'));
     const needs = { company: entityId === 0, name: name === '' };
     setMissing(needs);
     if (needs.company || needs.name) return;
@@ -87,7 +87,9 @@ export function NewTeamForm({
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <DialogHeader>
         <DialogTitle>{t('title')}</DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
+        <DialogDescription>
+          {only === undefined ? t('intro') : t('introCompany', { company: only.name })}
+        </DialogDescription>
       </DialogHeader>
       {only === undefined ? (
         <Field
@@ -173,9 +175,16 @@ export function RenameTeamForm({
   );
 }
 
+/** What the archive says is still on the team, with its number, by the refusal. */
+const IN_THE_WAY: Readonly<Record<string, 'peopleInTeam' | 'leadsOnTeam' | 'workOnTeam'>> = {
+  team_has_people: 'peopleInTeam',
+  team_has_leads: 'leadsOnTeam',
+  team_has_work: 'workOnTeam',
+};
+
 /**
- * Archive: no undo. The command refuses it while anybody is in the team, and the refusal says how
- * many as the server counted them, whatever the list showed.
+ * Archive: no undo. The command refuses it while people, open leads or open work are on the team,
+ * and the refusal says how many as the server counted them, whatever the list showed.
  */
 export function ArchiveTeamForm({
   team,
@@ -188,6 +197,7 @@ export function ArchiveTeamForm({
 }) {
   const t = useTranslations('teams.archiveDialog');
   const { run, pending, failure } = useCommand(archiveTeam);
+  const inTheWay = failure === undefined ? undefined : IN_THE_WAY[failure.error];
   return (
     <form
       onSubmit={(e) => {
@@ -200,11 +210,11 @@ export function ArchiveTeamForm({
         <DialogTitle>{t('title', { name: team.name })}</DialogTitle>
         <DialogDescription>{t('intro')}</DialogDescription>
       </DialogHeader>
-      {failure?.count === undefined ? (
+      {failure?.count === undefined || inTheWay === undefined ? (
         <FailureMessage failure={failure} />
       ) : (
         <p key={failure.attempt} role="alert" className="text-danger text-sm">
-          {t('peopleInTeam', { count: failure.count })}
+          {t(inTheWay, { count: failure.count })}
         </p>
       )}
       <Footer onCancel={onCancel} pending={pending} danger>

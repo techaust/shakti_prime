@@ -361,7 +361,7 @@ function CurrentTargets({ data }: { data: TargetsScreenDto }) {
         {t('heading')}
       </h2>
       {data.current.length === 0 ? (
-        <EmptyState message={t('empty')} />
+        <EmptyState message={t(data.subjects.length === 0 ? 'emptyNobody' : 'empty')} />
       ) : (
         <Table caption={t('caption')} rows={data.current} withSetBy />
       )}

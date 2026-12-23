@@ -20,6 +20,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { archiveTeam, createTeam } from '../../src/commands/admin/teams';
+import { setUserRoles } from '../../src/commands/admin/set-user-roles';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listUsers } from '../../src/queries/admin/list-users';
@@ -91,11 +92,85 @@ describe('Admin › Teams', () => {
       (m) => m<{ name: string }[]>`select name from users where id = ${lead.id}`,
     );
     const row = (await screen()).teams.find((t) => t.id === team.id);
-    expect(row).toMatchObject({ entityId: E, archivedAt: null, people: 2, leads: [name?.name] });
+    expect(row).toMatchObject({
+      entityId: E,
+      archivedAt: null,
+      people: 2,
+      leads: [{ displayName: name?.name, invited: false }],
+      leadsLeft: 0,
+    });
 
-    const people = await asPrincipal(viewing(E), (c) => listTeamPeople(c, { teamId: team.id }));
+    const { people, leadsLeft } = await asPrincipal(viewing(E), (c) =>
+      listTeamPeople(c, { teamId: team.id }),
+    );
     expect(people.map((p) => p.roleKey)).toEqual(['sales_team_lead', 'tele_caller_cc']);
     expect(people[0]?.userId).toBe(lead.id);
+    expect(leadsLeft).toEqual([]);
+  });
+
+  it('marks a team lead who never signed in as invited: nobody leads the team yet', async () => {
+    const team = await newTeam();
+    const lead = await person('sales_team_lead', team.id);
+    const status = (to: string) =>
+      asMigrator((m) => m`update users set status = ${to} where id = ${lead.id}`);
+    const seen = async () => {
+      const row = (await screen()).teams.find((t) => t.id === team.id);
+      const options = await asPrincipal(viewing(E), (c) => listTeamOptions(c));
+      return {
+        invited: row?.leads.map((l) => l.invited),
+        hasLead: options.teams.find((t) => t.id === team.id)?.hasLead,
+      };
+    };
+    await status('invited');
+    expect(await seen()).toEqual({ invited: [true], hasLead: false });
+    await status('active');
+    expect(await seen()).toEqual({ invited: [false], hasLead: true });
+    await status('suspended');
+    expect(await seen()).toEqual({ invited: [], hasLead: false });
+  });
+
+  it('says whose open leads are left on a team they are not in, and which nobody has', async () => {
+    const team = await newTeam();
+    const caller = await createTestPrincipal('tele_caller_cc', [E], { teamId: team.id });
+    const leads: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const made = await run<{ id: string }>(caller, createLead, {
+        entityId: E,
+        pipelineKey: 'farmer_pumps',
+        contact: { name: `Left ${testTag(4)}`, phone: testPhone() },
+        account: { type: 'farm' },
+      });
+      leads.push(made.id);
+    }
+    const left = async () => ({
+      row: (await screen()).teams.find((t) => t.id === team.id)?.leadsLeft,
+      sheet: (await asPrincipal(viewing(E), (c) => listTeamPeople(c, { teamId: team.id })))
+        .leadsLeft,
+    });
+    expect(await left()).toEqual({ row: 0, sheet: [] });
+
+    // They work only in the other company now, whose rows this request does not show.
+    await run(exec, setUserRoles, {
+      userId: caller.id,
+      entityRoles: [{ entityId: OTHER, roleKey: 'tele_caller_cc', teamId: null }],
+    });
+    const [name] = await asMigrator(
+      (m) => m<{ name: string }[]>`select display_name as name from principals
+                                    where id = ${caller.id}`,
+    );
+    const theirs = { userId: caller.id, displayName: name?.name };
+    expect(await left()).toEqual({ row: 3, sheet: [{ ...theirs, openLeads: 3 }] });
+    await asMigrator(async (m) => {
+      await m`update opportunities set owner_id = null where id = ${leads[0] ?? ''}`;
+      await m`update opportunities set state = 'won' where id = ${leads[1] ?? ''}`;
+    });
+    expect(await left()).toEqual({
+      row: 2,
+      sheet: [
+        { ...theirs, openLeads: 1 },
+        { userId: null, displayName: null, openLeads: 1 },
+      ],
+    });
   });
 
   it('keeps to the companies being viewed, and puts archived teams last', async () => {
@@ -141,10 +216,14 @@ describe('Admin › Teams', () => {
     const order = withoutTeam.map((p) => p.gap);
     expect(order.lastIndexOf('sees_own_work')).toBeLessThan(order.indexOf('no_target'));
 
-    const { rolesNeedingTeam } = await asPrincipal(viewing(E), (c) => listTeamOptions(c));
+    const { rolesNeedingTeam, rolesNeedingTarget } = await asPrincipal(viewing(E), (c) =>
+      listTeamOptions(c),
+    );
     expect(rolesNeedingTeam).toContain('sales_team_lead');
     expect(rolesNeedingTeam).not.toContain('tele_caller_cc');
     expect(rolesNeedingTeam).not.toContain('executive');
+    expect(rolesNeedingTarget).toContain('tele_caller_cc');
+    expect(rolesNeedingTarget).not.toContain('accounts');
   });
 });
 

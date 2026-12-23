@@ -1,4 +1,4 @@
-import type { EntityRoleDto, UserDto } from '@shakti/contracts';
+import type { EntityRoleDto, TeamOptionsDto, UserDto } from '@shakti/contracts';
 import type { Route } from 'next';
 
 /** What the roles form holds for a company: a role key, or '' for no access, and the team or ''. */
@@ -49,33 +49,50 @@ function teamChanged(
   return choice.teamId !== (current.find((r) => r.entityId === entityId)?.teamId ?? '');
 }
 
+/** Who sees the work of a person in a team: the person's own role reaches it, its lead, or nobody. */
+export type TeamSight = 'reaches' | 'led' | 'no_lead';
+
+/** What a role loses without a team: its reach over colleagues, or a target of its own. */
+export type RoleNeed = 'team' | 'target' | undefined;
+
+/** The need of a role, from the team options. */
+export function roleNeed(roleKey: string, options: TeamOptionsDto): RoleNeed {
+  const has = (keys: readonly string[]) => keys.includes(roleKey);
+  if (has(options.rolesNeedingTeam)) return 'team';
+  return has(options.rolesNeedingTarget) ? 'target' : undefined;
+}
+
 /**
- * What the form says under a company's team (docs/07-security.md §3.1): what the
- * change does to a person who already works there, before it is saved, or that their role is of
- * little use without a team. `openLeads` is undefined while they are being counted.
+ * What the form says under a company's team (docs/07-security.md §3.1): what the change does to a
+ * person who already works there, before it is saved, and who will see the work; or what their role
+ * loses without a team. `openLeads` is undefined while they are being counted.
  */
 export type TeamNote =
-  | { kind: 'joins' | 'moves'; openLeads: number | undefined }
-  | { kind: 'leaves'; openLeads: number | undefined; needsTeam: boolean }
-  | { kind: 'needs_team' | 'no_team' | 'reaches_team' | 'in_team' };
+  | { kind: 'joins' | 'moves'; openLeads: number | undefined; sight: TeamSight }
+  | { kind: 'leaves'; openLeads: number | undefined; need: RoleNeed }
+  | { kind: 'in_team'; sight: TeamSight }
+  | { kind: 'no_team'; need: RoleNeed };
 
 export function teamNote(
   choice: RoleChoice,
   entityId: number,
   current: readonly EntityRoleDto[],
-  rolesNeedingTeam: readonly string[],
+  options: TeamOptionsDto,
   openLeads: number | undefined,
 ): TeamNote {
   const row = current.find((r) => r.entityId === entityId);
-  const needsTeam = rolesNeedingTeam.includes(choice.roleKey);
+  const need = roleNeed(choice.roleKey, options);
+  const team = options.teams.find((t) => t.id === choice.teamId);
+  const sight = need === 'team' ? 'reaches' : team?.hasLead === true ? 'led' : 'no_lead';
   // Somebody back in a company they left can still own leads there, which go along too.
   const worksThere = row !== undefined || (openLeads ?? 0) > 0;
-  if (worksThere && teamChanged(choice, entityId, current)) {
-    if (choice.teamId === '') return { kind: 'leaves', openLeads, needsTeam };
-    return { kind: (row?.teamId ?? null) === null ? 'joins' : 'moves', openLeads };
+  // The form starts such a person on No team, and saving it takes the leads off their old team.
+  const back = row === undefined && (openLeads ?? 0) > 0;
+  if (worksThere && (back || teamChanged(choice, entityId, current))) {
+    if (choice.teamId === '') return { kind: 'leaves', openLeads, need };
+    return { kind: (row?.teamId ?? null) === null ? 'joins' : 'moves', openLeads, sight };
   }
-  if (choice.teamId !== '') return { kind: needsTeam ? 'reaches_team' : 'in_team' };
-  return { kind: needsTeam ? 'needs_team' : 'no_team' };
+  return choice.teamId === '' ? { kind: 'no_team', need } : { kind: 'in_team', sight };
 }
 
 /** The address that opens Team members with a person's row first. */
@@ -102,7 +119,7 @@ export function userActions(user: UserDto, selfId: string) {
     reactivate: access && user.status === 'suspended',
     resetAuthenticator: access && !gone && user.twoFactorEnabled,
     liftLock: !self && !gone,
-    // Leads move out of a person who works on them in some company; the screen checks the rest.
-    moveLeads: !self && user.entityRoles.length > 0,
+    // Somebody who lost their role in a company can still own open leads there.
+    moveLeads: !self,
   };
 }

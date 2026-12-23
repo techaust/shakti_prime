@@ -6,14 +6,14 @@ import {
   STAFF_ROLE_KEYS,
   StaffRoleKeySchema,
   TeamOptionsDto,
-  TeamPersonDto,
+  TeamPeopleDto,
   TeamsScreenDto,
   type PermissionGrant,
   type StaffRoleKey,
   type TeamGap,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { needsTeam } from '../../auth/needs-team';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
@@ -79,18 +79,48 @@ export async function listTeamOptions(ctx: AdminContext): Promise<TeamOptionsDto
     .from(t)
     .where(inArray(t.entityId, [...ctx.entityIds]))
     .orderBy(...teamOrder);
+  const uer = schema.userEntityRoles;
+  const u = schema.users;
+  const r = schema.roles;
+  const led = await ctx.tx
+    .selectDistinct({ teamId: uer.teamId })
+    .from(uer)
+    .innerJoin(r, and(eq(r.id, uer.roleId), eq(r.key, 'sales_team_lead')))
+    .innerJoin(u, and(eq(u.id, uer.userId), eq(u.status, 'active')))
+    .where(and(inArray(uer.entityId, [...ctx.entityIds]), isNotNull(uer.teamId)));
+  const hasLead = new Set(led.map((row) => row.teamId));
   const gaps = await gapsByRole(ctx);
   return TeamOptionsDto.parse({
-    teams: teams.map((row) => ({ ...row, archivedAt: row.archivedAt?.toISOString() ?? null })),
+    teams: teams.map((row) => ({
+      ...row,
+      archivedAt: row.archivedAt?.toISOString() ?? null,
+      hasLead: hasLead.has(row.id),
+    })),
     rolesNeedingTeam: [...gaps].filter(([, gap]) => gap === 'sees_own_work').map(([key]) => key),
+    rolesNeedingTarget: [...gaps].filter(([, gap]) => gap === 'no_target').map(([key]) => key),
   });
 }
 
 /**
+ * An open lead, one set aside for later included, whose owner is not in the lead's team: the owner
+ * lost their role in the company or has left, or nobody has it. No change of roles takes it along.
+ */
+const leftOnItsTeam = and(
+  inArray(schema.opportunities.state, ['open', 'nurture']),
+  isNull(schema.opportunities.archivedAt),
+  sql`not exists (
+    select 1 from ${schema.userEntityRoles} uer
+      join ${schema.users} u on u.id = uer.user_id and u.status <> 'offboarded'
+     where uer.user_id = ${schema.opportunities.ownerId}
+       and uer.team_id = ${schema.opportunities.teamId})`,
+);
+
+/**
  * Admin › Teams (`admin.users.write` at group scope): the teams of the request's companies in one
- * query, each with who leads it and how many are in it, and the people who can sign in whose role
- * wants a team and who have none, those who see only their own work first. A person who has left
- * counts nowhere, as the archive counts them.
+ * query, each with who leads it and how many are in it; the open leads left on a team by people who
+ * are not in it, which keep it from being archived; and the people whose role wants a team and who
+ * have none, those who see only their own work first. A person who has left counts nowhere, as the
+ * archive counts them; a team lead who never signed in is marked as invited.
  */
 export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
   checkAdministrator(ctx);
@@ -103,8 +133,9 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
     .select({
       ...teamColumns,
       people: sql<number>`count(${uer.id}) filter (where ${u.status} is distinct from 'offboarded')::int`,
-      leads: sql<string[]>`coalesce(
-        json_agg(${u.name} order by ${u.name}) filter (
+      leads: sql<{ displayName: string; invited: boolean }[]>`coalesce(
+        json_agg(json_build_object('displayName', ${u.name}, 'invited', ${u.status} = 'invited')
+                 order by ${u.name}) filter (
           where ${r.key} = 'sales_team_lead' and ${u.status} in ('invited', 'active')),
         '[]')`,
     })
@@ -115,6 +146,14 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
     .where(inArray(t.entityId, entities))
     .groupBy(t.id)
     .orderBy(...teamOrder);
+
+  const o = schema.opportunities;
+  const leftRows = await ctx.tx
+    .select({ teamId: o.teamId, openLeads: sql<number>`count(*)::int` })
+    .from(o)
+    .where(and(inArray(o.entityId, entities), isNotNull(o.teamId), leftOnItsTeam))
+    .groupBy(o.teamId);
+  const left = new Map(leftRows.map((row) => [row.teamId, row.openLeads]));
 
   const gaps = await gapsByRole(ctx);
   const without =
@@ -143,7 +182,11 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
     gap: gaps.get(StaffRoleKeySchema.parse(row.roleKey)),
   }));
   return TeamsScreenDto.parse({
-    teams: teams.map((row) => ({ ...row, archivedAt: row.archivedAt?.toISOString() ?? null })),
+    teams: teams.map((row) => ({
+      ...row,
+      archivedAt: row.archivedAt?.toISOString() ?? null,
+      leadsLeft: left.get(row.id) ?? 0,
+    })),
     withoutTeam: [
       ...withGap.filter((row) => row.gap === 'sees_own_work'),
       ...withGap.filter((row) => row.gap === 'no_target'),
@@ -151,16 +194,16 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
   });
 }
 
-/** The people in one team of the request's companies, whoever leads it first, then by name. */
-export async function listTeamPeople(
-  ctx: AdminContext,
-  rawInput: unknown,
-): Promise<TeamPersonDto[]> {
+/**
+ * The people in one team of the request's companies, whoever leads it first, then by name, and
+ * whose open leads are still on it though they are not in it, so the leads can be moved.
+ */
+export async function listTeamPeople(ctx: AdminContext, rawInput: unknown): Promise<TeamPeopleDto> {
   const input = parseQueryInput(ListTeamPeopleInput, rawInput, 'admin.teams.people');
   checkAdministrator(ctx);
   const t = schema.teams;
   const [team] = await ctx.tx
-    .select({ id: t.id })
+    .select({ id: t.id, entityId: t.entityId })
     .from(t)
     .where(and(eq(t.id, input.teamId), inArray(t.entityId, [...ctx.entityIds])))
     .limit(1);
@@ -172,14 +215,27 @@ export async function listTeamPeople(
   const uer = schema.userEntityRoles;
   const u = schema.users;
   const r = schema.roles;
-  const rows = await ctx.tx
+  const people = await ctx.tx
     .select({ userId: u.id, displayName: u.name, roleKey: r.key, status: u.status })
     .from(uer)
     .innerJoin(u, and(eq(u.id, uer.userId), ne(u.status, 'offboarded')))
     .innerJoin(r, eq(r.id, uer.roleId))
     .where(eq(uer.teamId, team.id))
     .orderBy(sql`${r.key} <> 'sales_team_lead'`, asc(u.name), asc(u.id));
-  return rows.map((row) => TeamPersonDto.parse(row));
+  const o = schema.opportunities;
+  const p = schema.principals;
+  const leadsLeft = await ctx.tx
+    .select({
+      userId: o.ownerId,
+      displayName: p.displayName,
+      openLeads: sql<number>`count(*)::int`,
+    })
+    .from(o)
+    .leftJoin(p, eq(p.id, o.ownerId))
+    .where(and(eq(o.entityId, team.entityId ?? 0), eq(o.teamId, team.id), leftOnItsTeam))
+    .groupBy(o.ownerId, p.displayName)
+    .orderBy(sql`${o.ownerId} is null`, asc(p.displayName), asc(o.ownerId));
+  return TeamPeopleDto.parse({ people, leadsLeft });
 }
 
 /**

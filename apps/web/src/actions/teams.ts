@@ -9,7 +9,7 @@ import {
   type OpenLeadsDto,
   type TeamDto,
   type TeamOptionsDto,
-  type TeamPersonDto,
+  type TeamPeopleDto,
   type TeamsScreenDto,
 } from '@shakti/contracts';
 import {
@@ -62,7 +62,7 @@ export async function renameTeam(
   });
 }
 
-/** Refused while anybody is in the team; the answer then carries how many (`count`). */
+/** Refused while people, open leads or open work are on the team; the answer says how many. */
 export async function archiveTeam(
   rawInput: unknown,
   idempotencyKey?: unknown,
@@ -103,8 +103,8 @@ export async function listTeamOptions(): Promise<ActionResult<TeamOptionsDto>> {
   });
 }
 
-/** The people in one team. */
-export async function listTeamPeople(rawInput: unknown): Promise<ActionResult<TeamPersonDto[]>> {
+/** The people in one team, and whose open leads are left on it. */
+export async function listTeamPeople(rawInput: unknown): Promise<ActionResult<TeamPeopleDto>> {
   return toResult('listTeamPeople', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();

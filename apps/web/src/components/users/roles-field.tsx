@@ -9,7 +9,9 @@ import {
   teamNote,
   type RoleChoice,
   type RoleChoices,
+  type RoleNeed,
   type TeamNote,
+  type TeamSight,
 } from '../../screens/user-roles';
 
 /**
@@ -28,6 +30,7 @@ export function RolesField({
   choices,
   onChange,
   error,
+  errorRow,
 }: {
   idPrefix: string;
   companies: readonly { id: number; name: string }[];
@@ -40,9 +43,13 @@ export function RolesField({
   choices: RoleChoices;
   onChange: (next: RoleChoices) => void;
   error?: ReactNode;
+  /** Which of the chosen roles the error is about, in the order they are sent; the whole set else. */
+  errorRow?: number | undefined;
 }) {
   const t = useTranslations('users.rolesField');
   const roles = useTranslations('roles');
+  const chosen = companies.filter((c) => (choices[c.id]?.roleKey ?? '') !== '');
+  const errorCompany = errorRow === undefined ? undefined : chosen[errorRow]?.id;
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="text-text-muted mb-1 text-sm font-medium">{t('legend')}</legend>
@@ -62,7 +69,7 @@ export function RolesField({
               id={`${idPrefix}-${String(c.id)}`}
               label={c.name}
               // The one message about the whole set sits under the first company.
-              error={index === 0 ? error : undefined}
+              error={index === 0 && errorCompany === undefined ? error : undefined}
             >
               <Select
                 value={choice.roleKey}
@@ -82,6 +89,7 @@ export function RolesField({
               <Field
                 id={`${idPrefix}-team-${String(c.id)}`}
                 label={t('team', { company: c.name })}
+                error={errorCompany === c.id ? error : undefined}
                 helper={
                   // Read out when it changes: the choice above it decides what it says.
                   <span aria-live="polite">
@@ -90,7 +98,7 @@ export function RolesField({
                         choice,
                         c.id,
                         current,
-                        teamOptions.rolesNeedingTeam,
+                        teamOptions,
                         openLeads === undefined
                           ? undefined
                           : (openLeads.find((x) => x.entityId === c.id)?.openLeads ?? 0),
@@ -128,24 +136,46 @@ function TeamNoteText({ note, noTeams }: { note: TeamNote; noTeams: boolean }) {
   switch (note.kind) {
     case 'joins':
     case 'moves':
-      return <MovedWork kind={note.kind} openLeads={note.openLeads} />;
+      return (
+        <>
+          <MovedWork kind={note.kind} openLeads={note.openLeads} /> {t(SEEN[note.sight])}
+        </>
+      );
     case 'leaves':
       return (
         <>
           <MovedWork kind={note.kind} openLeads={note.openLeads} />
-          {note.needsTeam ? ` ${t('needsTeam')}` : null}
+          {note.need === undefined ? null : ` ${t(NEEDS[note.need])}`}
         </>
       );
-    case 'needs_team':
-      return noTeams ? `${t('needsTeam')} ${t('noTeams')}` : t('needsTeam');
-    case 'no_team':
-      return noTeams ? t('noTeams') : t('noTeam');
-    case 'reaches_team':
-      return t('reachesTeam');
+    case 'no_team': {
+      if (note.need === undefined) return noTeams ? t('noTeams') : t('noTeam');
+      return noTeams ? `${t(NEEDS[note.need])} ${t('noTeams')}` : t(NEEDS[note.need]);
+    }
     case 'in_team':
-      return t('inTeam');
+      return t(SEES[note.sight]);
   }
 }
+
+/** Who will see the work that goes along. */
+const SEEN = {
+  reaches: 'reachesTeam',
+  led: 'leadSees',
+  no_lead: 'nobodyLeads',
+} as const satisfies Record<TeamSight, string>;
+
+/** What being in the team means. */
+const SEES = {
+  reaches: 'reachesTeam',
+  led: 'inTeam',
+  no_lead: 'noLead',
+} as const satisfies Record<TeamSight, string>;
+
+/** What the role loses without a team. */
+const NEEDS = {
+  team: 'needsTeam',
+  target: 'needsTarget',
+} as const satisfies Record<NonNullable<RoleNeed>, string>;
 
 /** What goes along with a change of team, with the number of open leads once it is known. */
 function MovedWork({

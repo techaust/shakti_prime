@@ -1026,7 +1026,9 @@
     "inventory_report_too_large": "This report has more than 10,000 rows to download. Narrow the filters, then try again.",
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
     "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
-    "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company."
+    "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company.",
+    "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
+    "team_has_work": "Open tasks or chats are still on this team. Ask a General Manager of the company to finish them first, then archive it."
   },
   "auth": {
     "signIn": {
@@ -1333,7 +1335,8 @@
       "waiting": "Leads waiting",
       "openQueue": "Open your calls",
       "targetsHeading": "Your targets",
-      "targetsEmpty": "No target is set for you yet. Your team lead sets your targets, and they show here with your progress."
+      "targetsEmpty": "No target is set for you yet. Your team lead sets your targets, and they show here with your progress.",
+      "targetsNoTeam": "No target can be set for you until you are in a team. Ask an Executive to add you to one."
     },
     "lead": {
       "teamHeading": "Your team",
@@ -2630,7 +2633,7 @@
     "archived": "Archived",
     "noLead": "No team lead",
     "peopleCount": "{count, plural, =0 {No one} one {# person} other {# people}}",
-    "peopleLabel": "{count, plural, one {# person} other {# people}} in {name}",
+    "peopleLabel": "{count, plural, =0 {No one} one {# person} other {# people}} in {name}",
     "columns": {
       "name": "Team",
       "company": "Company",
@@ -2643,7 +2646,8 @@
       "heading": "{count, plural, one {1 person needs a team} other {# people need a team}}",
       "sees_own_work": "Without a team, these people see only their own work:",
       "no_target": "These people take calls. No target can be set for them until they are in a team:",
-      "roleIn": "{role}, {company}"
+      "roleIn": "{role}, {company}",
+      "showAll": "Show all {count}"
     },
     "addDialog": {
       "title": "Add a team",
@@ -2655,7 +2659,8 @@
       "nameHelper": "A name your staff will know, such as the town or the kind of work.",
       "needsName": "Enter a name for the team.",
       "submit": "Add team",
-      "done": "{name} is added. Choose it for each person in Team members."
+      "done": "{name} is added. Choose it for each person in Team members.",
+      "introCompany": "The team will belong to {company}. Once it is made, choose it for each person in Team members."
     },
     "renameDialog": {
       "title": "Rename {name}",
@@ -2668,14 +2673,27 @@
       "intro": "The team can't be chosen any more. Past targets keep its name. You can't undo this, but a new team can take the name.",
       "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in Team members, then archive it.} other {# people are still in this team. Move them to another team in Team members, then archive it.}}",
       "submit": "Archive team",
-      "done": "{name} is archived."
+      "done": "{name} is archived.",
+      "leadsOnTeam": "{count, plural, one {1 open lead is still on this team. Its owner is no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.} other {# open leads are still on this team. Their owners are no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.}}",
+      "workOnTeam": "{count, plural, one {1 open task or chat is still on this team. Ask a General Manager of the company to finish it on the customer's page, then archive the team.} other {# open tasks and chats are still on this team. Ask a General Manager of the company to finish them on the customers' pages, then archive the team.}}"
     },
     "peopleSheet": {
       "title": "People in {name}",
       "intro": "Open a person to change their team in Team members.",
       "loading": "Loading the people in this team",
-      "empty": "No one is in this team."
-    }
+      "empty": "No one is in this team.",
+      "leftHeading": "Open leads left behind",
+      "leftIntro": "These people are not in the team any more, but their open leads are still on it. Move the leads before you archive the team.",
+      "leftBy": "{count, plural, one {# open lead} other {# open leads}}",
+      "leftUnnamed": "Someone no longer here",
+      "leftNobody": "{count, plural, one {1 open lead has no owner. Give it to someone on Leads.} other {# open leads have no owner. Give each one to someone on Leads.}}",
+      "openLeads": "Open Leads",
+      "moveLeads": "Move all leads",
+      "moveLeadsOf": "Move all leads of {name}",
+      "retry": "Try again"
+    },
+    "leadInvited": "{name} (invited)",
+    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}"
   },
   "users": {
     "title": "Team members",
@@ -2723,16 +2741,20 @@
       "note": {
         "reachesTeam": "This person sees the leads, customers and calls of this team.",
         "inTeam": "The team lead of this team sees this person's leads, customers and calls.",
+        "noLead": "This team has no team lead yet. Once it has one, they see this person's leads, customers and calls.",
+        "leadSees": "The team lead will see them.",
+        "nobodyLeads": "This team has no team lead yet, so no team lead sees them until it has one.",
         "noTeam": "Choose a team if this person works in one.",
         "noTeams": "This company has no team yet. Add one on the Teams page first.",
         "needsTeam": "Without a team, this person sees only their own work.",
-        "joins": "{count, plural, =0 {They have no open leads to take along.} one {Their 1 open lead goes along, with their customers and open tasks. The team lead will see them.} other {Their # open leads go along, with their customers and open tasks. The team lead will see them.}}",
-        "moves": "{count, plural, =0 {They have no open leads to take along.} one {Their 1 open lead goes along, with their customers and open tasks. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers and open tasks. If the leads should stay with the old team, use Move all leads first.}}",
-        "leaves": "{count, plural, =0 {They have no open leads. No team lead will see their new work.} one {Their 1 open lead, their customers and open tasks leave the team with them. No team lead will see this work.} other {Their # open leads, their customers and open tasks leave the team with them. No team lead will see this work.}}",
+        "needsTarget": "No target can be set for this person until they are in a team.",
+        "joins": "{count, plural, =0 {Their customers, orders, tasks and chats go along.} one {Their 1 open lead goes along, with their customers, orders, tasks and chats.} other {Their # open leads go along, with their customers, orders, tasks and chats.}}",
+        "moves": "{count, plural, =0 {Their customers, orders, tasks and chats go along.} one {Their 1 open lead goes along, with their customers, orders, tasks and chats. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers, orders, tasks and chats. If the leads should stay with the old team, use Move all leads first.}}",
+        "leaves": "{count, plural, =0 {Their customers, orders, tasks and chats leave the team with them. No team lead will see this work.} one {Their 1 open lead leaves the team with them, and so do their customers, orders, tasks and chats. No team lead will see this work.} other {Their # open leads leave the team with them, and so do their customers, orders, tasks and chats. No team lead will see this work.}}",
         "uncounted": {
-          "joins": "Their leads, customers and open tasks go along. The team lead will see them.",
-          "moves": "Their leads, customers and open tasks go along. If the leads should stay with the old team, use Move all leads first.",
-          "leaves": "Their leads, customers and open tasks leave the team with them. No team lead will see this work."
+          "joins": "Their leads, customers, orders, tasks and chats go along.",
+          "moves": "Their leads, customers, orders, tasks and chats go along. If the leads should stay with the old team, use Move all leads first.",
+          "leaves": "Their leads, customers, orders, tasks and chats leave the team with them. No team lead will see this work."
         }
       }
     },
@@ -5574,7 +5596,7 @@
       "removeTag": "Remove the tag {name}",
       "sizeLead": "Size this lead",
       "hideSizing": "Hide sizing",
-      "unreviewedSizing": "{kind} sizing: outside limits, and no one is there to review it. Ask an Executive to add a team lead or a General Manager in this company, then work out the size again.",
+      "unreviewedSizing": "{kind} sizing: outside limits, and no one is there to review it. Another Executive or a General Manager of this company must review it. Once one is there, work out the size again.",
       "makeQuote": "Make a quote"
     },
     "timeline": {
@@ -6846,7 +6868,7 @@
       "savedAt": "Worked out on <time>{when}</time>",
       "inBounds": "Within limits",
       "outOfBounds": "Outside limits",
-      "nobodyToReview": "No one is there to review this sizing. Ask an Executive to add a team lead or a General Manager in this company, then work out the size again.",
+      "nobodyToReview": "No one is there to review this sizing. Another Executive or a General Manager of this company must review it. Once one is there, work out the size again.",
       "advice": "Advice",
       "headTitle": "Total height to lift",
       "staticHead": "Water level and outlet height",
@@ -8566,7 +8588,8 @@
     "current": {
       "heading": "Targets now",
       "caption": "Targets in force today",
-      "empty": "No targets are set yet. Choose who it is for and what to count above."
+      "empty": "No targets are set yet. Choose who it is for and what to count above.",
+      "emptyNobody": "No targets are set yet."
     },
     "history": {
       "heading": "Recently set",
