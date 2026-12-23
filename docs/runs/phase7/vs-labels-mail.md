@@ -268,7 +268,11 @@ The letter says the same words in the same order, with the address behind one bu
 - The label pictures are named in the report above.
 
 **Checks,** with `main` at e5d2ea37d (#472, vs-shared, taken in by a merge commit; its migrations end at 0446):
-CHECKS
+- `pnpm typecheck` 12 of 12; unit tests web 2,795 passed and 1 skipped, domain 4,402 passed; `copy-lint`, `format:check` and `pnpm build` pass; `js-budget` 137 pages within budget; ESLint with no warning on `apps/web/src/print`, `src/mail`, `src/auth`, `src/workers`, `apps/web/tests`, `apps/web/e2e`, and in `packages/domain` on `src/ports`, `src/queries/admin` and `tests/queries`.
+- **The two bin journeys that failed in the first lane pass** on the fresh database, before any suite filled it: the whole of `labels.spec.ts`, 24 passed. After `main` came in: `mail`, `labels`, `print` and `public.spec.ts`, desktop light, pictures not compared, 80 passed.
+- `main` brought a rule that reads `src/` for classes no token makes; it took the token's name `accent-fg` in `letter.ts` for a class. The rule is as it was; the letter now asks for the colour by its ground. The picture of email 4 is the same to the byte at both widths; unit tests, typecheck, lint and `mail.spec.ts` (47 passed) were run again after it.
+SECURITY
+- `check-doc-links.py` names one thing, not of this slice: `vs-kit.md` is linked from nowhere.
 
 **Decisions taken, for the lead to read**
 1. Email 4's subject is the drawing's, "Someone typed a wrong password…", in place of "Someone tried to sign in…".
