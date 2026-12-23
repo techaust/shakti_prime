@@ -391,8 +391,19 @@ import {
 } from '../../src/queries/reports/index';
 // RP1b margins, job-cost variance and incentive statements.
 import { homeMargins, homeMarginsGroup } from '../../src/queries/home/margins';
-import { readIncentiveStatements, readJobCostVariance } from '../../src/queries/reports/index';
-import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
+import {
+  readIncentiveStatements,
+  readJobCostsAgainstBudget,
+  readJobCostVariance,
+  readLeadsAndOrders,
+  readReportPage,
+} from '../../src/queries/reports/index';
+import {
+  myProgress,
+  targetsGrid,
+  targetsScreen,
+  teamProgress,
+} from '../../src/queries/sales/targets';
 import {
   listAccountThreads,
   listWaitingThreads,
@@ -771,6 +782,30 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
   // RP1a the report library: each report of company 1 over a year to the clock.
   readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  // The report pages: the same reads over a year, with the year before beside them.
+  readLeadsAndOrders: (ctx) =>
+    readLeadsAndOrders(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2025-12-02', to: '2026-12-01', groupBy: 'segment' },
+    }),
+  readReportPage: (ctx) =>
+    readReportPage(
+      ctx,
+      {
+        report: 'project_cycle',
+        entityId: 1,
+        period: 'dates',
+        filters: { from: '2025-12-02', to: '2026-12-01', kind: 'farmer_pumps' },
+      },
+      new Date(NOW),
+    ),
+  readJobCostsAgainstBudget: (ctx) =>
+    readJobCostsAgainstBudget(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2026-01-01', to: '2026-12-31' },
+    }),
   // RP1b: the job-cost variance over FN6's fixed period, and a month's incentive statements.
   readJobCostVariance: (ctx) =>
     readJobCostVariance(ctx, {
@@ -1030,6 +1065,7 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   myProgress: (ctx) => myProgress(ctx, {}, new Date(NOW)),
   teamProgress: (ctx) => teamProgress(ctx, { entityId: 1, period: 'week' }, new Date(NOW)),
   targetsScreen: (ctx) => targetsScreen(ctx, { entityId: 1 }, new Date(NOW)),
+  targetsGrid: (ctx) => targetsGrid(ctx, { entityId: 1 }, new Date(NOW)),
   homeCaller: (ctx) => homeCaller(ctx, new Date(NOW)),
   homePipeline: (ctx) => homePipeline(ctx),
   homeResponseTimes: (ctx) => homeResponseTimes(ctx, new Date(NOW)),

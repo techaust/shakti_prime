@@ -1,4 +1,10 @@
-import { hasGrant, newId, type Principal, type TargetDto, type TargetsGridDto } from '@shakti/contracts';
+import {
+  hasGrant,
+  newId,
+  type Principal,
+  type TargetDto,
+  type TargetsGridDto,
+} from '@shakti/contracts';
 import { loadUserGrants } from '@shakti/db/grants';
 import {
   asMigrator,
@@ -585,7 +591,9 @@ describe('the grid of the Targets page', () => {
       ['caller', 'Grid Lead'],
       ['caller', 'Grid Slow'],
     ]);
-    expect(dto.rows.every((r) => r.cells.map((c) => c.metric).join() === 'calls,qualified,orders,kw')).toBe(true);
+    expect(
+      dto.rows.every((r) => r.cells.map((c) => c.metric).join() === 'calls,qualified,orders,kw'),
+    ).toBe(true);
     // Nine of ten is past the 19 days of 31 gone by yesterday; two of 40, carried over from April, is not.
     expect(cell(dto, ahead.id)).toEqual({
       metric: 'calls',
@@ -604,8 +612,18 @@ describe('the grid of the Targets page', () => {
       lastTarget: 40,
     });
     // The team's figure is its callers' together, and it had no target last month.
-    expect(cell(dto, team)).toMatchObject({ target: 50, actual: 11, behind: true, lastTarget: null });
-    expect(cell(dto, lead.id)).toMatchObject({ target: null, actual: 0, fraction: null, behind: false });
+    expect(cell(dto, team)).toMatchObject({
+      target: 50,
+      actual: 11,
+      behind: true,
+      lastTarget: null,
+    });
+    expect(cell(dto, lead.id)).toMatchObject({
+      target: null,
+      actual: 0,
+      fraction: null,
+      behind: false,
+    });
     expect(dto.history[0]).toMatchObject({ setByName: 'Grid Lead' });
   });
 
@@ -620,48 +638,45 @@ describe('the grid of the Targets page', () => {
     for (const m of progress?.team ?? []) expect(cell(dto, team, m.metric)).toMatchObject(m);
   });
 
-  it('counts the calendar days until the company records a holiday or a day off', async () => {
-    const recorded = async () =>
-      asMigrator(
-        (m) => m<{ n: number }[]>`
-          select (select count(*) from holidays where on_date between ${MAY} and '2031-05-31'
-                    and (entity_id is null or entity_id = ${E}))::int
-               + (select count(*) from shifts where archived_at is null
-                    and (entity_id is null or entity_id = ${E}))::int as n`,
-      );
-    expect((await recorded())[0]?.n, 'a fresh company').toBe(0);
-    expect((await grid(lead)).gone).toEqual({
-      rule: 'calendar_days',
-      byToday: 20 / 31,
-      byYesterday: 19 / 31,
-    });
-    const rows = { shift: newId(), group: newId(), holiday: newId(), other: newId() };
-    await asMigrator(async (m) => {
-      await m`insert into shifts (id, entity_id, name, start_time, end_time, weekly_off_days, created_by)
-        values (${rows.shift}, ${E}, ${`Grid shift ${rows.shift}`}, '09:00', '18:00', '{7}', ${lead.id})`;
-      // A holiday of the group, one of the company, and another company's, which is not theirs.
-      await m`insert into holidays (id, entity_id, on_date, name, created_by) values
-        (${rows.group}, null, '2031-05-01', 'Labour Day', ${lead.id}),
-        (${rows.holiday}, ${E}, '2031-05-26', 'Company day', ${lead.id}),
-        (${rows.other}, 1, '2031-05-13', 'Another company', ${lead.id})`;
-    });
-    try {
-      // May 2031 has Sundays on 4, 11, 18 and 25: 27 other days, less the two holidays.
-      const dto = await grid(lead);
-      expect(dto.gone).toEqual({
-        rule: 'working_days',
-        byToday: 16 / 25,
-        byYesterday: 15 / 25,
-      });
-      // The Executive acts in every company, and the other company's holiday is still not counted.
-      const everywhere = await createTestPrincipal('executive', [1, 2, 3, 4], { id: exec.id });
-      expect((await grid(everywhere)).gone).toEqual(dto.gone);
-    } finally {
-      await asMigrator(async (m) => {
-        await m`delete from holidays where id in (${rows.group}, ${rows.holiday}, ${rows.other})`;
-        await m`delete from shifts where id = ${rows.shift}`;
-      });
-    }
+  it('counts the calendar days until the company records a holiday or a day off, then the working days', async () => {
+    // Other files leave shifts in this company, so the days off are set inside one transaction,
+    // by an Executive of every company, and nothing of it is kept.
+    const everywhere = await createTestPrincipal('executive', [1, 2, 3, 4], { id: exec.id });
+    const undone = new Error('undone');
+    const seen: TargetsGridDto['gone'][] = [];
+    await expect(
+      asPrincipal(everywhere, async (ctx) => {
+        const gone = async () => {
+          seen.push((await targetsGrid(ctx, { entityId: E }, AT)).gone);
+        };
+        const by = everywhere.id;
+        const holiday = (entityId: number | null, on: string, name: string) =>
+          ctx.tx
+            .execute(sql`insert into holidays (id, entity_id, on_date, name, created_by, updated_by)
+            values (${newId()}, ${entityId}, ${on}, ${name}, ${by}, ${by})`);
+        await ctx.tx.execute(sql`update shifts set archived_at = now(), updated_by = ${by}
+          where archived_at is null`);
+        // Another company's holiday is not theirs.
+        await holiday(1, '2031-05-13', 'Another company');
+        await gone();
+        await ctx.tx.execute(sql`
+          insert into shifts (id, entity_id, name, start_time, end_time, lunch_min, grace_min,
+                              weekly_off_days, created_by, updated_by)
+          values (${newId()}, ${E}, 'Grid day', '09:00', '18:00', 30, 10, '{7}', ${by}, ${by}),
+                 (${newId()}, ${E}, 'Grid late', '12:00', '21:00', 30, 10, '{1,7}', ${by}, ${by}),
+                 (${newId()}, 1, 'Grid elsewhere', '09:00', '18:00', 30, 10, '{}', ${by}, ${by})`);
+        // A holiday of the group and one of the company.
+        await holiday(null, '2031-05-01', 'Labour Day');
+        await holiday(E, '2031-05-26', 'Company day');
+        await gone();
+        throw undone;
+      }),
+    ).rejects.toBe(undone);
+    // May 2031 has Sundays on 4, 11, 18 and 25: 27 other days, less the two holidays.
+    expect(seen).toEqual([
+      { rule: 'calendar_days', byToday: 20 / 31, byYesterday: 19 / 31 },
+      { rule: 'working_days', byToday: 16 / 25, byYesterday: 15 / 25 },
+    ]);
   });
 
   it('says of nobody that they are behind today, nor in a period that has not begun', async () => {

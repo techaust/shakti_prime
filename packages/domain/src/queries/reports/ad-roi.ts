@@ -1,14 +1,12 @@
 import { AdRoiDto, AdRoiInput, REPORT_ROWS_MAX } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { parseQueryInput } from '../parse-input';
-import { periodLeadsSql } from './funnel';
+import { leadsWithOrdersSql, ORDER_FIGURES, type OrderFiguresRow } from './lead-figures';
 import { capRows, reportPeriod, requireReport, type ReportCtx } from './shared';
 
-interface FiguresRow {
+interface FiguresRow extends OrderFiguresRow {
   leads: number;
   won: number;
-  orders: number;
-  orders_value: string;
 }
 
 /**
@@ -26,19 +24,10 @@ export async function readAdRoi(
   const input = parseQueryInput(AdRoiInput, raw, 'reports.ad_roi');
   requireReport(ctx, input.entityId, 'ad_roi');
   const period = reportPeriod(input, now);
-  const leads = sql`
-    select x.source_id, x.campaign, x.state, so.orders, so.orders_value
-      from (${periodLeadsSql(input.entityId, period, null)}) x
-      left join lateral (
-        select count(*)::int as orders, sum(so.grand_total) as orders_value
-          from sales_orders so
-         where so.opportunity_id = x.id and so.entity_id = x.entity_id
-           and so.confirmed_at is not null and so.state <> 'cancelled') so on true`;
+  const leads = leadsWithOrdersSql(input.entityId, period, null);
   const figures = sql`
     count(*)::int as leads,
-    count(*) filter (where l.state = 'won')::int as won,
-    coalesce(sum(l.orders), 0)::int as orders,
-    coalesce(sum(l.orders_value), 0)::numeric(14, 2)::text as orders_value`;
+    count(*) filter (where l.state = 'won')::int as won, ${ORDER_FIGURES}`;
   const [rows, totals] = await Promise.all([
     ctx.tx.execute(sql`
       with l as materialized (${leads})

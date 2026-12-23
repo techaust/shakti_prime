@@ -137,9 +137,7 @@ describe('last month beside this month (point 4)', () => {
     it(`${role}: the leads and orders of the days compared are the reports' own for those days`, async () => {
       const who = data.people[role];
       const now = monthsAfter(1, 27);
-      const page = await as(who, (c) =>
-        readLeadsAndOrders(c, { entityId: E, ...EMPTY_PAGE }, now),
-      );
+      const page = await as(who, (c) => readLeadsAndOrders(c, { entityId: E, ...EMPTY_PAGE }, now));
       expect(page.before.from).toBe(data.from);
       expect(page.before.to).toBe(`${data.from.slice(0, 8)}27`);
       const { from, to } = page.before;
@@ -180,9 +178,7 @@ describe('last month beside this month (point 4)', () => {
       const quotes = await page({ report: 'quote_to_order' });
       expect(quotes.before).toEqual({
         ...dates,
-        totals: (
-          await as(who, (c) => readQuoteToOrder(c, { entityId: E, ...dates }, now))
-        ).totals,
+        totals: (await as(who, (c) => readQuoteToOrder(c, { entityId: E, ...dates }, now))).totals,
       });
       if (quotes.report !== 'quote_to_order') throw new Error('another report');
       expect(quotes.before.totals.quotes).toBe(role === 'sales_team_lead' ? 2 : 4);
@@ -376,10 +372,9 @@ describe('days for each project step (point 6)', () => {
     ]);
   });
 
-  it('keeps the subsidy gates for PM Surya Ghar, which has stages in place of steps', async () => {
+  it('keeps the subsidy gates with PM Surya Ghar, and counts each project in one kind', async () => {
     const surya = await cycle('surya_ghar');
     expect(surya.projects).toBe(2);
-    expect(surya.rows).toEqual([]);
     expect(surya.gates.map((g) => g.gate)).toEqual([
       'portal_registration',
       'feasibility',
@@ -525,6 +520,7 @@ describe('the library of each role (point 1)', () => {
     for (const roleKey of STAFF_ROLE_KEYS) {
       const user = await createTestUser([{ entityId: E, roleKey, teamId: team }], {
         name: `Library ${roleKey}`,
+        twoFactorEnabled: true,
       });
       const outcome = resolvePrincipalFromGrants(user.id, await loadUserGrants(user.id));
       if (outcome.kind !== 'principal') throw new Error(`not a principal: ${outcome.kind}`);

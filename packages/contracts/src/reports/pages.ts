@@ -92,7 +92,10 @@ const PeriodChoice = { period: ReportPeriodSchema.default('this_month') };
 
 /** Chosen dates name their first day; every other choice names none, so the server's clock decides. */
 function checkChoice(
-  v: { period: ReportPeriodChoice; filters: { from?: string | undefined; to?: string | undefined } },
+  v: {
+    period: ReportPeriodChoice;
+    filters: { from?: string | undefined; to?: string | undefined };
+  },
   ctx: z.RefinementCtx,
 ): void {
   if (v.period === 'dates') {

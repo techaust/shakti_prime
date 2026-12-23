@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import { EntityIdSchema } from '../../ids';
 import { CalendarDateSchema } from '../../tax/engine';
-import {
-  MetricProgressDto,
-  TargetDto,
-  TargetPeriodSchema,
-  TargetSubjectDto,
-} from './targets';
+import { MetricProgressDto, TargetDto, TargetPeriodSchema, TargetSubjectDto } from './targets';
 
 /**
  * The Targets page as one grid (docs/runs/phase7/vs-insight.md point 9): teams and people down,

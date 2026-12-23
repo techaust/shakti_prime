@@ -134,8 +134,7 @@ describe('periodGone', () => {
   it('counts the working days, a holiday and the shared day off left out', () => {
     // 27 days of October are no Sunday, and the 2nd and the 20th are holidays: 25 working days.
     const holidays = new Set(['2026-10-02', '2026-10-20', '2026-11-08']);
-    const on = (today: string) =>
-      periodGone({ ...october, today, weeklyOffDays: [7], holidays });
+    const on = (today: string) => periodGone({ ...october, today, weeklyOffDays: [7], holidays });
     expect(on('2026-10-09').rule).toBe('working_days');
     // 1, 3, 5, 6, 7, 8 and 9 October are working days.
     expect(on('2026-10-09').byToday).toBeCloseTo(7 / 25, 10);

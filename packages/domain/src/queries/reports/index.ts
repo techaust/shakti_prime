@@ -24,6 +24,11 @@ export { readSubsidyStatus } from './subsidy-status';
 // RP1b's reports (point 7).
 export { readIncentiveStatements, readsEveryStatement } from './incentive-statements';
 export { readJobCostVariance } from './job-cost-variance';
+// The report pages (docs/runs/phase7/vs-insight.md).
+export { readJobCostsAgainstBudget } from './job-costs-against-budget';
+export { readLeadsAndOrders } from './leads-and-orders';
+export { reportLibrary } from './library';
+export { readReportPage } from './report-page';
 
 type ExportInput = z.output<typeof ExportReportInput>;
 
