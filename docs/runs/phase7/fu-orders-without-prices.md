@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who reads an order, and what of it |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | built, reported done 23-12-2026; dealers' orders without prices too, reported 23-12-2026 (seat 7, lane 620) |
-| Next step | the review, then the prep: take `fix/fu-sales-truth` in again, renumber the two migrations, make the pictures |
+| State | built, reported done 23-12-2026; dealers' orders without prices too, reported 23-12-2026 (seat 7, lane 620); both reviews' findings fixed and the price list closed to the role (seat 7, lane 720) |
+| Next step | the prep: take `main` in again, move the two migrations (`0446`, `0447`) after its last, make the pictures |
 
 ## Brief
 The Inventory Manager packs and sends every order, but can open only dealers' orders: one made from a quote is read through its lead, which the role does not read. The lead's advice, told to the owner on 23-12-2026, is that they open every order of their companies, without a price they may not see. Read ADR 0008, SECURITY §3, the policies of `sales_orders` and its lines, and fu-sales-truth's report (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`) first. **Needs:** nothing unmerged; fu-sales-truth merges first.
@@ -254,11 +254,74 @@ After `172ba2a9e` only this file and this journey's spec, seed and fixtures chan
   - Mark ready and the dispatch show the delivery's total alone; the printed challan keeps its values, which the law asks for;
   - `dealer_terms.credit_limit` and `dealer_outstanding.outstanding`: refuse the role by policy if no page of theirs needs it; else name the page.
 - **The price list** (`pricing.read`, a seeded grant) waits for the owner, who is asked today. Leave the grant as it is, and write the test so that one line changes if it goes.
-- **6:** the owner's row is on `docs/status-23-12` and reaches `main` tonight.
+- **6:** the owner's row is on the branch docs/status-23-12 and reaches `main` tonight.
 
 ### 23-12-2026, the owner's answer on the price list
 
 **The Inventory Manager loses `pricing.read`.** Build it here: the seeded grant goes (`packages/db/seeds/role-permissions.ts`), SECURITY §3.2's matrix, the role matrix's test and the menu follow, and a role an Executive has customised is not touched. Then look at every page and answer that role uses for one that leaned on the grant: items, stock, dispatch, returns, purchase orders, labels, search and Ask still work and show no price; what cannot work without it says so in a plain sentence, and is named in the report.
+
+### Fixes, 23-12-2026, seat 7, lane 720 (cloud VM, Opus 5.6 at high)
+
+**Merged:** `main` twice, `1d9eade01` (`a2fce8e54`) and `809114a64`, with fu-group-writes and fu-shell-search (`a72129601`). The slice's migrations are `0446_orders_without_prices_rls` and `0447_dealer_orders_without_prices_rls`. No migration new on `main` names `sales_orders_read`, `app.order_search_ids()`, `dealer_terms_read` or `dealer_outstanding_read`. `0447` was changed in this lane, so a database that ran an earlier copy of it needs to be made fresh; none is hosted.
+
+**Seat 15's findings**
+
+| # | Answer | Test, seen to fail without the change |
+|---|---|---|
+| 1 | `orderNamesForDispatcher()` asks 500 orders at a time | the download of 501 backorders, each with its number (`domain/tests/queries/no-order-amounts.test.ts`) |
+| 2 | `app.account_orders_without_prices()` no longer asks how the customer is read: its caller lists every order of the company already | a Store Manager given `inventory.dispatch.write`, reading a customer by a lead |
+| 3, loans | the state, the lender and the order's number; both amounts null from the query. The policy of `customer_loans` is as it was | `listAccountLoans()` in the same file; `account-screen.test.tsx` |
+| 3, chats | seat 6's 2 below | |
+| 3, line values | seat 6's 3 below | |
+| 3, dealer's credit | the policies of `dealer_terms` and `dealer_outstanding` refuse the role; no page of theirs reads either | each role on both pools; `role-entity-matrix.test.ts` |
+| 3, price list | closed, below | |
+| 4 | goes with the loan's amounts: the number stays, with no amount beside it | as 3, loans |
+| 5 | the empty list says to choose one company; SECURITY §3.2 says why | `orders/pages.test.tsx` |
+| 6 | the lines my script cut from the report in `14192ffca` are back (`d34ba5c07`) | |
+
+**Seat 6's findings**
+
+| # | Answer | Test, seen to fail without the change |
+|---|---|---|
+| 1 | seat 15's 1 | |
+| 2 | In a message no person sent, `readWhatsAppThread()` puts a private mark in place of every amount, and the page's server puts the words "an amount" there. It covers the order's and the quote's message, the reminder (its payment link loses the amount), the answer to STATUS and any later template. What the customer got and the stored row do not change | `web/tests/no-order-amounts.test.ts` fills every live milestone's template, the reminder and the status answer with the workers' own functions; `hidden-amounts.test.ts` (15) |
+| 3 | the sheet and Mark ready give the total alone; the lines' values are null from the query; the challan is as it was | `dealer-orders-without-prices.test.ts`, the journey |
+| 4 | SECURITY §3.2, "Whoever reads no order's amounts", names what is closed and what remains | |
+| 5 | no Leads and no Quotes sections, and a sentence that names no leads, for whoever reads none | `account-screen.test.tsx`, the journey |
+| 6 | a cancelled order passes no availability, so the column goes | `orders/pages.test.tsx` |
+| 7 | a follow-up, below | |
+| 8 | the text takes the row, the buttons go under it on a phone | seen by eye only |
+
+**The price list.** `inventory_manager` leaves `pricing.read` in the seed, SECURITY's matrix and the tests; Price lists leaves the menu and `/price-master` is the not-found screen.
+- **A database already seeded:** `db:seed` replaces the grants of a role no Executive has customised as a set, so the grant goes at the next `db:seed`, which every migrate run ends with. A customised role keeps it. `seeds.test.ts` proves both. There is no migration.
+- **What leaned on the grant:** only the catalogue (`/catalogue`, `/catalogue/kits` and their four reads, which also feed the item pickers of stock counts, purchase orders and vendors). It carries no selling price and opens now with `pricing.read` or `catalogue.write`, which the role holds. The end of an import of items leads there by the same rule.
+- **Works as before, with no price:** stock, dispatch, returns, purchase orders (supplier rates, by `procurement.rate.read`), labels, the search, Ask (its item lookup has no price; its order, sales and credit lookups are not offered to the role).
+- **What cannot work without it:** the price lists' page, and the price tier's name on a customer's page, which is left out.
+
+**The merge with fu-shell-search**, two clashes no conflict showed:
+- the box's one statement now searches orders through `orderSearchWithoutPricesQuery()` for this role, and only for whoever may open an order's page;
+- the page that says a record belongs to another of your companies asked row security, which shows this role no order: it now asks the slice's own read.
+
+Five tests fail without the two: three of `main`'s as they stood, and two new ones.
+
+**Seen to fail:** with the code and policies of `a2fce8e54` put back, 9 of 39 domain tests, 2 of 11 web tests, 6 of 22 unit tests and 5 of 101 database tests failed; without the search's part, 5 of 63. All pass with the change.
+
+**Tests of `main` I changed:** `record-place.test.ts` (an order is found where row security shows it, or by the slice's read), `role-entity-matrix.test.ts` (the two credit tables), `list-actions.test.ts` (the catalogue's grant), `apps/web/tests/orders-without-prices.test.ts` (the box's new answer; the customer's own id is allowed in the customer hit alone).
+
+**Checks**
+@@CHECKS@@
+
+**Decisions the brief did not settle**
+- Who "reads no order's amounts" is one function, `readsNoOrderAmounts()`: no `crm.lead.read`, and customers read for the whole company or not at all. Of the seeded roles it is the Inventory Manager and HR, who opens none of these pages.
+- An amount is found by how it is written (a rupee sign, Rs, INR, rupees, lakh, crore), so a later template needs no list. A figure written with none of these is not found.
+- A message a person sent, an assistant's draft a person sent among them, stays as typed.
+- The rows of `whatsapp_messages` and `customer_loans` are not narrowed: the query leaves the amounts out.
+- A delivery of one line tells that line's value by its total, which the lead's answer accepts.
+
+**Follow-ups**
+- `app.line_availability()` counts goods on the road as held and not yet dispatched (seat 6's 7). It needs a figure for goods sent and not delivered, a migration of that function and a word on the order's page.
+
+**For the prep:** the Inventory Manager's pictures change (the menu loses Price lists; the dispatch sheet its values column; the customer's page two sections). None was made here.
 
 ## Review
 

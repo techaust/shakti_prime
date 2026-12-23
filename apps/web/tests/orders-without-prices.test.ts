@@ -157,10 +157,17 @@ describe('the Inventory Manager’s answers on Orders', () => {
 
   it('gets no amount from an action, a refusal or the search', async () => {
     as(im);
+    const palette = await searchPalette({ q: soNo });
+    if (!palette.ok) throw new Error('the search was refused');
+    // The box also finds the customer, by the spelling of the name: this role reads customers, so
+    // that hit may carry the customer's id, and it is walked for the rest on its own.
+    const { customers, ...rest } = palette.data.found;
+    const words = Object.entries(palette.data.words);
+    const ofCustomer = ([id]: [string, unknown]) => id.startsWith('customer-');
     const answers = [
       await listOrdersWithoutPrices({ q: `W${tag}`, limit: 50 }),
       await getOrderWithoutPrices({ entityId: E, orderId: ids.order }),
-      await searchPalette({ q: soNo }),
+      { ok: true, data: { found: rest, words: words.filter((w) => !ofCustomer(w)) } },
       // The full reads answer this order to nobody without its lead.
       await listOrders({ q: `W${tag}`, limit: 50 }),
       await getOrder({ entityId: E, orderId: ids.order }),
@@ -172,6 +179,8 @@ describe('the Inventory Manager’s answers on Orders', () => {
     expect(answers[2]).toMatchObject({ data: { found: { orders: [{ id: ids.order, soNo }] } } });
     expect(answers[3]).toMatchObject({ data: { items: [] } });
     expect(leaks(answers)).toEqual([]);
+    const customer = leaks({ customers, words: words.filter(ofCustomer) });
+    expect(customer.filter((x) => x !== ids.account)).toEqual([]);
   });
 
   it('refuses the form without prices to a role that sends no goods', async () => {
