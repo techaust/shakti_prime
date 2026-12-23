@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what a field engineer records, and under which job |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 18, Opus 5.6 at high; the last point by seat 9, Opus 5.6 at high |
-| State | the fix round is done: all ten findings of the review fixed as triaged; the second check found the fixes good but for N1, fixed since, not reviewed; its N2 and N3 are follow-ups |
-| Next step | the pull request: prepped on `main` `56f66893a` (SR1 merged), its migration is 0415 ([Integration prep](#integration-prep)) |
+| State | built, reviewed twice, prepared; its last fix (N1) read by the lead; in the merge queue |
+| Next step | none; remarks that cannot be emptied and a decimal comma in a checklist go to a later slice |
 
 ## Brief
 The field app keeps one copy of each job screen for every job, so what was typed for one job is saved under the next. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
