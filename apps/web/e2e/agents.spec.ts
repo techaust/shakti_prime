@@ -187,6 +187,10 @@ test.describe('as an Executive', () => {
       expect(boxes.length).toBeGreaterThan(0);
       for (const box of boxes) expect(await cutShort(box)).toBe(false);
     }
+    // One company's voice spend leaves out talks across several, and says so.
+    await expect(
+      page.getByText('Talks across several companies are counted only under All companies.'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'admin-agents');
   });

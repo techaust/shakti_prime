@@ -47,6 +47,10 @@ test.describe('as an Executive', () => {
     // What Talk to Shakti costs, beside the assistants' spend and outside its totals.
     await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 3 })).toBeVisible();
     await expect(page.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
+    // One company is viewed here, whose figure leaves out talks across several.
+    await expect(
+      page.getByText('Talks across several companies are counted only under All companies.'),
+    ).toBeVisible();
 
     // Locally and in CI no queue is configured, so the check's worker runs in the app itself.
     await page.getByRole('button', { name: 'Check delivery speed' }).click();
