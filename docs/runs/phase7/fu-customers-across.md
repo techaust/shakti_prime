@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which customer, across companies |
 | Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026; built on seat 16 (lanes 691 and 721), Opus 5.6 at high |
-| State | the screens and journeys built on seat 16 (lane 721), 23-12-2026; the checks at the final code run |
-| Next step | the full security suite and the pictures, then `report: fu-customers-across done` |
+| State | built and checked on seat 16 (lanes 691 and 721), 23-12-2026, with main at `809114a64`; the branch has no migration |
+| Next step | the review; the lead's word on the card's sentence (point 1 of the report's "For the lead") |
 
 ## Brief
 A team belongs to one company. A request for several companies therefore carries no team (`app.team_id` is empty), and the row rules then show a team lead only what is their own. fu-sales-truth mended this for leads, quotes, orders and the customer's page, and fu-shell-search for the search; the same fault stands in the reads below. The worst is not the empty list but the wrong statement: "No customers yet", a merge that "moves nothing", a caller with "0 waiting", and an answer of Ask the Business with a figure that is too low.
@@ -328,5 +328,12 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 | `team-lead-across` on desktop light and the phone, after the last merge | 6 of 6 |
 | `db:generate`; `db:docs` | no change |
 | `check-doc-links.py` | 1, the orphan of point 4 |
+| `pnpm typecheck`, not from the cache | 12 of 12 |
+| The full security suite, on a new database on 54340 | db 117 files, 3,799 tests; domain 191, 3,042; web 75, 830 passed and 3 skipped; none failed |
+| `db:verify`, on the same database | passed |
+
+The first type check after the last merge failed on `reader-parity.test.ts`, where the merge had left one entry twice; it was mended in `7dac74902` and every type check since is clean.
+
+**Not run:** every journey after the last merge (only `team-lead-across` ran again), the audit and the secret scan of `integrate.sh`. **Not green:** the three journeys above that fail on an aged database. No list or search query changed in this lane, so the `EXPLAIN (ANALYZE)` evidence is the early check's. No skill was loaded in this lane.
 
 ## Review
