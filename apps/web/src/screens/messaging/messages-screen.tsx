@@ -59,15 +59,22 @@ export function MessagesScreen({
   const reply = useRef<HTMLTextAreaElement>(null);
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
 
+  // The chats answered here. One answered while a read of the list was on its way is still in what
+  // that read answers, so it is taken out again.
+  const answered = useRef<string[]>([]);
+
   // The list is read again while the page is in view and when it comes back into view, so an
   // answered chat goes and a new one comes without a reload. A missed read waits for the next one.
   const refresh = useEffectEvent(async () => {
     if (document.visibilityState !== 'visible' || more.pending) return;
+    const before = answered.current.length;
     const page = await readAgain(list, async (input) => {
       const result = await settle(() => recheckWaitingThreads(input));
       return result.ok ? result.data : undefined;
     });
-    if (page !== undefined) setList((shown) => refreshed(shown, page));
+    if (page === undefined) return;
+    const since = answered.current.slice(before);
+    setList((shown) => since.reduce(without, refreshed(shown, page)));
   });
   useEffect(() => {
     const again = () => void refresh();
@@ -208,6 +215,7 @@ export function MessagesScreen({
               threadId={chosen.threadId}
               initial={initialThread?.threadId === chosen.threadId ? initialThread.view : undefined}
               onAnswered={() => {
+                answered.current.push(chosen.threadId);
                 setList((shown) => without(shown, chosen.threadId));
               }}
             />

@@ -147,4 +147,38 @@ The one failure was this slice's: `enum-sync.test.ts` lists every check that nam
 
 **Skill used:** `add-command`.
 
+### 23-12-2026, seat 15 (lane 724), cloud: the vendor fault, the screens and points 8 to 10
+
+**The review checklist line that was not met is met now:** an import no longer brings back a vendor a person archived.
+
+**Points 1 and 2 were already built by `fix/fu-calling-lead`, on this branch; nothing was built twice**
+- 1: `components/calling/use-open-lead.ts` (the last lead asked for opens), `use-call-logging.ts` (Show number and an outcome do nothing while leaving), `calling-screen.tsx:198`, `:221`, `:343`, `:367`, `converting-screen.tsx:74`, `:96`, `:133`, `call-bar.tsx:251`, `:309` (`saved`, `leaving`).
+- 2: `screens/copilot/copilot-panel.tsx:228` (`off` while leaving), `:241`.
+- Tests: `components/calling/workspaces.test.tsx`, each case on both screens; `copilot-panel.test.tsx`; the journeys `calling.spec.ts:183`, `converting.spec.ts:299`, `:403`, `:478`, `copilot.spec.ts:68`, `:165`.
+
+**Built**
+- **A vendor a person archived stays archived.** New column `vendors.archived_by_import`, set by the undo and cleared when a file brings the vendor back. A file brings back only a vendor that has it. `app.import_vendors_undo()` now asks `app.request_is_person()`, so the assistant's exception in `phase4-sweep.test.ts` is gone.
+- **Why the list came back after Add.** A box above the counts says that a vendor, or a customer, who may be in the file came onto the list after the check and that nothing was added. It outlasts the page's refresh (`components/imports/job-screen.tsx`), and goes when adding starts or the columns are matched again. A reload of the page drops it; the count of rows that may already be on the list stays.
+- **"Kept, because it is in use"** on the row itself (`shownRowState()`), and the job page says that a vendor the undo archived is counted as taken back and an update left alone as kept.
+- **8. An answered chat leaves the list with the answer,** however far down, and stays open; J and K go on from where it stood. The list is read again in pages of at most 50 until the rows on screen are covered (`readAgain()` in `screens/messaging/waiting.ts`), so a chat a colleague answered goes from past the fiftieth too. A read already on its way when the answer went does not put the chat back.
+- **9. The item picker** shows the error alone when a search fails.
+- **10. A build packs no `.env`.** `outputFileTracingExcludes` in `next.config.ts` clears the routes: 209 of 217 traces listed the file, 1 after it. The last is the server's start (`instrumentation`), which that setting does not reach, so `packages/db/src/env.ts` also marks its path as not for the build: 0 after both. The check is in `e2e/ocr-trace.spec.ts`, which also asks for the fonts, the guides and Chromium.
+- Help page `imports.md` and the documents' lines on imports, Messages and the build.
+- Migrations: `0442_fu_calls_lists_imports` and `0443_fu_calls_lists_imports_rls` (moved at the merge of `main`), `0444_fu_calls_lists_vendor_archive`.
+
+**Tests, and what they said on the old code**
+
+| File | Cases | On the old code |
+|---|---|---|
+| `tests/commands/import-vendors.test.ts` | 2 new | both failed: the vendor came back |
+| `phase4-sweep.test.ts` | the exception removed | 1 failed: the assistant was answered |
+| `messages-screen.test.tsx` (new) | 3 | all failed, the third (the late read) on this slice's first version |
+| `waiting.test.ts` | 1 rewritten for `readAgain()`, which takes the place of `refreshInput()` | written with the code |
+| `item-picker.test.tsx` (new) | 2 | both failed |
+| `job-sent-back.test.tsx` (new) | 3 | 2 failed; the third says when the box is not shown |
+| `job-screen.test.tsx`, `import-wizard.test.ts` | 1 new each | both failed |
+| `ocr-trace.spec.ts` | 1 new | failed on a build of the old settings made beside a `.env`: 209 traces |
+| `imports.spec.ts` | 1 new journey | not run on the old code: it follows the two messages above |
+| `messages.spec.ts` | the wait for the answered chat cut from 30 to 5 seconds, less than the 15 between two reads | not run on the old code |
+
 ## Review

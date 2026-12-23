@@ -14,6 +14,8 @@ const server = vi.hoisted(() => ({
   waiting: [] as WaitingThreadDto[],
   /** Every read of the list: what it asked for. */
   reads: [] as { limit?: number; cursor?: string }[],
+  /** What the next read waits for before its answer arrives. */
+  hold: undefined as Promise<void> | undefined,
 }));
 
 const page = (rawInput: unknown): Promise<{ ok: true; data: WaitingThreadPageDto }> => {
@@ -23,10 +25,13 @@ const page = (rawInput: unknown): Promise<{ ok: true; data: WaitingThreadPageDto
   const from = server.waiting.findIndex((t) => t.id === input.cursor) + 1;
   const items = server.waiting.slice(from, from + limit);
   const more = server.waiting.length > from + limit;
-  return Promise.resolve({
+  const answer = {
     ok: true,
     data: { items, nextCursor: more ? (items.at(-1)?.id ?? null) : null },
-  });
+  } as const;
+  const hold = server.hold;
+  server.hold = undefined;
+  return hold === undefined ? Promise.resolve(answer) : hold.then(() => answer);
 };
 
 vi.mock('../../actions/messaging', () => ({
@@ -165,6 +170,32 @@ describe('Messages, with more chats than one read answers', () => {
     await answer(30);
     await press('k');
     expect(opened()).toBe('Customer 29');
+  });
+
+  it('keeps an answered chat off the list when a read from before the answer comes after it', async () => {
+    await click(button('Customer 2.'));
+    let arrive: () => void = () => undefined;
+    server.hold = new Promise((done) => {
+      arrive = done;
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settled();
+    });
+    await answer(2);
+    expect(listed()).not.toContain('Customer 2');
+    await act(async () => {
+      arrive();
+      await settled();
+    });
+    expect(listed()).not.toContain('Customer 2');
+    // The customer writes again: the next read brings the chat back.
+    server.waiting = [...ALL];
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settled();
+    });
+    expect(listed()).toContain('Customer 2');
   });
 
   it('reads the whole list again, so a chat a colleague answered goes from anywhere in it', async () => {
