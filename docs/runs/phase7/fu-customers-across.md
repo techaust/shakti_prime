@@ -198,6 +198,8 @@ A has a lead, a sent quote with its PDF, an order, a chat waiting, an inbox item
 | `fix/fu-shell-search`, `dadfc60f3` | `1fd5fc2b8` | 0429, 0430 to **0437, 0438** |
 | `fix/fu-scope-null`, `7586cf696` | `ca8251b31` | 0422 to **0439** |
 
-`pnpm db:generate` reports no changes. No function or constraint is redefined by two of the three.
+`fu-scope-null` was taken again at `d9b9805df` (`5bd67e0b3`, its run file alone). `pnpm db:generate` reports no changes. No function or constraint is redefined by two of the three.
+
+**So far (draft):** the reads a to p below the screens, the writes of section 3, the guard, the measured cost and the tests are built and pushed; the full security suite, the build and the JavaScript budget run next.
 
 ## Review
