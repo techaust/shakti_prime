@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes personal data, by a worker and its definers |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check (lane 676) and the rest (lane 683) built on seat 17, Opus 5.6 at high |
-| State | every point built, `main` at `0bbcc1b48` taken in; not done: the whole security suite and two journeys wait for fresh databases |
-| Next step | a fresh database for the whole suite, then another for the journeys; then the review |
+| State | built: every point done, `main` at `0bbcc1b48` taken in; the whole security suite and the three journeys pass on fresh databases (Report, "The two checks, on fresh databases") |
+| Next step | the review; the lead's word on the two shared price lists in the tests (Report) |
 
 ## Brief
 `fu-papers` lets a person print the labels of a dispatch's packages. Each print stores a PDF that names the customer and the place, and nothing ever deletes it (its report: "Label sheets are never deleted"). This slice deletes that PDF 30 days after it was printed, in the hourly files sweep `fu-files-guides` built.
@@ -270,5 +270,12 @@ The public privacy notice was not touched. No text in `en.json` changed in this 
 **For the lead to decide:** whether those two lines of `main`'s tests are fixed here or in a slice of their own (each needs a price list of its own, as `duplicates.test.ts` line 553 already makes). Until then a run can fail the same way.
 
 **Decisions the brief did not settle:** FIN-2 states the 30 days as the owner's decision of 23-12-2026, though [DECISIONS](../../11-decisions.md) does not hold it yet (question 1); the help page says the file is deleted after 30 days and how to get a new one.
+
+### 23-12-2026, seat 17 (lane 683): the two checks, on fresh databases
+The seat made the slot's database again before each. Both ran on `cbec94d89`, whose code is `921d6b18e`:
+- **`pnpm test:security`, whole, before any journey: exit 0.** db 3,629 passed, domain 2,876 passed, web 828 passed and 3 skipped.
+- **`dispatch.spec.ts`, `labels.spec.ts` and `print.spec.ts`, three projects, on a second fresh database** (`db:migrate`, `db:seed`, `e2e:seed`): exit 0, 60 passed, 34 skipped (30 of `print.spec.ts`, 4 of `labels.spec.ts`), none failed. They ran with `--ignore-snapshots`, so no picture was compared; the Linux pictures are still the prep's.
+
+The entry above stands as it was written before these runs. The two tests that take any price list (`dcr-loan-gates.test.ts`, `duplicates.test.ts`) are not changed, so a whole run can still fail by chance until they are.
 
 ## Review
