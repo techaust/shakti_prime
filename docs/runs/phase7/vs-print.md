@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for the papers (part A), B for labels and emails (part B) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)); lead to confirm |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), Opus 5.6 at high |
-| State | part A being built |
-| Next step | the lead reads the brief, answers its questions 10 and 11 and names part B's branch; then the build lanes, once the slices it needs have merged |
+| State | part A built, the screen of point 9 open |
+| Next step | the lead reads the report and its four questions; the review; the screen of point 9 once `vs-shell` is in the base |
 
 ## Brief
 Every paper, label and email that leaves the system looks like one company's, says first what its reader came for, and can be signed, paid or answered. The owner approved the direction on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), then [the audit of the papers and emails](../../14-reviews/2026-12-ux-audit/print-mail.md) whole (its findings are F1 to F43 below), [the design system](../../08-design-system.md) §6 and §11, [ADR 0009](../../adr/0009-chromium-html-pdf-and-print.md) and [the print notes](../../04-architecture-appendix/print.md). The drawing's part is `pages/public.js` and `pages/public.css` in `origin/docs/design-proposal:docs/13-client-packs/design-proposal/`: open `paper-quote`, `paper-proforma`, `paper-challan`, `paper-labels` and `mail-invite`, and read the lane `public` in its report (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`).
@@ -251,5 +251,75 @@ Next: the count sheet, the kit, the pack, the proof page, the guides, the render
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Done, 23-12-2026, seat 3
+Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 is not built:** it needs the header of `vs-shell`, which this base does not hold. Ran in the cloud VM, worktree `vs-print`, Postgres on 54331. No skill was loaded: the brief names none for part A.
+
+**What each point became**
+1. **One style:** `apps/web/src/print/paper.ts` holds the head, the band of answers, the lines, the totals, the tax for each rate, the cancelled box, the places to sign and the foot. `paper.test.ts` fails when a template writes one of its rules again or uses the accent. The smallest type is 12 px.
+2. **Places to sign:** as the brief's table. A name is printed only from a record; every other thing is a line to write on.
+3. **Page numbers:** "Page 1 of 2" with the company, the paper and its number on every page; the count sheet's come from its own `@page` rules, since the browser prints it. Read back from Chromium's PDF; not tried in another browser.
+4. **Pages:** seven lines fit one page on the quotation and on a proforma of two payments, without a letterhead strip. What closes a paper goes over together with the last line, held for 26 lengths of four papers. With a strip, or with three payments, seven lines take two pages.
+5. **Quotation:** the price with GST, until when it holds and whom to ask stand first; the tax for each rate is new; the bank account stays on two lines; two signatures.
+6. **Proforma:** what to pay now and how, by `proformaAsk()`; the code to pay, on its four conditions; cancelled in words and red with the day, and nowhere to pay.
+7. **Purchase order:** where, by when and whom to ask first; the shared cancelled box; version 1 stays unmarked; the approver's name at the signature.
+8. **Delivery challan:** the band, a line to write on for a vehicle, driver or e-way bill not yet recorded, a kit's parts under it, two boxes to sign. A cancelled challan has the box too.
+9. **Count sheet, the paper:** opens with how many lines differ, then three groups; the serial number stands under the item, so nine columns became eight and no word breaks.
+10. **Kit:** one table of warranties, the serials of a product with the same dates in one row, whom to call, units. **Pack:** the shared head on each part, the diagram drawn again so that its words print at 9 pt, serials whole, no row alone. **Proof page:** the shared head and foot and a code that names the payee and asks for no sum. **Guides:** 15 px, one page each. **Renderer:** `--font-render-hinting=none` locally and in CI. **Note of what a paper lacks:** the kit's `NoticeBand`.
+
+**No figure changed**
+- `print/figures.test.ts` compares 55 papers with what the old templates printed from the same records (`figures-before.json`, written before any template changed): the totals, the words, every line and every other figure are equal. The kinds: quotation, proforma, purchase order, challan, count sheet, kit, pack and proof page, with 5, 12 and 18 %, both places of supply, the works contract's split, forty lines, zero, cancelled.
+- `e2e/print-pdf.spec.ts` reads the same figures from the printed PDFs. It found one fault in this slice, an account number of 18 digits broken over two lines, which is mended.
+- Gone on purpose: the account number of a cancelled proforma. Changed in form only: the count sheet's values carry ₹ in the heading, and the kit prints a date once for all serials it holds for.
+- The tax for each rate adds up to the value before GST and to each tax on every quotation and proforma.
+
+**Definers:** as the early check says; nothing changed since. Best of 20 runs on this database, before and after: `proforma_for_print()` 0.18 and 0.19 ms with 26 buffers, `handover_kit_for_print()` 1.00 and 0.99 ms with 34. The slice adds no list and no search. A paper prints in 0.17 to 0.33 s here; the quotation took 0.17 to 0.20 s before and 0.18 to 0.28 s now.
+
+**Each paper, looked at page by page** (one page and many, the longest names, nothing recorded, cancelled where the paper can be, a letterhead, and black and white), on the points of the checklist that speak of paper: 1 shared parts, 5 plain words and empty states, 9 beside the drawing, 10 the critique. The approved drawing has the quotation, the proforma and the challan; the others are judged against those. The critique is my own, by the audit's questions: `design:design-critique` is not in this session.
+
+| Paper | 1 | 5 | 9 | 10 | What keeps it under 10 |
+|---|---|---|---|---|---|
+| Quotation | 10 | 10 | 9 | 9 | the bank account, which the drawing leaves out, makes the foot full; with a letterhead strip seven lines take two pages |
+| Proforma | 10 | 10 | 9 | 9 | dense at seven lines; a part payment of three takes a second page |
+| Delivery challan | 10 | 10 | 9 | 9 | a second page for four lines when it is cancelled; the hub's code stands alone under its address |
+| Purchase order | 10 | 10 | 9 | 9 | not drawn; the lower half is empty on a short order |
+| Count sheet | 10 | 9 | 9 | 8 | many narrow columns; "0 of 0" on an empty count; its screen waits |
+| Handover kit | 10 | 10 | 9 | 9 | a product without dates shows two blank cells; the serials take a long column |
+| Pack | 10 | 10 | 9 | 9 | five part pages with little on them, which the parts require; its words are left as they were |
+| Proof page | 10 | 10 | 9 | 9 | the longest names run over to a second page |
+| Guides | 10 | 10 | 9 | 9 | the lower third of the page stays empty |
+
+**Beside the drawing, each difference with its reason:** the bank account on the quotation (the lead's answer to Q1); "Accepted by the customer" (the lead's answer); "Order" for "Sales order" (decided on 13-10-2026); no "By" date on a proforma, since no last day to pay is recorded; "As on" the day it is printed; the UPI ID in letters under the code; the tax for each rate (point 5).
+
+**Tests seen to fail without their guard:** the eleven changes to the definers (early check), and the one-style rule.
+
+**Checks:** the last ones are running; their counts follow with the final commit.
+
+**Decisions the brief did not settle**
+- "As on" is the day the paper is printed, not the day it was issued: the paid sums are read when it prints.
+- A payment partly paid with no day due yet is not asked for, as the reminders do. What came in for the payments asked is said beside the sum.
+- No payment plan: "Total to pay", without a code. Nothing due: "Nothing to pay now", the next payment, the bank account and the UPI ID in letters.
+- The large sums in the bands leave out ".00", as drawn; the totals keep it.
+- The proforma's note that it asks for payment is left off a cancelled one.
+- The name under "Handed over by" is the driver's, and a blank line on a collection.
+- The tax for each rate is not on the purchase order: its lines carry no tax split.
+- A company's email and website stand without a label; phone and GSTIN keep theirs.
+- `e2e/support/pixels.ts` repeats a small function of `labels.spec.ts`, which is seat 5's file; that spec can import it after both merge.
+
+**Questions for the lead**
+1. A proforma's PDF is made at its issue. If it is asked for again after money came in, does it print again with the new sum, or must the first stand? It stands as today; nothing here prints it twice.
+2. The kit's sentence "If a product does not work, call …" is this slice's wording. It promises nothing, but a customer reads it: please read it once.
+3. Does a cancelled challan want the reason or the day? Its read gives neither, so it says only that it is cancelled.
+4. The purchase order's cancelled box has no day for the same cause.
+
+**For the prep**
+- The migration follows 0445 and redefines both functions from their latest version on this base; check them against `main` again.
+- Linux baselines to make again: `print-quote`, `print-quote-real`, `print-proforma`, `print-handover-kit`, `print-discom-pack`, `print-proof`, `print-guide-tele-caller`, `print-quote-pdf-page-1` and `-2`, `design-parts` (all projects; it draws the quotation), and any picture that holds the note of what a paper lacks. New: `print-purchase-order`, `print-challan-delivery`, `print-count-sheet-no-values`. The label pictures and `help-panel` also differ in this VM, by how it draws letters and by words that came with the base; this slice changes neither.
+- Seat 5 shares `en.json` (this slice's keys are all under `print`) and `print.spec.ts` (the label tests are untouched).
+
+**Not done, not run or uncertain**
+- The screen of point 9 (the paper at the width of the screen, "Read it larger", Print in the header, the way back, Try again).
+- Nothing was printed on paper, and no code was scanned with a phone: the codes are read back by `jsqr` from pictures at 300 dpi.
+- Firefox and Safari may print the count sheet without page numbers; only Chromium was tried.
 
 ## Review
