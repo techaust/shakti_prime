@@ -174,7 +174,7 @@ After the whole typecheck, one line of `theme-frame.tsx` changed; the build, `js
 **Not run:** the whole-repository lint; the security suite (no schema, command or query changed); the other areas' journeys; pictures were not made or compared; a real screen reader, phone, Safari or Firefox.
 
 ### Integration prep, 23-12-2026, seat 5 (lane 675), in the cloud
-Under way: both merges are in and typecheck; part 1 of integrate.sh runs, then the unit tests
+Under way: part 1 and the unit tests pass; the security part stopped, being read
 
 ## Review
 
