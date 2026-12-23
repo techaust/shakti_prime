@@ -14,7 +14,10 @@ A permission is granted per company (`user_entity_roles`), so a `catalogue.write
 - The write policies of the shared tables add `(select app.request_covers_group())`: group price lists and their items (0019), `tax_rates` and `composite_supply_rules` (0048), and `items`, `kits`, `kit_components` and `pump_curves` (0070). Reads are unchanged.
 - The catalogue commands check the same rule before writing (`assertCatalogueGroupScope()` in `packages/domain/src/commands/catalogue/shared.ts`) and refuse with `forbidden`, reason `catalogue_needs_all_companies`, so the screen says why rather than failing on a policy.
 - `app_reader` may call the function (0072), so the catalogue and GST screens, which read on the reader pool, can say before a change is tried that it needs All companies.
+- A Tally connector and a connector release serve the whole group too: `app.tally_connector_register()`, `_rotate()`, `_retire_key()`, `_revoke()` and `app.tally_release_publish()` check the rule in their bodies, and their commands refuse first with `tally_needs_all_companies` (`assertTallyGroupScope()` in `packages/domain/src/commands/tally/group-scope.ts`). Mapping a Tally company, or unmapping it, needs only that company in the request.
+- A feature flag's row for the group (`feature_flags.entity_id` null) follows it in its write policies and in `admin.flag.set` (`config_group_scope`).
 - The role editor follows the same rule for `role_permissions` and `roles` (0073), since a role's grants reach every company, and a tag for the whole group is made or archived only in such a request (0080).
+- The other records of the whole group follow it too: hubs and their bins (`warehouses`, `bins`), lead sources, price tiers, a new company (`entities`), a team of no company, and the principal of an agent, a job or a connector.
 
 ## Consequences
 - A General Manager or Inventory Manager who holds `catalogue.write` in one company reads the catalogue there and changes it only from All companies, holding the grant in every company (SECURITY §3.2).

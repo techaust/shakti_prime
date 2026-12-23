@@ -10,7 +10,19 @@ import { classConfig } from './cn-classes';
 const full = extendTailwindMerge({
   extend: {
     theme: {
-      text: ['display', 'h1', 'h2', 'h3', 'body', 'body-dense', 'body-phone', 'caption', 'numeric'],
+      text: [
+        'hero',
+        'display',
+        'figure',
+        'h1',
+        'h2',
+        'h3',
+        'body',
+        'body-dense',
+        'body-phone',
+        'caption',
+        'numeric',
+      ],
       spacing: [
         'sidebar',
         'sidebar-collapsed',
