@@ -23,7 +23,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   linkVoucher,
   listLinkedVouchers,
@@ -37,15 +37,26 @@ import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 // The questions before a link or an unlink, and the search for an order, load on first use.
-const LinkDialog = dynamic(() => import('./reconciliation-dialogs').then((m) => m.LinkDialog));
-const UnlinkDialog = dynamic(() => import('./reconciliation-dialogs').then((m) => m.UnlinkDialog));
-const FindOrderDialog = dynamic(() =>
-  import('./reconciliation-dialogs').then((m) => m.FindOrderDialog),
+const LinkDialog = dynamic(() => import('./reconciliation-dialogs').then((m) => m.LinkDialog), {
+  loading: () => null,
+});
+const UnlinkDialog = dynamic(() => import('./reconciliation-dialogs').then((m) => m.UnlinkDialog), {
+  loading: () => null,
+});
+const FindOrderDialog = dynamic(
+  () => import('./reconciliation-dialogs').then((m) => m.FindOrderDialog),
+  { loading: () => null },
 );
 
-/** The record a dialog is open for: an order suggested, one to find, or a link to undo. */
+/** The record a dialog is open for: an order suggested or found, one to find, or a link to undo. */
 type Open =
-  | { kind: 'link'; voucher: ReconQueueItemDto; target: ReconCandidateDto }
+  | {
+      kind: 'link';
+      voucher: ReconQueueItemDto;
+      target: ReconCandidateDto;
+      /** The button the keyboard goes back to: this order's Link, or Find the order. */
+      opener: string;
+    }
   | { kind: 'find'; voucher: ReconQueueItemDto }
   | { kind: 'unlink'; voucher: LinkedVoucherDto };
 
@@ -58,8 +69,10 @@ const suggestionKey = (voucherId: string, c: ReconCandidateDto) =>
  * orders it could belong to, which Accounts link here; and the records linked, newest first, to
  * unlink one linked wrongly. A link pays the order's payments from a receipt, reduces what is owed
  * from a credit note, and marks a dispatched order invoiced from a sale; an unlink takes all of it
- * back. Both ask first, naming the record and the order, unless the person found the order by its
- * number. A record that left its list leaves the keyboard on that list's heading.
+ * back. Both ask first, naming the record and the order, an order found by its number too. An
+ * unlink undoes only the link its question named; a link or unlink refused reads both lists again,
+ * since a colleague may have changed them. A record that left its list leaves the keyboard on that
+ * list's heading.
  */
 export function ReconciliationScreen({
   entityId,
@@ -86,8 +99,15 @@ export function ReconciliationScreen({
   const linkedHeading = useRef<HTMLHeadingElement>(null);
   const waitingQuery = useQuery<ReconQueuePageDto>();
   const linkedQuery = useQuery<LinkedVoucherPageDto>();
-  const link = useCommand(linkVoucher, open?.voucher.voucherId);
-  const unlink = useCommand(unlinkVoucher, open?.voucher.voucherId);
+  // Each question is a form of its own, so none opens with the refusal of another.
+  const link = useCommand(
+    linkVoucher,
+    open?.kind === 'link' ? suggestionKey(open.voucher.voucherId, open.target) : undefined,
+  );
+  const unlink = useCommand(
+    unlinkVoucher,
+    open?.kind === 'unlink' ? open.voucher.linkId : undefined,
+  );
 
   const loadWaiting = waitingQuery.load;
   const loadLinked = linkedQuery.load;
@@ -95,6 +115,11 @@ export function ReconciliationScreen({
     loadWaiting(() => listReconQueue({ entityId, limit: RECON_PAGE_SIZE }), setWaiting);
     loadLinked(() => listLinkedVouchers({ entityId, limit: RECON_PAGE_SIZE }), setLinked);
   }, [entityId, loadWaiting, loadLinked]);
+
+  const refused = link.failure ?? unlink.failure;
+  useEffect(() => {
+    if (refused !== undefined && refused.error !== 'internal') reload();
+  }, [refused, reload]);
 
   const ask = (next: Open) => {
     done.current = false;
@@ -117,7 +142,7 @@ export function ReconciliationScreen({
   };
 
   const unlinkFrom = (voucher: LinkedVoucherDto) => {
-    unlink.run({ entityId, voucherId: voucher.voucherId }, () => {
+    unlink.run({ entityId, voucherId: voucher.voucherId, linkId: voucher.linkId }, () => {
       done.current = true;
       close();
       toast.success(t('unlinked'));
@@ -185,7 +210,12 @@ export function ReconciliationScreen({
                   variant="secondary"
                   aria-label={t('linkLabel', { record: v.voucherNo, order: c.soNo })}
                   onClick={() => {
-                    ask({ kind: 'link', voucher: v, target: c });
+                    ask({
+                      kind: 'link',
+                      voucher: v,
+                      target: c,
+                      opener: suggestionKey(v.voucherId, c),
+                    });
                   }}
                 >
                   {t('link')}
@@ -350,9 +380,7 @@ export function ReconciliationScreen({
           pending={link.pending}
           failure={link.failure}
           returnFocusTo={() => [
-            done.current
-              ? undefined
-              : openers.get(suggestionKey(open.voucher.voucherId, open.target)),
+            done.current ? undefined : openers.get(open.opener),
             waitingHeading.current,
           ]}
           onConfirm={() => {
@@ -364,14 +392,10 @@ export function ReconciliationScreen({
         <FindOrderDialog
           entityId={entityId}
           voucher={open.voucher}
-          pending={link.pending}
-          failure={link.failure}
-          returnFocusTo={() => [
-            done.current ? undefined : openers.get(open.voucher.voucherId),
-            waitingHeading.current,
-          ]}
+          returnFocusTo={() => [openers.get(open.voucher.voucherId), waitingHeading.current]}
           onLink={(target) => {
-            linkTo(open.voucher, target);
+            const { voucher } = open;
+            ask({ kind: 'link', voucher, target, opener: voucher.voucherId });
           }}
           onClose={close}
         />

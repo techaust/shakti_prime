@@ -146,6 +146,26 @@ test.describe('a held Tally check as an Executive', () => {
     await expect(dialog).toHaveCount(0);
     await expect(confirm).toBeFocused();
 
+    // What changed since the records were opened is counted: here a record read from Tally again and
+    // a payment linked by hand, in the office's answer as Confirm is pressed.
+    await page.route('**/tally-checks', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      const answer = (await response.text())
+        .replace(`"recordsMarked":${String(J.records)}`, `"recordsMarked":${String(J.records - 1)}`)
+        .replace('"paymentsUndone":0', '"paymentsUndone":1');
+      return route.fulfill({ response, body: answer });
+    });
+    await confirm.click();
+    await expect(
+      dialog.getByText(
+        `${String(J.records - 1)} records will be marked removed. 1 payment made by them will be taken off its order.`,
+      ),
+    ).toBeVisible();
+    await page.unroute('**/tally-checks');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+
     // Pressed twice, it is confirmed once; the check leaves the list, which keeps the focus.
     await confirm.click();
     await dialog.getByRole('button', { name: 'Mark as removed' }).dblclick();

@@ -19,7 +19,7 @@ import { formatDate, formatRupees } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { editLine, newLine, type Editing, type ExpenseCompany } from './claim-lines';
+import { claimHolding, editLine, newLine, type Editing, type ExpenseCompany } from './claim-lines';
 import { ClaimProgress, STATE_TONE } from './claim-text';
 
 // The form and a sent claim's view load when a claim is first opened.
@@ -32,7 +32,8 @@ const ClaimView = dynamic(() => import('./claim-view').then((m) => m.ClaimView))
  * category, day, amount, job or office spending and its receipt), and sent for approval, which
  * the office refuses until every spend has its receipt. A claim already sent opens to be read, and
  * one turned down can be copied into a new claim with its receipts, which it no longer holds
- * (`app.expense_receipts_release()`); the copy is a claim like any other, saved by the same
+ * (`app.expense_receipts_release()`), until one of the person's claims holds them again, which is
+ * then shown in place of the copy; the copy is a claim like any other, saved by the same
  * commands. Each view takes the keyboard's place as it opens and gives it back to what opened it.
  */
 export function MyExpensesScreen({
@@ -160,7 +161,9 @@ export function MyExpensesScreen({
           companies={companies}
           receiptLimit={receiptLimit}
           onSaved={(next) => {
-            setEditing(next);
+            // An answer that comes late, after the person left and opened another claim, changes
+            // only the claim it is about.
+            setEditing((now) => (now?.id === editing.id ? next : now));
             reload();
           }}
           onClose={() => {
@@ -175,6 +178,11 @@ export function MyExpensesScreen({
           progress={progressOf.get(read.id)}
           company={several ? companyName(read.entityId) : undefined}
           jobs={screen.claimedProjects}
+          copiedTo={claimHolding(read, screen.claims)}
+          onOpenCopy={(held) => {
+            setReading(undefined);
+            open(held);
+          }}
           onCopy={() => {
             copy(read);
           }}

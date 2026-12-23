@@ -1,4 +1,4 @@
-import type { ExpenseCategory, ExpenseLineDto } from '@shakti/contracts';
+import type { ExpenseCategory, ExpenseClaimDto, ExpenseLineDto } from '@shakti/contracts';
 import { clientId } from '../../screens/client-id';
 import { istDay } from '../../screens/ist';
 
@@ -48,6 +48,23 @@ export const editLine = (line: ExpenseLineDto, id: string): EditLine => ({
   projectId: line.projectId,
   receiptFileId: line.receiptFileId,
 });
+
+/**
+ * The other claim of the person's that holds a receipt of `claim` now, if one does: a claim not
+ * turned down keeps its receipts, so the spends of `claim` are asked for there already.
+ */
+export function claimHolding(
+  claim: ExpenseClaimDto,
+  claims: readonly ExpenseClaimDto[],
+): ExpenseClaimDto | undefined {
+  const receipts = new Set(claim.lines.flatMap((l) => l.receiptFileId ?? []));
+  return claims.find(
+    (c) =>
+      c.id !== claim.id &&
+      c.state !== 'rejected' &&
+      c.lines.some((l) => l.receiptFileId !== null && receipts.has(l.receiptFileId)),
+  );
+}
 
 /** Whether the form holds something its last save, or its opening, did not. */
 export const claimChanged = (

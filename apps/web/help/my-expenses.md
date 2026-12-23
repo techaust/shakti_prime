@@ -13,5 +13,6 @@ Claim what you spent for work, and follow each claim until it is paid back.
 ## Good to know
 
 - You can send a claim once each receipt has been checked.
-- If you leave a claim with something unsaved, you are asked first.
+- If you leave a claim with something unsaved, you are asked first. On some phones, closing or reloading the page does not ask, so choose **Save for later** before you do.
+- Once you have copied a claim that was turned down, it shows the new claim instead. The same bill can't be claimed twice.
 - If you are not on the staff list of a company, ask HR to add you before you claim.

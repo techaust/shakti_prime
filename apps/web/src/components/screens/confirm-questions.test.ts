@@ -1,4 +1,7 @@
 import { createTranslator } from 'next-intl';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
 
@@ -53,5 +56,37 @@ describe('the questions before a step', () => {
       'Check-ins of the people of Agro Solar Hub are no longer measured from Chomu.',
     );
     expect(offices('archiveDialog.title', { kind: 'hub' })).toBe('Archive this hub');
+  });
+
+  it('Remove a holiday says whose day off stays, when another holiday is on that day', () => {
+    expect(holidays('removeDialog.groupStays')).toBe(
+      'The whole group has a holiday on that day too, so it stays a day off for them.',
+    );
+    expect(holidays('removeDialog.companiesStay', { companies: 'RCREF' })).toBe(
+      "It stays a day off in RCREF, where it is on the company's own list too.",
+    );
+  });
+});
+
+describe('how a question reaches the screen', () => {
+  const source = (path: string) =>
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', path), 'utf8');
+
+  it.each([
+    ['finance/reconciliation-screen.tsx', 3],
+    ['tally/tally-checks-screen.tsx', 1],
+    ['hr/holidays-screen.tsx', 1],
+    ['hr/offices-screen.tsx', 1],
+  ])('%s keeps its page in view while one is fetched', (path, questions) => {
+    // Without an empty loading state the page falls back to its grey outline (`loading.tsx`).
+    const fetched = source(path).split('= dynamic(').slice(1);
+    expect(fetched).toHaveLength(questions);
+    for (const call of fetched) expect(call.split(');\n')[0]).toContain('loading: () => null');
+  });
+
+  it('the question before leaving a claim comes with the form, so it asks with no signal', () => {
+    const editor = source('expenses/claim-editor.tsx');
+    expect(editor).toContain("import { ConfirmDialog } from '../screens/confirm-dialog';");
+    expect(editor).not.toContain('next/dynamic');
   });
 });

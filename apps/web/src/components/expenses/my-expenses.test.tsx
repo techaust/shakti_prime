@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { claimHolding } from './claim-lines';
 import { ClaimView } from './claim-view';
 import { MyExpensesScreen } from './my-expenses-screen';
 
@@ -12,7 +13,7 @@ vi.mock('../../actions/files', () => ({}));
 
 // My expenses, rendered with the catalogue: every claim of the person's opens, whatever its state;
 // one already sent shows its spends, receipts and reason and nothing to change; only one turned
-// down is copied. The journeys drive the buttons (e2e/expenses.spec.ts, expense-approval.spec.ts).
+// down is copied, and only until one of the person's claims holds its receipts. The journeys drive the buttons (e2e/expenses.spec.ts, expense-approval.spec.ts).
 function render(node: ReactNode): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
@@ -76,7 +77,7 @@ const screen: MyExpensesDto = {
   progress: [],
 };
 
-const view = (state: ExpenseClaimState) =>
+const view = (state: ExpenseClaimState, copiedTo?: ExpenseClaimDto) =>
   render(
     <ClaimView
       claim={claim(9, state)}
@@ -90,7 +91,9 @@ const view = (state: ExpenseClaimState) =>
       }}
       company={undefined}
       jobs={screen.claimedProjects}
+      copiedTo={copiedTo}
       onCopy={() => undefined}
+      onOpenCopy={() => undefined}
       onClose={() => undefined}
     />,
   );
@@ -130,5 +133,26 @@ describe('My expenses', () => {
     for (const state of ['submitted', 'manager_approved', 'approved', 'reimbursed'] as const) {
       expect(view(state)).not.toContain('Copy to a new claim');
     }
+  });
+
+  it('shows the claim that holds the receipts in place of a second copy', () => {
+    const html = view('rejected', { ...claim(10, 'submitted'), total: '1234.00' });
+    expect(html).toContain('already on your claim of ₹1,234.00, started on 22-12-2026');
+    expect(html).toContain('Open that claim');
+    expect(html).not.toContain('Copy to a new claim');
+    expect(html).not.toContain('copy them to a new claim');
+  });
+
+  it('knows which claim holds them: any but one turned down, and never the claim itself', () => {
+    const turnedDown = claim(1, 'rejected');
+    for (const state of STATES) {
+      const other = claim(2, state);
+      expect(claimHolding(turnedDown, [turnedDown, other])).toBe(
+        state === 'rejected' ? undefined : other,
+      );
+    }
+    const line = { ...claim(3, 'draft').lines[0], receiptFileId: null };
+    const noReceipt = { ...claim(3, 'draft'), lines: [line] } as ExpenseClaimDto;
+    expect(claimHolding(noReceipt, [noReceipt, { ...noReceipt, id: id(4) }])).toBeUndefined();
   });
 });

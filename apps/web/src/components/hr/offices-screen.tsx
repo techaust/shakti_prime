@@ -32,8 +32,9 @@ import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
 // The question before an office is archived loads when it is first asked.
-const ConfirmDialog = dynamic(() =>
-  import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
+const ConfirmDialog = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
+  { loading: () => null },
 );
 
 /** The narrowest and widest geofence (`ATTENDANCE_RADIUS_MIN_M`, `ATTENDANCE_RADIUS_MAX_M`). */
@@ -87,7 +88,8 @@ export function OfficesScreen({
         archived: s.archivedAt === null,
       },
       () => {
-        setArchiving(undefined);
+        // Only this office's question: another may be open by the time one is brought back.
+        setArchiving((asked) => (asked?.id === s.id ? undefined : asked));
         toast.success(s.archivedAt === null ? t('archived') : t('restored'));
         router.refresh();
       },

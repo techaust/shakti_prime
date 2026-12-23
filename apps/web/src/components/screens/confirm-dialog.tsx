@@ -17,7 +17,10 @@ import type { CommandFailure } from './use-command';
 /**
  * The question before a step that changes much on one press: what it is about and what follows,
  * the way back first, then the step. It stays open while the step runs, which a second press does
- * not start again, and shows why it failed. Its words come from the screen that asks.
+ * not start again and Cancel, the corner button and Escape no longer stop, so no question is put
+ * away as if its step had not happened; and it shows why the step failed. Its words come from the
+ * screen that asks. A screen that fetches it on first use does so with `loading: () => null`:
+ * without it the page's grey outline would show in place of the page while the question arrives.
  */
 export function ConfirmDialog({
   title,
@@ -55,7 +58,7 @@ export function ConfirmDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !pending) onClose();
       }}
     >
       <DialogContent closeLabel={closeLabel} returnFocusTo={returnFocusTo}>
@@ -66,7 +69,7 @@ export function ConfirmDialog({
           </DialogHeader>
           <FailureMessage failure={failure} />
           <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" disabled={pending} onClick={onClose}>
               {cancelLabel}
             </Button>
             <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>

@@ -813,7 +813,7 @@
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
     "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
-    "expense_receipt_used": "This receipt is already on another line. Add the receipt for this spend.",
+    "expense_receipt_used": "One of these receipts is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
     "expense_claim_missing": "We couldn't find this expense claim. Refresh the page to see your claims.",
     "expense_claim_not_draft": "This claim has been sent for approval, so it can no longer be changed.",
@@ -849,6 +849,7 @@
     "visit_offer_lapsed": "These visit times are no longer open. Offer the customer new times.",
     "visit_offer_unsent": "The visit times were never sent to the customer. Send them first, then the customer can pick one.",
     "milestone_slot_mismatch": "A message about a site visit must name the visit, and no other message may.",
+    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
     "reconciliation_voucher_missing": "We couldn't find this Tally entry. It may belong to another company.",
     "reconciliation_voucher_unusable": "This Tally entry is cancelled or marked optional in Tally, so it can't be linked.",
     "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally entry can't be linked to it.",
@@ -10529,6 +10530,8 @@
         "title": "Remove this holiday",
         "intro": "{name} on {date} is a day off for everyone in {who, select, group {all companies} other {{company}}}.",
         "effect": "Once it is removed, that day counts like any other for them, in attendance and in leave they ask for after this.",
+        "groupStays": "The whole group has a holiday on that day too, so it stays a day off for them.",
+        "companiesStay": "It stays a day off in {companies}, where it is on the company's own list too.",
         "submit": "Remove holiday"
       },
       "tryAgain": "Try again"
@@ -12730,7 +12733,9 @@
       "spend": "Spend",
       "amount": "Amount",
       "for": "For",
-      "copyHelp": "To be paid for these spends, copy them to a new claim. The receipts come with them, so you can put right what was wrong and send it again."
+      "copyHelp": "To be paid for these spends, copy them to a new claim. The receipts come with them, so you can put right what was wrong and send it again.",
+      "copiedHelp": "These spends are already on your claim of {total}, started on {day}, so they can't be copied again. The same bill can't be claimed twice.",
+      "open": "Open that claim"
     },
     "leaveDialog": {
       "title": "Leave without saving?",

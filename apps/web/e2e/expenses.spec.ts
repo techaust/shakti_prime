@@ -15,7 +15,8 @@ import { solidPng } from './support/png';
 // Accounts, the journeys' office person, on company 1's staff list (`e2e/setup/expenses.ts`): she
 // starts a claim, is refused when she sends it for approval before its receipt is added, adds the
 // receipt and sends it, then opens it to read it; a claim saved twice keeps the last change; leaving a claim with
-// something unsaved asks first. Each run's amount is its own, so the claim is found by its total on
+// something unsaved asks first, with no signal too; and an answer that comes late leaves alone the
+// claim opened since. Each run's amount is its own, so the claim is found by its total on
 // a database earlier runs used.
 
 test.describe('My expenses', () => {
@@ -159,6 +160,49 @@ test.describe('My expenses', () => {
     await page.goto('/expenses');
     await expect(page.getByRole('heading', { name: 'Your claims' })).toBeVisible();
     await expect(page.getByText('Tea for the office')).toHaveCount(0);
+  });
+
+  test('leaving asks with no signal too, and the claim stays', async ({ page, context }) => {
+    await page.goto('/expenses');
+    await (await hydrated(page.getByRole('button', { name: 'New claim' }))).click();
+    const spent = page.getByLabel('What you bought or paid for');
+    await spent.fill('Tea for the office');
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Back to your claims' }).click();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(spent).toHaveValue('Tea for the office');
+    await context.setOffline(false);
+  });
+
+  test('an answer that comes late leaves alone the claim opened since', async ({ page }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.goto('/expenses');
+    const start = await hydrated(page.getByRole('button', { name: 'New claim' }));
+    await page.route('**/expenses', async (route) => {
+      if (route.request().method() === 'POST') await held;
+      await route.continue();
+    });
+    const spent = page.getByLabel('What you bought or paid for');
+    await start.click();
+    await spent.fill('Paper for the office printer');
+    await page.getByLabel('Amount in rupees').fill('90');
+    await page.getByRole('button', { name: 'Save for later' }).click();
+    await page.getByRole('button', { name: 'Back to your claims' }).click();
+    await page
+      .getByRole('dialog', { name: 'Leave without saving?' })
+      .getByRole('button', { name: 'Leave', exact: true })
+      .click();
+    await start.click();
+    await spent.fill('Tea for the office');
+    release();
+    await expect(page.getByText('Claim saved. You can finish it later.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'New expense claim' })).toBeVisible();
+    await expect(spent).toHaveValue('Tea for the office');
   });
 
   test('a spend taken off leaves the keyboard on the next one', async ({ page }) => {

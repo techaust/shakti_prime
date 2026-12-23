@@ -16,7 +16,6 @@ import {
   type UploadResult,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
@@ -25,6 +24,7 @@ import { fileTypeKey, sizeParts } from '../../screens/files';
 import { moneyFromTyped } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
+import { ConfirmDialog } from '../screens/confirm-dialog';
 import { FailureMessage } from '../screens/failure';
 import { useLeaveGuard } from '../screens/leave-guard';
 import { useCommand } from '../screens/use-command';
@@ -36,17 +36,14 @@ import {
   type ExpenseCompany,
 } from './claim-lines';
 
-// The question before unsaved work is left loads when it is first asked.
-const ConfirmDialog = dynamic(() =>
-  import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
-);
-
 type LineProblem = 'amount' | 'description' | 'spentOn';
 
 /**
  * The form of a claim not sent yet (My expenses): a new one, a saved draft or the copy of one
  * turned down. A new claim or copy is made on its first save and changed from then on. Leaving it
  * with something unsaved asks first, by its own button, a link of the app or the browser's Back.
+ * That question comes with the form, never fetched when it is asked: with no signal it could not
+ * arrive, and the claim would be lost to the error page.
  */
 export function ClaimEditor({
   editing,

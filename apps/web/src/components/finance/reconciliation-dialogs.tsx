@@ -37,7 +37,7 @@ function useRecordName() {
     `${t(`voucherType.${v.type}`)} ${v.voucherNo === '' ? t('noNumber') : v.voucherNo}`;
 }
 
-/** Asks before a record is linked to an order the platform suggested: which record, which order. */
+/** Asks before a record is linked to an order, suggested or found: which record, which order. */
 export function LinkDialog({
   voucher,
   target,
@@ -67,8 +67,15 @@ export function LinkDialog({
   );
 }
 
-/** Asks before a record's link is undone: which payment, from which order, and what it takes back. */
-export function UnlinkDialog({ voucher, ...asking }: { voucher: LinkedVoucherDto } & Asking) {
+/**
+ * Asks before a record's link is undone: which payment, from which order, and what it takes back.
+ * A link a colleague changed since is not undone, and the question says so.
+ */
+export function UnlinkDialog({
+  voucher,
+  failure,
+  ...asking
+}: { voucher: LinkedVoucherDto } & Asking) {
   const t = useTranslations('reconciliation');
   const common = useTranslations('common');
   const recordName = useRecordName();
@@ -79,6 +86,11 @@ export function UnlinkDialog({ voucher, ...asking }: { voucher: LinkedVoucherDto
       cancelLabel={common('cancel')}
       closeLabel={common('close')}
       danger
+      failure={
+        failure?.error === 'concurrent_change'
+          ? { ...failure, error: 'reconciliation_link_changed' }
+          : failure
+      }
       {...asking}
     >
       {t('unlinkDialog.intro', {
@@ -94,20 +106,19 @@ export function UnlinkDialog({ voucher, ...asking }: { voucher: LinkedVoucherDto
   );
 }
 
-/** Link a waiting record to an order the platform did not suggest, found by its number. */
+/**
+ * Finds the order of a waiting record the platform did not suggest, by its number. Link there opens
+ * the question about that order (`LinkDialog`).
+ */
 export function FindOrderDialog({
   entityId,
   voucher,
-  pending,
-  failure,
   returnFocusTo,
   onLink,
   onClose,
 }: {
   entityId: number;
   voucher: ReconQueueItemDto;
-  pending: boolean;
-  failure: CommandFailure | undefined;
   returnFocusTo: ReturnFocusTo;
   onLink: (target: ReconCandidateDto) => void;
   onClose: () => void;
@@ -158,7 +169,7 @@ export function FindOrderDialog({
             <Input name="number" maxLength={60} autoComplete="off" required />
           </Field>
         </form>
-        <FailureMessage failure={failure ?? search.failure} />
+        <FailureMessage failure={search.failure} />
         {found === undefined ? null : found.length === 0 ? (
           <p className="text-sm text-text-muted">{t('findNone')}</p>
         ) : (
@@ -174,7 +185,6 @@ export function FindOrderDialog({
                 </span>
                 <Button
                   size="sm"
-                  pending={pending}
                   aria-label={t('linkLabel', { record: voucher.voucherNo, order: c.soNo })}
                   onClick={() => {
                     onLink(c);

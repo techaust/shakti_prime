@@ -36,7 +36,8 @@ export function leavingHref(press: LinkPress, link: PressedLink, here: URL): str
 /**
  * Asks before unsaved work is left, while `unsaved`: `onAsk` is called with the address of a link
  * pressed anywhere in the app, or with undefined for the browser's Back, and the person stays
- * until the screen answers. Closing or reloading the page gets the browser's own question. Back is
+ * until the screen answers. Closing or reloading the page gets the browser's own question, where the
+ * browser has one: Safari on an iPhone is known not to ask, so there a reload loses the work. Back is
  * held by an entry of this page's own in the history, taken out again once nothing is unsaved.
  */
 export function useLeaveGuard(unsaved: boolean, onAsk: (href: string | undefined) => void): void {

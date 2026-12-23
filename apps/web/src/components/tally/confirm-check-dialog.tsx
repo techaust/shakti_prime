@@ -1,6 +1,6 @@
 'use client';
 
-import type { HeldTallySnapshotDto } from '@shakti/contracts';
+import type { HeldTallySnapshotDto, HeldTallyVoucherPageDto } from '@shakti/contracts';
 import type { ReturnFocusTo } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { confirmTallySnapshot } from '../../actions/tally';
@@ -10,17 +10,17 @@ import { useCommand } from '../screens/use-command';
 /**
  * Asks before a held Tally check is confirmed (`tally.snapshot.confirm`), once its records were
  * opened: how many records it marks removed, and how many payments that takes off their orders, as
- * the records' page counted them.
+ * they stood when the question was opened.
  */
 export function ConfirmCheckDialog({
   check,
-  paymentsUndone,
+  counts,
   returnFocusTo,
   onClose,
   onDone,
 }: {
   check: HeldTallySnapshotDto;
-  paymentsUndone: number;
+  counts: Pick<HeldTallyVoucherPageDto, 'recordsMarked' | 'paymentsUndone'>;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onDone: (marked: number) => void;
@@ -46,7 +46,8 @@ export function ConfirmCheckDialog({
       }}
       onClose={onClose}
     >
-      {t('records', { count: check.wouldRemove })} {t('payments', { count: paymentsUndone })}
+      {t('records', { count: counts.recordsMarked })}{' '}
+      {t('payments', { count: counts.paymentsUndone })}
     </ConfirmDialog>
   );
 }

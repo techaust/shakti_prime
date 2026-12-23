@@ -26,14 +26,17 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 /**
  * A claim its person has sent, to be read (My expenses): its spends with their receipts, where it
  * stands with each step's day, and why it was turned down. One turned down can be copied into a
- * new claim, receipts included.
+ * new claim, receipts included; once a claim holds its receipts (`copiedTo`), that claim is shown
+ * instead, so nobody is led to photograph the same bills again.
  */
 export function ClaimView({
   claim,
   progress,
   company,
   jobs,
+  copiedTo,
   onCopy,
+  onOpenCopy,
   onClose,
 }: {
   claim: ExpenseClaimDto;
@@ -41,7 +44,10 @@ export function ClaimView({
   /** The company's name, when the person claims in several. */
   company: string | undefined;
   jobs: readonly ExpenseProjectOptionDto[];
+  /** The person's claim that holds its receipts now, when it was turned down and copied. */
+  copiedTo: ExpenseClaimDto | undefined;
   onCopy: () => void;
+  onOpenCopy: (claim: ExpenseClaimDto) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('expenses');
@@ -135,10 +141,27 @@ export function ClaimView({
         empty={<EmptyState message={t('sentClaim.noSpends')} />}
       />
       {claim.state === 'rejected' ? (
-        <p className="text-text-muted text-sm">{t('sentClaim.copyHelp')}</p>
+        <p className="text-text-muted text-sm">
+          {copiedTo === undefined
+            ? t('sentClaim.copyHelp')
+            : t('sentClaim.copiedHelp', {
+                day: formatDate(copiedTo.createdAt),
+                total: formatRupees(copiedTo.total),
+              })}
+        </p>
       ) : null}
       <div className="flex flex-wrap gap-3">
-        {claim.state === 'rejected' ? <Button onClick={onCopy}>{t('copyClaim')}</Button> : null}
+        {claim.state !== 'rejected' ? null : copiedTo === undefined ? (
+          <Button onClick={onCopy}>{t('copyClaim')}</Button>
+        ) : (
+          <Button
+            onClick={() => {
+              onOpenCopy(copiedTo);
+            }}
+          >
+            {t('sentClaim.open')}
+          </Button>
+        )}
         <Button variant="ghost" onClick={onClose}>
           {t('backToList')}
         </Button>

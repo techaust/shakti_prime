@@ -29,11 +29,13 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import { companyName, useDayName, type CompanyOption } from './hr-text';
+import { daysOffLeft } from './holiday-days';
 import { isoDayOf } from './iso-day';
 
 // The question before a holiday is removed loads when it is first asked.
-const ConfirmDialog = dynamic(() =>
-  import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
+const ConfirmDialog = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
+  { loading: () => null },
 );
 
 const GROUP = 'group';
@@ -92,6 +94,18 @@ export function HolidaysScreen({
 
   const where = (h: HolidayDto) =>
     h.entityId === null ? hr('wholeGroup') : companyName(companies, h.entityId);
+
+  /** Whose day off stays when `h` goes, because another holiday is on the same day. */
+  function stays(h: HolidayDto): string {
+    const left = daysOffLeft(holidays, h);
+    if (left.group) return t('removeDialog.groupStays');
+    if (left.companyIds.length === 0) return t('removeDialog.effect');
+    return `${t('removeDialog.effect')} ${t('removeDialog.companiesStay', {
+      companies: new Intl.ListFormat('en-IN').format(
+        left.companyIds.map((id) => companyName(companies, id)),
+      ),
+    })}`;
+  }
 
   const columns: DataGridColumn<HolidayDto>[] = [
     {
@@ -219,7 +233,7 @@ export function HolidaysScreen({
             who: removing.entityId === null ? 'group' : 'company',
             company: where(removing),
           })}{' '}
-          {t('removeDialog.effect')}
+          {stays(removing)}
         </ConfirmDialog>
       )}
       {editing === undefined ? null : (
