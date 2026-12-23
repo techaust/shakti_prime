@@ -29,7 +29,7 @@ import { apiFailure, apiJson } from '../../api-failure';
 import { clientMeta } from '../../auth/client-address';
 import { addressKey, countRequest, type CapRule } from '../../auth/request-cap';
 import { logger } from '../../log';
-import { readBytesWithin } from '../../request-body';
+import { readBytesWithin, refuseNonJson } from '../../request-body';
 import { incomingRequestId } from '../../request-id';
 import {
   forgetTallyConnector,
@@ -192,6 +192,9 @@ async function verified(
   );
   if (addressCap !== undefined) return { ok: false, response: addressCap };
   if (isUnknownConnector(connectorId)) return refused('unknown_connector', connectorId);
+  // A POST carries the connector's JSON (ASVS 13.1.5); a GET is signed over its empty body.
+  const notJson = request.method === 'GET' ? undefined : refuseNonJson(request, requestId);
+  if (notJson !== undefined) return { ok: false, response: notJson };
   const body = await readBytesWithin(request, maxBytes).catch(() => undefined);
   if (body === undefined) {
     return { ok: false, response: fail('validation_failed', requestId, 'tally_body_too_large') };
