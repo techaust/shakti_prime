@@ -173,6 +173,32 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 
 **Drafts stay in all three ways, unseen by anybody else, and at most 30 days after the sign-out.** So `forgetDrafts()` leaves `claim()`; a draft whose person has not signed in again on this phone for 30 days is removed with what hangs from it (its photos, a signature), at the app's start or a sync, and the person who comes back later is told that a form was not kept. `settings.unsaved` says what is true: it stays for this person's next sign-in on this phone, 30 days at most. The two tests of `main` change with it. In `syncOnce()` `emptiedAtStart` comes before the wait for the drafts, and `writePulled()` before `sweepDrafts()`, as seat 9 found. Take `main` in (it holds fu-field-jobs) at the start of the fix round, so that the case through the real layout (finding 5) can use `open-app.tsx`.
 
+### 23-12-2026, seat 13: fixes (in progress)
+Seat 6 pushed most of this round (`de6368e55` to `a34fa66ee`) and went silent before its report. This lane reads that code as a reviewer, takes each fix out to see its test fail, and builds what is missing. Seat 9's review above is word for word the one on `review/fu-phone-signout-2` (compared with `diff`).
+
+**Every finding against the code as pushed** (read; each test is still to be seen to fail)
+
+| Finding | State | Where | Test |
+|---|---|---|---|
+| Seat 13, 1 | done | `mobile-tokens.ts` `refreshTokenLedTo`, `mobile-devices.ts` `classify`, `mobile-routes.ts` `SIGN_OUT_ROTATIONS`; SECURITY §2, API §3.1 | `mobile-auth.test.ts`, "with its own token replaced long ago...", "follows a replaced token as far as..." |
+| Seat 13, 2 | done | SECURITY §2, Mobile | a document line |
+| Seat 13, 3 | done | `mobile-routes.ts` `phoneKey`, in all three | "counts one phone once however its id is spelled..." |
+| Seat 13, 4 | done | `mobile-devices.ts` `classify`, no lock on the holder for a sign-out | "never blocks two phones that send each other's tokens at once" |
+| Seat 13, 5 | done | SECURITY §2, API §3.1, the comment of `revokeByRefreshToken` | document lines |
+| Seat 13, 6 | done | `field-push.test.ts` | the real commands, and four more ways |
+| Seat 13, 7 | done | `mobile-auth.test.ts` | "waits for the same person's new sign-in under way...", "is capped per address..." |
+| Seat 9, 1 | done | `session.ts` (`userId` from the sign-in's answer), `_layout.tsx`, `engine.ts` (no engine without an owner) | `session.test.ts`, `sign-out-app.test.tsx`, `engine.test.ts` |
+| Seat 9, 2, with the lead's answer | done | `capture/draft-people.ts` (new), `drafts.ts`, `engine.ts`, `not-kept.tsx`, `en.json` | `draft-people.test.ts`, `unsaved-work.test.tsx`, `signed-out-work.test.tsx` |
+| Seat 9, 3 and 4 | done | `session.ts` `start()` | `owed-sign-out.test.ts` |
+| Seat 9, 5 | done | (tests) | `sign-out-app.test.tsx`; "goes on trying until the records are off the phone" |
+| Seat 9, 6 | done | `session.ts` `withBearer` (`yesStands`), `sync-context.tsx` | "settles a push the office took as the person signed out" |
+| Seat 9, 7 | done | `session.ts` `keepRefreshToken` | "is written down before a newer token that crossed it is taken away" |
+| Seat 9, 8 | done | `engine.ts` `emptyRecords` | `draft-people.test.ts`, "leave with the records..." |
+| Seat 9, 9 | done | `session.ts` `keepOwed` | "goes on when the phone cannot write it down..." |
+| Seat 9, 10 | done | `session.ts` `tellOffice` | "is sent once the clock has been put right by years..." |
+| Seat 9, 11 | done | `alerts.ts` `clearShownAlerts` | "takes down the alerts the phone still shows" |
+| Seat 9, 12 | done | `test/phone-days.ts` | the random run itself |
+
 ## Review
 
 ### 23-12-2026, seat 13: first Tier A review (the office's side)
