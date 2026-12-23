@@ -804,7 +804,7 @@ describe('a phone signed out by its own refresh token', () => {
 
   it('from the code screen, with no code, ending that phone alone', async () => {
     const { user, phone, tokens, secret } = await executiveOnPhone();
-    // The same Executive on a second phone, and their website session count, stay as they are.
+    // The same Executive on a second phone, which stays signed in.
     const code = totpCode(secret, new Date(Date.now() + 30_000));
     codesSent.push(code);
     const second = device();
