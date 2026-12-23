@@ -186,6 +186,33 @@ A journey stops at its first failure, so two later steps were not reached on the
 - After a sign-in from an ended session, Ask opens without the conversation, since `safeReturnPath` drops the query.
 - The definer's row in `docs/05-database.md` cites its migration number, to change at the renumbering.
 
+### Fixes, 23-12-2026, seat 15, cloud, Opus 5.6 at high
+
+All ten findings of the review are fixed; none is left to report as open. No migration, no permission, no prompt, tool or eval file changed.
+
+**What changed**
+- **1 and 4 (`inbox-screen.tsx`):** a key takes its item from the card the focus is in, J and K too. The list, the card Tab reaches and each decision work on the list as it is now, never as it was when a button was pressed. After a decision the focus moves only when it was on the decided card or nowhere. A question, and the Edit dialog, close when their card has gone. The question shows the card's own facts (the note and time of a task, the reply and the message it answers, an enquiry's note, when it came, the company), and a screen reader reads them with it.
+- **2 and 3 (`ask-screen.tsx`):** shown again by Back, Ask reads the conversation the address names when it is not the one the server read, or shows a new one when the address names none, and puts it in the list. A late answer is shown, and changes the address, only while the conversation it was asked in is still open on that screen; otherwise it only moves its conversation up the list.
+- **5:** one line in DEPLOY §1 at `VOYAGE_API_KEY` and one in "Still to measure" of `docs/04-architecture-appendix/knowledge.md`: run `knowledge-floor.ts` with the key and set `KNOWLEDGE_FARTHEST_MATCH` before the search is used.
+- **6:** the inbox journeys wait with `hydrated(card)` and expect the customer and the note in the question.
+- **7:** opening an archived file of the whole group from another company, or its recording's page, now says it is archived and which way to it (`knowledge_file_archived`). Who may open what is unchanged.
+- **8:** the time of the customer's message stands under it, on the card, in the question and in the Edit dialog.
+- **9:** the two lines of `grants.test.ts` moved above Q1's comment.
+- **10:** a component test holds an answer back; the journey's fixed second is now two drawn frames.
+
+@@TESTS@@
+
+**Assumptions**
+- Finding 7: the smallest honest answer is a sentence, not a hidden button: the page cannot know the file is out of reach before it asks, and the definer was left alone.
+- The Edit dialog closes with its card, as the question does. The review names only the question; an edit of a suggestion already decided would be refused after the person had typed it.
+- The question about a suggested quote shows when it was suggested, not the quote's lines: they are wide and stay on the card. Two quotes for one customer suggested in the same minute would read the same, but the question is always about the card in focus.
+
+**For the lead**
+- `/inbox` is at 210.8 of 211 kB (210.5 before this round), so what `main` brings at the merge may take it over. The first thing to load later would be the project facts of an Orchestrator card.
+- Component tests with keys, focus and held answers are new here: `apps/web/src/testing/mount.tsx`, in jsdom, which the lockfile already installs with Vitest. No package was added.
+- **Not fixed, seen on the way:** nothing on a draft's card says that the customer has written again since; that needs a new fact from the query. In Ask, deleting a conversation and choosing another before the answer comes closes the one chosen, as on `main`.
+- **Pictures for the prep lane:** the builder's list stands (`ask`, `agent-inbox`, `playbook`, and likely `finance-order-payments-accounts`, `finance-order-payments-converter`, `integration-health`, `voice-live`). This round changes no other.
+
 ## Review
 
 ### Seat 15, 23-12-2026, cloud, Opus 5.6 at high (code of `a75d34561`)
