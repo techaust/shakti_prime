@@ -163,7 +163,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   let openingAfterCode: Promise<void> | undefined;
   /** The sign-out on its way to the office; one at a time, however many ask. */
   let sendingSignOut: Promise<LoopOutcome> | undefined;
-  /** While the phone signs out and its store still holds the token: nothing uses it any more. */
+  /** While the phone signs out and its store still holds the token: nothing uses it, or opens. */
   let leaving = false;
   /** Counts the phone's sign-ins and sign-outs, so a late answer is known for an earlier one's. */
   let signIn = 0;
@@ -431,9 +431,10 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
   /**
    * After the PIN or fingerprint, or the code: the person and the version gate, or offline work.
-   * An app that was locked or signed out meanwhile stays closed.
+   * An app that was locked or signed out meanwhile, or is signing out, stays closed.
    */
   async function opened(): Promise<void> {
+    if (leaving) return;
     const at = closed;
     openingSince = at;
     let me: Awaited<ReturnType<typeof readMe>>;

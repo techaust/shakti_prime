@@ -533,9 +533,15 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     act('sync');
     await clock.pass(oneOf([2 * SECOND, 20 * MINUTE]));
   }
+  const next = async () => {
+    const action = oneOf(ACTIONS);
+    // A closed app takes what it had under way with it, once each part waits for something.
+    if (action === 'restart') await clock.pass(0);
+    act(action);
+  };
   for (let step = 0; step < STEPS; step += 1) {
-    act(oneOf(ACTIONS));
-    if (random() < 0.4) act(oneOf(ACTIONS));
+    await next();
+    if (random() < 0.4) await next();
     await clock.pass(oneOf(PAUSES));
   }
 
@@ -557,10 +563,15 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     const left = [...kept].filter(([key]) => /refresh_token$|owed_sign_out/.test(key));
     if (left.length > 0) broken('a token is left on a phone signed out', String(left));
   }
-  const next = { signedOut: 'signIn', locked: 'pin', codeDue: 'rightCode', ready: 'sync' } as const;
+  const toOpen = {
+    signedOut: 'signIn',
+    locked: 'pin',
+    codeDue: 'rightCode',
+    ready: 'sync',
+  } as const;
   for (let step = 0; step < 8; step += 1) {
     const now = status();
-    if (now in next) act(next[now as keyof typeof next]);
+    if (now in toOpen) act(toOpen[now as keyof typeof toOpen]);
     await clock.pass();
   }
   if (status() !== 'ready') broken('nothing the person does opens the app', status());

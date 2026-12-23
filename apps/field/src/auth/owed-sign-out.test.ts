@@ -239,6 +239,29 @@ describe('a sign-out the office has not heard of', () => {
     expect(await tokenStore.refreshToken()).toBeNull();
   });
 
+  it('is not undone by a fingerprint read as the last wrong PIN signs the phone out', async () => {
+    const s = await open(fakeApi({ revoke: jest.fn(() => no('offline')) }));
+    for (let tries = 1; tries < PIN_TRIES; tries += 1) await s.unlockWithPin('1111');
+    const states: string[] = [];
+    s.subscribe(() => states.push(s.getState().status));
+    let read: (yes: boolean) => void = () => undefined;
+    const confirm = () =>
+      new Promise<boolean>((resolve) => {
+        read = resolve;
+      });
+    const opening = s.unlockWithBiometric({ available: () => Promise.resolve(true), confirm }, '');
+    const clear = tokenStore.clear.bind(tokenStore);
+    const clearing = jest.spyOn(tokenStore, 'clear').mockImplementation(async () => {
+      read(true);
+      await settle();
+      await clear();
+    });
+    await s.unlockWithPin('1111');
+    await opening;
+    clearing.mockRestore();
+    expect(states).toEqual(['signedOut']);
+  });
+
   it('goes before the next person’s sign-in, which forgets it once the office has taken them', async () => {
     const order: string[] = [];
     const api = fakeApi({ revoke: jest.fn(() => no('offline')) });
