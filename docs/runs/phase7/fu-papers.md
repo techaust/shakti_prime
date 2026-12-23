@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what customers, vendors and the electricity company read |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check, build and fix round on seat 17, Opus 5.6 at high; review on seat 4, Opus 5.6 at high |
-| State | built, reviewed and fixed; **prep blocked** on one journey of the slice's own ([Integration prep](#integration-prep)) |
-| Next step | a fix round for the four points listed there, then a new prep on `main` as it is by then |
+| State | built, reviewed, fixed and prepped on the queue (`fix/fu-page-weight`, #451 to #453) ([Integration prep](#integration-prep)) |
+| Next step | take `main` with #454 (seven pictures conflict, nothing else), then the pull request |
 
 ## Brief
 The look of the papers is the design proposal's; this slice repairs what they say, cut off or leave out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-print-mail:docs/14-reviews/2026-12-ux-audit/print-mail.md`. **Needs:** nothing unmerged.
@@ -310,3 +310,55 @@ The one failure of each is the journey above. No other journey failed or was ret
 **For the lead**
 1. `main` moved during the prep to `fcae5097c` (#447, #449, #450) and now has its own 0415 and 0416, so this slice's migrations must move again, to 0417 to 0421. `git merge-tree` finds conflicts in `07-security.md`, the data dictionary, the ERD, two snapshots and the journal. Neither of those two migrations redefines a function or a constraint this slice does (`attendance_events_geo_check`, `app.incentive_orders_paid`, `app.incentive_close_record`, the view `app.finance_readable_orders`).
 2. The prep agent ran `docker ps` and `docker images` once each, against its own rule. Both only read; nothing was changed.
+
+### 23-12-2026, seat 17, lane 629 (cloud, slot 2: Postgres 54332, app 3032; the integration database on 54340): prepped on the queue
+**Every part passes, and every journey passes in all three projects.** The four points of the entry above are mended.
+
+**The merge**
+- **The queue:** `origin/fix/fu-page-weight` at `bf0f08f61`, which holds `main` `fcae5097c` and #451 to #453. Premerge `1ba962b8e`, merge commit `86d2bced9`. The last commit before this entry is `4fcc7a5c0`, tree `38ba7711e2677243473f3f3d71695fe042d7ce74`.
+- **By hand:** `07-security.md`, two paragraphs both sides had changed: both changes stay. The six pictures of `subsidy.spec.ts` took the queue's side and were made again below. The data dictionary and the ERD come from `pnpm db:docs`.
+- **Migrations:** now `0422_fu_papers_company_contact`, `0423_fu_papers_labels_rls`, `0424_fu_papers_challan_hubs`, `0425_fu_papers_purchase_order` and `0426_fu_papers_paper_gaps`. `pnpm db:generate`: "No schema changes, nothing to migrate". `05-database.md` cites 0422.
+- **Redefinitions against the queue's latest text:** none of its migrations, 0415 to 0421, redefines a function of this slice. The latest text of `app.handover_kit_for_print` is still 0378's, of `app.challan_for_print` 0310's, of `app.discom_pack_for_print` 0354's, of `app.labels_for_print` 0242's, and of the purchase order's two functions 0278's. So the differences are those of the table above, and nothing is dropped. No check constraint or foreign key is redefined.
+- **Shared lists:** `en.json` has no key twice and none that both sides changed (52 of the slice, 37 of the queue, all in the merged file). No name twice in the audit screen's fields, the grants test's list or the domain's exports, and no project number or fixture id twice between the two slices' journeys.
+- **Typecheck right after the merge:** 12 of 12 tasks.
+
+**The four points, and one the merge broke**
+1. `purchase-orders.spec.ts` finds the vendor by its exact label; the whole spec passes in the three projects.
+2. and 3. `discom-packs.spec.ts` waits until the notice has closed and puts the card in the middle of the screen. All three pictures show the whole card: no notice, no top bar.
+4. `print-label-package` is made again and says "Challan number".
+5. **Broken by the merge:** `projects.spec.ts:31` failed in the first desktop-light run. The Projects list shows 50 rows, the latest changed first. With this slice's two seeded projects and the queue's new visit journey, the oldest journey project became the 51st. The two projects are now dated 01-04-2026, as the queue dates its own (`980e07cde`). No product code changed.
+
+The design's line on the kit and the pack in `phase4.md` links this file; `check-doc-links.py` finds nothing.
+
+**`integrate.sh`, in parts, through the lock, without e2e**
+
+| Part | Verdict | Counts |
+|---|---|---|
+| install, lint, format, copy lint, generated, typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0 | typecheck 12 of 12 tasks, none cached |
+| unit | `=== INTEGRATION PARTIAL (unit)`, rc=0 | tokens 146, copy-lint 20, ui 122, voice 51, voice-agent 62, contracts 381, db 208, tally-connector 148 and 1 skipped, field 250, domain 4274, web 1944 and 1 skipped |
+| security, dbverify | `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0 | db 3588 (111 files), domain 2791 (180 files), web 795 and 3 skipped (71 files); "every migration is applied as it is on disk" |
+| audit, build, jsbudget, gitleaks | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0 | 7 advisories, all already reviewed; build 2 of 2 tasks, none cached; 137 pages within budget; 106 commits scanned, no leaks |
+
+The parts ran on `c0e213bb5` or, for the last one, `9c1b0ea15`. After them only the journeys' seed (`980e07cde`) and pictures changed. For the seed, `web`'s typecheck and ESLint on `apps/web/e2e` passed, and `format gitleaks` ran once more at the end, both rc=0.
+
+**JavaScript limits:** no limit changed, and every page is within the queue's lower ones. `/inventory/surplus` is 200.7 kB of 210; the closest page has 7.7 kB to spare.
+
+**Journeys and Linux baselines:** `--update-snapshots=changed`, each project on a fresh database. The comparing run is left to CI by the lead's note.
+
+| Project | Result | Pictures changed |
+|---|---|---|
+| desktop-light, first run | 440 passed, 1 failed (point 5), 2 skipped | not kept |
+| desktop-light, after point 5 | 441 passed, 2 skipped (14.3 min) | 4 |
+| desktop-dark | 413 passed, 30 skipped (13.8 min) | 4 |
+| phone | 413 passed, 30 skipped (12.6 min) | 2 |
+
+**Pictures,** each looked at beside the queue's; none is new:
+- `subsidy-tab`, all three: the note of what is not recorded.
+- `subsidy-return-dialog`, all three: the dialog is the same; a mask of the longer page behind no longer falls across it.
+- `schedule-visit-clash` and `visit-book-from-free-times`, light and dark: the dialogs are the same; the masked times at their right edge moved. The visit queue behind them now lists projects at the net meter stage (#451), and this slice's seeded project is one. Both themes moved by the same amount.
+- From the mended specs: `discom-packs-card` in all three and `print-label-package` in light.
+- The other pictures of the entry above stand: the runs found no difference in them.
+
+**For the lead**
+1. **`main` moved during the prep** to `04af8a9dd` (#454), which holds this queue and changes the journeys. `git merge-tree` finds seven conflicts, all pictures: `subsidy-return-dialog` in the three projects, and `schedule-visit-clash` and `visit-book-from-free-times` in light and dark. No migration, code or document conflicts. #454 draws a picture of one element without the masks of the page behind it, and those masks are all that this slice changed in the seven, so `main`'s side should be right for each; CI's comparing run settles it.
+2. `discom-packs-card` is a picture of one element too, taken here before #454's change. Its own masked time is inside the card, so it should not move.
