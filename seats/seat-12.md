@@ -1,12 +1,12 @@
 seat: 12
 max_agents: 2
-updated: 23-12-2026 15:40 UTC
+updated: 23-12-2026 15:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 694
-role: brief
-branch: feat/vs-settings
-run_file: docs/runs/phase7/vs-settings.md
+lane: 699
+role: build
+branch: feat/vs-public
+run_file: docs/runs/phase7/vs-public.md
 wait_for: none
-done_when: brief: vs-settings cut in three
-note: after the review of the stock mend. The lead has answered the twelve open points at the end of the run file. Write them into the brief where each belongs, then cut parts B and C out: feat/vs-settings-work with docs/runs/phase7/vs-settings-work.md and feat/vs-settings-systems with docs/runs/phase7/vs-settings-systems.md, each a new branch from this one's base that holds only its own run file, complete by itself (needs, border, points, checklist, how it runs), nothing said twice and nothing lost: list at the end of each file which points of the old brief it took. This file keeps part A. No code.
+done_when: report: vs-public done
+note: The first area of the new look, and it opens today: vs-kit, fu-page-weight and fu-papers are all on main, so take main in first. Every mark (lead to confirm) of the brief is confirmed by visual-borders.md section 2, row public (on main), as you proposed; where it says otherwise it holds. The owner approved this look: open the drawing (docs/13-client-packs/design-proposal, pages/public.js) beside each page and hold every one of the seven to the 10/10 checklist of visual-build.md, in light, dark, phone, tablet and computer, by keyboard, with no signal, with text at twice its size and with scripts off for the landing page and the notice. How a person signs in is security: what a password, link, code or the robot check must pass does not change by a letter, and the journeys of sign-in, reset and the code run whole. In the report, for each page: what you saw, where it differs from the drawing and why, and its score on the checklist. Commit pictures of the seven pages in light and dark, computer and phone, under the run file's folder only if the brief asks for it; else name where the baselines will be.
