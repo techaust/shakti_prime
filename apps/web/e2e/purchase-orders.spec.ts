@@ -227,7 +227,9 @@ test.describe('as the Executive of every company', () => {
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByText('Choose the company this order is for.')).toBeVisible();
     await company.selectOption(String(STOCK_JOURNEY.entityId));
-    await page.getByLabel('Vendor').selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await page
+      .getByLabel('Vendor', { exact: true })
+      .selectOption({ label: SNAPSHOT_VENDORS.cables });
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
     await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
     await page.getByLabel('Quantity').fill('100');
