@@ -173,7 +173,7 @@ function useWhat(entityId: number, item: StockItemDto) {
   /** A label of ours names its serial; any other code is the maker's number, which saving checks. */
   async function resolve(code: string): Promise<ScanResolution> {
     const answer = await settle(() => resolveScannedCode(code));
-    if (!answer.ok) return { verdict: 'unknown' };
+    if (!answer.ok) return { verdict: 'unchecked' };
     const found = answer.data;
     if (found.outcome === 'not_ours') return { verdict: 'accepted' };
     if (found.outcome === 'unknown') return { verdict: 'unknown' };

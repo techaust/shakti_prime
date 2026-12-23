@@ -18,7 +18,7 @@ import {
   OpenFileButton,
   type DispatchMoreItem,
 } from '../../../../../components/dispatch/dispatch-tasks';
-import { EWAY_HOLDS } from '../../../../../components/dispatch/dispatch-words';
+import { EWAY_HOLDS, factsOf } from '../../../../../components/dispatch/dispatch-words';
 import { LeftoverStock } from '../../../../../components/returns/leftover-stock';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
@@ -198,19 +198,7 @@ export default async function DispatchPage({
 
   return (
     <DispatchTasks
-      dispatch={{
-        id: dispatch.id,
-        entityId,
-        dispatchNo: dispatch.dispatchNo,
-        kind: dispatch.kind,
-        vehicleNo: dispatch.vehicleNo,
-        driverName: dispatch.driverName,
-        driverPhone: dispatch.driverPhone,
-        challanNo: dispatch.challan?.challanNo ?? null,
-        picked: dispatch.lines
-          .filter((line) => Number(line.qtyPicked) > 0)
-          .map((line) => ({ lineId: line.id, qty: line.qtyPicked })),
-      }}
+      dispatch={factsOf(dispatch)}
       packageIds={dispatch.packages.map((p) => p.id)}
       photoLimit={{ contentTypes: photo?.contentTypes ?? [], maxBytes: photo?.maxBytes ?? 0 }}
       start={actAsked((await searchParams).act, allowed)}

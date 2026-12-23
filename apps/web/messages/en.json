@@ -12555,7 +12555,8 @@
     "cameraQrOnly": "This browser’s camera reads QR codes only. For any other code, use a handheld scanner or type it.",
     "cameraDenied": "The camera could not be opened. Allow the camera for this site, or use a handheld scanner.",
     "cameraNone": "This device has no camera the browser can use. Use a handheld scanner, or type the code.",
-    "closeCamera": "Done"
+    "closeCamera": "Done",
+    "unchecked": "{code} was not checked. Check the signal, then scan it again."
   },
   "schedule": {
     "title": "Visit schedule",
@@ -13682,21 +13683,31 @@
     },
     "picking": {
       "title": "Pick a dispatch",
-      "heading": "Pick dispatch {number}",
-      "intro": "Choose a line, then scan each serial number or enter how many you picked.",
+      "heading": "Pick {number} of {count}",
       "picked": "Picked {qty} of {item}.",
-      "lines": "Lines to pick",
-      "progress": "{picked} of {qty}",
       "done": "Picked",
-      "allPicked": "Everything is picked. Go back to the dispatch to mark it ready.",
-      "picking": "Picking {item}",
+      "allPicked": "Everything is picked",
       "scan": "Scan a serial number",
-      "scanHelper": "{left} left to pick. Scan the label or type the number.",
-      "qty": "How many you picked",
-      "qtyHelper": "{left} left to pick.",
-      "pickSerials": "Pick {count, plural, =0 {serials} one {# serial} other {# serials}}",
-      "pickQty": "Pick",
-      "back": "Back to the dispatch"
+      "qty": "How many you took",
+      "about": "Dispatch {number}, {hub}",
+      "markReady": "Mark it ready",
+      "whatYouPicked": "What you picked",
+      "saveNext": "Save and go on",
+      "save": "Save",
+      "bin": "Bin",
+      "noBin": "None",
+      "take": "Take {qty}.",
+      "moreToScan": "{count, plural, =0 {All are scanned.} other {{count, number} more to scan.}}",
+      "alsoIn": "Also in {bins}",
+      "scanned": "Serial numbers scanned",
+      "takeOff": "Take {code} off",
+      "type": "Or type the serial number",
+      "add": "Add",
+      "less": "One less",
+      "more": "One more",
+      "savePart": "{count, plural, one {Save this one} other {Save these {count, number}}}",
+      "next": "Next",
+      "pickedQty": "{qty} picked"
     },
     "order": {
       "heading": "Dispatch",
@@ -13982,7 +13993,7 @@
         },
         "dcr_serials_unvalidated": {
           "title": "The made-in-India (DCR) panels are not in order",
-          "detail": "Before it leaves names each panel.",
+          "detail": "The list under Before it leaves names each panel.",
           "who": "The Inventory Manager records a missing certificate number."
         }
       }
