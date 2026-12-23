@@ -174,7 +174,8 @@ async function relatedHere(
  * `crm.customer.merge`: the customer `mergedAccountId` is folded into `keptAccountId` (one record
  * for the group, ADR 0008). Its sites, its relationships with companies the kept customer has none
  * with, its contacts (its owner as another contact, since a customer has one owner) with their
- * consents, its leads with their tasks and tags, and its timeline move; it is archived; and the
+ * consents, its leads with their tasks, tags, quotes and orders, and its timeline move, with its
+ * projects, papers, products, warranty claims and reminders; it is archived; and the
  * merge is recorded in `customer_merges` with every id it moved, so `crm.customer.unmerge` can put
  * them back. Refused when a colleague looks after either customer in any of its companies, or any
  * of the merged customer's leads (`customer_held_by_colleague`, SECURITY §4), for a referral
@@ -253,7 +254,8 @@ export const mergeCustomers = defineCommand({
 
 /**
  * `crm.customer.unmerge`: what a merge moved goes back to the customer it came from, which is no
- * longer archived; a row changed since stays where it is now (`app.unmerge_customers()`), and the
+ * longer archived, with the work added since on an order, a project or a product that goes back; a
+ * row changed since stays where it is now (`app.unmerge_customers()`), and the
  * answer counts what actually came back. The card the merge was made from opens again. Refused
  * under the same rule as the merge, and while the kept customer has since been merged into another
  * (`merge_undo_later_first`: that merge is undone first).

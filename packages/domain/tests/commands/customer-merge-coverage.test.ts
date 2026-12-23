@@ -769,9 +769,10 @@ describe('work added between a merge and its undoing goes with its own customer'
           const line = newId();
           await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id,
                                            from_warehouse_id, state, consignment_value, departed_at,
-                                           delivered_at, created_by)
+                                           delivered_at, arrival_photo_file_id, created_by)
             select ${dispatch}, 1, d.dispatch_no + 500000, 'delivery', ${from.orderId}, d.from_warehouse_id,
-                   'delivered', 100.00, '2098-05-01T04:00:00Z', ${at}, ${owner}
+                   'delivered', 100.00, '2098-05-01T04:00:00Z', ${at},
+                   d.arrival_photo_file_id, ${owner}
               from dispatches d where d.id = ${from.rows.dispatches?.[0] ?? ''}`;
           await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, item_id, qty, created_by)
             select ${line}, 1, ${dispatch}, 1, s.item_id, 1, ${owner}
