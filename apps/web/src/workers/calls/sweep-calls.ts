@@ -109,7 +109,10 @@ export async function sweepCalls(deps: CallsSweepDeps): Promise<CallsSweepResult
       // A recording kept in another store is that store's to remove.
       if (recording.bucket !== deps.store?.bucket) continue;
       try {
-        await deps.store.delete(recording.key);
+        // The upload the checks replaced too, should its own deletion have failed: a voice note's
+        // original still holds the names and places taken out of the copy.
+        const original = recording.key.replace(/-checked(\.[a-z0-9]+)$/, '$1');
+        for (const key of new Set([recording.key, original])) await deps.store.delete(key);
         const dropped = await executeCommand(
           systemWorkersPrincipal(entityId),
           call(entityId),

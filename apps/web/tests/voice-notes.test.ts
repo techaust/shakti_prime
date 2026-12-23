@@ -51,11 +51,16 @@ beforeAll(async () => {
 });
 afterAll(closeDb);
 
-async function voiceNote(store: ReturnType<typeof memoryFileStore>, days: number) {
+async function voiceNote(
+  store: ReturnType<typeof memoryFileStore>,
+  days: number,
+  checkedCopy = false,
+) {
   const note = await whatsappMediaMessage(channel, customer, {
     at: daysAgo(days),
     contentType: 'audio/ogg',
     bucket: store.bucket,
+    checkedCopy,
   });
   await store.put(note.key, Uint8Array.from([1, 2, 3]), 'audio/ogg');
   return note;
@@ -105,11 +110,15 @@ describe('a customer’s voice note', () => {
 
   it('is removed by the calls’ hourly sweep past twelve months, and not before', async () => {
     const store = memoryFileStore();
-    const old = await voiceNote(store, 400);
+    const old = await voiceNote(store, 400, true);
+    // The upload its checked copy replaced, left behind by a deletion that failed.
+    const original = old.originalKey ?? '';
+    await store.put(original, Uint8Array.from([1]), 'audio/ogg');
     const recent = await voiceNote(store, 330);
     const swept = await sweepCalls({ store, requestId: newId() });
     expect(swept.voiceNotesRemoved).toBeGreaterThanOrEqual(1);
     expect(store.objects.has(old.key)).toBe(false);
+    expect(store.objects.has(original)).toBe(false);
     expect(store.objects.has(recent.key)).toBe(true);
     expect((await whatsappMediaState(old)).fileDeletedAt).not.toBeNull();
     expect((await whatsappMediaState(recent)).fileDeletedAt).toBeNull();
