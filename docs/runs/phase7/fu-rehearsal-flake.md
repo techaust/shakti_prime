@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it may be the stock count itself |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | mended; the full suite on a fresh database is next |
-| Next step | the build lane |
+| State | merged (#466) |
+| Next step | none |
 
 ## Brief
 `apps/web/tests/stock-audit-rehearsal.test.ts:69` failed in CI on pull request 464 (run 51358801035, job "Security suite, web", 23-12-2026): `RH-XLFLD-B: expected [ '+1.000', '+2.000', '-1.000', '-1.000' ] to deeply equal [ '+2.000', '-1.000', '-1.000' ]`. The serial that was found should net to nothing; its other half is not there. fu-settings-safety's builder saw the same file fail once and did not explain it. Pull request 464 changes the opening stock's import and its undo, vendors' undo, messaging and leave; it may or may not be the cause.
@@ -108,6 +108,33 @@
 Both read `stock_movements_serial_idx` (`serial_id`, `moved_at`), about two rows a line. The existing spike (`count-explain.ts`, 20,000 lines of untracked items) answers the review in 502 ms.
 
 **On demand again, after the mend:** 5 rehearsals with the ids set by hand and the movement in lower: 0 of 20 counts fail (20 of 20 before). The two-hub case names the right line as moved.
+
+### 23-12-2026, seat 13: done
+
+**Pull request 464 may merge as it is**, as the early check says. The mend above is complete; this slice's code is `620d284e4`, and only this report comes after it.
+
+**Checks**
+
+| Check | On | Result |
+|---|---|---|
+| The whole security suite, an empty database (54335), `turbo run test:security --concurrency=1 --continue` | `620d284e4` | exit 0: db 3,596 passed (111 files); domain 2,810 passed (181 files); web 799 passed, 3 skipped (71 files) |
+| `pnpm lint`, whole repository | `620d284e4` | exit 0 |
+| `pnpm format:check`, whole repository | `620d284e4` | exit 0 |
+| `pnpm typecheck`, whole repository | `570e4e124`; `@shakti/db` again on the change after it | 12 of 12 tasks |
+| Unit tests of db, domain and contracts | `570e4e124`; after it only a security test changed | 4,881 passed (214 files) |
+
+- **The three skipped web tests** are those that need the real reading of a scanned paper (`phase4-identity.test.ts`, `customer-documents.test.ts`), which this VM does not have. They have nothing to do with this slice, and CI ran them on pull request 464 (no skip in its log).
+- **An earlier whole run failed, on `90fbc47ab`:** db 3,595 passed and 1 failed, and it stopped before domain and web. It was this slice's own new test: its movements had no cost row beside them, and `stock-ledger.test.ts` ("a movement and its cost stay as written") picks any movement and expects one. The fixture now writes the costs, as the ledger does; no assertion changed.
+- **Not run:** `pnpm build`, `js-budget`, journeys and copy-lint, since nothing in `apps/web`, no screen and no copy changed; `machines:docs`, since no state machine changed.
+- `python3 tools/integration/check-doc-links.py` names one thing, this run file as linked from nowhere, as it was at the brief.
+
+**Assumptions**
+- The serial's answer is kept between none and one, rather than left to show an impossible number when a movement waited behind a later one.
+- The lists that can show the two movements in the wrong order are reported and not changed, as lane 688 asks for files outside the brief.
+
+**Skills loaded:** none; the brief names none. The migration redefines one function and adds no table or command.
+
+**Uncertain:** nothing in the mend. The rate at which the test failed was measured on this VM only (1 count in 320 on each branch).
 
 ## Review
 
