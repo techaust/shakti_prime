@@ -149,6 +149,22 @@ export const CLIENT_SCOPES = {
   // board and the two forms add their own.
   '/leads': ['common', 'leads'],
   '/leads/board': ['leadBoard', 'qualification'],
+  // A lead's own page: its calls, its size and quote, and its chats.
+  '/leads/[entityId]/[opportunityId]': [
+    'agents',
+    'calling',
+    'converting',
+    'customers.timeline',
+    'holds',
+    'leadBoard',
+    'leadPage',
+    'messaging',
+    'paperGaps',
+    'qualification',
+    'quotes',
+    'signal',
+    'sizing',
+  ],
   '/leads/new': ['leadNew', 'pinLookup'],
   '/leads/walk-in': ['leadWalkIn', 'pinLookup'],
   '/messages': ['messaging'],

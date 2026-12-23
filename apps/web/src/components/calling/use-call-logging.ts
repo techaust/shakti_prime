@@ -1,15 +1,14 @@
 'use client';
 
-import type { CallLeadDto, DispositionDto } from '@shakti/contracts';
-import { toast } from '@shakti/ui';
-import { useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
+import type { CallOutcomeDto, LogCallResultDto } from '@shakti/contracts';
+import { useCallback, useRef, useState } from 'react';
 import { dialNumber, logCall } from '../../actions/calling';
 import { outcomeNeeds, type OutcomeNeed } from '../../screens/calling';
-import type { DialledCall } from './call-bar';
-import { savedMessage } from './calling-parts';
 import type { OutcomeDetail } from './outcome-dialog';
+import type { CallableLead } from './callable-lead';
+import type { DialledCall } from './use-dialling';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { useHeld, type HeldAction } from '../screens/use-held';
 
 /** The open lead's call as the call bar last gave it, and the calls whose log is saved. */
 export interface PlacedCall {
@@ -18,8 +17,8 @@ export interface PlacedCall {
 }
 
 /**
- * After the log of `providerCallId` is saved: that call is done with, and the call bar neither
- * shows it nor gives it again. A call placed since, or on another lead, stays as it is.
+ * After the log of `providerCallId` is saved, or held to be saved: that call is done with, and the
+ * page neither shows it nor logs it again. A call placed since, or on another lead, stays as it is.
  */
 export function afterSave({ dialled, saved }: PlacedCall, providerCallId: string): PlacedCall {
   return {
@@ -28,25 +27,85 @@ export function afterSave({ dialled, saved }: PlacedCall, providerCallId: string
   };
 }
 
-/** A call whose save failed, and the lead it was made to. */
-export interface UnsavedCall {
+/** The log was taken back or refused: the call waits for its outcome again. */
+export function afterReturn({ dialled, saved }: PlacedCall, providerCallId: string): PlacedCall {
+  return { dialled, saved: saved.filter((id) => id !== providerCallId) };
+}
+
+/** A lead a call was made to, as the lines about the last calls name it. */
+interface CalledLead {
   entityId: number;
   opportunityId: string;
   customerName: string;
+}
+
+/** An outcome that saves on one press, as the page holds it for ten seconds. */
+export interface HeldCall extends CalledLead {
+  outcomeId: string;
+  outcomeLabel: string;
+  /** When the call began: the moment its number was shown; without it, the press itself. */
+  startedAt?: string;
+  providerCallId?: string;
+  durationSeconds?: number;
+}
+
+/** A call that was saved, for the line that says what follows. */
+export interface SavedCall extends CalledLead {
+  result: LogCallResultDto;
+}
+
+/** A call whose save failed, and the lead it was made to. */
+export interface UnsavedCall extends CalledLead {
   failure: CommandFailure;
+  outcomeId: string;
+  /** The held press that was refused: pressed again unchanged, it keeps its key. */
+  press?: HeldAction<HeldCall>;
+}
+
+/** Which call a log saves: the one placed from the screen, or when the one dialled by hand began. */
+type LoggedCall = Pick<HeldCall, 'startedAt' | 'providerCallId' | 'durationSeconds'>;
+
+function loggedCall(placed: DialledCall | undefined, startedAt: string | undefined): LoggedCall {
+  if (placed === undefined) return startedAt === undefined ? {} : { startedAt };
+  const { providerCallId, durationSeconds } = placed;
+  return { providerCallId, ...(durationSeconds === undefined ? {} : { durationSeconds }) };
+}
+
+/** What `calls.log` takes of a held call: without a number shown, the call began at the press. */
+export function heldInput({ input, pressedAt }: HeldAction<HeldCall>) {
+  const { entityId, opportunityId, outcomeId, startedAt, providerCallId, durationSeconds } = input;
+  return {
+    entityId,
+    opportunityId,
+    dispositionId: outcomeId,
+    ...(providerCallId === undefined
+      ? { startedAt: startedAt ?? pressedAt.toISOString() }
+      : { providerCallId, ...(durationSeconds === undefined ? {} : { durationSeconds }) }),
+  };
 }
 
 /**
- * Logging a call on the open lead (`calls.log`), in the Cold Caller and Converting workspaces: the
- * number to dial, the outcome picked (with the detail it needs, asked for in a dialog) and the save.
- * `onSaved` runs once a call is saved, so the screen can read the lead and its list again. While
- * another lead is on its way (`leaving`) nothing is dialled or picked: the person has already
- * turned to that one, and a saved call cannot be taken back. A save that failed is kept for its lead
- * until a call on it is saved, so the screen can say so while another lead is open (`unsaved`).
+ * Logging a call on the open lead (`calls.log`), on every screen that calls: the number to dial, the
+ * outcome picked and the save. An outcome that saves on one press is held for ten seconds with an
+ * Undo (`useHeld`), since a saved call cannot be taken back; one that needs a detail asks for it in
+ * a dialog, whose button is the consent. While another lead is on its way (`leaving`) nothing is
+ * dialled or picked: the person has already turned to that one. A save that failed is kept for its
+ * lead until a call on it is saved, so the screen can say so while another lead is open (`unsaved`).
  */
-export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSaved: () => void) {
-  const t = useTranslations('calling');
-  // The number Dial showed, for which lead and when: that moment is the call's start, which
+export function useCallLogging(
+  lead: CallableLead | null,
+  leaving: boolean,
+  {
+    onSaved,
+    onHeld,
+  }: {
+    /** A call is saved, on whichever lead: the screen reads the lead and its list again. */
+    onSaved: (call: SavedCall) => void;
+    /** An outcome is held: Calling opens the next lead at once. */
+    onHeld?: (call: { opportunityId: string }) => void;
+  },
+) {
+  // The number Call showed, for which lead and when: that moment is the call's start, which
   // calling hours are checked on (DOM-6). It goes when another lead opens: back on this one later,
   // the next call would otherwise be saved with the start of the last.
   const [given, setNumber] = useState<{
@@ -60,13 +119,13 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
   // drops it, so it is saved on neither.
   const [asked, setPicked] = useState<{
     opportunityId: string;
-    outcome: DispositionDto;
+    outcome: CallOutcomeDto;
     need: OutcomeNeed;
   }>();
   const picked = !leaving && asked?.opportunityId === lead?.opportunityId ? asked : undefined;
   if (asked !== picked) setPicked(undefined);
   // A call placed from the screen (T3): its log takes the provider call's start and length. The
-  // call bar holds every lead's until it is saved, and gives the open lead's here.
+  // page holds every lead's until it is saved, and gives the open lead's here.
   const [{ dialled, saved }, setPlaced] = useState<PlacedCall>({ dialled: undefined, saved: [] });
   const onDialled = useCallback((call: DialledCall | undefined) => {
     setPlaced((placed) => ({ ...placed, dialled: call }));
@@ -75,10 +134,41 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
   // One form per lead: another lead's call is sent under a key of its own.
   const save = useCommand(logCall, lead?.opportunityId);
   const [failures, setFailures] = useState<readonly UnsavedCall[]>([]);
+  /** The last call that was saved, until another is held or saved. */
+  const [last, setLast] = useState<SavedCall>();
+  /** When the calls taken back by Undo began: the outcome picked instead is of the same call. */
+  const undone = useRef(new Map<string, string>());
+
   /** Lets go of a lead's failed save: a call on it is saved, or the caller has read of it. */
   const settled = useCallback((opportunityId: string) => {
     setFailures((all) => all.filter((call) => call.opportunityId !== opportunityId));
   }, []);
+  const failed = useCallback((call: UnsavedCall) => {
+    setFailures((all) => [...all.filter((c) => c.opportunityId !== call.opportunityId), call]);
+  }, []);
+
+  const hold = useHeld<HeldCall, LogCallResultDto>({
+    send: (press) => logCall(heldInput(press), press.key),
+    onSent: ({ input }, result) => {
+      const { entityId, opportunityId, customerName } = input;
+      settled(opportunityId);
+      const done = { entityId, opportunityId, customerName, result };
+      setLast(done);
+      onSaved(done);
+    },
+    onRefused: (press, failure) => {
+      const { entityId, opportunityId, customerName, outcomeId, providerCallId } = press.input;
+      if (providerCallId !== undefined) {
+        setPlaced((placed) => afterReturn(placed, providerCallId));
+      }
+      failed({ entityId, opportunityId, customerName, outcomeId, failure, press });
+    },
+  });
+  const { hold: holdCall, undo: undoHeld, held, sending } = hold;
+  // The open lead's outcome is on its way: no second one is picked beside it.
+  const onItsWay =
+    held?.input.opportunityId === lead?.opportunityId ||
+    sending.some((press) => press.input.opportunityId === lead?.opportunityId);
 
   const showNumber = useCallback(() => {
     if (lead === null || leaving) return;
@@ -94,66 +184,110 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
     );
   }, [dial, lead, leaving]);
 
+  /** The next call on the lead starts when Call is pressed again. */
+  const numberUsed = useCallback((opportunityId: string) => {
+    undone.current.delete(opportunityId);
+    setNumber((current) => (current?.opportunityId === opportunityId ? undefined : current));
+  }, []);
+
   const saveCall = useCallback(
-    (outcome: DispositionDto, detail: OutcomeDetail | Record<string, never> = {}) => {
+    (outcome: CallOutcomeDto, detail: OutcomeDetail) => {
       if (lead === null) return;
+      const { entityId, opportunityId, customerName } = lead;
       // The dialled call this log saves: only the open lead's. Another lead's stays for its own
       // log (T3 re-check 12).
-      const linked = dialled?.opportunityId === lead.opportunityId ? dialled : undefined;
+      const linked = dialled?.opportunityId === opportunityId ? dialled : undefined;
+      const startedAt = number?.dialledAt ?? undone.current.get(opportunityId);
       save.run(
         {
-          entityId: lead.entityId,
-          opportunityId: lead.opportunityId,
+          entityId,
+          opportunityId,
           dispositionId: outcome.id,
-          ...(linked !== undefined
-            ? {
-                providerCallId: linked.providerCallId,
-                ...(linked.durationSeconds === undefined
-                  ? {}
-                  : { durationSeconds: linked.durationSeconds }),
-              }
-            : number === undefined
-              ? {}
-              : { startedAt: number.dialledAt }),
+          ...loggedCall(linked, startedAt),
           ...detail,
         },
         (result) => {
           setPicked(undefined);
-          // The next call on the lead starts when Dial is pressed again.
-          setNumber((current) =>
-            current?.opportunityId === lead.opportunityId ? undefined : current,
-          );
+          numberUsed(opportunityId);
           if (linked !== undefined) {
             setPlaced((placed) => afterSave(placed, linked.providerCallId));
           }
-          settled(lead.opportunityId);
-          toast.success(savedMessage(t, result));
-          onSaved();
+          settled(opportunityId);
+          const done = { entityId, opportunityId, customerName, result };
+          setLast(done);
+          onSaved(done);
         },
         {
           onFailed: (failure) => {
-            const { entityId, opportunityId, customerName } = lead;
-            setFailures((all) => [
-              ...all.filter((call) => call.opportunityId !== opportunityId),
-              { entityId, opportunityId, customerName, failure },
-            ]);
+            failed({ entityId, opportunityId, customerName, outcomeId: outcome.id, failure });
           },
         },
       );
     },
-    [lead, save, t, onSaved, number, dialled, settled],
+    [lead, save, onSaved, number, dialled, settled, failed, numberUsed],
   );
 
   const pick = useCallback(
-    (outcome: DispositionDto) => {
-      if (lead === null || leaving || !lead.canLog || lead.consentWithdrawn || save.pending) return;
+    (outcome: CallOutcomeDto) => {
+      if (lead === null || leaving || !lead.canLog || lead.consentWithdrawn) return;
+      if (save.pending || onItsWay) return;
+      const { entityId, opportunityId, customerName } = lead;
       const need = outcomeNeeds(outcome.nextAction, lead.state);
-      if (need === undefined) saveCall(outcome);
-      else setPicked({ opportunityId: lead.opportunityId, outcome, need });
+      if (need !== undefined) {
+        setPicked({ opportunityId, outcome, need });
+        return;
+      }
+      const linked = dialled?.opportunityId === opportunityId ? dialled : undefined;
+      const startedAt = number?.dialledAt ?? undone.current.get(opportunityId);
+      const refused = failures.find((call) => call.opportunityId === opportunityId)?.press;
+      const again = refused?.input.outcomeId === outcome.id ? refused : undefined;
+      const input = again?.input ?? {
+        entityId,
+        opportunityId,
+        customerName,
+        outcomeId: outcome.id,
+        outcomeLabel: outcome.label,
+        ...loggedCall(linked, startedAt),
+      };
+      setLast(undefined);
+      settled(opportunityId);
+      holdCall(input, again);
+      const { providerCallId } = input;
+      if (providerCallId !== undefined) {
+        setPlaced((placed) => afterSave(placed, providerCallId));
+      }
+      numberUsed(opportunityId);
+      onHeld?.({ opportunityId });
     },
-    [lead, leaving, save, saveCall],
+    [
+      lead,
+      leaving,
+      save.pending,
+      onItsWay,
+      dialled,
+      failures,
+      number,
+      settled,
+      holdCall,
+      numberUsed,
+      onHeld,
+    ],
   );
 
+  /** Takes the held outcome back, with nothing recorded; answers the lead it was on. */
+  const undo = useCallback((): CalledLead | undefined => {
+    const press = undoHeld();
+    if (press === null) return undefined;
+    const { providerCallId, opportunityId, startedAt } = press.input;
+    if (providerCallId === undefined) {
+      undone.current.set(opportunityId, startedAt ?? press.pressedAt.toISOString());
+    } else {
+      setPlaced((placed) => afterReturn(placed, providerCallId));
+    }
+    return press.input;
+  }, [undoHeld]);
+
+  const failure = failures.find((call) => call.opportunityId === lead?.opportunityId);
   return {
     shown: number?.e164,
     showNumber,
@@ -163,8 +297,16 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
     pick,
     saveCall,
     saving: save.pending,
-    /** Why the open lead's last save failed. */
-    failure: failures.find((call) => call.opportunityId === lead?.opportunityId)?.failure,
+    onItsWay,
+    held,
+    sending,
+    endsAt: hold.endsAt,
+    pauseProps: hold.pauseProps,
+    undo,
+    last,
+    /** Why the open lead's last save failed, and which outcome it was. */
+    failure: failure?.failure,
+    failedOutcomeId: failure?.outcomeId,
     /** The calls not saved on other leads. */
     unsaved: failures.filter((call) => call.opportunityId !== lead?.opportunityId),
     settled,
@@ -173,3 +315,5 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
     leaving,
   };
 }
+
+export type CallLogging = ReturnType<typeof useCallLogging>;

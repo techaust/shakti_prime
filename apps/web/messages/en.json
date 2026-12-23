@@ -2759,27 +2759,31 @@
       "done": "{name} moved to {stage}."
     },
     "assignDialog": {
-      "title": "Assign {name}",
-      "intro": "Choose who works on this lead next. It stays with them for a set time before anyone else can take it.",
+      "title": "Give {name} to someone else",
+      "intro": "They work on this lead next. It stays with them for a set time before anyone else can take it.",
       "person": "Person",
-      "loading": "Finding the people you can choose.",
+      "loading": "Finding the people you can choose",
       "none": "No one you can hand this lead to works in this company.",
       "needPerson": "Choose the person to hand this lead to.",
-      "submit": "Assign lead",
-      "done": "{name} is now with {person}."
+      "submit": "Give the lead",
+      "done": "{name} is now with {person}.",
+      "personLine": "{name}, {leads}",
+      "personAway": "{name}, away, {leads}",
+      "open": "{count, plural, one {{shown} open lead} other {{shown} open leads}}",
+      "openOf": "{shown} of {max} open leads"
     },
     "nurtureDialog": {
       "title": "Follow up {name} later",
-      "intro": "The lead leaves your open work until it is time to call again.",
+      "intro": "The lead leaves your open work. Its follow-up calls come after {first}, {second} and {third} days. For one call on a day you choose, use Set a call back.",
       "reason": "Reason",
       "needReason": "Choose why the customer wants to wait.",
       "submit": "Follow up later",
       "done": "{name} is set to follow up later."
     },
     "reopenDialog": {
-      "title": "Reopen {name}",
+      "title": "Open {name} again",
       "intro": "The lead goes back to the first stage of its line of business.",
-      "submit": "Reopen lead",
+      "submit": "Open it again",
       "done": "{name} is open again."
     },
     "winDialog": {
@@ -2789,12 +2793,12 @@
       "done": "{name} is marked as won."
     },
     "loseDialog": {
-      "title": "Mark {name} as lost",
-      "intro": "Choose why the customer is not buying. You can reopen the lead within 30 days.",
+      "title": "Close {name} as lost",
+      "intro": "Choose why the customer is not buying. You can open the lead again within {days} days.",
       "reason": "Reason",
       "needReason": "Choose why the lead was lost.",
-      "submit": "Mark as lost",
-      "done": "{name} is marked as lost."
+      "submit": "Close as lost",
+      "done": "{name} is closed as lost."
     },
     "nurtureReason": {
       "not_ready_yet": "Not ready to buy yet",
@@ -2819,7 +2823,15 @@
       "hp": "{hp} HP",
       "kwp": "{kwp} kWp"
     },
-    "inStage": "{count, plural, =0 {In this stage since today} one {In this stage for {shown} day} other {In this stage for {shown} days}}"
+    "inStage": "{count, plural, =0 {In this stage since today} one {In this stage for {shown} day} other {In this stage for {shown} days}}",
+    "callBackDialog": {
+      "title": "Call {name} back",
+      "intro": "The lead comes up in your calls at this time. Choose a time between 9 AM and 9 PM.",
+      "at": "Call back at",
+      "needTime": "Choose the day and the time.",
+      "submit": "Set the call back",
+      "done": "A call back to {name} is set for {when}."
+    }
   },
   "leadNew": {
     "title": "Add a lead",
@@ -7177,10 +7189,10 @@
     },
     "outcomes": {
       "title": "How did the call go?",
-      "hint": "Press the number of the outcome, or choose it here.",
       "none": "No call outcomes are set up. Ask an Executive to add them on the pipelines settings page.",
-      "keyed": "{key}. {label}",
-      "suggested": "The highlighted outcome is the one the Co-pilot suggests. You choose."
+      "suggested": "The marked outcome is the one the Co-pilot suggests. You choose.",
+      "useKeys": "Use the number keys",
+      "pressAgain": "The marked outcome is the one that was not saved."
     },
     "script": {
       "title": "Call script",
@@ -7221,9 +7233,11 @@
       "saved": "Call saved."
     },
     "unsaved": {
-      "refused": "The call with {name} was not saved. Open the lead to see why.",
-      "unsure": "The call with {name} may not be saved. Open the lead and check its recent activity. If the call is missing, save it again.",
-      "open": "Open lead"
+      "refused": "The call with {name} is not saved.",
+      "refusedDetail": "Open the lead to see why, and choose the outcome again.",
+      "unsure": "The call with {name} may not be saved.",
+      "unsureDetail": "The answer did not reach us. Open the lead and press the same outcome again. The call is never saved twice.",
+      "open": "Open the lead"
     },
     "team": {
       "caption": "Team queues",
@@ -7244,7 +7258,6 @@
       "callFromScreen": "C"
     },
     "plan": {
-      "title": "How this call would go out",
       "loading": "Checking the calling rules.",
       "purpose": {
         "service_order": "A service call: the customer has an order with us and agreed to service calls.",
@@ -7253,13 +7266,6 @@
         "promotional_no_consent": "A sales call: the customer has not agreed to service calls.",
         "promotional_not_requested": "A sales call: we are contacting the customer first."
       },
-      "number": "It goes out on the company's {series}-series number {number}.",
-      "noNumber": "The company has no {series}-series number yet.",
-      "dndChecked": "Do-not-disturb list checked on <time>{when}</time>",
-      "allowedBadge": "Can call",
-      "allowed": "Every calling rule is met.",
-      "refusedBadge": "Cannot call now",
-      "refused": "This call breaks these rules:",
       "refusal": {
         "outside_calling_hours": "It is outside calling hours. Calls can be made from 9 AM to 9 PM.",
         "recipient_not_a_mobile_number": "The customer's number is not an Indian mobile number. Check it on the customer page.",
@@ -7271,10 +7277,16 @@
         "recipient_on_dnd": "The number is on the do-not-disturb list, so a sales call to it is not allowed.",
         "dnd_unknown": "We could not check the do-not-disturb list just now. Try again in a few minutes.",
         "dnd_not_set_up": "The do-not-disturb check is not set up yet, so sales calls cannot be checked against it."
-      }
+      },
+      "mayCall": "You may call until 9 PM.",
+      "refusedNow": "This customer cannot be called now",
+      "doNotCall": "Do not call this customer",
+      "doNotCallDetail": "They asked us not to call.",
+      "noPhone": "No phone number is recorded",
+      "noPhoneDetail": "Add the number on the customer page to call them."
     },
     "bar": {
-      "title": "Call from the screen",
+      "title": "The call",
       "noticeFirst": "Say this first:",
       "dial": "Call",
       "howItWorks": "Your own phone rings first. Answer it, and the customer's phone rings next.",
@@ -7294,7 +7306,40 @@
       "noOwnPhone": "To call from the screen, add the phone you take calls on.",
       "addOwnPhone": "Add it on your profile",
       "turnedOff": "Calling from the screen is turned off for this company.",
-      "dialByHand": "Press Show number, dial it on your own phone, then choose the outcome to save the call."
+      "dialByHand": "Press Call to see the number, dial it on your own phone, then choose the outcome to save the call."
+    },
+    "near": {
+      "today": "today at {time}",
+      "tomorrow": "tomorrow at {time}",
+      "yesterday": "yesterday at {time}"
+    },
+    "nearDay": {
+      "tomorrow": "Tomorrow",
+      "yesterday": "Yesterday"
+    },
+    "effect": {
+      "asks_time": "Choose when to call again",
+      "calls_again": "Calls again <time>{when}</time>",
+      "follow_up_later": "Last try: follow-up call <time>{when}</time>",
+      "follow_up_later_undated": "Last try: moves to follow up later",
+      "asks_follow_up_reason": "Choose why, then a call <time>{when}</time>",
+      "asks_follow_up_reason_undated": "Choose why it waits",
+      "keeps_follow_up": "Next follow-up call <time>{when}</time>",
+      "keeps_follow_up_undated": "Stays in follow up later",
+      "qualifies": "Goes to a converter",
+      "stays_qualified": "Stays at this stage",
+      "closes": "Closes the lead"
+    },
+    "notSaved": {
+      "title": "This call is not saved.",
+      "unsure": "This call may not be saved.",
+      "unsureDetail": "The answer did not reach us. Press the outcome again. The call is never saved twice."
+    },
+    "lastCall": {
+      "held": "{name}, {outcome}. Saves in {seconds, plural, one {# second} other {# seconds}}",
+      "hint": "The clock stands still while you are here.",
+      "undo": "Undo",
+      "sending": "Saving the call with {name}."
     }
   },
   "duplicates": {
@@ -7880,22 +7925,15 @@
       "back": "Back to agents"
     },
     "copilot": {
-      "title": "Co-pilot",
-      "intro": "Notes and suggestions from the Co-pilot. Nothing changes until you act on one.",
-      "askBrief": "Ask for a brief",
+      "title": "The Co-pilot suggests",
       "briefAsked": "The Co-pilot is writing a brief.",
       "briefComing": "The Co-pilot is writing a brief. It shows here in a minute.",
       "brief": "Before you call",
-      "noBrief": "No brief for this lead yet.",
-      "nextBrief": "You can ask for a new brief from <time>{when}</time>.",
       "summary": "Last call",
-      "noSummary": "No summary of a recorded call yet.",
       "written": "Written <time>{when}</time>",
       "suggestedOutcome": "Suggested outcome: {outcome}. It is marked in the outcomes, and you choose.",
       "suggestions": "Suggestions",
-      "noSuggestions": "No suggestions are waiting.",
       "suggestion": "Suggestion",
-      "keys": "A approves and R rejects the first suggestion that needs approval.",
       "approveKey": "A",
       "rejectKey": "R",
       "dueAt": "Call back <time>{when}</time>"
@@ -9016,6 +9054,117 @@
         "help": "Show or hide this list"
       }
     }
+  },
+  "leadPage": {
+    "pageTitle": "Lead",
+    "loading": "Opening the lead",
+    "tabsLabel": "Parts of this lead",
+    "tab": {
+      "size": "Size",
+      "calls": "Calls",
+      "messages": "Messages"
+    },
+    "closeQuote": "Back to the lead",
+    "noChats": "This customer has no WhatsApp chat with us yet.",
+    "size": {
+      "hp": "{hp} HP",
+      "kwp": "{kwp} kWp"
+    },
+    "actions": {
+      "quote": "Make a quote",
+      "message": "Send a message",
+      "messageShort": "Message",
+      "readMessages": "Read the messages",
+      "customer": "Open the customer",
+      "callBack": "Set a call back",
+      "move": "Move to another stage",
+      "give": "Give to someone else",
+      "later": "Follow up later",
+      "win": "Mark as won",
+      "lose": "Close as lost",
+      "reopen": "Open it again",
+      "more": "More for {name}"
+    },
+    "stages": {
+      "label": "Stages of this lead",
+      "all": "See every stage",
+      "progress": "Stage {n} of {total}: {name}",
+      "next": "Next: {name}",
+      "state": {
+        "done": "done",
+        "now": "now",
+        "next": "to come"
+      }
+    },
+    "waits": {
+      "won": "This lead is won",
+      "lost": "This lead is closed as lost",
+      "reopenUntil": "You can open it again until {date}.",
+      "owner": "Nobody looks after this lead yet",
+      "came": "It came in <time>{when}</time>.",
+      "firstCall": "This customer has not been called yet",
+      "firstCallLate": "The first call is late",
+      "callbackDue": "A call back is due",
+      "wasSet": "It was set for <time>{when}</time>.",
+      "callSet": "The next call is set",
+      "setFor": "It is <time>{when}</time>.",
+      "followUp": "Waiting to be followed up later",
+      "followUpAt": "The next call is <time>{when}</time>.",
+      "followUpNone": "No call is left. Open it again when the customer is ready.",
+      "quoteReady": "Ready for a quote",
+      "quoteReadyDetail": "It is sized, and {size} fits. The quote keeps the prices of the day it is made.",
+      "quoteBlocked": "A quote cannot be made yet",
+      "sizeMissing": "Needs a size before a quote",
+      "sizeMissingDetail": "Enter what was measured under Size.",
+      "quoteAnswer": "Waiting for the customer to answer the quote",
+      "quoteEnds": "The quote runs out soon",
+      "quoteUntil": "Quote {number} runs out <time>{when}</time>.",
+      "orderHeld": "The order is held for credit",
+      "orderHeldDetail": "Order {number} for {amount}. An Executive can release it.",
+      "heldSince": "Held since <time>{when}</time>.",
+      "openOrder": "Open order"
+    },
+    "gap": {
+      "size_missing": "Enter what was measured under Size.",
+      "size_old": "The size was worked out in an older way. Work it out again under Size.",
+      "size_out_of_bounds": "The size is outside its limits. Check what was measured under Size.",
+      "pump_not_chosen": "Choose the pump under Size, then work out the size again.",
+      "pump_unavailable": "The pump that was chosen can no longer be sold. Choose another one under Size.",
+      "price_tier_missing": "The customer has no price tier yet. Ask an Executive to set it on the customer page.",
+      "price_list_missing": "No price list is in use for this customer today. Ask an Executive to approve one."
+    },
+    "side": {
+      "title": "This lead",
+      "with": "With",
+      "nobody": "Nobody yet",
+      "someone": "Someone",
+      "wants": "Wants",
+      "quote": "Quote",
+      "quotes": "Quotes",
+      "noQuote": "None yet",
+      "nextCall": "Next call",
+      "noNextCall": "None set",
+      "source": "Came from",
+      "sourceUnknown": "Not recorded",
+      "speaks": "Speaks",
+      "score": "Score",
+      "scoreOf": "{score} of 100",
+      "lastContact": "Last contact",
+      "noContact": "Nobody has been in touch yet.",
+      "wrote": "The customer wrote to us",
+      "everything": "Everything so far"
+    },
+    "calls": {
+      "title": "Calls so far",
+      "none": "No call has been made yet.",
+      "newest": "The newest {shown} of {total}",
+      "earlier": "The calls were a while ago. Everything so far shows them."
+    }
+  },
+  "signal": {
+    "title": "There is no signal",
+    "detail": "What you see may be old, and nothing new is saved until the signal is back. The page reads itself again then.",
+    "retry": "Try again"
   },
   "playbook": {
     "type": {

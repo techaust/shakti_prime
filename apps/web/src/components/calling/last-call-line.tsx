@@ -1,0 +1,124 @@
+'use client';
+
+import type { LogCallResultDto } from '@shakti/contracts';
+import { Button } from '@shakti/ui';
+import { HeldNotice } from '@shakti/ui/held-notice';
+import { NoticeBand } from '@shakti/ui/notice-band';
+import { useTranslations } from 'next-intl';
+import { HOLD_MS } from '../screens/held-action';
+import { useNearTime } from './near-time';
+import { neverAnswered } from './signal';
+import type { CallLogging } from './use-call-logging';
+
+/** What a saved call did, in words. */
+function useSavedWords(): (result: LogCallResultDto) => string {
+  const t = useTranslations('calling.logged');
+  const near = useNearTime();
+  return (result) => {
+    const when = result.nextCall === null ? undefined : near(result.nextCall.dueAt);
+    if (result.attemptsUsedUp && when !== undefined) return t('usedUp', { when });
+    switch (result.nextAction) {
+      case 'callback':
+        return when === undefined ? t('saved') : t('callback', { when });
+      case 'retry':
+        return when === undefined ? t('saved') : t('nextTry', { when });
+      case 'qualified':
+        return t('qualified');
+      case 'not_interested':
+      case 'wrong_number':
+        return t('lost');
+      case 'nurture':
+        return t('nurture');
+    }
+  };
+}
+
+/**
+ * The line about the last calls, at the top of the page: an outcome that goes in ten seconds, with
+ * Undo; the call that is being saved; the last one saved and what follows; and each call that was
+ * not saved on a lead that is not open, by its customer's name, with the way back to it.
+ */
+export function LastCallLine({
+  logging,
+  onUndone,
+  onOpen,
+}: {
+  logging: CallLogging;
+  /** The outcome was taken back: the page opens its lead again, with nothing recorded. */
+  onUndone: (lead: { entityId: number; opportunityId: string }) => void;
+  onOpen: (lead: { entityId: number; opportunityId: string }) => void;
+}) {
+  const t = useTranslations('calling.lastCall');
+  const unsaved = useTranslations('calling.unsaved');
+  const common = useTranslations('common');
+  const words = useSavedWords();
+  const { held, sending, last } = logging;
+  const press = held?.input;
+  const onWay = sending.at(-1)?.input;
+  // With nothing to say it stays on the page, for a screen reader, and takes no room.
+  const quiet =
+    logging.unsaved.length === 0 && press === undefined && onWay === undefined && last === undefined;
+  return (
+    <div className={quiet ? 'absolute' : 'flex flex-col gap-2'}>
+      {logging.unsaved.map((call) => (
+        <div key={call.opportunityId} role="alert">
+          <NoticeBand
+            tone="failed"
+            title={unsaved(neverAnswered(call.failure) ? 'unsure' : 'refused', {
+              name: call.customerName,
+            })}
+            detail={unsaved(neverAnswered(call.failure) ? 'unsureDetail' : 'refusedDetail')}
+            action={
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    onOpen(call);
+                  }}
+                >
+                  {unsaved('open')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    logging.settled(call.opportunityId);
+                  }}
+                >
+                  {common('close')}
+                </Button>
+              </div>
+            }
+          />
+        </div>
+      ))}
+      {/* One notice from press to press, so that its clock stands still under a resting pointer. */}
+      <HeldNotice
+        held={held}
+        endsAt={logging.endsAt}
+        seconds={HOLD_MS / 1000}
+        pauseProps={logging.pauseProps}
+        text={(seconds) =>
+          press === undefined
+            ? ''
+            : t('held', { name: press.customerName, outcome: press.outcomeLabel, seconds })
+        }
+        hint={t('hint')}
+        undoLabel={t('undo')}
+        onUndo={() => {
+          const lead = logging.undo();
+          if (lead !== undefined) onUndone(lead);
+        }}
+      />
+      {press === undefined && onWay !== undefined ? (
+        <div role="status">
+          <NoticeBand tone="plain" title={t('sending', { name: onWay.customerName })} />
+        </div>
+      ) : null}
+      {press === undefined && onWay === undefined && last !== undefined ? (
+        <div role="status">
+          <NoticeBand tone="done" title={last.customerName} detail={words(last.result)} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

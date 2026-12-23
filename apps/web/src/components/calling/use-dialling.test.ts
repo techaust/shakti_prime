@@ -8,7 +8,7 @@ import {
   stillReading,
   withPlaced,
   withReread,
-} from './call-bar';
+} from './use-dialling';
 
 const call: ProviderCallDto = {
   id: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e0f',
