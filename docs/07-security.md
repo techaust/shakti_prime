@@ -582,7 +582,7 @@ The Chief of Staff (AG3, [the run file](runs/phase6/ag3-chief-of-staff.md)) writ
   - a hosted environment refuses a `WHATSAPP_BUTTON_SECRET` shorter than 32 characters; without one no quote goes by WhatsApp and no press verifies.
 
 ## 8. Application security
-- CSP with nonces; CSRF origin checks on server actions; Zod validation on every input; output encoding by React.
+- CSP with nonces; a page draws pictures from its own address and from the environment's file bucket alone (`apps/web/src/csp.ts`); CSRF origin checks on server actions; Zod validation on every input; output encoding by React.
 - **Uploads:** each purpose names the permission that creates and reads its files (`app.file_purpose_grant()`, 0066, mirrored by `packages/domain/src/files/purposes.ts`; the list is [DATABASE §4.4](05-database.md#files)). No AI agent holds any of those write permissions, and the checks run as the worker principal with `files.process`, which no person's role or AI agent holds; a person changes only their own pending upload's status.
   - Each purpose also names its types and largest size (`files/limits.ts`, checked by `files.upload.begin` and by the uploader before sending).
   - A month's salary sheet for the CA (`salary_sheet`, HR4) is a file the BOS makes itself: no request uploads one, it is stored once under the version's own key and recorded `ready` by `app.salary_sheet_attach_file()`, and only a person holding `hr.export` for the company reads it, never the file checks (`files.process`); two restrictive policies on `files` keep it so.
