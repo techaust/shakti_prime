@@ -5,9 +5,9 @@
 | Branch | `fix/fu-stock-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock changes, dispatch gates, purchase approval |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC |
-| State | early check reported (points 1, 2 and 3) |
-| Next step | the lead reads the early check, then a new lane builds points 4 to 10 |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026 |
+| State | points 4 to 10 built; checks still to finish (see the second report) |
+| Next step | the journeys in one pass on a fresh database, then the done report |
 
 ## Brief
 Actions that change stock or commit money too easily, and lists that lose their oldest rows. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-inventory:docs/14-reviews/2026-12-ux-audit/inventory.md`, `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -126,5 +126,29 @@ The open returns first read every return of the company (9.9 ms); naming both ki
 - The comment in `dispatch-gates.tsx` ("Send off stays offered") is now untrue; that file is `fu-sales-truth`'s, so it is unchanged.
 - The sheet now says a loan or panel hold twice, in "What it waits for" and in "Checks before it leaves" below it. Joining them needs that file or a new layout.
 - `tools/copy-lint/copy-lint.config.json` has two more button names, `keepChecking` and `cancelCount`.
+
+### 23-12-2026, seat 8: points 4 to 10
+
+Built in the same worktree (lane 532). No migration, no new permission; the ledger, the gates and the approval rule are untouched. No skill was loaded in this lane.
+
+**4. Receiving starts from an empty count.** The box is empty, and what is still to come of what was ordered stands under it. `screens/receive-goods.ts` reads the counts: a count above what is still to come is stopped with how much it is over (the command refuses it too), a line whose serials were scanned without a count is asked about instead of dropped, and a receipt that is short lists each short line in a dialog before it is saved. The buttons stay held after a save until the order opens, so a second press receives nothing.
+
+**5. No hub is chosen for the person.** Deliver to starts empty when there is more than one hub, and also when a draft's own hub is no longer in use.
+
+**6. Lines are not lost, and the company is chosen.** Changing the vendor of an order with lines asks first, and so does leaving a part-filled order by Back or by a link of the app; closing or reloading the tab asks in the browser's own words. With several companies in the top bar the form has a Company field, which starts empty unless `?company=` names one; New purchase order names one only when the list was opened for it.
+
+**7. Approve and Mark sent ask first**, naming the vendor and, to a reader of rates, the total. `getPurchaseOrder()` answers `approvalHolds` beside the rates: the approval guard of the machine asked again with each refusal settled (`procurement/approval-holds.ts`), so there is no second copy of the rule. Approve is offered only when that list is empty; otherwise the sheet says what is missing or who can approve. A reader without rates gets no `approvalHolds`, since a total above a limit says something of the rates.
+
+**8. Removing a reorder rule asks first** and says it was removed. The reorder card now names Change draft, which exists.
+
+**9. The way out is Not now** in every dialog of the four folders (`common.notNow`), in place of Cancel, Keep count and Keep checking. A test reads the folders and fails when one says Cancel again.
+
+**10. The keyboard keeps its place.** After Remove it goes to the next line's Remove, or to Add an item. A dispatch's, a return's and an order's dialogs give it back to their button; when the action took that button away, it goes to the next action that is left, or to the bar itself (`use-kept-place.ts`).
+
+**The comment in `dispatch-gates.tsx`** now says that Send off is not offered while a check holds the dispatch. Nothing else in that file changed.
+
+**Tests added:** `receive-goods.test.ts` 7, `receive-screen.test.tsx` 1, `order-form.test.tsx` 4, `leave-guard.test.ts` 3, `companies.test.ts` 4, `purchase-orders.test.ts` (screens) 5, `order-actions.test.tsx` 2, `dialog-way-out.test.ts` 2, `approval-holds.test.ts` 4, `commands/purchase-orders.test.ts` 1 more; three journeys (the order form's questions, an Executive's approval and Mark sent, a reorder rule).
+
+**Tests changed because the behaviour changed:** `purchase-orders.spec.ts` (its drafter pressed Approve to read the refusal; Approve is now absent and the sentence is on the sheet, and the command's refusal stays tested in the domain suite; the receipt types its count), `dispatch-gates.spec.ts` (types its count), `returns.spec.ts` (also checks the keyboard's place), `stock-counts.spec.ts` (Not now).
 
 ## Review
