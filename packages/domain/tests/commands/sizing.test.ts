@@ -668,9 +668,10 @@ describe('crm.sizing.record on the timeline and for review', () => {
 
   it('says that nobody is there to review, at the save and on the customer until one is', async () => {
     const id = await newLead();
-    const recorder = await createTestPrincipal('executive', [1]);
+    const recorder = await createTestPrincipal('executive');
     const rollback = new Error('rollback');
-    // Everyone else who could review suspended for the length of one transaction, never kept.
+    // Everyone else who could review suspended for the length of one transaction, never kept: in a
+    // request for every company, since a person who works in several is changed only in such a one.
     const work = asPrincipal(recorder, async (context) => {
       const record = async (input: RecordSizingInput) =>
         SizingDto.parse(await runCommand(recordSizing, { context, audit, outbox }, input));
