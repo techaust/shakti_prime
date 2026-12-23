@@ -196,10 +196,11 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await role.click();
     const leads = await hydrated(page.getByLabel('See leads'));
     const chosen = await change(page);
-    await expect.poll(() => stopped).toBe(1);
-    await page.getByRole('link', { name: 'All roles' }).click();
-    // The press asked for it again, and it was stopped again.
+    // The browser code of Next.js tries each piece twice before it gives up.
     await expect.poll(() => stopped).toBe(2);
+    await page.getByRole('link', { name: 'All roles' }).click();
+    // The press asked for it again, and both tries were stopped again.
+    await expect.poll(() => stopped).toBe(4);
     await expect(question(page)).toHaveCount(0);
     await expect(leads).toHaveValue(chosen);
     expect(new URL(page.url()).pathname).toBe(ROLE);
