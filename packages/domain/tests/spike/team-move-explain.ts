@@ -15,6 +15,7 @@ import {
   createTestTeam,
   createTestUser,
   prepareDatabase,
+  type MigratorTx,
 } from '@shakti/db/testing';
 
 const E = 2;
@@ -24,10 +25,8 @@ const TASKS = 2_000;
 const ITEMS = 500;
 const MARK = 'EXPLTM customer';
 
-type Tx = Parameters<Parameters<Parameters<Parameters<typeof asMigrator>[0]>[0]['begin']>[0]>[0];
-
 /** The rows, written past the triggers, which then stand for the measured statements. */
-async function fill(tx: Tx, me: string, others: readonly string[]): Promise<void> {
+async function fill(tx: MigratorTx, me: string, others: readonly string[]): Promise<void> {
   await tx`set local session_replication_role = replica`;
   await tx`create temp table made on commit drop as
         select g as n, app.new_uuid7() as account, app.new_uuid7() as lead,
