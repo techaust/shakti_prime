@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createApi } from '../src/auth/api';
-import { endsSession } from '../src/auth/session';
+import { endsSession, type SessionState } from '../src/auth/session';
 import { SessionProvider, useSession, useSessionState } from '../src/auth/session-context';
 import { t } from '../src/i18n';
+import { CodeAgainScreen } from '../src/screens/code-again-screen';
 import { SignInScreen } from '../src/screens/sign-in-screen';
 import { UnlockScreen } from '../src/screens/unlock-screen';
 import { UpdateScreen } from '../src/screens/update-screen';
@@ -65,8 +66,39 @@ function Gate() {
       // F5: with what is kept on the phone, sent after the update.
       return <UpdateScreen minimum={state.minimum} database={phoneDatabase()} />;
     case 'ready':
-      return <ReadyApp owner={state.person?.email} />;
+    case 'codeDue':
+      return <OpenApp state={state} />;
   }
+}
+
+/**
+ * The app once open, and (SR1-M1) the authenticator code asked again over it: the tabs stay where
+ * they were beneath the code screen, hidden from the screen reader, and the sync loop goes on, so
+ * the app is back where it was once the code is accepted. A code asked at the unlock, before the
+ * app first opened, shows the code screen alone.
+ */
+function OpenApp({ state }: { state: Extract<SessionState, { status: 'ready' | 'codeDue' }> }) {
+  const [opened, setOpened] = useState<{ owner: string | undefined } | null>(null);
+  if (state.status === 'ready' && opened === null) setOpened({ owner: state.person?.email });
+  const codeDue = state.status === 'codeDue';
+  return (
+    <View className="flex-1 bg-bg">
+      {opened === null ? null : (
+        <View
+          className="flex-1"
+          accessibilityElementsHidden={codeDue}
+          importantForAccessibility={codeDue ? 'no-hide-descendants' : 'auto'}
+        >
+          <ReadyApp owner={opened.owner} />
+        </View>
+      )}
+      {codeDue ? (
+        <View className="absolute inset-0 bg-bg">
+          <CodeAgainScreen />
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /**
