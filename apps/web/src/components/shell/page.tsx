@@ -38,8 +38,10 @@ export interface PageProps {
 
 /** What `FormPage` adds to the header; no page hands it over itself. */
 export interface FormHeader {
-  /** How many changes are not saved, in words. */
+  /** How many changes are not saved, in words; null with none. */
   count: ReactNode;
+  /** The same, unseen: it keeps the count's place, so that the first letter typed moves no box. */
+  noCount: ReactNode;
   headerRef: Ref<HTMLDivElement>;
   barRef: Ref<HTMLDivElement>;
 }
@@ -111,7 +113,7 @@ export function PageLayout({
               {badge}
               {form ? (
                 <span role="status" className="max-md:hidden">
-                  {form.count}
+                  {form.count ?? form.noCount}
                 </span>
               ) : null}
             </div>

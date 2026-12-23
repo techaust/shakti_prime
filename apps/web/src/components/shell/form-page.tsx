@@ -54,17 +54,16 @@ export function FormPage({
 }) {
   const t = useTranslations('formPage');
   const room = useRoom();
-  const count =
-    changes > 0 ? (
-      <StatusBadge tone="warning">{t('changes', { count: changes })}</StatusBadge>
-    ) : null;
+  const words = <StatusBadge tone="warning">{t('changes', { count: changes })}</StatusBadge>;
+  const count = changes > 0 ? words : null;
+  const noCount = <span className="invisible">{words}</span>;
   return (
     <PageLayout
       {...page}
       width={width}
       primary={save}
       secondary={cancel}
-      form={{ count, headerRef: room.header, barRef: room.bar }}
+      form={{ count, noCount, headerRef: room.header, barRef: room.bar }}
     />
   );
 }
