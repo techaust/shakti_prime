@@ -153,9 +153,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/orders',
     label: 'orders',
     icon: OrdersIcon,
-    // An order of a quote is read with its lead, a dealer's own order with the dealer
-    // (listSalesOrders takes either read); confirming, releasing and cancelling follow their own
-    // permissions. Every role that reads leads also reads customers at own scope or wider.
+    // An order of a quote is read with its lead, a dealer's own order with the dealer and, where
+    // every customer is read, leads too (listSalesOrders takes either read); confirming, releasing and cancelling follow their own
+    // permissions. Every role that reads leads also reads customers at own scope or wider, as does the
+    // one that sends the goods, which reads every order of its companies without prices.
     requires: [{ key: 'crm.account.read', scope: 'own' }],
   },
   {
@@ -254,9 +255,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/catalogue',
     label: 'catalogue',
     icon: PricesIcon,
-    // Items are shared and readable with any context; the screen sits beside the price lists,
-    // and changes need catalogue.write, which the commands check.
-    requires: [{ key: 'pricing.read', scope: 'entity' }],
+    // Items are shared, carry no price and are readable with any context; the screen opens for
+    // whoever reads prices, and for whoever keeps the catalogue, whose changes the commands check.
+    requires: [],
+    anyOf: [
+      { key: 'pricing.read', scope: 'entity' },
+      { key: 'catalogue.write', scope: 'entity' },
+    ],
   },
   // U1: the group's vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
   {
