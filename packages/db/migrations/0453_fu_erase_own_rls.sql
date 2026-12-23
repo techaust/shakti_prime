@@ -1734,6 +1734,10 @@ begin
 end
 $$;
 --> statement-breakpoint
+
+-- 8. A person's own copy, as it stood, without what is shown to be somebody else's, and
+--    with what is shown to be theirs on a customer others share.
+
 -- Whether a number is this person's alone among everyone still known who has it.
 create or replace function app.privacy_number_of(p_phone uuid, p_wa_id text, p_people uuid[])
   returns boolean
@@ -1747,7 +1751,6 @@ $$;
 --> statement-breakpoint
 revoke execute on function app.privacy_number_of(uuid, text, uuid[]) from public, readonly_reporter, app_user;
 --> statement-breakpoint
--- 8. A person's own copy, as it stood, without what is shown to be somebody else's.
 create or replace function app.privacy_export_records(p_entity smallint, p_request uuid, p_file uuid)
   returns jsonb
   language plpgsql stable security definer set search_path = '' as $$
