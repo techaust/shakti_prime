@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 15, Opus 5.6 at high (lanes 455 and 502 to the early check, lane 536 to done) |
-| State | review findings fixed (seat 10, lane 639) |
-| Next step | the lead rules on the two points at the end of the fixes report, then prep (its warnings and the pictures are named there) |
+| State | prepped on `origin/fix/fu-papers` `68e69792d` (seat 10, lane 640) |
+| Next step | the lead merges after fu-papers and opens the pull request; CI's run compares the pictures |
 
 ## Brief
 When live voice, speech or transcription fails, the screen blames the network or says nothing. Read the V1, V2, VC1 and A2 run files and INCIDENTS §17 and §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -313,8 +313,14 @@ Seat 5's findings are on another branch, `claude/upbeat-maxwell-eqjlpg` (`e78178
 |---|---|---|
 | desktop-light | 231 passed, 2 skipped | 240 passed |
 | desktop-dark | 223 passed, 10 skipped | 219 passed, 21 skipped |
+| phone | 223 passed, 10 skipped | 219 passed, 21 skipped |
 
-None failed and none was flaky. The same five pictures changed in each project. Every one was opened, and compared with its old one by pixels to find where it differs:
+None failed and none was flaky. The same five pictures changed in each project, 15 in all. Every one was opened (the two long phone pages in parts, around the change and at both ends), and compared with its old one by pixels to find where it differs; on desktop the masked menu was left out of the comparison:
 - **`admin-agents`**: the new Talk to Shakti part, with the voice spend, the sentence about talks across several companies, and whether new talks may start. The page is taller by that part and nothing else differs.
 - **`integration-health`**: the new Talk to Shakti lines under AI spend, with the same sentence. Nothing else differs.
 - **`voice-command-cards`, `voice-command-decided`, `voice-command-gm`**: the heading's one line, "from what you said or typed". Nothing else differs.
+
+**For the lead** (nothing here was changed)
+- `05-database.md` still cites 0415 for `app.labels_for_print`, which is fu-papers's line; its migration is 0425 now.
+- **Two faults on phone, already in the old pictures:** on Admin › Agents the autonomy box and Save limit run past the right edge of their card, and in the top bar the company switch's arrow is drawn over the search icon.
+- `008b0491f` has its attribution lines in its subject, because the blank line was missing. It is left as it is.
