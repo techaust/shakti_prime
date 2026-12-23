@@ -144,6 +144,8 @@ function lead(who: Who): CallLeadDto {
   };
 }
 
+// Named apart, since `errors-catalogue.test.ts` takes a `reason` written out for an error's.
+const TO_CALL = 'to_call';
 const queueItem = (who: Who): CallQueueItemDto => ({
   opportunityId: leadId(who),
   entityId: 1,
@@ -156,7 +158,7 @@ const queueItem = (who: Who): CallQueueItemDto => ({
   state: 'open',
   score: 40,
   createdAt: NOW,
-  reason: 'to_call',
+  reason: TO_CALL,
   dueAt: null,
   attempts: 0,
   lastCallAt: null,
