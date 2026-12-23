@@ -52,13 +52,13 @@ export function Button({
         setAsked(missing !== undefined);
         if (missing === undefined) onPress();
       }}
-      className={`min-h-control flex-row items-center justify-center gap-2 rounded-md py-2 ${
+      className={`min-h-control flex-row items-center gap-2 rounded-md py-2 ${
         variant === 'primary'
-          ? 'bg-accent px-3 active:bg-accent-hover'
+          ? 'justify-center bg-accent px-3 active:bg-accent-hover'
           : variant === 'secondary'
-            ? 'border border-border-strong bg-surface px-3 active:bg-surface-2'
+            ? 'justify-center border border-border-strong bg-surface px-3 active:bg-surface-2'
             : variant === 'danger'
-              ? 'bg-danger px-3 active:opacity-80'
+              ? 'justify-center bg-danger px-3 active:opacity-80'
               : 'active:bg-surface-2'
       } ${disabled ? 'opacity-60' : ''}`}
     >
@@ -68,13 +68,13 @@ export function Button({
         <Icon name={icon} color={INK[variant]} />
       )}
       <Text
-        className={`shrink text-center text-body-phone font-medium ${
+        className={`shrink text-body-phone font-medium ${
           variant === 'primary'
-            ? 'text-accent-fg'
+            ? 'text-center text-accent-fg'
             : variant === 'secondary'
-              ? 'text-text'
+              ? 'text-center text-text'
               : variant === 'danger'
-                ? 'text-surface'
+                ? 'text-center text-surface'
                 : 'text-accent-text'
         }`}
       >
