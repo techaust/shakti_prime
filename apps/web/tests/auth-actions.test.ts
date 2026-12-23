@@ -340,6 +340,25 @@ describe('signIn and signOut', () => {
     expect(request.jar.has('entity')).toBe(false);
   });
 
+  it('goes by way of the code page to the screen left before, and never to another site', async () => {
+    const user = await personWithPassword('tele_caller_cc');
+    const signInWith = (returnTo: string) =>
+      signIn(
+        {},
+        form({
+          email: user.email,
+          password: GOOD_PASSWORD,
+          'cf-turnstile-response': 'ok',
+          returnTo,
+        }),
+      );
+    await expect(signInWith('/leads?q=pump')).rejects.toThrow(
+      'redirect /two-factor?returnTo=%2Fleads%3Fq%3Dpump',
+    );
+    await expect(signInWith('https://elsewhere.example/leads')).rejects.toThrow(/redirect \/home$/);
+    await expect(signInWith('//elsewhere.example')).rejects.toThrow(/redirect \/home$/);
+  });
+
   it('signs out, and an already-ended session signs out all the same', async () => {
     const user = await personWithPassword('tele_caller_cc');
     const cookie = await sessionCookie(user.email);
@@ -434,6 +453,10 @@ describe('the authenticator app and backup codes', () => {
     expect(begun.backupCodes).toHaveLength(10);
     const secret = begun.manualKey ?? '';
     expect(secret).not.toBe('');
+    // The link for a phone's own app holds the key shown for typing, and no other.
+    const link = new URL(begun.appLink ?? '');
+    expect(link.protocol).toBe('otpauth:');
+    expect(link.searchParams.get('secret')).toBe(secret);
 
     setRequest(cookie);
     await expect(verifyTwoFactor({}, form({ code: '000000' }))).resolves.toEqual({

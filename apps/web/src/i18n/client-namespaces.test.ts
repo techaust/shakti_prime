@@ -102,7 +102,7 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
     const provides = (file: string, scope: string) =>
       readFileSync(file, 'utf8').includes(`<ClientMessages scope="${scope}">`);
     expect(provides(join(app, 'layout.tsx'), 'root')).toBe(true);
-    expect(provides(join(app, '(public)', 'layout.tsx'), 'public')).toBe(true);
+    expect(provides(join(app, '(public)', '(forms)', 'layout.tsx'), 'public')).toBe(true);
     expect(provides(join(bos, 'layout.tsx'), 'bos')).toBe(true);
     for (const name of segments) {
       expect({ name, ok: provides(join(bos, name, 'layout.tsx'), `/${name}`) }).toEqual({
