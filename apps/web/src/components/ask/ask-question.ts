@@ -1,4 +1,5 @@
 import type { AskLookup, AskStreamEvent } from '@shakti/contracts';
+import { connectionDropped } from '../screens/settle';
 
 /** The longest question the route takes (`ASK_QUESTION_MAX`). */
 export const QUESTION_MAX = 2000;

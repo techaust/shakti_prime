@@ -78,8 +78,10 @@ test.describe('the file of error sentences', () => {
     const weight = () =>
       page.evaluate(
         (file) =>
-          (performance.getEntriesByName(new URL(file, location.href).href)[0] as
-            PerformanceResourceTiming | undefined)?.transferSize,
+          (
+            performance.getEntriesByName(new URL(file, location.href).href)[0] as
+              PerformanceResourceTiming | undefined
+          )?.transferSize,
         name,
       );
     await expect.poll(weight).toBe(0);
@@ -100,9 +102,7 @@ test.describe('the file of error sentences', () => {
     await page.route('**/home', (route) =>
       route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.fallback(),
     );
-    const isPhone = (page.viewportSize()?.width ?? 0) < 768;
-    test.skip(isPhone, 'the phone has the same switch in its menu sheet');
-    await page.getByRole('button', { name: /^Company/ }).click();
+    await page.getByRole('button', { name: /Choose a company$/ }).click();
     await page.getByRole('menuitemradio', { name: 'Shakti Supreme' }).click();
     await expect(page.getByText(sentence('connection_lost'))).toBeVisible();
     await expect(page).toHaveURL(/\/home$/);
