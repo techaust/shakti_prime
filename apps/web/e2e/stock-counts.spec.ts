@@ -69,7 +69,7 @@ test.describe('a stock count', () => {
       const dialog = page.getByRole('dialog', { name: 'Cancel this count' });
       await expectNoAxeViolations(page);
       // Thinking again keeps the count, and the keyboard goes back to its button.
-      await dialog.getByRole('button', { name: 'Keep count' }).click();
+      await dialog.getByRole('button', { name: 'Not now' }).click();
       await expect(dialog).toBeHidden();
       await expect(cancel).toBeFocused();
       await cancel.click();
@@ -263,7 +263,7 @@ test.describe('a stock count', () => {
       const confirm = page.getByRole('dialog', { name: 'Post this count now' });
       await expect(confirm).toContainText('3 lines change stock. This cannot be undone.');
       await expectNoAxeViolations(page);
-      await confirm.getByRole('button', { name: 'Keep checking' }).click();
+      await confirm.getByRole('button', { name: 'Not now' }).click();
       await expect(confirm).toBeHidden();
       await expect(post.getByLabel('Note for the records')).toHaveValue(
         'Month-end count of the journey godown',

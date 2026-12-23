@@ -412,7 +412,7 @@ function PostForm({ review }: { review: StockCountReviewDto }) {
                   setAsking(undefined);
                 }}
               >
-                {t('keepChecking')}
+                {common('notNow')}
               </Button>
               <Button pending={pending} onClick={post}>
                 {t('submit')}

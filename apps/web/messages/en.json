@@ -8973,7 +8973,7 @@
       "caption": "{state} purchase orders",
       "empty": "No purchase orders are {state} for this company.",
       "alertsTitle": "{count, plural, one {# reorder draft to check} other {# reorder drafts to check}}",
-      "alertsIntro": "Stock of these items fell below its reorder level. Each draft lists the quantities from the preferred vendor; add the rates and send it for approval.",
+      "alertsIntro": "Stock of these items fell below its reorder level. Each draft lists the quantities from the preferred vendor. Open it and choose Change draft to add the rates; then it can be approved.",
       "alertLine": "{number} to {vendor} for {hub}, {lines, plural, one {# line} other {# lines}}",
       "noDate": "Not set",
       "overdue": "Overdue",
@@ -9059,7 +9059,18 @@
       "emailTo": "Send to",
       "emailContact": "{name} ({email})",
       "emailConfirm": "Send email",
-      "emailed": "Purchase order {number} sent. Its PDF is on its way by email."
+      "emailed": "Purchase order {number} sent. Its PDF is on its way by email.",
+      "approveTitle": "Approve purchase order {number}",
+      "approveIntro": "This order is to {vendor}, for {total} with GST. Once approved, its lines can no longer change.",
+      "approveConfirm": "Approve order",
+      "sentTitle": "Mark purchase order {number} sent",
+      "sentIntro": "This order is to {vendor}. Mark it sent once the vendor has it. No email goes from here.",
+      "sentIntroTotal": "This order is to {vendor}, for {total} with GST. Mark it sent once the vendor has it. No email goes from here.",
+      "needsRates": "Every line needs its rate, and its item a GST rate, before this order can be approved.",
+      "needsOther": "You drafted this order, so someone else must approve it: an Executive, or another person who may approve purchase orders.",
+      "needsExecutive": "This order’s total with GST is above your approval limit, so an Executive must approve it.",
+      "needsApprover": "An Executive, or another person who may approve purchase orders, must approve this order before it goes to the vendor.",
+      "bar": "Actions for purchase order {number}"
     },
     "orderForm": {
       "createTitle": "New purchase order",
@@ -9094,7 +9105,20 @@
       "saveSubmit": "Save changes",
       "back": "Back",
       "created": "Purchase order {number} saved as a draft.",
-      "saved": "Purchase order {number} saved."
+      "saved": "Purchase order {number} saved.",
+      "createIntroAll": "An order of one company to one vendor, for one hub.",
+      "company": "Company",
+      "chooseCompany": "Choose a company",
+      "companyMissing": "Choose the company this order is for.",
+      "vendorMissing": "Choose the vendor.",
+      "chooseHub": "Choose a hub",
+      "hubMissing": "Choose the hub the goods go to.",
+      "vendorTitle": "Change the vendor",
+      "vendorIntro": "{count, plural, one {The line you added is removed, because each vendor supplies its own items.} other {The # lines you added are removed, because each vendor supplies its own items.}}",
+      "vendorConfirm": "Change vendor",
+      "leaveTitle": "Leave without saving",
+      "leaveIntro": "What you entered on this order is not saved yet, and it is lost if you leave.",
+      "leaveConfirm": "Leave"
     },
     "receive": {
       "title": "Receive goods",
@@ -9448,7 +9472,11 @@
       "save": "Save rule",
       "saved": "Reorder rule saved.",
       "remove": "Remove",
-      "removeLabel": "Remove the rule for {hub}"
+      "removeLabel": "Remove the rule for {hub}",
+      "removeTitle": "Remove this reorder rule",
+      "removeIntro": "{hub} stops being checked for this item, so no purchase order is drafted for it when stock runs low. Orders already drafted stay.",
+      "removeConfirm": "Remove rule",
+      "removed": "Reorder rule removed."
     },
     "counts": {
       "title": "Stock counts",
@@ -9620,8 +9648,7 @@
           "submit": "Post count",
           "posted": "Count posted. The stock now matches what was counted.",
           "confirmTitle": "Post this count now",
-          "confirmIntro": "{count, plural, =0 {No line changes stock: everything counted matches the records.} one {# line changes stock. This cannot be undone.} other {# lines change stock. This cannot be undone.}}",
-          "keepChecking": "Keep checking"
+          "confirmIntro": "{count, plural, =0 {No line changes stock: everything counted matches the records.} one {# line changes stock. This cannot be undone.} other {# lines change stock. This cannot be undone.}}"
         },
         "cancel": {
           "open": "Cancel count",
@@ -9631,7 +9658,6 @@
           "reasonHelper": "3 to 300 characters.",
           "reasonInvalid": "Write 3 to 300 characters.",
           "submit": "Cancel count",
-          "keep": "Keep count",
           "cancelled": "Count cancelled."
         }
       },
@@ -12568,7 +12594,8 @@
       "cancelIntro": "Everything picked goes back to the bins it came from, and stays held for the order.",
       "cancelConfirm": "Cancel dispatch",
       "cancelled": "Dispatch {number} is cancelled.",
-      "reason": "Why"
+      "reason": "Why",
+      "bar": "Actions for dispatch {number}"
     },
     "picking": {
       "title": "Pick a dispatch",
@@ -13795,7 +13822,8 @@
       "serials": "Serial numbers",
       "qty": "Quantity",
       "bin": "Storage bin",
-      "writeOffReason": "Why it is written off"
+      "writeOffReason": "Why it is written off",
+      "bar": "Actions for return {number}"
     },
     "form": {
       "title": "Record a return",

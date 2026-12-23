@@ -1,20 +1,7 @@
 'use client';
 
 import type { GoodsReceiptRefDto, ReceiveGoodsDto } from '@shakti/contracts';
-import {
-  Button,
-  DateInput,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-  Select,
-  toast,
-} from '@shakti/ui';
+import { Button, DateInput, Field, Input, Select, toast } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -34,6 +21,7 @@ import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { ConfirmDialog } from './confirm-dialog';
 
 /** A receipt read from the form, waiting for the person to accept what is short. */
 interface Checked {
@@ -60,7 +48,6 @@ const certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN);
 export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   const t = useTranslations('procurement.receive');
   const units = useTranslations('procurement.units');
-  const common = useTranslations('common');
   const router = useRouter();
   const post = useCommand(postGoodsReceipt);
   const { order, bins } = data;
@@ -254,50 +241,33 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
         </Button>
       </div>
       {checked === undefined ? null : (
-        <Dialog
-          open
-          onOpenChange={(isOpen) => {
-            if (!isOpen) setChecked(undefined);
+        <ConfirmDialog
+          title={t('shortTitle')}
+          intro={t('shortIntro')}
+          confirm={t('submit')}
+          pending={post.pending || saved}
+          failure={post.failure}
+          returnFocusTo={() => [saveButton.current]}
+          onConfirm={() => {
+            save(checked.receipt);
+          }}
+          onClose={() => {
+            setChecked(undefined);
           }}
         >
-          <DialogContent closeLabel={common('close')} returnFocusTo={() => [saveButton.current]}>
-            <DialogHeader>
-              <DialogTitle>{t('shortTitle')}</DialogTitle>
-              <DialogDescription>{t('shortIntro')}</DialogDescription>
-            </DialogHeader>
-            <ul className="flex flex-col gap-1 text-sm">
-              {checked.short.map((s) => (
-                <li key={s.id}>
-                  {t('shortLine', {
-                    item: s.item,
-                    came: s.came,
-                    expected: s.expected,
-                    short: s.short,
-                  })}
-                </li>
-              ))}
-            </ul>
-            {post.failure === undefined ? null : <FailureMessage failure={post.failure} />}
-            <DialogFooter>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setChecked(undefined);
-                }}
-              >
-                {common('notNow')}
-              </Button>
-              <Button
-                pending={post.pending || saved}
-                onClick={() => {
-                  save(checked.receipt);
-                }}
-              >
-                {t('submit')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          <ul className="flex flex-col gap-1 text-sm">
+            {checked.short.map((s) => (
+              <li key={s.id}>
+                {t('shortLine', {
+                  item: s.item,
+                  came: s.came,
+                  expected: s.expected,
+                  short: s.short,
+                })}
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
       )}
     </form>
   );

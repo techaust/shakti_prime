@@ -534,7 +534,7 @@ function HubForm({
       <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" pending={pending}>
           {t('submit')}
@@ -617,7 +617,7 @@ function BinForm({
       <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" pending={pending}>
           {t('submit')}
@@ -668,7 +668,7 @@ function ArchiveForm({
       <FailureMessage failure={failure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" variant="danger" pending={pending}>
           {t('archiveSubmit')}

@@ -84,7 +84,7 @@ export function CancelCountDialog({
           <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {t('keep')}
+              {common('notNow')}
             </Button>
             <Button type="submit" variant="danger" pending={pending}>
               {t('submit')}

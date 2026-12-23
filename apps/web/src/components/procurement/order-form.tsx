@@ -1,16 +1,27 @@
 'use client';
 
 import type { ItemVendorDto, PurchaseOrderRefDto } from '@shakti/contracts';
-import { Button, DateInput, Field, Input, Select, Textarea, toast } from '@shakti/ui';
+import {
+  Button,
+  DateInput,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  toast,
+  useFocusTargets,
+} from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { getVendor } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { ConfirmDialog } from './confirm-dialog';
+import { useLeaveGuard } from './use-leave-guard';
 
 /** A line as the form keeps it while the person writes. */
 export interface DraftLine {
@@ -22,6 +33,16 @@ export interface DraftLine {
   fromQuote: boolean;
 }
 
+/** A company the person may write the order for, and whether they enter supplier rates in it. */
+export interface OrderCompany {
+  id: number;
+  name: string;
+  canRate: boolean;
+}
+
+/** What the form asks about before it throws typed work away. */
+type Asking = { kind: 'vendor'; vendorId: string } | { kind: 'leave'; href: string | undefined };
+
 const QTY = /^\d{1,9}(\.\d{1,3})?$/;
 const RATE = /^\d{1,10}(\.\d{1,4})?$/;
 
@@ -31,20 +52,28 @@ const RATE = /^\d{1,10}(\.\d{1,4})?$/;
  * supplies with their quantities in the purchase unit. A person who reads supplier rates types a
  * rate or takes the vendor's current quote; anyone else leaves the rates to one who does. The
  * amounts and the tax are worked out on the server, never here.
+ *
+ * Nothing is chosen for the person: with several companies or several hubs, each starts empty.
+ * Changing the vendor of an order with lines, or leaving a part-filled one, asks first.
  */
 export function OrderForm({
   entityId,
+  companies,
   orderId,
   vendors,
   hubs,
-  canRate,
+  canRate: canRateHere,
   initial,
 }: {
-  entityId: number;
+  /** The order's company; none while the person has still to choose it. */
+  entityId?: number;
+  /** The companies to choose from, when the top bar shows more than one; none on a draft. */
+  companies?: readonly OrderCompany[];
   /** The draft being changed; none for a new order. */
   orderId?: string;
   vendors: readonly { id: string; name: string }[];
   hubs: readonly { id: string; name: string }[];
+  /** Whether the person enters supplier rates in `entityId`; `companies` says it for each. */
   canRate: boolean;
   initial?: {
     vendorId: string;
@@ -65,6 +94,24 @@ export function OrderForm({
   const [problem, setProblem] = useState<string | undefined>();
   const vendorItems = useQuery<{ items: ItemVendorDto[] }>();
   const loadItems = vendorItems.load;
+  const [companyId, setCompanyId] = useState(entityId === undefined ? '' : String(entityId));
+  const canRate =
+    companies === undefined
+      ? canRateHere
+      : (companies.find((c) => String(c.id) === companyId)?.canRate ?? false);
+  // The one hub there is, or the draft's own while it is still in use; else the person chooses.
+  const onlyHub = hubs.length === 1 && initial === undefined ? hubs[0]?.id : undefined;
+  const startHub = hubs.find((h) => h.id === initial?.hubId)?.id ?? onlyHub ?? '';
+  const [touched, setTouched] = useState(false);
+  const [asking, setAsking] = useState<Asking | undefined>();
+  const vendorSelect = useRef<HTMLSelectElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const addSelect = useRef<HTMLSelectElement>(null);
+  const linesHeading = useRef<HTMLHeadingElement>(null);
+  const removeButtons = useFocusTargets<string>();
+  useLeaveGuard(touched, (href) => {
+    setAsking({ kind: 'leave', href });
+  });
 
   // The items the chosen vendor supplies (U1's links), the only ones an order of it lists.
   useEffect(() => {
@@ -94,9 +141,49 @@ export function OrderForm({
     ]);
   }
 
+  function chooseVendor(id: string) {
+    if (id === vendorId) return;
+    if (lines.length > 0) setAsking({ kind: 'vendor', vendorId: id });
+    else changeVendor(id);
+  }
+
+  /** Each vendor supplies its own items, so the lines go with the vendor. */
+  function changeVendor(id: string) {
+    setVendorId(id);
+    setLines([]);
+  }
+
+  function leave(href: string | undefined) {
+    setTouched(false);
+    if (href === undefined) router.back();
+    else router.push(href as Route);
+  }
+
+  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
+  function removeLine(key: string) {
+    const at = lines.findIndex((l) => l.key === key);
+    const next = lines[at + 1] ?? lines[at - 1];
+    const button = next === undefined ? undefined : removeButtons.get(next.key)[0];
+    (button ?? addSelect.current ?? linesHeading.current)?.focus();
+    setTouched(true);
+    setLines((current) => current.filter((l) => l.key !== key));
+  }
+
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    if (companies !== undefined && companyId === '') {
+      setProblem(t('companyMissing'));
+      return;
+    }
+    if (vendorId === '') {
+      setProblem(t('vendorMissing'));
+      return;
+    }
+    if (formText(data, 'hubId') === '') {
+      setProblem(t('hubMissing'));
+      return;
+    }
     if (lines.length === 0) {
       setProblem(t('linesMissing'));
       return;
@@ -119,6 +206,7 @@ export function OrderForm({
       ...(canRate && !l.fromQuote && l.rate.trim() !== '' ? { rate: l.rate.trim() } : {}),
     }));
     const done = (ref: PurchaseOrderRefDto) => {
+      setTouched(false);
       toast.success(
         orderId === undefined
           ? t('created', { number: ref.poNo })
@@ -129,8 +217,8 @@ export function OrderForm({
     if (orderId === undefined) {
       create.run(
         {
-          entityId,
-          vendorId: formText(data, 'vendorId'),
+          entityId: Number(companyId),
+          vendorId,
           deliverToWarehouseId: formText(data, 'hubId'),
           expectedAt: expected === '' ? null : expected,
           notes: notes === '' ? null : notes,
@@ -153,17 +241,43 @@ export function OrderForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex max-w-4xl flex-col gap-5" noValidate>
+    <form
+      onSubmit={submit}
+      onChange={() => {
+        setTouched(true);
+      }}
+      className="flex max-w-4xl flex-col gap-5"
+      noValidate
+    >
       <div className="grid gap-4 sm:grid-cols-2">
+        {companies === undefined ? null : (
+          <Field id="order-company" label={t('company')}>
+            <Select
+              name="entityId"
+              required
+              value={companyId}
+              onChange={(e) => {
+                setCompanyId(e.target.value);
+              }}
+            >
+              <option value="">{t('chooseCompany')}</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field id="order-vendor" label={t('vendor')}>
           <Select
+            ref={vendorSelect}
             name="vendorId"
             required
             value={vendorId}
             disabled={orderId !== undefined}
             onChange={(e) => {
-              setVendorId(e.target.value);
-              setLines([]);
+              chooseVendor(e.target.value);
             }}
           >
             <option value="">{t('chooseVendor')}</option>
@@ -175,7 +289,8 @@ export function OrderForm({
           </Select>
         </Field>
         <Field id="order-hub" label={t('hub')}>
-          <Select name="hubId" required defaultValue={initial?.hubId ?? hubs[0]?.id ?? ''}>
+          <Select name="hubId" required defaultValue={startHub}>
+            {onlyHub === undefined ? <option value="">{t('chooseHub')}</option> : null}
             {hubs.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.name}
@@ -195,7 +310,7 @@ export function OrderForm({
       </div>
 
       <section aria-labelledby="order-lines" className="flex flex-col gap-3">
-        <h2 id="order-lines" className="text-h3">
+        <h2 id="order-lines" ref={linesHeading} tabIndex={-1} className="text-h3">
           {t('lines')}
         </h2>
         {vendorId === '' ? (
@@ -205,6 +320,7 @@ export function OrderForm({
         ) : (
           <Field id="order-add-item" label={t('addItem')}>
             <Select
+              ref={addSelect}
               value=""
               onChange={(e) => {
                 addLine(e.target.value);
@@ -277,10 +393,11 @@ export function OrderForm({
                   </label>
                 ) : null}
                 <Button
+                  ref={removeButtons.ref(line.key)}
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setLines((current) => current.filter((l) => l.key !== line.key));
+                    removeLine(line.key);
                   }}
                   aria-label={t('removeLine', { item: itemName(line.itemId) })}
                 >
@@ -302,14 +419,45 @@ export function OrderForm({
           {orderId === undefined ? t('createSubmit') : t('saveSubmit')}
         </Button>
         <Button
+          ref={backButton}
           variant="secondary"
           onClick={() => {
-            router.back();
+            if (touched) setAsking({ kind: 'leave', href: undefined });
+            else router.back();
           }}
         >
           {t('back')}
         </Button>
       </div>
+      {asking === undefined ? null : asking.kind === 'vendor' ? (
+        <ConfirmDialog
+          title={t('vendorTitle')}
+          intro={t('vendorIntro', { count: lines.length })}
+          confirm={t('vendorConfirm')}
+          returnFocusTo={() => [vendorSelect.current]}
+          onConfirm={() => {
+            changeVendor(asking.vendorId);
+            setAsking(undefined);
+          }}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+        />
+      ) : (
+        <ConfirmDialog
+          title={t('leaveTitle')}
+          intro={t('leaveIntro')}
+          confirm={t('leaveConfirm')}
+          returnFocusTo={() => [backButton.current]}
+          onConfirm={() => {
+            setAsking(undefined);
+            leave(asking.href);
+          }}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+        />
+      )}
     </form>
   );
 }

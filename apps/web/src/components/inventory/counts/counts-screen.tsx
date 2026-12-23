@@ -444,7 +444,7 @@ function StartDialog({
           <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             {hubs.length === 0 ? null : (
               <Button type="submit" pending={pending}>

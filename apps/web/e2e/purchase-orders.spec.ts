@@ -17,7 +17,8 @@ import {
 } from './support/users';
 
 // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2). The Inventory
-// Manager of company 1 drafts an order with its rate and sees its tax split, sends the project's own
+// Manager of company 1 drafts an order with its rate and sees its tax split and who can approve it,
+// is asked before typed lines are lost, sends the project's own
 // approved order by email to the supplier's person, then receives the project's own sent order of
 // two serial-tracked pumps by scanning their serials; the snapshot company's approved order is the
 // order sheet's screenshot, with rates and its PDF for its Executive and with none anywhere for its
@@ -47,7 +48,12 @@ test.describe('as the Inventory Manager of company 1', () => {
     await page.getByRole('link', { name: 'New purchase order' }).click();
     await expect(page.getByRole('heading', { name: 'New purchase order', level: 1 })).toBeVisible();
     const vendor = await hydrated(page.getByLabel('Vendor'));
+    // One company in the top bar needs no choice; of several hubs none is chosen for the person.
+    await expect(page.getByLabel('Company', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Deliver to')).toHaveValue('');
     await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Choose the hub the goods go to.')).toBeVisible();
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
     await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
     await page.getByLabel('Quantity').fill('100');
@@ -64,12 +70,60 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
     const draftPdf = await page.request.get(`${new URL(page.url()).pathname}/pdf`);
     expect(draftPdf.status()).toBe(404);
-    // Nobody approves an order they drafted, unless they are an Executive.
-    await page.getByRole('button', { name: 'Approve' }).click();
-    await expect(
-      page.getByText('You drafted this purchase order, so someone else must approve it.'),
-    ).toBeVisible();
+    // Nobody approves an order they drafted, unless they are an Executive: the sheet says who can.
+    await expect(page.getByText('You drafted this order, so someone else must')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+  });
+
+  test('is asked before the lines of an order are lost, and keeps the keyboard’s place', async ({
+    page,
+  }) => {
+    await page.goto('/procurement/orders/new');
+    const vendor = await hydrated(page.getByLabel('Vendor'));
+    await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
+    const add = page.getByLabel('Add an item');
+    await add.selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
+    await add.selectOption({
+      label: `${PURCHASE_ORDER_JOURNEY.pump.name} (${PURCHASE_ORDER_JOURNEY.pump.sku})`,
+    });
+    const removes = page.getByRole('button', { name: /^Remove / });
+    await expect(removes).toHaveCount(2);
+    await removes.first().click();
+    await expect(removes).toHaveCount(1);
+    await expect(removes).toBeFocused();
+
+    // Another vendor takes the lines with it, so it asks, and Not now changes nothing.
+    const chosen = await vendor.inputValue();
+    await vendor.selectOption({ label: PURCHASE_ORDER_JOURNEY.emailVendor });
+    const change = page.getByRole('dialog', { name: 'Change the vendor' });
+    await expectNoAxeViolations(page);
+    await change.getByRole('button', { name: 'Not now' }).click();
+    await expect(change).toHaveCount(0);
+    await expect(vendor).toHaveValue(chosen);
+    await expect(vendor).toBeFocused();
+    await expect(removes).toHaveCount(1);
+
+    // Leaving asks too, by Back and by any link of the app.
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    const leave = page.getByRole('dialog', { name: 'Leave without saving' });
+    await leave.getByRole('button', { name: 'Not now' }).click();
+    await expect(leave).toHaveCount(0);
+    await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
+    const away = page.locator('a[href^="/"]:not([href*="#"])').filter({ visible: true }).first();
+    await away.click();
+    await expect(leave).toBeVisible();
+    await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
+    await leave.getByRole('button', { name: 'Not now' }).click();
+
+    await vendor.selectOption({ label: PURCHASE_ORDER_JOURNEY.emailVendor });
+    await change.getByRole('button', { name: 'Change vendor' }).click();
+    await expect(removes).toHaveCount(0);
+    await expect(vendor).not.toHaveValue(chosen);
+
+    await away.click();
+    await leave.getByRole('button', { name: 'Leave' }).click();
+    await expect(page).not.toHaveURL(/\/procurement\/orders\/new$/);
   });
 
   test('sends an approved order by email to the supplier’s person', async ({ page }) => {
@@ -106,6 +160,16 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page.getByRole('heading', { name: /^Receive goods on / })).toBeVisible();
 
     const [first, second] = serials();
+    // The count starts empty, with what is still to come beside it.
+    const count = await hydrated(page.getByLabel('Received now (Piece)'));
+    await expect(count).toHaveValue('');
+    await expect(page.getByText('2 still to come, of 2 ordered.')).toBeVisible();
+    await page.getByRole('button', { name: 'Save receipt' }).click();
+    await expect(page.getByText('Enter what came in on at least one line.')).toBeVisible();
+    await count.fill('3');
+    await page.getByRole('button', { name: 'Save receipt' }).click();
+    await expect(page.getByText('is 1 more than the order still expects')).toBeVisible();
+    await count.fill('2');
     const scan = await hydrated(page.getByLabel('Serial numbers'));
     await scan.fill('4006381333931');
     await scan.press('Enter');
@@ -121,6 +185,18 @@ test.describe('as the Inventory Manager of company 1', () => {
     await page.getByRole('button', { name: 'Save receipt' }).click();
     await expect(page.getByText('Scan a serial for every unit of Journey pump 5 HP')).toBeVisible();
 
+    // One pump counted: what is short is shown before anything is saved.
+    await count.fill('1');
+    await page.getByRole('button', { name: 'Save receipt' }).click();
+    const short = page.getByRole('dialog', { name: 'Less came in than was ordered' });
+    await expect(
+      short.getByText('Journey pump 5 HP: 1 came in, 2 expected, 1 short'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await short.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByRole('button', { name: 'Save receipt' })).toBeFocused();
+    await count.fill('2');
+
     await scan.fill(second);
     await scan.press('Enter');
     await expect(page.getByText('2 of 2 scanned')).toBeVisible();
@@ -131,6 +207,60 @@ test.describe('as the Inventory Manager of company 1', () => {
     const receipts = dataGrid(page, 'Goods receipts');
     await expect(rowOf(receipts, 'MC/2026/0042')).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('as the Executive of every company', () => {
+  test.use(signedInAs('executive'));
+
+  test('chooses the company, and is asked before approving and marking sent', async ({ page }) => {
+    await page.goto('/procurement/orders');
+    await (await hydrated(page.getByRole('link', { name: 'New purchase order' }))).click();
+    // The top bar says All companies, so the order starts with none.
+    const company = await hydrated(page.getByLabel('Company', { exact: true }));
+    await expect(company).toHaveValue('');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Choose the company this order is for.')).toBeVisible();
+    await company.selectOption(String(STOCK_JOURNEY.entityId));
+    await page.getByLabel('Vendor').selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
+    await page.getByLabel('Quantity').fill('100');
+    await page.getByLabel('Rate before GST').fill('72.50');
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+
+    const approve = await hydrated(page.getByRole('button', { name: 'Approve', exact: true }));
+    await approve.click();
+    const asked = page.getByRole('dialog', { name: /^Approve purchase order / });
+    await expect(
+      asked.getByText(`This order is to ${SNAPSHOT_VENDORS.cables}, for ₹8,555.00 with GST.`),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await asked.getByRole('button', { name: 'Not now' }).click();
+    await expect(approve).toBeFocused();
+    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+    // A double press approves once: the second finds the button held.
+    await approve.click();
+    await asked.getByRole('button', { name: 'Approve order' }).dblclick();
+    await expect(asked).toHaveCount(0);
+    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
+
+    const sent = page.getByRole('button', { name: 'Mark sent' });
+    await sent.click();
+    const marking = page.getByRole('dialog', { name: /^Mark purchase order .* sent$/ });
+    await expect(marking.getByText(SNAPSHOT_VENDORS.cables)).toBeVisible();
+    await expect(marking.getByText('₹8,555.00')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await marking.getByRole('button', { name: 'Mark sent' }).dblclick();
+    await expect(marking).toHaveCount(0);
+    await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible();
+    await expect(sent).toHaveCount(0);
+    // The keyboard is at the sheet's next action, not at the top of the page.
+    await expect(
+      page.getByRole('group', { name: /^Actions for purchase order / }).locator(':focus'),
+    ).toHaveCount(1);
   });
 });
 

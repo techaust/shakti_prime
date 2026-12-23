@@ -26,11 +26,14 @@ import {
   requestPurchaseOrderPdf,
   sendPurchaseOrder,
 } from '../../actions/purchase-orders';
+import { useKeptPlace } from '../dispatch/use-kept-place';
 import { waitForFile } from '../files/wait-for-file';
-import type { OrderActions as Allowed } from '../../screens/purchase-orders';
+import { formatRupees } from '../../screens/format';
+import type { ApprovalNote, OrderActions as Allowed } from '../../screens/purchase-orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { ConfirmDialog } from './confirm-dialog';
 
 /** One of the vendor's people with an email address, whom the order may be emailed to. */
 export interface EmailContact {
@@ -43,18 +46,27 @@ export interface EmailContact {
  * What a person may do with the order in its state (`orderActions()`): approve, send by email to
  * one of the vendor's people (the PDF goes by the mailer) or mark sent by hand, receive
  * goods, cancel or close with a reason, change a draft; and, for a reader of rates, download its
- * PDF once it prints (from its approval on), as the render worker stored it. Each command checks
- * again; the screen reloads with what the order now is.
+ * PDF once it prints (from its approval on), as the render worker stored it. Approve and Mark sent
+ * ask first, naming the vendor and, to a reader of rates, the total; a draft the person may not
+ * approve says who can. Each command checks again; the screen reloads with what the order now is.
  */
 export function OrderActionsBar({
   orderId,
   poNo,
+  vendorName,
+  total,
   allowed,
+  notes,
   emailContacts,
 }: {
   orderId: string;
   poNo: string;
+  vendorName: string;
+  /** The total with GST; null for a person who may not read supplier rates, or until it is known. */
+  total: string | null;
   allowed: Allowed;
+  /** What a draft's approval still needs, and from whom (`approvalNotes()`). */
+  notes: readonly ApprovalNote[];
   /** The vendor's people with an email address; Send by email shows when there is one. */
   emailContacts: EmailContact[];
 }) {
@@ -64,6 +76,10 @@ export function OrderActionsBar({
   const send = useCommand(sendPurchaseOrder);
   const [reasonFor, setReasonFor] = useState<'cancel' | 'close' | undefined>();
   const [emailing, setEmailing] = useState(false);
+  const [confirming, setConfirming] = useState<'approve' | 'sent' | undefined>();
+  const place = useKeptPlace(allowed);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const sentButton = useRef<HTMLButtonElement>(null);
   const emailButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -77,7 +93,7 @@ export function OrderActionsBar({
       mounted.current = false;
     };
   }, []);
-  const failure = approve.failure ?? send.failure ?? pdf.failure;
+  const confirmed = confirming === 'approve' ? approve : send;
 
   /**
    * Download PDF: the render worker prints the order's PDF on approval, so it is usually stored
@@ -111,17 +127,36 @@ export function OrderActionsBar({
 
   const done = (message: string) => () => {
     toast.success(message);
+    place.acted();
+    setConfirming(undefined);
     router.refresh();
   };
 
+  function confirm() {
+    if (confirming === 'approve') {
+      approve.run({ purchaseOrderId: orderId }, done(t('approved', { number: poNo })));
+    } else {
+      send.run({ purchaseOrderId: orderId, via: 'by_hand' }, done(t('sent', { number: poNo })));
+    }
+  }
+
+  // The total is named only to a person who reads rates; anyone else is named the vendor alone.
+  const about = { vendor: vendorName, total: total === null ? '' : formatRupees(total) };
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
+      <div
+        ref={place.bar}
+        role="group"
+        aria-label={t('bar', { number: poNo })}
+        tabIndex={-1}
+        className="flex flex-wrap gap-2"
+      >
         {allowed.approve ? (
           <Button
-            pending={approve.pending}
+            ref={approveButton}
             onClick={() => {
-              approve.run({ purchaseOrderId: orderId }, done(t('approved', { number: poNo })));
+              setConfirming('approve');
             }}
           >
             {t('approve')}
@@ -140,12 +175,9 @@ export function OrderActionsBar({
         {allowed.send ? (
           <Button
             variant={emailContacts.length > 0 ? 'secondary' : 'primary'}
-            pending={send.pending}
+            ref={sentButton}
             onClick={() => {
-              send.run(
-                { purchaseOrderId: orderId, via: 'by_hand' },
-                done(t('sent', { number: poNo })),
-              );
+              setConfirming('sent');
             }}
           >
             {t('markSent')}
@@ -195,12 +227,40 @@ export function OrderActionsBar({
           </Button>
         ) : null}
       </div>
-      {failure === undefined ? null : <FailureMessage failure={failure} />}
+      {notes.map((note) => (
+        <p key={note} className="text-text-muted text-sm">
+          {t(note)}
+        </p>
+      ))}
+      {pdf.failure === undefined ? null : <FailureMessage failure={pdf.failure} />}
       {pdfSlow ? (
         <p role="status" className="text-text-muted text-sm">
           {t('pdfSlow')}
         </p>
       ) : null}
+      {confirming === undefined ? null : (
+        <ConfirmDialog
+          title={t(confirming === 'approve' ? 'approveTitle' : 'sentTitle', { number: poNo })}
+          intro={t(
+            confirming === 'approve'
+              ? 'approveIntro'
+              : total === null
+                ? 'sentIntro'
+                : 'sentIntroTotal',
+            about,
+          )}
+          confirm={t(confirming === 'approve' ? 'approveConfirm' : 'markSent')}
+          pending={confirmed.pending}
+          failure={confirmed.failure}
+          returnFocusTo={() => [
+            confirming === 'approve' ? approveButton.current : sentButton.current,
+          ]}
+          onConfirm={confirm}
+          onClose={() => {
+            setConfirming(undefined);
+          }}
+        />
+      )}
       {emailing ? (
         <EmailDialog
           orderId={orderId}
@@ -211,6 +271,7 @@ export function OrderActionsBar({
             setEmailing(false);
           }}
           onDone={() => {
+            place.acted();
             setEmailing(false);
             router.refresh();
           }}
@@ -228,6 +289,7 @@ export function OrderActionsBar({
             setReasonFor(undefined);
           }}
           onDone={() => {
+            place.acted();
             setReasonFor(undefined);
             router.refresh();
           }}
@@ -291,7 +353,7 @@ function EmailDialog({
           {send.failure === undefined ? null : <FailureMessage failure={send.failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button type="submit" pending={send.pending}>
               {t('emailConfirm')}
@@ -360,7 +422,7 @@ function ReasonDialog({
           {command.failure === undefined ? null : <FailureMessage failure={command.failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button
               type="submit"

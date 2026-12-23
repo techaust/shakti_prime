@@ -191,6 +191,7 @@ test.describe('made-in-India panels received with their certificate number', () 
     const order = g.purchaseOrders[projectName()];
     await page.goto(`/procurement/orders/${order}/receive`);
     const serials = await hydrated(page.getByLabel('Serial numbers'));
+    await page.getByLabel('Received now (Piece)').fill('1');
     await serials.fill(serial);
     await serials.press('Enter');
     const number = page.getByLabel('DCR certificate number');

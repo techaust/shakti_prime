@@ -375,6 +375,20 @@ export const PurchaseOrderTotalsDto = z
   .strict();
 export type PurchaseOrderTotalsDto = z.infer<typeof PurchaseOrderTotalsDto>;
 
+/**
+ * What may keep the reader from approving a draft, in the order the approval asks: no line, a line
+ * without its rate or GST rate, their own draft, a total above their limit. Each is the reason the
+ * approval itself refuses with.
+ */
+export const PURCHASE_ORDER_APPROVAL_HOLDS = [
+  'po_lines_missing',
+  'po_lines_incomplete',
+  'po_self_approval',
+  'po_approval_limit',
+] as const;
+export const PurchaseOrderApprovalHoldSchema = z.enum(PURCHASE_ORDER_APPROVAL_HOLDS);
+export type PurchaseOrderApprovalHold = z.infer<typeof PurchaseOrderApprovalHoldSchema>;
+
 /** A purchase order with its rates and totals: only for a reader holding `procurement.rate.read`. */
 export const PurchaseOrderWithRatesDto = z
   .object({
@@ -382,6 +396,8 @@ export const PurchaseOrderWithRatesDto = z
     lines: z.array(PurchaseOrderLineWithRateDto),
     /** Null until every line has its rate and GST rate. */
     totals: PurchaseOrderTotalsDto.nullable(),
+    /** What keeps the reader from approving this draft; empty in any other state. */
+    approvalHolds: z.array(PurchaseOrderApprovalHoldSchema),
   })
   .strict();
 export type PurchaseOrderWithRatesDto = z.infer<typeof PurchaseOrderWithRatesDto>;

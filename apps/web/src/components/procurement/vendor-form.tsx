@@ -262,7 +262,7 @@ export function VendorFormDialog({
           <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button type="submit" pending={pending}>
               {t('submit')}

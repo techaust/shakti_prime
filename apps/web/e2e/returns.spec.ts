@@ -79,6 +79,8 @@ test.describe('returns and leftover stock', () => {
       // The sheet refreshes after each decision; until it shows the first one, the button still
       // opens the serial just decided, whose write-off is then refused and leaves the dialog open.
       await expect(page.getByText(`${kept} (Back to storage)`, { exact: false })).toBeVisible();
+      // The keyboard stays at the line, ready for its next serial.
+      await expect(page.getByRole('button', { name: `Decide ${pump}` })).toBeFocused();
       await (await hydrated(page.getByRole('button', { name: `Decide ${pump}` }))).click();
       dialog = page.getByRole('dialog');
       await dialog.getByLabel('What to do').selectOption('scrapped');
@@ -88,6 +90,8 @@ test.describe('returns and leftover stock', () => {
       await expect(page.getByText('Closed', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(`${kept} (Back to storage)`, { exact: false })).toBeVisible();
       await expect(page.getByText(`${broken} (Written off)`, { exact: false })).toBeVisible();
+      // Nothing is left to do here, so the keyboard is where the buttons were, not at the top.
+      await expect(page.getByRole('group', { name: /^Actions for return \d+$/ })).toBeFocused();
     });
 
     test('logs leftovers from the dispatch into leftover stock', async ({ page }) => {

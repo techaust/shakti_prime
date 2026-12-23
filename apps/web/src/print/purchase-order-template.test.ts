@@ -78,6 +78,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
       roundOff: '0.00',
       grandTotal: '145679.00',
     },
+    approvalHolds: [],
   };
   return order;
 }

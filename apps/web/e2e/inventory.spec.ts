@@ -98,6 +98,36 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(undone).toContainText('Undone by a reversal');
   });
 
+  test('sets a reorder rule, and is asked before it is removed', async ({ page }) => {
+    const item = STOCK_JOURNEY.items[projectName()];
+    const hub = STOCK_JOURNEY.hub.name;
+    await page.goto('/inventory/stock');
+    await (await hydrated(page.getByLabel('Item', { exact: true }))).fill(item.sku);
+    await page.getByRole('button', { name: 'Show stock' }).click();
+    const list = dataGrid(page, 'Stock by hub, bin and item');
+    await rowOf(list, item.sku).first().getByRole('link', { name: item.name }).click();
+    const rules = page.getByRole('region', { name: 'Reorder rules' });
+    await (await hydrated(rules.getByLabel('Hub'))).selectOption({ label: hub });
+    await rules.getByLabel(/^Reorder level/).fill('10');
+    await rules.getByLabel(/^Quantity to order/).fill('100');
+    await rules.getByRole('button', { name: 'Save rule' }).click();
+    const remove = rules.getByRole('button', { name: `Remove the rule for ${hub}` });
+    await expect(remove).toBeVisible();
+
+    await remove.click();
+    const dialog = page.getByRole('dialog', { name: 'Remove this reorder rule' });
+    await expect(dialog.getByText(hub)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Not now' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await dialog.getByRole('button', { name: 'Remove rule' }).dblclick();
+    await expect(page.getByText('Reorder rule removed.')).toBeVisible();
+    await expect(remove).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Reorder rules' })).toBeFocused();
+  });
+
   test('cannot open the stock valuation, and the menu does not offer it', async ({ page }) => {
     await page.goto('/inventory/valuation');
     await expect(page.getByRole('heading', { name: NOT_FOUND })).toBeVisible();

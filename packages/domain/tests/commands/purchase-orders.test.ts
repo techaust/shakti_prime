@@ -1248,6 +1248,39 @@ describe('the order and receipt reads', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('tell a rate reader what keeps them from approving a draft, as the approval would, and no other reader', async () => {
+    const holdsOf = async (principal: Principal, purchaseOrderId: string) => {
+      const order = await asPrincipal(principal, (context) =>
+        getPurchaseOrder(context, { purchaseOrderId }),
+      );
+      return 'approvalHolds' in order ? order.approvalHolds : undefined;
+    };
+    const small = await run<Ref>(manager, createPurchaseOrder, draft());
+    expect(await holdsOf(manager, small.id)).toEqual(['po_self_approval']);
+    expect(await holdsOf(checker, small.id)).toEqual([]);
+    // ₹1,69,491.53 with 18 % GST rounds to ₹2,00,000: at the limit.
+    const large = await run<Ref>(
+      manager,
+      createPurchaseOrder,
+      draft({ lines: [{ itemId: f.cable, qty: '1', rate: '169491.53' }] }),
+    );
+    expect(await holdsOf(manager, large.id)).toEqual(['po_self_approval', 'po_approval_limit']);
+    expect(await holdsOf(checker, large.id)).toEqual(['po_approval_limit']);
+    expect(await holdsOf(executive, large.id)).toEqual([]);
+    const unpriced = await run<Ref>(
+      manager,
+      createPurchaseOrder,
+      draft({ lines: [{ itemId: f.cable, qty: '1' }] }),
+    );
+    expect(await holdsOf(executive, unpriced.id)).toEqual(['po_lines_incomplete']);
+    // Whether a total is above a limit says something of the rates, so no one else is told.
+    for (const role of ['general_manager', 'store_manager'] as const) {
+      expect(await holdsOf(principalFor(role, [1]), large.id)).toBeUndefined();
+    }
+    await run(executive, approvePurchaseOrder, { purchaseOrderId: large.id });
+    expect(await holdsOf(manager, large.id)).toEqual([]);
+  });
+
   it('list a company’s orders by state with its reorder drafts on top, and its receipts', async () => {
     const page = await asPrincipal(principalFor('general_manager', [3]), (context) =>
       listPurchaseOrders(context, { entityId: 3, state: 'draft' }),

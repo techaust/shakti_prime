@@ -19,9 +19,9 @@ const LOAN_TEXT = { pending: 'waiting', met: 'met', none: 'none' } as const;
  * lender), with a way to the order's Loan section for a reader of the order; and the
  * made-in-India (DCR) panels where the order's project or quote is under a DCR scheme, each item
  * or serial that would hold the dispatch with its reason. A holder of `inventory.stock.adjust`
- * records a certificate number on the serials missing one. Send off stays offered: the command
- * refuses with the catalogue's sentence. A transfer has neither check, and a dispatch neither holds
- * shows no section.
+ * records a certificate number on the serials missing one. While either holds the dispatch, Send
+ * off is not offered (`DispatchWaits` names what is missing), and the command would refuse it. A
+ * transfer has neither check, and a dispatch neither holds shows no section.
  */
 export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }) {
   if (dispatch.kind === 'transfer') return null;
