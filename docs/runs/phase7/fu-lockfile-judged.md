@@ -370,6 +370,14 @@ Also changed: the sentence in a summary now says "an entry that is more than a p
 
    Is each acceptable, or should a new direct dependency wait for the label too? It would then hold back every pull request that adds a package, not Dependabot's bumps.
 
+### 24-12-2026, seat 10: the numbers of lane 731 that were not pushed (the lane moved to seat 15)
+Everything built is on the slice's branch at `84bf186d5`; nothing of the code was left here. Read from the logs by the seat session:
+
+- **Each look seen to fail:** 74 different faults were put in, one at a time (some more than once, as the code moved), over the 164, later 165, lockfile cases. In its last run 71 of them failed at least one look.
+- **One fault was caught by nothing in its last run: "main's own unreadable lockfile lapses".** It makes the condition `[ "$kind" = lock ] && same "$dir/pushed" "$dir/theirs"` in `PUSH_JUDGE` never true, so a label would go where the lead's answer to seat 3's finding 2 keeps it: 0 failed of 165. Either no look covers that answer, or the fault does not do what it says. It was not looked into. **Add or mend the look before the fix report.**
+- The runs before the last commit had found two more ("an archive in the form of a version", "any peers"); both are caught since.
+- **Not run on the final tree:** the whole test file and its time, the web unit tests, typecheck, lint, `format:check`, build and `js-budget`. They had only just been started.
+
 ## Review
 
 ### 23-12-2026, seat 4 (lane 753): the first of two reviews
