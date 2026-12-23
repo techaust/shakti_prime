@@ -3,6 +3,7 @@
 // which is a tab of the leads report. Pure, so a page that only sends a person on, and any saved
 // link, use one list.
 
+import type { Route } from 'next';
 import { REPORT_SLUGS } from './inventory-reports';
 
 /** Each address that moved, with the choice its new page opens on, if any. */
@@ -22,7 +23,7 @@ const MOVED: ReadonlyMap<string, { to: string; choose?: readonly [name: string, 
 export function movedReportAddress(
   pathname: string,
   query: Readonly<Record<string, string | string[] | undefined>> = {},
-): string | undefined {
+): Route | undefined {
   const moved = MOVED.get(pathname);
   if (moved === undefined) return undefined;
   const kept = new URLSearchParams();
@@ -32,5 +33,5 @@ export function movedReportAddress(
   }
   if (moved.choose !== undefined) kept.append(...moved.choose);
   const search = kept.toString();
-  return search === '' ? moved.to : `${moved.to}?${search}`;
+  return `${moved.to}${search === '' ? '' : `?${search}`}` as Route;
 }

@@ -50,13 +50,13 @@ export async function StepsReport({
   const projects = await getTranslations('projects');
   const subsidy = await getTranslations('subsidy');
   const { rows, gates, kind, entityId } = report;
-  const plain = (n: number | null) =>
-    n === null ? t('table.none') : n.toLocaleString('en-IN');
+  const plain = (n: number | null) => (n === null ? t('table.none') : n.toLocaleString('en-IN'));
   const stepName = ({ key, title }: { key: string; title: string | null }) =>
-    title ??
-    (isOneOf(DEFAULT_PROJECT_STEPS, key) ? projects(`defaultSteps.${key}`) : wordsOf(key));
+    title ?? (isOneOf(DEFAULT_PROJECT_STEPS, key) ? projects(`defaultSteps.${key}`) : wordsOf(key));
   const gateName = ({ gate }: ProjectCycleGateRowDto) => subsidy(`gates.${gate}`);
-  const columns = (then: Map<string, number | null> | null): PlainTableColumn<ProjectCycleRowDto>[] => [
+  const columns = (
+    then: Map<string, number | null> | null,
+  ): PlainTableColumn<ProjectCycleRowDto>[] => [
     {
       id: 'step',
       header: t('table.columns.step'),
@@ -114,7 +114,7 @@ export async function StepsReport({
         {(days) => (
           <ReportFigures
             period={period}
- of="projects"
+            of="projects"
             earlier={days}
             nothingBefore={days.state === 'read' && days.data.projects === 0}
             figures={[
@@ -171,9 +171,7 @@ export async function StepsReport({
           </WithEarlier>
         </Section>
       )}
-      {gates.length === 0 ? null : (
-        <Approvals gates={gates} gateName={gateName} />
-      )}
+      {gates.length === 0 ? null : <Approvals gates={gates} gateName={gateName} />}
     </>
   );
 }

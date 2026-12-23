@@ -107,9 +107,9 @@ export async function LeadsReport({
             <>
               <ReportFigures
                 period={period}
- of="leads"
+                of="leads"
                 earlier={days}
-                nothingBefore={then !== null && then.leads === 0 && then.orders === 0}
+                nothingBefore={then?.leads === 0}
                 figures={[
                   {
                     id: 'leads',
@@ -181,7 +181,9 @@ export async function LeadsReport({
           />
           <RestOfRows count={report.rows.length} all={allRows} href={allRowsHref} />
           {report.truncated ? (
-            <ReportNote>{names('truncated', { count: formatCount(report.rows.length) })}</ReportNote>
+            <ReportNote>
+              {names('truncated', { count: formatCount(report.rows.length) })}
+            </ReportNote>
           ) : null}
           {withOrders ? (
             <>

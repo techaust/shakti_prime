@@ -125,9 +125,7 @@ export function ReportChoices(props: ReportChoicesProps) {
           <OpenDownIcon aria-hidden className="shrink-0" />
         </Button>
         {/* Beside the closed line too, since a sent link may open with it. */}
-        {wrong === undefined || open ? null : (
-          <Wrong className="pt-1.5">{wrong.text}</Wrong>
-        )}
+        {wrong === undefined || open ? null : <Wrong className="pt-1.5">{wrong.text}</Wrong>}
         {Part === undefined ? null : (
           <Part
             open={open}

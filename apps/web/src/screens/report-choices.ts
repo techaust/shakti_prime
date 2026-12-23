@@ -88,5 +88,5 @@ export function reportAddress(path: string, chosen: Chosen): Route {
     params.set(name, value);
   }
   const search = params.toString();
-  return (search === '' ? path : `${path}?${search}`) as Route;
+  return `${path}${search === '' ? '' : `?${search}`}` as Route;
 }

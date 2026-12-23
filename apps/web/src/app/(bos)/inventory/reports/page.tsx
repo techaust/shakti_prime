@@ -1,4 +1,3 @@
-import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 import { movedReportAddress } from '../../../../screens/report-addresses';
 import type { Query } from '../../../../screens/report-choices';
@@ -11,5 +10,5 @@ export default async function StockReportsMoved({
 }: {
   searchParams: Promise<Query>;
 }) {
-  redirect(movedReportAddress('/inventory/reports', await searchParams) as Route);
+  redirect(movedReportAddress('/inventory/reports', await searchParams) ?? '/reports');
 }

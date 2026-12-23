@@ -1,7 +1,11 @@
-import type { Metadata, Route } from 'next';
+import { hasGrant } from '@shakti/contracts';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
-import { PeriodReportPage, type PageReport } from '../../../../components/reports/period-report-page';
+import {
+  PeriodReportPage,
+  type PageReport,
+} from '../../../../components/reports/period-report-page';
 import { StockReportPage } from '../../../../components/reports/stock-report-page';
 import { reportOfSlug } from '../../../../screens/inventory-reports';
 import { movedReportAddress } from '../../../../screens/report-addresses';
@@ -62,11 +66,22 @@ export default async function ReportRoute({
   const screen = await reportsAccess();
   const [{ report: slug }, query] = await Promise.all([params, searchParams]);
   const moved = movedReportAddress(`/reports/${slug}`, query);
-  if (moved !== undefined) redirect(moved as Route);
+  if (moved !== undefined) redirect(moved);
   const found = reportAt(slug);
   if (found === undefined) notFound();
   return found.kind === 'stock' ? (
-    <StockReportPage report={found.report} screen={screen} query={query} />
+    <StockReportPage
+      report={found.report}
+      screen={screen}
+      mayExport={(entityId) =>
+        hasGrant(
+          screen.access.entities.find((e) => e.entityId === entityId)?.grants ?? [],
+          'reports.export',
+          'entity',
+        )
+      }
+      query={query}
+    />
   ) : (
     <PeriodReportPage report={found.report} screen={screen} query={query} />
   );

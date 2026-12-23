@@ -83,7 +83,11 @@ async function StandingReport({
       {now.all === 0 ? null : (
         <>
           <Figures>
-            <Figure label={t(`figures.${of}`)} value={formatCount(now.all)} action={t('figures.inThese')} />
+            <Figure
+              label={t(`figures.${of}`)}
+              value={formatCount(now.all)}
+              action={t('figures.inThese')}
+            />
             <Figure
               label={t('figures.waiting')}
               value={formatCount(now.waiting)}

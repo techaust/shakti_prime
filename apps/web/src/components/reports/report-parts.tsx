@@ -123,11 +123,11 @@ export async function ReportFigures({
     if (moved.went === 'same') {
       return { text: first ? t('compare.firstSame', { than }) : t('compare.same'), sense: 'same' };
     }
-    const by =
-      kind === 'money'
-        ? formatRupees(String(moved.by))
-        : moved.by.toLocaleString('en-IN');
-    const words = t(`compare.${moved.went}.${kind === 'decimal' ? 'count' : kind}`, { by, n: Number(moved.by) });
+    const by = kind === 'money' ? formatRupees(String(moved.by)) : moved.by.toLocaleString('en-IN');
+    const words = t(`compare.${moved.went}.${kind === 'decimal' ? 'count' : kind}`, {
+      by,
+      n: Number(moved.by),
+    });
     return {
       text: first ? t('compare.first', { moved: words, than }) : words,
       sense: moved.sense,

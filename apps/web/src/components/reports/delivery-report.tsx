@@ -69,7 +69,7 @@ export async function DeliveryReport({
           return (
             <ReportFigures
               period={period}
- of="orders"
+              of="orders"
               earlier={days}
               nothingBefore={then?.orders === 0}
               figures={[

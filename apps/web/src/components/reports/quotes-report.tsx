@@ -96,7 +96,7 @@ export async function QuotesReport({
             <>
               <ReportFigures
                 period={period}
- of="quotes"
+                of="quotes"
                 earlier={days}
                 nothingBefore={then?.quotes === 0}
                 figures={[
@@ -124,9 +124,7 @@ export async function QuotesReport({
                     name: t(`chart.${name}`),
                     value: totals[id],
                     text: formatCount(totals[id]),
-                    ...beforeOf(days, then?.[id], (n) =>
-                      t('chart.before', { n: formatCount(n) }),
-                    ),
+                    ...beforeOf(days, then?.[id], (n) => t('chart.before', { n: formatCount(n) })),
                   }))}
                 />
               )}
@@ -148,7 +146,9 @@ export async function QuotesReport({
           />
           <RestOfRows count={report.rows.length} all={allRows} href={allRowsHref} />
           {report.truncated ? (
-            <ReportNote>{names('truncated', { count: formatCount(report.rows.length) })}</ReportNote>
+            <ReportNote>
+              {names('truncated', { count: formatCount(report.rows.length) })}
+            </ReportNote>
           ) : null}
         </Section>
       )}

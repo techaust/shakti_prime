@@ -1,14 +1,10 @@
-import {
-  REPORT_PERIOD_DAYS_MAX,
-  type LibraryReport,
-  type ReportPeriodChoice,
-} from '@shakti/contracts';
+import type { LibraryReport, ReportPeriodChoice } from '@shakti/contracts';
 import { chosenPeriod } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { companyNames, type ScreenAccess } from '../../screens/access';
-import { REPORT_PERIODS } from '../../screens/contract-values';
+import { REPORT_PERIOD_DAYS_MAX, REPORT_PERIODS } from '../../screens/contract-values';
 import { companyParam } from '../../screens/customers';
 import { formatDate } from '../../screens/format';
 import {

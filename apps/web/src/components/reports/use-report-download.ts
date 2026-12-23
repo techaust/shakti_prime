@@ -35,9 +35,7 @@ export function useReportDownload(
         {
           onFailed: ({ error, reference }) => {
             toast.error(errors(error as ErrorKey), {
-              ...(reference === undefined
-                ? {}
-                : { description: app('reference', { reference }) }),
+              ...(reference === undefined ? {} : { description: app('reference', { reference }) }),
             });
           },
         },

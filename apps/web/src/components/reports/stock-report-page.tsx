@@ -1,8 +1,7 @@
-import {
-  hasGrant,
-  type ExportInventoryReportInput,
-  type InventoryReportExportDto,
-  type LibraryReport,
+import type {
+  ExportInventoryReportInput,
+  InventoryReportExportDto,
+  LibraryReport,
 } from '@shakti/contracts';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { Button } from '@shakti/ui';
@@ -162,10 +161,13 @@ async function ownSelects(
 export async function StockReportPage({
   report,
   screen: { principal, access },
+  mayExport,
   query,
 }: {
   report: InventoryReport;
   screen: ScreenAccess;
+  /** Whether the person may take a company's stock report away as a file. */
+  mayExport: (entityId: number) => boolean;
   query: Query;
 }) {
   if (!opensReport(principal.permissions, LISTED_AS[report])) notFound();
@@ -175,9 +177,10 @@ export async function StockReportPage({
   if (company === undefined) notFound();
   const { entityId } = company;
   const overDays =
-    report === 'movements' ||
-    (report === 'purchase_orders' && readView(query) === 'vendors');
-  const asked: PeriodAsked = overDays ? periodAsked(query) : { period: 'this_month', from: '', to: '' };
+    report === 'movements' || (report === 'purchase_orders' && readView(query) === 'vendors');
+  const asked: PeriodAsked = overDays
+    ? periodAsked(query)
+    : { period: 'this_month', from: '', to: '' };
   const days = daysOf(asked);
   // The report's own query reads its dates from the address; a choice of period becomes its days.
   const chosen = reportFilters(report, {
@@ -211,7 +214,6 @@ export async function StockReportPage({
     ...own,
     ...(overDays ? { period: asked.period, from: asked.from, to: asked.to } : {}),
   };
-  const grants = access.entities.find((e) => e.entityId === entityId)?.grants ?? [];
   return (
     <ReportPage
       title={title}
@@ -226,7 +228,7 @@ export async function StockReportPage({
                 to: formatDate(days.to),
               })
       }
-      {...(hasGrant(grants, 'reports.export', 'entity') && days !== undefined
+      {...(mayExport(entityId) && days !== undefined
         ? {
             download: (
               <InventoryReportDownload

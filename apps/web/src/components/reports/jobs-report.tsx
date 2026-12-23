@@ -1,8 +1,4 @@
-import type {
-  JobCostGroupDto,
-  JobCostRowDto,
-  JobCostsAgainstBudgetDto,
-} from '@shakti/contracts';
+import type { JobCostGroupDto, JobCostRowDto, JobCostsAgainstBudgetDto } from '@shakti/contracts';
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Facts } from '@shakti/ui/facts';
 import { Fold } from '@shakti/ui/fold';
@@ -218,7 +214,15 @@ export async function JobsReport({
   );
 }
 
-const GROUP_COLUMNS = ['jobs', 'budget', 'material', 'against', 'other', 'invoiced', 'margin'] as const;
+const GROUP_COLUMNS = [
+  'jobs',
+  'budget',
+  'material',
+  'against',
+  'other',
+  'invoiced',
+  'margin',
+] as const;
 
 /** The jobs of the days added up by business line or by engineer, with every job as the last line. */
 async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBudgetDto }) {

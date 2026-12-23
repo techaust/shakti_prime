@@ -1,9 +1,8 @@
-import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { Suspense } from 'react';
 import { readJobCostsAgainstBudget } from '../../../../actions/reports';
+import { CountedJobTabs, JobTabs } from '../../../../components/reports/job-tabs';
 import { JobsReport } from '../../../../components/reports/jobs-report';
 import {
   chosenOf,
@@ -14,7 +13,7 @@ import {
 } from '../../../../components/reports/report-page';
 import { ReportOf } from '../../../../components/reports/report-parts';
 import { VarianceDownload } from '../../../../components/reports/variance-download';
-import { formatCount, formatDate } from '../../../../screens/format';
+import { formatDate } from '../../../../screens/format';
 import { JOB_COST_VARIANCE_PATH, varianceFilters } from '../../../../screens/margins';
 import { one, reportAddress, type Query } from '../../../../screens/report-choices';
 import { opensReport } from '../../../../screens/report-library';
@@ -31,14 +30,6 @@ export async function generateMetadata(): Promise<Metadata> {
     ? reportsTitle(t('job_cost_variance.name'))
     : {};
 }
-
-/** The tabs, each with its `view` in the address; the page opens on the jobs over budget. */
-const TABS = [
-  ['over', ''],
-  ['job', 'job'],
-  ['bySegment', 'segment'],
-  ['engineer', 'engineer'],
-] as const;
 
 /**
  * Job costs against budget (docs/runs/phase7/vs-insight.md point 7, BLUEPRINT §8.8): one company's
@@ -79,50 +70,6 @@ export default async function JobCostsAgainstBudgetPage({
             ...(asked.asked.period === 'dates' ? { from: days.from, to: days.to } : {}),
           },
         });
-  const tabs = (counts?: { over: string; job: string; urgent?: string | undefined }) => (
-    <PageTabs label={t('tabs.label')}>
-      {TABS.map(([name, value]) => (
-        <PageTab
-          key={name}
-          current={value === tab}
-          {...(counts !== undefined && (name === 'over' || name === 'job')
-            ? { count: counts[name] }
-            : {})}
-          {...(name === 'over' && counts?.urgent !== undefined
-            ? { urgentText: counts.urgent }
-            : {})}
-          asChild
-        >
-          <Link
-            href={reportAddress(JOB_COST_VARIANCE_PATH, {
-              ...chosen,
-              view: value,
-              // A business line narrows the lists of jobs alone.
-              segment: value === 'segment' || value === 'engineer' ? '' : (segment ?? ''),
-            })}
-            scroll={false}
-          >
-            {t(`tabs.${name}`)}
-          </Link>
-        </PageTab>
-      ))}
-    </PageTabs>
-  );
-  async function CountedTabs() {
-    const answer = await reading;
-    if (answer?.ok !== true || answer.data.budget === null) return tabs();
-    const { budget, answer: report } = answer.data;
-    // Past the report's limit a count says of how many jobs it is, never as if they were all.
-    const of = (n: number) =>
-      report.truncated
-        ? t('tabs.ofFirst', { count: formatCount(n), read: formatCount(budget.jobs) })
-        : formatCount(n);
-    return tabs({
-      over: of(budget.over),
-      job: report.truncated ? t('tabs.first', { read: formatCount(budget.jobs) }) : of(budget.jobs),
-      urgent: budget.over === 0 ? undefined : t('tabs.overSpoken', { n: budget.over }),
-    });
-  }
   return (
     <ReportPage
       title={title}
@@ -136,8 +83,8 @@ export default async function JobCostsAgainstBudgetPage({
             })
       }
       tabs={
-        <Suspense fallback={tabs()}>
-          <CountedTabs />
+        <Suspense fallback={<JobTabs tab={tab} chosen={chosen} />}>
+          <CountedJobTabs tab={tab} chosen={chosen} reading={reading} />
         </Suspense>
       }
       {...(screen.can('reports.export', 'team') && days !== undefined

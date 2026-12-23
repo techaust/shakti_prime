@@ -165,11 +165,7 @@ const asPage = <K extends ReportPageKey, F extends z.ZodType>(report: K, filters
     .object({ report: z.literal(report), entityId: EntityIdSchema, ...PeriodChoice, filters })
     .strict();
 type ReportPageKey =
-  | 'quote_to_order'
-  | 'fulfilment'
-  | 'project_cycle'
-  | 'loan_status'
-  | 'subsidy_status';
+  'quote_to_order' | 'fulfilment' | 'project_cycle' | 'loan_status' | 'subsidy_status';
 
 const QuoteToOrderPage = asPage('quote_to_order', QuoteToOrderFilters);
 const FulfilmentPage = asPage('fulfilment', FulfilmentFilters);

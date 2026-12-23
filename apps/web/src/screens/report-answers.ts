@@ -30,7 +30,10 @@ const said = (say: SayKey, values: Said['values'] = {}): Said => ({ say, values 
 const counted = (name: string, n: number) => ({ [name]: n, [`${name}Text`]: formatCount(n) });
 
 /** Days as the screens write them, with their number for "day" or "days". */
-const days = (name: string, n: number) => ({ [name]: n, [`${name}Text`]: n.toLocaleString('en-IN') });
+const days = (name: string, n: number) => ({
+  [name]: n,
+  [`${name}Text`]: n.toLocaleString('en-IN'),
+});
 
 /** The rows with the most of a figure; none when it is nought everywhere. */
 function most<T>(rows: readonly T[], figure: (row: T) => number): T[] {
@@ -88,10 +91,13 @@ export function leadsAnswer(
   } else if (top.key === null) {
     if (groupBy !== 'segment') {
       answer.push(
-        said(({ source: 'noSource', campaign: 'noCampaign', caller: 'noCaller' } as const)[groupBy], {
-          ...counted('leads', top.leads),
-          ...counted('all', totals.leads),
-        }),
+        said(
+          ({ source: 'noSource', campaign: 'noCampaign', caller: 'noCaller' } as const)[groupBy],
+          {
+            ...counted('leads', top.leads),
+            ...counted('all', totals.leads),
+          },
+        ),
       );
     }
   } else {
