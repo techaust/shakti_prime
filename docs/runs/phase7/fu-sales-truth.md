@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | early check: points 2 and 5 built below the screens |
-| Next step | the lead reads the early check, then the lane goes on with the screens and the other points |
+| State | all ten points built; not done until `pnpm test:security` passes on a fresh database |
+| Next step | the seat makes the slot an empty database, then the builder runs `pnpm test:security` and reports done |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -50,6 +50,96 @@ Lists that hide rows without saying so, and buttons that offer the wrong next st
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026 (UTC), seat 7: built, needs a fresh database
+**The security suite has not passed on this code.** It is the one check left; the section after the checks table says what was run and why it does not count.
+
+Built on the seat's VM, on the slot's own Postgres (54331). **No migration, policy, permission or definer changed**, and the credit rule is the same. No new layout or component: the order page gains one section made of the dispatch sheet's own parts, and nothing moved. No point was already fixed.
+
+**What changed, point by point**
+
+| Point | What a person now sees | Where |
+|---|---|---|
+| 1 | A list that could not be read shows the error and no "nothing here" sentence: Orders, Quotes, Dealer credit, Customers, Leads, Price lists (items, kits), Catalogue (items, kits), Duplicates | each list screen |
+| 2 | A Sales Team Lead of several companies sees their teams' quotes and orders under All companies, as their leads | `queries/across-companies.ts`, used by leads, quotes and orders |
+| 3 | Orders › Show offers "held for credit" first, then every state; the held count on Accounts' home opens `/orders?show=held` | `screens/order-filter.ts`, `ListSalesOrdersInput.heldForCredit` |
+| 4 | A held order offers Release as its main button to those who may, and no Confirm. Confirm comes back once the credit check would pass, with a sentence saying so | `sales/credit-facts.ts`, `order-dto.ts`, `order-screen.tsx` |
+| 5 | The dispatch sheet names the payment and the e-way bill beside the loan and the panels, and what lets the goods go. The order says what its next dispatch waits for, to a dispatcher with no Payments or Loan part. "Open the order's loan" shows only where the order opens | `dispatch-gates.tsx`, the order page, `DispatchGatesDto.orderReadable` |
+| 6 | The approve question says how many items and kits have no price on the list; Approve waits for the count | `countUnpriced()`, `list-dialogs.tsx` |
+| 7 | "Choose All companies" shows only to a person that choice would help; others who hold the grant read "Ask an Executive to add or change them." Items and kits pages | `readCatalogueWrite()`, `principalForAll()` |
+| 8 | Mark as won shows only on a lead with an accepted quote or a confirmed order; a drop on Won of any other says why not. A search under 3 characters says so and lists nobody as a match | `lead-sold.ts` (one rule for the board and the win), `customers-screen.tsx` |
+| 9 | Each side of a duplicate card, and each choice in the merge question, says when and by whom the customer was added, its village, last digits, and its leads, quotes and orders | `queries/crm/duplicates.ts`, `duplicate-card.tsx`, `merge-dialog.tsx` |
+| 10 | `/messages` reads its list again every 15 seconds while in view, on return to the tab, and when another chat is opened. The open chat stays open when it leaves the list | `screens/messaging/waiting.ts`, `recheckWaitingThreads()` |
+
+**The review checklist**
+- Rows: each company's read is the one the person already gets by choosing that company; the policies are untouched. `sales-lists-across.test.ts` compares both, and checks other roles and a stranger's team.
+- The hold: `canConfirm` is only what the screen offers. The confirm command still runs the credit check under its lock.
+- Amounts: the checks carry `open` or `clear` only; the tests look for a rupee sign and the amount and find neither. The counts of point 9 are read under the reader's own policies, so what a person may not read is not counted.
+- Point 10's re-read uses the quiet session read, so an unattended tab still signs out (WEB-8).
+
+**Tests.** Each point has a test that failed on the old code, except the parts named below it.
+- Nine journeys were run against the code of `05b5fee86` (web, domain and contracts put back, built, then restored) and all nine failed at the new step: catalogue note, short search, waiting payment, duplicate card, Mark as won, answered chat, held order, approve question, Accounts' held count. The same nine pass on this branch.
+- Component and screen tests on the old files: 9 of 33 failed in `dispatch-gates.test.tsx`, `duplicate-card.test.tsx` and `lead-board.test.ts`; 11 of 14 in `list-failure.test.tsx` and `order-screen.test.tsx`. The one case of Orders in `list-failure` was run against the new code only.
+- Not run on the old code, because what they call did not exist there: `sales-lists-across.test.ts` (4), the unpriced count, `waiting.test.ts` (6), `order-filter.test.ts` (2), `readCatalogueWrite`, `orderReadable`, and the quotes and orders action test.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | passed, 12 of 12 tasks |
+| `eslint --max-warnings 0`, each folder touched | passed; three findings in two new test files were fixed and those files linted again |
+| `pnpm format:check`, `pnpm copy-lint` | passed |
+| Unit tests | contracts 377, domain 4,256, web 1,778 passed (1 skipped, not by this slice) |
+| `pnpm build`, `js-budget` | passed, 137 pages within budget, no limit changed |
+| Journeys | see below |
+| `pnpm test:security` | **not verified**: failed on an aged database, see below |
+| `machines:docs`, `db:docs` | no file changed |
+| `check-doc-links.py` | one finding: no page links to this run file, as in the early check |
+
+**The security suite**
+- `pnpm test:security`, after the journeys: the db suite stopped with 1 failed of 3,554 (`alert-counts`), so domain and web did not run. The test adds a copilot setting for company 3, and the journeys' seed had already made one.
+- I then ran the domain and web suites with a command of my own that left out the repository's `--concurrency=1`. **The two ran at once on the one database, against the lane's rule, so that run is not evidence**: web 753 passed (3 skipped), domain 4 failed, 2,736 passed (18 skipped) and one more file failed to start.
+- What failed in domain, again when the three files ran alone afterwards on the same database:
+  - `attendance-review` (2): the salary sheet journeys' holiday on 06-10-2026 is still there.
+  - `inventory-home` (2): three draft dispatches left by journeys. One is the existing dispatch journey's; **two are this slice's payment journey's**, from runs before it cancelled its dispatch. It cancels it now.
+  - `sales-integrity` (the file): four quotes on its price list, made by other tests during the run of the two suites at once. I have not shown that they would not appear in a run in order.
+- The slice changes none of these four files. That the failures come only from the database's rows is my reading; the run on an empty database decides it. No row was removed by hand.
+
+**Journeys**, with `--ignore-snapshots`: 16 specs (`orders uat price-master leads customers duplicates messages dispatch-gates dispatch catalogue quotes reservations returns concierge targets converting`) on `desktop-dark` and `phone`: 232 passed, 3 failed.
+- Two of the three were my new price-list journey looking for the wrong button name. Fixed, and passed on `desktop-light` and `phone`.
+- The third is `/leads` on `phone`: 55.2 kB of HTML against its 55 kB document budget. The page sends none of this slice's words, and by then the database held the leads of several runs, so I take it for an aged list. I did not run it on a fresh database; CI will. The room there is thin whoever's change comes next.
+- After those runs I changed `messaging.ts`, `messages-screen.tsx`, `waiting.ts` and a journey's last step, and re-ran only the nine journeys above, on `desktop-light`.
+
+**Pictures were not checked.** This VM draws text differently from the Playwright image, so every picture reached failed here, on untouched screens too (Tax rates). By reading, no baseline should change: the changed parts are masked, empty or closed in them. The seed now makes one more order and one more pump per project in company 1, so the prep should run the pictures of stock, dispatch and inventory home with the rest.
+
+**Plans** (`EXPLAIN (ANALYZE)` under the policies; `spike:orders`, 20,000 orders)
+
+| Read | Time | Plan |
+|---|---|---|
+| Orders held for credit, Accounts, one company | 14.1 ms | from the company's 2,267 customers, then a sort of 186 held orders; no index for it was added |
+| Orders, a team lead's read of one company | 4.6 ms | `sales_orders_entity_created_idx` backwards |
+| Leads that can be won, 200 cards | 1.6 ms | one lookup per lead |
+| Order counts of 99 customers on a duplicates page | 22.3 ms | 8,910 orders counted; a dealer with very many orders costs more |
+| Unpriced items, 5,000 items (SQL written by hand, as the table owner) | 2.2 ms | one scan of the items |
+
+The per-company Quotes read was not explained on its own: it is the existing one-company read.
+
+**For the lead**
+1. **Duplicates under All companies: reported, not built.** It is not the same few lines. Each side of a card lists the companies its customer is with, and the merge runs with every company on purpose, so a read narrowed to one company would hide the others and could call two customers apart that are together elsewhere. It needs its own design.
+2. **Files outside the list that I changed:** `catalogue/kits-screen.tsx` and both catalogue pages (the same faults as the items screen), the order page and `/orders` page, `home/sections.tsx` and `home/progress.tsx` (the held count's link), `actions/messaging.ts`, `auth/resolve-principal.ts`, and the credit facts moved out of `confirm-order.ts`. `fix/fu-messaging-controls` also edits `actions/messaging.ts`, so expect a small conflict there.
+3. **The same misleading note elsewhere, left alone:** Price lists (`priceMaster.groupListNote`) and Tax rates (its `groupNote`) also say "choose All companies" to a person who may not have it.
+4. **An earlier search's "none found" can stand beside an error** in `catalogue/item-picker.tsx`; not mine to change.
+5. **`main` has moved** (pull requests 441 to 443); it is not taken in here.
+
+**Assumptions**
+- Confirm on a held order: hiding it for good would have closed the designed path where Accounts enters a better figure and the next confirmation passes. So the page asks the same credit check when it is read.
+- "Not confirmed yet" in the filter still includes held orders, since a held order is a draft.
+- The held count links to the held orders of every company in view; the list has a Company column.
+- When a customer was added by an import or a form, the card gives the date and no name.
+- A chat answered in the open thread leaves the list at the next read, within 15 seconds: telling the list at once means editing `whatsapp-thread.tsx`, another slice's file.
+- A payment gate is also open when an order's payments could not be planned, so the sentence sends the warehouse to Accounts and does not say that a payment is overdue.
+
+Skills loaded: none; the brief names none, and no command or table was added.
 
 ### 22-12-2026 (UTC), seat 7: early check, points 2 and 5
 Built on the seat's VM, on the slot's own Postgres (54331). **No migration, no policy, no permission and no definer changed.** No screen changed either, so nothing on a screen is fixed yet but the leads list, which uses the new read already.
