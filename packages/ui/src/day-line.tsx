@@ -1,4 +1,4 @@
-import type { ComponentProps, ElementType, ReactNode } from 'react';
+import { useId, type ComponentProps, type ElementType, type ReactNode } from 'react';
 import { placeMarks, placeOf } from './day-line-layout';
 import { DoneIcon, NeedsYouIcon } from './icons';
 import { join } from './join';
@@ -78,6 +78,7 @@ const percent = (value: number) => `${value.toFixed(2)}%`;
 
 /** The wide line: the hours along the top, a lane for each kind of work, the sun at the hour. */
 function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLineProps) {
+  const base = useId();
   const chip = (mark: DayMark) =>
     join(
       'text-caption flex h-6 min-w-0 items-center gap-1 rounded-md px-1.5 font-medium',
@@ -87,9 +88,7 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
     <>
       <StateIcon state={mark.state} />
       <span className="truncate">{mark.text}</span>
-      <span className="sr-only">
-        , {mark.timeText}, {mark.stateText}
-      </span>
+      <span className="sr-only">{`, ${mark.timeText}, ${mark.stateText}`}</span>
     </>
   );
   const body = (mark: DayMark) => {
@@ -130,7 +129,7 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
       {lanes.map((lane) => {
         const { placed, rows } = placeMarks(lane.items.filter(isTimed), from, to);
         const allDay = lane.items.filter((mark) => !isTimed(mark));
-        const id = `${lane.id}-wide`;
+        const id = `${base}-${lane.id}`;
         return (
           <div
             key={lane.id}
@@ -282,7 +281,7 @@ export function DayLine(props: DayLineProps) {
       {empty ? (
         <p className="text-text-muted">
           {props.now === undefined ? null : (
-            <span className="text-text font-medium">{props.now.text}. </span>
+            <span className="text-text font-medium">{`${props.now.text}. `}</span>
           )}
           {props.emptyText}
         </p>

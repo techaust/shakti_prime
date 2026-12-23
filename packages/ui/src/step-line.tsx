@@ -42,7 +42,7 @@ function StepWords({ step }: { step: Step }) {
       <span className={step.state === 'now' ? 'font-semibold' : 'text-text-muted'}>
         {step.name}
       </span>
-      <span className="sr-only">, {step.stateText}</span>
+      <span className="sr-only">{`, ${step.stateText}`}</span>
       {step.detail === undefined ? null : (
         <span className="text-text-subtle text-caption block">{step.detail}</span>
       )}
