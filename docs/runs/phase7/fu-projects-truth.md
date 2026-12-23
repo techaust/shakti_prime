@@ -199,3 +199,6 @@ Built by Opus 5.6 at high, in the seat's cloud VM. Points 2 to 7 and the journey
 5. The audit list's label for this action changed with it: "Project cancelled, with its subsidy".
 
 ## Review
+
+### Review, 23-12-2026, seat 7 (lane 524), in progress
+Opus 5.6 at high. The security suite is running on a fresh database; the findings follow.
