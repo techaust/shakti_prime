@@ -5,8 +5,8 @@
 | Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`); lane 724: `main` at `1d9eade01`, `809114a64` and `e5d2ea37d` |
 | Tier | B: the call log, the import worker and its undo |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 15 (lanes 695 and 724), Opus 5.6 at high |
-| State | built, screens and journeys done; the last full security run is to come |
-| Next step | the full `pnpm test:security` on this tree; then the review |
+| State | done: built, journeys and the full security run green |
+| Next step | the review; then the prep, from `main` at `e5d2ea37d`, with the pictures in the Linux image |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -208,7 +208,11 @@ The failure was this slice's, on a list that came with `main`: `shared-writes.te
 
 Then, on the same database, `ocr-trace`, `uat`, `catalogue`, `help` and `procurement`, which show or read what this slice changed: 110 passed, 8 skipped by the specs' own conditions.
 
-**Pictures for the prep: none expected to need making again.** I read each picture's step in the files above: none shows a kept row, the new box, or the changed words. The new count line stands below the edge of `imports-row-counts`. I also compared `imports`, `messages`, `catalogue` and `uat` here: 11 pictures differ in all three projects, each with its size unchanged and by 1 to 2 % of its pixels, `catalogue` and `tax-rates` among them, which this slice does not touch. This VM draws text differently; the one difference picture I opened (`imports-row-counts`, phone) shows letter edges only. `imports-job` was not compared: its journey stops at the picture before it. The comparison in the Linux image is the prep's.
+**Pictures: "none to remake" is an expectation for the prep to check, not a result.**
+- Why I expect it: by the steps of the journeys, no existing picture shows a kept row, the new box or the changed words, and the new count line stands below the edge of `imports-row-counts`.
+- The comparison I made ran outside the Linux image, on this VM, which draws text differently. It covered `imports`, `messages`, `catalogue` and `uat`.
+- 11 pictures differed there in all three projects, their sizes unchanged, by 1 to 2 % of their pixels, `catalogue` and `tax-rates` among them, which this slice does not touch. I opened one of the 11 only (`imports-row-counts`, phone): letter edges.
+- `imports-job` was not compared: its journey stops at the picture before it.
 
 That comparison ran without seeding again, and four other cases failed in it. All passed before it on the fresh seed, and each fails on what the first pass left: the chat it waits for was answered then (`messages`, three projects), and the dealer's order was counted twice, ₹26,880 for ₹13,440 (`uat`, phone). Neither is this slice's.
 
@@ -225,6 +229,8 @@ That comparison ran without seeding again, and four other cases failed in it. Al
 **Follow-ups**
 1. Two people who press Add at the same moment can still both add a twin.
 2. A corrected items file that gives an undone item's barcode to a new code is refused `barcode_taken`, by the existing rule.
+
+**The last full security run, green and unbroken** (empty database, tree `eebb2f48d`, `main` at `e5d2ea37d`, 21:14 to 21:42 UTC): db 3,847 passed (117 files), domain 3,140 (195), web 831 and 3 skipped (75), 4 of 4 tasks. Only this report changed after it.
 
 **For the prep:** this branch holds `main` at `e5d2ea37d`.
 
