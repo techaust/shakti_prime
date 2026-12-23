@@ -124,10 +124,7 @@ describe('useHeld on a page', () => {
     });
     const { held } = page.current();
     await page.leave();
-    expect(calls).toEqual([
-      'first sends no answer',
-      'first is told forbidden for no answer, gone',
-    ]);
+    expect(calls).toEqual(['first sends no answer', 'first is told forbidden for no answer, gone']);
     expect(sent).toEqual([held]);
   });
 

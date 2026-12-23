@@ -14,12 +14,11 @@ export function stubBrowser() {
     nodeType: 9,
     visibilityState: 'visible',
     activeElement: null,
-    defaultView: undefined as unknown,
   });
   const visited: string[] = [];
   const window = Object.assign(new EventTarget(), {
     event: undefined,
-    HTMLIFrameElement: class {},
+    HTMLIFrameElement: EventTarget,
     location: {
       pathname: '/calling',
       assign: (address: string) => {
@@ -27,7 +26,7 @@ export function stubBrowser() {
       },
     },
   });
-  document.defaultView = window;
+  Object.assign(document, { defaultView: window });
   vi.stubGlobal('document', document);
   vi.stubGlobal('window', window);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -39,7 +38,7 @@ export function stubBrowser() {
  * without a browser, and what is drawn on the server alone runs no effect. Mounted twice first, as
  * React does in development.
  */
-export async function mountHook<P, R>(hook: (props: P) => R, first: P) {
+export async function mountHook<P, R>(hook: (props: P) => R, first: NoInfer<P>) {
   const { document } = stubBrowser();
   const container = Object.assign(new EventTarget(), {
     nodeType: 1,
