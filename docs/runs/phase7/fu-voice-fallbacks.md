@@ -158,3 +158,49 @@ Built: the schema, migrations, commands, queries and worker of points 3 and 4, w
 **Not started:** points 1 and 2; the screens and server actions of 3 and 4; the journeys; INCIDENTS §17 and §18. Point 2 may meet a stop trigger, because the voice agent's sentences live in files this slice may not touch.
 
 ## Review
+
+### 23-12-2026, seat 5 (lane 590): unfinished, handed to seat 13
+Opus 5.6 at high. Reviewed `ff920719e` against `origin/main` `5500b49a2`. No code changed. One finding blocks the merge (H1). "Run" means I ran it on this slot; "read" means I read the code only.
+
+**A Command talk's cards in a real LiveKit room: the builder's finding is confirmed (run).** I sent every message type of `VoiceRoomMessage` through the real adapter `liveKitVoiceRoom()` on a stand-in for LiveKit's room. `command` passes the contract and is dropped; every valid message of the other types I sent was handed over. The gap is on `main` too. It is H1.
+
+| # | Severity | Where | What is wrong, and the case in which it fails | Smallest fix | Run or read |
+|---|---|---|---|---|---|
+| H1 | high | `apps/web/src/components/voice/livekit-room.ts:191` (`readMessage()`) | No case for `command`, so `default` drops it. A person asks for a callback in a Command talk; the worker files the proposal and sends its group; the page shows no card to confirm. The card appears only if the page is loaded again while the proposal is open (15 minutes). The journeys use a fake room and miss it. | `case 'command': return isText(value.groupId) ? { type: 'command', groupId: value.groupId } : undefined;`, and a case in `livekit-room.test.ts` that sends one message of every type in the contract | Run |
+| M1 | medium | `packages/domain/src/ai/copilot/summarise-call.ts:453`, `:595` | A call can now have two events (the ended dial's and the try-again's), and only a kept note tells the second that the work is done. The speech service is down, the person presses Try again, and both events come one after the other. If the output filter refuses the note (it held a phone number), the second run asks the model again and files the same suggestion again: speech 1, model 2, two items in the Agent Inbox. No race is needed. With a kept note: model 1, one item. | Key the summary by the call: `eventId: job.providerCallId` in the `runCopilot()` call at 595, and `copilotAnswerKey(job.providerCallId)` at 453. Tried and taken back: model 1, one item, and `copilot-runs.test.ts` stays green (43) | Run |
+| M2 | medium, for the lead to decide | `apps/voice-agent/src/session.ts:355`, `voice-screen.tsx:566` | A typed question does reach Command inside a Command talk. After `weak_connection` or a speech fault the talk shows **Type instead**, and its text goes to `commandResponder`, which filed an assignment in my run. The brief's checklist says Command cannot be reached by typing; PRD AI-03 asks for a text fallback in Command. The path is on `main`; this slice opens it in one more case, a weak connection. Nothing runs without the person's Confirm. The new box outside a talk (`TypedQuestion`) sends to `/api/v1/ask` only (read). | Decide which document holds. If the brief: hide the text form when `live.mode === 'command'`, and refuse `text` in the worker for that mode | Run (the worker with `commandResponder` and a stand-in model) |
+| L1 | low | `packages/db/migrations/0415_fu_voice_fallbacks_rls.sql:184`, `packages/domain/src/queries/calls/transcript-states.ts:38` | "Asked for again" has no end. If the try-again's worker dies on every delivery, or its last delivery finds the call held, no failure is recorded. The call then says "The transcript is being made again" with no Try again, and the command answers `call_transcript_not_failed` (seen with a request three days old). Only Send again on Integration health moves it. | Treat a request older than an hour, still without a transcript, as failed in the definer and in the query | Run for the state; read for the deliveries |
+| L2 | low | `summarise-call.ts:581` | A run whose hold has expired does not notice. I ended the hold by hand during a transcription: paid twice (speech 2, model 2), one transcript and one note kept, and the slow run did not release the next run's hold. A delivery's work is bounded at 50 seconds and the hold is 90, so this needs a service that ignores its time limit. | After `other_file`, answer `recent` when `summaryRecorded(job)` | Run |
+| L3 | low | `livekit-room.ts:268` | LiveKit has a quality `lost`, worse than `poor`, and the code treats it as recovery. Changing between the two every 8 seconds for 96 seconds never told the worker the connection is weak. | `if (quality !== 'poor' && quality !== 'lost')` | Run |
+| L4 | low | `apps/web/messages/en.json:6996`, `tools/copy-lint/copy-lint.config.json` | The new button key `letRun` is not in the list of button keys, so its length is never checked (it is 16 characters now). | Add `letRun` to the list | Read |
+
+**The claim on a call's summary (run, on Postgres 54332)**
+- 24 requests at once over 10 connections, three rounds (a fresh call, then an expired hold twice): one `held` and 23 `busy` each time.
+- A holder whose transaction rolls back lets the waiting one in.
+- Six deliveries at once, dial events and try-agains mixed: speech 1, model 1. The five refused, delivered again, paid for nothing more.
+- A late failure of the first delivery, after a try-again was asked: the call shows failed again while the try-again is still to come. Nothing is lost.
+- With the claim taken out of `holdingCall()`, two of the builder's tests fail, so they do hold it. Restored.
+
+**The two redefined definers (run):** I compared the last body on `origin/main` (0194 and 0211) with this branch's by script. `app.voice_session_open()` differs only by the stop switch, `app.attach_call_transcript()` only by clearing the failure.
+
+**Voice spend and the stop switch (read, and the slice's tests run)**
+- Spend is read with either agent control, the same as `agent_runs_read`: Executives and General Managers in the seed, sums only.
+- `voice.stop.set` needs `admin.flags.write` (Executives), is for people only, needs every company, and is audited once.
+- The switch is read in the start's own transaction before anything is written, and no room is made when it refuses.
+
+**Suites run on this branch, all passed**
+- db, 5 files: 507. Domain, 10 files (the Co-pilot runs, voice, reader parity and the security folder): 288. Web on Postgres, 3 files: 23.
+- Unit tests: web 463 (voice, ask, agents, calling and screens folders), voice-agent 66, contracts 377.
+- `pnpm typecheck` with no cache: 12 of 12. `pnpm copy-lint`: clean.
+
+**For the prep lane:** `main` now has its own 0414 (`0414_sr1_second_factor_at`). A trial merge conflicts in `0414_snapshot.json`, `_journal.json`, `data-dictionary.md` and `erd.md` only.
+
+**The last queued run (run5)** measured M1 under Needs approval, with and without the proposed fix. It had finished before the hand-over; its numbers are in M1.
+
+**Not checked or not finished**
+- No journey was run: this session cannot sign in to them. I read the changes to `voice`, `voice-command`, `agents`, `integrations` and `call-transcript` only.
+- Not run: the full `pnpm test:security`, lint, `format:check`, the build, the JavaScript budget (the builder has `/voice` at 205.9 of 206 kB), `db:docs`, `machines:docs`, the link check and the secret scan.
+- No screenshot was looked at, so layout, themes and phone width are unchecked. `EXPLAIN` was not repeated.
+- DATABASE, API, SECURITY and INCIDENTS were read in the diff, not compared line by line with the code.
+- No vendor was called. The bound on a slow run rests on the speech adapter stopping when told to, which I did not test.
+- The wrong-suggestion fault the builder found in the Agent Inbox was not looked at.
