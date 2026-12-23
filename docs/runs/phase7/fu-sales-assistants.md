@@ -5,9 +5,9 @@
 | Branch | `fix/fu-sales-assistants` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a report's figures and an assistant's safety filter |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026; reviewed by seat 2 and fixed by seat 16, Opus 5.6 at high, 23-12-2026 |
-| State | fixes reported; `pnpm test:security` still to pass whole on an emptied database after them |
-| Next step | that run, then the prep |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026; reviewed by seat 2, fixed by seat 16 and prepped by seat 3 (seat 16 made the first merge with `main`), Opus 5.6 at high, 23-12-2026 |
+| State | prepped on `main` `7760a9115`; every check and journey passed, the security suite whole on an empty database included. `main` has since taken 0415 and 0416 (#449, #450) |
+| Next step | the lead takes `main` in again, which moves the two migrations to 0417 and 0418, then opens the pull request |
 
 ## Brief
 Three small gaps. Read the S3, RP1a, AG3 and G6 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -227,3 +227,73 @@ M1 and L1 to L6 are fixed, each with its test. **`pnpm test:security` has not pa
 - **No journey was run.** Sign-in was not available to this review. I read the changed journey in `converting.spec.ts` ("keeps a call with its lead, live and ended, through other tabs and leads, and saves it there"): its assertions can fail and it checks both customers' recordings, but it never overlaps two loads, so it cannot catch M1, L1 or L2. `click-to-dial`, `calling`, `reports` and `phase6-reports` were not run either; the builder's 97 passes stand on their report.
 - No picture was looked at, in light, dark or phone width. The prep must remake `reports-library` and look at the bar above the tabs on a phone.
 - Whole-repository lint, typecheck, build, the JavaScript budget, the whole security suite and `EXPLAIN` were not repeated. `/converting` is at 218.2 of 220 kB, so `main`'s next growth of the shell may need its budget raised.
+
+## Integration prep
+
+### 23-12-2026, seat 3, lane 603 (slot 2: Postgres 54332, app 3032; the integration database on 54340)
+**Verdict: every check passed on `main` as it was when the lane started, but `main` has moved since and must be taken in again before the pull request** (see "`main` has moved"). The merge broke nothing and nothing in the slice was changed. This lane took over from seat 16, whose merge was pushed with no report; none of its runs is counted here.
+
+**What was merged**
+
+| Step | Commit taken in | Merge commit |
+|---|---|---|
+| Seat 16's merge | `abe37e9fa` (#446) | `a8f70a727` |
+| This lane's, `main` at the start | `7760a9115` (#447, #448) | `24857d1c8`, no conflict |
+
+- **Seat 16's merge, checked by doing it again** (`git show --remerge-diff`): its conflicts were only in the migrations' journal and snapshots, `docs/data/data-dictionary.md` and `docs/data/erd.md`, all generated. Nothing of `main` or of the slice was dropped.
+- **Migrations:** the brief's work began as 0414 and 0415, the numbers the reports above cite. They are now `0415_fu_quote_sent_at` and `0416_fu_quote_sent_at_guard`, after `main`'s 0414, with later journal times and their SQL as written. The renumbering script ran again after this lane's merge and kept the numbers. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` changed nothing. No other document or code cites their numbers.
+- **The code every check ran on** is `24857d1c8`. Only three pictures and this file changed after it.
+
+**Redefinitions checked against `7760a9115`**
+- **Functions:** one, `app.guard_quote_sent_at()`, new; `main` has none of that name.
+- **Trigger:** one, `quotes_sent_at_guard`, new. Read back from the migrated database: `main`'s two triggers on `quotes`, `quotes_refuse_anonymised` and `set_updated_at`, stand beside it.
+- **Check constraints, foreign keys and policies:** none added or redefined.
+- **Grants:** `update (sent_at)` on `quotes` for `app_user`, beside `main`'s column grants in 0110, 0117 and 0151; nothing revoked, and all of them read back. No migration of `main` from 0410 on touches `quotes`.
+- **Index:** `quotes_entity_sent_idx`, new.
+- **Shared lists:** `en.json` was parsed with a check for a key used twice: none. The slice adds one key (`reports.quotesWithoutSentTime`) and changes one sentence. No tag is in the migrations' journal twice, and its times rise. The slice touches no registry, permission, event or testing list.
+
+**Typecheck** right after the merge: 12 tasks successful.
+
+**`integrate.sh`, in parts, through the lock, never e2e; every step rc=0**
+
+| Part | Verdict line | Counts |
+|---|---|---|
+| 1 | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | typecheck 12 of 12; no Prettier finding |
+| 2 | `=== INTEGRATION PARTIAL (unit)` | tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, field 185 (27 suites), domain 4,277, web 1,886 and 1 skipped |
+| 3 | `=== INTEGRATION PARTIAL (security dbverify)` | db 3,561 (110 files), domain 2,748 (180), web 779 and 3 skipped (70); "every migration is applied as it is on disk" |
+| 4 | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit: 7 ignored, all already reviewed; 137 pages within budget, `/converting` at 218.4 of 220; 15 commits scanned, no leaks |
+
+Part 3 ran on an empty database, so it is the whole run the fix round still owed. The three cases that failed there (`alert-counts`, two of `attendance-review`) pass.
+
+**Journeys and Linux baselines:** one run a project with `--update-snapshots=changed`, each on a fresh database, on the build of part 4. No journey failed or was retried.
+
+| Project | Result | Pictures changed |
+|---|---|---|
+| desktop-light | 417 passed, 2 skipped (14.8 min) | 1 |
+| desktop-dark | 396 passed, 23 skipped (15.3 min) | 1 |
+| phone | 397 passed, 22 skipped (14.5 min) | 1 |
+
+- The skipped ones skip themselves: `documents.spec.ts`'s upload has no OCR model on this server, and the rest run in one project only.
+- **The comparing run was not made,** as the lane note says: it is CI's.
+
+**The pictures the fix round saw differ**
+
+| Picture | In the Linux image | Why |
+|---|---|---|
+| `reports-library` (light, dark, phone) | changed, remade, all three opened | The slice explains it: the line under *Quotes to orders* now reads "Quotes sent to customers in the period (replaced quotes left out), those accepted, and the orders confirmed from them." It is one line shorter, so the page is 20 px shorter and the cards below move up. Nothing differs above that line |
+| `converting-board` | matches, not remade | The slice moved the call bar, but the bar does not show here: the picture's company has no calling number |
+| `calling`, `call-bar-ended`, `sizing-report-kinds`, `orchestrator-report-kinds` | match, not remade | Nothing in them changed. The fix round compared them on the VM's own browser, which draws the edges of text differently |
+
+"Match" means within Playwright's 1 % allowance. So no picture shows the call bar's new place in Converting; the three dialled-call journeys of `converting.spec.ts` test it, and pass in every project.
+
+**The review:** nothing marked to fix is open. M1 and L1 to L6 each have their fix and test in the fix round's report. Left on purpose, as the reports say:
+- The calling screen still has M1 and L1; it is not this slice's.
+- The Co-pilot's `A` and `R` keys still act on the open lead's suggestion while another lead loads, on both screens.
+- `/converting` has 1.6 kB of its JavaScript budget left.
+
+**`main` has moved**
+- During the checks `main` took #449 and #450 (`fcae5097c`), with migrations **0415 and 0416 of its own**, so this branch now conflicts with it. The lane note says to take the `main` of the start, so they are not merged in and nothing here was run with them.
+- A trial merge that wrote nothing (`git merge-tree`) conflicts only in the generated files: the journal, the 0415 and 0416 snapshots, `data-dictionary.md` and `erd.md`. Steps 1 to 5 of [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) then move the slice's two to 0417 and 0418.
+- By reading, `main`'s two do not touch `quotes` or anything the slice defines: one changes `attendance_events`, the other adds the view `app.finance_readable_orders` and redefines two incentive functions.
+
+`check-doc-links.py`: this run file is still its one complaint, not linked from any document; the phase's readme is the lead's.
