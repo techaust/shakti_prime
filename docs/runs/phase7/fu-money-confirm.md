@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payments, Tally checks and claims |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12, Opus 5.6 at high |
-| State | built, reviewed, and the review's fixes made |
-| Next step | the prep lane; findings 6, 7, 8 and 10 are left, as the fix round says |
+| State | built, reviewed, the review's fixes made, and prepared (its migrations are 0417 and 0418) |
+| Next step | the lead opens the pull request; findings 6 to 10 are open, as the Integration prep says |
 
 ## Brief
 One press does large things, and a person cannot reopen what they sent. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-finance-hr:docs/14-reviews/2026-12-ux-audit/finance-hr.md`. **Needs:** nothing unmerged.
@@ -259,3 +259,68 @@ Opus 5.6 at high, cloud VM. Points 1 and 4 are built with their tests and screen
 - **Not run:** every journey, as this session cannot sign in to them. The specs of `expenses`, `expense-approval`, `reconciliation`, `tally`, `hr` and `attendance` were only read. None covers findings 1 to 4. Nor were `build`, `js-budget`, `lint`, `typecheck` and the `EXPLAIN` figures: those are the builder's.
 - **No picture was looked at.** The two new ones do not exist yet and the changed ones are not remade, so the layout and the light, dark and phone looks are unchecked.
 - **The slot's database** now holds the probes' rows: use a fresh one for journeys and pictures.
+
+## Integration prep
+
+### 23-12-2026, seat 9, lane 602 (Postgres 54331, app 3031; the integration database on 54340)
+**Every part of `integrate.sh` and every journey passed, on `main` `fcae5097c`.** The merge broke nothing, so no code was fixed.
+
+**Open from the review, for the lead** (left by the fix round, as the lead's note allowed)
+- **6:** Sign out drops an unsaved claim without asking. It is vs-shell's file (`profile-menu.tsx`).
+- **7 and 8:** two steps back at once leave unasked, and after a reload the first Back does nothing. They are for the second to merge of this slice and fu-settings-safety. That slice is not on `main` at `fcae5097c`, so this one is the first.
+- **9:** said in the comment and the help page only; whether a draft is kept on the device is the lead's to decide.
+- **10:** a refused copy does not say which spend; it needs the shared `actions/result.ts`.
+
+**The merge**
+- **`main`:** `fcae5097c` (450, fu-finance-speed; with 449, 446, 444 and the others since `05b5fee86`). Premerge `1d5f175a8`, merge commit `9c896fd30`. `main` had not moved when the pictures were done.
+- **Conflicts:** the journal, the 0414 and 0415 snapshots, `data-dictionary.md` and `erd.md` were made again by the tools. `tests/spike/finance-explain.ts` was joined by hand: this slice's held Tally check on `main`'s orders and helpers. No list conflicted, so no merge helper was needed.
+- **Migrations:** `0414_fu_money_expense_receipts` is now **`0417_fu_money_expense_receipts`**, and `0415_fu_money_expense_receipts_rls` is **`0418_fu_money_expense_receipts_rls`**, after `main`'s `0416_fu_finance_speed_rls`, with later journal times and the SQL byte for byte the slice's. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` run. `05-database.md` now cites 0417 and 0418. The 0414 and 0415 in the Report and the Review above are the numbers before the merge.
+
+**What the migrations redefine, against `main`'s latest** (every migration of `main` searched for each name)
+
+| Redefined | `main`'s latest | Result |
+|---|---|---|
+| Policy `expense_lines_insert` | 0318, the only one | its four conditions word for word, with `not receipt_released` added |
+| Index `expense_lines_receipt_unique` | 0317, the only one | the same column, now only for lines that have not let the receipt go |
+| `app.expense_receipts_release()` and its trigger, the column `receipt_released`, `expense_lines_receipt_idx` | none | new; no name is taken on `main` |
+
+- **No check constraint and no foreign key** is redefined. `app.expense_claims_guard()` (0335) and the column grants on `expense_lines` (0318, 0333), which the slice relies on, are as they were.
+- **Shared lists:** no key twice in `en.json`, the copy-lint button keys, `phase5.ts`, `restricted-reads.ts`, `command-inputs.ts` or the journeys' seed.
+- **What `main` changed beside this slice:** 449 has a check-in sent with no place (another table, the same schema file and `attendance.spec.ts`; both sides kept). 450 has the read policies of payments and links ask a view, and new tests in `incentives.test.ts`; its unlinks go through this slice's helper, which names the link. The held Tally check reads those two tables, so it was measured again, below.
+- **Typecheck right after the merge:** 12 of 12, none cached.
+
+**`integrate.sh`, in parts, through the lock, without e2e**
+- `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: every step rc=0; typecheck 12 of 12, none cached. Prettier found nothing.
+- `=== INTEGRATION PARTIAL (unit)`: rc=0, none cached. tokens 146, copy-lint 20, voice 51, ui 110, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, field 249, domain 4,268, web 1,902 and 1 skipped.
+- `=== INTEGRATION PARTIAL (security dbverify)`: both rc=0. db 3,587 (111 files), domain 2,758 (180 files), web 780 and 3 skipped (70 files); the one cached task is the tokens build. `db:verify`: "every migration is applied as it is on disk".
+- `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: every step rc=0. Audit: 7 ignored (5 moderate, 2 high), all already reviewed; build 2 of 2, none cached; "Every page is within its budget (137 pages)"; gitleaks: 23 commits scanned, no leaks found.
+- **The tightest budgets,** none raised: `/hr/offices` 244.8 of 245, `/hr/holidays` 245.6 of 246, `/tally-checks` 235.5 of 236.
+
+**The joined `finance-explain` spike,** run on the slot after the journeys (100 runs each, target 300 ms): a held check of 7,000 records with 3,500 paying receipts, `app_user` p50 60.0 ms, p95 70.8; `app_reader` p50 59.2, p95 66.3. The ageing view stays under 77 ms p95.
+
+**Journeys and pictures:** `e2e:snap` with `--update-snapshots=changed`, one run a project, each on a fresh database, on the build above. No journey failed or was retried. **The comparing run is CI's,** on the pull request; it was not made here.
+
+| Project | Result | Pictures |
+|---|---|---|
+| desktop-light | 423 passed, 2 skipped (15.3 min) | 4 changed, 2 new |
+| desktop-dark | 402 passed, 23 skipped (13.4 min) | 4 changed, 2 new |
+| phone | 403 passed, 22 skipped (12.0 min) | 4 changed, 2 new |
+
+They are the same six in each project, exactly the `done` report's lists. All 18 were opened, and the changed ones compared with `main`'s. None changed for the menu or for another slice.
+
+| Picture | Why |
+|---|---|
+| `tally-check-confirm` (new) | the question before a Tally check is confirmed (point 1) |
+| `expense-claim-turned-down` (new) | a claim turned down, opened by its person, with Copy to a new claim (point 4) |
+| `tally-checks-empty` | the page's sentence: see its records, find them in Tally, and only then confirm it (point 1) |
+| `expense-claims-waiting` | the states in the claimant's words, and "Your turn, as the manager" under each (point 7); the phone's page is 168 pixels longer for that line |
+| `expense-claim-waiting` | Waiting for approval, and Turn down in place of Reject (point 7) |
+| `holiday-add-dialog` | "Choose who it is for" in place of All companies (point 3) |
+
+**Seen in the pictures, for the lead** (none is the merge's, so none was changed)
+- **`tally-check-confirm` shows its words partly covered.** The picture helper masks the times of the list behind the dialog, and the masks are drawn over it. The journey checks the words. On a phone the masks' place follows the page's scroll, so if CI's comparing run differs, look there first.
+- **`expense-claims-waiting` on a desktop:** the state and "Your turn" touch the row's lines above and below. This slice's, for the visual build.
+- **`expense-claim-waiting`:** "over the limit of ₹1,000.00" runs under Open receipt on a desktop and out of its card on a phone. The same on `main` before this slice.
+- **`check-doc-links.py`:** one finding, this run file linked from no document; its line in `docs/runs/phase7/readme.md` is the lead's.
+
+**Database:** the slot now holds the phone run's rows.
