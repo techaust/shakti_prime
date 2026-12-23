@@ -188,7 +188,9 @@ Then `report: fu-leave-cancel early check`. No screen before the lead's answer.
 | `e2e/hr.spec.ts` | fu-ci-journeys, fu-money-confirm | added cases only |
 | `screens/contract-values.ts` | fu-page-weight moves the leave values to a file by area | follow it if it has merged |
 
-### Review checklist
+#- **17:31 UTC:** the full security suite is running on `ce33e6a64`, on a fresh database: db 3611 passed; domain is running, then web.
+
+## Review checklist
 - For each row of "What an approved leave has already touched": before and after, by data, and nothing in its last column has changed.
 - Add the balance up by hand for a leave shortened twice, then cancelled. Try to give one day back too many, by command and by SQL.
 - Every role, both companies, one's own leave, a person with no sign-in, a person who has left.
