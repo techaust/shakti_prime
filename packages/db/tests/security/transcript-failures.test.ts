@@ -224,3 +224,60 @@ describe('app.retry_call_transcript', () => {
     });
   });
 });
+
+describe('app.hold_call_summary', () => {
+  const hold = async (who: Principal, id: string, run: string, seconds = 60, entity = 1) =>
+    (
+      await rows<{ outcome: string }>(
+        who,
+        sql`select app.hold_call_summary(${entity}::smallint, ${id}::uuid, ${run}::uuid, ${seconds}) as outcome`,
+      )
+    )[0]?.outcome;
+
+  it('is the platform’s alone, for a completed call of a company of the request', async () => {
+    const id = await call();
+    for (const who of [fx.principals.a, fx.principals.gm, principalFor('agent:copilot', [1])]) {
+      expect(await failure(hold(who, id, newId()))).toMatch(/calls.process is required/);
+    }
+    expect(await failure(hold(workers([2]), id, newId()))).toMatch(/outside the request/);
+    expect(await hold(workers([1, 2]), id, newId(), 60, 2)).toBe('missing');
+    expect(await hold(workers(), await call({ status: 'no_answer' }), newId())).toBe('missing');
+    expect(await failure(hold(workers(), id, newId(), 601))).toMatch(/ten minutes/);
+  });
+
+  it('is one run’s until it lets go, and ends by itself', async () => {
+    const id = await call();
+    const [first, second] = [newId(), newId()];
+    expect(await hold(workers(), id, first)).toBe('held');
+    expect(await hold(workers(), id, second)).toBe('busy');
+    // Another run lets go of nothing but its own.
+    await hold(workers(), id, second, 0);
+    expect(await hold(workers(), id, second)).toBe('busy');
+    await hold(workers(), id, first, 0);
+    expect(await hold(workers(), id, second, 1)).toBe('held');
+    expect(await hold(workers(), id, first)).toBe('busy');
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    expect(await hold(workers(), id, first)).toBe('held');
+  });
+
+  it('is given to one of two connections that ask at the same moment', async () => {
+    const id = await call();
+    const [first, second] = [newId(), newId()];
+    let waiting: Promise<string | undefined> | undefined;
+    let settled = false;
+    // The first holds the call in a transaction still open while the second asks on another one.
+    const held = await asPrincipal(workers(), async ({ tx }) => {
+      const [row] = (await tx.execute(
+        sql`select app.hold_call_summary(1::smallint, ${id}::uuid, ${first}::uuid, 60) as outcome`,
+      )) as unknown as { outcome: string }[];
+      waiting = hold(workers(), id, second).finally(() => {
+        settled = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(settled).toBe(false);
+      return row?.outcome;
+    });
+    expect(held).toBe('held');
+    expect(await waiting).toBe('busy');
+  });
+});

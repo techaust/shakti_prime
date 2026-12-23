@@ -1263,6 +1263,12 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     sha256: 'a'.repeat(64),
   },
   'calls.recording.delete': { entityId: 1, fileId: newId() },
+  'calls.summary.hold': {
+    entityId: 1,
+    providerCallId: newId(),
+    claimId: newId(),
+    hold: true,
+  },
   'calls.transcript.record_failure': {
     entityId: 1,
     providerCallId: newId(),

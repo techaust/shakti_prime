@@ -310,6 +310,7 @@ const ACTIONS = {
   'calls.recording.attach': 'callRecordingAttach',
   'calls.transcript.attach': 'callTranscriptAttach',
   'calls.transcript.reserve': 'callTranscriptReserve',
+  'calls.summary.hold': 'callSummaryHold',
   'calls.transcript.record_failure': 'callTranscriptFailure',
   'calls.transcript.retry': 'callTranscriptRetry',
   'calls.recording.delete': 'callRecordingDelete',

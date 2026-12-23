@@ -17,6 +17,7 @@ import { recordCopilotNote } from '../commands/agents/notes';
 import { recordChiefBriefing } from '../commands/agents/briefing';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
+import { holdCallSummary } from '../commands/calls/summary-hold';
 import { recordTranscriptFailure } from '../commands/calls/transcript-failure';
 import { retryCallTranscript } from '../commands/calls/transcript-retry';
 import { inviteUser } from '../commands/admin/invite-user';
@@ -744,6 +745,7 @@ export const commands = Object.freeze({
   [attachCallTranscript.name]: attachCallTranscript,
   [reserveCallTranscript.name]: reserveCallTranscript,
   [recordTranscriptFailure.name]: recordTranscriptFailure,
+  [holdCallSummary.name]: holdCallSummary,
   [retryCallTranscript.name]: retryCallTranscript,
   [approveInboxItem.name]: approveInboxItem,
   [editInboxItem.name]: editInboxItem,

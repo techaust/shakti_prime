@@ -703,6 +703,8 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       transcript_failure: 'a code: why the recording has no transcript, never its words',
       transcript_failed_at: 'when the transcription failed',
       transcript_requested_at: 'when a transcript was asked for again, never by whom',
+      summary_claim_id: 'the summary run holding the call for a moment, no person',
+      summary_claimed_until: 'when that hold ends by itself',
     },
   },
   { table: 'pump_curves', holds: STOCK },

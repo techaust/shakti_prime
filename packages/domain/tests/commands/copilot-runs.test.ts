@@ -1,4 +1,5 @@
 import {
+  CALL_SUMMARY_HOLD_SECONDS,
   callTranscriptKey,
   DomainError,
   newId,
@@ -6,6 +7,7 @@ import {
   type AttachCallTranscriptDto,
   type InboundWhatsAppRecorded,
   type Principal,
+  type HoldCallSummaryDto,
   type RequestCopilotBriefDto,
   type RetryCallTranscriptDto,
   type SweepUploadsDto,
@@ -43,6 +45,7 @@ import {
   reserveCallTranscript,
 } from '../../src/commands/calls/call-transcript';
 import { deleteCallRecording } from '../../src/commands/calls/provider-calls';
+import { holdCallSummary } from '../../src/commands/calls/summary-hold';
 import { recordTranscriptFailure } from '../../src/commands/calls/transcript-failure';
 import { retryCallTranscript } from '../../src/commands/calls/transcript-retry';
 import { sweepUploads } from '../../src/commands/files/sweep-uploads';
@@ -1240,6 +1243,163 @@ describe('a call transcription that failed', () => {
     await refusal(summarise(fresh, deps(off.store, speech, provider)));
     expect(await stateFor(off.l.owner, fresh)).toBeUndefined();
     await drop(cap);
+  });
+
+  describe('one run at a time holds a call', () => {
+    const inProgress = {
+      code: 'integration_unavailable',
+      reason: 'call_summary_in_progress',
+    };
+    const heldBy = async (call: string) => {
+      const [row] = await asMigrator(
+        (m) => m<{ id: string | null }[]>`
+          select summary_claim_id as id from provider_calls where id = ${call}`,
+      );
+      return row?.id ?? null;
+    };
+
+    it('pays once for a redelivery and a person’s try-again at the same moment', async () => {
+      const { l, call, store } = await recorded();
+      const cap = await setting({ cap: 50_000 });
+      const { provider, transport } = model(answer());
+      const eventId = newId();
+      await refusal(summarise(call, deps(store, down(), provider), false, eventId));
+      await run<RetryCallTranscriptDto>(l.owner, retryCallTranscript, {
+        entityId: ENTITY,
+        providerCallId: call,
+      });
+
+      // Both run at once, each on its own connection: whichever transcribes goes on only after the
+      // other has ended, so they do overlap.
+      let sent = 0;
+      let otherEnded: () => void = () => undefined;
+      const other = new Promise<void>((resolve) => {
+        otherEnded = resolve;
+      });
+      const speech: RecordingTranscriber = {
+        ...transcriber(HEARD),
+        transcribe: async () => {
+          sent += 1;
+          await other;
+          return HEARD;
+        },
+      };
+      const attempt = async (retry: boolean, id: string) => {
+        try {
+          return await summarise(call, deps(store, speech, provider), retry, id);
+        } catch (error) {
+          return error as DomainError;
+        } finally {
+          otherEnded();
+        }
+      };
+      const retryId = newId();
+      const ended = await Promise.all([attempt(false, eventId), attempt(true, retryId)]);
+      const refused = ended.filter((e) => e instanceof DomainError);
+      expect(refused.map((e) => ({ code: e.code, reason: e.details?.reason }))).toEqual([
+        inProgress,
+      ]);
+      expect(sent).toBe(1);
+      expect(transport.requests).toHaveLength(1);
+      // Waiting for the other run is no failure of the call's.
+      expect(await stateFor(l.owner, call)).toBeUndefined();
+      expect(await heldBy(call)).toBeNull();
+
+      // The one refused is delivered again, and finds the work done, whichever it was.
+      const again =
+        ended[0] instanceof DomainError ? ([false, eventId] as const) : ([true, retryId] as const);
+      expect(
+        await summarise(call, deps(store, speech, provider), again[0], again[1]),
+      ).toMatchObject({ outcome: 'recent' });
+      expect(sent).toBe(1);
+      expect(transport.requests).toHaveLength(1);
+      expect(await notesOf(l.opportunityId)).toHaveLength(1);
+      await drop(cap);
+    });
+
+    it('lets go after a failure, and a run that died blocks no later one for good', async () => {
+      const { l, call, store } = await recorded();
+      const cap = await setting({ cap: 50_000 });
+      const { provider } = model(answer());
+      const eventId = newId();
+      await refusal(summarise(call, deps(store, down(), provider), false, eventId));
+      expect(await heldBy(call)).toBeNull();
+
+      // A worker cut off while it held the call never lets go of it.
+      const dead = newId();
+      expect(
+        await run<HoldCallSummaryDto>(workers([ENTITY]), holdCallSummary, {
+          entityId: ENTITY,
+          providerCallId: call,
+          claimId: dead,
+          hold: true,
+        }),
+      ).toMatchObject({ outcome: 'held' });
+      const speech = transcriber(HEARD);
+      expect(await refusal(summarise(call, deps(store, speech, provider), false, eventId))).toEqual(
+        inProgress,
+      );
+      expect(speech.calls).toBe(0);
+      const [until] = await asMigrator(
+        (m) => m<{ seconds: number }[]>`
+          select extract(epoch from summary_claimed_until - now())::float8 as seconds
+            from provider_calls where id = ${call}`,
+      );
+      expect(until?.seconds).toBeGreaterThan(CALL_SUMMARY_HOLD_SECONDS - 30);
+      expect(until?.seconds).toBeLessThanOrEqual(CALL_SUMMARY_HOLD_SECONDS);
+
+      // Its time over, the next delivery takes the call.
+      await asMigrator(
+        (m) => m`update provider_calls set summary_claimed_until = now() - interval '1 second'
+                  where id = ${call}`,
+      );
+      expect(await summarise(call, deps(store, speech, provider), false, eventId)).toMatchObject({
+        outcome: 'ran',
+        transcribed: true,
+      });
+      expect(await stateFor(l.owner, call)).toBeUndefined();
+      await drop(cap);
+    });
+
+    it('is the platform’s alone, in the request’s company, and leaves no line in the Activity log', async () => {
+      const { l, call } = await recorded();
+      const input = { providerCallId: call, claimId: newId(), hold: true };
+      for (const who of [l.owner, exec, copilot()]) {
+        expect(
+          await refusal(run(who, holdCallSummary, { ...input, entityId: ENTITY })),
+        ).toMatchObject({ code: 'forbidden' });
+      }
+      // Another company than the request's.
+      expect(
+        await refusal(run(workers([ENTITY]), holdCallSummary, { ...input, entityId: 2 })),
+      ).toMatchObject({ code: 'forbidden' });
+      await run(workers([ENTITY]), holdCallSummary, { ...input, entityId: ENTITY });
+      const held = await asMigrator(
+        (m) => m`select 1 from audit_logs where command = 'calls.summary.hold' and outcome = 'ok'
+                    and aggregate_id = ${call}`,
+      );
+      expect(held).toHaveLength(0);
+    });
+  });
+
+  it('says nothing of a call it could not read, unless a person asked for it again', async () => {
+    const { l, call, store } = await recorded();
+    const { provider } = model(answer());
+    // The first read of the call fails, before anyone knows whether it is one to transcribe.
+    const unread = (): SummariseDeps => {
+      const full = deps(store, transcriber(HEARD), provider);
+      let reads = 0;
+      return Object.defineProperty({ ...full }, 'platform', {
+        get: () => {
+          reads += 1;
+          return reads === 1 ? { ...full.platform, permissions: [] } : full.platform;
+        },
+      });
+    };
+    await refusal(summarise(call, unread()));
+    expect(await stateFor(l.owner, call)).toBeUndefined();
+    await refusal(summarise(call, unread(), true));
+    expect(await stateFor(l.owner, call)).toEqual(failed('service_unavailable'));
   });
 
   describe('calls.transcript.retry', () => {

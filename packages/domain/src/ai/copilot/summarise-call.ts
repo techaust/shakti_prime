@@ -13,14 +13,17 @@ import { and, eq, sql } from 'drizzle-orm';
 import { executeCommand, executeQuery } from '../../command/execute';
 import { attachCallTranscript, reserveCallTranscript } from '../../commands/calls/call-transcript';
 import { deleteCallRecording } from '../../commands/calls/provider-calls';
+import { holdCallSummary } from '../../commands/calls/summary-hold';
 import { recordTranscriptFailure } from '../../commands/calls/transcript-failure';
 import type { RecordingTranscriber } from '../../knowledge/index-file';
 import { KnowledgeExtractError } from '../../knowledge/extract';
 import { maskWholeText } from '../../knowledge/passages';
 import { sha256Hex, type FileStore } from '../../ports/file-store';
 import { AGENT_DEFAULTS, type CopilotCoverage } from '../agent-defaults';
+import type { ResolvedAgentConfig } from '../config';
 import { agentPrincipal } from '../runtime';
 import {
+  copilotAnswerKey,
   copilotMayRun,
   copilotOutOfTime,
   copilotRunCaps,
@@ -260,7 +263,7 @@ export function transcriptFailureOf(
 /** What an error that ends a delivery says of the transcript; undefined for a wait, not a failure. */
 function thrownFailure(error: unknown): CallTranscriptFailure | undefined {
   const cause = error instanceof DomainError ? error.details?.reason : undefined;
-  if (cause === 'call_recording_pending') return undefined;
+  if (cause === 'call_recording_pending' || cause === 'call_summary_in_progress') return undefined;
   return cause === 'copilot_out_of_time' ? 'timed_out' : 'service_unavailable';
 }
 
@@ -303,13 +306,65 @@ export async function summariseCall(
   deps: SummariseDeps,
 ): Promise<SummariseResult> {
   const speechOn = deps.transcriber !== undefined;
+  const progress: Progress = { covered: false };
   try {
-    const result = await summarise(job, deps);
+    const result = await summarise(job, deps, progress);
     await noteFailure(job, deps, transcriptFailureOf(result, job, speechOn));
     return result;
   } catch (error) {
-    if (speechOn || job.retry === true) await noteFailure(job, deps, thrownFailure(error));
+    // Before the call is read and known to be one to transcribe, only a person's try-again says so.
+    if (job.retry === true || (speechOn && progress.covered)) {
+      await noteFailure(job, deps, thrownFailure(error));
+    }
     throw error;
+  }
+}
+
+/** How far a delivery got, for what its error says of the call. */
+interface Progress {
+  /** The call was read, and is one the company's coverage has transcribed. */
+  covered: boolean;
+}
+
+/**
+ * Runs `work` while this run alone holds the call (`calls.summary.hold`). While another run holds
+ * it, nothing is read or paid for and the event is delivered again. A hold not let go of ends by
+ * itself, so a failure to let go is logged and never changes how the delivery ends.
+ */
+async function holdingCall(
+  job: SummariseJob,
+  deps: SummariseDeps,
+  work: () => Promise<SummariseResult>,
+): Promise<SummariseResult> {
+  const { entityId, providerCallId } = job;
+  const claimId = newId();
+  const hold = (on: boolean) =>
+    executeCommand(
+      deps.platform,
+      { entityIds: [entityId] },
+      holdCallSummary,
+      { entityId, providerCallId, claimId, hold: on },
+      { hosted: deps.hosted },
+    );
+  const { outcome } = await hold(true);
+  if (outcome === 'busy') {
+    throw new DomainError('integration_unavailable', 'another run holds the call', {
+      reason: 'call_summary_in_progress',
+    });
+  }
+  if (outcome !== 'held') return { outcome: 'skipped', why: 'not_recorded' };
+  try {
+    return await work();
+  } finally {
+    try {
+      await hold(false);
+    } catch (error) {
+      deps.logger?.log('warn', 'agent.copilot_call_not_released', {
+        entityId,
+        providerCallId,
+        error,
+      });
+    }
   }
 }
 
@@ -319,9 +374,13 @@ export async function summariseCall(
  * without a spending limit or with too little of the day's spend left for the run, one stopped run
  * is recorded and the recording is not downloaded or sent anywhere. The transcription is bounded
  * by what is left of the delivery's time (`deps.timeLeft`). A transcript a delivery already made is
- * read back, never paid for twice, and a call asked for again that has its summary runs nothing.
+ * read back, never paid for twice, and one run at a time pays for a call (`holdingCall`).
  */
-async function summarise(job: SummariseJob, deps: SummariseDeps): Promise<SummariseResult> {
+async function summarise(
+  job: SummariseJob,
+  deps: SummariseDeps,
+  progress: Progress,
+): Promise<SummariseResult> {
   const call = await readCallFacts(job, deps.platform);
   if (call === undefined || call.opportunityId === null || call.direction !== 'outbound') {
     return { outcome: 'skipped', why: 'not_a_dial' };
@@ -330,6 +389,7 @@ async function summarise(job: SummariseJob, deps: SummariseDeps): Promise<Summar
   if (!coveredCall(copilotCoverage(job.entityId), call.callerConverter)) {
     return { outcome: 'skipped', why: 'not_covered' };
   }
+  progress.covered = true;
   if (call.status !== 'completed') return { outcome: 'skipped', why: 'not_recorded' };
   const recorded = call.recording !== null || call.transcript !== null;
   const base = { eventId: job.eventId, kind: 'call_summary' as const, entityId: job.entityId };
@@ -369,8 +429,30 @@ async function summarise(job: SummariseJob, deps: SummariseDeps): Promise<Summar
       dayLimit: true,
     };
   }
-  // A retry of the first event got there before the person's: nothing to ask the model for.
-  if (job.retry === true && call.transcript !== null && (await summaryRecorded(job))) {
+  return holdingCall(job, deps, () => summariseHeld(job, deps, config));
+}
+
+/** The paid part of `summarise`, for the run that holds the call, which it reads again first. */
+async function summariseHeld(
+  job: SummariseJob,
+  deps: SummariseDeps,
+  config: ResolvedAgentConfig,
+): Promise<SummariseResult> {
+  const d = AGENT_DEFAULTS.copilot;
+  const base = { eventId: job.eventId, kind: 'call_summary' as const, entityId: job.entityId };
+  const call = await readCallFacts(job, deps.platform);
+  if (call === undefined || call.opportunityId === null) {
+    return { outcome: 'skipped', why: 'not_a_dial' };
+  }
+  if (call.leadAnonymised) return { outcome: 'skipped', why: 'anonymised' };
+  // Another event's run (the ended dial's, or a person's try-again) made the summary before this
+  // one held the call: nothing to ask the model for. An event whose own answer is kept goes on, to
+  // finish what its answer starts.
+  if (
+    call.transcript !== null &&
+    (job.retry === true || (await deps.keyValue.get(copilotAnswerKey(job.eventId))) === null) &&
+    (await summaryRecorded(job))
+  ) {
     return { outcome: 'recent', runs: {}, transcribed: false };
   }
   const timeLeft = deps.timeLeft ?? (() => Number.POSITIVE_INFINITY);

@@ -280,6 +280,37 @@ export const RecordTranscriptFailureDto = z
 export type RecordTranscriptFailureDto = z.infer<typeof RecordTranscriptFailureDto>;
 
 /**
+ * How long one summary run holds a call (`calls.summary.hold`): longer than a delivery may run
+ * (the event route's minute), so a run that stopped without letting go blocks the next only this
+ * long.
+ */
+export const CALL_SUMMARY_HOLD_SECONDS = 90;
+
+/**
+ * `calls.summary.hold` (the platform's, `calls.process`): one run holds the call while it pays for
+ * its transcription and summary (`hold` true), and lets go of it at its end (`hold` false). A hold
+ * ends by itself after `CALL_SUMMARY_HOLD_SECONDS`.
+ */
+export const HoldCallSummaryInput = z
+  .object({
+    entityId: EntityIdSchema,
+    providerCallId: IdSchema,
+    /** The run's own id: only it lets go of what it holds. */
+    claimId: IdSchema,
+    hold: z.boolean(),
+  })
+  .strict();
+export type HoldCallSummaryInput = z.input<typeof HoldCallSummaryInput>;
+
+/** `held` by this run, `busy` with another, `released`, or `missing` (no such call). */
+export const CALL_SUMMARY_HOLD_OUTCOMES = ['held', 'busy', 'released', 'missing'] as const;
+
+export const HoldCallSummaryDto = z
+  .object({ providerCallId: IdSchema, outcome: z.enum(CALL_SUMMARY_HOLD_OUTCOMES) })
+  .strict();
+export type HoldCallSummaryDto = z.infer<typeof HoldCallSummaryDto>;
+
+/**
  * `calls.transcript.retry`: a person who reads the call asks for its transcript again after it
  * failed; the summary worker tries again from `calls.transcript.requested`.
  */

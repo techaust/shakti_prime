@@ -1,7 +1,7 @@
 -- Talk to Shakti and call transcripts when a service is down (docs/runs/phase7/fu-voice-fallbacks.md):
 -- the group's stop switch for voice, the voice spend for whoever reads the assistants' spend, and a
 -- call transcription that failed: recorded by the platform, asked for again by a person who reads
--- the call.
+-- the call, and paid for by one run at a time.
 
 -- 1. app.voice_session_open(): one change. With the group's stop switch on (the group's row of
 --    feature_flags under 'voice.stopped', set by an Executive through voice.stop.set) it answers
@@ -272,3 +272,43 @@ begin
   return query select 'attached'::text, p_file;
 end
 $$;
+--> statement-breakpoint
+
+-- 5. calls.summary.hold: one summary run at a time holds a completed call, so a redelivery and a
+--    person's try-again at the same moment never both pay for it. Taken in one update, so of two
+--    at once the second waits for the first's row and reads its hold. A hold ends by itself after
+--    p_seconds: a run that stopped without letting go blocks no later one for longer. With
+--    p_seconds 0 the run lets go of its own hold, never of another's.
+create function app.hold_call_summary(p_entity smallint, p_call uuid, p_claim uuid, p_seconds integer)
+  returns text
+  language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform app.require_calls_process(p_entity);
+  if p_claim is null or p_seconds is null or p_seconds < 0 or p_seconds > 600 then
+    raise exception 'the run and up to ten minutes are required' using errcode = 'check_violation';
+  end if;
+  if p_seconds = 0 then
+    update public.provider_calls pc
+       set summary_claim_id = null, summary_claimed_until = null
+     where pc.id = p_call and pc.entity_id = p_entity and pc.summary_claim_id = p_claim;
+    return 'released';
+  end if;
+  update public.provider_calls pc
+     set summary_claim_id = p_claim,
+         summary_claimed_until = pg_catalog.clock_timestamp() + pg_catalog.make_interval(secs => p_seconds)
+   where pc.id = p_call and pc.entity_id = p_entity and pc.status = 'completed'
+     and (pc.summary_claim_id is null or pc.summary_claim_id = p_claim
+          or pc.summary_claimed_until <= pg_catalog.clock_timestamp());
+  if found then
+    return 'held';
+  end if;
+  if exists (select 1 from public.provider_calls pc
+              where pc.id = p_call and pc.entity_id = p_entity and pc.status = 'completed') then
+    return 'busy';
+  end if;
+  return 'missing';
+end
+$$;
+revoke execute on function app.hold_call_summary(smallint, uuid, uuid, integer) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.hold_call_summary(smallint, uuid, uuid, integer) to app_user;

@@ -1,6 +1,6 @@
 {
-  "id": "f84cc662-9ef6-4078-8be2-7fc035ee4f53",
-  "prevId": "ba2c97dc-60fe-4e32-92e1-0293f7a351a9",
+  "id": "55985982-c884-4a9c-a4ac-99b5e81ea1a0",
+  "prevId": "dc8928e4-c629-450b-960e-88796cb135b8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -28476,6 +28476,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "summary_claim_id": {
+          "name": "summary_claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summary_claimed_until": {
+          "name": "summary_claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "call_id": {
           "name": "call_id",
           "type": "uuid",
@@ -28786,6 +28798,10 @@
         "provider_calls_transcript_failed_check": {
           "name": "provider_calls_transcript_failed_check",
           "value": "(\"provider_calls\".\"transcript_failure\" is null) = (\"provider_calls\".\"transcript_failed_at\" is null) and (\"provider_calls\".\"transcript_failure\" is null or (\"provider_calls\".\"status\" = 'completed' and \"provider_calls\".\"transcript_file_id\" is null)) and (\"provider_calls\".\"transcript_requested_at\" is null or \"provider_calls\".\"status\" = 'completed')"
+        },
+        "provider_calls_summary_claim_check": {
+          "name": "provider_calls_summary_claim_check",
+          "value": "(\"provider_calls\".\"summary_claim_id\" is null) = (\"provider_calls\".\"summary_claimed_until\" is null) and (\"provider_calls\".\"summary_claim_id\" is null or \"provider_calls\".\"status\" = 'completed')"
         }
       },
       "isRLSEnabled": false

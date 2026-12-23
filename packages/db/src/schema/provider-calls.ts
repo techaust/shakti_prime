@@ -75,6 +75,13 @@ export const providerCalls = pgTable(
     transcriptFailure: text('transcript_failure'),
     transcriptFailedAt: timestamp('transcript_failed_at', { withTimezone: true }),
     transcriptRequestedAt: timestamp('transcript_requested_at', { withTimezone: true }),
+    /**
+     * The summary run that holds the call, and until when: one run at a time pays for its
+     * transcription and summary, and a run that stopped holds it no longer than this
+     * (`app.hold_call_summary()`).
+     */
+    summaryClaimId: uuid('summary_claim_id'),
+    summaryClaimedUntil: timestamp('summary_claimed_until', { withTimezone: true }),
     /** The person's log of this call, set once when they log it. */
     callId: uuid('call_id').references(() => calls.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -125,6 +132,11 @@ export const providerCalls = pgTable(
     check(
       'provider_calls_transcript_failed_check',
       sql`(${t.transcriptFailure} is null) = (${t.transcriptFailedAt} is null) and (${t.transcriptFailure} is null or (${t.status} = 'completed' and ${t.transcriptFileId} is null)) and (${t.transcriptRequestedAt} is null or ${t.status} = 'completed')`,
+    ),
+    // Only a completed call is held for its summary, so a dial is never inserted held.
+    check(
+      'provider_calls_summary_claim_check',
+      sql`(${t.summaryClaimId} is null) = (${t.summaryClaimedUntil} is null) and (${t.summaryClaimId} is null or ${t.status} = 'completed')`,
     ),
     // The call belongs to its lead's company, and its files to the same company.
     foreignKey({
