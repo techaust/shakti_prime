@@ -290,8 +290,18 @@ import { listOrderView } from '../../src/queries/sales/order-views';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { listQuoteView } from '../../src/queries/sales/quote-views';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
-import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
-import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-builder';
+import {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from '../../src/queries/sales/order-facts';
+import {
+  loadQuoteBuilder,
+  loadQuoteForm,
+  previewQuote,
+  searchQuoteItems,
+} from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 import { quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 // FN1 proformas and payment milestones.
@@ -750,6 +760,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listQuotes: (ctx) => listQuotes(ctx, { limit: 20 }, QUOTES_AT),
   searchQuotes: (ctx) => searchQuotes(ctx, { q: 'Q/2026', limit: 8 }, QUOTES_AT),
   getQuote: (ctx) => getQuote(ctx, { entityId: 1, quoteId: newId() }, QUOTES_AT),
+  loadQuoteForm: (ctx) => loadQuoteForm(ctx, { entityId: 1, opportunityId: newId() }, QUOTES_AT),
+  searchQuoteItems: (ctx) =>
+    searchQuoteItems(ctx, { entityId: 1, opportunityId: newId(), q: 'pump' }, QUOTES_AT),
+  loadSalesOrderForm: (ctx) =>
+    loadSalesOrderForm(ctx, { entityId: 1, accountId: DEALER_WITH_LIMIT }, QUOTES_AT),
+  searchOrderItems: (ctx) =>
+    searchOrderItems(ctx, { entityId: 1, accountId: DEALER_WITH_LIMIT, q: 'pump' }, QUOTES_AT),
   loadQuoteBuilder: (ctx) =>
     loadQuoteBuilder(ctx, { entityId: 1, opportunityId: newId() }, QUOTES_AT),
   loadQuoteForPrint: (ctx) => loadQuoteForPrint(ctx, newId()),

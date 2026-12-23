@@ -681,7 +681,12 @@ export {
 export { listOrderView } from './queries/sales/order-views';
 export { listQuoteLeads } from './queries/sales/quote-leads';
 export { listQuoteView } from './queries/sales/quote-views';
-export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export {
+  loadQuoteBuilder,
+  loadQuoteForm,
+  previewQuote,
+  searchQuoteItems,
+} from './queries/sales/quote-builder';
 export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
@@ -692,7 +697,12 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
-export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
+export {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from './queries/sales/order-facts';
 export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,

@@ -260,6 +260,12 @@ export const SalesOrderBuilderInput = z
   .strict();
 export type SalesOrderBuilderInput = z.input<typeof SalesOrderBuilderInput>;
 
+/** The search of a dealer's order form, over what the dealer's price list in use today sells. */
+export const SearchOrderItemsInput = SalesOrderBuilderInput.extend({
+  q: SearchTextSchema,
+}).strict();
+export type SearchOrderItemsInput = z.input<typeof SearchOrderItemsInput>;
+
 /**
  * How an order stands against its dealer's terms before it is confirmed, every figure worked out on
  * the server by the rule the confirmation runs (`creditCheck()`): the limit and the credit days, what

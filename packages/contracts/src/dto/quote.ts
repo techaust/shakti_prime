@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QUOTE_MAX_LINES } from '../commands/sales/quotes';
 import { MoneySchema, SignedMoneySchema, HsnSchema, ItemUnitSchema } from '../catalogue/enums';
 import { SegmentSchema } from '../crm/enums';
 import { SizingKindSchema, SubsidySchemeSchema } from '../crm/sizing';
@@ -305,6 +306,32 @@ export const QuoteBuilderInput = z
   .object({ entityId: EntityIdSchema, opportunityId: IdSchema })
   .strict();
 export type QuoteBuilderInput = z.input<typeof QuoteBuilderInput>;
+
+/** The most items and kits a form's search shows. */
+export const PRICED_SEARCH_LIMIT = 8;
+
+/**
+ * The quote form of a lead: what `QuoteBuilderInput` names, and the items and kits of the lines that
+ * are filled in already (a suggestion's), whose names and prices come with it.
+ */
+export const QuoteFormInput = QuoteBuilderInput.extend({
+  itemIds: z.array(IdSchema).max(QUOTE_MAX_LINES).default([]),
+  kitIds: z.array(IdSchema).max(QUOTE_MAX_LINES).default([]),
+}).strict();
+export type QuoteFormInput = z.input<typeof QuoteFormInput>;
+
+/** The search of a quote form, over what the customer's price list in use today sells. */
+export const SearchQuoteItemsInput = QuoteBuilderInput.extend({ q: SearchTextSchema }).strict();
+export type SearchQuoteItemsInput = z.input<typeof SearchQuoteItemsInput>;
+
+export const PricedSearchDto = z
+  .object({
+    choices: z.array(QuoteChoiceDto).max(PRICED_SEARCH_LIMIT),
+    /** False where a kit line would be refused, so none is among the choices (PRICE-4). */
+    kitsOffered: z.boolean(),
+  })
+  .strict();
+export type PricedSearchDto = z.infer<typeof PricedSearchDto>;
 
 /** What `sales.quote.expire` did for one batch, and where the next starts. */
 export const QuoteExpiryBatchDto = z

@@ -6,6 +6,7 @@ import {
   type QuoteDto,
   type SalesOrderDto,
 } from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asOutboxPublisher,
@@ -44,7 +45,12 @@ import {
   listSalesOrders,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
-import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
+import {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from '../../src/queries/sales/order-facts';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
@@ -892,6 +898,55 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(await failure(gm1, confirmSalesOrder, input)).toMatchObject({ code: 'forbidden' });
     expect(await failure(lc, confirmSalesOrder, { ...input, entityId: 1 })).toMatchObject({
       code: 'forbidden',
+    });
+  });
+});
+
+describe('the order form and its search', () => {
+  it('opens as the builder does without its choices, and finds priced items, never a kit', async () => {
+    const dealer = await newDealer();
+    const at = { entityId: E, accountId: dealer };
+    const read = <T>(who: Principal, fn: (context: RequestContext) => Promise<T>) =>
+      asPrincipal(who, fn);
+    const builder = await read(lc, (context) => loadSalesOrderBuilder(context, at));
+    expect(builder.choices.map((c) => c.sku)).toEqual(['OT-CABLE', 'OT-MODULE']);
+    expect(await read(lc, (context) => loadSalesOrderForm(context, at))).toEqual({
+      ...builder,
+      choices: [],
+    });
+    const search = (who: Principal, q: string, accountId = dealer) =>
+      read(who, (context) => searchOrderItems(context, { ...at, accountId, q }));
+    expect(await search(lc, 'test mod')).toEqual({
+      choices: builder.choices.filter((c) => c.sku === 'OT-MODULE'),
+      kitsOffered: false,
+    });
+    // A kit is on the same list, and its order line would be refused.
+    const kit = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into kits (id, sku, name) values (${kit}, ${`OT-${kit}`}, 'order test kit')`;
+        await tx`alter table price_list_items disable trigger price_list_items_log_change`;
+        await tx`insert into price_list_items (id, price_list_id, kit_id, price)
+                 values (${newId()}, ${ids.list}, ${kit}, 5000.00)`;
+        await tx`alter table price_list_items enable trigger price_list_items_log_change`;
+      }),
+    );
+    expect((await search(lc, 'order test')).choices.map((c) => c.sku)).toEqual([
+      'OT-CABLE',
+      'OT-MODULE',
+    ]);
+    await expect(search(otherLc, 'OT-')).rejects.toMatchObject({
+      details: { reason: 'account_missing' },
+    });
+    await expect(search(cc, 'OT-')).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(search(gm1, 'OT-')).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      search(await createTestVoicePrincipal('executive', [E]), 'OT-'),
+    ).rejects.toMatchObject({ details: { reason: 'people_only' } });
+    // A customer who is no dealer is quoted, not ordered for.
+    await asMigrator((m) => m`update accounts set type = 'business' where id = ${dealer}`);
+    await expect(search(lc, 'OT-')).rejects.toMatchObject({
+      details: { reason: 'order_needs_accepted_quote' },
     });
   });
 });
