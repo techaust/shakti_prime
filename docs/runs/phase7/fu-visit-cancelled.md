@@ -298,4 +298,65 @@ As the migrator, on 20,000 made-up customers, 40,000 visits, 40,000 message reco
 #### Left for the next stage
 The sentences in the questions (point 6), the order's fixed sentence, the help pages, the client's pack with the template's words, and the journeys.
 
+### 23-12-2026, seat 10 (lane 759): draft of the report, the lane moved to seat 12 before its last journeys
+In the cloud, on 54331. Point 6's screens, the order's sentence, the client's pack, the help and the journeys. Nothing of an agent's prompt, facts, evals or settings. Skills: none needed loading; `add-command`'s list was followed for the new read's tests.
+
+#### What it stands on
+`800fccd47`: `fix/fu-visits-end` at `dffbea9f8` (its fixes) and `main` at `e3b147768` (#474). The migrations are 0453 and 0454. `main` has moved since (#475), which is not taken in.
+
+- **The phone's sign-out is out.** `main` was taken in at `e5d2ea37d` (#471 and #472) without a conflict. Of the 57 files its revert touched, 53 equal `main`; the other four (phase 4, API, SECURITY, INCIDENTS) differ only by `fu-visits-end`'s lines and mine. No code, test, migration or line of it is left.
+- **Redefinitions:** nothing taken in redefines `app.whatsapp_queue_milestone()`, `app.whatsapp_send_extras()` or the five checks, and the shared lists hold both sides.
+
+#### What was built
+| What | Where |
+|---|---|
+| The question's answer, `visitCancelCheck()`: the queue's own answer and nothing else, with no number and no customer. It needs `projects.schedule.write` or `projects.write` at the project's company; another company's project and a missing one answer the same | `packages/contracts/src/projects/visits.ts`, `packages/domain/src/queries/projects/project-visits.ts`, `apps/web/src/actions/schedule.ts` |
+| The sentence, with its loading and failed states; the button waits for neither | `apps/web/src/components/projects/customer-told.tsx` |
+| Cancel visit on the schedule, for a confirmed visit that has not started | `components/schedule/slot-dialog.tsx` |
+| The four questions that end a project: completed, cancelled, subsidy credited, subsidy cancelled | `components/projects/visits-to-come.tsx`, `project-actions.tsx`, `subsidy-panel.tsx` |
+| The order's sentence, and all words | `apps/web/messages/en.json` |
+| The template's words, for Meta | `docs/13-client-packs/exit-gate-actions.md` §9 |
+| Help and documents | `apps/web/help/projects-schedule.md`, `projects.md`, `settings-whatsapp-templates.md`; phase 4 §7.2; SECURITY §3 |
+
+#### Tests
+| Suite | What it holds |
+|---|---|
+| `components/projects/customer-told.test.tsx`, `visits-to-come.test.tsx` | each answer, reading, failed, a visit only proposed or started, both ends of a project, an unknown count, and the button free throughout |
+| `packages/domain/tests/commands/visit-cancelled.test.ts` (20, one new), `reader-parity.test.ts` | the answer on both pools, also for somebody who holds only `projects.schedule.write`; the refusals |
+| `visits.spec.ts` (two new) | a Project Manager reads that the customer is told, and cancels; the chat holds the cancellation once, with the day and never the reason |
+| `project-visits.spec.ts` (one new, one longer) | a General Manager cancels a visit whose customer has no chat, and gets the notice to call them, which opens the project; the project's own question says the same |
+| `orders.spec.ts` | the order's sentence |
+
+#### Journeys, with axe, on a production build
+| Project | Specs | Result |
+|---|---|---|
+| desktop-light, desktop-dark, phone | `visits`, `project-visits`, `orders` | 32 passed in each (18 of them sign-ins) |
+| desktop-light | `schedule`, `projects`, `project-handover`, `subsidy`, `whatsapp-quotes`, `messages`, `notifications`, `field-notices`, `concierge`, `help` | 63 passed, 1 skipped (a phone-only test) |
+
+The projects ran one after another on one database, seeded again between runs, not each on a fresh one. I looked at the new dialogs in dark and on the phone. Pictures were not compared here: the baselines are the prep's.
+
+- **New pictures:** `visit-cancel-customer-told` (`visits`), `visit-cancel-customer-not-told` (`project-visits`).
+- **Change:** `project-cancel-visits-dialog` (one more line), `whatsapp-templates` (one more row). `notification-settings` may change (one more notice).
+
+#### Checks, on the final tree
+All on `800fccd47`, read from the logs by the seat session.
+
+| Check | Result |
+|---|---|
+| Security suite, on `integrate.sh`'s own new database (54340), `security dbverify` | `INTEGRATION PARTIAL`, both rc=0: db 3,892 passed, domain 3,252 passed, web 874 passed and 3 skipped; none failed. `fu-visits-end`'s two list gaps are closed |
+| Unit tests | contracts 382, db 240, domain 4,417, web 2,789 and 1 skipped; none failed. The field app's ran; its count was not kept |
+| Typecheck, `format:check`, `copy-lint`, `pnpm build`, `js-budget` | passed; 137 pages within budget |
+| **Lint of contracts, db, domain and web in one run** | **did not finish: the log ends in a Node crash trace. Run it again,** by folder or with `pnpm lint` |
+| `check-doc-links.py` | one bad link, `docs/runs/phase7/fu-label-files.md` to `docs/status-23-12`: not this slice's file |
+| Journeys on the merged code, on a new 54331 | desktop-light was stopped part way, with no failure up to then; **desktop-dark and phone were not run.** The table of journeys above is from before the merge (`c5abbf750`), on a used database |
+
+On the used database five tests had failed: two were `fu-visits-end`'s gaps, three met rows the journeys' seed had left (`alert-counts`, and `attendance-review` twice). All five pass in the run above.
+
+#### Choices the brief did not settle
+- **The answer is a read of its own,** not a field of `visitsToCome()` as the brief had it. That count holds the button while it is read, and a failed check would have taken the count with it.
+- **A loading sentence the brief did not have:** "Checking whether the customer can be told on WhatsApp." (lead to confirm).
+- **A press while the answer is being read waits for that read,** a few milliseconds, since Next.js sends server actions one at a time. The button itself is free.
+- **No role only books visits.** `projects.schedule.write` is held by the Executive, the General Manager and the Project Manager, who all hold `projects.write` too. The second journey is therefore the General Manager, and the domain test covers somebody with the one right. A role made for the journey would have changed what the other journeys sign in with.
+- **The pack held no other template's words,** so these stand below the table in §9, which names the template.
+
 ## Review
