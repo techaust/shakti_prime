@@ -40,6 +40,12 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 
 ## Report
 
+### 2026-12-23, seat 5, lane 630: fix round, in progress
+- wip, 12:20 UTC, code at `56a268e66`: the fixes for seat 19's 1 to 9 and seat 5's 1 to 7 are in, with their tests.
+- Passed: typecheck and lint of the four workspaces, folder by folder; `format:check`; `copy-lint`; the unit tests of the four packages; the focused domain suites (204 tests). The db suite: 3,580 of 3,581; `handover-cmc` fails on this lane's worn database, whose repeated fixtures fill the first 200 contracts its run reads, so it is to be confirmed on a fresh one.
+- Running: the whole-repository lint, then typecheck, build and the JavaScript budget.
+- Not run yet: the whole security suite and the journeys, both on a fresh database.
+
 ### 2026-12-23, seat 10, lane 587: done
 Built in the cloud. Skill loaded: `add-command`. All three points of the brief and the four of the lead's note are built. The whole security suite passes on a database made from nothing.
 
