@@ -312,7 +312,11 @@ test.describe('a stock count', () => {
       await staleConfirm.getByRole('button', { name: 'Post count' }).click();
       await expect(stalePost.getByText('Someone else changed this')).toBeVisible();
       await expect(staleConfirm).toHaveCount(0);
-      await expect(stale.getByText('First count 38')).toBeVisible();
+      await expect(
+        rowOf(dataGrid(stale, 'What was counted, against the records'), cable.name)
+          .filter({ hasText: first })
+          .first(),
+      ).toContainText('First count 38');
       await stale.close();
       const post = page.getByRole('region', { name: 'Post this count' });
       await post.getByLabel('Note for the records').fill('Month-end count of the journey godown');

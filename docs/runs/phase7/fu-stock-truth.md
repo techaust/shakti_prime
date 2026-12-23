@@ -5,7 +5,7 @@
 | Branch | `fix/fu-stock-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock changes, dispatch gates, purchase approval |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026; checked, mended and finished by seat 11 (lane 612), and its fix round (lane 663), Opus 5.6 at high, 23-12-2026 |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026; checked, mended and finished by seat 11 (lane 612), and its fix round (lane 663), Opus 5.6 at high, 23-12-2026; the lead's answers built and the prep by seat 8 (lane 664), Opus 5.6 at high, 23-12-2026 |
 | State | done and reviewed (seat 16: nothing blocks the merge); the fix round is done, every check on the final code in its entry |
 | Next step | the lead's word on Approve (top of the Report); then the prep lane, which also swaps the leave guard once the one of `fu-settings-safety` is on `main` |
 
@@ -51,7 +51,7 @@ Actions that change stock or commit money too easily, and lists that lose their 
 
 ## Report
 
-> **Waiting for the lead's word:** shall Approve refuse an order that changed after the person read the question? Recommended: yes. See [the fix round](#23-12-2026-seat-11-the-fix-round).
+> Nothing waits for the lead's word: Approve now refuses an order that changed after the person read the question ([the lead's answers built](#23-12-2026-seat-8-lane-664-the-leads-answers-built)).
 
 ### 23-12-2026 (22-12-2026 UTC), seat 8: early check, points 1, 2 and 3
 
@@ -303,6 +303,29 @@ The lane says to stop if the review's fixes left something open. They did, so no
 3. **Finding 6** stays a follow-up: no gate is passed.
 
 Then the prep, on the line: origin/fix/fu-money-confirm (main with imports, messaging, leave and money; migrations to 0436).
+
+### 23-12-2026, seat 8 (lane 664): the lead's answers built
+
+**1. Approve refuses an order that changed after the question was read.** `procurement.po.approve` now needs `seenTotal` and `seenUpdatedAt`. The order keeps no version number; its `updated_at` is set by the database at every write, so it serves as one, and `getPurchaseOrder` now answers it (`updatedAt`; null in the copy the PDF is printed from, whose definer does not read it, so no migration). Under the order's lock the command compares both before the machine is asked: either differing answers `concurrent_change`, and nothing is approved, whoever approves. The approver's limit is then checked on the real total. The page closes the question, says the order changed, reads it again, and Approve asks anew. The total seen is kept out of the audit row, which records a command's whole input by default.
+
+**2. Post count, the same way.** It was as small: `inventory.count.post` needs `seenChanges`, the number the question named, and refuses another with `concurrent_change`; the dialog closes and the review is read again. A recount that leaves the same number of lines differing is not caught, as the answer is worded.
+
+**3. Finding 6** is untouched and stays a follow-up.
+
+**Assumption:** two approvers at once: one approves, the other is answered `concurrent_change` (before, "not allowed in its state") and their page shows it approved.
+
+**Tests,** in `commands/purchase-orders.test.ts` (9 new): a quantity, a rate and a GST rate changed since, a change that leaves the total as it was, another total than the order's with the limit on the real one, an approval that does not say what was seen, two approvers at once, agents and roles without the permission, no total in the audit row. In `commands/stock-counts.test.ts`, a step in the recount case. A step in each of `purchase-orders.spec.ts` and `stock-counts.spec.ts`. Every caller was changed: the order's sheet and the review screen (the only two in the app), the stock audit rehearsal, two spikes, and the suites, which read the order as the approver sees it (`tests/fixtures/seen.ts`).
+
+**Seen to fail on the old commands** (the comparisons and the audit rule taken out): 8 cases, the seven that change something, race or read the audit row, and the recount case. The other two, agents refused and an approval with nothing seen, pass on both, as the permission and the contract refuse them.
+
+| Check | Result |
+|---|---|
+| Domain suites that approve, post or sweep the commands (8 files), 54332 | 267 passed |
+| Web suites that approve or post (3 files) | 20 passed |
+| `pnpm test` | domain 4,261, web 1,791 (1 skipped), contracts 377, db 208, and every other package |
+| Lint of `apps/web`, `packages/contracts`, `packages/domain`; typecheck of the three; `format:check`; `copy-lint` | clean |
+| `pnpm build`, `js-budget` | pass, no limit changed: `/procurement/orders/[id]` 241.8 of 242 kB, `/inventory/counts/[id]/review` 246.5 of 247 |
+| `purchase-orders.spec` and `stock-counts.spec`, light and phone, new database, pictures not compared | 43 passed and 2 failed on a selector of the new step, then `stock-counts` 29 passed on another new database |
 
 ## Review
 
