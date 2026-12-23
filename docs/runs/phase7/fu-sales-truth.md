@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | all ten points built; not done until `pnpm test:security` passes on a fresh database |
-| Next step | the seat makes the slot an empty database, then the builder runs `pnpm test:security` and reports done |
+| State | all ten points built; `pnpm test:security` passed on an empty database; the `/leads` weight on `phone` still to be run on another |
+| Next step | the seat makes the slot an empty database, then the builder seeds it, runs the `/leads` weight and price-list journeys and reports done |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -52,7 +52,7 @@ Lists that hide rows without saying so, and buttons that offer the wrong next st
 ## Report
 
 ### 23-12-2026 (UTC), seat 7: built, needs a fresh database
-**The security suite has not passed on this code.** It is the one check left; the section after the checks table says what was run and why it does not count.
+**One check is left:** the `/leads` document weight on `phone`, on an empty database freshly seeded for the journeys.
 
 Built on the seat's VM, on the slot's own Postgres (54331). **No migration, policy, permission or definer changed**, and the credit rule is the same. No new layout or component: the order page gains one section made of the dispatch sheet's own parts, and nothing moved. No point was already fixed.
 
@@ -92,18 +92,18 @@ Built on the seat's VM, on the slot's own Postgres (54331). **No migration, poli
 | Unit tests | contracts 377, domain 4,256, web 1,778 passed (1 skipped, not by this slice) |
 | `pnpm build`, `js-budget` | passed, 137 pages within budget, no limit changed |
 | Journeys | see below |
-| `pnpm test:security` | **not verified**: failed on an aged database, see below |
+| `pnpm test:security` | passed on an empty database, before any journey: db 3,554, domain 2,758, web 753 (3 skipped). Two earlier runs failed, see below |
 | `machines:docs`, `db:docs` | no file changed |
 | `check-doc-links.py` | one finding: no page links to this run file, as in the early check |
 
-**The security suite**
+**The security suite.** The third run is the evidence: the repository's own script, in order, on an empty database, on this code (`15d1f2eb8`), exit 0. The two before it:
 - `pnpm test:security`, after the journeys: the db suite stopped with 1 failed of 3,554 (`alert-counts`), so domain and web did not run. The test adds a copilot setting for company 3, and the journeys' seed had already made one.
 - I then ran the domain and web suites with a command of my own that left out the repository's `--concurrency=1`. **The two ran at once on the one database, against the lane's rule, so that run is not evidence**: web 753 passed (3 skipped), domain 4 failed, 2,736 passed (18 skipped) and one more file failed to start.
 - What failed in domain, again when the three files ran alone afterwards on the same database:
   - `attendance-review` (2): the salary sheet journeys' holiday on 06-10-2026 is still there.
   - `inventory-home` (2): three draft dispatches left by journeys. One is the existing dispatch journey's; **two are this slice's payment journey's**, from runs before it cancelled its dispatch. It cancels it now.
-  - `sales-integrity` (the file): four quotes on its price list, made by other tests during the run of the two suites at once. I have not shown that they would not appear in a run in order.
-- The slice changes none of these four files. That the failures come only from the database's rows is my reading; the run on an empty database decides it. No row was removed by hand.
+  - `sales-integrity` (the file): four quotes on its price list, made by other tests during the run of the two suites at once.
+- The slice changes none of these four files, and all four pass in the third run. No row was removed by hand.
 
 **Journeys**, with `--ignore-snapshots`: 16 specs (`orders uat price-master leads customers duplicates messages dispatch-gates dispatch catalogue quotes reservations returns concierge targets converting`) on `desktop-dark` and `phone`: 232 passed, 3 failed.
 - Two of the three were my new price-list journey looking for the wrong button name. Fixed, and passed on `desktop-light` and `phone`.
