@@ -1,8 +1,8 @@
 'use client';
 
-import type { CallLeadDto } from '@shakti/contracts';
+import type { LeadPageDto } from '@shakti/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { loadCallLead } from '../../actions/calling';
+import { loadLeadPage } from '../../actions/leads-page';
 import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 
@@ -20,7 +20,7 @@ interface LeadAsk {
  * being left: nothing is dialled or logged on it meanwhile. A lead that does not load leaves the
  * open one in its place.
  */
-export function useOpenLead(initial: CallLeadDto | null) {
+export function useOpenLead(initial: LeadPageDto | null) {
   const [lead, setLead] = useState(initial);
   // The lead asked for and not open yet, and the last ask: for whom, what runs as the lead opens,
   // and whether it still waits.
@@ -28,8 +28,8 @@ export function useOpenLead(initial: CallLeadDto | null) {
   const last = useRef<LeadAsk>(undefined);
   // Counts the leads opened; the heading takes the keyboard once it is on the page.
   const [opened, setOpened] = useState(0);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const { load, pending, failure } = useQuery<CallLeadDto>();
+  const headingRef = useRef<HTMLSpanElement>(null);
+  const { load, pending, failure } = useQuery<LeadPageDto>();
 
   /**
    * Asks for a lead; `onOpen` runs as it opens, unless another was asked for since. A lead already
@@ -49,7 +49,7 @@ export function useOpenLead(initial: CallLeadDto | null) {
       setComing(input.opportunityId);
       load(
         async () => {
-          const answer = await settle(() => loadCallLead(input));
+          const answer = await settle(() => loadLeadPage(input));
           ask.waiting = false;
           // It did not load: the lead still open takes its keys back.
           if (!answer.ok && last.current === ask) setComing(undefined);
@@ -73,7 +73,7 @@ export function useOpenLead(initial: CallLeadDto | null) {
       if (lead === null) return;
       const ask = last.current;
       load(
-        () => loadCallLead({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
+        () => loadLeadPage({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
         (loaded) => {
           // Another lead opened meanwhile stays open: the next outcome must not land on this one.
           setLead((current) =>
@@ -86,6 +86,13 @@ export function useOpenLead(initial: CallLeadDto | null) {
     [load, lead],
   );
 
+  /** Closes the open lead with none in its place: the last call of the queue is made. */
+  const close = useCallback(() => {
+    last.current = undefined;
+    setComing(undefined);
+    setLead(null);
+  }, []);
+
   // The workspace takes the keyboard back once a lead is open, so the next key is the workspace's.
   useEffect(() => {
     if (opened > 0) headingRef.current?.focus();
@@ -95,6 +102,7 @@ export function useOpenLead(initial: CallLeadDto | null) {
     lead,
     leaving: coming !== undefined && coming !== lead?.opportunityId,
     open,
+    close,
     reread,
     headingRef,
     pending,

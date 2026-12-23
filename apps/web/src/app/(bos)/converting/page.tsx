@@ -2,14 +2,15 @@ import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { listTeamQueues } from '../../../actions/calling';
-import { loadConvertingBoard } from '../../../actions/converting';
+import { loadConvertingBoard, loadConvertingTeam } from '../../../actions/converting';
+import { loadLeadPage } from '../../../actions/leads-page';
 import { ConvertingScreen } from '../../../components/converting/converting-screen';
+import { ConvertersTable } from '../../../components/converting/team-table';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
-import { boardInput, converterHref } from '../../../screens/converting';
+import { boardInput, groupByStage, MY_LEADS_HREF } from '../../../screens/converting';
 import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
 
@@ -21,32 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('converting'), (await getTranslations('converting'))('pageTitle'));
 }
 
-/** My leads or My team, for a person who may see the team's leads. */
-async function ViewSwitch({ current }: { current: 'mine' | 'team' }) {
-  const t = await getTranslations('converting');
-  const link = (view: 'mine' | 'team') => (
-    <Button asChild variant={current === view ? 'secondary' : 'ghost'}>
-      <Link
-        href={view === 'mine' ? '/converting' : '/converting?view=team'}
-        aria-current={current === view ? 'page' : undefined}
-      >
-        {view === 'mine' ? t('myLeads') : t('myTeam')}
-      </Link>
-    </Button>
-  );
-  return (
-    <nav aria-label={t('viewLabel')} className="flex items-center gap-1">
-      {link('mine')}
-      {link('team')}
-    </nav>
-  );
-}
-
 /**
- * Converting (`/converting`, PRD TEL-03, docs/03-roadmap-appendix/phase1.md §9): the Lead Converter's board,
- * what to do next, and the open lead with its calls, sizing and quote on one screen. A team lead
- * (`calls.log` at team scope or wider) also has My team, and opens a person's leads from there
- * (`?owner=<id>&company=<id>`).
+ * Converting (`/converting`, PRD TEL-03, docs/runs/phase7/vs-leads.md, points 6 and 7): what to do
+ * next, the converter's leads by stage, and the open lead beside them. A team lead (`calls.log` at
+ * team scope or wider) opens on their converters, one converter's leads from there
+ * (`?owner=<id>&company=<id>`), and their own from the header (`?view=mine`).
  */
 export default async function ConvertingPage({
   searchParams,
@@ -57,86 +37,72 @@ export default async function ConvertingPage({
   const query = await searchParams;
   const t = await getTranslations('converting');
   const canTeam = can('calls.log', 'team');
-  const team = canTeam && query.view === 'team';
   const ownerParam = typeof query.owner === 'string' ? query.owner : undefined;
   const ownerId =
     canTeam && ownerParam !== undefined && UUID.test(ownerParam) && ownerParam !== principal.id
       ? ownerParam
       : undefined;
-  const entityId = ownerId === undefined ? undefined : companyParam(query.company);
-  const actions = canTeam ? <ViewSwitch current={team ? 'team' : 'mine'} /> : undefined;
+  const mine = !canTeam || query.view === 'mine' || ownerParam === principal.id;
+  const companies = companyNames(access);
 
-  if (team) {
-    const rows = await listTeamQueues({});
-    const names = companyNames(access);
+  if (ownerId === undefined && !mine) {
+    const team = await loadConvertingTeam({});
     return (
-      <Page title={t('title')} description={t('teamIntro')} actions={actions}>
-        {rows.ok ? (
-          rows.data.length === 0 ? (
-            <p className="text-text-muted">{t('teamEmpty')}</p>
-          ) : (
-            <ul aria-label={t('teamCaption')} className="flex max-w-xl flex-col gap-2">
-              {rows.data.map((row) => (
-                <li
-                  key={`${row.callerId}:${String(row.entityId)}`}
-                  className="border-border bg-surface flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-medium">{row.callerName}</span>
-                    <span className="text-text-muted text-sm">
-                      {principal.entityIds.length > 1 ? `${names[row.entityId] ?? ''} · ` : ''}
-                      {t('teamWaiting', { count: row.waiting })}
-                    </span>
-                  </span>
-                  <Button asChild variant="secondary">
-                    <Link
-                      href={converterHref(row.callerId, row.entityId)}
-                      aria-label={t('teamOpen', { name: row.callerName })}
-                    >
-                      {t('board.open')}
-                    </Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )
+      <Page
+        title={t('title')}
+        description={t('teamIntro')}
+        secondary={
+          <Button asChild variant="secondary">
+            <Link href={MY_LEADS_HREF}>{t('myLeads')}</Link>
+          </Button>
+        }
+      >
+        {team.ok ? (
+          <ConvertersTable
+            people={team.data.people}
+            companies={companies}
+            showCompany={principal.entityIds.length > 1}
+          />
         ) : (
-          <FailureMessage failure={firstFailure(rows)} />
+          <FailureMessage failure={firstFailure(team)} />
         )}
       </Page>
     );
   }
 
+  const entityId = ownerId === undefined ? undefined : companyParam(query.company);
   const [board, members] = await Promise.all([
     loadConvertingBoard(boardInput({ ownerId, entityId })),
-    ownerId === undefined ? undefined : listTeamQueues({}),
+    ownerId === undefined
+      ? undefined
+      : loadConvertingTeam(entityId === undefined ? {} : { entityId }),
   ]);
-  const ownerName =
-    members?.ok === true ? members.data.find((m) => m.callerId === ownerId)?.callerName : undefined;
-  return (
-    <Page
-      title={ownerName === undefined ? t('title') : t('viewing', { name: ownerName })}
-      description={t('intro')}
-      actions={
-        ownerId === undefined ? (
-          actions
-        ) : (
-          <Button asChild variant="secondary">
-            <Link href="/converting?view=team">{t('backToTeam')}</Link>
-          </Button>
-        )
-      }
-    >
-      {board.ok ? (
-        <ConvertingScreen
-          initialBoard={board.data}
-          canWrite={can('crm.lead.write', 'own')}
-          {...(ownerId === undefined ? {} : { ownerId })}
-          {...(entityId === undefined ? {} : { entityId })}
-        />
-      ) : (
+  const back = canTeam ? { href: '/converting' as const, label: t('backToTeam') } : undefined;
+  if (!board.ok) {
+    return (
+      <Page title={t('title')} back={back}>
         <FailureMessage failure={firstFailure(board)} />
-      )}
-    </Page>
+      </Page>
+    );
+  }
+  // It opens on the first thing to do; with nothing to do, on the first of all the leads.
+  const first = board.data.actions[0] ?? groupByStage(board.data.leads)[0]?.leads[0];
+  const lead =
+    first === undefined
+      ? undefined
+      : await loadLeadPage({ entityId: first.entityId, opportunityId: first.opportunityId });
+  const ownerName =
+    members?.ok === true ? members.data.people.find((m) => m.userId === ownerId)?.name : undefined;
+  return (
+    <ConvertingScreen
+      key={ownerId ?? 'mine'}
+      initialBoard={board.data}
+      initialLead={lead?.ok === true ? lead.data : null}
+      companies={companies}
+      {...(ownerId === undefined ? {} : { ownerId })}
+      {...(ownerName === undefined ? {} : { ownerName })}
+      {...(entityId === undefined ? {} : { entityId })}
+      {...(back === undefined ? {} : { back })}
+    />
   );
 }

@@ -396,6 +396,12 @@ export const WhatsAppFileStateSchema = z.enum(WHATSAPP_FILE_STATES);
 export type WhatsAppFileState = z.infer<typeof WhatsAppFileStateSchema>;
 
 /**
+ * What stands for an amount of money in a message the platform sent, for a reader who reads no
+ * order's amounts: a private character no message holds, which the web app's server says in words.
+ */
+export const HIDDEN_AMOUNT = '\uE000';
+
+/**
  * A message as the thread shows it: its text masked, a template's name and values, a file
  * (opened only through the file checks), and an outbound one's status and refusal.
  */
@@ -511,6 +517,54 @@ export const WaitingThreadPageDto = z
   .object({ items: z.array(WaitingThreadDto), nextCursor: z.string().nullable() })
   .strict();
 export type WaitingThreadPageDto = z.infer<typeof WaitingThreadPageDto>;
+
+/**
+ * The three views of `/messages`: chats waiting for an answer from us, the longest wait first;
+ * chats the customer wrote in today that wait for nothing; and every chat. The last two are read
+ * latest first, a chat the customer has not written in by when it began.
+ */
+export const CHAT_VIEWS = ['waiting', 'answered', 'all'] as const;
+export const ChatViewSchema = z.enum(CHAT_VIEWS);
+export type ChatView = z.infer<typeof ChatViewSchema>;
+
+/** One view of the chats the caller may answer, in the request's companies (or one), keyset. */
+export const ListChatsInput = z
+  .object({
+    view: ChatViewSchema.default('waiting'),
+    entityId: EntityIdSchema.optional(),
+    cursor: z.string().max(300).optional(),
+    limit: ListLimit.default(25),
+  })
+  .strict();
+export type ListChatsInput = z.input<typeof ListChatsInput>;
+
+/** How much of the customer's last message a row of the list carries, in characters. */
+export const CHAT_WORDS_MAX = 200;
+
+/** The customer's last message as a row shows it: its first words, masked, and what came with it. */
+export const ChatLastWordsDto = z
+  .object({
+    text: z.string().max(CHAT_WORDS_MAX).nullable(),
+    /** Whether a file came with it; `fileKind` is null for one that did not arrive. */
+    hasFile: z.boolean(),
+    fileKind: WhatsAppFileKindSchema.nullable(),
+  })
+  .strict();
+export type ChatLastWordsDto = z.infer<typeof ChatLastWordsDto>;
+
+/** A chat of the list. `lastWords` is null in a chat where the customer has not written. */
+export const ChatDto = WaitingThreadDto.extend({ lastWords: ChatLastWordsDto.nullable() }).strict();
+export type ChatDto = z.infer<typeof ChatDto>;
+
+export const ChatPageDto = z
+  .object({
+    items: z.array(ChatDto),
+    nextCursor: z.string().nullable(),
+    /** Chats waiting for an answer, whichever view is open; null on the pages after the first. */
+    waiting: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type ChatPageDto = z.infer<typeof ChatPageDto>;
 
 /** A customer's chats in one company (Account 360's WhatsApp tab, the Converting workspace). */
 export const ListAccountThreadsInput = z

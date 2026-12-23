@@ -1,16 +1,17 @@
-import { SizingDto, type PumpSizingInputs, type Segment, type SizingKind } from '@shakti/contracts';
+import {
+  SizingDto,
+  type PumpSizingInputs,
+  type QuoteGap,
+  type Segment,
+  type SizingKind,
+} from '@shakti/contracts';
 import { principalFor } from '@shakti/db/testing';
 import { describe, expect, it } from 'vitest';
 import { quoteSizingFacts } from '../sizing/quote-facts';
 import { SIZING_ENGINE_VERSION, sizePump, sizeRooftop, type ChosenPump } from '../sizing/size';
 import { transition } from '../state-machines/define-machine';
 import { quoteMachine, quoteValidUntil } from '../state-machines/machines/quote';
-import {
-  atQualified,
-  quoteReadiness,
-  type QuoteGap,
-  type QuoteReadinessFacts,
-} from './ready-to-quote';
+import { atQualified, quoteReadiness, type QuoteReadinessFacts } from './ready-to-quote';
 
 const NOW = new Date('2026-12-23T06:00:00.000Z');
 const PUMP = '01990000-0000-7000-8000-00000000d001';

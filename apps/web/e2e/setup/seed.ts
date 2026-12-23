@@ -53,6 +53,7 @@ import { ensureDocumentJourneys } from './documents';
 import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+import { ensureFullLeads } from './full-leads';
 import { ensureReconciliationJourneys } from './reconciliation';
 import { ensureTallyCheckJourneys } from './tally-checks';
 // HR3 incentives
@@ -97,6 +98,7 @@ import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureAttendanceJourneys } from './attendance';
 // HR4 the monthly sheet for the CA
 import { ensureSalarySheetJourneys } from './salary-sheet';
+import { ensurePlainOrderJourneys } from './orders-without-prices';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -165,6 +167,7 @@ import {
   SNAPSHOT_VAULT,
   type ProjectName,
   type SeededUsers,
+  PROJECT_VISIT_JOURNEY,
 } from '../support/users';
 
 type RoleKey = Parameters<typeof roleId>[0];
@@ -941,6 +944,9 @@ await ensureLead(
   secondCompanyPhone,
 );
 
+progress('a full page of leads');
+await ensureFullLeads(ids.fullListCaller ?? '');
+
 progress('the tele-caller’s calls today');
 // Two calls the tele-caller logged today on her lead: the home page's progress counts them
 // (targets.spec.ts).
@@ -1100,6 +1106,13 @@ await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.acco
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
 
+// The quotes' orders the Inventory Manager opens without their prices, after the hub and its bins.
+progress('the orders without prices');
+await ensurePlainOrderJourneys({
+  executive: ids.executive ?? '',
+  converter: ids.converter ?? '',
+});
+
 // J7: the asks for documents and the papers waiting for a person, after the WhatsApp journeys.
 progress('the WhatsApp document journeys');
 await ensureDocumentCollectionJourneys({
@@ -1208,25 +1221,29 @@ await ensureProjectVisitJourneys({
   projectManager: ids.projectManager ?? '',
   crewLeads: {
     'desktop-light': await ensureUser(
-      emailFor('rooftopCrewOne'),
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-light']),
       'Journey crew lead one',
       'store_manager',
       [1],
     ),
     'desktop-dark': await ensureUser(
-      emailFor('rooftopCrewTwo'),
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-dark']),
       'Journey crew lead two',
       'store_manager',
       [1],
     ),
     phone: await ensureUser(
-      emailFor('rooftopCrewThree'),
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads.phone),
       'Journey crew lead three',
       'store_manager',
       [1],
     ),
   },
 });
+// Each crew's one member signs in to read what they were told of a cancelled visit.
+for (const project of PROJECTS) {
+  await setPassword(emailFor(PROJECT_VISIT_JOURNEY.crewLeads[project]));
+}
 // AG2: the Project Orchestrator's suggestions about three projects per journey project.
 progress('the orchestrator journeys');
 await ensureOrchestratorJourneys({

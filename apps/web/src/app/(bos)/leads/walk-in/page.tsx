@@ -13,10 +13,7 @@ import { firstFailure } from '../../../../screens/result';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(
-    navRequires('leads-walk-in'),
-    (await getTranslations('leads.walkIn'))('title'),
-  );
+  return screenTitle(navRequires('leads-walk-in'), (await getTranslations('leadWalkIn'))('title'));
 }
 
 /**
@@ -26,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function WalkInPage() {
   const { principal, access } = await screenAccess(navRequires('leads-walk-in'));
-  const t = await getTranslations('leads.walkIn');
+  const t = await getTranslations('leadWalkIn');
   const companies = access.entities
     .filter(
       (e) =>

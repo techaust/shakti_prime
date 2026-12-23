@@ -136,7 +136,12 @@ export { assignOpportunity } from './commands/crm/assign-opportunity';
 export { setCallerProfile, setDialPhone, setPresence } from './commands/crm/caller-profiles';
 export { handOverLead } from './commands/crm/hand-over-lead';
 export { reassignAllLeads, REASSIGN_ALL_LIMIT } from './commands/crm/reassign-all';
-export { listCallerProfiles, loadOwnPresence } from './queries/crm/caller-profiles';
+export {
+  listCallerProfiles,
+  loadOwnPresence,
+  loadOwnPresences,
+  type OwnPresence,
+} from './queries/crm/caller-profiles';
 export { pickCaller, pickConverter, qualifiesAsConverter } from './crm/handover';
 export type { CallerCandidate, ConverterCandidate, HandoverLead } from './crm/handover';
 export { nurtureOpportunity } from './commands/crm/nurture-opportunity';
@@ -215,6 +220,7 @@ export {
   listTeamQueues,
   loadCallLead,
 } from './queries/calls/call-queue';
+export { loadCallingTeam, countUnownedLeads } from './queries/calls/calling-team';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
 export { setPrice } from './commands/pricing/set-price';
 export {
@@ -666,6 +672,9 @@ export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
 export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
+export { loadConvertingTeam } from './queries/crm/converting-team';
+export { listLeadPeople } from './queries/crm/lead-people';
+export { loadLeadPage } from './queries/crm/lead-page';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads } from './queries/crm/search-leads';
@@ -689,6 +698,15 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
+// An order without its prices, for whoever dispatches it.
+export {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  orderPageQuery,
+  orderSearchWithoutPricesQuery,
+  searchOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from './queries/sales/orders-without-prices';
 export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
 export {
   dealerCreditHistory,
@@ -732,6 +750,7 @@ export {
   IST_OFFSET_MS,
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
+export { readsNoOrderAmounts } from './privacy/order-amounts';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -808,7 +827,7 @@ export type {
 } from './sizing';
 export { creditCheck } from './sales/credit-check';
 export { quoteReadiness } from './sales/ready-to-quote';
-export type { QuoteGap, QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
+export type { QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
 export { commissionAmount } from './sales/commission';
 export type { Commission, CommissionFacts } from './sales/commission';
 export type { CreditFacts, CreditOutcome, CreditRelease } from './sales/credit-check';
@@ -1218,6 +1237,7 @@ export {
   readAskConversation,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
+export { listChats } from './queries/messaging/chats';
 export {
   listAccountThreads,
   listWaitingThreads,
@@ -1584,7 +1604,12 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
-export { projectVisits, projectVisitsQuery, visitContact } from './queries/projects/project-visits';
+export {
+  projectVisits,
+  projectVisitsQuery,
+  visitContact,
+  visitsToCome,
+} from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';

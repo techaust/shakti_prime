@@ -1,0 +1,65 @@
+'use client';
+
+import { useCallback } from 'react';
+import { callIsStopped, useCallPlan } from './call-plan';
+import type { CallableLead } from './callable-lead';
+import { useCallLogging, type SavedCall } from './use-call-logging';
+import { useDialling } from './use-dialling';
+
+/**
+ * How Call calls the open lead: by the company's `line`, which rings the caller's own phone first;
+ * by `hand`, for which it shows the number; or not at all (`none`: nobody to call, or a rule that
+ * stops every call).
+ */
+export type CallWay = 'line' | 'hand' | 'none';
+
+/**
+ * The call of a page that shows one lead at a time (Calling, Converting and a lead's own page): the
+ * rules it must meet, the one Call button's press, the call itself and its log. The page holds it,
+ * so that a call outlives a change of tab and of lead; its header draws the button (`CallButton`)
+ * and its body the rest (`CallArea`, `Outcomes`, `LastCallLine`).
+ */
+export function useLeadCall(
+  lead: CallableLead | null,
+  leaving: boolean,
+  told: { onSaved: (call: SavedCall) => void; onHeld?: (call: { opportunityId: string }) => void },
+) {
+  const plan = useCallPlan(lead);
+  const logging = useCallLogging(lead, leaving, told);
+  const dialling = useDialling(lead, {
+    saved: logging.saved,
+    leaving,
+    onCall: logging.onDialled,
+  });
+
+  const reachable =
+    lead !== null && lead.canLog && lead.phoneLast4 !== null && !lead.consentWithdrawn;
+  // A plan that did not load stops nothing here: the server checks every rule again.
+  const stopped = plan.plan !== undefined && callIsStopped(plan.plan);
+  const way: CallWay =
+    !reachable || stopped ? 'none' : dialling.offered && dialling.ownPhoneSet ? 'line' : 'hand';
+  /** Until the rules were read, Call is there and waits. */
+  const reading = reachable && plan.plan === undefined && plan.failure === undefined;
+
+  const { place, live } = dialling;
+  const { showNumber } = logging;
+  const press = useCallback(() => {
+    if (way === 'none' || reading || leaving || live) return;
+    if (way === 'line') place();
+    else showNumber();
+  }, [way, reading, leaving, live, place, showNumber]);
+
+  return {
+    lead,
+    plan,
+    dialling,
+    logging,
+    way,
+    press,
+    /** Call was pressed and has no answer yet. */
+    pressing: dialling.placing || logging.dial.pending,
+    waits: reading || leaving || live,
+  };
+}
+
+export type LeadCall = ReturnType<typeof useLeadCall>;

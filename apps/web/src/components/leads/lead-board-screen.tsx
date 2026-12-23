@@ -49,10 +49,13 @@ import {
 import { customerHref } from '../../screens/customers';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
-import type { DialogKind } from './board-dialogs';
+import { useAnswerWords } from './answer-words';
+import type { LeadQuestion } from './lead-questions';
 
-/** A card's dialogs (move, assign, nurture, lose, win, reopen), fetched when one first opens. */
-const BoardDialog = dynamic(() => import('./board-dialogs').then((m) => m.BoardDialog));
+/** The questions of a card's menu, fetched when one is first asked. */
+const LeadQuestionDialog = dynamic(() =>
+  import('./lead-questions').then((m) => m.LeadQuestionDialog),
+);
 // A lead's qualification details, loaded when a card's menu first opens them.
 const QualificationDialog = dynamic(() =>
   import('./qualification-card').then((m) => m.QualificationDialog),
@@ -92,14 +95,15 @@ export function LeadBoardScreen({
   show: BoardShow;
   can: { write: boolean; assign: boolean };
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
+  const answered = useAnswerWords();
   const router = useRouter();
   // One clock for every card's age, read when the board opens.
   const [now] = useState(() => new Date());
   const states = statesFor(show);
   const [board, setBoard] = useState(initial);
-  const [dialog, setDialog] = useState<{ kind: DialogKind; lead: BoardLeadDto } | undefined>();
+  const [dialog, setDialog] = useState<{ kind: LeadQuestion; lead: BoardLeadDto } | undefined>();
   const [details, setDetails] = useState<BoardLeadDto | undefined>();
   const [dragging, setDragging] = useState<string | undefined>();
   const [over, setOver] = useState<string | undefined>();
@@ -157,7 +161,7 @@ export function LeadBoardScreen({
     setBoard((b) => applyChange(b, result, states, ownerName));
   }
 
-  function open(kind: DialogKind, lead: BoardLeadDto) {
+  function open(kind: LeadQuestion, lead: BoardLeadDto) {
     setShowDropFailure(false);
     setUnsold(0);
     setDialog({ kind, lead });
@@ -371,22 +375,30 @@ export function LeadBoardScreen({
         />
       )}
       {dialog === undefined ? null : (
-        <BoardDialog
-          kind={dialog.kind}
-          lead={dialog.lead}
+        <LeadQuestionDialog
+          question={dialog.kind}
+          lead={{
+            ...dialog.lead,
+            opportunityId: dialog.lead.id,
+            owner: dialog.lead.ownerId === null ? null : { id: dialog.lead.ownerId },
+          }}
           stages={stages}
-          closeLabel={common('close')}
           returnFocusTo={returnFocusTo(dialog.lead)}
           onCancel={close}
-          onDone={(result, ownerName) => {
-            const name = dialog.lead.customerName;
-            const message =
-              dialog.kind === 'move'
-                ? t('moveDialog.done', { name, stage: stageNames.get(result.stageId) ?? '' })
-                : dialog.kind === 'assign'
-                  ? t('assignDialog.done', { name, person: ownerName ?? '' })
-                  : t(`${dialog.kind}Dialog.done`, { name });
-            done(message)(result, ownerName);
+          onAnswered={(answer) => {
+            // A card's menu sets no call back, whose answer is the only one without the lead.
+            if (!('lead' in answer)) return;
+            const { stageId } = answer.lead;
+            const message = answered(
+              answer,
+              dialog.lead,
+              stageNames.get(stageId) ?? '',
+              formatDateTime,
+            );
+            done(message)(
+              answer.lead,
+              answer.question === 'give' ? answer.ownerName : undefined,
+            );
           }}
         />
       )}
@@ -421,7 +433,7 @@ function Column({
   sectionRef: ComponentProps<'section'>['ref'];
   children: ReactNode;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
   const { stage, count, cards } = column;
   const loadMore: BoardLoadMore | undefined =
@@ -478,7 +490,7 @@ function Card({
   onDragEnd: () => void;
   menu: ReactNode;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const leads = useTranslations('leads');
   const days = daysSince(lead.stateChangedAt, now);
   const inStage = daysSince(lead.stageSince, now);
@@ -548,15 +560,15 @@ function CardMenu({
   label: string;
   /** Files the Actions button, so focus comes back to it when the dialog closes. */
   focusTargets: FocusTargets<string>;
-  onOpen: (kind: DialogKind) => void;
+  onOpen: (kind: LeadQuestion) => void;
   /** Opens the lead's qualification details, which anyone who sees the card may read. */
   onDetails: () => void;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
   const qualification = useTranslations('qualification');
   const actions = cardActions(lead, can);
-  const item = (menu: DropdownMenuParts, kind: DialogKind, text: string) => (
+  const item = (menu: DropdownMenuParts, kind: LeadQuestion, text: string) => (
     <menu.DropdownMenuItem
       onSelect={() => {
         onOpen(kind);
@@ -588,8 +600,8 @@ function CardMenu({
             {qualification('show')}
           </menu.DropdownMenuItem>
           {actions.move ? item(menu, 'move', t('menuMove')) : null}
-          {actions.assign ? item(menu, 'assign', t('menuAssign')) : null}
-          {actions.nurture ? item(menu, 'nurture', t('menuNurture')) : null}
+          {actions.assign ? item(menu, 'give', t('menuAssign')) : null}
+          {actions.nurture ? item(menu, 'later', t('menuNurture')) : null}
           {actions.reopen ? item(menu, 'reopen', t('menuReopen')) : null}
           {actions.win || actions.lose ? <menu.DropdownMenuSeparator /> : null}
           {actions.win ? item(menu, 'win', t('menuWin')) : null}

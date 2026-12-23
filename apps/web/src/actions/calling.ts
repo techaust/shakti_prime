@@ -6,10 +6,9 @@ import {
   type DialPlanDto,
   ListCallQueueInput,
   ListTeamQueuesInput,
-  LoadCallLeadInput,
   LogCallInput,
   SearchCallLeadsInput,
-  type CallLeadDto,
+  type CallingTeamDto,
   type CallQueuePageDto,
   type DialNumberDto,
   type LeadSearchHitDto,
@@ -27,7 +26,7 @@ import {
   executeQuery,
   listCallQueue as listCallQueueQuery,
   listTeamQueues as listTeamQueuesQuery,
-  loadCallLead as loadCallLeadQuery,
+  loadCallingTeam as loadCallingTeamQuery,
   logCall as logCallCommand,
   searchLeads,
 } from '@shakti/domain';
@@ -41,7 +40,7 @@ const SEARCH_HITS = 8;
 
 /**
  * The Cold Caller workspace (`/calling`, docs/03-roadmap-appendix/phase1.md §7.2): thin wrappers (docs/06-api.md
- * §4) over the calling queries and `calls.log`. A read or a call of one lead is narrowed to the
+ * §4) over the calling queries and `calls.log`. A call of one lead is narrowed to the
  * lead's company, so the caller acts with their team there (AUDIT M24).
  */
 
@@ -56,21 +55,6 @@ export async function listCallQueue(rawInput: unknown): Promise<ActionResult<Cal
       input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
       (context) => listCallQueueQuery(context, input),
       { name: 'listCallQueue' },
-    );
-  });
-}
-
-/** The lead open in the workspace. */
-export async function loadCallLead(rawInput: unknown): Promise<ActionResult<CallLeadDto>> {
-  return toResult('loadCallLead', async () => {
-    const principal = await signedIn();
-    const input = parseInput(LoadCallLeadInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => loadCallLeadQuery(context, input),
-      { name: 'loadCallLead' },
     );
   });
 }
@@ -154,6 +138,26 @@ export async function listTeamQueues(rawInput: unknown): Promise<ActionResult<Te
       input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
       (context) => listTeamQueuesQuery(context, input),
       { name: 'listTeamQueues' },
+    );
+  });
+}
+
+/**
+ * Calling's team as its lead opens it: each caller with what they are behind on, and the leads
+ * nobody has. Read once for each company the person leads a team in, as their leads list is.
+ */
+export async function loadCallingTeam(rawInput: unknown): Promise<ActionResult<CallingTeamDto>> {
+  return toResult('loadCallingTeam', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListTeamQueuesInput, rawInput);
+    const { requestId } = await requestMeta();
+    const now = await testNow();
+    return loadCallingTeamQuery(
+      principal,
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'loadCallingTeam' }),
+      input,
+      now,
     );
   });
 }

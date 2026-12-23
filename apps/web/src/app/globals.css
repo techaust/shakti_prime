@@ -18,14 +18,6 @@ body {
   line-height: var(--font-body-line);
 }
 
-/* Phone layouts: larger body text (docs/08-design-system.md §3). */
-@media (max-width: 767.98px) {
-  body {
-    font-size: var(--font-body-phone-size);
-    line-height: var(--font-body-phone-line);
-  }
-}
-
 h1,
 h2,
 h3 {
@@ -35,6 +27,43 @@ h3 {
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--focus);
   outline-offset: var(--focus-ring-offset);
+}
+
+/* A message can be answered while a sheet or a dialog is open under it, which takes the presses off
+   the rest of the page. */
+[data-sonner-toaster] {
+  pointer-events: auto;
+}
+
+/* The shell's bars stay in place while the page moves under them: whatever the keyboard or a link
+   brings into sight stops clear of them (WCAG 2.4.11). */
+html:has([data-shell]) {
+  scroll-padding-top: calc(var(--topbar-height) + 0.5rem);
+}
+
+/* A form's header stays in sight under the top bar, and says how tall it is (`FormPage`). */
+@media (min-width: 768px) {
+  html:has([data-shell]) {
+    scroll-padding-top: calc(var(--topbar-height) + var(--page-header-room, 0px) + 0.5rem);
+  }
+}
+
+@media (max-width: 767px) {
+  [data-form-page] {
+    padding-bottom: calc(var(--page-bar-room, 6rem) + 0.5rem);
+  }
+
+  html:has([data-shell]) {
+    scroll-padding-bottom: calc(var(--spacing-phone-bar) + 0.5rem);
+  }
+
+  /* A page with its own bar of actions (`Page`) has it above the shell's; a form's says its height. */
+  html:has([data-action-bar]) {
+    scroll-padding-bottom: calc(
+      var(--spacing-phone-bar) + var(--page-bar-room, calc(var(--control-phone) + 1.25rem)) +
+        0.75rem
+    );
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

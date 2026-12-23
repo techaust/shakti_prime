@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import { CircleHelp } from 'lucide-react';
+import { HelpIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useEffect, useEffectEvent } from 'react';
@@ -19,7 +19,7 @@ const preloadPanel = preload(loadPanel);
  * their role's one-page guide. The key is the screen's own where it uses it
  * (`SCREENS_WITH_OWN_HELP_KEY`: Converting's list of keys); the button works everywhere. Below the
  * `md` breakpoint the button is hidden, since the top bar would no longer fit a phone's width, and
- * the account menu's "Help for this screen" opens the panel (`openHelp`); the key works on every
+ * "Help for this screen" in the menu's sheet opens the panel (`openHelp`); the key works on every
  * width.
  */
 export function HelpButton() {
@@ -58,7 +58,7 @@ export function HelpButton() {
         onFocus={preloadPanel}
         onClick={show}
       >
-        <CircleHelp aria-hidden />
+        <HelpIcon aria-hidden />
       </Button>
       {draw({ open, onOpenChange: setOpen })}
     </>

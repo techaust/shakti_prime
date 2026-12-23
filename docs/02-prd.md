@@ -98,7 +98,7 @@ Each requirement states what the product does, then its acceptance criteria (*AC
   - *AC:* during the lock (the workshop value, CALL-4) no other caller takes the lead; the Sales Team Lead can reassign, and can move all of a leaving caller's leads at once.
 - **TEL-03 LC workspace** with board, WhatsApp thread and Co-pilot, sizing calculators, quote builder and next-best-action on one screen.
   - *AC:* the converter's board, the selected lead's sizing, the quote builder and the next-best-action list are on one screen, worked from the keyboard.
-  - *AC:* the next-best-action list names callbacks due, quotes about to expire, missing sizing and blocked orders.
+  - *AC:* the next-best-action list names callbacks due, quotes about to expire, blocked orders, leads ready for a quote and missing sizing, in that order.
   - *AC:* the WhatsApp thread and the Co-pilot join the screen in Phase 2.
 - **TEL-04 Telephony compliance.** Calls go out on the entity's 140-series (promotional) or 160-series (service) number according to consent; TRAI hours and DND scrubbing enforced; recording notice on every call.
   - *AC:* a dial outside 9 AM–9 PM IST or to a DND number without consent is blocked with the reason.

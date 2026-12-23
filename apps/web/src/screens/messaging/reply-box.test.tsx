@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import type { ThreadViewDto } from '@shakti/contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
+
+const sent = vi.hoisted(() => {
+  const done = () => Promise.resolve({ ok: true, data: {} });
+  return {
+    own: vi.fn((..._: unknown[]) => done()),
+    approve: vi.fn((..._: unknown[]) => done()),
+    edit: vi.fn((..._: unknown[]) => done()),
+    reject: vi.fn((..._: unknown[]) => done()),
+  };
+});
+vi.mock('../../actions/messaging', () => ({ sendWhatsAppMessage: sent.own }));
+vi.mock('../../actions/agents', () => ({
+  approveSuggestion: sent.approve,
+  editSuggestion: sent.edit,
+  rejectSuggestion: sent.reject,
+}));
+
+const { DRAFT_MAX, ReplyBox, replyWay } = await import('./reply-box');
+
+const ID = '01990000-0000-7000-8000-00000000d001';
+const draft = {
+  itemId: '01990000-0000-7000-8000-00000000f001',
+  body: 'Thank you. How deep is your bore, in feet?',
+  createdAt: '2026-11-18T06:30:00.000Z',
+  decidable: true,
+  visitEnded: false,
+};
+const view = {
+  thread: { id: ID, windowOpen: true, windowOpenUntil: '2026-11-19T06:30:00.000Z' },
+  templates: [],
+} as unknown as ThreadViewDto;
+const { reply, thread } = en.messaging;
+
+const box = () => document.querySelector('textarea') ?? new HTMLTextAreaElement();
+/** Types into the reply as a person does. */
+const type = (words: string) =>
+  acted(() => {
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+    set?.call(box(), words);
+    box().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+const show = (with_: typeof draft | undefined) =>
+  mount(
+    <ReplyBox
+      entityId={1}
+      view={view}
+      draft={with_}
+      onDraftGone={() => undefined}
+      onSent={() => undefined}
+    />,
+  );
+const send = async () => {
+  await click(button(thread.send));
+  await settled();
+};
+
+afterEach(async () => {
+  await unmount();
+  for (const action of Object.values(sent)) action.mockClear();
+});
+
+describe('replyWay', () => {
+  it('tells the draft as it is, a changed one and the person’s own words apart', () => {
+    expect(replyWay(draft.body, draft)).toBe('draft');
+    expect(replyWay(`${draft.body} Please.`, draft)).toBe('changed');
+    expect(replyWay('x'.repeat(DRAFT_MAX), draft)).toBe('changed');
+    expect(replyWay('x'.repeat(DRAFT_MAX + 1), draft)).toBe('own');
+    expect(replyWay(draft.body, undefined)).toBe('own');
+  });
+});
+
+describe('the one reply box', () => {
+  it('holds the assistant’s draft, says so, and sends it as it is', async () => {
+    await show(draft);
+    expect(box().value).toBe(draft.body);
+    expect(document.body.textContent).toContain(reply.drafted);
+    await send();
+    expect(sent.approve.mock.calls[0]?.[0]).toEqual({ entityId: 1, itemId: draft.itemId });
+    expect(sent.own).not.toHaveBeenCalled();
+    expect(box().value).toBe('');
+  });
+
+  it('sends a changed draft as the person’s edit of it', async () => {
+    await show(draft);
+    await type('How deep is the bore?');
+    await send();
+    expect(sent.edit.mock.calls[0]?.[0]).toEqual({
+      entityId: 1,
+      itemId: draft.itemId,
+      changes: { body: 'How deep is the bore?' },
+    });
+    expect(sent.approve).not.toHaveBeenCalled();
+  });
+
+  it('says before Send that a long reply goes as their own, and sets the draft aside first', async () => {
+    await show(draft);
+    const long = 'word '.repeat(150).trim();
+    await type(long);
+    expect(document.body.textContent).toContain(reply.tooLong);
+    await send();
+    expect(sent.reject.mock.calls[0]?.[0]).toEqual({ entityId: 1, itemId: draft.itemId });
+    expect(sent.own.mock.calls[0]?.[0]).toEqual({
+      entityId: 1,
+      threadId: ID,
+      kind: 'text',
+      body: long,
+    });
+    expect(sent.reject.mock.invocationCallOrder[0]).toBeLessThan(
+      sent.own.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('sets the draft aside with Clear, and sends nothing', async () => {
+    await show(draft);
+    await click(button(reply.clear));
+    await settled();
+    expect(sent.reject).toHaveBeenCalledOnce();
+    expect(sent.own).not.toHaveBeenCalled();
+    expect(box().value).toBe('');
+  });
+
+  it('sends a person’s own words, and offers nothing to send in an empty box', async () => {
+    await show(undefined);
+    expect(button(thread.send).disabled).toBe(true);
+    expect(document.body.textContent).not.toContain(reply.drafted);
+    await type('Our engineer comes on Friday.');
+    await send();
+    expect(sent.own.mock.calls[0]?.[0]).toMatchObject({ body: 'Our engineer comes on Friday.' });
+  });
+});

@@ -1,0 +1,1 @@
+CREATE INDEX "whatsapp_threads_entity_latest_idx" ON "whatsapp_threads" USING btree ("entity_id",coalesce("last_inbound_at", "created_at"),"id");

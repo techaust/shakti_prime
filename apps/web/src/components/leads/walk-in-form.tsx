@@ -46,7 +46,7 @@ export function WalkInForm({
   /** The consent wording shown at the counter, with what it records; undefined until it exists. */
   consent: (WalkInConsent & { text: string }) | undefined;
 }) {
-  const t = useTranslations('leads.walkIn');
+  const t = useTranslations('leadWalkIn');
   const leads = useTranslations('leads');
   const { run, pending, failure } = useCommand(takeEnquiry);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);

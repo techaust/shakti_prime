@@ -8,10 +8,10 @@ import {
   ReadThreadInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
+  type ChatPageDto,
   type Principal,
   type ThreadViewDto,
   type WaitingThreadDto,
-  type WaitingThreadPageDto,
   type WhatsAppMessageDto,
   type WhatsAppThreadDto,
 } from '@shakti/contracts';
@@ -21,7 +21,7 @@ import {
   executeQuery,
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
-  listWaitingThreads as listWaitingThreadsQuery,
+  listChats as listChatsQuery,
   playVoiceNote,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
@@ -30,7 +30,14 @@ import { defaultAuthDeps } from '../auth/deps';
 import { fileStore } from '../files/store';
 import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
+import {
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+  testNow,
+} from './support';
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
@@ -39,29 +46,27 @@ import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } fr
  * page is.
  */
 
-/** `/messages`: the chats waiting for a reply that the caller may answer, newest first. */
-export async function listWaitingThreads(
-  rawInput: unknown,
-): Promise<ActionResult<WaitingThreadPageDto>> {
-  return toResult('listWaitingThreads', async () => waitingPage(await signedIn(), rawInput));
+/**
+ * `/messages`: one view of the chats the caller may answer, each with the customer's last words, and
+ * how many wait. Read once for each company a team lead leads a team in, as their leads are.
+ */
+export async function listChats(rawInput: unknown): Promise<ActionResult<ChatPageDto>> {
+  return toResult('listChats', async () => chatPage(await signedIn(), rawInput));
 }
 
-/** The same list read again while the page is in view, which never extends the session (WEB-8). */
-export async function recheckWaitingThreads(
-  rawInput: unknown,
-): Promise<ActionResult<WaitingThreadPageDto>> {
-  return toResult('recheckWaitingThreads', async () =>
-    waitingPage(await signedInQuietly(), rawInput),
-  );
+/** The same view read again while the page is in sight, which never extends the session (WEB-8). */
+export async function recheckChats(rawInput: unknown): Promise<ActionResult<ChatPageDto>> {
+  return toResult('recheckChats', async () => chatPage(await signedInQuietly(), rawInput));
 }
 
-async function waitingPage(principal: Principal, rawInput: unknown): Promise<WaitingThreadPageDto> {
+async function chatPage(principal: Principal, rawInput: unknown): Promise<ChatPageDto> {
   const { requestId } = await requestMeta();
-  return executeQuery(
+  const now = await testNow();
+  return listChatsQuery(
     principal,
-    { requestId },
-    (context) => listWaitingThreadsQuery(context, rawInput),
-    { name: 'listWaitingThreads' },
+    (scope, read) => executeQuery(principal, { ...scope, requestId }, read, { name: 'listChats' }),
+    rawInput,
+    now,
   );
 }
 
@@ -124,12 +129,18 @@ export async function listAccountThreads(
 
 /** One chat with a page of its messages, its holders when unmatched and the templates to send. */
 export async function loadThread(rawInput: unknown): Promise<ActionResult<ThreadViewDto>> {
-  return toResult('loadThread', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ReadThreadInput, rawInput);
-    const { requestId } = await requestMeta();
-    return readThreadView(principal, requestId, input, defaultAuthDeps().keyValue);
-  });
+  return toResult('loadThread', async () => threadView(await signedIn(), rawInput));
+}
+
+/** The open chat read again because its customer wrote, which never extends the session (WEB-8). */
+export async function recheckThread(rawInput: unknown): Promise<ActionResult<ThreadViewDto>> {
+  return toResult('recheckThread', async () => threadView(await signedInQuietly(), rawInput));
+}
+
+async function threadView(principal: Principal, rawInput: unknown): Promise<ThreadViewDto> {
+  const input = parseInput(ReadThreadInput, rawInput);
+  const { requestId } = await requestMeta();
+  return readThreadView(principal, requestId, input, defaultAuthDeps().keyValue);
 }
 
 /** A message on a chat: text in the window, or an approved template with its values. */

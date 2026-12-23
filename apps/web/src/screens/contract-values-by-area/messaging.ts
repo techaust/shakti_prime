@@ -1,4 +1,5 @@
 import type {
+  ChatView,
   EntityChannelKind,
   MessagingRefusal,
   WhatsAppHandoffReason,
@@ -62,6 +63,8 @@ export const WHATSAPP_MESSAGE_KINDS = [
   'button',
   'system',
 ] as const satisfies readonly WhatsAppMessageKind[];
+
+export const CHAT_VIEWS = ['waiting', 'answered', 'all'] as const satisfies readonly ChatView[];
 
 export const WHATSAPP_MESSAGE_STATUSES = [
   'queued',
@@ -136,3 +139,6 @@ export const WHATSAPP_BUTTON_KINDS = [
   'quick_reply',
   'url',
 ] as const satisfies readonly WhatsAppTemplateButton['kind'][];
+
+/** What the server answers for an amount the reader is not told (`HIDDEN_AMOUNT`). */
+export const HIDDEN_AMOUNT_MARK = '\uE000';

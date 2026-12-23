@@ -2,10 +2,11 @@
 
 import type { WaitingThreadDto } from '@shakti/contracts';
 import { EmptyState, Skeleton } from '@shakti/ui';
+import { FilterToggle } from '@shakti/ui/filter-toggle';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { listAccountThreads } from '../../actions/messaging';
-import { FailureMessage } from '../../components/screens/failure';
+import { PartFailure } from '../../components/calling/signal';
 import { useQuery } from '../../components/screens/use-command';
 import { formatPhone } from '../format';
 import { WhatsAppThread } from './whatsapp-thread';
@@ -24,20 +25,18 @@ export function WhatsAppChats({ entityId, accountId }: { entityId: number; accou
   // the chats again after every render, in a loop that keeps the page from being left).
   const { load } = read;
 
-  useEffect(() => {
+  const again = useCallback(() => {
     load(() => listAccountThreads({ entityId, accountId }), setThreads);
   }, [load, entityId, accountId]);
+  useEffect(again, [again]);
 
   const current = chosen ?? threads?.[0]?.id;
   return (
-    <section
-      aria-labelledby="whatsapp-chats"
-      className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-lg border p-4"
-    >
+    <section aria-labelledby="whatsapp-chats" className="flex min-w-0 flex-col gap-3">
       <h2 id="whatsapp-chats" className="text-h3">
         {t('sectionTitle')}
       </h2>
-      <FailureMessage failure={read.failure} />
+      <PartFailure failure={read.failure} onRetry={again} />
       {threads === undefined ? (
         read.failure === undefined ? (
           <Skeleton className="h-24" />
@@ -49,21 +48,19 @@ export function WhatsAppChats({ entityId, accountId }: { entityId: number; accou
           {threads.length > 1 ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label={t('messagesLabel')}>
               {threads.map((thread) => (
-                <button
+                <FilterToggle
                   key={thread.id}
-                  type="button"
-                  aria-pressed={thread.id === current}
-                  className="border-border h-control rounded-md border px-3 text-sm aria-pressed:border-accent"
-                  onClick={() => {
+                  on={thread.id === current}
+                  onChange={() => {
                     setChosen(thread.id);
                   }}
                 >
                   {thread.number === null ? t('numberRemoved') : formatPhone(thread.number)}
-                </button>
+                </FilterToggle>
               ))}
             </div>
           ) : null}
-          <WhatsAppThread key={current} entityId={entityId} threadId={current} />
+          <WhatsAppThread key={current} entityId={entityId} threadId={current} level={3} />
         </>
       )}
     </section>

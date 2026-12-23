@@ -1,0 +1,114 @@
+import type {
+  OrderWithoutPricesDto,
+  OrderWithoutPricesRowDto,
+  SalesOrderRowDto,
+} from '@shakti/contracts';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import { OrderWithoutPricesScreen } from './order-without-prices-screen';
+import { OrdersScreen } from './orders-screen';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('../../actions/orders', () => ({ listOrders: vi.fn(), listOrdersWithoutPrices: vi.fn() }));
+
+// The Orders list and page for whoever sends the goods: what is left out is not there at all.
+
+const row: OrderWithoutPricesRowDto = {
+  id: '01990000-0000-7000-8000-00000000f201',
+  entityId: 1,
+  soNo: 'SS/SO/2026-27/0008',
+  customerName: 'Marwar Pumps',
+  state: 'confirmed',
+  creditHeld: false,
+  createdAt: '2026-12-01T05:00:00.000Z',
+};
+const order: OrderWithoutPricesDto = {
+  ...row,
+  addressLines: ['Plot 7, canal road', 'Jaipur 302061'],
+  waits: [],
+  lines: [
+    {
+      id: '01990000-0000-7000-8000-00000000f202',
+      position: 1,
+      itemId: '01990000-0000-7000-8000-00000000f203',
+      kitId: null,
+      sku: 'PMP-5',
+      description: 'Pump set, 5 HP',
+      unit: 'nos',
+      qty: '2.000',
+    },
+  ],
+};
+
+const markup = (node: ReactNode) =>
+  renderToStaticMarkup(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+      {node}
+    </NextIntlClientProvider>,
+  ).replaceAll('&#x27;', "'");
+const page = (over: Partial<OrderWithoutPricesDto> = {}) =>
+  markup(
+    <OrderWithoutPricesScreen
+      order={{ ...order, ...over }}
+      company="Shakti Supreme"
+      availability={undefined}
+      stock={undefined}
+    />,
+  );
+
+describe('the order page without prices', () => {
+  it('shows the number, the customer, the site and the items, and no price, quote or lead', () => {
+    const html = page();
+    for (const shown of [order.soNo, 'Marwar Pumps', 'Plot 7, canal road', 'Pump set, 5 HP']) {
+      expect(html).toContain(shown);
+    }
+    const { rate, taxable, gst, total } = en.quotes.page.lineColumns;
+    for (const hidden of ['₹', rate, taxable, gst, total, en.orders.columns.source, '/quotes/']) {
+      expect(html).not.toContain(hidden);
+    }
+    expect(html).not.toContain(en.orders.waits.heading);
+  });
+
+  it('says each reason the order waits, in words with no figure', () => {
+    const { heading, ...reasons } = en.orders.waits;
+    for (const [wait, sentence] of Object.entries(reasons)) {
+      const html = page({ waits: [wait as keyof typeof reasons] });
+      expect(html).toContain(heading);
+      expect(html).toContain(sentence);
+      expect(sentence).not.toMatch(/\d|\{/);
+    }
+  });
+
+  it('says a draft held for credit is held', () => {
+    expect(page({ state: 'draft', creditHeld: true, waits: ['credit'] })).toContain(
+      en.orders.heldForCredit,
+    );
+  });
+});
+
+describe('the orders list', () => {
+  const list = (item: OrderWithoutPricesRowDto | SalesOrderRowDto, withoutPrices: boolean) =>
+    markup(
+      <OrdersScreen
+        initial={{ items: [item], nextCursor: null, searchCapped: false }}
+        initialShow={undefined}
+        withoutPrices={withoutPrices}
+        companies={{ 1: 'Shakti Supreme' }}
+        showCompany={false}
+      />,
+    );
+  const { total, source } = en.orders.columns;
+
+  it('has no Total and no Made from without prices, and both in full', () => {
+    const without = list(row, true);
+    expect(without).toContain(row.soNo);
+    for (const hidden of [`>${total}<`, `>${source}<`, '₹']) expect(without).not.toContain(hidden);
+
+    const full = list({ ...row, quoteId: null, accountId: row.id, grandTotal: '13440.00' }, false);
+    for (const shown of [`>${total}<`, `>${source}<`, '₹13,440.00']) expect(full).toContain(shown);
+  });
+});

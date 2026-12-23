@@ -7,7 +7,7 @@ import {
   test,
 } from './support/fixtures';
 import { expectDocumentWithinBudget } from './support/document-weight';
-import { SNAPSHOT_LEADS } from './support/users';
+import { FULL_LEADS, SNAPSHOT_LEADS } from './support/users';
 
 /** A mobile number no earlier run used, typed the way a caller types it. */
 function freshMobile(): string {
@@ -60,14 +60,22 @@ for (const { role, title } of ROLES) {
   });
 }
 
-test.describe('the lead screens as a tele-caller', () => {
-  test.use(signedInAs('teleCaller'));
+// The caller of this check holds one lead more than a page (users.ts), so the list is weighed as
+// full as it gets, on the first run as on the tenth.
+test.describe('a full page of leads', () => {
+  test.use(signedInAs('fullListCaller'));
 
-  test('the leads list sends only the words its screen uses, within its weight (WEB-1)', async ({
-    page,
-  }) => {
+  test('sends only what its screen shows, within its weight (WEB-1)', async ({ page }) => {
+    await page.goto('/leads');
+    const grid = dataGrid(page, 'Leads');
+    await expect(grid.getByRole('link', { name: /^Weighed / })).toHaveCount(FULL_LEADS.perPage);
+    await expect(page.getByRole('button', { name: 'Load more' })).toBeVisible();
     await expectDocumentWithinBudget(page, '/leads');
   });
+});
+
+test.describe('the lead screens as a tele-caller', () => {
+  test.use(signedInAs('teleCaller'));
 
   test('a mobile number the server refuses is read out and focused (WEB-2)', async ({ page }) => {
     await page.goto('/leads/new');

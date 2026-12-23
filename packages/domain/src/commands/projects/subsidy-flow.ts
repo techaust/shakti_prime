@@ -22,6 +22,7 @@ import {
   type ProjectSuryaGharRecord,
 } from '../../state-machines/machines/project-surya-ghar';
 import { requireEntity } from '../crm/opportunity-shared';
+import { cancelVisitsToCome, ENDED_VISIT_AUDIT_FIELDS } from '../../projects/end-visits';
 // J11 handover, warranty and the CMC register
 import { recordHandover } from '../../projects/handover';
 import { lockProject, personActor, writeProject } from './project-shared';
@@ -495,7 +496,7 @@ export const creditSubsidy = defineCommand({
   peopleOnly: true,
   input: CreditSubsidyInput,
   output: SubsidyFlowDto,
-  auditFields: [...STAGE_AUDIT_FIELDS],
+  auditFields: [...STAGE_AUDIT_FIELDS, ...ENDED_VISIT_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     // The company first: a request for another one is refused whatever it carries.
@@ -505,6 +506,12 @@ export const creditSubsidy = defineCommand({
       creditedOn: input.creditedOn,
     });
     ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    await cancelVisitsToCome(
+      ctx,
+      { id: input.projectId, entityId: input.entityId, endedAs: 'completed' },
+      personActor(ctx),
+      input.seenVisits,
+    );
     ctx.emit({ type: 'projects.project.completed', ...moved.ended });
     return moved.flow;
   },
@@ -518,11 +525,17 @@ export const cancelSubsidy = defineCommand({
   peopleOnly: true,
   input: CancelSubsidyInput,
   output: SubsidyFlowDto,
-  auditFields: [...STAGE_AUDIT_FIELDS],
+  auditFields: [...STAGE_AUDIT_FIELDS, ...ENDED_VISIT_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const moved = await moveStage(ctx, input, 'cancel', { reason: input.reason });
     ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    await cancelVisitsToCome(
+      ctx,
+      { id: input.projectId, entityId: input.entityId, endedAs: 'cancelled' },
+      personActor(ctx),
+      input.seenVisits,
+    );
     ctx.emit({ type: 'projects.project.cancelled', ...moved.ended });
     return moved.flow;
   },

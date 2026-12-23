@@ -34,6 +34,7 @@ function suggestion(n: number, autonomy: InboxItemDto['autonomy']): InboxItemDto
     accountId: null,
     assigneeId: null,
     refusalReason: null,
+    visitEnded: false,
     project: null,
     summary: [],
     fields: [],
@@ -74,13 +75,13 @@ const buttons = (leaving: boolean): string[] =>
   ).match(/<button[^>]*>/g) ?? [];
 
 describe('the Co-pilot panel of the open lead', () => {
-  // Ask for a brief, Approve, Reject and Dismiss.
+  // Approve, Reject and Dismiss: a summary is asked for under More.
   it('offers every button while the lead stays open', () => {
-    expect(buttons(false)).toHaveLength(4);
+    expect(buttons(false)).toHaveLength(3);
     expect(buttons(false).filter((b) => b.includes(' disabled=""'))).toEqual([]);
   });
 
   it('turns every button off while another lead is on its way', () => {
-    expect(buttons(true).filter((b) => b.includes(' disabled=""'))).toHaveLength(4);
+    expect(buttons(true).filter((b) => b.includes(' disabled=""'))).toHaveLength(3);
   });
 });

@@ -3,11 +3,16 @@ import type en from '../../messages/en.json';
 /** A top-level group of the message catalogue. */
 export type Namespace = keyof typeof en;
 
+/** A group, or one part of it (`auth.changePassword`) where a screen uses no other. */
+type GroupOrPart =
+  Namespace | { [N in Namespace]: `${N}.${keyof (typeof en)[N] & string}` }[Namespace];
+
 /**
  * The message groups the browser gets, by where the page is (AUDIT L12, WEB-1): only what the
  * client components of that part of the app translate, and each group once. A provider adds its
  * groups to the ones above it (`ClientMessages`): the root layout's go to every page, a route
- * group's to its pages, and a `(bos)` screen's own to that screen alone. Everything else (mail,
+ * group's to its pages, and a `(bos)` screen's own to that screen alone. A group most of which a
+ * screen never shows is named by its part. Everything else (mail,
  * print, the home page's server text, role names) stays on the server.
  * `client-namespaces.test.ts` follows each scope's imports and checks this list against them.
  */
@@ -18,7 +23,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['auth', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -33,6 +38,7 @@ export const CLIENT_SCOPES = {
     'imports',
     'integrations',
     'knowledge',
+    'leadBoard',
     'leads',
     // J2: a loan's status and what its dispatch waits for, in the Activity log's details.
     'loans',
@@ -51,20 +57,24 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    // The question before a role's changes are left unsaved.
+    'unsaved',
     'users',
   ],
   '/ask': ['ask'],
   '/voice': ['ask', 'playbook', 'voice'],
+  // Calling: the lead's band and questions, its calls and what the assistant suggests.
   '/calling': [
-    'activity',
     'agents',
     'calling',
     'common',
-    'customers',
-    'leads',
-    'pipelineSettings',
+    'customers.timeline',
+    'leadBoard',
+    'leadPage',
+    'leads.language',
+    'pipelineSettings.stageField',
     'qualification',
-    'sizing',
+    'signal',
   ],
   '/catalogue': ['catalogue', 'common'],
   // U1 vendors and supplier quotes.
@@ -89,21 +99,24 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   '/hr': ['common', 'hr', 'incentives'],
-  // F4: My expenses, with the receipt uploader's words.
-  '/expenses': ['expenses', 'files'],
+  // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
+  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
     'calling',
     'common',
     'converting',
-    'customers',
+    'customers.timeline',
     'holds',
-    'leads',
+    'leadBoard',
+    'leadPage',
+    'leads.language',
     'messaging',
     'paperGaps',
     'qualification',
     'quotes',
+    'signal',
     'sizing',
   ],
   '/customers': [
@@ -128,7 +141,7 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'design', 'leads'],
+  '/design': ['common', 'design', 'formPage', 'leadBoard', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
@@ -136,8 +149,29 @@ export const CLIENT_SCOPES = {
   // AG2: a suggested document request names the documents it asks for.
   '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
-  '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
-  '/messages': ['messaging'],
+  // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
+  // board and the two forms add their own.
+  '/leads': ['common', 'leads'],
+  '/leads/board': ['leadBoard', 'qualification'],
+  // A lead's own page: its calls, its size and quote, and its chats.
+  '/leads/[entityId]/[opportunityId]': [
+    'agents',
+    'calling',
+    'converting',
+    'customers.timeline',
+    'holds',
+    'leadBoard',
+    'leadPage',
+    'messaging',
+    'paperGaps',
+    'qualification',
+    'quotes',
+    'signal',
+    'sizing',
+  ],
+  '/leads/new': ['leadNew', 'pinLookup'],
+  '/leads/walk-in': ['leadWalkIn', 'pinLookup'],
+  '/messages': ['calling.near', 'calling.nearDay', 'messaging', 'signal'],
   '/orders': [
     'common',
     'dispatch',
@@ -174,6 +208,8 @@ export const CLIENT_SCOPES = {
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
     'activity',
+    // The profile page's change of password.
+    'auth.changePassword',
     // J6: Settings › Checklists.
     'checklists',
     'common',
@@ -183,17 +219,20 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'leadSources',
+    // A company's list being read, or not read, and the question before unsaved changes are left.
+    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
     'projects',
     'taxSettings',
+    'unsaved',
     'whatsappTemplates',
   ],
   '/targets': ['targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
-} as const satisfies Record<string, readonly Namespace[]>;
+} as const satisfies Record<string, readonly GroupOrPart[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

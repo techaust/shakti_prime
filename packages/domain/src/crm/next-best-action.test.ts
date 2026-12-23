@@ -30,11 +30,16 @@ function lead(over: Partial<ConvertingLeadDto> = {}): ConvertingLeadDto {
     nextCall: null,
     sizing: 'current',
     size: null,
+    sizeGap: null,
     quote: null,
+    quoteReady: false,
     heldOrder: null,
     ...over,
   };
 }
+
+/** A lead nobody has sized yet. */
+const UNSIZED = { sizing: 'none', sizeGap: 'size_missing' } as const;
 
 const quote = (state: 'draft' | 'sent' | 'accepted' | 'expired', validIn: number) => ({
   id: '0199e2e0-0000-7000-8000-00000000cccc',
@@ -86,24 +91,42 @@ describe('rulesMet', () => {
     expect(rulesMet(lead({ heldOrder }), NOW)).toEqual(['order_held']);
   });
 
-  it('calls a missing or stale sizing only where the stage needs a quote and the line is sized', () => {
-    expect(rulesMet(lead({ sizing: 'none' }), NOW)).toEqual(['sizing_missing']);
-    expect(rulesMet(lead({ sizing: 'stale' }), NOW)).toEqual(['sizing_missing']);
-    expect(rulesMet(lead({ sizing: 'none', needsQuote: false }), NOW)).toEqual([]);
-    expect(rulesMet(lead({ sizing: 'none', segment: 'dealer_wholesale' }), NOW)).toEqual([]);
+  it.each([
+    ['none', 'size_missing'],
+    ['stale', 'size_old'],
+    ['current', 'size_out_of_bounds'],
+    ['current', 'pump_not_chosen'],
+  ] as const)(
+    'calls for a size where the stage needs a quote and the size (%s) lacks something: %s',
+    (sizing, sizeGap) => {
+      expect(rulesMet(lead({ sizing, sizeGap }), NOW)).toEqual(['sizing_missing']);
+      expect(rulesMet(lead({ sizing, sizeGap, needsQuote: false }), NOW)).toEqual([]);
+    },
+  );
+
+  it.each(['dealer_wholesale', 'commercial_epc'] as const)(
+    'asks no size of a kind of work that is quoted without one: %s',
+    (segment) => {
+      expect(rulesMet(lead({ segment, sizing: 'none', sizeGap: null }), NOW)).toEqual([]);
+    },
+  );
+
+  it('calls a lead ready for its quote, and never for its size too', () => {
+    expect(rulesMet(lead({ quoteReady: true }), NOW)).toEqual(['quote_ready']);
+    expect(rulesMet(lead({ quoteReady: true, state: 'nurture' }), NOW)).toEqual([]);
   });
 
   it('meets no rule for a lead that is not open', () => {
     const l = lead({
       state: 'nurture',
-      sizing: 'none',
+      ...UNSIZED,
       nextCall: { kind: 'nurture', dueAt: at(-HOUR) },
     });
     expect(rulesMet(l, NOW)).toEqual([]);
   });
 
   it('meets several rules at once', () => {
-    const l = lead({ sizing: 'none', nextCall: { kind: 'callback', dueAt: at(-HOUR) } });
+    const l = lead({ ...UNSIZED, nextCall: { kind: 'callback', dueAt: at(-HOUR) } });
     expect(rulesMet(l, NOW)).toEqual(['callback_due', 'sizing_missing']);
   });
 });
@@ -115,7 +138,8 @@ describe('nextBestActions', () => {
   });
 
   it('puts the rules in order, whatever order the leads come in', () => {
-    const sizing = lead({ customerName: 'A', sizing: 'none' });
+    const sizing = lead({ customerName: 'A', ...UNSIZED });
+    const ready = lead({ customerName: 'E', quoteReady: true });
     const held = lead({
       customerName: 'B',
       heldOrder: {
@@ -127,15 +151,16 @@ describe('nextBestActions', () => {
     });
     const expiring = lead({ customerName: 'C', quote: quote('sent', HOUR) });
     const call = lead({ customerName: 'D', nextCall: { kind: 'callback', dueAt: at(-HOUR) } });
-    const rows = nextBestActions([sizing, held, expiring, call], NOW);
+    const rows = nextBestActions([sizing, ready, held, expiring, call], NOW);
     expect(rows.map((r) => r.rule)).toEqual([
       'callback_due',
       'quote_expiring',
       'order_held',
+      'quote_ready',
       'sizing_missing',
     ]);
-    expect(rows.map((r) => r.panel)).toEqual(['calls', 'quote', 'order', 'sizing']);
-    expect(rows.map((r) => r.customerName)).toEqual(['D', 'C', 'B', 'A']);
+    expect(rows.map((r) => r.panel)).toEqual(['calls', 'quote', 'order', 'quote', 'sizing']);
+    expect(rows.map((r) => r.customerName)).toEqual(['D', 'C', 'B', 'E', 'A']);
   });
 
   it('puts the earliest time first within a rule', () => {
@@ -149,9 +174,12 @@ describe('nextBestActions', () => {
     expect(rows[0]?.at).toBe(at(-2 * HOUR));
   });
 
-  it('puts the lead that has waited longest for a sizing first, with no time shown', () => {
-    const newer = lead({ customerName: 'Newer', sizing: 'none', stageSince: at(-HOUR) });
-    const older = lead({ customerName: 'Older', sizing: 'none', stageSince: at(-72 * HOUR) });
+  it.each([
+    ['a sizing', UNSIZED],
+    ['a quote', { quoteReady: true }],
+  ])('puts the lead that has waited longest for %s first, with no time shown', (_, waits) => {
+    const newer = lead({ customerName: 'Newer', ...waits, stageSince: at(-HOUR) });
+    const older = lead({ customerName: 'Older', ...waits, stageSince: at(-72 * HOUR) });
     const rows = nextBestActions([newer, older], NOW);
     expect(rows.map((r) => r.customerName)).toEqual(['Older', 'Newer']);
     expect(rows.every((r) => r.at === null)).toBe(true);
@@ -170,18 +198,19 @@ describe('nextBestActions', () => {
   });
 
   it('gives a lead one row for each rule and each row opens the lead', () => {
-    const l = lead({ sizing: 'none', nextCall: { kind: 'callback', dueAt: at(-HOUR) } });
+    const l = lead({ ...UNSIZED, nextCall: { kind: 'callback', dueAt: at(-HOUR) } });
     const rows = nextBestActions([l], NOW);
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.opportunityId === l.opportunityId && r.entityId === 1)).toBe(true);
   });
 
   it('changes when the facts change: a sizing made, a callback set for later', () => {
-    const before = lead({ sizing: 'none', nextCall: { kind: 'callback', dueAt: at(-HOUR) } });
+    const before = lead({ ...UNSIZED, nextCall: { kind: 'callback', dueAt: at(-HOUR) } });
     expect(nextBestActions([before], NOW)).toHaveLength(2);
     const after = {
       ...before,
       sizing: 'current' as const,
+      sizeGap: null,
       nextCall: { kind: 'callback' as const, dueAt: at(24 * HOUR) },
     };
     expect(nextBestActions([after], NOW)).toEqual([]);

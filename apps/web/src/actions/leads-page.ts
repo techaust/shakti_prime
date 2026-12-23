@@ -1,0 +1,50 @@
+'use server';
+
+import {
+  ListLeadAssigneesInput,
+  LoadLeadPageInput,
+  type LeadPageDto,
+  type LeadPersonDto,
+} from '@shakti/contracts';
+import {
+  customerScope,
+  executeQuery,
+  listLeadPeople as listLeadPeopleQuery,
+  loadLeadPage as loadLeadPageQuery,
+} from '@shakti/domain';
+import { toResult, type ActionResult } from './result';
+import { parseInput, requestMeta, signedIn, testNow } from './support';
+
+/**
+ * A lead's own page (docs/06-api.md §4), read in the customer's scope as the customer's page is, so
+ * that a team lead of several companies reads the lead with the team they lead in its company.
+ */
+export async function loadLeadPage(rawInput: unknown): Promise<ActionResult<LeadPageDto>> {
+  return toResult('loadLeadPage', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LoadLeadPageInput, rawInput);
+    const { requestId } = await requestMeta();
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { ...customerScope(principal, input.entityId), requestId },
+      (context) => loadLeadPageQuery(context, input, now),
+      { name: 'loadLeadPage' },
+    );
+  });
+}
+
+/** The people a lead of one company can be given to: who is there, and how many leads each has. */
+export async function listLeadPeople(rawInput: unknown): Promise<ActionResult<LeadPersonDto[]>> {
+  return toResult('listLeadPeople', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListLeadAssigneesInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => listLeadPeopleQuery(context, input),
+      { name: 'listLeadPeople' },
+    );
+  });
+}
