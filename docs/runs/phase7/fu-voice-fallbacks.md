@@ -271,3 +271,38 @@ Seat 5's findings are on another branch, `claude/upbeat-maxwell-eqjlpg` (`e78178
 - **No screenshot was looked at:** the branch changes none. `admin-agents` and `integration-health` are still to be made again, so the layout, dark and phone checks of the new parts are open until the prep.
 - No build, JavaScript budget, whole-repository lint or `EXPLAIN` of my own; I rely on the builder's.
 - No real LiveKit room, speech service or QStash: finding 1 was run on the real adapter with a fake client, and how often and when QStash tries again is assumed, not tested.
+
+## Integration prep
+
+### 23-12-2026, seat 10, lane 640 (cloud: Postgres 54331, app 3031; the integration database on 54340)
+**The merge**
+- **Taken in:** `origin/fix/fu-papers` at `68e69792d`, which holds `main` at `04af8a9dd` (#454), both sales slices and the papers. Premerge `fde1a8fd1`, merge commit `c86e91ed5`.
+- **Migrations:** 0414 and 0415 are now `0429_fu_voice_fallbacks` and `0430_fu_voice_fallbacks_rls`, their SQL unchanged. `pnpm db:generate`: "No schema changes, nothing to migrate". `05-database.md` cites the new numbers, and `pnpm db:docs` made `docs/data/` again. The reports above keep the old numbers.
+- **By hand:** `CALL_TRANSCRIPT_FAILURE_VALUES` moved to `contract-values-by-area/calls.ts`, since `contract-values.ts` now only passes names on; and in `05-database.md` the papers' row of `files` stands beside this slice's row of `feature_flags`.
+- **Redefinitions, each compared with the latest version taken in:**
+
+  | Function | Latest before | What differs |
+  |---|---|---|
+  | `app.voice_session_open` | 0194 | the stop switch is read before anything is written |
+  | `app.attach_call_transcript` | 0211 | an attached transcript clears the failure |
+
+  New, each defined nowhere else: `app.voice_spend`, `app.record_transcript_failure`, `app.retry_call_transcript`, `app.hold_call_summary`, and three check constraints of `provider_calls`. No existing check constraint and no foreign key is redefined.
+- **Shared lists:** `en.json` has no key twice and none that both sides changed; all 57 of the slice's keys and all 116 of the other side's are in the merged file. No line that both sides added stands twice in a list.
+- **Typecheck right after the merge:** 12 of 12 tasks.
+
+**The lead's two answers**
+- **The stop-switch journey** stands in `e2e/agents.spec.ts`, which is in part 1 (the cut is `loans.spec.ts`); `voice.spec.ts` and `voice-command.spec.ts` are in part 2. In CI the two parts run on separate databases, so they cannot meet, and nothing was moved. If the cut in `parts.ts` ever moves before `agents.spec.ts` or after `voice.spec.ts`, this must be looked at again.
+- **The Command cards' heading** is changed (`008b0491f`).
+
+**`integrate.sh`, in parts, through the lock, without e2e, on `008b0491f`**
+
+| Part | Verdict | Result |
+|---|---|---|
+| install, lint, format, copylint, generated, typecheck | `INTEGRATION PARTIAL` | all `rc=0` |
+| unit | `INTEGRATION PARTIAL` | contracts 381, domain 4,292, db 208, web 2,019 passed and 1 skipped, voice-agent 71, voice 51, ui 122, tokens 146, copy-lint 20, tally-connector 148 passed and 1 skipped, field 250 |
+| security, dbverify | `INTEGRATION PARTIAL` | db 3,609, domain 2,830, web 799 passed and 3 skipped |
+| audit, build, jsbudget, gitleaks | `INTEGRATION PARTIAL` | 137 pages within budget, no leaks in 121 commits |
+
+**Weights, no limit raised:** `/voice` 182.8 kB of 191, Admin › Agents 201.0 of 211, Integration health 199.9 of 210, `/leads` 185.1 of 194.
+
+**Fixed:** nothing broke in the merge, and Prettier had no finding.
