@@ -53,10 +53,11 @@ The two briefs say it differently. `leads`: at Qualified or past it, sized by to
 
 | Asked in this order | Else | From |
 |---|---|---|
-| The lead is open and not archived | `closed` | `opportunities.state`, `archived_at` |
+| The lead is open and not archived | `closed`, or `later` for one set to follow up later | `opportunities.state`, `archived_at` |
 | No quote stands: none accepted, and none in draft or sent that has not run out | `quoted` | `shownQuoteState()`, so a quote past its day no longer counts, even before the daily job has marked it |
 | It is at its pipeline's Qualified stage or past it | `too_early` | `needsQuote` of the converters' board, taken out as a function they share. A pipeline with no live Qualified stage is always `too_early`, as today |
 | Farmer pumps and home rooftop only: the newest size of the kind that work needs, recorded by a person, is from today's engine and within bounds; for a pump, a pump was chosen | `missing`: `size_missing`, `size_old`, `size_out_of_bounds` or `pump_not_chosen` | `SIZED_KIND` (`sizing/quote-facts.ts:32`), `SIZING_ENGINE_VERSION`, `sizings.in_bounds`, `item_id` |
+| Farmer pumps only, once the size holds: the sized pump is on sale, priced on the list below and has a tax rate today | `missing`: `pump_unavailable` | `items`, `price_list_items`, `tax_rates`, as `loadQuoteSources()` and `resolveRate()` ask (the lead's word on the first review) |
 | The customer has a price tier, and an approved list of that tier is in use today for the company, else for the group | `missing`: `price_tier_missing` or `price_list_missing` | `quoteTier()`, `livePriceList()`, the day in India |
 | Everything holds | `ready` | |
 
@@ -72,9 +73,9 @@ The two briefs say it differently. `leads`: at Qualified or past it, sized by to
 ### (c) The hold of an action
 11. **`apps/web/src/components/screens/use-held.ts`:** the press is kept on the page for ten seconds and then sent once, by the action that exists. **Nothing is ever taken back:** Undo means it was never sent. The logic stands apart from React in `held-action.ts`, with its clock and its page handed in, because the web tests run without a browser (`apps/web/vitest.config.ts`).
 12. **The rules, for both users:**
-    - The idempotency key and the time of the press are made at the press. A key is sent once by the hold; the action of a second press gets its own.
+    - The idempotency key and the time of the press are made at the press. A key is sent once by the hold; the action of a second press gets its own. The same details pressed again while they are held are one press.
     - It is sent when the ten seconds end, when something else is held, when the page is left by a link, and when the tab is hidden, even while the clock stands still. Never twice.
-    - The clock stops while the pointer or the keyboard is on the notice and goes on with what was left. Undo works until the send begins, and answers `null` after that.
+    - The clock stops while the pointer or the keyboard is on the notice and goes on with what was left, also when a second press takes the place of the first on the same notice. Undo works until the send begins, and answers `null` after that.
     - **Two held one after the other:** the first is sent at once and the second waits its own ten seconds.
     - **Closing the tab: the two briefs differ.** `leads` sends at once, `insight` says nothing has run. Here (the lead confirms it) it is sent at once, and the browser asks its own question while something is held or on its way. A browser on a phone may ask nothing and a closing page may lose the request, so the words never say more than "goes in 10 seconds", and "sent" only after the answer.
     - **A refusal gives the press back** with its input and its key, also when the page that held it is gone (`gone: true`, for a toast). **An answer that never came may have been saved:** sending the same input again uses the same key, so a call is not recorded twice. A changed input gets a new key.
@@ -108,12 +109,12 @@ Import from `@shakti/domain` for (b) and (d). The names are fixed at the early c
 ```ts
 // packages/domain/src/sales/ready-to-quote.ts
 export type QuoteGap =
-  | 'size_missing' | 'size_old' | 'size_out_of_bounds' | 'pump_not_chosen'
+  | 'size_missing' | 'size_old' | 'size_out_of_bounds' | 'pump_not_chosen' | 'pump_unavailable'
   | 'price_tier_missing' | 'price_list_missing';
 export type QuoteReadiness =
   | { state: 'ready' }
   | { state: 'missing'; gaps: readonly QuoteGap[] }
-  | { state: 'too_early' | 'quoted' | 'closed' };
+  | { state: 'too_early' | 'quoted' | 'later' | 'closed' };
 export function quoteReadiness(facts: QuoteReadinessFacts, now: Date): QuoteReadiness;
 
 // packages/domain/src/queries/sales/quote-readiness.ts
@@ -143,7 +144,7 @@ export function PictureViewer(props: {
 export const HOLD_MS = 10_000;
 export interface HeldAction<I> { input: I; key: string; pressedAt: Date }
 export function useHeld<I, T>(options: {
-  send: (input: I, idempotencyKey: string) => Promise<ActionResult<T>>;
+  send: (press: HeldAction<I>) => Promise<ActionResult<T>>; // the time is in `pressedAt`, never in `input`
   onSent: (action: HeldAction<I>, data: T) => void;
   onRefused: (action: HeldAction<I>, failure: CommandFailure, page: { gone: boolean }) => void;
 }): {
