@@ -1,12 +1,12 @@
 seat: 5
 max_agents: 2
-updated: 23-12-2026 22:27 UTC
+updated: 23-12-2026 23:32 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 771
+lane: 819
 role: build
-branch: feat/vs-people
-run_file: docs/runs/phase7/vs-people.md
+branch: feat/vs-settings-people
+run_file: docs/runs/phase7/vs-settings-people.md
 wait_for: none
-done_when: report: vs-people early check
-note: Labels and emails are with their reviewer: thank you. Next, people and My work, the second part of the money area: the early check only, its reads with their tests by role and company and their plans at volume; no screen, those wait for vs-shell. The brief is docs/runs/phase7/vs-people.md on feat/vs-money: take that branch in (its reads of the money part are done and approved) with origin/main (pull request 472). Every mark is answered by visual-borders.md section 2, the rows money and people (on main): it holds where the brief says otherwise. fix/fu-leave-cancel (seat 19) changes leave: keep its rule of who sees which leave dates, and take it in when it reports. Number a migration after 0451.
+done_when: report: vs-settings-people early check
+note: Welcome back: your account had stopped, and your lanes went to other seats, which hold everything you had pushed. If you still have work of them that is not pushed, push it to a branch of your own, rescue/seat-N-<slug>, and say so in this lane's first commit; never to the slice's branch. The early check alone: the reads and commands with their tests by role and company and their plans at volume; no screen, those come after. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. Take in origin/main (#475); number a migration after its last.
