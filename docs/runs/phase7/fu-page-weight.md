@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every signed-in page's first load |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, and built by seat 4, lane 487, Opus 5.6 at high; fixes by seat 4, lane 571, Opus 5.6 at high |
-| State | A to H built, reviewed, fixed and prepped with `main` `abe37e9fa` by seat 4, 23-12-2026: every check, journey and picture is green. `main` has since moved to `fc61968fd`, which conflicts in one line |
-| Next step | the lead: take the newer `main` (the one-line resolution is in the Integration prep entry), then the pull request and the owner's `checks-ok` |
+| State | A to H built, reviewed, fixed and prepped; on 23-12-2026 the queue before it was taken in (`fix/fu-projects-truth` `89a8a3144`, migrations to 0418), and the short prep on it is green |
+| Next step | the lead: the pull request after fu-projects-truth has merged (#450 has); then the owner's `checks-ok` |
 
 ## Brief
 Every page sits within about 1 kB of its limit in `apps/web/js-budget.json`, so the visual build has no room. Find what every signed-in page loads and does not need at first, and take it out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`, `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`, `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`. **Needs:** nothing unmerged.
@@ -451,3 +451,38 @@ One run a project in the Playwright image, each on a fresh database, with `--upd
 - The comparing run of the pictures and Lighthouse are CI's, on the pull request.
 - `js-budget.json` changes, so the pull request waits for the owner's `checks-ok`.
 - `check-doc-links.py`: one finding, this run file is linked from no document, as before.
+
+### 23-12-2026, seat 4, lane 610 (cloud VM, Opus 5.6 at high): on the queue
+**Result: green on `origin/fix/fu-projects-truth` `89a8a3144`,** which holds `main` `fc61968fd` (#447 to #449), fu-finance-speed (#450) and fu-projects-truth. The merge commit is `8a84da7c4`. No limit was raised and no page passed its own. This replaces the conflict noted in the entry above.
+
+**While the checks ran,** #450 merged (`main` is `fcae5097c`) and `fix/fu-projects-truth` took `main` in (`eca95b8d3`). That commit changes no file, and a dry merge of it here gives the tree I tested, so the checks stand. I did not take it in.
+
+#### The merge
+- **One conflict, `contract-values.ts`,** resolved as that entry says: this branch's file is kept, and `'no_place'` is in `contract-values-by-area/attendance.ts`. fu-projects-truth and fu-finance-speed added nothing to the list.
+- **Static imports:** no new one of `audit.ts` or of a deferred menu. I read every import the queue adds to `apps/web/src`, and `first-load.test.ts` passes.
+- **Migrations:** the slice still has none, and the queue's 0415 to 0418 are as they were. `pnpm db:generate` reports no changes, and `pnpm db:docs` and `machines:docs` changed no file. Nothing under `packages/db`, `packages/domain` or `packages/contracts` differs from the queue's head, so no function, check or key is redefined. No key appears twice in `en.json`.
+- **This file is linked** from `docs/08-design-system.md` §10, at its lines on late menus. `check-doc-links.py`: 0 findings.
+
+#### Checks
+- **Typecheck:** 12 of 12 tasks, none from the cache. `eslint` on `apps/web/src/screens`: passed.
+- **`integrate.sh`:** `INTEGRATION PARTIAL (format copylint generated unit build jsbudget gitleaks)`, every step rc=0.
+- **Unit tests:** `web` 1,907 passed, 1 skipped. The other packages ran too: domain 4,268, contracts 378, field 250, db 208, tally-connector 148 and 1 skipped, tokens 146, ui 122, voice-agent 62, voice 51, copy-lint 20.
+- **Page weights:** "Every page is within its budget (137 pages)". No page is close to its limit: the fullest are at 95.5 %, and the least room is 7.7 kB, on `/`, `/_not-found` and `/privacy`. The pages the queue changed, in kB:
+
+| Page | Before the queue | Now | Limit |
+|---|---|---|---|
+| `/projects/[entityId]/[projectId]` | 214.2 | 214.5 | 225 |
+| `/projects/schedule` | 202.8 | 201.5 | 213 |
+| `/projects/documents` | 195.3 | 195.7 | 205 |
+| `/projects/cmc` | 195.2 | 195.7 | 205 |
+
+Seven more pages moved by 0.7 kB or less; the other 126 did not move.
+
+#### Journeys, desktop light
+- **The changed pages first,** on the empty database: projects, project visits, handover, quality and costs, attendance, schedule, visits, subsidy, both documents files and the late menus. 64 passed, 1 skipped.
+- **That run rewrote three pictures, and I did not keep them:** `projects-engineer` lacked project 0081, which belongs to the orchestrator's journey, not in that run. In `schedule-visit-clash` and `visit-book-from-free-times` only the masked column of the page behind the dialog had moved.
+- **To be sure, I ran the whole desktop-light set on a fresh database: 430 passed, 2 skipped, none failed or flaky, no picture changed.** So the three came from the partial run, and there is no baselines commit. The four journeys named in the entry above pass again.
+
+#### Not run
+- The security suite on this merge. It was not asked for. The slice changes nothing in the database or the commands, so its last full runs are this file's on `abe37e9fa` and fu-projects-truth's own prep.
+- The journeys and pictures in desktop dark and phone, whole-repository lint, `db:verify` and the audit on this merge. CI runs them on the pull request, with Lighthouse and the comparing picture run.
