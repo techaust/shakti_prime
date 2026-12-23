@@ -185,3 +185,13 @@ Right already, so the claim does not cover them: contacts, sites, leads, quotes,
 **While testing:** I swapped the old functions, guards and key into this slot's database to get the evidence, then put the slice's back from the same migration text. The migrations have been applied in order on this database, not on a fresh one with the final three files.
 
 ## Review
+
+### 23-12-2026, seat 5 (lane 614), unfinished
+Reviewed at `96d7f45fc`, on this slot's own database made from nothing. Scope: the join and its undo by data, the trigger, the payments' guard, every role and agent.
+
+| # | Severity | Where | What fails | Fix | Evidence |
+|---|---|---|---|---|---|
+| 1 | medium | `packages/db/migrations/0415_fu_joined_customers_rls.sql`, triggers on `dealer_terms` and `dealer_outstanding` | A dealer's figures entered for the joined dealer while the join runs become the **kept** dealer's current ones. The join itself leaves such rows on the joined dealer when the kept one has its own; the trigger moves them. | No trigger on these two tables, or redirect only where the kept dealer has no row of its own in the company | ran |
+| 2 | medium | same file, the undo's update of `warranty_claims` (`or exists ... customer_sites`) | A claim raised after the join on the **kept** customer's own product, standing at a site that came with the joined one, goes to the joined customer. Its product stays with the kept one, and the claim can't go on. | Use the site only when the claim names no product | ran |
+
+Proved so far: 19 roles, each in company 1 and in all four, tried the two commands, the two definers and a direct update of the customer on 21 tables with and without the join's setting.
