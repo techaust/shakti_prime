@@ -6,7 +6,7 @@
 // 400 made-up PM Surya Ghar projects of company 1 across the flow's stages, half with a visit for
 // their stage, and some time away; then prints `EXPLAIN (ANALYZE, BUFFERS)` under the policies, as a Project
 // Manager, of the board's visits for the week of 02-03-2099 and for one day, of the steps waiting
-// for a visit, and of the busy times the conflict check reads (`app.schedule_busy()`'s body, as
+// for a visit, of the visits of the project with the most, and of the busy times the conflict check reads (`app.schedule_busy()`'s body, as
 // its owner runs it), and times the whole board read. Removes what it made at the end. Local
 // database only (prepareDatabase refuses any other host). Not part of CI.
 import {
@@ -18,12 +18,14 @@ import {
   prepareDatabase,
   tierId,
 } from '@shakti/db/testing';
-import { sql, type SQL } from 'drizzle-orm';
+import { schema } from '@shakti/db';
+import { count, desc, eq, sql, type SQL } from 'drizzle-orm';
 import {
   boardSlotsQuery,
   scheduleBoard,
   scheduleQueueQuery,
 } from '../../src/queries/projects/schedule-board';
+import { projectVisitsQuery } from '../../src/queries/projects/project-visits';
 import { istMidnight } from '../../src/projects/schedule';
 
 const PREFIX = 'SCX/';
@@ -227,6 +229,18 @@ async function main(): Promise<void> {
       sql`explain (analyze, buffers, costs off) ${day}`,
     )) as unknown as Record<string, string>[];
     print("Project Manager, the board's visits of a day", dayRows);
+    const [busiest] = await ctx.tx
+      .select({ projectId: schema.scheduleSlots.projectId })
+      .from(schema.scheduleSlots)
+      .where(eq(schema.scheduleSlots.entityId, 1))
+      .groupBy(schema.scheduleSlots.projectId)
+      .orderBy(desc(count()))
+      .limit(1);
+    const own = projectVisitsQuery(ctx, 1, busiest?.projectId ?? '');
+    const ownRows = (await ctx.tx.execute(
+      sql`explain (analyze, buffers, costs off) ${own}`,
+    )) as unknown as Record<string, string>[];
+    print("Project Manager, one project's visits, for its page", ownRows);
   });
   await explainAs('Project Manager, the steps waiting for a visit', scheduleQueueQuery(1));
   // app.schedule_busy()'s body as its owner runs it (a definer), for the board's 30 engineers over
