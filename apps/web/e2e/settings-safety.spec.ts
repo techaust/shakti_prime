@@ -431,7 +431,7 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
 
     await outcomes
       .getByLabel('Business line', { exact: true })
-      .selectOption({ label: 'Farmer Pumps' });
+      .selectOption({ label: 'Farmer pumps' });
     await question.getByRole('button', { name: 'Leave' }).click();
     await expect(outcomes.getByLabel('Business line', { exact: true })).toHaveValue('farmer_pumps');
     await expect(outcomes.getByRole('button', { name: 'Save outcomes' })).toBeEnabled();
