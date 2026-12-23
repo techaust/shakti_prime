@@ -341,8 +341,8 @@ function ConnectorCard({
                     title: t('retireTitle'),
                     body: t('retireBody', {
                       name: connector.name,
-                      hint: connector.keyHint,
-                      newHint: next,
+                      keyHint: connector.keyHint,
+                      nextKeyHint: next,
                     }),
                     confirm: t('retire'),
                     done: t('oldKeyOff'),

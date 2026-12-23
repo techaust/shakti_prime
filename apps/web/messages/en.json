@@ -11691,7 +11691,7 @@
     "groupNote": "The connector serves every company in the group. To set one up, change its keys, turn it off or publish a version, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
     "groupAsk": "The connector serves every company in the group. Ask an Executive who works in every company to set one up, change its keys, turn it off or publish a version.",
     "retireTitle": "Turn the old key off?",
-    "retireBody": "After this only the new key, which ends with {newHint}, works. If {name} still uses the old one, which ends with {hint}, its records stop coming in until the new key is typed into its setup. A key that is turned off cannot be turned on again.",
+    "retireBody": "After this only the new key, which ends with {nextKeyHint}, works. If {name} still uses the old one, which ends with {keyHint}, its records stop coming in until the new key is typed into its setup. A key that is turned off cannot be turned on again.",
     "revokeTitle": "Turn off {name}?",
     "revokeBody": "Its keys stop working and no more Tally records come in through it. It cannot be turned on again: you would set up a new connector and type its key in on the office computer. Records already here stay.",
     "unlinkTitle": "Unlink {tally}?",

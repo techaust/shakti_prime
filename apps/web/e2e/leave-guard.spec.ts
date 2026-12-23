@@ -160,10 +160,10 @@ test.describe("leaving a role's changes, for the Executive", () => {
     context,
   }) => {
     const leads = await openRole(page);
-    const chosen = await change(page);
-    // The question's own code comes with the first change, before anything is asked.
+    // The question's own code came with the page, before anything was changed or asked.
     await page.waitForLoadState('networkidle');
     await context.setOffline(true);
+    const chosen = await change(page);
     await page.getByRole('link', { name: 'All roles' }).click();
     await expect(question(page)).toBeVisible();
     await question(page).getByRole('button', { name: 'Keep editing' }).click();
@@ -174,28 +174,31 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
   });
 
-  test('with no signal since before the first change the browser asks instead', async ({
+  test('a question whose code did not arrive holds the page and comes at the next press', async ({
     page,
-    context,
   }) => {
-    const leads = await openRole(page);
-    await page.waitForLoadState('networkidle');
-    await context.setOffline(true);
-    const chosen = await change(page);
-    const words: string[] = [];
-    page.on('dialog', (dialog) => {
-      words.push(dialog.message());
-      void dialog.dismiss();
+    let lost = true;
+    let stopped = 0;
+    await page.route('**/_next/static/chunks/*.js', async (route) => {
+      const answer = await route.fetch();
+      // The question's words are read from the catalogue under this name, by its code alone.
+      if (lost && (await answer.text()).includes('common.unsaved')) {
+        stopped += 1;
+        return route.abort('connectionfailed');
+      }
+      return route.fulfill({ response: answer });
     });
+    const leads = await openRole(page);
+    const chosen = await change(page);
     await page.getByRole('link', { name: 'All roles' }).click();
-    await expect.poll(() => words.length).toBe(1);
-    expect(words[0]).toContain('Leave without saving?');
+    await expect.poll(() => stopped).toBeGreaterThan(0);
+    await expect(question(page)).toHaveCount(0);
     await expect(leads).toHaveValue(chosen);
-    // Once the signal is back the question is the app's own.
-    await context.setOffline(false);
+    expect(new URL(page.url()).pathname).toBe(ROLE);
+    lost = false;
     await page.getByRole('link', { name: 'All roles' }).click();
     await expect(question(page)).toBeVisible();
-    expect(words).toHaveLength(1);
+    await expect(leads).toHaveValue(chosen);
   });
 
   test("a link in the phone's menu asks and closes the menu", async ({ page }) => {

@@ -1,8 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LeaveQuestion } from './confirm-dialog';
 import { HISTORY_MOVE } from './history-first';
 import { leavesFor } from './leaving';
@@ -32,7 +31,6 @@ export function useLeaveGuard(unsaved: boolean): {
   ask: (leave: () => void) => void;
   question: ReactNode;
 } {
-  const t = useTranslations('common.unsaved');
   const router = useRouter();
   const held = useRef<UnsavedPart | undefined>(undefined);
   const [leaving, setLeaving] = useState<(() => void) | undefined>();
@@ -47,24 +45,16 @@ export function useLeaveGuard(unsaved: boolean): {
     leaving?.();
   }
 
-  // Its code comes with the first change, since with no signal it could not come when it is asked.
-  // Asked with no signal since before that change, the browser's own question stands in.
-  const notArrived = useEffectEvent(() => {
-    if (leaving === undefined) return;
-    if (window.confirm(`${t('title')}\n\n${t('body')}`)) leave();
-    else stay();
-  });
+  // Its code comes as the screen opens, since with no signal it could not come when it is asked;
+  // if it did not, each press asks for it again, and it is shown once it is here.
   useEffect(() => {
-    if (!unsaved) return;
     import('./confirm-dialog').then(
       (m) => {
         setQuestion(() => m.LeaveQuestion);
       },
-      () => {
-        notArrived();
-      },
+      () => undefined,
     );
-  }, [unsaved, leaving]);
+  }, [leaving]);
 
   useEffect(() => {
     if (!unsaved) return;
