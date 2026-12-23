@@ -1,5 +1,6 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { cutAtLastPart } from '../dates';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { withUploads } from '../test/with-uploads';
@@ -383,7 +384,7 @@ describe('the Material screen', () => {
           />
         </SyncEngineProvider>,
       );
-      expect(await screen.findByText('SMP/DC/2026-27/0007')).toBeTruthy();
+      expect(await screen.findByText(cutAtLastPart('SMP/DC/2026-27/0007'))).toBeTruthy();
       expect(screen.getByText('Suresh')).toBeTruthy();
       expect(screen.getByText(/SP5-0001/)).toBeTruthy();
       const number = 7;

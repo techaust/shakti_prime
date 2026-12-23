@@ -7,7 +7,7 @@ import type * as device from '../capture/device';
 import { t } from '../i18n';
 import type { OutboxModel, PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
-import { whole } from '../dates';
+import { cutAtLastPart, whole } from '../dates';
 import { fakeCapture } from '../test/fake-capture';
 import {
   checklistRecord,
@@ -116,6 +116,9 @@ async function twoJobs() {
 }
 type Opened = Awaited<ReturnType<typeof twoJobs>>;
 
+/** A job's or a delivery's number as the page writes it in very large text, as these tests run. */
+const shown = (no: string) => cutAtLastPart(no.startsWith('CH/') ? no : whole(no));
+
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 
 /** The way back above the title, to the job by its customer, and from the job to Today. */
@@ -161,7 +164,7 @@ const WAYS: Record<string, (opened: Opened, job: Job, work: string) => Promise<v
   },
   'a notice that opens the job': async ({ phone }, job, work) => {
     await phone.tapNotice(job.id);
-    await screen.findByText(new RegExp(whole(job.no)));
+    await screen.findByText(new RegExp(shown(job.no)));
     await openWork(work);
   },
 };
@@ -331,14 +334,14 @@ describe('two jobs, one phone', () => {
         await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
         expect(screen.getByRole('button', { name: 'shutter' })).toBeTruthy();
         await change(opened, b, work);
-        await screen.findByText('CH/0002');
+        await screen.findByText(shown('CH/0002'));
         expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
         await phone.today();
         await openJob(a, work);
-        await screen.findByText('CH/0001');
+        await screen.findByText(shown('CH/0001'));
       }
       await fromToday(b, work);
-      await screen.findByText('CH/0002');
+      await screen.findByText(shown('CH/0002'));
       await press(TAKE.material);
       await press('shutter');
       await screen.findByText(t('material.photoTaken'));
@@ -364,7 +367,7 @@ describe("a job's work", () => {
           if (i > 0) await openWork(work);
           expect(
             await screen.findByText(
-              t('jobs.line', { name: `${customer}, Kishangarh`, number: whole(job.no) }),
+              t('jobs.line', { name: `${customer}, Kishangarh`, number: shown(job.no) }),
             ),
           ).toBeTruthy();
           if (i % 2 === 0) await back();
@@ -372,7 +375,7 @@ describe("a job's work", () => {
           // The job itself, by its customer as the title and the steps under it.
           expect(await screen.findByRole('header', { name: customer })).toBeTruthy();
           expect(screen.getByRole('header', { name: t('jobs.steps') })).toBeTruthy();
-          expect(screen.getByText(new RegExp(whole(job.no)))).toBeTruthy();
+          expect(screen.getByText(new RegExp(shown(job.no)))).toBeTruthy();
         }
         // From the job, Back is Today, both ways.
         if (job === a) await back();
