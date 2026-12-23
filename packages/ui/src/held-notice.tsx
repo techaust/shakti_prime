@@ -28,7 +28,7 @@ export interface HeldNoticeProps {
     HTMLAttributes<HTMLElement>,
     'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur'
   >;
-  /** What will happen and when: "The reply goes in 7 seconds". */
+  /** What will happen and when, without a full stop: "The reply goes in 7 seconds". */
   text: (seconds: number) => string;
   /** That the clock waits for the person: "The clock stands still while you are here." */
   hint: string;

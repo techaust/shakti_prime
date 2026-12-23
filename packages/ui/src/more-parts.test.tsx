@@ -310,10 +310,12 @@ describe('Fold', () => {
     );
     expect(fold).toMatch(/^<details class="[^"]*"><summary/);
     expect(fold).toMatch(/<span[^>]*>Earlier rates<\/span><span[^>]*>2<\/span><\/summary>/);
-    expect(html(
+    expect(
+      html(
         <Fold title="Notes" open>
           One
         </Fold>,
-      )).toMatch(/^<details open=""/);
+      ),
+    ).toMatch(/^<details open=""/);
   });
 });

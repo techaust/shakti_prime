@@ -71,7 +71,7 @@ export function LimitBar(props: LimitBarProps) {
         <span className="min-w-0 font-medium break-words">{label}</span>
         <span className="text-text-muted text-body-dense min-w-0 tabular-nums">{text}</span>
       </div>
-      <div aria-hidden className="relative py-0.5">
+      <div aria-hidden className="relative forced-color-adjust-none py-0.5">
         <div className="bg-surface-3 relative flex h-2 gap-0.5 overflow-hidden rounded-full">
           {layout.parts.map((share, i) => (
             <span
@@ -98,10 +98,13 @@ export function LimitBar(props: LimitBarProps) {
         <ul className="text-body-dense flex flex-wrap gap-x-4 gap-y-0.5">
           {parts.map((part, i) => (
             <li key={part.id} className="flex min-w-0 items-baseline gap-1.5">
-              <span aria-hidden className={join('size-2 shrink-0 rounded-sm', PART[i])} />
+              <span
+                aria-hidden
+                className={join('size-2 shrink-0 forced-color-adjust-none rounded-sm', PART[i])}
+              />
               <span className="min-w-0 break-words">
                 <span className="text-text-muted">{part.name}</span>{' '}
-                <span className="tabular-nums">{part.text}</span>
+                <span className="whitespace-nowrap tabular-nums">{part.text}</span>
               </span>
             </li>
           ))}

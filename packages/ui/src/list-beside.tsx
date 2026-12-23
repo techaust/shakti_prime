@@ -82,7 +82,7 @@ export function ListBeside({
 
   return (
     <div className="@container min-w-0">
-      <div className="grid min-w-0 items-start gap-6 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section
           ref={listBox}
           aria-label={listLabel}

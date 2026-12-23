@@ -57,6 +57,9 @@ export interface SuggestBoxProps<T> {
   maxLength?: number;
 }
 
+/** Room for the first two or three, in pixels. */
+const LEAST_ROOM = 150;
+
 const canPopOver = () => 'popover' in HTMLElement.prototype;
 
 /**
@@ -95,7 +98,7 @@ export function SuggestBox<T>({
 
   const place = () => {
     const box = root.current?.getBoundingClientRect();
-    if (box === undefined || popup.current === null) return;
+    if (box === undefined || popup.current === null) return 0;
     const seen = window.visualViewport;
     const found = suggestPlace(
       box,
@@ -115,6 +118,7 @@ export function SuggestBox<T>({
       width: px(found.width),
       maxHeight: px(found.maxHeight),
     });
+    return found.maxHeight;
   };
   // The page may move the box at any time, so every drawing puts the list beside it again.
   useLayoutEffect(() => {
@@ -124,10 +128,10 @@ export function SuggestBox<T>({
     if (!open) return undefined;
     // The browser's top layer: no dialog clips the list and nothing covers it, and it is still
     // inside the dialog for the keyboard and for a screen reader.
-    if (canPopOver()) popup.current?.showPopover();
-    place();
-    // With the keyboard open there may be no room on either side: the box goes to the top.
-    if ((popup.current?.offsetHeight ?? 0) < (popup.current?.scrollHeight ?? 0)) {
+    const list = popup.current;
+    if (canPopOver() && list?.matches(':popover-open') === false) list.showPopover();
+    // With a phone's keyboard open there may be no room on either side: the box goes to the top.
+    if (place() < LEAST_ROOM) {
       root.current?.scrollIntoView({ block: 'start' });
       place();
     }

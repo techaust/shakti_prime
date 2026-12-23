@@ -34,11 +34,12 @@ export function BesideRow({
         'data-beside-row': id,
         'aria-current': chosen ? 'true' : undefined,
         className: join(
-          'flex w-full min-w-0 flex-col gap-0.5 rounded-md border-l-2 px-3 py-2 text-left break-words',
+          'flex w-full min-w-0 flex-col gap-0.5 rounded-md py-2 pr-3 text-left break-words',
           'max-md:min-h-control-phone justify-center transition-colors duration-(--motion-fast) ease-out',
           // The list clips what leaves it, so the ring stands inside the row.
           'focus-visible:-outline-offset-2',
-          chosen ? 'border-accent bg-accent-soft' : 'hover:bg-highlight border-transparent',
+          // Its bar is there only when chosen: a contrast theme would draw a clear one too.
+          chosen ? 'border-accent bg-accent-soft border-l-2 pl-3' : 'hover:bg-highlight pl-3.5',
         ),
       })}
     </li>

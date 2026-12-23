@@ -482,7 +482,7 @@ export async function PartsGallery({ panel }: { panel: string }) {
         <LimitBar
           label={t('limit.travel')}
           text={t('limit.travelText')}
-          value={11_500}
+          value={11_200}
           limit={10_000}
           overText={t('limit.travelOver')}
         />
