@@ -5,7 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { AccountDuplicates } from './account-duplicates';
 
-vi.mock('../../actions/duplicates', () => ({}));
+vi.mock('../../actions/duplicates', () => ({
+  listAccountDuplicates: vi.fn(),
+  unmergeCustomers: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 function render(merge: Pick<CustomerMergeSummaryDto, 'mergedAccountName' | 'undoable'>): string {

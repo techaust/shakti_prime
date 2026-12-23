@@ -369,7 +369,7 @@ describe('the files an erasure removed', () => {
                 'image/jpeg', 3, ${'c'.repeat(64)}, 'ready', ${exec.id}, ${merged.accountId})`,
     );
     await store.put(key, new Uint8Array([0xff, 0xd8, 0xff]), 'image/jpeg');
-    await executeCommand(exec, { entityIds: [1, 2, 3, 4], requestId: newId() }, mergeCustomers, {
+    await executeCommand(exec, { entityIds: [1], requestId: newId() }, mergeCustomers, {
       entityId: 1,
       keptAccountId: asks.accountId,
       mergedAccountId: merged.accountId,
