@@ -601,6 +601,34 @@ describe('Integration Health and Process again', () => {
     expect(reader?.ok).toBe(true);
   });
 
+  it('Process again needs every active company, or the company the delivery was filed under', async () => {
+    const replay = (id: string, companies?: readonly number[]) =>
+      asPrincipal(
+        principalFor('executive', companies),
+        async ({ tx }) =>
+          (await tx.execute(sql`select * from app.webhook_replay(${id}::uuid)`)) as unknown[],
+      );
+    const failed = async (entityId: number | null) => {
+      const id = await delivery('meta_leadgen');
+      const [lease] = await claim(id);
+      await mark(id, lease?.lease ?? '', 'failed', 'payload_unreadable');
+      await asMigrator((m) => m`update webhook_inbox set entity_id = ${entityId} where id = ${id}`);
+      return id;
+    };
+    const unfiled = await failed(null);
+    const filed = await failed(2);
+    for (const [id, companies] of [
+      [unfiled, [2]],
+      [unfiled, [1, 2, 3]],
+      [filed, [1]],
+    ] as const) {
+      expect(await failure(replay(id, companies))).toMatch(/outside the request/);
+      expect((await row(id))?.failed_at).not.toBeNull();
+    }
+    expect(await replay(filed, [2])).toHaveLength(1);
+    expect(await replay(unfiled)).toHaveLength(1);
+  });
+
   it('Process again clears a failure once; a row that has not failed answers nothing', async () => {
     const id = await delivery('meta_leadgen');
     const [lease] = await claim(id);
