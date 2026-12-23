@@ -26,7 +26,7 @@ import {
   scheduleBoard,
   scheduleQueueQuery,
 } from '../../src/queries/projects/schedule-board';
-import { projectVisitsQuery } from '../../src/queries/projects/project-visits';
+import { projectVisitsQuery, visitsToComeQuery } from '../../src/queries/projects/project-visits';
 import { istMidnight } from '../../src/projects/schedule';
 
 const PREFIX = 'SCX/';
@@ -242,6 +242,10 @@ async function main(): Promise<void> {
       sql`explain (analyze, buffers, costs off) ${own}`,
     )) as unknown as Record<string, string>[];
     print("Project Manager, one project's visits, for its page", ownRows);
+    const toCome = (await ctx.tx.execute(
+      sql`explain (analyze, buffers, costs off) ${visitsToComeQuery(ctx, 1, busiest?.projectId ?? '')}`,
+    )) as unknown as Record<string, string>[];
+    print("Project Manager, how many visits a project's end cancels, for its question", toCome);
   });
   await explainAs('Project Manager, the steps waiting for a visit', scheduleQueueQuery(1));
   // app.schedule_busy()'s body as its owner runs it (a definer), for the board's 30 engineers over
