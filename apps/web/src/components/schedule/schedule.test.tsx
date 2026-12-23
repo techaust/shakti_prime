@@ -325,7 +325,12 @@ describe('what a project’s page says of its visits', () => {
     endsAt: slot.endsAt,
     state: 'confirmed' as const,
   };
-  const page = { projectId: slot.projectId, projectNo: slot.projectNo, next: null };
+  const page = {
+    projectId: slot.projectId,
+    projectNo: slot.projectNo,
+    next: null,
+    passed: [],
+  };
 
   it('says who comes and when, and that a proposed visit is not booked yet', () => {
     const html = render(
@@ -366,5 +371,43 @@ describe('what a project’s page says of its visits', () => {
     expect(done).toContain(
       'Site survey: the last visit was on 02-12-2026, 10:30 to 11:30, with Ravi.',
     );
+  });
+
+  it('says that a visit’s time has passed with nothing recorded, never that it is booked', () => {
+    const html = render(
+      <ProjectVisits
+        visits={{
+          ...page,
+          open: [],
+          passed: [visit, { ...visit, id: OTHER_SLOT, state: 'proposed' }],
+          lastDone: null,
+        }}
+      />,
+    );
+    expect(html).toContain('No visit is booked.');
+    expect(html).toContain(
+      'Site survey: the visit of 02-12-2026, 10:30 to 11:30, with Ravi has passed and is not recorded as done.',
+    );
+    expect(html).toContain(
+      'Site survey: the visit proposed for 02-12-2026, 10:30 to 11:30, with Ravi has passed and was never confirmed.',
+    );
+    expect(html).not.toContain('a visit is booked');
+    expect(html).not.toContain('still needs to be confirmed');
+  });
+
+  it('of an ended project names each visit left booked and where to cancel it, else says nothing', () => {
+    const left = render(
+      <ProjectVisits ended visits={{ ...page, open: [visit], lastDone: null }} />,
+    );
+    expect(left).toContain(
+      'Site survey: a visit is booked for 02-12-2026, 10:30 to 11:30, with Ravi.',
+    );
+    expect(left).toContain(
+      'This project has ended, but its visits stay until they are cancelled on the visit schedule.',
+    );
+    const none = render(
+      <ProjectVisits ended visits={{ ...page, open: [], lastDone: { ...visit, state: 'done' } }} />,
+    );
+    expect(none).toBe('');
   });
 });

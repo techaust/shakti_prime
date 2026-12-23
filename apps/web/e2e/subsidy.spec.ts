@@ -65,6 +65,9 @@ test.describe('as the Project Manager, the feasibility approval', () => {
     await (await hydrated(page.getByRole('button', { name: 'Cancel project' }))).click();
     const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
     await expect(cancel).toContainText('This cancels the whole project, with its subsidy steps.');
+    await expect(cancel).toContainText(
+      'Visits already booked stay until you cancel them on the visit schedule.',
+    );
     await cancel.getByRole('button', { name: 'Cancel project' }).click();
     const missing = cancel.getByText('Write the reason, at least 3 characters.');
     await expect(missing).toBeVisible();

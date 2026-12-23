@@ -26,7 +26,11 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { draftProject } from '../../src/commands/projects/create-project';
-import { completeMilestone, holdProject } from '../../src/commands/projects/move-project';
+import {
+  cancelProject,
+  completeMilestone,
+  holdProject,
+} from '../../src/commands/projects/move-project';
 import { saveCrew } from '../../src/commands/projects/schedule-crews';
 import {
   cancelSlot,
@@ -39,6 +43,7 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../../src/commands/projects/schedule-unavailability';
+import { bookVisit } from '../../src/commands/projects/visit-book';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { projectVisits, visitContact } from '../../src/queries/projects/project-visits';
 import {
@@ -49,6 +54,8 @@ import {
   scheduleQueue,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
+import { decodeCursor, encodeCursor } from '../../src/sync/cursor';
+import { syncPull } from '../../src/sync/pull';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -1281,6 +1288,76 @@ describe('a project’s own visits', () => {
     });
   });
 
+  it('one whose time has passed is not said to be booked, whether it was confirmed or not', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const book = (from: string, to: string) =>
+      run<ScheduleSlotDto>(
+        manager,
+        proposeSlot,
+        visit(project, { engineerId: engineer.id }, from, to),
+      );
+    const [confirmed, proposed, ahead] = [
+      await book('08:00', '09:00'),
+      await book('10:00', '11:00'),
+      await book('14:00', '15:00'),
+    ];
+    await run(manager, confirmSlot, { entityId: E, slotId: confirmed.id });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [id, days] of [
+          [confirmed.id, 20],
+          [proposed.id, 2],
+        ] as const) {
+          await tx`update schedule_slots set starts_at = now() - make_interval(days => ${days}),
+                                             ends_at = now() - make_interval(days => ${days}, hours => -1)
+                    where id = ${id}`;
+        }
+      }),
+    );
+    const read = await visitsOf(manager, project);
+    expect(read.open.map((v) => v.id)).toEqual([ahead.id]);
+    expect(read.passed.map((v) => [v.id, v.state])).toEqual([
+      [confirmed.id, 'confirmed'],
+      [proposed.id, 'proposed'],
+    ]);
+    // One under way is still a booked visit, until its time ends.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set starts_at = now() - interval '10 minutes',
+                                           ends_at = now() + interval '50 minutes'
+                  where id = ${confirmed.id}`;
+      }),
+    );
+    expect((await visitsOf(manager, project)).open.map((v) => v.id)).toEqual([
+      confirmed.id,
+      ahead.id,
+    ]);
+  });
+
+  it('a project that ended still names the visits left booked, and each can then be cancelled', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      bookVisit,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    await run(manager, cancelProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'schedule suite',
+    });
+    expect(await visitsOf(manager, project)).toMatchObject({
+      next: null,
+      open: [{ id: slot.id, state: 'confirmed' }],
+    });
+    await run(manager, cancelSlot, { entityId: E, slotId: slot.id, reason: 'schedule suite' });
+    expect((await visitsOf(manager, project)).open).toEqual([]);
+  });
+
   it('are not found by an engineer who is not on it or by another company, and refused without projects.read', async () => {
     const project = await makeProject();
     await expect(visitsOf(await person('field_engineer'), project)).rejects.toMatchObject(missing);
@@ -1340,5 +1417,50 @@ describe('a project’s own visits', () => {
       await expect(contactOf(who)).rejects.toMatchObject({ code: 'forbidden' });
     }
     await expect(contactOf(otherManager)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('a visit on the engineer’s phone', () => {
+  it('is read again by a phone that kept it before it named a stage', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      bookVisit,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    // Within the days the phone keeps, and unchanged since well before its last round.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots
+                    set starts_at = now() + interval '1 day', ends_at = now() + interval '25 hours',
+                        created_at = now() - interval '1 day', updated_at = now() - interval '1 day',
+                        confirmed_at = now() - interval '1 day'
+                  where id = ${slot.id}`;
+        await tx`update projects set created_at = now() - interval '2 days'
+                  where id = ${project.projectId}`;
+      }),
+    );
+    const cursorKey = new Uint8Array(32);
+    const visits = async (since?: string) => {
+      const pulled = await asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since }));
+      if (pulled.kind !== 'changes') throw new Error(pulled.kind);
+      const { changes, nextCursor } = pulled.response;
+      return {
+        nextCursor,
+        ids: changes.filter((c) => c.collection === 'schedule_slots').map((c) => c.id),
+      };
+    };
+    const first = await visits();
+    expect(first.ids).toEqual([slot.id]);
+    expect((await visits(first.nextCursor)).ids).toEqual([]);
+    // The same phone, as it stood with the visits in their first shape.
+    const owner = { personId: engineer.id, entityIds: [E] };
+    const base = decodeCursor(first.nextCursor, owner, cursorKey)?.base;
+    if (!base) throw new Error('the round did not finish');
+    const covered = base.covered.map((code) => code.replace(/^ss\d+$/, 'ss1'));
+    const older = encodeCursor({ base: { ...base, covered } }, owner, cursorKey);
+    expect((await visits(older)).ids).toEqual([slot.id]);
   });
 });

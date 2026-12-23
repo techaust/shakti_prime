@@ -1728,6 +1728,8 @@ export const PROJECT_VISIT_JOURNEY = {
     'desktop-dark': 'Journey rooftop crew two',
     phone: 'Journey rooftop crew three',
   },
+  /** The day of the second visit, still booked when its project is cancelled. */
+  againDay: { 'desktop-light': '11-08-2098', 'desktop-dark': '12-08-2098', phone: '13-08-2098' },
   customer: 'Journey rooftop visit customer',
   village: 'Journey rooftop visit village',
 } as const;

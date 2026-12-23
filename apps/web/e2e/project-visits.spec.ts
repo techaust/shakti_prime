@@ -111,6 +111,30 @@ test.describe('as the Project Manager', () => {
     await page.getByRole('link', { name: `Book a visit for ${projectNo}` }).click();
     await expect(form.getByText(`${projectNo} · Survey`)).toBeVisible();
     await expect(form.getByLabel('Engineer or crew')).toHaveValue('');
+    const again = PROJECT_VISIT_JOURNEY.againDay[project];
+    await form.getByLabel('Engineer or crew').selectOption({ label: crew });
+    await form.getByLabel('Day').fill(again);
+    await form.getByLabel('Starts at').fill('11:00');
+    await form.getByRole('button', { name: 'Book visit' }).click();
+    await expect(page.getByText('Visit booked.')).toBeVisible();
+
+    // The project is cancelled; its page still names the visit left on the schedule.
+    await page.goto(`${projectPage}?tab=subsidy`);
+    await (await hydrated(page.getByRole('button', { name: 'Cancel project' }))).click();
+    const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
+    await cancel.getByLabel('Reason').fill('The customer moved away');
+    await cancel.getByRole('button', { name: 'Cancel project' }).click();
+    await expect(page.getByText('Project cancelled.')).toBeVisible();
+    await expect(
+      page.getByText(`Survey: a visit is booked for ${again}, 11:00 to 12:00, with ${crew}.`),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'This project has ended, but its visits stay until they are cancelled on the visit schedule.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: `Book a visit for ${projectNo}` })).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('a project’s page says which visit is booked, and Book a visit opens with the project chosen', async ({

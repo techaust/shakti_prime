@@ -53,6 +53,8 @@ test.describe('as the Project Manager, a drafted project', () => {
     await (await hydrated(page.getByRole('button', { name: 'Mark done' }))).click();
     const survey = page.getByRole('dialog', { name: 'Mark Site survey as done' });
     await expect(survey).toContainText("It can't be opened again.");
+    await expect(survey).toContainText('A visit still booked for this step stays booked.');
+    await expect(survey).not.toContainText('WhatsApp');
     await expectNoAxeViolations(page);
     await survey.getByRole('button', { name: 'Cancel' }).click();
     await expect(survey).toBeHidden();
@@ -79,6 +81,16 @@ test.describe('as the Project Manager, a drafted project', () => {
         .filter({ hasText: 'Material dispatched' })
         .getByText('Done', { exact: true }),
     ).toBeVisible();
+
+    // Installation tells the customer, so its question says so; it is left open here.
+    await page.getByRole('button', { name: 'Mark done' }).click();
+    const installation = page.getByRole('dialog', { name: 'Mark Installation as done' });
+    await expect(installation).toContainText(
+      'The customer is then told on WhatsApp, if that message is set up.',
+    );
+    await expectNoAxeViolations(page);
+    await installation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(installation).toBeHidden();
 
     // On hold with a reason, then resumed.
     await page.getByRole('button', { name: 'Put on hold' }).click();
