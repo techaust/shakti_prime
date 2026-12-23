@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
-| State | built to the early check by seat 4, 23-12-2026 |
-| Next step | the lead reads the early check; then the forms, the page, points 8 and 9 and the journeys |
+| State | everything of the brief built by seat 4, 23-12-2026; **the database suite has not run on the last merge**: it cannot start on the slot's used database |
+| Next step | a fresh database for the slot, then the whole `pnpm test:security` and the journeys named in the report, then `done` |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
@@ -294,5 +294,74 @@ No new index is needed. One run each on this VM; the command was timed with the 
 - The slot's database is aged by two whole runs. **The journeys need a fresh one before the next part.**
 
 **Skills loaded:** `add-command`, `add-table`. No server was started.
+
+### 23-12-2026, seat 4 (cloud, Opus 5.6 at high): everything built, a fresh database needed
+
+**Every point is built, but the slice is not reported done: `packages/db`'s security suite has not passed since the early check.** It cannot start on the slot's database after the journeys: its set-up inserts the quote series SS/Q 2026-27 of company 1, which the journeys' seed has made too (`document_sequences_series_unique`). The last merge brought a migration, a grant and new lists for that very suite. **Asked for: a fresh database on 54331; then the whole `pnpm test:security`, and after it, or on another fresh one, the journeys.**
+
+**Taken in:** `origin/fix/fu-imports-truth` at `a75669fcd` (`823178bc1`) and again at `526bbfeed`; `fix/fu-group-writes` at its report of the fixes, `a6a93f5c9` (`647eea43b`), not at its later tip, which carries the queue of another slice. Ours are now 0425 (fu-group-writes), 0426 and 0427 (this slice), 0428 (`fu_group_writes_people`). Neither branch redefines a function or policy of 0426 or 0427. Not taken in: `fix/fu-imports-truth` at `b17099fb1` and `main` at `9c6bf2371`, which moved meanwhile, and `fix/fu-settings-safety`, which is not finished, so its guard for a half-done form is not on these forms.
+
+**The migrations from nothing:** the empty database took all 428 files to 0427 in one run, then the seed; `teams` had 0 rows. `apps/web/tests/sync.test.ts` alone on it: 15 of 15 passed, "pages a round" too. 0428 then ran on top of them, not yet from nothing.
+
+**What was built since the early check**
+
+| Point | What | Where |
+|---|---|---|
+| 3 | A Team field under each company with a role, in the invitation and in Change roles: its live teams and No team. A team is sent only when it was changed, so a change of role keeps it. The line under it says how many open leads go along, that Move all leads comes first if they should stay, and that no team lead will see the work under No team. The invitation says that somebody already invited gets a new link only | `components/users/roles-field.tsx`, `user-dialogs.tsx`, `screens/user-roles.ts` |
+| 6 | "Without a team, this person sees only their own work." at once, without stopping the save. Team members shows the team beside each role, and No team where one is needed. The Teams page lists who needs one, then who takes calls and has none | `users-screen.tsx`, `components/teams/` |
+| 7 | `/admin/teams`: list, Add a team, Rename, Archive, the people of a team, each opening their row in Team members (`?person=`); menu, loading, help | `app/(bos)/admin/teams/`, `components/teams/`, `actions/teams.ts`, `queries/admin/teams.ts` |
+| 8 | Targets says where teams are made, or whom to ask; Calling, Converting and Lead converters say that the person is in no team, with Home's sentence, now `common.notInTeam` | `screens/in-team.ts` and the four screens |
+| 9 | DEPLOY §4 steps 5 and 6, the cutover's rows (with a check at Sat 12:30, and the Executive on Sunday 10:00), the acceptance tests of the Executive (now 13 steps) and the Sales Team Lead, the test accounts, SECURITY §3.1, DATABASE | the documents |
+| Decision 5 | A sizing nobody can review says so in its result and stays on the customer's page until one is reviewed or within limits | `record-sizing.ts`, `latest-sizing.ts`, `account-screen.tsx` |
+| Decision 7 | A refusal's `details.people` reaches the screen as `count`: "2 people are still in this team" | `actions/result.ts`, `use-command.ts` |
+
+**Tests added:** `queries/teams.test.ts` 9, reader-parity 4 reads, `sizing.test.ts` 1, `actions.test.ts` 1, `result.test.ts` 1; `teams.test.tsx` 8, `in-team.test.ts` 2, `account-screen.test.tsx` 2 (the review line the early check named as missing), `sizing.test.tsx` 1, `user-roles.test.ts` grown to the team, `e2e/support/mail.test.ts` 2; `e2e/teams.spec.ts` 3.
+
+**The journeys** make a team and three people through the screens alone, in RCREF: each person opens the link their invitation mailed. That link is only in the server's output, which CI already keeps in `apps/web/next.log`; `playwright.config.ts` and `e2e:snap` now keep it there too.
+
+**Checks**
+- `pnpm typecheck` 12 of 12; `pnpm lint` and `pnpm format:check` clean; `pnpm copy-lint` clean; `db:generate` no changes; `db:docs` and `machines:docs` no difference; the links: one orphan, `fu-group-writes.md`, not this slice's.
+- `pnpm test`: every workspace passed but two cases of `account-screen.test.tsx`, whose fixture lacked the field the merge added; mended, and `web`'s components and screens passed again, 627.
+- `pnpm test:security`, whole, **before the merge of `a6a93f5c9`: it did not pass.** `packages/domain` 2,850 passed, 5 failed and one file did not start; `packages/db` gave no result; `web`, run by itself, 799 passed and 2 failed.
+- After that merge: 14 files of `packages/domain` (its security folder, teams, customers, tags, lists) 314 passed; `web`'s `actions.test.ts` 47 passed; `packages/db` could not start.
+- Journeys, without comparing pictures: `teams.spec.ts` passed on all three projects, before and after the merge, but for its new picture, which has no baseline. Eighteen files before the merge: 336 passed, 8 failed. Seven files after it: 164 passed, 7 failed.
+
+**The failures, and what shows their cause.** None has been seen to pass on a clean database in this lane.
+
+| Failure | Evidence |
+|---|---|
+| `tax.test.ts` does not start | the same quote series, made by the seed at 14:04 |
+| `attendance-review.test.ts`, 2 | "Salary sheet journeys holiday" stands on 06-10-2026 in company 2, made by a journey at 14:14 |
+| `inventory-home.test.ts`, 2 | the two dispatches named in the refusal were made at 13:49 and 14:12, during the journeys. The test reads as a General Manager with no `principals` row, which `app.dispatch_order_facts()` refuses once there is a dispatch to read |
+| `sizing.test.ts`, 1 | mine: it left out managers who work in several companies. Mended; passes on this database, 32 |
+| `tally-connector.test.ts`, 2 | they expect no connector release; two stand in the table, and `tally-releases.spec.ts` publishes them. Likely, not proven by a time |
+| `handover.spec.ts`, no Lead Converter, 3 | the lead went to a "test user" team lead of company 2 made at 13:12 by the domain suite (`inbox_items`) |
+| `admin.spec.ts:29`, 3, and the leaver on the phone, 1 | the people looked for are past the first 50 of 1,104 |
+| `leads.spec.ts`, the page's weight, 3 | 58.9 kB with a full page of 50 leads, limit 55; the same page with 3 leads is 46.5. This slice adds about 0.25 kB of words, so a fresh run must confirm it stays under |
+| `admin.spec.ts`, Activity log, 2 | mine: the journeys' invitations made `getByLabel('Person')` match more than the filter. Named exactly now; passed again |
+
+**`EXPLAIN (ANALYZE)`** (`packages/domain/tests/spike/teams-explain.ts`, as an Executive under the policies, 84 teams, 734 people, 1,500 leads of one person, in a transaction never committed, so the planner believes the tables small): the teams 1.7 ms; who has none 0.5 ms; the choice of teams 0.1 ms; the people of a team 0.1 ms on `user_entity_roles_team_idx`; the open leads 0.6 ms; the unreviewed sizings of ten leads 0.2 ms, with no sizing among them. No index was added.
+
+**For the owner's label `checks-ok`:** `js-budget.json` gets the line `/admin/teams`, **210 kB** (measured 199.3, plus 5 %); no limit is raised. `playwright.config.ts` keeps the server's output, as above.
+
+**Pictures for the prep** (none changed here): new, `teams.spec.ts/teams`; changed on every project, `admin.spec.ts/team-members`, `targets.spec.ts/home-executive` (the new entry) and probably `field-phones.spec.ts/team-member-phones`.
+
+**Looked at** in light, dark and at 400 px: the page, Add a team, the people, the invitation, Change roles and Team members. Axe ran on the page and on each but Archive and Rename; the keyboard on Add a team, its return of focus, and the way from a person to their row.
+
+**Decisions the brief did not settle**
+1. Who leads a team is whoever holds the Sales Team Lead role in it and can sign in. The count of people is the archive's: all but those who have left.
+2. "Takes calls" is `calls.log` at own scope, so a Store Manager without a team is listed too.
+3. The list is not paged: a company has a handful of teams.
+4. The Team field is not shown for No access.
+5. A note loads the count of open leads as the form opens and never holds up the save.
+
+**Lines for the go-live pack** (`feat/g7-go-live`, not edited):
+- Go/no-go: "Admin › Teams, with All companies chosen, lists each team with its team lead and nobody who needs a team."
+- Set-up, before the invitations: "Make each company's teams on Admin › Teams; invite each team lead and caller into theirs."
+- Saturday 12:30, before the leads files: the check above, since Move all leads writes the caller's team on each lead.
+- Sunday 10:00: the Executive, not the General Managers, opens Team members and Teams.
+- `app.cutover_counts()`: a line "people with a role that needs a team and none", beside team members.
+
+**Skills loaded:** `add-command`, `add-table`, `web-design-guidelines` (its list is on a site outside the registries, so the design guide was used instead), `vercel-react-best-practices`. One run of mine ended on its time limit and left its server; I stopped it by its process ids. None is running.
 
 ## Review
