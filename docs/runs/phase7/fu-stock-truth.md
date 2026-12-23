@@ -287,6 +287,15 @@ Seat 16's reading of the component is right. I have not found the line of Next.j
 - **Seen in light, dark and phone width:** the approval question with its sentence on the change, the sheet behind it, the sheet after the order had moved on with its notice, and the count's cancel question. The counts list's own notice was checked by the journey, not looked at.
 - **Linux baselines:** none to add to the list above; no journey pictures a dialog changed here.
 
+### 23-12-2026, seat 8 (lane 664): the prep has not started, one question is open
+
+The lane says to stop if the review's fixes left something open. They did, so nothing is merged, renumbered or run yet.
+
+1. **Finding 2, its second half (needs the lead's answer):** shall Approve refuse an order that changed after the person read the question? Seat 11 recommends yes, as a small change of its own that sends the total the person saw (its entry above, with the size and the tests). It changes the approval command, which the brief keeps out of this slice.
+2. **Findings 5 and 6, reported and not built:** the number of lines Post count names can be an old one; Send off under All companies can leave a payment hold untold. No gate is passed in either case.
+
+**Ways on:** (a) prep the slice as it is, with 1 and 2 as follow-ups; or (b) a fix lane for 1 first, then the prep. Recommendation: (a), since the approver's own limit is checked on the real total either way, and the second half stands alone. Any commit on this branch with the answer releases the lane.
+
 ## Review
 
 ### 23-12-2026, seat 16 (lane 649): the review
