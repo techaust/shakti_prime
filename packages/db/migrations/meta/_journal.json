@@ -3051,14 +3051,28 @@
       "idx": 435,
       "version": "7",
       "when": 1798017626731,
-      "tag": "0435_fu_group_writes",
+      "tag": "0435_fu_money_expense_receipts",
       "breakpoints": true
     },
     {
       "idx": 436,
       "version": "7",
+      "when": 1798017627731,
+      "tag": "0436_fu_money_expense_receipts_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 437,
+      "version": "7",
+      "when": 1798017628731,
+      "tag": "0437_fu_group_writes",
+      "breakpoints": true
+    },
+    {
+      "idx": 438,
+      "version": "7",
       "when": 1798030772428,
-      "tag": "0436_fu_group_writes_people",
+      "tag": "0438_fu_group_writes_people",
       "breakpoints": true
     }
   ]

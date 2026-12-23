@@ -1,6 +1,6 @@
 {
-  "id": "5c525050-6fc9-4f45-a3a7-cc2be31d6621",
-  "prevId": "51412069-1095-4a09-8761-3cde57b0d64b",
+  "id": "5203a51b-4b63-46dc-b9ec-d933b4ffa1d7",
+  "prevId": "90fbceee-6e67-48ff-8590-e841268c08e5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13023,6 +13023,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "receipt_released": {
+          "name": "receipt_released",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -13062,6 +13069,22 @@
             }
           ],
           "isUnique": true,
+          "where": "not \"expense_lines\".\"receipt_released\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expense_lines_receipt_idx": {
+          "name": "expense_lines_receipt_idx",
+          "columns": [
+            {
+              "expression": "receipt_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

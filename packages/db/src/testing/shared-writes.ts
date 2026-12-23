@@ -248,6 +248,10 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
   drop_anonymised_agent_traces: { writes: ['agent_run_traces'], reason: ERASED },
   drop_anonymised_voice_commands: { writes: ['voice_commands'], reason: ERASED },
   // The company of the row that set it off.
+  expense_receipts_release: {
+    writes: ['expense_lines'],
+    reason: 'The receipts of the claim just turned down are let go: its own lines, in its company.',
+  },
   job_budget_on_confirm: { writes: ['job_budgets'], reason: "The budget of the order's own job." },
   job_cost_from_charge: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_movement: { writes: ['job_cost_entries'], reason: JOB_COST },
