@@ -5,9 +5,9 @@
 | Branch | `fix/fu-test-suites` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A from the lead's answer of 23-12-2026, with two reviews ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the security suites' own truth, and the group rule in five definers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026; the fix round (lane 599) and the prep (lane 600) by seat 20, Opus 5.6 at high, 23-12-2026 |
-| State | prepped on `main` `fcae5097c`: every check, journey and picture passes there (Integration prep, lane 600) |
-| Next step | `main` has moved to 0428 and conflicts with the branch in six files, one of them the Phase 4 sweep: take it in and number the migration (Integration prep, lane 600); merge close to `fu-group-writes` |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026; the fix round (lane 599) and the prep (lane 600) and the queue's line (lane 686) by seat 20, Opus 5.6 at high, 23-12-2026 |
+| State | on the merge queue's line (`fix/fu-money-confirm` `16adcd644`, `main` with pull requests to 463): its migration is 0437, and the sweeps, the whole security suite and the static checks pass there (Integration prep, lane 686) |
+| Next step | `fix/fu-group-writes` takes this branch in; the lead confirms the voice-session point (Integration prep, lane 686, For the lead 1) |
 
 ## Brief
 Some suites pass for the wrong reason, and some fail for one. Read TESTING first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -536,3 +536,60 @@ One run a project in the Linux image, each on a fresh database, with `--update-s
 5. `main` now compares pictures one project and one part at a time (`E2E_PART`). These runs were whole projects, as this branch's runbook says. No picture changed, so there is nothing to make again for it.
 
 Skills loaded: none; the steps of `integrate-slice` were read from its file.
+
+### 23-12-2026, seat 20 (lane 686), in the cloud: on the queue
+The line taken in is `origin/fix/fu-money-confirm` at **`16adcd644`**, by the merge commit `f673c7de6`. It had not moved when this was written.
+
+#### The merge
+- **The migration is `0437_fu_tally_writers_cover_group`** (it was 0417), its SQL byte for byte the slice's. `pnpm db:generate` finds no change, and `docs/data` was made again.
+- **By hand:** `docs/05-database.md` (the line's text, with this slice's words on the group's row) and `phase4-sweep.test.ts` (both sides' entries).
+- **What 0437 redefines, against the line's latest:** the five Tally definers and the `feature_flags` policies. The line's 0417 to 0436 redefine none of them, so each is still the latest version plus the group check.
+
+#### The new definers
+Found by comparing the function lists before and after the merge, and by what the completeness guard named. "Permission" is `app.has_perm()` always true; "company" is `app.entity_ids()` always all four.
+
+| Definer | Answered control | Seen to fail with |
+|---|---|---|
+| `app.discom_pack_preview` | as the line wrote it | permission, company, `app.may_open_project_papers()` always true |
+| `app.handover_kit_gaps` | as the line wrote it | permission, company, `app.may_open_project_papers()` always true |
+| `app.import_vendors_undo` | an Executive undoes a committed import that added one vendor; it was a refusal before | permission, company |
+| `app.record_leave_unavailability` | the workers record the sweeps' approved leave; it answered nothing before | permission, company; Phase 5's sweep fails too |
+| `app.retired_files_due`, `app.retired_files_gone` | the workers, on a replaced file | permission, company |
+| `app.voice_notes_due`, `app.drop_voice_note` | the workers, on an old voice note | permission, company |
+| `app.whatsapp_note_video` | the workers, on a customer's video | permission, company |
+| `app.whatsapp_listen_scope_ok` | an Executive, on a chat of the company | permission, company, and its own check always true |
+
+- **Six of them name no Phase 4 table** (the files' two and the voice notes' four), so the guard does not ask for them. Each says why it is there (`beside`), and the guard fails if one that does name a table says so.
+- **Closed to every request role, with a reason in the new list `CLOSED`:** `app.discom_pack_records`, `app.handover_certificate_file` and `app.may_open_project_papers` from the line, and three that `main` had (`app.erase_privacy_people`, `app.erase_privacy_projects`, `app.job_costs_backfill`). With the line's three granted to `app_user`, the completeness guard fails and names all three. The other three were not opened.
+- **Trigger functions, which nobody calls, so the sweeps leave them out:** `app.schedule_slots_guard`, `app.unavailability_guard`, `app.expense_receipts_release`, `app.guard_quote_sent_at` and `app.entity_channels_guard`. With all five made to do nothing, 13 cases of their own four suites fail, at least one for each.
+- **Redefined by the line, with no new control:** `app.discom_pack_for_print`, `app.handover_kit_for_print` and `app.purchase_order_for_print` keep theirs, and pass. `app.labels_for_print`, `app.challan_for_print` and `app.purchase_order_mail_to` lie outside these sweeps; their own suites pass, and I did not break them.
+- Nothing was added to a held list.
+
+#### Breaking proofs
+On this slot's database only, after the whole suite had passed on it. The three sweeps hold 356 cases.
+
+| Broken | Failed | Passed |
+|---|---|---|
+| `app.has_perm()`, with the schedule and files suites beside the sweeps | 325 | 93 |
+| `app.entity_ids()` | 130 | 226 |
+| `app.may_open_project_papers()` and `app.whatsapp_listen_scope_ok()` | 8 | 348 |
+| the five trigger functions, in their four suites | 13 | 58 |
+| the three closed ones granted, in the Phase 4 sweep | 1 | 70 |
+| nothing, all of those suites again on the same database | 0 | 470 |
+
+Each break was in force before and after its run. After each one the checksum over the definitions and grants of the 643 functions of `app` was the original's, `4f7969845cb88e4d96107aa462c9342c`.
+
+#### The click-to-dial test
+The first whole run failed one case: `click-to-dial.test.ts`, "follows the group's switch in a company with none of its own". The line's test turned the group's switch in a request for company 4 alone, which is what this slice now refuses (ADR 0016). **The test was wrong and the code right:** the one screen that turns this switch (`setClickToDial`) always names a company, so nobody loses anything. The case now first proves that refusal, with the switch unmoved, and then turns it for every company (`d850e5984`).
+
+#### Checks
+- **The whole security suite, on a fresh database:** db 111 files, 3,614 passed; domain 185 files, 2,874 passed; web 73 files, 815 passed and 3 skipped. This is the second whole run, on a database made anew after the change above. The first had db 3,614 passed and domain 1 failed and 2,873 passed, and stopped before web's result.
+- **On the final code:** typecheck 12 of 12; unit tests db 209 and domain 4,299; ESLint on `packages/db` and `packages/domain`; `pnpm format:check`; `pnpm copy-lint`; `db:generate` and `db:docs` with nothing to write.
+- `check-doc-links.py` names only this run file, as an orphan, as before.
+- **Not run:** the other workspaces' unit tests, the build and the journeys, which the lead's note does not ask for.
+
+#### For the lead
+1. **`app.import_vendors_undo()` answers a person's voice session.** The sweep found it. The function asks for the two grants and the company, not for a person, and a voice session carries its speaker's grants. No voice route reaches it that I found, and `docs/05-database.md` §4.1 describes it so. I did not change the function: the sweep holds it as a written exception (`voice`), which fails once it is no longer answered. If only a person should undo an import, it needs `app.request_is_person()` in a migration, and the exception goes.
+2. **Merge order:** the ADR 0016 line about the records of the whole group is still true of the code only once `fix/fu-group-writes` merges.
+
+Skills loaded: none.
