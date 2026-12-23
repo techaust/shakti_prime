@@ -114,8 +114,8 @@ export const ITERATIVE_SCAN = sql`select set_config('hnsw.iterative_scan', 'rela
 /**
  * The search's statement (`query` is the question's embedding as pgvector text): the nearest
  * `most` passages the caller reads, found through the HNSW index under the read policy, then put
- * in exact order with their file's title, without those farther than `farthest`. The spike `pnpm spike:knowledge` explains this same
- * statement.
+ * in exact order with their file's title, without those farther than `farthest`. The spike
+ * `pnpm spike:knowledge` explains this same statement.
  */
 export function knowledgeSearchSql(query: string, most: number, farthest = 2): SQL {
   return sql`

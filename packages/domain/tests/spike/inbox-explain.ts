@@ -5,9 +5,10 @@
 // each kind of reader: a General Manager and an Executive (every kind), a Project Manager (three),
 // Accounts (none, so every open item is passed over), the caller, and an Executive whose role lacks
 // the work on leads, for whom each such item asks whether anybody could decide it, and a General
-// Manager can. Rows are written
-// with the triggers off and removed at the end. Local database only. Not part of CI.
-import { AGENT_PRINCIPAL_IDS, type Principal } from '@shakti/contracts';
+// Manager can. Last, the plan of the messages a page of 50 drafted replies answers, over 50 chats of
+// 2,000 messages each. Rows are written with the triggers off and removed at the end. Local database
+// only. Not part of CI.
+import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -18,7 +19,11 @@ import {
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
 import { AGENT_ACTION_TYPES } from '../../src/ai/action-types';
-import { inboxCountQuery, inboxPageQuery } from '../../src/queries/agents/inbox';
+import {
+  answeredMessagesSql,
+  inboxCountQuery,
+  inboxPageQuery,
+} from '../../src/queries/agents/inbox';
 
 const RUN = '01990000-0000-7000-8000-00000000e0e1';
 const ITEMS = 30_000;
@@ -88,6 +93,54 @@ async function explain(label: string, who: Principal, of: 'count' | 'page'): Pro
   );
 }
 
+/** The page's drafted replies: 50 open items of the run, each on a chat of its own. */
+async function explainAnswers(who: Principal): Promise<void> {
+  const channel = newId();
+  try {
+    const drafts = await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        const made = await tx<{ item: string; thread: string }[]>`
+          with picked as (
+            select i.id as item, app.uuid_v7() as thread, app.uuid_v7() as account
+              from inbox_items i join agent_actions a on a.id = i.agent_action_id
+             where a.run_id = ${RUN} and i.state = 'open'
+             order by i.created_at desc limit 50),
+          threads as (
+            insert into whatsapp_threads (id, entity_id, channel_id, account_id, created_by)
+            select thread, 1, ${channel}, account, ${who.id} from picked)
+          select item, thread from picked`;
+        await tx`
+          insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id, created_at)
+          select app.uuid_v7(), 1, t.id, 'inbound', 'text', 'Is it in stock?', 'explain-' || app.uuid_v7(),
+                 now() - n * interval '5 minutes'
+            from whatsapp_threads t, generate_series(1, 2000) n where t.channel_id = ${channel}`;
+        return made.map((d) => ({ ...d, entity: 1 }));
+      }),
+    );
+    await asMigrator((m) => m`analyze whatsapp_messages, whatsapp_threads`);
+    const rows = await asPrincipal(
+      who,
+      async (ctx) =>
+        (await ctx.tx.execute(
+          sql`explain (analyze, buffers) ${answeredMessagesSql(drafts)}`,
+        )) as unknown as Record<string, string>[],
+    );
+    process.stdout.write(
+      `\n=== The messages 50 drafts answer ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
+    );
+  } finally {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from whatsapp_messages where thread_id in
+                  (select id from whatsapp_threads where channel_id = ${channel})`;
+        await tx`delete from whatsapp_threads where channel_id = ${channel}`;
+      }),
+    );
+  }
+}
+
 await prepareDatabase();
 const manager = await createTestUser([{ entityId: 1, roleKey: 'general_manager' }]);
 const caller = await createTestPrincipal('tele_caller_lc', [1]);
@@ -112,6 +165,7 @@ try {
     await explain(label, who, 'count');
     await explain(label, who, 'page');
   }
+  await explainAnswers(executive);
 } finally {
   await remove();
   await asMigrator((m) => m`delete from user_entity_roles where user_id = ${manager.id}`);

@@ -48,9 +48,11 @@ const opened = (detail: AskConversationDetailDto): Open => ({
 
 /**
  * Keeps the open conversation in the page's address, so Back from a source, a refresh or a saved
- * link returns to it. The address is replaced, not added to: Back leaves Ask, as it did.
+ * link returns to it. The address is replaced, not added to: Back leaves Ask, as it did. An answer
+ * that comes after the person has gone to another page leaves that page's address alone.
  */
 function keepInAddress(conversationId: string | undefined): void {
+  if (window.location.pathname !== askHref()) return;
   window.history.replaceState(null, '', askHref(conversationId));
 }
 

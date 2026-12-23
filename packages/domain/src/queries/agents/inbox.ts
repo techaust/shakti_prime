@@ -212,6 +212,22 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
   };
 }
 
+/** The newest inbound message on each draft's chat when it was filed; the spike reads its plan. */
+export function answeredMessagesSql(
+  drafts: readonly { item: string; entity: number; thread: string }[],
+): SQL {
+  return sql`
+    select w.item, asked.body_masked as body, asked.created_at as sent_at
+      from jsonb_to_recordset(${JSON.stringify(drafts)}::jsonb)
+             as w(item uuid, entity smallint, thread uuid)
+      join inbox_items i on i.id = w.item
+      cross join lateral (
+        select m.body_masked, m.created_at from whatsapp_messages m
+         where m.thread_id = w.thread and m.entity_id = w.entity
+           and m.direction = 'inbound' and m.created_at <= i.created_at
+         order by m.created_at desc, m.id desc limit 1) asked`;
+}
+
 /**
  * The customer's message each drafted reply of a page answers, by item: the newest inbound one on
  * its chat when the draft was filed, as `replyLaterals()` finds it for the reports. Read under the
@@ -227,16 +243,7 @@ async function answeredMessages(
     return thread.success ? [{ item: item.id, entity: item.entityId, thread: thread.data }] : [];
   });
   if (wanted.length === 0) return new Map();
-  const rows = (await ctx.tx.execute(sql`
-    select w.item, asked.body_masked as body, asked.created_at as sent_at
-      from jsonb_to_recordset(${JSON.stringify(wanted)}::jsonb)
-             as w(item uuid, entity smallint, thread uuid)
-      join inbox_items i on i.id = w.item
-      cross join lateral (
-        select m.body_masked, m.created_at from whatsapp_messages m
-         where m.thread_id = w.thread and m.entity_id = w.entity
-           and m.direction = 'inbound' and m.created_at <= i.created_at
-         order by m.created_at desc, m.id desc limit 1) asked`)) as unknown as {
+  const rows = (await ctx.tx.execute(answeredMessagesSql(wanted))) as unknown as {
     item: string;
     body: string | null;
     sent_at: Date | string;

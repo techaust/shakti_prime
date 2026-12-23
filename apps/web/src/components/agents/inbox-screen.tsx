@@ -124,9 +124,10 @@ function useRoutedTitle(): (item: InboxItemDto) => string {
  * The Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1): the caller's open suggestions, newest first.
  * Keyboard first: J and K (or the arrow keys) move between suggestions; on one that needs approval
  * A asks to approve, E opens Edit and R asks to reject; on one for the person to act on themselves
- * (Suggest) O opens the customer and D asks to dismiss it. A key never decides: it opens the question,
- * which a second press answers (WCAG 2.2, 2.1.4), while a card's own button decides at once. A decision runs as the caller, then the suggestion leaves
- * the list and the count in the top bar is read again. Each card keeps its own idempotency keys.
+ * (Suggest) O opens the customer and D asks to dismiss it. A key never decides: it opens the
+ * question, which a second press answers (WCAG 2.2, 2.1.4), while a card's own button decides at
+ * once. A decision runs as the caller, then the suggestion leaves the list and the count in the top
+ * bar is read again. Each card keeps its own idempotency keys.
  */
 export function InboxScreen({
   initial,

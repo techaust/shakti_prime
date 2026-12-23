@@ -81,6 +81,41 @@ test.describe('as a General Manager', () => {
     await expect(page).toHaveURL(/\/ask$/);
   });
 
+  test('an answer that comes after leaving Ask leaves the next page’s address alone', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.goto('/ask');
+    const question = `Which stages have open leads, ${projectName()} ${Date.now().toString(36)}?`;
+    const box = await hydrated(page.getByLabel('Your question'));
+    await box.fill(question);
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const open = page.getByRole('region', { name: question });
+    await expect(open.getByRole('article')).toContainText(ANSWERED, { timeout: 45_000 });
+
+    // The next answer is held back until the person has followed the first one's source.
+    let release = () => {};
+    const left = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/ask', async (route) => {
+      const response = await route.fetch();
+      await left;
+      await route.fulfill({ response });
+    });
+    await box.fill('And again?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    const sources = open.getByRole('region', { name: 'Where this comes from' }).first();
+    await sources.getByRole('link').first().click();
+    await expect(page).not.toHaveURL(/\/ask/);
+    const address = page.url();
+    const answered = page.waitForResponse('**/api/v1/ask');
+    release();
+    await (await answered).finished();
+    await page.waitForTimeout(1_000);
+    expect(page.url()).toBe(address);
+  });
+
   test('says so when the address names a conversation that is not theirs', async ({ page }) => {
     await page.goto('/ask?conversation=01990000-0000-7000-8000-00000000d001');
     await expect(page.getByRole('heading', { name: 'Ask the Business', level: 1 })).toBeVisible();
