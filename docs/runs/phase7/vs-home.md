@@ -4,10 +4,11 @@
 |---|---|
 | Branch | `feat/vs-home` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
-| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for each of its two parts: many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads and edits the brief, and makes the run file of Part B |
+| Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
+| State | early check being built |
+| Next step | the early check: reads, counts and indexes, no screen. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -22,7 +23,7 @@ Eleven homes with about 20 new reads are more than a day of building, so the sli
 | Part | Holds | Points |
 |---|---|---|
 | **A, `vs-home`** | The frame, the day line's data, the waiting lines, and the homes of the cold caller, the Lead Converter, the Sales Team Lead, the General Manager and the Executive | 1 to 12 |
-| **B, `vs-home-work`** | The homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR, on A's frame | 13 to 19 |
+| **B, [`vs-home-work`](vs-home-work.md)** | The homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR, on A's frame | 13 to 19, in that run file |
 
 B branches from `main` after A has merged, with a run file of its own that the lead makes from points 13 to 19 and the shared rules. Until B merges, its six roles keep today's Home as it is, the menu's cards included. Each role has its own files, so nothing of A is edited by B but the one table that names the roles.
 
@@ -69,45 +70,6 @@ B branches from `main` after A has merged, with a run file of its own that the l
     - *Kit:* day line, list of things to do, figure with its comparison, line chart, bar chart, plain table, page tabs.
     - *Reads:* E7, E10, E18; missing M4 to M13 and M18. E8, E9 and E11 are read only on the tab "Figures", with E7's company tables.
 
-### Part B: the homes of the work
-
-13. **Store Manager** (`HOME.S`; today only the menu's copy, F2).
-    - *Changes:* the main action is Add a walk-in customer. The day line has Left, To leave, Coming in and Callbacks. "Your customers" shows a callback, a quote that ends and goods ready to be collected. "Goods going out" and "Goods coming in" are two plain tables. "Running low" shows items under their level, and the open stock count shows how far it is.
-    - *Kit:* day line, plain table, list of things to do.
-    - *Rights:* the Store Manager reads stock and records counts but sends no goods, so no Send button.
-    - *Reads:* E12; missing M1, M3 (own quotes that end), M13, M14, M15, M16.
-
-14. **Inventory Manager** (`HOME.I`; today 17 figures).
-    - *Changes:* the title counts the dispatches to pick and the main action opens the oldest. The day line has Left, To leave, E-way bills and Coming in. "Needs you" has the missing e-way bill number, goods ready to leave (Send), late purchase orders, purchase orders to approve, a count to check and warranty claims that wait for the supplier. "To pick" is oldest first. Then Running low and Not moving. A figure that is zero is left out; the whole set stays at `/inventory`.
-    - *Kit:* as for the Store Manager.
-    - *Rights:* they approve a purchase order only below `poApprovalFromRupees` (`packages/domain/src/workshop-defaults.ts:618`); above it the row says an Executive approves.
-    - *Reads:* E12, E14; missing M10, M13 to M16. Not moving is `noMovementDays`, 180 today (`workshop-defaults.ts:550`), not the drawing's 90.
-
-15. **Project Manager** (`HOME.P`; today only the menu's copy).
-    - *Changes:* the title counts the visits and the clashes; the main action is Book a visit. The day line has one lane an engineer, with leave. "Needs you" has clashes, projects past their days, projects with no visit (Book), quality checks to sign off, papers ready to send and papers not filed. Then tomorrow's visits, the subsidy projects by stage as bars, and the team.
-    - *Kit:* day line, list of things to do, bar chart.
-    - *Reads:* E16, E17, E19, E20; missing M6, M8, M17.
-    - A clash names the two visits and opens the schedule on that day; it never says who is free.
-
-16. **Field Engineer** (`HOME.F`; today only the menu's copy). The engineer works in the field app; this page is short.
-    - *Changes:* the title is the visit of this hour and until when; the main action is Open this job. The day line has Visits and At work. "What this job needs" has the goods and the checks as plain facts with no button, and says they are filled in the field app. Then the next visits, this month's attendance and their own claims.
-    - *Kit:* day line, label-and-value list, plain list.
-    - *Reads:* E21, E22; missing M18.
-
-17. **Accounts** (`HOME.A`; today dealer credit alone, F8).
-    - *Changes:* the day line has E-way bills, Reminders and Tally. "Needs you" has the missing e-way bill number (the main action), payments in Tally with no order (Match), Tally records that were held back (Check), claims to check and approved claims to pay, each with its count and sum. "Who to ask first" is a table of payments past their date, oldest first: customer, order and due date, days late, last reminder, amount. Then Money to come in, Dealers over their limit and Month end.
-    - *Kit:* day line, list of things to do, plain table, bar chart, figure.
-    - *Reads:* E19, E23, E24, E26; missing M11, M13, M19 to M22 (M22 is E15 with its names).
-    - No "Record a payment": payments come from Tally, which stays read-only.
-
-18. **HR** (`HOME.H`; today only the menu's copy).
-    - *Changes:* the title counts the people who wait for an answer. The day line has At work, Not in yet and On leave. "Waits for you" has each leave asked for with its dates, the days left and who else is away then, the corrections asked for and the check-ins away from a site. "Not in yet" is a table: person, role, company, when the shift began. Then Month end.
-    - *Kit:* day line, list of things to do, plain table.
-    - *Reads:* E18, E25, E26; missing M8, M23.
-    - Sickness and other reasons for leave are not shown on Home, only that the person is away.
-
-19. **What Part B closes.** The shortcuts and `home.hint.*` go for everyone; a person whose role has no home (none today) sees the quiet state. The menu is the one way to every screen.
-
 ### The reads that exist
 "How often" is the same for all: once each time a person with the role opens Home, once a company they hold the role in. The page is not cached and does not refresh itself (`home/page.tsx:56`).
 
@@ -143,7 +105,7 @@ B branches from `main` after A has merged, with a run file of its own that the l
 Two reads the audit names cannot serve Home, since only the platform may run them: `readDueReminders` (`finance/reminders.ts:28`) and `countStaleLeads` (`crm/stale-leads.ts:11`, which finds leads to anonymise).
 
 ### The reads that are missing
-Each is a query in `packages/domain/src/queries/home/`, one file a role or theme, under the person's own rights and row security, in the companies of the request, with its denied, wrong-company and happy-path tests, and an `EXPLAIN (ANALYZE)` at volume in `packages/domain/tests/spike/home-explain.ts`. None is a definer function. Each returns a count and at most the rows named here, never the whole set. **Part A builds** M1 to M13 and M18 (M1, M3, M6, M8, M10, M11 and M13 serve Part B too); **Part B builds** the rest.
+Each is a query in `packages/domain/src/queries/home/`, one file a role or theme, under the person's own rights and row security, in the companies of the request, with its denied, wrong-company and happy-path tests, and an `EXPLAIN (ANALYZE)` at volume in `packages/domain/tests/spike/home-explain.ts`. None is a definer function. Each returns a count and at most the rows named here, never the whole set. **This slice builds** M1 to M13 and M18 (M1, M3, M6, M8, M10, M11, M13 and M18 serve Part B too); M14 to M17 and M19 to M23 are in [vs-home-work](vs-home-work.md).
 
 | | What is missing | For | What it reads, its index and its cost |
 |---|---|---|---|
@@ -160,18 +122,9 @@ Each is a query in `packages/domain/src/queries/home/`, one file a role or theme
 | M11 | Money past its date, apart from money not yet due | E, A | E11's first bucket also holds payments not yet due, so it cannot be called past due; a sum and a count of customers with `due_on` before today, by `payment_milestones_open_due_idx`, in the buckets of `ageingBucketDays` (30, 60, 90). Added to `finance/ageing.ts`'s read as its own small query, after `fu-finance-speed` |
 | M12 | Held orders by name with what is over the limit; late projects and money past its date for each company; price lists with items without a price | E | held orders: E15's rule (`HELD_FOR_CREDIT` `home/home.ts:277`), at most 3, with one credit function call each, and I2; the company table is M6 and M11 counted by company; prices: the unpriced count of `fix/fu-sales-truth`, once for each list not yet live |
 | M13 | Dispatches of the day: left, packed and ready since, with or without an e-way bill, ready to be collected | S, I, G, E, A | on the road by `dispatches_in_transit_idx`, delivered by I1, ready by `dispatches_entity_state_idx`; `app.dispatch_needs_eway()` once for each ready one; at most 20 rows. Why one cannot leave comes from `readDispatchHolds` of `fix/fu-stock-truth` |
-| M14 | Purchase orders expected today, soon or late, with what they bring | S, I | by `purchase_orders_entity_state_idx` over the open states, then the day; at most 10 rows. "Late" is `overdueAfterDays`, 7 days after the expected day (`workshop-defaults.ts:620`); before that it says "expected on", never "late" |
-| M15 | The items lowest against their level, with both figures | S, I | `belowReorder` (`inventory/reports.ts:110`) sums the balances of each reorder rule; at most 3 rows and a count. Bounded by the rules, not the items |
-| M16 | How far the open stock count is | S, I | counted lines of all lines for the counts not posted (`stock_counts_state_idx`); a counter must still not see the expected quantities, so only the two numbers |
-| M17 | Quality checks waiting for a sign-off, for a company | P | only a project's own exist (`projects/qc-queries.ts:38`), and `qc_inspections` has no index by company (`schema/project-qc.ts:112-117`): I3; at most 3 rows and a count |
 | M18 | Visits of the day: a person's own and the next ones; a company's for the day line | F; G, E | the engineer may read their visits (`schedule_slots_read`) but not the board, which needs `projects.schedule.write`. Own and crew visits by `schedule_slots_engineer_starts_idx` and `schedule_slots_crew_starts_idx`, the rule the field app's `schedule_slots` collection already has (`packages/domain/src/sync/collections.ts:470`), confirmed ones only; at most 10 rows. A company's by `schedule_slots_entity_starts_idx`, in one statement in place of the board's nine. The goods of the job come from `jobDispatchesSql` (`inventory/job-dispatches.ts`), which answers for the caller's own jobs without any value |
-| M19 | Who to ask first | A | payments past their date, oldest first, with order, customer, days late and the last reminder: `payment_milestones_open_due_idx`, then `payment_reminders` by the payment's unique key; at most 5 rows |
-| M20 | Reminders sent today | A | `payment_reminders` has no index by company and day (`schema/payment-reminders.ts:72-77`): I4; one count |
-| M21 | The sums of claims to check, claims to pay and payments in Tally with no order | A | one sum beside each count E19 and E23 already make; claims by `expense_claims_state_idx`. A purchase's amount only with `procurement.rate.read`, so the sum is of receipts only |
-| M22 | Dealers over their limit by name, limit and what they owe | A | E15 already works each one out and keeps only the count (`home/home.ts:304`): return at most 3 with it. No new cost |
-| M23 | Who else is away on the days a leave asks for | H, and G and T on their leave rows | approved leave of the same company that overlaps the days, at most 3 names a request: `leave_requests_employee_idx` by the company's people. **Open:** whether an index by company and day is needed; the plan decides |
 
-**Indexes** (one generated migration a part; no table, no policy). I1 `dispatches (entity_id, delivered_at)` where delivered. I2 `sales_orders (entity_id, credit_held_at)` where a draft is held (no fix branch adds one). Both are Part A's. I3 `qc_inspections (entity_id, submitted_at)` where submitted. I4 `payment_reminders (entity_id, reminded_on)`. Both are Part B's. Each is made only if its plan at volume shows it is needed.
+**Indexes** (one generated migration; no table, no policy). I1 `dispatches (entity_id, delivered_at)` where delivered. I2 `sales_orders (entity_id, credit_held_at)` where a draft is held (no fix branch adds one). Each is made only if its plan at volume shows it is needed. I3 and I4 are Part B's.
 
 **A limit for the page:** a part makes at most one transaction a company, and a home has at most six parts. The Executive's page makes seven such reads now, 28 transactions with four companies; "Today" makes five, 20 (counted from the code, not measured). `homeSlas` runs its seven statements one after another, so Home's Today does not call it.
 
@@ -221,7 +174,7 @@ No figure, name, limit or rate of the drawing is copied into the app, its seeds 
 
 **Early check** (each part): the contracts `HomeDayDto` and `HomeWaitingDto`, the new queries with their tests and their plans at volume, the indexes, and the table of kinds with its addresses, before any screen. Part A shows with it the frame with one home, the cold caller's.
 
-**Files owned.** Part A: `apps/web/src/app/(bos)/home/`, `apps/web/src/actions/home.ts` and new `actions/home-*.ts`, `apps/web/src/screens/home.ts` (all but the Targets form's helpers) and new `screens/home-waiting.ts`, `apps/web/src/components/home/` (new files `home-part.tsx`, `waiting.tsx`, `day.tsx` and one a role), `packages/domain/src/queries/home/`, `packages/contracts/src/dto/home.ts` and new `home-day.ts`, `apps/web/e2e/home.spec.ts` and `targets.spec.ts`' home pictures, the `home` keys of `en.json`, the `/home` entry of `js-budget.json` (never higher), one migration. Part B: one new file a role in `components/home/`, `actions/` and `queries/home/`, `e2e/home-work.spec.ts`, its own lines in the table of roles and of kinds, one migration. The other specs named above: only their lines about Home.
+**Files owned.** Part A: `apps/web/src/app/(bos)/home/`, `apps/web/src/actions/home.ts` and new `actions/home-*.ts`, `apps/web/src/screens/home.ts` (all but the Targets form's helpers) and new `screens/home-waiting.ts`, `apps/web/src/components/home/` (new files `home-part.tsx`, `waiting.tsx`, `day.tsx` and one a role), `packages/domain/src/queries/home/`, `packages/contracts/src/dto/home.ts` and new `home-day.ts`, `apps/web/e2e/home.spec.ts` and `targets.spec.ts`' home pictures, the `home` keys of `en.json`, the `/home` entry of `js-budget.json` (never higher), one migration. Part B's are in its run file. The other specs named above: only their lines about Home.
 
 **Do not touch:** `packages/ui`, `packages/tokens` and the shell (what is missing is reported to the lead); any other screen or its list's filters (`vs-leads`, `vs-sales`, `vs-stock`, `vs-projects`, `vs-money`, `vs-insight`); `/inventory` and `components/inventory/` (`vs-stock`), which Home only shows; `components/targets/` and the form helpers in `screens/home.ts` (`vs-insight`); `components/calling/` (`vs-leads`); every file of an assistant, `ai/chief/` and `agent-defaults.ts` included; permissions, policies and definers; the queries of other modules, which Home calls as they are.
 
