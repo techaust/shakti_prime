@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { VoiceCommandDto } from '@shakti/contracts';
+import type { VoiceRoom } from './room';
 import { withCommands } from './voice-commands';
-import { dayMinutesLeft, VoiceScreen } from './voice-screen';
+import { dayMinutesLeft, LiveTalk, VoiceScreen } from './voice-screen';
 
 vi.mock('../../actions/playbook', () => ({ draftDirective: vi.fn() }));
 vi.mock('../../actions/voice', () => ({
@@ -18,11 +19,14 @@ function render(
   setUp: boolean,
   minutesLeft = 30,
   openCommands: readonly VoiceCommandDto[] = [],
+  more: { stopped?: boolean; canAsk?: boolean } = {},
 ): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en}>
       <VoiceScreen
         setUp={setUp}
+        stopped={more.stopped ?? false}
+        canAsk={more.canAsk ?? true}
         minutesLeft={minutesLeft}
         sessionMaxMinutes={Math.min(15, minutesLeft)}
         companies={[{ id: 1, name: 'Shakti Supreme' }]}
@@ -37,6 +41,19 @@ describe('/voice before a talk', () => {
     const html = render(false);
     expect(html).toContain(en.voice.notSetUp);
     expect(html).not.toContain(en.voice.start.startButton);
+    // A typed question to Ask instead, for whoever may ask.
+    expect(html).toContain(en.voice.typed.heading);
+    expect(render(false, 30, [], { canAsk: false })).not.toContain(en.voice.typed.heading);
+  });
+
+  it('offers no start while talks are stopped for everyone, and a typed question instead', () => {
+    const html = render(true, 30, [], { stopped: true });
+    expect(html).toContain(en.voice.stopped);
+    expect(html).not.toContain(en.voice.start.startButton);
+    expect(html).toContain(en.voice.typed.heading);
+    // With the day's minutes used, typing helps too; with talks to be had, the form is alone.
+    expect(render(true, 0)).toContain(en.voice.typed.heading);
+    expect(render(true)).not.toContain(en.voice.typed.heading);
   });
 
   it('asks the recording question, with no answer chosen and the start held until there is one', () => {
@@ -63,6 +80,46 @@ describe('/voice during a talk', () => {
     expect(dayMinutesLeft({ dayMinutesAtStart: 30, talkMinutes: 15, minutesLeft: 0 })).toBe(15);
     // The last 4 minutes of the day, used up.
     expect(dayMinutesLeft({ dayMinutesAtStart: 4, talkMinutes: 4, minutesLeft: 0 })).toBe(0);
+  });
+});
+
+describe('the text box of a talk', () => {
+  const box = (mode: 'ask' | 'teach' | 'command') =>
+    renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <LiveTalk
+          live={{
+            room: {} as VoiceRoom,
+            mode,
+            state: 'push_to_talk',
+            faults: ['speech'],
+            reconnecting: false,
+            soundBlocked: false,
+            minutesLeft: 10,
+            dayMinutesAtStart: 20,
+            talkMinutes: 15,
+            captions: [],
+            cards: [],
+            drafts: [],
+          }}
+          companies={[]}
+          onEnd={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+  it('says in a Command talk, and only there, that what is typed is a task to set up', () => {
+    const command = box('command');
+    expect(command).toContain(`>${en.voice.live.typeRequest}<`);
+    expect(command).toContain('just like what you say. Nothing is done until you tap Confirm.');
+    // The words are read with the box by a screen reader.
+    const [, described] = /<textarea[^>]*aria-describedby="([^"]*)"/.exec(command) ?? [];
+    expect(described).toBeDefined();
+    expect(command).toContain(`id="${described ?? ''}"`);
+    for (const mode of ['ask', 'teach'] as const) {
+      expect(box(mode)).toContain(`>${en.voice.live.typeLabel}<`);
+      expect(box(mode)).not.toContain(en.voice.live.typeRequest);
+    }
   });
 });
 

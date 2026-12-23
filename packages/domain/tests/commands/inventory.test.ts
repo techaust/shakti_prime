@@ -22,7 +22,13 @@ import {
 } from '../../src/commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../../src/commands/inventory/stock';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
-import { onHand, serialOf, stockFixture, type StockFixture } from '../stock/stock-fixture';
+import {
+  onHand,
+  removeHubAtEnd,
+  serialOf,
+  stockFixture,
+  type StockFixture,
+} from '../stock/stock-fixture';
 
 afterAll(closeDb);
 
@@ -39,16 +45,27 @@ const tag = testTag(6).toUpperCase();
 let seq = 0;
 const code = (prefix: string) => `${prefix}${tag}${String((seq += 1))}`;
 
-function run<T = Record<string, unknown>>(
+/**
+ * Has a hub this file made removed at its end: about 130 a run, and a transit hub holds a bin for
+ * every pair of them. Kept apart from `run()`, which would otherwise name `createHub` for every
+ * case that calls it, and `refusal-coverage.test.ts` reads the commands a case names there.
+ */
+function removeIfHub(command: AnyCommand, answer: unknown): void {
+  if (command === createHub) removeHubAtEnd((answer as { id: string }).id);
+}
+
+async function run<T = Record<string, unknown>>(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
   entityIds?: readonly number[],
 ): Promise<T> {
   const who = entityIds === undefined ? principal : { ...principal, entityIds: [...entityIds] };
-  return asPrincipal(who, (context) =>
+  const answer: unknown = await asPrincipal(who, (context) =>
     runCommand(command, { context, audit, outbox }, input),
-  ) as Promise<T>;
+  );
+  removeIfHub(command, answer);
+  return answer as T;
 }
 
 interface HubOut {
@@ -148,6 +165,7 @@ describe('inventory.hub.* and inventory.bin.*', () => {
     const hub = (await asPrincipal(exec, (context) =>
       runCommand(createHub, { context, audit: recorded, outbox: memoryOutboxSink() }, input),
     )) as HubOut;
+    removeHubAtEnd(hub.id);
     expect(hub).toMatchObject({ code: input.code, kind: 'godown' });
     expect(hub.bins.map((b) => b.kind).sort()).toEqual(['dispatch', 'receiving']);
     expect(recorded.records.every((r) => r.entityId === null)).toBe(true);

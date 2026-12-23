@@ -1,6 +1,6 @@
 {
-  "id": "95f07be1-d0e5-40b5-af6d-470273246e30",
-  "prevId": "4396f75b-8a4b-45c4-92f6-55c3a12bf4da",
+  "id": "dc1d9317-82ea-4469-a643-81f00351bdcb",
+  "prevId": "5e3717b1-0d78-4f8f-8534-c4cfbf12726b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -28565,6 +28565,36 @@
           "primaryKey": false,
           "notNull": false
         },
+        "transcript_failure": {
+          "name": "transcript_failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transcript_failed_at": {
+          "name": "transcript_failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transcript_requested_at": {
+          "name": "transcript_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summary_claim_id": {
+          "name": "summary_claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summary_claimed_until": {
+          "name": "summary_claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "call_id": {
           "name": "call_id",
           "type": "uuid",
@@ -28867,6 +28897,18 @@
         "provider_calls_duration_check": {
           "name": "provider_calls_duration_check",
           "value": "\"provider_calls\".\"duration_s\" is null or \"provider_calls\".\"duration_s\" between 0 and 14400"
+        },
+        "provider_calls_transcript_failure_check": {
+          "name": "provider_calls_transcript_failure_check",
+          "value": "\"provider_calls\".\"transcript_failure\" is null or \"provider_calls\".\"transcript_failure\" in ('service_unavailable', 'timed_out', 'unreadable', 'day_limit', 'switched_off', 'too_long', 'not_wav', 'recording_gone')"
+        },
+        "provider_calls_transcript_failed_check": {
+          "name": "provider_calls_transcript_failed_check",
+          "value": "(\"provider_calls\".\"transcript_failure\" is null) = (\"provider_calls\".\"transcript_failed_at\" is null) and (\"provider_calls\".\"transcript_failure\" is null or (\"provider_calls\".\"status\" = 'completed' and \"provider_calls\".\"transcript_file_id\" is null)) and (\"provider_calls\".\"transcript_requested_at\" is null or \"provider_calls\".\"status\" = 'completed')"
+        },
+        "provider_calls_summary_claim_check": {
+          "name": "provider_calls_summary_claim_check",
+          "value": "(\"provider_calls\".\"summary_claim_id\" is null) = (\"provider_calls\".\"summary_claimed_until\" is null) and (\"provider_calls\".\"summary_claim_id\" is null or \"provider_calls\".\"status\" = 'completed')"
         }
       },
       "isRLSEnabled": false
@@ -42467,12 +42509,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "routed_reason": {
-          "name": "routed_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "due_at": {
           "name": "due_at",
           "type": "timestamp with time zone",
@@ -42515,6 +42551,12 @@
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "routed_reason": {
+          "name": "routed_reason",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -42739,13 +42781,13 @@
           "name": "tasks_done_at_check",
           "value": "(\"tasks\".\"state\" <> 'done') = (\"tasks\".\"done_at\" is null)"
         },
-        "tasks_routed_reason_check": {
-          "name": "tasks_routed_reason_check",
-          "value": "\"tasks\".\"routed_reason\" in ('no_team_lead')"
-        },
         "tasks_title_length_check": {
           "name": "tasks_title_length_check",
           "value": "char_length(\"tasks\".\"title\") between 1 and 80"
+        },
+        "tasks_routed_reason_check": {
+          "name": "tasks_routed_reason_check",
+          "value": "\"tasks\".\"routed_reason\" in ('no_team_lead')"
         }
       },
       "isRLSEnabled": false

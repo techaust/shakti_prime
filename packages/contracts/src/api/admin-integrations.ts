@@ -8,6 +8,7 @@ import {
   TallyUpdateProblemSchema,
 } from './connector';
 import { MessagingRefusalSchema } from './messaging';
+import { VoiceSpend } from '../voice-spend';
 import { AgentNameSchema } from './worker-jobs';
 
 /**
@@ -374,6 +375,8 @@ export const IntegrationHealthResponse = z
         today: MoneySchema,
         monthToDate: MoneySchema,
         byAgent: z.array(AgentSpend),
+        /** Talk to Shakti's own spend, beside the agents' runs and not in their totals. */
+        voice: VoiceSpend,
       })
       .strict(),
   })
