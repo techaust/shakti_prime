@@ -48,7 +48,12 @@ const newestFirst = () =>
 
 /** The order's payment before dispatch or its loan stops it, as the dispatch gate asks them. */
 const PAYMENT_WAITS = sql`app.order_dispatch_payment_gate(so.id) = 'open'`;
-const LOAN_WAITS = sql`coalesce(app.order_loan_gate(so.id) ->> 'dispatch', 'pending') = 'pending'`;
+/**
+ * The loan's gate is asked only of an order with a loan, which few have: the caller reads the loans
+ * of every customer they read, and an order without one waits for none.
+ */
+const LOAN_WAITS = sql`(exists (select 1 from customer_loans cl where cl.sales_order_id = so.id)
+  and coalesce(app.order_loan_gate(so.id) ->> 'dispatch', 'pending') = 'pending')`;
 const STOCK_WAITS = sql`exists (select 1 from sales_order_lines l
                                  where l.sales_order_id = so.id and l.qty_backordered > 0)`;
 const READY_WAITS = sql`exists (select 1 from dispatches d
