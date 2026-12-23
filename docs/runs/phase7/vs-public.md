@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
 | Built by | seat 12 (lane 699; the fix round, lane 743; the pictures, lane 800), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason; seat 20's check says it may go to the merge; `main` taken in by the lead (`3e5a33a7c`); the 45 pictures made, opened and verified |
-| Next step | N1 and N3 of seat 20's check (the lead's note of 24-12-2026), then the lead: the journey "on paper the privacy notice is light" that now and then reads the theme too early (the report of the pictures), GitHub's run and the pull request |
+| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason; seat 20's check says it may go to the merge; `main` taken in by the lead (`3e5a33a7c`); the 45 pictures made, opened and verified; N1, N3 and the notice's paper journey mended (lane 808) |
+| Next step | the lead: GitHub's run and the pull request; no picture needs to be made again |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
@@ -373,6 +373,18 @@ The 47 are 28 journeys and the 19 of the set-up.
 **For the lead: one journey can fail GitHub's run,** which counts a flaky journey as a failure. "on paper the privacy notice is light, whatever the theme" (`public.spec.ts:53`) failed once in the dark update run, at line 68. Run alone, 40 times in each desktop project with no retry, it failed once in each: in light the colours after the switch to dark were still the light ones, and in dark the first reading, after the switch to light, was still the dark one. The journey reads the colours at once after `emulateMedia()`, while the app's theme script (`next-themes`, `app/providers.tsx`) sets `data-theme` on the page a moment later. That is the journey's haste and not the page's: paper takes its colours from CSS alone, and line 69, which reads them, never failed. I left it, as the lane asks for a report here. What I would do, not tried: wait in `looks()`, before the colours are read, for `html` to have `data-theme` equal to `colorScheme`; no assertion gets looser.
 
 **N1 and N3 of seat 20's check are still open.** The lead's note above came to the branch while the pictures were being made, and this lane is the pictures alone, so neither is in it. N3 (`xl:grid-cols-4`) changes the page only from 1024 to 1279 px: our `xl` starts at 1280, the width of the computer's pictures, and the phone's are 400, so by reading it needs no new picture of the landing page. N1 changes no look. The nine pictures that GitHub's run names are among the ten changed here; `two-factor-scan`, the tenth, stands behind `two-factor-enrol` in the same journey, which stopped there.
+
+### The last points, 24-12-2026, seat 12 (lane 808), cloud
+
+| Point | What was done | How it is proven |
+|---|---|---|
+| N1 | `components/auth/use-checked-form.ts`: the form sent before the scripts is remembered itself, no longer a yes or no. React hands over one form for every press; the last press is kept, waits for the check and goes, and the others are dropped. The action itself now only sends | Two journeys in `public.spec.ts`, four presses each, with a stand-in that lets an answer count once (`takeEachAnswerOnce`). Before the fix both failed: three forms went with the right password, and the wrong one was not told as one. Now one form goes each time, and the wrong password says "That email and password don't match" |
+| N3 | `(public)/page.tsx:127`: `xl:grid-cols-4` for the companies | Seen at 1024, 1100, 1180 and 1280 px with "privacy@shaktisupreme.example" under all four (written into the page in the browser, no row changed): two in a row up to 1180, four at 1280, every email whole |
+| The notice on paper | `looks()` waits until the page has taken the theme (`data-theme` equal to the one asked for) before it reads a colour; its assertions are as they were | 40 repeats in each desktop project, no retry: 40 of 40 in both |
+
+**The landing page's pictures stay as they are.** At 1280 and at 400 px the page is the same picture, to the byte, with `lg:` and with `xl:`.
+
+**Checks, of what these touch:** typecheck of `web`, lint and format of the three folders; the unit tests of the public and sign-in parts, their pages and their words, 209 passed; the production build, every page inside its limit (`/` 153.7 of 160, `/sign-in` 161.7 of 170, `/forgot-password` 161.2 of 167, `/two-factor` 161.9 of 169); `public.spec.ts` whole in the three projects, 39 passed in each (20 journeys and the 19 of the set-up), none retried, pictures not compared. The security suite was not run again: no server code changed.
 
 ## Review
 
