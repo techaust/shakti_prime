@@ -193,7 +193,7 @@ describe('the pages a visitor only reads', () => {
     ];
     expect([...firstLoad(files)]).toEqual([]);
     // The walk does see the kit's parts and the pages that have a form.
-    const signIn = firstLoad([join(pub, '(forms)', 'sign-in', 'page.tsx')]);
+    const signIn = firstLoad([join(pub, 'sign-in', 'page.tsx')]);
     expect(signIn).toContain('apps/web/src/components/auth/sign-in-form.tsx');
     expect(signIn).toContain('packages/ui/src/notice-band.tsx');
   });

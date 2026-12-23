@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { currentSession, TWO_FACTOR_PENDING_COOKIE } from '../../../../auth/current-principal';
-import { CodeForm } from '../../../../components/auth/code-form';
-import { EnrolForm } from '../../../../components/auth/enrol-form';
-import { Column } from '../../../../components/public/column';
-import { safeReturnPath } from '../../../../session-gate';
+import { currentSession, TWO_FACTOR_PENDING_COOKIE } from '../../../auth/current-principal';
+import { CodeForm } from '../../../components/auth/code-form';
+import { EnrolForm } from '../../../components/auth/enrol-form';
+import { Column } from '../../../components/public/column';
+import { FormWords } from '../../../components/public/form-words';
+import { safeReturnPath } from '../../../session-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,14 +44,18 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Se
   if (session) {
     return (
       <Column>
-        <EnrolForm returnTo={returning} />
+        <FormWords groups={['twoFactor', 'check']}>
+          <EnrolForm returnTo={returning} />
+        </FormWords>
       </Column>
     );
   }
   if ((await cookies()).get(TWO_FACTOR_PENDING_COOKIE) === undefined) redirect('/sign-in');
   return (
     <Column>
-      <CodeForm use={use === 'backup' ? 'backup' : 'app'} returnTo={returning} />
+      <FormWords groups={['twoFactor', 'check']}>
+        <CodeForm use={use === 'backup' ? 'backup' : 'app'} returnTo={returning} />
+      </FormWords>
     </Column>
   );
 }

@@ -53,7 +53,7 @@ test.describe('with scripts off', () => {
     if (projectName() === 'phone') await page.getByText('Parts of this notice').click();
     await page.getByRole('link', { name: 'Your rights', exact: true }).click();
     await expect(page).toHaveURL(/#notice-rights$/);
-    await expect(page.getByRole('heading', { name: 'Your rights' })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Your rights', exact: true })).toBeInViewport();
     await page.getByRole('link', { name: 'Shakti Prime home' }).click();
     await page.getByRole('link', { name: 'Staff sign in' }).click();
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
@@ -241,13 +241,13 @@ test.describe('single-use steps', () => {
     if (projectName() === 'phone') {
       // For the phone's own app, which no browser of a run has: there, and not pressed.
       await expect(openApp).toHaveAttribute('href', /^otpauth:\/\/totp\//);
-      await page.getByText('Scan from another phone').click();
+      await page.getByText('Scan from another phone', { exact: true }).click();
     } else {
       await expect(openApp).toBeHidden();
     }
     const square = page.getByRole('img', { name: /square to scan/ });
     await expect(square).toBeVisible();
-    await page.getByText('Type the key by hand').click();
+    await page.getByText('Type the key by hand', { exact: true }).click();
     const key = page.locator('[data-setup-key]');
     const secret = ((await key.textContent()) ?? '').replaceAll(' ', '');
     await expectNoAxeViolations(page);

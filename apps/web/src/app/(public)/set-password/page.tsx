@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { SetPasswordForm } from '../../../../components/auth/set-password-form';
-import { Column } from '../../../../components/public/column';
+import { SetPasswordForm } from '../../../components/auth/set-password-form';
+import { Column } from '../../../components/public/column';
+import { FormWords } from '../../../components/public/form-words';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,9 @@ export async function generateMetadata({
 export default async function SetPasswordPage({ searchParams }: { searchParams: Search }) {
   return (
     <Column>
-      <SetPasswordForm token={await tokenOf(searchParams)} />
+      <FormWords groups={['setPassword', 'check']}>
+        <SetPasswordForm token={await tokenOf(searchParams)} />
+      </FormWords>
     </Column>
   );
 }

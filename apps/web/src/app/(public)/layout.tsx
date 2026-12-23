@@ -1,14 +1,14 @@
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Logo } from '../../components/brand/logo';
+import { FrameLogo } from '../../components/public/frame-logo';
 import { LINK, PAGE_WIDTH } from '../../components/public/looks';
 
 /**
  * The frame of the pages a person meets before signing in (docs/08-design-system.md §6): the way
  * past the top, the logo that leads to the landing page, the page itself in one main region, and
- * a foot that is the same everywhere. All of it is server text; the pages with a form get their
- * words in a layout of their own (`(forms)`). A page that prints one part of itself alone marks
+ * a foot that is the same everywhere. All of it is server text; a page with a form sends the browser
+ * that form's words itself (`FormWords`). A page that prints one part of itself alone marks
  * that part `data-print-alone`, and the top and the foot then stay off the paper.
  */
 export default async function PublicLayout({ children }: { children: ReactNode }) {
@@ -29,7 +29,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
             translate="no"
             className="min-h-control-phone inline-flex items-center rounded-md"
           >
-            <Logo label={t('home')} className="h-8 w-auto" />
+            <FrameLogo label={t('home')} className="h-8 w-auto" />
           </Link>
         </div>
       </header>

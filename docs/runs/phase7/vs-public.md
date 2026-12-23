@@ -150,7 +150,7 @@ The owner approved the design on 23-12-2026. This slice builds the seven pages a
 
 The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 3, 6 and 9 work:
 
-- **The frame (1):** `(public)/layout.tsx`, server text only: a link past the top, the logo, one main region, the foot. The pages with a form have a layout of their own, `(public)/(forms)/layout.tsx`, which alone sends the browser the words of the forms. No address changes by it.
+- **The frame (1):** `(public)/layout.tsx`, server text only: a link past the top, the logo, one main region, the foot. A page with a form sends the browser that form's words alone (`FormWords`).
 - **No script (3):** the landing page, the notice and the frame reach no client file of ours; `first-load.test.ts` holds it, and its walk now follows the kit's own entries (`@shakti/ui/<part>`) too.
 - **The robot check (6):** `robot-check-wait.ts` (the wait, pure), `useRobotCheck()` and the setting `ROBOT_CHECK_LOOK` in `turnstile-widget.tsx`. The form waits inside its own sending, so the button is busy; after 10 seconds it goes without an answer and `verifyTurnstile()`, unchanged, refuses it.
 - **The set-up (9):** `enrol-form.tsx`: password, app, codes, with the code asked for last, after the tick. `beginTwoFactor()` answers with one thing more, `appLink`, the same link that is inside the square.

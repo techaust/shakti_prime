@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
-import { currentSession } from '../../../../auth/current-principal';
-import { SIGN_IN_REASONS } from '../../../../auth/sign-in-reasons';
-import { SignInForm } from '../../../../components/auth/sign-in-form';
-import { codePagePath } from '../../../../components/auth/return-to';
-import { Column, ColumnHeading } from '../../../../components/public/column';
-import { SMALL_APART } from '../../../../components/public/looks';
-import { requestNonce } from '../../../../nonce';
-import { safeReturnPath } from '../../../../session-gate';
+import { currentSession } from '../../../auth/current-principal';
+import { SIGN_IN_REASONS } from '../../../auth/sign-in-reasons';
+import { SignInForm } from '../../../components/auth/sign-in-form';
+import { codePagePath } from '../../../components/auth/return-to';
+import { Column, ColumnHeading } from '../../../components/public/column';
+import { FormWords } from '../../../components/public/form-words';
+import { SMALL_APART } from '../../../components/public/looks';
+import { requestNonce } from '../../../nonce';
+import { safeReturnPath } from '../../../session-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,12 +39,14 @@ export default async function SignInPage({
   return (
     <Column>
       <ColumnHeading title={t('title')} intro={t('intro')} />
-      <SignInForm
-        turnstileSiteKey={process.env.TURNSTILE_SITE_KEY ?? ''}
-        nonce={await requestNonce()}
-        returnTo={returning}
-        reason={SIGN_IN_REASONS.find((r) => r === reason)}
-      />
+      <FormWords groups={['signIn', 'check']}>
+        <SignInForm
+          turnstileSiteKey={process.env.TURNSTILE_SITE_KEY ?? ''}
+          nonce={await requestNonce()}
+          returnTo={returning}
+          reason={SIGN_IN_REASONS.find((r) => r === reason)}
+        />
+      </FormWords>
       <p className={SMALL_APART}>{frame('inviteNote')}</p>
     </Column>
   );
