@@ -216,7 +216,7 @@ export function ActivityDetails({
   companies: Record<number, string>;
 }) {
   const t = useTranslations('activity');
-  const errorWords = useErrorWords(row.errorCode !== null);
+  const errorWords = useErrorWords(row.errorCode ?? undefined);
   const deviceName = useDeviceName();
   const changes = auditChanges(row.before, row.after, row.aggregateType);
   const named = changes.filter((c) => c.field !== undefined);

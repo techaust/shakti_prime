@@ -11,7 +11,6 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { isShortError } from '../i18n/short-errors';
 import { useErrorWords } from '../i18n/use-error-words';
 
 // The button lives in a module of its own, so the root error screen takes it without the forms'
@@ -145,7 +144,7 @@ function ErrorAlert({
   id: string;
 }) {
   const app = useTranslations('app');
-  const words = useErrorWords(sentence === undefined && !isShortError(errorKey));
+  const words = useErrorWords(sentence === undefined ? errorKey : undefined);
   const now = sentence ?? words(errorKey, { reference });
   const [said, setSaid] = useState(now);
   if (said === undefined && now !== undefined) setSaid(now);

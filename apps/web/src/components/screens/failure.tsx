@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { isShortError } from '../../i18n/short-errors';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FormError } from '../form';
 import type { CommandFailure } from './use-command';
@@ -54,12 +53,8 @@ export function useFieldFailure(failure: CommandFailure | undefined, fields: rea
     failure?.field === undefined
       ? undefined
       : fields.find((f) => failure.field === f || failure.field?.startsWith(`${f}.`) === true);
-  const words = useErrorWords(
-    owner !== undefined &&
-      failure !== undefined &&
-      failure.sentence === undefined &&
-      !isShortError(failure.error),
-  );
+  const unsaid = owner !== undefined && failure?.sentence === undefined;
+  const words = useErrorWords(unsaid ? failure?.error : undefined);
   const sentence =
     failure === undefined || owner === undefined
       ? undefined
@@ -80,5 +75,5 @@ export function useFieldFailure(failure: CommandFailure | undefined, fields: rea
  * page sends the ones it opens with (`PageErrorSentences`).
  */
 export function ErrorFact({ reason }: { reason: string }) {
-  return useErrorWords(true)(reason, { fact: true });
+  return useErrorWords(reason)(reason, { fact: true });
 }

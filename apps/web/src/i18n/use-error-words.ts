@@ -39,19 +39,23 @@ function sentenceOf(
 
 /**
  * The error sentences while a component renders (docs/08-design-system.md §11). Undefined while
- * the file with them may still come: show nothing until then. `wanted` says a sentence is to be
- * shown now, so the file is asked for and the wait has an end; false costs nothing.
+ * the file with them may still come: show nothing until then. `wanted` is the key to be shown now,
+ * or true when any may be: then the file is asked for, unless the page has the sentence itself, and
+ * the wait has an end. Undefined costs nothing.
  *
  * This and `useSayError()` are the only ways to an `errors.*` sentence in a client component;
  * `client-namespaces.test.ts` holds that.
  */
-export function useErrorWords(wanted: boolean) {
+export function useErrorWords(wanted: string | true | undefined) {
   const own = useTranslations('errors');
   const href = useContext(ErrorWordsHref);
   // The server's page and its first moment in the browser are the same: neither has the file.
   const here = useSyncExternalStore(errorWords.subscribe, errorWords.view, serverView);
   const view = href === undefined ? undefined : here;
-  const waits = wanted && view?.step === 'waiting';
+  const waits =
+    view?.step === 'waiting' &&
+    wanted !== undefined &&
+    (wanted === true || !own.has(wanted as ErrorKey));
   useEffect(() => {
     if (!waits || href === undefined) return;
     // This runs before the provider's own effect, on a page that opens with a failure.
