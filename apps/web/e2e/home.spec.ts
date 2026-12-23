@@ -1,0 +1,356 @@
+import type { Locator, Page } from '@playwright/test';
+import { setClocks } from './support/clock';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  rowOf,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+import { HOME_JOURNEY, seededUsers } from './support/users';
+
+// Home opens on the day (docs/runs/phase7/vs-home.md): a journey a role, each on the one working day
+// the seed makes in the journey's company (`e2e/setup/home.ts`). The clocks stand at 11:00 of that
+// day, so the hours, the "days late" and the figures are the same on every run. The caller, the
+// converter and the team lead see their own records alone, so their figures are written out here;
+// the General Manager and the Executive see the whole company, where another journey may add a lead
+// in between, so their figures are held against the lists they open.
+
+const lines = (page: Page): Locator => page.getByRole('list', { name: 'What waits for you' });
+const line = (page: Page, words: string | RegExp): Locator =>
+  page.getByRole('main').getByRole('listitem').filter({ hasText: words }).first();
+const title = (page: Page, name: string | RegExp): Locator =>
+  page.getByRole('heading', { level: 1, name });
+const day = (page: Page): Locator => page.getByRole('group', { name: 'Today, hour by hour' });
+
+/** Opens Home at 11:00 of the seed's day and waits until each part has come. */
+async function openHome(page: Page, address = '/home'): Promise<void> {
+  await setClocks(page.context(), Date.parse(seededUsers().homeAt) - Date.now());
+  await page.goto(address);
+  await allHere(page);
+}
+
+/** No grey shape is left on the page. */
+async function allHere(page: Page): Promise<void> {
+  await expect(page.getByRole('main').getByText(/^Loading /)).toHaveCount(0, { timeout: 30_000 });
+}
+
+/** The page fits its screen: nothing scrolls sideways. */
+async function fits(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+}
+
+/**
+ * The line whose words are `words`, with its number, opens a list of exactly as many records. Read
+ * again while another journey changes the company between the two pages.
+ */
+async function opensAsMany(page: Page, words: RegExp, rows: (page: Page) => Locator) {
+  await expect(async () => {
+    await openHome(page);
+    const text = (await line(page, words).textContent()) ?? '';
+    const count = Number(/\d+/.exec(text)?.[0]);
+    expect(count).toBeGreaterThan(1);
+    await line(page, words).getByRole('link').click();
+    await expect(page).not.toHaveURL(/\/home$/);
+    await allHere(page);
+    await expect(rows(page)).toHaveCount(count, { timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
+const records = (page: Page) => page.getByRole('main').getByRole('listitem');
+
+test.describe('a tele-caller', () => {
+  test.use(signedInAs('homeCaller'));
+
+  test('opens on the calls to make now, the day and the target, and each line opens its list', async ({
+    page,
+  }) => {
+    await openHome(page);
+    await expect(title(page, '4 calls to make now')).toBeVisible();
+    await expect(page.getByRole('main').getByText(HOME_JOURNEY.company)).toBeVisible();
+    const start = page.getByRole('main').getByRole('link', { name: 'Start calling' });
+    await expect(start).toHaveAttribute('href', '/calling');
+
+    // The day: what was done, what is behind and what comes, each a link to its customer.
+    await expect(day(page).getByText('Now 11:00').first()).toBeAttached();
+    for (const [who, state] of [
+      ['Mangal Ram', 'Done'],
+      ['Imran Khan', 'Late'],
+      ['Sunita Devi', 'To come'],
+    ] as const) {
+      const mark = day(page).getByRole('link', { name: new RegExp(`${who}.*${state}`) });
+      await expect(mark.filter({ visible: true }).first()).toHaveAttribute(
+        'href',
+        /^\/customers\/[0-9a-f-]+\?company=4$/,
+      );
+    }
+
+    await expect(line(page, '3 callbacks are late')).toContainText('The oldest is 2 days late');
+    await expect(line(page, 'Imran Khan, Chomu waits for a reply')).toBeVisible();
+    await expect(line(page, 'Sunita Devi, Chaksu: call back at 12:30')).toBeVisible();
+    const target = page.getByRole('region', { name: 'Your target today' });
+    await expect(target.getByText('14 of 40')).toBeVisible();
+    await expect(target.getByText('0 of 5')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+    await snap(page, 'home-caller', { mask: [page.getByText(/\b20\d\d\b/)] });
+
+    // The line opens the very records it counts, and they lead back.
+    await line(page, '3 callbacks are late')
+      .getByRole('link', { name: 'Open: 3 callbacks are late' })
+      .click();
+    await expect(title(page, '3 callbacks are late')).toBeVisible();
+    await expect(records(page)).toHaveCount(3);
+    await expect(records(page).first()).toContainText('Gopal Meena, Bassi');
+    await expectNoAxeViolations(page);
+    await snap(page, 'home-list', { mask: [page.getByText(/\b20\d\d\b/)] });
+    await records(page).first().getByRole('link').click();
+    await expect(title(page, 'Gopal Meena')).toBeVisible();
+  });
+});
+
+test.describe('a lead converter', () => {
+  test.use(signedInAs('homeConverter'));
+
+  test('sees the next customers in Converting’s order, and what waits beside them', async ({
+    page,
+  }) => {
+    await openHome(page);
+    const counted = Number(/\d+/.exec((await title(page, /next step/).textContent()) ?? '')?.[0]);
+    expect(counted).toBeGreaterThan(0);
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'Open Converting' }),
+    ).toHaveAttribute('href', '/converting');
+    // The callback that is late leads, as Converting has it.
+    await expect(records(page).filter({ hasText: 'Lalita Devi, Phagi' }).last()).toContainText(
+      'Late',
+    );
+    await expect(line(page, 'Ramesh Choudhary, Phagi: a payment is late')).toContainText(
+      '5 days late',
+    );
+    await expect(line(page, '2 leads were handed to you')).toBeVisible();
+    await expect(day(page).getByText('Quotes', { exact: true }).first()).toBeAttached();
+    const target = page.getByRole('region', { name: 'Your target this month' });
+    await expect(target.getByText(/of 14$/)).toBeVisible();
+    await expect(target.getByText(/after today|last day/)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+    await snap(page, 'home-converter', {
+      mask: [page.getByText(/\b20\d\d\b/), page.getByText(/after today|last day/)],
+    });
+    await opensAsMany(page, /leads were handed to you/, records);
+  });
+});
+
+test.describe('a sales team lead', () => {
+  test.use(signedInAs('homeLead'));
+
+  test('opens on the callers with calls due and one table of the team', async ({ page }) => {
+    await openHome(page);
+    await expect(title(page, '5 calls due in your team')).toBeVisible();
+    const worst = HOME_JOURNEY.people.caller;
+    await expect(
+      page.getByRole('main').getByRole('link', { name: `Open ${worst}’s queue` }),
+    ).toHaveAttribute('href', /^\/calling\?.*caller=/);
+    await expect(line(page, `${worst} has 3 calls due`)).toContainText('14 calls made today');
+    await expect(line(page, `${HOME_JOURNEY.people.second} has 2 calls due`)).toBeVisible();
+    await expect(line(page, `${HOME_JOURNEY.people.third} asked for leave`)).toBeVisible();
+    await expect(line(page, `${HOME_JOURNEY.people.third} sent an expense claim`)).toContainText(
+      '₹640',
+    );
+    const table = dataGrid(page, 'Callers of your team, Today');
+    await expect(rowOf(table, worst)).toContainText('14 of 40');
+    // Everybody with a callback has a lane of the day under their name.
+    for (const name of [worst, HOME_JOURNEY.people.second, HOME_JOURNEY.people.third]) {
+      await expect(day(page).getByText(name).first()).toBeAttached();
+    }
+    const target = page.getByRole('region', { name: 'Team target today' });
+    await expect(target.getByText('20 of 120')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+    await snap(page, 'home-lead', { mask: [page.getByText(/\b20\d\d\b/)] });
+
+    // The period is a choice of the table; the figures and the target follow it.
+    await (await hydrated(page.getByRole('radio', { name: 'This month' }))).click();
+    await expect(page).toHaveURL(/period=month/);
+    await expect(dataGrid(page, 'Callers of your team, This month')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
+    // A caller's name opens their queue.
+    await dataGrid(page, 'Callers of your team, This month')
+      .getByRole('link', { name: worst })
+      .click();
+    await expect(page).toHaveURL(/\/calling\?/);
+  });
+});
+
+test.describe('a General Manager', () => {
+  test.use(signedInAs('homeManager'));
+
+  test('sees what is past its limit first, the week beside the last, and who is at work', async ({
+    page,
+  }) => {
+    test.slow();
+    await openHome(page);
+    await expect(title(page, 'Today')).toBeVisible();
+    const past = page.getByRole('region', { name: 'Past its limit' });
+    await expect(past.getByText(/^Purchase order .* is late$/)).toBeVisible();
+    await expect(past.getByText('2 projects are late')).toBeVisible();
+    // The page's one main button is the first line's.
+    await expect(past.getByRole('link').first()).toBeVisible();
+    const also = page.getByRole('region', { name: 'Also waiting' });
+    await expect(also.getByText('Shree Traders, Dausa is held for credit')).toBeVisible();
+    await expect(also.getByText('An Executive or Accounts decides.')).toBeVisible();
+    await expect(
+      also.getByText(/has no e-way bill number|have no e-way bill number/),
+    ).toBeVisible();
+    const people = page.getByRole('region', { name: 'People today' });
+    await expect(people.getByText('4 of 7')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'This week so far' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Open leads' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'This morning' })).toContainText(
+      HOME_JOURNEY.briefing,
+    );
+    await expectNoAxeViolations(page);
+    await fits(page);
+
+    // Two people not in yet: the figure opens the two.
+    await people.getByRole('link', { name: '2 people not in yet: see who' }).click();
+    await expect(title(page, '2 people are not in yet')).toBeVisible();
+    await expect(records(page)).toHaveCount(2);
+    await opensAsMany(page, /projects are late/, records);
+    await opensAsMany(page, /leads have no owner/, records);
+  });
+
+  test('keeps the figures of before on a tab of their own', async ({ page }) => {
+    await openHome(page);
+    const views = page.getByRole('navigation', { name: 'Views of Home' });
+    await expect(views.getByRole('link', { name: 'Today' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await views.getByRole('link', { name: 'Figures' }).click();
+    await expect(page).toHaveURL(/view=figures/);
+    await expect(page.getByRole('heading', { name: 'First calls', level: 2 })).toBeVisible();
+    await expect(views.getByRole('link', { name: 'Figures' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('an Executive', () => {
+  test.use(signedInAs('homeExecutive'));
+
+  test('decides what waits and sees the month’s orders and the money past its date', async ({
+    page,
+  }) => {
+    test.slow();
+    await openHome(page);
+    await expect(title(page, 'Today')).toBeVisible();
+    await expect(line(page, 'Shree Traders, Dausa is held for credit')).toContainText('₹2,40,000');
+    await expect(
+      page.getByRole('link', { name: 'Decide: Shree Traders, Dausa is held for credit' }),
+    ).toHaveAttribute('href', /^\/orders\/4\//);
+    const orders = page.getByRole('region', { name: 'Orders confirmed' });
+    await expect(orders.getByText('₹9,65,500').first()).toBeVisible();
+    await expect(orders.getByText(/than by this day last month/).first()).toBeVisible();
+    const money = page.getByRole('region', { name: 'Money to come in' });
+    await expect(money.getByText('₹2,85,500')).toBeVisible();
+    await expect(money.getByText('From 3 customers')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Projects that are late' })).toBeVisible();
+    // One company: its row would only say again what stands above it.
+    await expect(page.getByRole('region', { name: 'Companies this month' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByText(/profit|margin/i)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await fits(page);
+
+    await money.getByRole('link', { name: 'See who owes' }).click();
+    await expect(title(page, '3 customers are past due')).toBeVisible();
+    await expect(records(page)).toHaveCount(3);
+    await expect(records(page).first()).toContainText('Jain Agencies, Kotputli');
+    await expect(records(page).first()).toContainText('71 days late');
+  });
+});
+
+test.describe('an Executive of all the companies', () => {
+  test.use(signedInAs('executive'));
+
+  test('sees each company beside the others, and a figure opens that company’s list', async ({
+    page,
+  }) => {
+    test.slow();
+    await openHome(page);
+    const table = dataGrid(page, 'Orders, money past due and late projects by company');
+    await expect(rowOf(table, 'All companies')).toBeVisible();
+    const row = rowOf(table, HOME_JOURNEY.company).first();
+    await expect(row.getByRole('link', { name: '₹2,85,500' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+    await row.getByRole('link', { name: '2', exact: true }).click();
+    await expect(title(page, '2 projects are late')).toBeVisible();
+    await expect(records(page)).toHaveCount(2);
+  });
+});
+
+test.describe('a converter for whom little waits', () => {
+  test.use(signedInAs('homeQuiet'));
+
+  test('reads one sentence, what comes next and one button', async ({ page }) => {
+    await openHome(page);
+    await expect(title(page, 'Today')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Nothing waits for you right now.' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Your next callback is with Bhanwar Singh, Phulera, at 15:30.'),
+    ).toBeVisible();
+    await expect(lines(page)).toHaveCount(0);
+    await expect(page.getByText(/^No target is set for you yet\./)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+    await snap(page, 'home-quiet', { mask: [page.getByText(/\b20\d\d\b/)] });
+    await page.getByRole('link', { name: 'See the 1 quote with no answer' }).click();
+    await expect(title(page, '1 quote has no answer yet')).toBeVisible();
+    await expect(records(page)).toHaveCount(1);
+  });
+});
+
+test.describe('a caller one part of whose Home cannot be read', () => {
+  test.use(signedInAs('homeFailing'));
+
+  test('is told so in its place, with a way to try again, and the rest is there', async ({
+    page,
+  }) => {
+    await openHome(page);
+    const main = page.getByRole('main');
+    await expect(main.getByText('We couldn’t load what waits for you.')).toBeVisible();
+    // The office can find the failure by its code; nothing is called zero or empty.
+    await expect(main.getByText('Everything else on this page is up to date.')).toBeVisible();
+    await expect(main.getByText('Nothing waits for you right now.')).toHaveCount(0);
+    await expect(main.getByText(/\b0 (chats|callbacks)/)).toHaveCount(0);
+    await expect(
+      day(page)
+        .getByRole('link', { name: /Pema Ram/ })
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your target today' })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Start calling' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+
+    const again = await hydrated(main.getByRole('button', { name: 'Try again' }));
+    const read = page.waitForRequest((r) => new URL(r.url()).pathname === '/home');
+    await again.click();
+    await read;
+    await expect(main.getByText('We couldn’t load what waits for you.')).toBeVisible();
+    if (projectName() === 'phone') await fits(page);
+  });
+});

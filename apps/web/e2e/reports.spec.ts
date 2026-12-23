@@ -182,7 +182,7 @@ test.describe('as the General Manager', () => {
   });
 
   test('sees what waits on the team on the home page', async ({ page }) => {
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     const service = page.getByRole('region', { name: 'Waiting on the team' });
     await expect(service).toBeVisible();
     await expect(service.getByText('Callbacks due now')).toBeVisible();

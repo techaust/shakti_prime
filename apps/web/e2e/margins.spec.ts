@@ -70,7 +70,7 @@ test.describe('as the Executive, margins and job costs against budget', () => {
   }) => {
     // Up to four pages a round, read again while other journeys confirm orders.
     test.setTimeout(150_000);
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     const margins = page.getByRole('region', { name: 'Margin on jobs this financial year' });
     await expect(margins).toBeVisible();
     const projects = page.getByRole('region', { name: 'Project budgets this financial year' });
@@ -94,7 +94,7 @@ test.describe('as the Executive, margins and job costs against budget', () => {
     // other journeys confirm orders as the run goes on, so both are read again until they agree.
     const period = `from=${String(from)}&to=${String(to)}`;
     await expect(async () => {
-      await page.goto('/home');
+      await page.goto('/home?view=figures');
       const home = await figuresOf(
         rowOf(dataGrid(page, 'Margin on jobs by company'), COMPANY_1).first(),
       );
@@ -120,7 +120,7 @@ test.describe('as the Executive, margins and job costs against budget', () => {
     }).toPass({ timeout: 90_000 });
 
     // The project budgets lead to the jobs of the same company and period.
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     await projects
       .locator('div')
       .filter({ has: page.getByRole('heading', { name: COMPANY_1, level: 3 }) })
