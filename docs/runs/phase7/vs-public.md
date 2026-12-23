@@ -283,7 +283,7 @@ Read at `dc4e4c657`, against its base `a5540043c` and today's `main` `809114a64`
 
 #### The pages: how they were looked at
 
-The seven pages in 22 states (each form fresh, refused, waiting, with no signal, saved, dead) on the production build, at 1280, 820 and 390 px in light and dark, then at 320 px and at twice the text size on a phone and a computer, each beside the drawing where it has that state. The landing page and the notice a second time with three invented officers, one with a very long email, and one company without. Every picture was opened. The drawing is on `origin/docs/design-proposal`, as `visual-build.md` says; `docs/design-approved` is merged and gone, and never held it, so the line "Read first" of the Brief names a branch that is no longer there.
+The seven pages in 22 states (each form fresh, refused, waiting, with no signal, saved, dead) on the production build, at 1280, 820 and 390 px in light and dark, then at 320 px and at twice the text size on a phone and a computer, each beside the drawing where it has that state. The landing page and the notice a second time with three invented officers, one with a very long email, and one company without. Every picture was opened. The drawing is on `origin/docs/design-proposal`, as `visual-build.md` says; `origin/docs/design-approved` is merged and gone, and never held it, so the line "Read first" of the Brief names a branch that is no longer there.
 
 #### The pages: findings
 
