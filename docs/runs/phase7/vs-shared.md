@@ -374,7 +374,7 @@ A first run of the web unit tests failed one (`style-rules.test.ts`: the dialog'
 
 **The proof of the policy,** run alone, without the app or the database (`--no-deps`): passed. It was run three more times with `img-src` changed by hand and failed each time, as it should: today's line on `main` (its own bucket refused), `https:` and `https://*.s3.ap-south-1.amazonaws.com` (another bucket drawn).
 
-**The two parts in a real browser.** No page draws them, so a page of my own, never committed, drew them in the development server at 1,100 and 400 px, in both themes:
+**The two parts in a real browser.** No page draws them, so a page of my own, never committed, drew them in the development server, at 1,100 px in both themes and at 400 px in the light one:
 - See it larger opens the dialog; Left and Right turn the pictures; Escape gives the focus back to the button, or to the frame when the dialog closed on a document.
 - Only the picture shown was signed. A broken picture was signed once more and then said so. The picture is 6% darker in the dark theme alone. The viewer's buttons are 44 px.
 - The hold drew its page no more often in three seconds of waiting. The clock stood still under the pointer and the keyboard. Undo sent nothing.
