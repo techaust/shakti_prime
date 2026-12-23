@@ -29,11 +29,12 @@ const AlertsContext = createContext<AlertsHandle>({
   turnOn: () => undefined,
 });
 
-/** The office's push-token route through the person's session. */
-export function sessionAlertsDeps(api: Api, session: Pick<Session, 'withBearer'>) {
+/** The office's push-token route through the person's session, while this sign-in lasts. */
+export function sessionAlertsDeps(api: Api, session: Pick<Session, 'bearerOfThisSignIn'>) {
+  const withBearer = session.bearerOfThisSignIn();
   return {
     sendToken: (pushToken: string | null) =>
-      session.withBearer((token) => api.setPushToken(token, pushToken)),
+      withBearer((token) => api.setPushToken(token, pushToken)),
   };
 }
 

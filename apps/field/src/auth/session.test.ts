@@ -70,8 +70,37 @@ describe('the session', () => {
     await s.choosePin('2468');
     expect(s.getState()).toEqual({
       status: 'ready',
+      userId: tokenPair(1).userId,
       person: { name: 'Rakesh Meena', email: 'rakesh.meena@shaktisupreme.in' },
       offline: false,
+    });
+  });
+
+  it('knows whose work it is with no signal since the sign-in, and never opens without', async () => {
+    const s = session(fakeApi({ me: jest.fn(() => no('offline')) }));
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await s.choosePin('2468');
+    expect(s.getState()).toEqual({
+      status: 'ready',
+      userId: tokenPair(1).userId,
+      person: null,
+      offline: true,
+    });
+    // The id is on the phone before the token: an app closed in between is not signed in.
+    const native = SecureStore as unknown as { setItemAsync: jest.Mock };
+    const written = native.setItemAsync.mock.calls.map(([key]) => key as string);
+    expect(written.lastIndexOf('shakti.user_id')).toBeLessThan(
+      written.lastIndexOf('shakti.refresh_token'),
+    );
+    // A store that lost it: signed out, and the office told, rather than work kept for nobody.
+    values.delete('shakti.user_id');
+    const lost = session(fakeApi({ refresh: jest.fn(() => no('offline')) }));
+    await lost.start();
+    await lost.unlockWithPin('2468');
+    expect(lost.getState()).toEqual({ status: 'signedOut', notice: 'errors.unauthorized' });
+    expect(await tokenStore.refreshToken()).toBeNull();
+    expect(await tokenStore.owedSignOut()).toMatchObject({
+      refreshToken: tokenPair(1).refreshToken,
     });
   });
 

@@ -3,10 +3,14 @@ import type { Database } from '@nozbe/watermelondb';
 import { act, render, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
+import { draftsKey, LEFT_DRAFTS_MS, noteDraftsOf } from '../capture/draft-people';
+import { devicePhotoFiles } from '../jobs/photo-files';
 import { startAlerts } from '../push/alerts';
 import { createSyncEngine, forgetRecords, type SyncEngine } from '../sync/engine';
 import { OFFLINE_RETRY_MS } from '../sync/loop';
+import type { PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
+import { sessionTransport } from '../sync/sync-context';
 import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
 import {
   ENTITY,
@@ -33,6 +37,7 @@ interface MockAlerts {
   permission: { granted: boolean; canAskAgain: boolean; status: string };
   token: string | undefined;
   dropped: number;
+  shown: number;
   dropFails: string | undefined;
   dropAfter: Promise<void> | undefined;
 }
@@ -50,6 +55,7 @@ beforeEach(() => {
   alerts.permission = { granted: true, canAskAgain: true, status: 'granted' };
   alerts.token = 'fcm-token-of-this-phone';
   alerts.dropped = 0;
+  alerts.shown = 0;
   alerts.dropFails = undefined;
   alerts.dropAfter = undefined;
   jest.clearAllMocks();
@@ -84,17 +90,19 @@ async function workingPhone(api = fakeApi(), office = fakeOffice()) {
   return { api, office, database, engineOf, engine, session, projectId, stepId };
 }
 
+const PHOTO = {
+  purpose: 'signature',
+  entityId: ENTITY,
+  uri: 'file:///documents/photos/site.jpg',
+  name: 'site.jpg',
+  contentType: 'image/jpeg',
+  size: 90_000,
+  sha256: 'f'.repeat(64),
+  takenAt: '2026-11-28T04:30:00.000Z',
+} as const;
+
 async function keepWork(engine: SyncEngine, job: { projectId: string; stepId: string }) {
-  const photo = await engine.addPhoto({
-    purpose: 'signature',
-    entityId: ENTITY,
-    uri: 'file:///documents/photos/site.jpg',
-    name: 'site.jpg',
-    contentType: 'image/jpeg',
-    size: 90_000,
-    sha256: 'f'.repeat(64),
-    takenAt: '2026-11-28T04:30:00.000Z',
-  });
+  const photo = await engine.addPhoto(PHOTO);
   await engine.database.write(() =>
     engine.database.get(SYNC_TABLES.signatures).create((row) => {
       row._setRaw('owner', FIRST);
@@ -153,6 +161,113 @@ describe('a phone signed out', () => {
       expect(office.effects.map((e) => e.recordId)).toEqual([stepId]);
     });
   }
+
+  it('goes on trying until the records are off the phone', async () => {
+    const { database, session } = await workingPhone();
+    await session.signOut();
+    const write = jest
+      .spyOn(database, 'write')
+      .mockImplementation(() => Promise.reject(new Error('the store is busy')));
+    // Neither done nor silent: it is tried again as with no signal, and the rest is done.
+    expect(await signedOutWork(session, database)).toEqual({ kind: 'offline' });
+    expect(await tokenStore.owedSignOut()).toBeNull();
+    expect(await pulled(database)).toBe(3);
+    write.mockRestore();
+    expect(await signedOutWork(session, database)).toEqual({ kind: 'done' });
+    expect(await pulled(database)).toBe(0);
+  });
+
+  it('takes down the alerts the phone still shows', async () => {
+    const { database, session } = await workingPhone();
+    alerts.shown = 2;
+    alerts.dropFails = NO_SIGNAL;
+    await session.signOut();
+    await signedOutWork(session, database);
+    expect(alerts.shown).toBe(0);
+  });
+
+  it('takes the unsaved forms of a person signed out for 30 days, with their photo files', async () => {
+    const { database, engine, session } = await workingPhone();
+    const [photo] = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+    const taken = await engine.addPhoto({ ...PHOTO, uri: 'file:///documents/photos/meter.jpg' });
+    await database.write(async () => {
+      await noteDraftsOf(database, FIRST, 0);
+      await database.localStorage.set(draftsKey(FIRST), { checklist: { value: [taken] } });
+    });
+    const files: string[] = [];
+    const at = { now: Date.now() };
+    const work = () =>
+      signedOutWork(session, database, {
+        now: () => at.now,
+        files: { ...devicePhotoFiles, drop: (uri) => files.push(uri) },
+      });
+    await session.signOut();
+    expect(await work()).toEqual({ kind: 'done' });
+    at.now += LEFT_DRAFTS_MS - 1;
+    await work();
+    // The days run from the sign-out, not from the last time a form was touched.
+    expect(await database.localStorage.get(draftsKey(FIRST))).toBeDefined();
+    at.now += 1;
+    await work();
+    expect(await database.localStorage.get(draftsKey(FIRST))).toBeUndefined();
+    expect(files).toEqual(['file:///documents/photos/meter.jpg']);
+    // The photo of a change still waiting to be sent stays.
+    const left = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+    expect(left.map((row) => row.id)).toEqual([photo?.id]);
+  });
+
+  it('settles a push the office took as the person signed out', async () => {
+    const { api, database, office, session } = await workingPhone();
+    const transport = office.transport();
+    let answered: () => void = () => undefined;
+    const engine = createSyncEngine(
+      database,
+      sessionTransport(
+        {
+          ...api,
+          syncPull: (_token: string, ...args: Parameters<typeof transport.pull>) =>
+            transport.pull(...args),
+          syncPush: async (_token: string, ...args: Parameters<typeof transport.push>) => {
+            const answer = await transport.push(...args);
+            await new Promise<void>((resolve) => {
+              answered = resolve;
+            });
+            return answer;
+          },
+        } as unknown as Api,
+        session,
+      ),
+      { now: office.now, owner: FIRST },
+    );
+    const syncing = engine.syncOnce();
+    await waitFor(() => {
+      expect(office.effects).toHaveLength(1);
+    });
+    await session.signOut();
+    await signedOutWork(session, database);
+    answered();
+    // The pull after it is for nobody; the change is off the phone, never sent or asked about again.
+    expect(await syncing).toMatchObject({ kind: 'refused', reason: 'sign_in_gone' });
+    expect(await rows(database, SYNC_TABLES.outbox)).toBe(0);
+    expect(await pulled(database)).toBe(0);
+  });
+
+  it('sends nothing of the earlier person’s under the next person’s sign-in', async () => {
+    const { api, session } = await workingPhone();
+    const syncPush = jest.fn(() => ok({ results: [], serverTime: '2026-11-28T04:30:00.000Z' }));
+    const syncPull = jest.fn(() => no('offline'));
+    const theirs = sessionTransport({ ...api, syncPush, syncPull } as unknown as Api, session);
+    await session.signOut();
+    await session.signIn(SECOND, PASSWORD);
+    // Work of the first person's still under way, on the same open app.
+    const gone = { ok: false, reason: 'sign_in_gone' };
+    expect(await theirs.push('0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', [])).toEqual(gone);
+    expect(
+      await theirs.pull(undefined, 100, { photos: 0, oldestPhotoMinutes: null, commands: 0 }),
+    ).toEqual(gone);
+    expect(syncPush).not.toHaveBeenCalled();
+    expect(syncPull).not.toHaveBeenCalled();
+  });
 
   it('brings every record back when the same person signs in again, not only what changed', async () => {
     const { database, engineOf, session } = await workingPhone();

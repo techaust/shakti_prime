@@ -7,7 +7,7 @@ import { tokenStore } from './token-store';
 
 // A sign-out the office has not heard of: made with no signal, with the answer lost, or as the app
 // was closed. The ended sign-in's refresh token waits in the secure store alone until the office
-// has answered it or it ends by itself, and it goes before the next person's sign-in.
+// has answered it, and it goes before the next person's sign-in.
 
 const native = SecureStore as unknown as {
   __values: Map<string, string>;
@@ -174,20 +174,204 @@ describe('a sign-out the office has not heard of', () => {
     }
   });
 
-  it('is sent until the token ends by itself, counted from when the token was asked for', async () => {
+  it('is sent until the office answers, and for the token’s own life while it cannot', async () => {
     const clock = { at: START };
     const api = fakeApi({ revoke: jest.fn(() => no('offline')) });
     const s = await open(api, { now: () => clock.at });
     clock.at += 20 * 24 * 60 * 60 * 1000;
     await s.signOut();
+    // Its life is counted from when the token was asked for.
+    expect((await tokenStore.owedSignOut())?.until).toBe(START + LIFETIME);
+    api.revoke.mockImplementation(() => no('internal'));
     clock.at = START + LIFETIME - 1;
-    const sent = api.revoke.mock.calls.length;
-    expect(await s.sendOwedSignOut()).toEqual({ kind: 'offline' });
-    expect(api.revoke).toHaveBeenCalledTimes(sent + 1);
+    expect(await s.sendOwedSignOut()).toEqual({ kind: 'refused', reason: 'internal' });
     clock.at = START + LIFETIME;
     expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
-    expect(api.revoke).toHaveBeenCalledTimes(sent + 1);
     expect([...values.values()].join(' ')).not.toContain(TOKEN);
+  });
+
+  it('is sent once the clock has been put right by years, however long ago it says it ended', async () => {
+    const clock = { at: START };
+    const api = fakeApi({ revoke: jest.fn(() => no('offline')) });
+    const s = await open(api, { now: () => clock.at });
+    await s.signOut();
+    clock.at = START + 40 * LIFETIME;
+    // No signal yet: the office has not heard, so it is still owed.
+    expect(await s.sendOwedSignOut()).toEqual({ kind: 'offline' });
+    const office = officeRow();
+    api.revoke.mockImplementation(office.revoke);
+    expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
+    expect(office.row).toEqual({ live: false, told: 1 });
+    expect(await tokenStore.owedSignOut()).toBeNull();
+  });
+
+  it('goes on when the phone cannot write it down, and tells the office while the app is open', async () => {
+    const api = fakeApi({ revoke: jest.fn(() => no('offline')) });
+    const s = await open(api);
+    native.setItemAsync.mockImplementation(() =>
+      Promise.reject(new Error('database or disk is full')),
+    );
+    await s.signOut();
+    expect(s.getState()).toEqual({ status: 'signedOut' });
+    expect(await tokenStore.refreshToken()).toBeNull();
+    const office = officeRow();
+    api.revoke.mockImplementation(office.revoke);
+    expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
+    expect(office.row).toEqual({ live: false, told: 1 });
+    const sent = api.revoke.mock.calls.length;
+    expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
+    expect(api.revoke).toHaveBeenCalledTimes(sent);
+  });
+
+  it('leaves nothing of the person on a phone closed at any step, whoever ended the sign-in', async () => {
+    const ways: Record<string, (s: Session) => Promise<unknown>> = {
+      own: (s) => s.signOut(),
+      office: (s) => s.refused('device_revoked'),
+      wrongPins: (s) => s.unlockWithPin('1111'),
+    };
+    // The installation's, the app's, and what the sign-out still has to do.
+    const STAYS = /device_id|_version|owed_sign_out|alert_token_of/;
+    for (const [way, end] of Object.entries(ways)) {
+      let closedAt = 0;
+      for (let step = 0; ; step += 1) {
+        values.clear();
+        const s = await open(fakeApi({ revoke: jest.fn(() => no('offline')) }));
+        await tokenStore.savePinTries(PIN_TRIES - 1);
+        const app = { written: 0, closed: false };
+        writeStore(() => {
+          app.closed ||= app.written === step;
+          app.written += 1;
+          return app.closed;
+        });
+        void end(s);
+        await settle();
+        writeStore();
+        const next = session(fakeApi({ revoke: jest.fn(() => no('offline')) }));
+        await next.start();
+        if (next.getState().status === 'signedOut') {
+          const left = [...values.keys()].filter((key) => !STAYS.test(key));
+          expect([way, step, left]).toEqual([way, step, []]);
+          closedAt += 1;
+        }
+        if (!app.closed) break;
+      }
+      expect(closedAt).toBeGreaterThan(5);
+    }
+  });
+
+  it('goes on at the next start with the token the phone holds, when that is a newer one', async () => {
+    // A refresh was answered as the phone signed out, and the app closed before the newer token
+    // took the older one's place in what is owed.
+    await open(fakeApi());
+    await tokenStore.saveOwedSignOut({ refreshToken: TOKEN, until: START + LIFETIME });
+    await tokenStore.saveRefreshToken(tokenPair(2).refreshToken, START + 2 * LIFETIME);
+    const office = officeRow(tokenPair(2).refreshToken);
+    const next = session(fakeApi({ revoke: jest.fn(office.revoke) }));
+    await next.start();
+    expect(next.getState()).toEqual({ status: 'signedOut' });
+    expect(await tokenStore.refreshToken()).toBeNull();
+    expect(await tokenStore.owedSignOut()).toEqual({
+      refreshToken: tokenPair(2).refreshToken,
+      until: START + 2 * LIFETIME,
+    });
+    expect(await next.sendOwedSignOut()).toEqual({ kind: 'done' });
+    expect(office.row).toEqual({ live: false, told: 1 });
+  });
+
+  /**
+   * A phone whose refresh was answered with a newer token as it signed out: `crossing` runs as the
+   * new token is being kept, with the token store as the session has it.
+   */
+  async function crossed(
+    crossing: (s: Session, keep: () => Promise<void>, store: typeof tokenStore) => Promise<void>,
+  ) {
+    const clock = { at: START };
+    const store = { ...tokenStore };
+    const api = fakeApi({ revoke: jest.fn(() => no('offline')) });
+    const s = createSession(api as unknown as Api, store, { now: () => clock.at });
+    await s.signIn(EMAIL, PASSWORD);
+    await s.choosePin(PIN);
+    clock.at += 20 * 60 * 1000;
+    store.saveRefreshToken = (...kept) =>
+      crossing(s, () => tokenStore.saveRefreshToken(...kept), store);
+    expect(await s.withBearer((token) => ok(token))).toEqual({ ok: false, reason: 'sign_in_gone' });
+    await settle();
+    expect(s.getState()).toEqual({ status: 'signedOut' });
+    expect(await tokenStore.refreshToken()).toBeNull();
+    expect(await tokenStore.owedSignOut()).toMatchObject({
+      refreshToken: tokenPair(2).refreshToken,
+    });
+  }
+
+  it('leaves no newer token kept once the phone was already emptied', async () => {
+    await crossed(async (s, keep) => {
+      await s.signOut();
+      await keep();
+    });
+  });
+
+  it('is written down before a newer token that crossed it is taken away', async () => {
+    await crossed(async (s, keep, store) => {
+      await keep();
+      // The sign-out begins, and the phone is slow to read it the token it holds.
+      store.refreshToken = async () => {
+        store.refreshToken = tokenStore.refreshToken;
+        await settle();
+        return tokenStore.refreshToken();
+      };
+      void s.signOut();
+    });
+  });
+
+  it('sends a newer token written down while the office answered the older one', async () => {
+    const api = fakeApi({ revoke: jest.fn(() => no('offline')) });
+    const s = await open(api);
+    await s.signOut();
+    const newer = tokenPair(2).refreshToken;
+    const office = officeRow(newer);
+    api.revoke.mockImplementation(async (sent: string) => {
+      if (sent === TOKEN) await tokenStore.saveOwedSignOut({ refreshToken: newer, until: START });
+      return office.revoke(sent);
+    });
+    expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
+    expect(office.row).toEqual({ live: false, told: 1 });
+    expect(await tokenStore.owedSignOut()).toBeNull();
+  });
+
+  it('ends the access token too: no call goes out under it', async () => {
+    const s = await open(fakeApi());
+    const send = jest.fn((token: string) => ok(token));
+    expect(await s.withBearer(send)).toMatchObject({ ok: true });
+    await s.signOut();
+    expect(await s.withBearer(send)).toMatchObject({ ok: false });
+    expect(await s.accessToken()).toBeUndefined();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('never gives a call made before a sign-in the next person’s token', async () => {
+    const store = { ...tokenStore };
+    const api = fakeApi();
+    const s = createSession(api as unknown as Api, store);
+    await s.signIn(EMAIL, PASSWORD);
+    await s.choosePin(PIN);
+    await s.signOut();
+    // The phone's store is slow to answer a call the earlier person's work still makes.
+    let read: () => void = () => undefined;
+    store.refreshToken = async () => {
+      store.refreshToken = tokenStore.refreshToken;
+      await new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      return tokenStore.refreshToken();
+    };
+    const send = jest.fn((token: string) => ok(token));
+    const late = s.withBearer(send);
+    await settle();
+    await s.signIn('sunita.rao@shaktisupreme.in', PASSWORD);
+    read();
+    expect(await late).toEqual({ ok: false, reason: 'sign_in_gone' });
+    expect(send).not.toHaveBeenCalled();
+    expect(api.refresh).not.toHaveBeenCalled();
   });
 
   it('signs out a phone signed in before the token’s end was kept', async () => {

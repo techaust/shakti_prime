@@ -371,6 +371,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     const token = await store.refreshToken();
     if (token === null) return { ok: false, reason: 'unauthorized' };
     const deviceId = await store.deviceId();
+    // Read as someone signed in: their token is not for a call made before.
+    if (signIn !== at) return SIGN_IN_GONE;
     const askedAt = now();
     const answer = await api.refresh(token, deviceId);
     const held = await store.refreshToken();
@@ -431,9 +433,9 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
    */
   async function withBearer<T>(
     send: (token: string) => Promise<ApiResult<T>>,
-    { yesStands = false }: { yesStands?: boolean } = {},
+    { yesStands = false, at = signIn }: { yesStands?: boolean; at?: number } = {},
   ): Promise<ApiResult<T>> {
-    const at = signIn;
+    if (signIn !== at) return SIGN_IN_GONE;
     let bearer = await currentToken();
     for (let refreshed = false; ; refreshed = true) {
       if (!bearer.ok) return bearer;
@@ -690,6 +692,18 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
     /** A bearer call made elsewhere (the sync engine), with the same refresh and one retry. */
     withBearer,
+
+    /**
+     * `withBearer` for as long as this sign-in lasts: work begun for a person who then signed out
+     * never goes on under the next person's token.
+     */
+    bearerOfThisSignIn() {
+      const at = signIn;
+      return <T>(
+        send: (token: string) => Promise<ApiResult<T>>,
+        options: { yesStands?: boolean } = {},
+      ) => withBearer(send, { ...options, at });
+    },
 
     /**
      * Acts on a refusal such a call gave: the update gate, or the end of the phone's sign-in;

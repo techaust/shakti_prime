@@ -82,6 +82,10 @@ const editSite = (engine: SyncEngine, j: Job, fields: Record<string, unknown>) =
     edited: Object.keys(fields),
   });
 
+it('keeps no work for nobody: an engine that is not told whose it is does not start', () => {
+  expect(() => phone(fakeOffice(), PERSON, '')).toThrow('whose work');
+});
+
 describe('pulling the working set', () => {
   it('keeps every record the office sends, page by page, each checked against its contract', async () => {
     const office = fakeOffice({ pageSize: 2 });
