@@ -149,7 +149,7 @@ import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
 import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-board-leads';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
-import { countLeads, listLeads } from '../../src/queries/crm/list-leads';
+import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
 import { listLeadSources, listPipelines } from '../../src/queries/crm/list-pipelines';
 import {
   listCodedReferralPartners,
@@ -199,13 +199,14 @@ import { readAlertCounts } from '../../src/queries/platform/alert-counts';
 import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
 import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
 import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
-import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
+import { countUnpriced, listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
 import {
   accountQuotes,
   getQuote,
   listQuotes,
+  listQuotesAcross,
   searchQuotes,
 } from '../../src/queries/sales/list-quotes';
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
@@ -274,6 +275,7 @@ import {
   accountSalesOrders,
   getSalesOrder,
   listSalesOrders,
+  listSalesOrdersAcross,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
@@ -348,7 +350,10 @@ import {
   listProjectMilestoneSends,
 } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
-import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
+import {
+  readDispatchGates,
+  readOrderDispatchGates,
+} from '../../src/queries/inventory/dispatch-gates';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { listOwnSignIns } from '../../src/queries/profile/sign-ins';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
@@ -426,6 +431,9 @@ import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 // J10 DISCOM packs
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
 import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-print';
+import { handoverKitGaps, loadDiscomPackPreview } from '../../src/queries/projects/paper-gaps';
+import { companyPaperGaps } from '../../src/queries/org/paper-gaps';
+import { invitationFacts } from '../../src/queries/admin/invitation';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -557,6 +565,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadConvertingBoard: (ctx) => loadConvertingBoard(ctx, {}, new Date(NOW)),
   listLeadAssignees: (ctx) => listLeadAssignees(ctx, { entityId: 1 }),
   listLeads: (ctx) => listLeads(ctx, { limit: 20 }),
+  // Its own read per company is `listLeads`'; here both are the caller's one context.
+  listLeadsAcross: (ctx) => listLeadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countLeads: (ctx) => countLeads(ctx),
   listPipelines: (ctx) => listPipelines(ctx),
   listLeadSources: (ctx) => listLeadSources(ctx),
@@ -606,6 +616,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readTallyConnectorStretches: (ctx) => readTallyConnectorStretches(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
+  countUnpriced: (ctx) => countUnpriced(ctx, { priceListId: newId() }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),
   readTaxSettings: (ctx) => readTaxSettings(ctx),
@@ -685,6 +696,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
+  listQuotesAcross: (ctx) =>
+    listQuotesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, QUOTES_AT),
   listQuotes: (ctx) => listQuotes(ctx, { limit: 20 }, QUOTES_AT),
   searchQuotes: (ctx) => searchQuotes(ctx, { q: 'Q/2026', limit: 8 }, QUOTES_AT),
   getQuote: (ctx) => getQuote(ctx, { entityId: 1, quoteId: newId() }, QUOTES_AT),
@@ -721,6 +734,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
   searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
+  readOrderDispatchGates: (ctx) => readOrderDispatchGates(ctx, { entityId: 1, orderId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
   // R2: the returns list and sheet, a return's dispatch or receipt, leftover stock and the
@@ -772,6 +786,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       new Date(NOW),
     ),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
+  listSalesOrdersAcross: (ctx) =>
+    listSalesOrdersAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
   getSalesOrder: (ctx) => getSalesOrder(ctx, { entityId: 1, orderId: newId() }, QUOTES_AT),
@@ -908,6 +924,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J10: a project's packs for the electricity company, and the render worker's print loader.
   listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
   loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
+  loadDiscomPackPreview: (ctx) => loadDiscomPackPreview(ctx, newId()),
   // J6 QC checklists, inspections and cost lines
   getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
   listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),
@@ -1020,6 +1037,10 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so
   // listed here rather than among the exported `list…` and `read…` queries).
   checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
+  // What a paper would print without, and an invitation's words.
+  companyPaperGaps: (ctx) => companyPaperGaps(ctx, 1),
+  handoverKitGaps: (ctx) => handoverKitGaps(ctx, newId()),
+  invitationFacts: (ctx) => invitationFacts(ctx, ctx.principal.id),
   checkScheduleVisit: (ctx) =>
     checkScheduleVisit(ctx, {
       entityId: 1,

@@ -16,6 +16,7 @@ import type { PaymentDialogTarget } from './payment-dialogs';
 import { RowsTable } from './rows-table';
 
 /** The reason dialogs load on first use, so the order page carries none of their code until then. */
+const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 const PaymentDialog = dynamic(() => import('./payment-dialogs').then((m) => m.PaymentDialog));
 
 /**
@@ -94,6 +95,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
         </p>
       )}
       <FailureMessage failure={issue.failure ?? plan.failure ?? pdf.failure ?? failure} />
+      {view.canIssue ? <PaperGaps paper={{ paper: 'proforma', entityId: view.entityId }} /> : null}
       {view.planFailure === null ? null : (
         <p role="status" className="border-warning bg-warning-soft rounded-lg border p-3">
           {t(`tab.planFailed.${view.planFailure}`)}
