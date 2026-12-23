@@ -195,3 +195,6 @@ The first unit run found that `docs/data/data-dictionary.md` had been stale sinc
 - Linking and unlinking a Tally company stay open to a person of that company, as `fu-test-suites` has it.
 
 ## Review
+
+### 23-12-2026, seat 11 (lane 643): the review of `1ec46f0d8`, going on
+- **The whole security suite is green in one run on the empty database of this lane** (54332, `pnpm test:security`, one package at a time, nothing run before it, no rerun): db 3,554 passed in 110 files; domain 2,746 in 180; web 750 passed and 3 skipped in 70. The builder's failures were rows of the stopped run.
