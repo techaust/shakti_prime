@@ -265,4 +265,57 @@ Read on 23-12-2026 on their branches; read them again when you start, because th
 
 ## Report
 
+### 23-12-2026, seat 9: the early check of part 1 (in the cloud, worktree `vs-sales`)
+Built: the definer, the reads and their tests, with their plans. No screen, no command, no copy. Skills loaded: none; the brief names none for these reads.
+
+**What was built, a commit each**
+| Point | Read or function | Where |
+|---|---|---|
+| R6 | `app.dealer_order_credit()`, sharing `app.dealer_credit_figures()` with `app.dealer_credit_position()`; `readDealerOrderCredit()`; `previewSalesOrder()` answers `credit` | the migration `dealer_order_credit_rls`; `queries/sales/order-credit.ts` |
+| R1, R2 | `listQuoteView()`: five views with their counts | `queries/sales/quote-views.ts` |
+| R7, R8 | `listOrderView()`: four views with their counts, what each order waits for and since when | `queries/sales/order-views.ts` |
+| R3 | `listQuoteLeads()`: ready, and something missing | `queries/sales/quote-leads.ts` |
+| R4, R5 | `loadQuoteForm()`, `searchQuoteItems()`, `loadSalesOrderForm()`, `searchOrderItems()` | `queries/sales/{quote-builder,order-facts,price-choices}.ts` |
+| R9 | `readOrderHistory()`, `readOrderPaid()`, `readOrderPapers()` | `queries/sales/{order-record,order-readers}.ts` |
+
+Shared by the views: `queries/sales/{customer-matches,view-parts}.ts`. Contracts: `dto/{quote,quote-lead,sales-order,order-record}.ts`. DATABASE and SECURITY name the definer. Imported and not written again: `quoteReadinessOf()`, `app.customer_search_ranked()`, `readAcrossCompanies()`.
+
+**Tests added: 55.** `dealer-order-credit` 11, `order-credit` (unit) 5, `orders` 4, `quotes` 6, `quote-views` 7, `order-views` 8, `quote-readiness` 5, `order-record` 9; the grants list, and `reader-parity` holds each new read on both pools.
+
+**Plans**, `EXPLAIN (ANALYZE)` under `app_user` with row security on, local Postgres 17 (execution time):
+| Read | Volume | Result |
+|---|---|---|
+| Quote views | 20,000 quotes | E 0.3 to 29 ms a view, counts 56 ms; LC 0.3 to 10.5 ms, counts 10 ms; 200 customers found 6 ms |
+| Order views | 20,000 orders, 1,600 to send, both gates | E Needs attention 27, On the way 106, counts 135 ms; a team lead 24, 185, 190 ms; LC 32, 26, 21 ms; Delivered, All and Held 6 to 14 ms. The target is 200 ms: a team lead is near it |
+| Leads for a quote | 50,000 leads | the whole read, middle of 20 runs: E 66, G 57, TL 54, LC 74 ms (target 100 ms) |
+| Priced items | 5,000 on one list | 5 to 6 ms for a part of a name or code, 13 ms when all match; kits 0.1 ms |
+| One order | one row by its key | history 1.8, paid 0.2, papers 4 ms |
+
+Kept in `tests/spike/{quotes,orders,open-leads,catalogue}-explain.ts`; each cleans up after itself.
+
+**Checks**
+The full security suite is still to run on this code; the other checks are done and their lines follow with it.
+
+**The owner's to confirm, built by the lead's advice**
+- Mark 15: whoever may make a dealer's order reads the dealer's limit and dues before it is made. This is a new right. If the answer is no, `app.dealer_order_credit()` and `credit` in the preview go, and nothing else.
+- Question 2: Follow up starts a day before a quote runs out, the notice's own window. Question 1 (Retail) went to [vs-prices](vs-prices.md); nothing here rests on it.
+
+**Questions for the lead**
+1. `app.order_dispatch_payment_gate()` refuses SM and CC, where the brief says it answers every reader. No right was widened: their page says `paymentsKnown: false`, and an order waiting for a payment shows its next wait or stands under On the way. May they be told yes or no, without an amount?
+2. Border 33: see below. The Inventory Manager's views, counts and history need definers of their own once that branch is in.
+
+**Border 33 is not held.** `fix/fu-orders-without-prices` was last seen at `a72129601` (20:16 UTC): work after its last report, with no report of its fixes yet, and its migrations carry numbers the line now uses. So it was not merged. Its rule is kept by refusal: the Inventory Manager gets `forbidden` from `listOrderView()` and from the three reads of R9, and no figure from R6. After it merges, their page of a view, its counts and the history come from definers on `app.order_dispatcher_entities()`, with no total.
+
+**Decisions the brief did not settle**
+- R6: a dealer out of reach, archived, of another company, or no dealer at all gives no row, so nothing tells them apart. Accounts and the Inventory Manager get none through it.
+- Quote views: soonest to run out first in the open views, newest first in Accepted and All, so in Follow up those that ran out come first. The search also finds a village, and a phone by its last four digits or more. A quote or an order of a customer the reader no longer reads is neither listed nor counted.
+- Order views: Delivered is dispatched, invoiced and closed. A refused loan that is not waived still waits for the loan. The loan gate is asked only of orders with a loan.
+- Leads for a quote: each read looks at the 200 leads changed last whose quote is due, shows 25 of each kind and says when there are more. The limit of 90 days was not needed.
+- The searches: the customer's price list is worked out on the server each time, never taken from the page. Kits are offered exactly where a kit line is taken. `quote-builder.ts` was split inside so that the form and the builder share one body; what `loadQuoteBuilder()` answers is unchanged, and its tests and the sizing agent's pass untouched.
+- History: only what the order's rows keep, with no amount. A hold later lifted by the confirmation is not in it, and a dispatch, a return and a cancellation have no person, since their rows name none. A return shows only to a reader of the company's stock.
+- Still to pay leaves out payments waived or cancelled. Papers lists a file only when it is ready and the reader may open it.
+- The migration's file is numbered after 0450 as told; the journal's own index runs on without a gap, since the migrator needs that.
+
+**Not done:** every screen, journey and picture, which wait for `vs-shell`.
+
 ## Review
