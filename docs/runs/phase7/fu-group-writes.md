@@ -1,0 +1,193 @@
+# Shared records are written only for the whole group (follow-up)
+
+| | |
+|---|---|
+| Branch | `fix/fu-group-writes` on GitHub, from `main` |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
+| State | done: all four points built, the whole security suite and the slice's journeys green on the final code |
+| Next step | the review; then the prep (the `integration-health` pictures, and the `closedBy` lines once fu-test-suites is on `main`) |
+
+## Brief
+fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
+
+1. **The list, made by the database and not by memory.** A test reads the catalogue for every table the request roles may write that has no `entity_id`, or whose policy for insert, update or delete does not look at the request's companies, and every definer and command that writes one. Each stands in a list of the test with its rule and the reason; a new one fails the test until it is there. It covers what the review names: `lead_sources`, `price_tiers`, `teams`, `principals`, `inventory.hub.create` and the other hub commands, and `revoke-device.ts`.
+2. **The rules,** by what the record is:
+   - **a record of the whole group** (lead sources, price tiers, principals, hubs, and any other the list finds): only a request that acts for every active company, `app.request_covers_group()`, as ADR 0016 has it; ADR 0016 names them;
+   - **a record of one company** (a team): only that company, and only when the request holds it;
+   - **a person** (signing out a phone, and what the list finds beside it): a person of a company the request holds, by the rule their other administration follows. A person who works in several companies is administered from any of them, as today.
+3. **In the policies and in the commands,** both: the database refuses, and the command refuses first with a plain sentence that says to choose All companies, or who can. Reads do not change.
+4. **The screens** offer these actions only to a person who can finish them, with the parts they have; no layout changes.
+
+**Early check:** points 1 and 2 with the migration and the tests, each seen to fail on the old rule.
+
+**Files owned:** one migration, the policies it changes from `main`'s latest, the commands it names, the test of the list, ADR 0016 and SECURITY's lines.
+
+**Do not touch:** who holds a permission; the Tally definers (fu-test-suites); `tally-connectors-screen.tsx` and the settings editors (fu-settings-safety): name a line they need instead.
+
+**Review checklist:** as an Executive of one company, of all four, and narrowed by the switcher, and as every other role: what each may write, before and after, by data; nothing a person does today from one company for that company is refused; no agent or worker loses a write it needs.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: fu-group-writes <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: fu-group-writes blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Report
+
+### Done, 23-12-2026, seat 1 (cloud, Opus 5.6 at high)
+
+All four points are built. The reports below are the stages before; where they differ, this one stands. The lead confirmed the rule for principals.
+
+**The screens**
+- `/inventory/hubs`: an Executive adds, changes and archives hubs and bins only while acting for every company; from one company a note says to choose All companies, and labels still print.
+- Integration health: Process again stands only on a message this request may put back, with a note when some are left out (`canProcessAgain`, answered by `app.webhook_health()`).
+- Admin › Team members › Phones needed no change: only people of the companies chosen are listed.
+
+**Checks on the final code** (no code has changed since `24b26c8e6`)
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, one run, database recreated empty | green: db 3672, domain 2768, web 750 with 3 skipped |
+| The journeys inventory, integrations, field phones, labels and help, one project at a time, on a database recreated empty, seeded once and not used by the suite | `desktop-light` 42 passed, 1 skipped; `desktop-dark` 39 and 4; `phone` 40 and 3; none failed, none retried |
+| `pnpm typecheck`; eslint on `packages/db`, `packages/domain`, `packages/contracts`, `apps/web`; `format:check`; `copy-lint` | clean |
+| Unit tests | contracts 377, db 208, domain 4252, web 1747 with 1 skipped |
+| `pnpm build`, `js-budget` | passed, 137 pages |
+| `db:docs`, `machines:docs` | no change left |
+| `check-doc-links.py` | one finding: no document links this run file yet; the list of runs is the lead's |
+
+- **The new hubs journey passes in all three projects** (4.7, 5.0 and 4.2 s). The five hub cases and the valuation case that failed after the suite pass here with the same build and the same specs. Two things differed: the database, and the projects running one at a time instead of together. The valuation case failed on a row the suite had made, seen in its error. For the hub cases, 54,617 bins on the page is the likely cause and not one tested apart; the new one had also failed when run alone on that database.
+- The three projects shared the database and no case failed for rows an earlier project made.
+- The skipped cases are the specs' own per-project conditions (labels and guides are printed in `desktop-light` only, one top bar case is the phone's); this slice adds none.
+- Pictures were not compared (`--ignore-snapshots`) and none was written.
+
+**Pictures for the prep to remake:** `integrations.spec.ts/integration-health.png` in `desktop-light`, `desktop-dark` and `phone`. It is taken from one company, where the failed messages now carry the note and no Process again. From the code I expect no other picture to change.
+
+**For the lead**
+- `closedBy: 'fix/fu-test-suites'` stays until that branch is on `main` (it was not at this report); the prep then removes those lines, and the lists check its rules too.
+- That branch adds a migration with the same number, and edits `inventory.test.ts` and `refusal-coverage.test.ts` as this one does.
+- For later lanes: journeys that open the hubs page or the snapshot company's valuation fail on a database the suite has used, so run them on a fresh one, as TESTING §5 asks for pictures.
+
+### Final code, 23-12-2026, seat 1 (cloud, Opus 5.6 at high): the stage before, suite green, six journeys failing on the suite's database
+
+On the slot database recreated empty, on commit `24b26c8e6` (no code has changed since):
+- **`pnpm test:security`: green, whole, in one run**, 27 min 6 s: db 3672, domain 2768, web 750 with 3 skipped. `queries/reader-parity.test.ts` took 21.9 s for 8 cases and `queries/inventory.test.ts` 2.5 s.
+- `pnpm build` and `js-budget` again after the help lines: passed, 137 pages.
+- **The five journey files** (inventory, integrations, field phones, labels, help), after the suite and the seed on the same database, in the three projects, pictures not compared (`--ignore-snapshots`) and none written: 65 passed, 8 skipped, **18 failed: the same six cases in each project.**
+  - Passed in all three projects: integrations, with Process again tried from one company and from all; field phones, from another company and from the person's own; and help.
+  - `inventory.spec.ts`, the valuation: finds two Cable rows in the snapshot company, its own and one of a hub the suite made there.
+  - The other five open `/inventory/hubs`: three in `inventory.spec.ts`, the new one of this slice among them, and two in `labels.spec.ts`. The suite had left 187 godowns, 27 factories and 54,617 transit bins, all on that page. Four run out of time in the accessibility check, the new one while the company is being switched.
+  - The new hubs journey, tried once more alone with a longer limit for the test, stopped at the same switch, whose own limit is 30 seconds. **It has never passed, so the hubs screen is not yet proven in a browser.**
+- **What is needed:** the slot database recreated once more, then the seed and the journeys without the suite before them, as TESTING §5 asks for pictures. The suite does not have to run again unless a fix changes the code.
+
+**Pictures for the prep to remake:** `integrations.spec.ts/integration-health.png` in `desktop-light`, `desktop-dark` and `phone`: it is taken from one company, where the failed messages now carry a note and no Process again. I expect no other change: `stock-hubs` is taken from All companies, `labels-hub-dialog` as the Inventory Manager, who gets no note, and `team-member-phones` shows a screen this slice did not change. No picture was compared here, so this is read from the code.
+
+### Screens, 23-12-2026, seat 1 (cloud, Opus 5.6 at high): waiting for a fresh database
+
+Point 4 is built. **Not run yet on this code:** any suite on Postgres, and any journey. The migration gained a function after it was applied to the slot database, and the suites refuse a database whose applied migration differs from its file.
+
+**The security suite on the early check's code** (`cf71b6e87`), run by the seat session on a fresh database, passed whole in one run, 23 min 41 s, nothing cached: db 3672, domain 2768, web 750 with 3 skipped. The two files that ran out of time passed: `queries/reader-parity.test.ts` 8 cases in 12.2 s, `queries/inventory.test.ts` 8 cases in 0.3 s. The time-outs therefore do not happen on a fresh database. That fits the explanation below (rows left by repeated runs) but does not prove it.
+
+**Built**
+- **Hubs and bins:** adding, changing and archiving are offered only while the Executive acts for every company. From one company a note says to choose All companies, as on the catalogue; labels are still printed from any company.
+- **Integration health, messages that failed:** Process again stands only on a message this request may put back, with a note when some are left out. The page had no way to know, so `app.webhook_health()` now answers `canProcessAgain` per message, by the rule of `app.webhook_replay()`. It is in the same migration, and the list of messages is the same as before.
+- **Phones: no change was needed**, against what the early check says. Team members lists only people with a role in a company of the request, so each phone it opens can be signed out from there. The journey now holds this.
+- Help for the two screens, and the DATABASE and API lines on the health answer.
+
+**Tests, written and not run:** the health answer in `packages/db` `webhooks.test.ts`, for one, three and every company; and three journeys: hubs (`inventory.spec.ts`), Process again (`integrations.spec.ts`) and phones (`field-phones.spec.ts`), each from one company and from the right one. The function itself gave the expected answers in a transaction on the slot database that was rolled back.
+
+**Checks that need no database:** `pnpm typecheck`, eslint on `packages/db`, `packages/domain`, `packages/contracts` and `apps/web`, `format:check` and `copy-lint` clean; unit tests contracts 377, db 208, domain 4252, web 1747 with 1 skipped; `pnpm build` and `js-budget` passed; `db:docs` and `machines:docs` left no change. `check-doc-links.py` still names only this run file as linked by no document.
+
+**For the prep:** the `integration-health` baselines change in all three projects, since the picture is taken from one company: the note appears and the buttons go. The Linux image needs docker, which a builder does not run.
+
+### Early check, 23-12-2026, seat 1 (cloud, Opus 5.6 at high)
+
+Points 1, 2 and 3 are built. Point 4 (the screens) is not started, as the brief asks. No journey was run. **One check is open:** the whole security suite needs a run on a fresh database for this slot (Checks, below).
+
+**To confirm: principals.** The brief calls principals a record of the whole group. Built that way for every principal, inviting a person from one company would be refused, which an Executive does today and the review checklist protects. So the principal of an agent, a job or a connector needs every active company, and a person's follows the rule of their `users` row. ADR 0016 is written this way; if the lead wants the brief's words instead, `principals_insert` and `principals_update` change, and an invitation then needs All companies.
+
+**What each may write, before and after.** Permissions are unchanged; every role not named was refused before and still is.
+
+| Record | Who holds the permission | Before | After |
+|---|---|---|---|
+| `lead_sources`, `price_tiers`, `warehouses`, `bins`, a new row of `entities` | Executive | from any one company | only in a request for every active company |
+| `teams` | Executive | any company's team, from any company | a team of a company in the request; a team of no company only for every active company |
+| `principals`: agent, job, connector | Executive | from any one company | only for every active company |
+| `principals`: person | Executive | anyone, from any company | themselves, or a person whose every company is in the request; a new person from any company |
+| `users`, a new row | Executive | also in a request with no company | in a request with a company |
+| `mobile_devices`, sign out | Executive | any phone, from any company | a phone of a person who works in a company of the request; anyone's for every active company |
+| | General Manager, Project Manager | a person of their company | the same |
+| `app.webhook_replay()` | Executive | any failed delivery, from any company | for every active company, or the company the delivery was filed under |
+| `app.replay_dead_letter()` | Executive | the function reset any company's event, and the command then refused it and rolled back | the function itself answers nothing for an event outside the request |
+
+No agent or worker loses a write: none holds these permissions, and the seeds and fixtures write these tables as the owner. The hub commands' one caller outside the actions, `apps/web/scripts/stock-audit-rehearsal-loader.ts`, runs as an Executive for all companies; I read it and did not run it.
+
+**Built**
+- The migration `fu_group_writes`: 15 policies altered from `main`'s latest text, and the two functions above.
+- The list: `packages/db/src/testing/shared-writes.ts` (54 tables and the definers, each with its rule and reason) and `packages/domain/tests/security/shared-write-commands.ts` (the commands), checked against the catalogue and against the source of all 442 commands (`command-writes.ts`). A new table, definer or command fails until it is listed.
+- Commands: `assertHubGroupScope()` (`commands/inventory/group-scope.ts`) first in the six hub and bin commands (`hub_needs_all_companies`); `field.device.revoke` (`device_outside_scope`); `webhooks.event.replay` (`webhook_needs_all_companies`). Three sentences in `en.json`.
+- Documents: ADR 0016, SECURITY §3.2, DATABASE §4.1 and §6, TESTING, the phase 3 design's H1 record, INCIDENTS (the lost phone, and Process again).
+
+**Tests**
+- New: `shared-writes.test.ts` in `packages/db` (116 cases) and in `packages/domain` (23 cases).
+- One new case each in `inventory`, `field-foundation` and `webhooks` (domain commands), and in `webhooks` and `dead-letter-replay` (db).
+- `refusal-coverage.test.ts`: the seven entries that excused the hub, bin and Process again commands from a company case are removed, since they have one now.
+- **Expectations changed, for the lead to read.** These asserted or relied on the old rule:
+  - `mobile-devices` (db): an Executive in a company the person does not work in now signs out 0 phones, not 1.
+  - `inventory`: archiving a hub or bin that holds stock ran for company 1 and now runs for every company.
+  - `stock-ledger` (db): the hub writes run for every company, with the one-company refusal added.
+  - `database-errors`: its price tier insert runs for every company, and so does its row-security case, so only the own-scope grant can refuse it.
+
+**Seen to fail on the old rule** (the policies, functions and three command files put back, then restored)
+- `packages/db` `shared-writes`: 25 of 116 failed.
+- `packages/db` `webhooks`, `dead-letter-replay`, `mobile-devices`: 3 of 45 failed, the three cases of this slice.
+- `packages/domain` `shared-writes`, `inventory`, `field-foundation`, `webhooks`: 10 of 58 failed: the six hub and bin commands and the person case in the list, and the new case in each of the other three. The policies and the commands were put back together, so this does not separate the command's own refusal from the database's.
+
+**Checks**
+- **`pnpm test:security` is not green in one whole run on the final code.** The last run (commit `d25272f56`; only generated documents and this report follow it): db 3672 of 3672 passed; domain 2762 of 2768, with 6 cases over the 20-second limit; Turbo then never started the web suite.
+  - The six are `listHubs` in `queries/inventory.test.ts` and five callers in `queries/reader-parity.test.ts`. Run alone on the same database they fail in the same way: 7 of their 16 cases run out of time.
+  - Both files passed in the whole run before it, whose one domain failure was the `database-errors` case, corrected since.
+  - The likely cause is this slot's database after four whole or partial runs: 435 hubs and 386,787 transit bins, because each hub made gets a bin in every transit hub for each other hub. The transit hubs come from the stock fixture and the hub tests already on `main`; this slice adds one hub per run and changes no read policy. I have not proved it: that needs a fresh database, which a builder does not make.
+  - Web suite by itself on the same commit: 750 passed, 3 skipped (753), 70 files. The slice changes nothing in `apps/web/tests`; the suite's only conditional skips are the cases that need the OCR model.
+- `pnpm typecheck`: 12 of 12 tasks. `eslint --max-warnings 0 packages/db packages/domain`: clean. `pnpm format:check`: clean. `pnpm copy-lint`: clean.
+- Unit tests after the last code commit: `@shakti/db` 208 passed; `@shakti/domain` 4252 passed; `web` 1747 passed, 1 skipped. The first db run failed on stale `docs/data`; `pnpm db:docs` rewrote it and the rerun is the count given.
+- `machines:docs`: no change. `pnpm build`: passed. `js-budget`: every page within its budget (137 pages).
+- `check-doc-links.py`: one finding, `ORPHAN docs/runs/phase7/fu-group-writes.md`: no document links this run file yet. The phase's list of runs is the lead's, so I left it.
+
+No `EXPLAIN`: no list or search was added or changed.
+
+**A mistake of mine, put right.** The first version of the domain list test kept the writes of its allowed calls, so one run left a GST rate for HSN 8413, a composite rule, a commission rule and an item in this slot's local database, and the next suite's fixture failed on them. I deleted those four rows and reopened the fixture rate it had closed. The test now rolls every such call back.
+
+**Assumptions**
+- A phone is signed out from any company its person works in. Account, role and sign-in changes keep today's stricter rule (every company of the person is in the request), so the brief's "administered from any of them, as today" holds for phones only; for the rest, today's code is already narrower and I left it.
+- Suppliers stay shared by design (phase 3 design §2, question 6) and customers follow ADR 0008; both are listed with that reason.
+- The list also found new companies, new users, webhook deliveries and dead letters, which the brief did not name; they are included.
+
+**For the merge**
+- fu-test-suites is not on `main` yet. Its flag policies and five Tally functions stand in the lists with `closedBy: 'fix/fu-test-suites'`, which skips only their rule check. Once it is merged, remove every `closedBy` line, so the rule is checked there too.
+- Both branches add a migration with the same number, and both edit `inventory.test.ts` and `refusal-coverage.test.ts`.
+
+**For the screens lane (point 4)**
+- `/inventory/hubs`: `canEdit` in `page.tsx` must also ask `requestCoversAllCompanies`. Until then an Executive of one company still sees the actions and is refused with the sentence.
+- Admin › Team members › Phones, and Integration health › Process again: the same for a person or a delivery outside the request.
+
+**Skills loaded:** none; the brief names none.
+
+### 23-12-2026, the lead's answer
+
+**The seat session makes the slot's database fresh now** (`fresh-db.sh` for its own slot, with no other agent using it), then the builder goes on: the whole security suite once, the seed, the slice's journeys, and `report: fu-group-writes done`. The same holds for any later time an applied migration of this slice changes: it needs no question.
+
+### 23-12-2026, the lead's second answer
+
+**Standing for this slice, no question needed:** the seat session recreates its slot's database whenever a step wants a fresh one (`fresh-db.sh`, no other agent on it). Now: a fresh database, the seed, the five journey files without the suite before them, then `report: fu-group-writes done`.
+
+## Review

@@ -63,7 +63,11 @@ export const WebhookProviderHealth = z
   .strict();
 export type WebhookProviderHealth = z.infer<typeof WebhookProviderHealth>;
 
-/** A stored delivery that failed, for Process again; ids, times and its code only. */
+/**
+ * A stored delivery that failed, for Process again; ids, times and its code only, and whether this
+ * request may put it back: it acts for every active company, or for the one the delivery is filed
+ * under (ADR 0016).
+ */
 export const FailedWebhook = z
   .object({
     inboxId: IdSchema,
@@ -72,6 +76,7 @@ export const FailedWebhook = z
     attempts: Count,
     receivedAt: Instant,
     failedAt: Instant,
+    canProcessAgain: z.boolean(),
   })
   .strict();
 export type FailedWebhook = z.infer<typeof FailedWebhook>;

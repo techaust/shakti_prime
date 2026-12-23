@@ -33,6 +33,7 @@ const Answer = z.object({
         attempts: z.number(),
         receivedAt: Instant,
         failedAt: Instant,
+        canProcessAgain: z.boolean(),
       }),
     ),
   }),
@@ -56,7 +57,7 @@ export interface StoredWebhookHealth {
  * day's deliveries received, processed and failed, those waiting and the oldest, and the failed
  * rows newest first. No request role reads `webhook_inbox`, so this goes through the definer
  * `app.webhook_health()`, which checks `admin.integrations.write:all` itself and answers ids,
- * times, attempts and codes, never a payload. The deliveries refused at their check were never
+ * times, attempts, codes and whether this request may process the row again, never a payload. The deliveries refused at their check were never
  * stored; the web app adds their counts from the key-value store.
  */
 export async function readWebhookHealth(context: RequestContext): Promise<StoredWebhookHealth> {
