@@ -24,7 +24,10 @@ export const dynamic = 'force-dynamic';
 /** Seconds; a run refuses at most a few hundred uploads a company. */
 export const maxDuration = 60;
 
-/** How long the retired files' sweep keeps starting deletions, before anything else. */
+/**
+ * How long the sweep of the replaced files, then of the package labels past their days, keeps
+ * starting deletions, before anything else.
+ */
 const RETIRED_BUDGET_MS = 5_000;
 
 /**
@@ -41,7 +44,8 @@ const SELFIES_BUDGET_MS = 5_000;
 
 /**
  * The hourly files sweep (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6): first the
- * bytes of replaced proof pages and guides (`sweepRetiredFiles`), then the abandoned uploads, the
+ * bytes of replaced proof pages and guides, then of the package labels printed over 30 days ago
+ * (`sweepRetiredFiles`, for both), then the abandoned uploads, the
  * import purge (audit SEC-1: import files deleted once their job ends or after a week, rows cleared
  * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
  * erased files (DP1) and the selfies' retention (F4). The replaced files go first because a proof
@@ -77,7 +81,11 @@ export async function POST(request: Request): Promise<Response> {
   const scheduled = fromSchedule(request.headers);
   try {
     const store = fileStore();
-    const retired = await sweepRetiredFiles({ store, requestId, budgetMs: RETIRED_BUDGET_MS });
+    const { packageLabels, ...retired } = await sweepRetiredFiles({
+      store,
+      requestId,
+      budgetMs: RETIRED_BUDGET_MS,
+    });
     const swept = await sweepAbandonedUploads({ store, requestId });
     const imports = await purgeImports({ store, requestId, budgetMs: IMPORT_PURGE_BUDGET_MS });
     // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
@@ -90,7 +98,7 @@ export async function POST(request: Request): Promise<Response> {
     const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
     return Response.json(
-      { ...swept, imports, calls, privacyExports, erasedFiles, selfies, retired },
+      { ...swept, imports, calls, privacyExports, erasedFiles, selfies, retired, packageLabels },
       { headers },
     );
   } catch (error) {

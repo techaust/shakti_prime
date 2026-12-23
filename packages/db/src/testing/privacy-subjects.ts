@@ -99,7 +99,7 @@ async function file(
   await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                               status, created_by, account_id, captured_at, captured_lat, captured_lng,
                               captured_accuracy_m)
-    values (${id}, ${entityId}, ${purpose}, 'memory', ${`${String(entityId)}/${purpose}/${id}`},
+    values (${id}, ${entityId}, ${purpose}, 'memory', ${`${String(entityId)}/${purpose}/${id}.pdf`},
             'privacy fixture file', 'image/jpeg', 10, ${sha}, 'ready', ${owner},
             ${options.accountId ?? null},
             ${options.captured === true ? '2098-05-01T05:00:00Z' : null},
@@ -582,8 +582,8 @@ async function customer(
             ${`+91${testPhone()}`}, ${arrival}, 100.00, '2098-05-01T04:00:00Z', '2098-05-01T09:00:00Z', ${o})`;
   add(rows, 'dispatches', ids.dispatch);
   const challanPdf = await file(tx, rows, o, 'challan_pdf');
-  // The labels of its packages, which name the customer and the place as the challan does.
-  await file(tx, rows, o, 'label_sheet');
+  // The labels of its packages, which name the customer and the place.
+  await file(tx, rows, o, 'package_label_sheet');
   const challan = newId();
   await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, pdf_file_id,
                                           created_by)

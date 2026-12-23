@@ -2,6 +2,7 @@ import {
   DomainError,
   hasGrant,
   PO_PDF_AS_APPROVED,
+  type LabelKind,
   type PdfRenderJob,
   type Principal,
   type RenderedFilePurpose,
@@ -120,10 +121,21 @@ function documentPlan(job: PdfRenderJob, target: DocumentTarget): RenderPlan {
   };
 }
 
+/**
+ * The file purpose of a sheet by what it labels. A package's label names the customer and the
+ * place, so its file has a purpose of its own, which the hourly files sweep deletes after 30 days;
+ * a new kind of label does not compile until someone chooses.
+ */
+const LABEL_PURPOSES: Readonly<Record<LabelKind, RenderedFilePurpose>> = {
+  serial: 'label_sheet',
+  bin: 'label_sheet',
+  package: 'package_label_sheet',
+};
+
 /** A sheet of labels' plan (Q1): one label per page at the stock size, under the sheet's id. */
 function labelsPlan(target: LabelsTarget): RenderPlan {
   return {
-    purpose: 'label_sheet',
+    purpose: LABEL_PURPOSES[target.labelKind],
     fileId: target.sheetId,
     logged: { labelKind: target.labelKind, size: target.size },
     print: async (ctx, renderer) => {

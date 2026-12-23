@@ -211,6 +211,7 @@ const ACTIONS = {
   'files.document.record': 'fileRendered',
   'files.document.retire': 'fileRetired',
   'files.document.record_deleted': 'retiredFilesDeleted',
+  'files.package_label.expire': 'packageLabelsExpired',
   'print.proof.request': 'printProofRequest',
   'integrations.dlq.replay': 'deadLetterReplay',
   'platform.probe.run': 'deliveryCheck',

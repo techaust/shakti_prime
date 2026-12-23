@@ -45,6 +45,7 @@ export const FILE_PURPOSES = [
   'vendor_quote',
   // Q1 labels.
   'label_sheet',
+  'package_label_sheet',
   // U2 purchase orders.
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
