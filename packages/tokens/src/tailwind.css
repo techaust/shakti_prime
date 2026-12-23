@@ -84,6 +84,9 @@
   --text-display: var(--font-display-size);
   --text-display--line-height: var(--font-display-line);
   --text-display--font-weight: var(--font-display-weight);
+  --text-figure: var(--font-figure-size);
+  --text-figure--line-height: var(--font-figure-line);
+  --text-figure--font-weight: var(--font-figure-weight);
   --text-h1: var(--font-h1-size);
   --text-h1--line-height: var(--font-h1-line);
   --text-h1--font-weight: var(--font-h1-weight);

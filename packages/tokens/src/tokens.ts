@@ -194,6 +194,8 @@ export const scale = {
     /** The public landing page's headline from `md` up; below it the page uses `display`. */
     hero: { size: 48, line: 52, weight: fontWeight.semibold },
     display: { size: 30, line: 36, weight: fontWeight.semibold },
+    /** A page's few numbers, drawn large: the kit's `Figure`. */
+    figure: { size: 26, line: 32, weight: fontWeight.semibold },
     h1: { size: 24, line: 32, weight: fontWeight.semibold },
     h2: { size: 20, line: 28, weight: fontWeight.semibold },
     h3: { size: 16, line: 24, weight: fontWeight.semibold },

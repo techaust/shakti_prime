@@ -1,0 +1,64 @@
+import type { ReactNode } from 'react';
+import {
+  DoneIcon,
+  GoodToKnowIcon,
+  ICON_SIZE,
+  NeedsYouIcon,
+  WaitsIcon,
+  WentWrongIcon,
+} from './icons';
+import { join } from './join';
+
+/** The look that `NoticeBand` and `WaitBand` share; the two say what each one means. */
+export type BandLook = 'you' | 'others' | 'plain' | 'done' | 'failed';
+
+const LOOK = {
+  you: { box: 'bg-accent-soft', icon: 'text-accent-text', Icon: NeedsYouIcon },
+  others: { box: 'bg-surface-2', icon: 'text-text-muted', Icon: WaitsIcon },
+  plain: { box: 'bg-surface-2', icon: 'text-text-muted', Icon: GoodToKnowIcon },
+  done: { box: 'bg-success-soft', icon: 'text-success', Icon: DoneIcon },
+  failed: { box: 'bg-danger-soft', icon: 'text-danger', Icon: WentWrongIcon },
+} as const;
+
+/** A failure is read out at once, a result when the screen reader is free, the rest in turn. */
+const ROLE = { failed: 'alert', done: 'status' } as const satisfies Partial<
+  Record<BandLook, string>
+>;
+
+export function Band({
+  look,
+  title,
+  detail,
+  who,
+  action,
+}: {
+  look: BandLook;
+  title: ReactNode;
+  detail?: ReactNode;
+  who?: ReactNode;
+  action?: ReactNode;
+}) {
+  const { box, icon, Icon } = LOOK[look];
+  // The muted grey is measured on the calm tints only (docs/08-design-system.md §2.5).
+  const second = look === 'failed' || look === 'done' ? 'text-text' : 'text-text-muted';
+  return (
+    <div
+      role={look === 'failed' || look === 'done' ? ROLE[look] : undefined}
+      className={join('flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl px-4 py-3.5', box)}
+    >
+      <div className="flex min-w-0 grow basis-64 items-start gap-2.5">
+        <Icon aria-hidden className={join(ICON_SIZE.menu, icon, 'mt-px shrink-0')} />
+        <div className="min-w-0 break-words">
+          <p className="text-text font-semibold">{title}</p>
+          {detail === undefined ? null : <p className={second}>{detail}</p>}
+          {who === undefined ? null : <p className={join('text-body-dense', second)}>{who}</p>}
+        </div>
+      </div>
+      {action === undefined ? null : (
+        <div className="flex shrink-0 flex-wrap gap-2 max-md:w-full max-md:[&>*]:grow">
+          {action}
+        </div>
+      )}
+    </div>
+  );
+}

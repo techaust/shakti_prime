@@ -103,6 +103,7 @@ The dark values serve the dark high-contrast variant too. Neighbours look differ
 |---|---|---|---|
 | Hero | Inter, display optical size | 48 / 52 | 590 |
 | Display | Inter, display optical size | 30 / 36 | 590 |
+| Figure (a page's few numbers) | Inter, display optical size, `font-variant-numeric: tabular-nums` | 26 / 32 | 590 |
 | H1 | Inter, display optical size | 24 / 32 | 590 |
 | H2 | Inter, display optical size | 20 / 28 | 590 |
 | H3 | Inter | 16 / 24 | 590 |
