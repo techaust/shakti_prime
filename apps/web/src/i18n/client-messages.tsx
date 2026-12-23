@@ -1,7 +1,7 @@
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { PUBLIC_ERROR_KEYS } from '../auth/public-errors';
+import { publicErrorKeys } from '../auth/public-errors';
 import { AddMessages } from './add-messages';
 import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
 
@@ -13,11 +13,11 @@ import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
  */
 export async function ClientMessages({
   scope,
-  authGroups,
+  authGroups = [],
   children,
 }: {
   scope: ClientScope;
-  /** On a public page: the groups of `auth` its form uses, in place of them all. */
+  /** On a public page: the groups of `auth` its form uses, sent in place of them all. */
   authGroups?: readonly string[];
   children: ReactNode;
 }) {
@@ -31,15 +31,16 @@ export async function ClientMessages({
     }),
   );
   if (scope === 'public') {
+    picked.auth = Object.fromEntries(
+      Object.entries(all.auth as AbstractIntlMessages).filter(([group]) =>
+        authGroups.includes(group),
+      ),
+    );
     const errors = all.errors as Record<string, string>;
     picked.errors = Object.fromEntries(
-      PUBLIC_ERROR_KEYS.flatMap((key) => (errors[key] === undefined ? [] : [[key, errors[key]]])),
-    );
-  }
-  if (authGroups !== undefined) {
-    const auth = all.auth as AbstractIntlMessages;
-    picked.auth = Object.fromEntries(
-      Object.entries(auth).filter(([group]) => authGroups.includes(group)),
+      publicErrorKeys(authGroups).flatMap((key) =>
+        errors[key] === undefined ? [] : [[key, errors[key]]],
+      ),
     );
   }
   return scope === 'root' ? (

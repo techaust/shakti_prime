@@ -3,7 +3,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'link';
 export type ButtonSize = 'default' | 'large';
 
 const COLOURS = {
-  primary: 'bg-accent text-accent-fg hover:bg-accent-hover px-4',
+  primary: 'bg-accent text-accent-fg hover:bg-accent-hover px-4 forced-colors:border',
   secondary: 'bg-surface text-text border-border-strong hover:bg-surface-3 border px-4',
   link: 'text-accent-text self-start px-0 underline-offset-4 hover:underline',
 } as const satisfies Record<ButtonVariant, string>;

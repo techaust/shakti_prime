@@ -253,7 +253,9 @@ test.describe('the privacy notice', () => {
       'How long we keep it',
       'Your rights',
     ]) {
-      await expect(page.getByRole('heading', { name: heading, level: 2, exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: heading, level: 2, exact: true }),
+      ).toBeVisible();
     }
     await expectNoAxeViolations(page);
     // The seed's officer of RCREF is always the one shown, so nothing is masked.

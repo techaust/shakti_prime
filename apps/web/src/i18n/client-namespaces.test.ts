@@ -2,7 +2,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AUTH_FORM_ERRORS, PUBLIC_ERROR_KEYS } from '../auth/public-errors';
+import {
+  AUTH_FORM_ERRORS,
+  ONLY_FROM,
+  PUBLIC_ERROR_KEYS,
+  publicErrorKeys,
+} from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
 import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
 
@@ -154,5 +159,17 @@ describe('the error sentences of the public pages', () => {
     expect(AUTH_FORM_ERRORS.every((key) => literals.includes(key))).toBe(true);
     expect(PUBLIC_ERROR_KEYS).not.toContain('quote_expired');
     expect(PUBLIC_ERROR_KEYS.length).toBeLessThan(60);
+  });
+
+  it('leave out of each page only what another form alone can answer', () => {
+    for (const [group, keys] of Object.entries(ONLY_FROM)) {
+      expect(keys.filter((key) => !PUBLIC_ERROR_KEYS.includes(key))).toEqual([]);
+      expect(publicErrorKeys([group])).toEqual(expect.arrayContaining([...keys]));
+      expect(publicErrorKeys(['signIn']).filter((key) => keys.includes(key))).toEqual([]);
+    }
+    expect(publicErrorKeys(Object.keys(ONLY_FROM))).toEqual(PUBLIC_ERROR_KEYS);
+    expect(publicErrorKeys(['signIn'])).toEqual(
+      expect.arrayContaining(['sign_in_failed', 'account_locked', 'bot_check_failed', 'no_access']),
+    );
   });
 });
