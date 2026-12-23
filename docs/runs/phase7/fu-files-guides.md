@@ -180,7 +180,7 @@ Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and
 
 ### 23-12-2026, seat 5 (lane 577): Integration prep
 
-**In progress: desktop-dark is running and phone is still to run.**
+**In progress: phone is running.**
 
 **R1 to R7 checked first** against the code and the tests of lane 516: all seven are closed.
 
@@ -218,8 +218,8 @@ fu-field-jobs and fu-finance-speed also carry a migration: whichever merges seco
 | Project | Journeys | Pictures changed or new |
 |---|---|---|
 | desktop-light | 417 passed, 2 skipped | 0 |
-| desktop-dark | running | |
-| phone | not started | |
+| desktop-dark | 395 passed, 24 skipped | 0 |
+| phone | running | |
 
 ## Review
 
