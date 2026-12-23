@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every screen shows a failure |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by Opus 5.6 at high, seat 6, 23-12-2026 |
-| State | building |
-| Next step | the build lane |
+| State | built, waiting for its review |
+| Next step | the review lane |
 
 ## Brief
 Found by `vs-leads` (question 1 of its early check): the 955 sentences of `errors` are 27.9 kB of the 54.2 kB a staff page sends, with every page and every visit, and each new sentence adds about 28 bytes to all of them. Twelve areas are about to add theirs. **Needs:** nothing unmerged.
@@ -55,5 +55,61 @@ Read, and right. `/leads` weighs 55.4 kB of 55 on today's `main` with one more s
 ### 24-12-2026, the lead: two branches now wait for this one
 
 `fix/fu-settings-safety` too stands at 55.2 kB of 55 on `/leads`, so it and `feat/vs-public` merge behind this slice. Report `done` as soon as your own checks pass: the lead runs the journeys and the pictures on GitHub.
+
+### Done, 23-12-2026, seat 6
+
+**Built, point by point**
+1. *One file, kept by the browser.* `i18n/error-words-file.ts` and `app/error-words/[file]/route.ts`: 104 kB raw, 27.0 kB gzip, named by 16 hex digits of its content, `public, max-age=31536000, immutable`. No page carries the sentences; `ClientMessages` sends the staff pages the short set and the file's address.
+2. *Never without its sentence.* `i18n/error-words.ts` asks for the file when the browser is idle after the page's load, at the first failure if that comes sooner, and again when the connection returns or at the next failure. `settle()` waits for it, so a press counts as running until its failure can be said; the wait ends after four seconds, and only the first failure waits. When the file cannot be had, the short set (`short-errors.ts`) speaks.
+3. *The page's own version.* The page names its file; another version's name gets a 404 that nobody keeps, is asked for once, and the short set speaks from then on. Next's own reload after a release is untouched.
+4. *One part.* `useErrorWords()` and `useSayError()` (`i18n/use-error-words.ts`) are the only readers of `errors.*` in the browser. The 23 files that read the group themselves go through them: `FormError`, `FailureMessage`, `useFieldFailure()`, the theme's and the company switcher's toasts, ten uploads, the Activity log. Words of a failure that are a fact of the record (an inbox suggestion, a vault file, a count's line, an import with nothing to add) are `ErrorFact`, and the page brings those it opens with (`PageErrorSentences`). A page that opens with a failure brings its sentence (`firstFailure()`), in the server's HTML. The error page's own words (`errorPage`) were never in this group. The public pages, the server's pages, emails and `/api/v1` are as they were.
+5. *The figures* are below. No limit was changed.
+
+**A lost answer.** `settle()` called every rejected call `internal`, "Something went wrong on our side". A dropped connection is now `connection_lost`: "The answer did not arrive. Check your connection and try again." It claims nothing about saving. The three readers that told a lost answer by `internal` (the picture viewer, the unsaved-call notice, the reconciliation list) use `answerLost()` and `mayBeSaved()`. A company change with no signal went to the error page; it is a toast now.
+
+**Weights** (gzip, production build, the same data before and after; before is `main`)
+
+| Page | Before | After, every visit |
+|---|---|---|
+| `/leads`, a caller with 16 leads | 50.7 kB | 23.3 kB |
+| `/leads`, a full page of 50 | 60.5 kB | 32.1 kB |
+| `/home` | 71.5 kB | 44.5 kB |
+| `/leads`, the Executive | 62.0 kB | 34.0 kB |
+| `/customers` | 73.1 kB | 46.5 kB |
+| `/quotes` | 52.4 kB | 25.4 kB |
+| `/orders` | 66.1 kB | 39.0 kB |
+| `/inbox` | 88.6 kB | 62.4 kB |
+| `/catalogue` | 53.8 kB | 26.5 kB |
+| `/inventory` | 63.0 kB | 36.1 kB |
+| `/projects` | 64.0 kB | 36.9 kB |
+| `/admin/users` | 128.0 kB | 100.9 kB |
+
+The first visit after a release that changes a sentence adds the file once, 27.0 kB, after the page stands; every later page and visit adds nothing (a journey reads a transfer size of 0). The 16 and 50 leads were made on this slot's database with names, numbers and scores that differ; the two rows were measured with `main` at #475 taken in, the ten Executive rows on `main` at #474. JavaScript: 1.4 kB more per page on average, 1.7 kB at most; all 137 pages are within their budgets.
+
+**From a refused press to its sentence**, 400 ms latency and 50 kB/s, a phone's width, five tries each: file cached 0.83 to 0.85 s; asked for only at the refusal 1.84 to 1.85 s; not to be had 0.83 to 0.84 s. A file that hangs: four seconds the first time, at once after that.
+
+**Tests**
+- Unit: `error-words.test.ts` (7), `error-words/[file]/route.test.ts` (5: the year's cache, the other version, no session needed, the content policy, no sentence with a value), `use-error-words.test.tsx` (12, in jsdom with the short set only: slow, stuck, gone, a field, a toast, two at once, one from the server), one more each in `settle.test.ts` and `first-load.test.ts`, two in `client-namespaces.test.ts` (the short set by name; no second reader of the group).
+- Two assertions changed with the behaviour: `settle.test.ts` and `ask-question.test.ts` expect `connection_lost` for a `TypeError` where they expected `internal`.
+- Journeys: `e2e/error-words.spec.ts` (8): ten pages, the cache, the other version, a lost press in a toast, and a refused form with the file slow, blocked, stuck and gone.
+
+**Checks**
+CHECKS
+
+The security suite was not run: the slice touches no schema, policy, command, query or security suite. No `EXPLAIN`: it reads no table.
+
+**Assumptions**
+- *Two sentences are new*, as the brief's short set needs: `connection_lost` above, and `not_saved`: "This did not go through, so nothing was saved. Please try again."
+- *Two more keys are in the short set.* `invite_mail_failed` and `tally_key_not_shown` come after something was saved, so "nothing was saved" would be false for them. They are the only two such answers I found in `apps/web/src/actions`. A new one belongs in the set.
+- *A refusal with a reference* reads as our side's failure in the short set, whatever its key.
+- *The first words stay.* When the file comes after the short sentence was said, the alert keeps it, so a screen reader hears one sentence; the next try has its own.
+- *A record's fact with no file* reads as the general sentence, as an unknown reason did before, never as "nothing was saved".
+- *The file needs no session.* It holds the catalogue's sentences only, which are public in the repository.
+
+**For the lead**
+- `feat/vs-public`, `feat/vs-home`, `feat/vs-leads` and the shell's branch each add files that read `useTranslations('errors')`: `components/auth/*` (5), `shell/deferred-menus.tsx` and `own-presences.ts`, and in `vs-leads` also `calling/outcomes.tsx`, `leads/lead-questions.tsx` and `leads/stop-calls.tsx`. `client-namespaces.test.ts` names each at the merge; `useSayError()` replaces the reader, on the public pages too.
+- `feat/vs-leads` split `client-namespaces.ts`, `client-messages.tsx` and `add-messages.tsx` as well, so it will conflict there. Keep its scopes and this slice's cut of `errors`.
+- A picture of a screen is not expected to change; I ran the journeys with `--ignore-snapshots`, since pictures made on this VM do not compare.
+- Skill used: `vercel-react-best-practices`.
 
 ## Review
