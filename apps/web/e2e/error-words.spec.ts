@@ -53,7 +53,13 @@ async function refusedLead(page: Page) {
 test.describe('the file of error sentences', () => {
   test.use(signedInAs('executive'));
 
-  test('is named by every page, carried by none and asked for once', async ({ page }) => {
+  test('is named by every page, carried by none and asked for once', async ({
+    page: other,
+    browser,
+  }) => {
+    // A context with nothing routed (the Turnstile stand-in is): a routed one keeps no files.
+    const context = await browser.newContext(signedInAs('executive'));
+    const page = await context.newPage();
     test.setTimeout(120_000);
     const asked: string[] = [];
     page.on('request', (request) => {
@@ -61,7 +67,7 @@ test.describe('the file of error sentences', () => {
     });
     const names = new Set<string>();
     for (const path of PAGES) {
-      const html = await (await page.request.get(path)).text();
+      const html = await (await other.request.get(path)).text();
       expect(html, path).not.toContain('already sent with different details');
       const name = /\/error-words\/[0-9a-f]{16}\.json/.exec(html)?.[0];
       expect(name, path).toBeDefined();
@@ -86,6 +92,7 @@ test.describe('the file of error sentences', () => {
       );
     await expect.poll(weight).toBe(0);
     expect(new Set(asked)).toEqual(new Set([name]));
+    await context.close();
   });
 
   test('is of one version: another name is answered with nothing', async ({ page }) => {
