@@ -36,17 +36,15 @@ import {
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { accountSalesOrders } from '../sales/list-orders';
+import {
+  accountOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from '../sales/orders-without-prices';
 import { accountQuotes } from '../sales/list-quotes';
-import { containsPattern, phoneDigits } from '../search-text';
+import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
+import { requestCoversAllCompanies } from '../tax/tax-settings';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** The typed digits backwards, the prefix of `contact_phones.e164_reversed` they end. */
-function reversed(digits: string): string {
-  let out = '';
-  for (const d of digits) out = d + out;
-  return out;
-}
 
 /** An id no customer has, for a search that found none (an empty `in` list is not valid SQL). */
 const NO_CUSTOMER = '00000000-0000-7000-8000-000000000000';
@@ -116,7 +114,9 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
               .select({ one: sql`1` })
               .from(ph)
               .innerJoin(ac, eq(ac.contactId, ph.contactId))
-              .where(and(eq(ac.accountId, a.id), sql`${ph.e164Reversed} ^@ ${reversed(digits)}`)),
+              .where(
+                and(eq(ac.accountId, a.id), sql`${ph.e164Reversed} ^@ ${reversedDigits(digits)}`),
+              ),
           );
     // The candidates come through the indexes from app.customer_search_ids(), which keeps
     // to the customers the caller may read; this query then tests each against every condition
@@ -124,7 +124,7 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
     const [lookup] = (await ctx.tx.execute(sql`
       select coalesce(array_agg(candidate), '{}') as ids
         from app.customer_search_ids(${input.q}::text,
-                                     ${digits === undefined ? null : reversed(digits)}::text,
+                                     ${digits === undefined ? null : reversedDigits(digits)}::text,
                                      ${CUSTOMER_SEARCH_MAX + 1}::integer) as candidate`)) as unknown as {
       ids: string[];
     }[];
@@ -574,6 +574,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     callOptOut(ctx.tx, accountId),
   ]);
 
+  const coversGroup = await requestCoversAllCompanies(ctx);
   const perms = ctx.principal.permissions;
   const covers = (key: 'crm.account.write' | 'crm.lead.write' | 'sales.order.create') =>
     hasGrant(perms, key, 'entity') ||
@@ -583,11 +584,15 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     (hasGrant(perms, key, 'own') && here.ownerId === ctx.principal.id);
 
   // The customer's quotes in this company, read with their leads (docs/03-roadmap-appendix/phase1.md §7.3).
-  const quotes = hasGrant(perms, 'crm.lead.read', 'own')
-    ? await accountQuotes(ctx, accountId, entityId)
-    : [];
-  // Its orders in this company, read with their leads or, for a dealer's own order, with it.
-  const orders = await accountSalesOrders(ctx, accountId, entityId);
+  const readsLeads = hasGrant(perms, 'crm.lead.read', 'own');
+  const quotes = readsLeads ? await accountQuotes(ctx, accountId, entityId) : [];
+  // Its orders in this company, read with their leads or, for a dealer's own order, with it; for
+  // whoever sends them without reading every one, without a price.
+  const withoutPrices = seesOrdersWithoutPrices(ctx.principal);
+  const orders = withoutPrices ? [] : await accountSalesOrders(ctx, accountId, entityId);
+  const ordersWithoutPrices = withoutPrices
+    ? await accountOrdersWithoutPrices(ctx, { entityId, accountId, limit: 20 })
+    : null;
 
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
@@ -602,14 +607,17 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     canEdit: covers('crm.account.write'),
     canWorkLeads: hasGrant(perms, 'crm.lead.write', 'own'),
     canManageTags: hasGrant(perms, 'crm.lead.assign', 'own'),
+    canArchiveGroupTags: hasGrant(perms, 'crm.lead.assign', 'own') && coversGroup,
     // A tier decides every price the customer is quoted: an Executive's (`crm.account.tier.set`).
     canSetTier: hasGrant(perms, 'pricing.write', 'all') && covers('crm.account.write'),
     // Whether a customer is a dealer decides their credit check: the Executive's (owner, 13-10-2026).
     canChangeDealer: hasGrant(perms, 'sales.credit.write', 'entity') && covers('crm.account.write'),
+    readsLeads,
     canQuote: hasGrant(perms, 'sales.quote.create', 'own'),
     quotes,
     canOrder: here.account.type === 'dealer' && covers('sales.order.create'),
     orders,
+    ordersWithoutPrices,
     contacts: contacts.map((x) => ({
       ...x,
       phones: phones

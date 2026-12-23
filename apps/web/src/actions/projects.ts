@@ -3,7 +3,9 @@
 import {
   AccountProjectsInput,
   AssignProjectInput,
+  CancelProjectInput,
   CompleteMilestoneInput,
+  CompleteProjectInput,
   CreateProjectInput,
   GetProjectInput,
   ListProjectsInput,
@@ -236,7 +238,7 @@ export async function completeProject(
 ): Promise<ActionResult<ProjectDto>> {
   return companyCommand(
     'completeProject',
-    ProjectRefInput,
+    CompleteProjectInput,
     completeProjectCommand,
     rawInput,
     idempotencyKey,
@@ -249,7 +251,7 @@ export async function cancelProject(
 ): Promise<ActionResult<ProjectDto>> {
   return companyCommand(
     'cancelProject',
-    ProjectReasonInput,
+    CancelProjectInput,
     cancelProjectCommand,
     rawInput,
     idempotencyKey,

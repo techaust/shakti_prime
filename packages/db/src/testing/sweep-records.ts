@@ -71,6 +71,12 @@ export const SWEEP_RECORDS = {
   /** The person's own project (of the paid order), whose open step has no visit. */
   unvisitedProject: at(0x40),
   unvisitedStep: at(0x41),
+  /** The customer's cancelled project, and the assistant's reply on their chat that offered it a visit. */
+  endedProject: at(0x42),
+  endedStep: at(0x43),
+  endedOffer: at(0x44),
+  conciergeRun: at(0x45),
+  endedReply: at(0x46),
   /** The fixture owner's approved claim with a project's line, and one a month's run paid. */
   approvedClaim: at(0x48),
   approvedLine: at(0x49),
@@ -94,6 +100,8 @@ export const SWEEP_RECORDS = {
   voiceNoteFile: at(0x64),
   voiceNote: at(0x65),
   video: at(0x66),
+  /** A sheet of package labels past its days, its bytes still to delete. */
+  labelSheet: at(0x67),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -230,9 +238,14 @@ export async function addSweepRecords(): Promise<void> {
           values (${id}, 1, ${no}, '2098-99', ${order}, ${R.account}, 'farmer_pumps', 'none', 'standard',
             ${ownedBy}, ${owner})`;
       }
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme,
+          flow, state, cancel_reason, owner_id, created_by)
+        values (${R.endedProject}, 1, 'MX1/PRJ/2098-99/0105', '2098-99', ${R.cancelledOrder}, ${R.account},
+          'farmer_pumps', 'none', 'standard', 'cancelled', 'matrix', ${owner}, ${owner})`;
       await tx`insert into project_milestones (id, entity_id, project_id, position, key, title) values
         (${R.projectStep}, 1, ${R.project}, 1, 'survey', 'matrix step'),
-        (${R.unvisitedStep}, 1, ${R.unvisitedProject}, 1, 'survey', 'matrix step')`;
+        (${R.unvisitedStep}, 1, ${R.unvisitedProject}, 1, 'survey', 'matrix step'),
+        (${R.endedStep}, 1, ${R.endedProject}, 1, 'survey', 'matrix step')`;
       await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
         values (${R.projectPerson}, 1, ${R.project}, ${R.person}, ${owner})`;
       // Tomorrow in India, the day the reminders go out for.
@@ -305,6 +318,21 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.agentAction}, 1, ${R.agentRun}, ${agent}, 'crm.task.create', '{}'::jsonb, 'automatic',
           'executed', ${R.undoneTask}, ${AGENT_PRINCIPAL_IDS[agent]})`;
 
+      // ---- the assistant's reply that offered a visit to the project since cancelled, far ahead
+      const concierge = 'agent:concierge';
+      await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
+        values (${R.conciergeRun}, 1, ${concierge}, ${AGENT_PRINCIPAL_IDS[concierge]}, 'matrix',
+          'messaging.reply.send', 'proposed', 'matrix')`;
+      await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state,
+          created_by)
+        values (${R.endedReply}, 1, ${R.conciergeRun}, ${concierge}, 'messaging.reply.send',
+          ${tx.json({ threadId: R.thread })}, 'needs_approval', 'proposed', ${AGENT_PRINCIPAL_IDS[concierge]})`;
+      await tx`insert into visit_offers (id, entity_id, thread_id, project_id, milestone_id, batch_id, position,
+          engineer_id, starts_at, ends_at, expires_at, action_id, created_by)
+        values (${R.endedOffer}, 1, ${R.thread}, ${R.endedProject}, ${R.endedStep}, ${R.endedOffer}, 1,
+          ${R.engineer}, '2098-06-04T04:00:00Z', '2098-06-04T06:00:00Z', '2098-06-03T00:00:00Z',
+          ${R.endedReply}, ${AGENT_PRINCIPAL_IDS[concierge]})`;
+
       // ---- a vendors import to undo, a file a newer one replaced, and the chat's audio and video
       const files = [
         [R.vendorsFile, 'import', 'text/csv', 'ready', null],
@@ -318,6 +346,10 @@ export async function addSweepRecords(): Promise<void> {
             ${'f'.repeat(64)}, ${status}, ${reason === null ? null : tx.json({ rejectReason: reason })},
             '1989-12-01', '1989-12-01', ${owner})`;
       }
+      await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
+          created_at, updated_at, created_by)
+        values (${R.labelSheet}, 1, 'package_label_sheet', 'matrix', ${`1/package_label_sheet/${R.labelSheet}.pdf`},
+          'matrix file', 'application/pdf', 1, ${'f'.repeat(64)}, 'ready', '1989-12-01', '1989-12-01', ${owner})`;
       await tx`insert into vendors (id, name, created_by)
         values (${R.importedVendor}, 'matrix imported vendor', ${owner})`;
       await tx`insert into import_jobs (id, entity_id, kind, file_id, format, columns_json, state, created_by)
