@@ -759,7 +759,14 @@ export {
   resolveCompositeRule,
   resolveRate,
 } from './tax';
-export type { CompositeParts, CompositeQuery, LineInput, RateQuery, SupplyParties } from './tax';
+export type {
+  CompositeParts,
+  CompositeQuery,
+  LineInput,
+  RatedLine,
+  RateQuery,
+  SupplyParties,
+} from './tax';
 export {
   dcrRule,
   hazenWilliamsLossM,

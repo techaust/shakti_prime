@@ -29,6 +29,7 @@ import {
   executeCommand,
   executeQuery,
   guideFileIds,
+  isListedPayment,
   labelPayload,
   loadChallanForPrint,
   loadCompanyForPrint,
@@ -38,9 +39,12 @@ import {
   loadProformaForPrint,
   loadQuoteForPrint,
   openBankDetails,
+  proformaAsk,
   purchaseOrderForPrint,
   purchaseOrderPdfFileId,
   retireRenderedFiles,
+  taxByRate,
+  upiIntentLink,
   type CompanyForPrint,
   type FieldCipher,
   type FileStore,
@@ -48,6 +52,7 @@ import {
   type PurchaseOrderPrintData,
   type ProformaForPrint,
   type QuoteForPrint,
+  type RatedLine,
   type StoredFile,
 } from '@shakti/domain';
 import { guideHelp } from '../help/content';
@@ -71,7 +76,8 @@ import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-p
 import { purchaseOrderPdfFileName } from './purchase-order-file';
 import { renderPurchaseOrder } from './purchase-order-template';
 import { renderProforma, type ProformaPrint } from './proforma-template';
-import { renderQuote, type PrintDocument, type QuotePrint } from './quote-template';
+import type { PrintDocument, TaxRatePrint } from './paper';
+import { renderQuote, type QuotePrint } from './quote-template';
 import { rupeesInWords } from './words';
 
 /** A job's document: `kind: 'document'` of `PdfRenderJob`. */
@@ -318,9 +324,9 @@ function siteLines(site: QuoteForPrint['site'] | ProformaForPrint['site']): stri
   ].filter((line) => line !== '');
 }
 
-/** A GST rate as the line prints it: its own rate, or the goods and services rates of a split. */
+/** A GST rate as it is printed: a line's own rate, or the goods and services rates of a split. */
 function lineRate(
-  line: QuoteForPrint['lines'][number] | ProformaForPrint['lines'][number],
+  line: Pick<QuoteForPrint['lines'][number], 'taxRatePct' | 'goodsRatePct' | 'servicesRatePct'>,
   t: PrintCopy,
 ): string {
   if (line.taxRatePct !== null) return t('quote.gstRate', { rate: Number(line.taxRatePct) });
@@ -328,6 +334,17 @@ function lineRate(
     goods: Number(line.goodsRatePct ?? '0'),
     services: Number(line.servicesRatePct ?? '0'),
   });
+}
+
+/** The tax for each GST rate, added up from the lines by the domain. */
+function taxRates(lines: readonly RatedLine[], t: PrintCopy): TaxRatePrint[] {
+  return taxByRate(lines).map((row) => ({
+    rate: lineRate(row, t),
+    taxable: row.taxableValue,
+    cgst: row.cgst,
+    sgst: row.sgst,
+    igst: row.igst,
+  }));
 }
 
 /** A stored quantity as printed: `5.000` becomes `5`. */
@@ -344,7 +361,6 @@ export function quotePrintOf(quote: QuoteForPrint, company: CompanyPrint): Quote
   const t = printCopy();
   const stateKey = `states.${quote.placeOfSupplyState}` as 'states.08';
   const validUntil = istDay(new Date(quote.validUntil));
-  const intra = quote.supplyKind === 'intra';
   return {
     company,
     number: quote.quoteNo,
@@ -371,14 +387,10 @@ export function quotePrintOf(quote: QuoteForPrint, company: CompanyPrint): Quote
       gstRate: lineRate(line, t),
       amount: line.taxableValue,
     })),
+    taxRates: taxRates(quote.lines, t),
     totals: {
       taxable: quote.subtotal,
-      taxes: intra
-        ? [
-            { tax: 'CGST', amount: quote.cgst },
-            { tax: 'SGST', amount: quote.sgst },
-          ]
-        : [{ tax: 'IGST', amount: quote.igst }],
+      taxes: taxHeads(quote),
       rounding: quote.roundOff,
       total: quote.grandTotal,
       totalInWords: rupeesInWords(quote.grandTotal, t),
@@ -435,14 +447,23 @@ function taxHeads(doc: {
 /**
  * A proforma as the proforma template prints it (docs/03-roadmap-appendix/phase5.md §6.1): the
  * amounts exactly as the proforma holds them, copied from its order; this only places and words
- * them, with the order's payments and the company's UPI ID.
+ * them, with the order's payments and the company's UPI ID. What to pay now is what is unpaid of the
+ * payments due on `asOn`, the day it is printed; the code to pay it by UPI is made only for that
+ * amount, so a proforma with nothing due, no payment plan, no UPI ID or a cancelled one has none.
  */
 export function proformaPrintOf(
   proforma: ProformaForPrint,
   company: CompanyPrint,
   upiId: string | null,
+  asOn: string,
 ): ProformaPrint {
   const t = printCopy();
+  const cancelled = proforma.state === 'cancelled';
+  const ask = proformaAsk({
+    cancelled,
+    grandTotal: proforma.grandTotal,
+    payments: proforma.milestones,
+  });
   const stateKey = `states.${proforma.placeOfSupplyState}` as 'states.08';
   return {
     company,
@@ -450,7 +471,19 @@ export function proformaPrintOf(
     number: proforma.proformaNo,
     date: istDay(new Date(proforma.createdAt)),
     orderNumber: proforma.soNo,
-    cancelled: proforma.state === 'cancelled',
+    ask,
+    asOn,
+    cancelledOn:
+      cancelled && proforma.cancelledAt !== null ? istDay(new Date(proforma.cancelledAt)) : null,
+    payLink:
+      ask.kind === 'now' && upiId !== null
+        ? upiIntentLink({
+            upiId,
+            payee: company.brandName,
+            amount: ask.amount,
+            note: proforma.proformaNo,
+          })
+        : null,
     customer: {
       name: proforma.customerName,
       addressLines: siteLines(proforma.site),
@@ -472,6 +505,7 @@ export function proformaPrintOf(
       gstRate: lineRate(line, t),
       amount: line.taxableValue,
     })),
+    taxRates: taxRates(proforma.lines, t),
     totals: {
       taxable: proforma.subtotal,
       taxes: taxHeads(proforma),
@@ -479,13 +513,11 @@ export function proformaPrintOf(
       total: proforma.grandTotal,
       totalInWords: rupeesInWords(proforma.grandTotal, t),
     },
-    payments: proforma.milestones
-      .filter((m) => m.state !== 'waived')
-      .map((m) => ({
-        label: m.label,
-        due: t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 }),
-        amount: m.amount,
-      })),
+    payments: proforma.milestones.filter(isListedPayment).map((m) => ({
+      label: m.label,
+      due: t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 }),
+      amount: m.amount,
+    })),
     preparedBy: proforma.preparedBy ?? '',
   };
 }
@@ -513,7 +545,7 @@ const proformaDocument: DocumentType<ProformaPrint> = {
       (q) => loadCompanyForPrint(q, ctx.entityId),
       { name: 'print.company.load' },
     );
-    return proformaPrintOf(proforma, await companyPrintOf(read, ctx), read.entity.upiId);
+    return proformaPrintOf(proforma, await companyPrintOf(read, ctx), read.entity.upiId, ctx.today);
   },
   render: (data) => renderProforma(data),
   attach: async (target, fileId, ctx) => {

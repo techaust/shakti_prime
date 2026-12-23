@@ -51,11 +51,14 @@ const cells = (row: string, tag: string) =>
     .filter((text) => text !== '');
 
 const rowsOf = (page: string, table: string) =>
-  [...page.matchAll(new RegExp(`<table class="${table}[^"]*">([\\s\\S]*?)</table>`, 'g'))].flatMap(
-    (found) =>
-      [...(found[1] ?? '').matchAll(/<tr(?![^>]*\bpart\b)[^>]*>([\s\S]*?)<\/tr>/g)].map(
-        (r) => r[1] ?? '',
-      ),
+  [
+    ...page.matchAll(
+      new RegExp(`<table class="${table}[^"]*">([\\s\\S]*?)(?:</table>|<tr class="ending")`, 'g'),
+    ),
+  ].flatMap((found) =>
+    [...(found[1] ?? '').matchAll(/<tr(?![^>]*\bpart\b)[^>]*>([\s\S]*?)<\/tr>/g)].map(
+      (r) => r[1] ?? '',
+    ),
   );
 
 export function figuresOf(page: string): PaperFigures {

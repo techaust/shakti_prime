@@ -46,15 +46,15 @@ export function imageSource(image: PrintImage): string {
 
 export const companyCss = `
 .letterhead-strip{display:block;width:100%;max-height:40mm;object-fit:contain;object-position:left top;margin:0 0 10px;}
-.company{display:flex;gap:12px;align-items:flex-start;}
+.company{display:flex;gap:12px;align-items:flex-start;flex:1 1 0;min-width:0;overflow-wrap:anywhere;}
 .company .logo{display:block;max-width:32mm;max-height:18mm;object-fit:contain;}
-.company h1{font-size:20px;line-height:28px;letter-spacing:-0.01em;}
 .company p{margin:0;}
-.bank{break-inside:avoid;}
-.bank .label{color:var(--text-muted);font-size:12px;line-height:16px;}
-.bank dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;gap:0 12px;}
+.company .reach span{display:inline-block;max-width:100%;margin-right:8px;}
+.company .reach span:last-child{margin-right:0;}
+.bank{margin-top:10px;break-inside:avoid;}
+.bank dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1.6fr) auto minmax(0,1fr);gap:0 12px;}
 .bank dt{color:var(--text-muted);}
-.bank dd{margin:0;font-variant-numeric:tabular-nums;}
+.bank dd{margin:0;font-weight:510;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 `;
 
 /** The letterhead strip, when the company has one, for the top of the first page. */
@@ -64,8 +64,22 @@ export function letterheadStrip(company: CompanyPrint): Html | '' {
     : html`<img class="letterhead-strip" src="${imageSource(company.letterhead)}" alt="" />`;
 }
 
+/**
+ * An address on one line, its PIN code tied to the word before it, so that a line that is too long
+ * never leaves the code alone on the next one.
+ */
+export const addressLine = (lines: readonly string[]): string =>
+  lines.join(', ').replace(/ (?=\d{6}(?!\d))/g, '\u00a0');
+
 /** The logo, legal name, address, GSTIN and how to reach it; a missing detail is left out. */
 export function companyBlock(company: CompanyPrint, t: PrintCopy): Html {
+  // An email and a web address say what they are; a phone number is named.
+  const reach = [
+    company.gstin === null ? null : `${t('company.gstin')}: ${company.gstin}`,
+    company.phone === null ? null : `${t('company.phone')}: ${company.phone}`,
+    company.email,
+    company.website,
+  ].filter((way) => way !== null);
   return html`<div class="company">
     ${
       company.logo === null
@@ -78,32 +92,42 @@ export function companyBlock(company: CompanyPrint, t: PrintCopy): Html {
     }
     <div>
       <h1>${company.legalName}</h1>
-      ${company.addressLines.map((line) => html`<p>${line}</p>`)}
-      ${company.gstin === null ? '' : html`<p>${t('company.gstin')}: ${company.gstin}</p>`}
-      ${company.phone === null ? '' : html`<p>${t('company.phone')}: ${company.phone}</p>`}
-      ${company.email === null ? '' : html`<p>${t('company.email')}: ${company.email}</p>`}
-      ${company.website === null ? '' : html`<p>${t('company.website')}: ${company.website}</p>`}
+      ${company.addressLines.length === 0 ? '' : html`<p>${addressLine(company.addressLines)}</p>`}
+      ${
+        reach.length === 0
+          ? ''
+          : html`<p class="reach">${reach.map((way) => html`<span>${way}</span> `)}</p>`
+      }
     </div>
   </div>`;
 }
 
-/** The bank account for payment, or nothing when none is recorded. */
-export function bankBlock(company: CompanyPrint, t: PrintCopy): Html | '' {
+/** The bank account as pairs of a label and a value, the branch beside its bank. */
+export function bankPairs(company: CompanyPrint, t: PrintCopy): [string, string][] {
   const bank = company.bank;
-  if (bank === null) return '';
+  if (bank === null) return [];
+  return [
+    [t('company.accountName'), company.legalName],
+    [t('company.accountNumber'), bank.accountNumber],
+    [
+      t('company.bankName'),
+      t('company.bankAndBranch', { bank: bank.bankName, branch: bank.branch }),
+    ],
+    [t('company.ifsc'), bank.ifsc],
+  ];
+}
+
+/** The bank account for payment on two lines, or nothing when none is recorded. */
+export function bankBlock(company: CompanyPrint, t: PrintCopy): Html | '' {
+  if (company.bank === null) return '';
   return html`<section class="bank">
     <p class="label">${t('company.bankHeading')}</p>
     <dl>
-      <dt>${t('company.bankName')}</dt>
-      <dd>${bank.bankName}</dd>
-      <dt>${t('company.accountName')}</dt>
-      <dd>${company.legalName}</dd>
-      <dt>${t('company.accountNumber')}</dt>
-      <dd>${bank.accountNumber}</dd>
-      <dt>${t('company.ifsc')}</dt>
-      <dd>${bank.ifsc}</dd>
-      <dt>${t('company.branch')}</dt>
-      <dd>${bank.branch}</dd>
+      ${bankPairs(company, t).map(
+        ([label, value]) =>
+          html`<dt>${label}</dt>
+            <dd>${value}</dd>`,
+      )}
     </dl>
   </section>`;
 }
