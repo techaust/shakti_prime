@@ -290,6 +290,8 @@ export const PRIVACY_KEPT_RECORDS = [
   'attendance',
   'expenses',
   'incentives',
+  // The customer the person leaves to its other people, with its sites, leads, papers and notes.
+  'shared_customer',
 ] as const;
 export const PrivacyKeptRecordSchema = z.enum(PRIVACY_KEPT_RECORDS);
 export type PrivacyKeptRecord = z.infer<typeof PrivacyKeptRecordSchema>;
@@ -309,6 +311,8 @@ export const PRIVACY_KEPT_REASONS = [
   'job_costs',
   'reconciliation',
   'handover_proof',
+  // A customer that has other people is theirs too, so it stays when one of them is erased.
+  'other_people',
 ] as const;
 export const PrivacyKeptReasonSchema = z.enum(PRIVACY_KEPT_REASONS);
 export type PrivacyKeptReason = z.infer<typeof PrivacyKeptReasonSchema>;
@@ -356,6 +360,13 @@ export const PrivacyErasureSchema = z
   })
   .strict();
 export type PrivacyErasure = z.infer<typeof PrivacyErasureSchema>;
+
+/**
+ * Before an erasure: how many customers joined into the person's are erased with them, and how many
+ * joins the erasure reaches at all, none of which can be undone after it.
+ */
+export const PrivacyJoinedCustomersSchema = z.object({ erased: Count, reached: Count }).strict();
+export type PrivacyJoinedCustomers = z.infer<typeof PrivacyJoinedCustomersSchema>;
 
 /** What `privacy.request.erase` answers. */
 export const PrivacyErasedDto = z
@@ -452,6 +463,8 @@ export const PrivacyRequestDto = PrivacyRequestRowDto.extend({
   export: PrivacyExportStateDto.nullable(),
   erasedAt: Instant.nullable(),
   erasure: PrivacyErasureSchema.nullable(),
+  /** An erasure case still to run, for whoever may run it; null otherwise. */
+  joinedCustomers: PrivacyJoinedCustomersSchema.nullable(),
 }).strict();
 export type PrivacyRequestDto = z.infer<typeof PrivacyRequestDto>;
 
