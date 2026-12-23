@@ -37,6 +37,7 @@ import {
   MobilePushTokenResponse,
   MobileRevokeRequest,
   MobileRevokeResponse,
+  MobileSecondFactorRequest,
   MobileTokenRequest,
   MobileTokenResponse,
 } from './mobile-auth';
@@ -173,6 +174,22 @@ export const API_ENDPOINTS = {
     idempotencyKey: false,
     request: MobileRefreshRequest,
     response: MobileRefreshResponse,
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
+  },
+  // SR1-M1: the authenticator code again, every 12 hours, for a person with an app.
+  'auth.mobile.second_factor': {
+    method: 'POST',
+    path: '/auth/mobile/second-factor',
+    auth: 'refresh_token',
+    idempotencyKey: false,
+    request: MobileSecondFactorRequest,
+    response: MobileTokenResponse,
     errors: [
       'validation_failed',
       'unauthorized',

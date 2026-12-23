@@ -1,5 +1,5 @@
 {
-  "id": "16ead119-2e7c-4372-88ff-d45d2d842a3b",
+  "id": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "prevId": "7fad4fab-612d-4e10-9405-f582c42d61ca",
   "version": "7",
   "dialect": "postgresql",
@@ -20478,6 +20478,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "push_token": {
           "name": "push_token",
@@ -42913,12 +42919,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "leave_request_id": {
-          "name": "leave_request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -42947,28 +42947,6 @@
         }
       },
       "indexes": {
-        "unavailability_leave_starts_unique": {
-          "name": "unavailability_leave_starts_unique",
-          "columns": [
-            {
-              "expression": "leave_request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"unavailability\".\"leave_request_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "unavailability_person_starts_idx": {
           "name": "unavailability_person_starts_idx",
           "columns": [
@@ -43064,21 +43042,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "unavailability_leave_request_fk": {
-          "name": "unavailability_leave_request_fk",
-          "tableFrom": "unavailability",
-          "tableTo": "leave_requests",
-          "columnsFrom": [
-            "leave_request_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -43092,10 +43055,6 @@
         "unavailability_time_check": {
           "name": "unavailability_time_check",
           "value": "\"unavailability\".\"ends_at\" > \"unavailability\".\"starts_at\" and \"unavailability\".\"ends_at\" - \"unavailability\".\"starts_at\" <= interval '90 days'"
-        },
-        "unavailability_leave_check": {
-          "name": "unavailability_leave_check",
-          "value": "\"unavailability\".\"leave_request_id\" is null or \"unavailability\".\"kind\" = 'leave'"
         }
       },
       "isRLSEnabled": false

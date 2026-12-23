@@ -195,6 +195,10 @@ export const API_FIXTURES: Record<
     request: { refreshToken, deviceId: IDS.device, appVersion: '1.4.0' },
     response: tokenPair,
   },
+  'auth.mobile.second_factor': {
+    request: { refreshToken, deviceId: IDS.device, appVersion: '1.4.0', totpCode: '492039' },
+    response: tokenPair,
+  },
   'auth.mobile.revoke': {
     request: {},
     response: { revoked: true, deviceId: IDS.device },
