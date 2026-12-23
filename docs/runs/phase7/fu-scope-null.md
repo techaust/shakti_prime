@@ -349,3 +349,11 @@ Before the second review's mends:
 - `install lint format copylint generated typecheck` on `f188e8065`: `=== INTEGRATION PARTIAL`, the six rc=0. Its `install` and `copylint` stand: no package and no copy changed after it.
 - `unit` on `74fe536af`: `=== INTEGRATION PARTIAL (unit)`, the same counts as above.
 - `security dbverify` on `74fe536af` **does not count.** I stopped it in the domain suite when the second review's findings arrived, since they change the migration and a suite. The db suite had passed whole (3,608). The script still ended with rc=0 and `INTEGRATION PARTIAL`, because turbo leaves with 0 when it is told to stop.
+
+**The journeys and the pictures,** one run a project and part, each on a fresh database of the slot, `e2e:snap` in the Linux image with `--update-snapshots=changed`, on the build of `bce5fd824`:
+
+| Project, part | Passed | Skipped | Failed or flaky | Pictures changed |
+|---|---|---|---|---|
+| desktop-light, 1 | 224 | 2 | 0 | none |
+| desktop-light, 2 | 229 | 0 | 0 | none |
+| desktop-dark, 1 | 217 | 9 | 0 | none |
