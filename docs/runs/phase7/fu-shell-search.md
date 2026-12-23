@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each role can find, across companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest (lane 531) built by seat 2, Opus 5.6 at high, 22 and 23-12-2026 |
-| State | reviewed by seat 10; its twelve findings mended by seat 2 (lane 644) |
-| Next step | prep: the whole security suite, every journey, and the pictures in the Playwright image |
+| State | built, reviewed, corrected; in the merge queue (its migrations are 0444 and 0445 there) |
+| Next step | none; `vs-shell` stands on it |
 
 ## Brief
 Search opens the wrong thing, cannot find a customer, and one failed download replaces the whole app. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`. **Needs:** nothing unmerged.
@@ -48,6 +48,9 @@ Search opens the wrong thing, cannot find a customer, and one failed download re
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, the lead: finished from GitHub's own run
+Seat 2 took `main` in up to #467. That tip ran through CI (run 51394936237). The lead then took in `fix/fu-group-writes` with fu-test-suites, joined three clashes by hand (the Phase 4 sweep's list, an import in `customers.ts`, two cases of `admin-lists.test.ts`) and moved the migrations to 0444 and 0445. Nothing on the line redefines the four functions this slice adds.
 
 ### 23-12-2026, seat 2: early check (cloud worktree)
 Point 1's queries with their tests and plans. **The box does not use them yet:** `src/actions/search.ts` and the screen are unchanged, and points 2 to 8 are not started. No skill was loaded; the brief names none.
