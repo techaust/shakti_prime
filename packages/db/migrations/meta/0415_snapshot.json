@@ -1,6 +1,6 @@
 {
-  "id": "a18e4921-0bbe-47cd-877c-0fb93c02979c",
-  "prevId": "cb676e32-51b4-4916-9b51-107cc91c1096",
+  "id": "230921aa-4df5-4a5f-95c6-4057ae65bc25",
+  "prevId": "a90d95fb-bb5e-402d-83ac-5398d52349e2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13667,28 +13667,6 @@
           "with": {},
           "method": "btree",
           "where": "\"files\".\"status\" = 'rejected' and \"files\".\"deleted_at\" is null and \"files\".\"scan_result\" ->> 'rejectReason' = 'file_replaced'",
-          "concurrently": false
-        },
-        "files_original_key_idx": {
-          "name": "files_original_key_idx",
-          "columns": [
-            {
-              "expression": "bucket",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(\"scan_result\" ->> 'originalKey')",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"files\".\"scan_result\" ->> 'originalKey' is not null",
           "concurrently": false
         },
         "files_import_kept_idx": {
