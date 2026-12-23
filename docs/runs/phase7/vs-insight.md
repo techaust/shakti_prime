@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; the early check built on seat 12 (lane 742), Opus 5.6 at high |
-| State | early check being built |
+| State | early check built; its comparison of a full year is to be read apart |
 | Next step | the lead reads the early check; the screens wait for vs-shell |
 
 ## Brief
@@ -128,9 +128,9 @@ No table, no migration and no new write are expected. An index is added only whe
 
 ### 23-12-2026, seat 12 (lane 742, Opus 5.6 at high): early check of part 1
 
-The domain and contract half, with no screen, page, component or redirect. **Not finished at this commit:** one more reading of the plans: a full year beside a full year.
+The domain and contract half, with no screen, page, component or redirect. **One point is open:** two reports pass 300 ms when a full year stands beside a full year (below).
 
-**Checks**, on the code of `1be80f1fc` (only this report has changed since)
+**Checks**, on the code of `1be80f1fc`; since then only this report and two spike files changed (`reports-explain.ts`, `targets-explain.ts`), which pass ESLint, the format check and the domain's typecheck again
 
 | Check | Result |
 |---|---|
@@ -151,7 +151,7 @@ The domain and contract half, with no screen, page, component or redirect. **Not
 - Web, pure only: `screens/report-addresses.ts`; the web's copy of the funnel's groupings and the business line's name in `reportTable()`.
 - No migration, no table, no new write, no change to an agent's file.
 
-**Plans at volume**, `reports-explain.ts` on the local Postgres: 50,000 leads over a year, 15,000 quotes, about 5,000 orders, 3,000 projects of 8 steps. The times are of the whole read, 100 runs each; p95 in ms, `app_user` / `app_reader`. The rows cover one year only, so the comparison of a full year is read alone, by asking for the year ahead.
+**Plans at volume**, `reports-explain.ts` on the local Postgres: 50,000 leads over a year, 15,000 quotes, about 5,000 orders, 3,000 projects of 8 steps. The times are of the whole read, 100 runs each; p95 in ms, `app_user` / `app_reader`. The rows cover one year, so the comparison of a full year is read alone, by asking for the year ahead; the second table holds both years.
 
 | Page read | Executive | Accounts | Team lead |
 |---|---|---|---|
@@ -180,6 +180,16 @@ The main plan of leads and orders for a year (Executive): one sequential scan of
 Other main plans (Executive): quote to order, rows 89 ms and 50,191 buffers, comparison 92 ms and 50,156; fulfilment, rows 56 ms and 35,265 buffers, comparison 60 ms and 35,253; project cycle, steps 75 ms and 83,846 buffers, who waits now 24 ms and 39,763. Job costs: 24 statements, eleven pages of 51 jobs at 2 to 6 ms each with their revenue at 1 to 2 ms, then the totals at 35 ms (20,461 buffers) and 40 ms (16,224). Targets: `app.target_actuals()` 16 to 20 ms and about 10,000 buffers, every other statement under 8 ms.
 
 **The job costs page is over 300 ms at p95** in three of its four readings (the brief expected 233 ms). It sends exactly the statements `readJobCostVariance()` sent before; ordering and counting add none. The report alone was not timed beside it, so how much of the difference is this VM is not known. No index is missing in the plans: the time is in 24 round trips.
+
+**A full year beside a full year** (the same rows again a year earlier: 100,000 leads, 30,000 quotes held):
+
+| Page read | Executive | Accounts | Team lead |
+|---|---|---|---|
+| Leads and orders by source | **504 / 512** | **510 / 481** | 295 / **300.1** |
+| The same, last 3 months beside the 3 before | 186 / 185 | 168 / 170 | 130 / 121 |
+| Quote to order by caller | **493 / 447** | **481** / **449** | **303 / 312** |
+
+So by the brief's rule these two load their comparison after the figures, in its own part of the page. The two reads here answer both together, and **giving the comparison apart is not built**: it is the first thing for the screens part (the totals are already functions of their own, `quoteToOrderTotals()` and the second statement of `readLeadsAndOrders()`). The figures of a year alone stay under 300 ms at the brief's volume. Fulfilment and project cycle, by the sum of their two readings above, stay under it; they were not read with both years filled.
 
 **Against the brief's expected numbers:** a comparison of a year was expected at 60 to 110 ms and business line at 80 to 103 ms. Leads and orders take about twice that, since the page reads the orders of every lead beside the funnel.
 
@@ -218,6 +228,7 @@ Job costs, their counts and the stock value reach only holders of `finance.cost.
 - The tests were committed first, at `829b20c8e`, before the reads they name.
 
 **Left for the screens**
+- First, the comparison given apart for leads and orders and for quote to order (see the plans).
 - The redirect pages, on `movedReportAddress()`; the `reports` entry of `nav.ts`; the pages reading `reportLibrary()` in place of `REPORT_LIBRARY`.
 - All words in `en.json`: the sentences, the difference from the earlier days (nothing earlier gives no percentage), which rule the working days follow.
 - The two new project cycle figures in the page and its download. The funnel's present screen already offers "Business line" as a grouping, since its list follows the contract's.
@@ -225,6 +236,7 @@ Job costs, their counts and the stock value reach only holders of `finance.cost.
 - One line for the one library in `docs/07-security.md`, when it is true on screen.
 
 **For the lead**
+- Job costs over a year pass 300 ms with no comparison to move out. Reading the 500 jobs in fewer round trips would change `listJobCosts()`, which is vs-money's.
 - `shared-writes.test.ts` fails on the line itself, and the fix waits on `feat/vs-kit-more`.
 - `docs/runs/phase7/vs-kit.md` is linked from no document.
 - The kit and the shell are not in this line, so the parts the brief counts on (the choice of period, the sorting sign, the bar against a goal, a question with one field, the bar that counts changes) are all still missing here.
