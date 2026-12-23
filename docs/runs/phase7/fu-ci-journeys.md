@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the checks every slice merges on |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 6, Opus 5.6 at high |
-| State | prepped (seat 6, 23-12-2026): `main` `abe37e9fa` is in, every check and the 37 remade pictures are in the prep entry |
-| Next step | the lead takes `main` in once more (one conflict, in `docs/09-testing.md`) and opens the pull request, which needs the owner's `checks-ok` |
+| State | prepped on the merge queue (seat 6, 23-12-2026): `fix/fu-page-weight` `815253ef1` is in, with `main` and the three slices before this one |
+| Next step | the lead opens the pull request once #451 to #453 have merged; it needs the owner's `checks-ok`, at least 15 minutes after the last push |
 
 ## Brief
 The journeys are the push's slowest check and fail a run on one flake. Read [TESTING §5 and §6](../../09-testing.md#5-end-to-end-and-later-layers) and [slice-integration §10](../../runbooks/slice-integration.md#10-lessons) first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -239,6 +239,33 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 - `check-doc-links.py` gives one line: this run file is not linked from the phase 7 index, which the lead's merge-queue line does for each slice.
 - Not proved here: the CI jobs themselves, the *Load harness* job with real k6 above all, whose first pull-request run is its proof.
 - No finding of either review was left open.
+
+### 23-12-2026, seat 6: Integration prep on the merge queue (lane 623)
+**`origin/fix/fu-page-weight` `815253ef1` is in** by the merge commit `c20cd0943`: `main` `fcae5097c` and the three slices queued before this one (fu-projects-truth, fu-files-guides, fu-page-weight; #451 to #453).
+
+- **Conflicts:** `docs/09-testing.md` §6, the merge workflow's paragraph: it keeps all of the queue's words on `checks-ok` and the looks, with this slice's minutes for the split jobs. And the eleven pictures below. Nothing else.
+- **Migrations:** the slice has none; `main` and the queue bring 0415 to 0421. `pnpm db:generate`: no schema changes. `pnpm db:docs` changed nothing. No redefinition to check.
+- **`ci.yml` and `turbo.json`** are byte for byte the reviewed ones; the queue changes neither, nor the Playwright config.
+- **The parts:** the queue adds three specs, which take their place by name: `deferred-menus` in part 1, `ocr-trace` and `project-visits` in part 2. The 96 files are 45 and 51, and `ci-journeys.test.ts` passes, `LOAD_PATHS` included.
+- `docs/09-testing.md` §5 links this file where it says how the journeys are split.
+
+| Check | Result |
+|---|---|
+| `pnpm install --frozen-lockfile`; `pnpm typecheck` (forced); `pnpm format:check` | nothing to do; 12 of 12 tasks; clean |
+| `web` unit tests | 235 files, 1,925 passed, 1 skipped |
+| `pnpm build`; `js-budget` | passed; 137 pages within the queue's lower budgets |
+| Part 2, desktop-light, fresh database | 229 passed |
+| Part 2, desktop-dark, fresh database | 214 passed, 15 skipped |
+| Part 2, phone, fresh database | 214 passed, 15 skipped |
+
+- **The eleven pictures** are deleted and made again: `project-hold-dialog` (both desktops), `schedule-visit-clash`, `subsidy-return-dialog` and `visit-book-from-free-times` (all three). I opened each beside the queue's: the queue's change stands (the error under a reason leaves once the reason is typed, so three of the dialogs are shorter), and the page's mask blocks are gone. `project-hold-dialog` came out as the queue's, to the eye.
+- **No other picture of part 2 changed,** with `--update-snapshots=changed`; no journey failed or needed its retry.
+- **Part 1 was not run again:** all eleven pictures are part 2's. The queue's part 1 changes (`deferred-menus`, `document-collection`, `attendance`, `help` and the two field job pictures, which are whole pages and so keep their masks) have therefore not run with this slice's `snap.ts` and `axe.ts`; CI's three part 1 jobs are their proof.
+- **Not run again:** the whole lint and the security suite, which the lane did not ask for.
+
+**`fix/fu-page-weight` moved during the lane** to `bf0f08f61`: `6b4bf4b93` scrolls the page to its top before the `project-hold-dialog` picture in `projects.spec.ts`. I kept to `815253ef1`. The later commit merges here without a conflict and changes no picture file. The dialog's picture no longer holds anything of the page's masks, so I expect it to match as it is; that was not run.
+
+**For the lead: one line of the lane is not done.** `CLAUDE.md` (Tests) still says "one project at a time" and should say "one project and one part at a time". My own rules let no agent's message authorise an edit of `CLAUDE.md`, only the owner's word or the lead's own hand. If it is made on this branch, make it before the owner reads: the label counts from 15 minutes after the last push.
 
 ## Review
 
