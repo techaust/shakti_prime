@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
-| State | the frame (part one, points 1 to 9) built by seat 18, 24-12-2026; part two is not begun |
-| Next step | the review by another seat, then the prep lane makes the pictures of the whole app |
+| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, and seat 11's 14 findings mended (lane 798), 24-12-2026; part two is not begun |
+| Next step | seat 12's findings (lane 809), then the prep lane makes the pictures of the whole app |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -500,6 +500,41 @@ Run [51442941327](https://github.com/techaust/shakti_prime/actions/runs/51442941
 **Open: the weight of `/leads`.** 48.1 kB with 16 leads, right after the seed; 55.7 kB with about 42; the limit is 55. No limit was raised.
 
 **The web part of the security suite** ran again on the last code on a used database, the one the phone's journeys had filled, and not on a fresh one.
+
+### 24-12-2026, seat 18, lane 798: fixes (cloud worktree)
+The 14 findings of seat 11's review are mended. The code is in `f903797ea` and `2ccb412fd`. Merges taken in: `ec638ccc1` (seat 11's review, `800f01d67`) and `8a034c0b2` (seat 12's review, `370720265`); each changed this file alone. Lane 809 mends seat 12's findings next.
+
+| # | What changed | The test, and how it was seen to fail |
+|---|---|---|
+| 1 | Nothing new: `bc7849e0a`, `744b4c0aa` and `ab80698c7` had mended it before this lane; the review read `bf9e771aa`. (b) is "Back pressed again and again" and "two quick Backs", which now end on Settings on a phone (`beforeRoles()`) | the whole of `leave-guard` and `shell.spec.ts:949` pass on the phone; the failures are the review's own and GitHub's |
+| 2 | `list-filters.tsx`: a choice is kept until the address that carries it has arrived (`useOptimistic` inside the navigation's transition), and one that takes the last back is still asked for | new journey, each read 0.8 s late: pressed on and off, typed and cleared, and "Clear them" soon after typing. Before: the address ended on `mine=1` |
+| 3 | `profile-menu.tsx`: the three lines go through `onSelect` and `leavePage()`, as Sign out. They are items now, not links, so they no longer open in a new tab | the journey of unsaved changes asks from all three. Before: the menu stayed, and the focus could not come back to the person's button |
+| 4 | `form-page.tsx`, new: `FormPage` with the badge, `save`, `cancel` and `changes`. The header stays from 768 px; on a phone the count stands over the two buttons in the bar at the foot. `stays` is gone from `Page`. `/design?view=form` shows it with 30 boxes. Its words are the group `formPage`, sent to `/design` alone | three new journeys in `design.spec.ts`, with axe, in the three projects. New, so there was nothing to fail before |
+| 5 | `FormPage` measures its header and its bar, and `globals.css` keeps that room | a walk of the 30 boxes by Tab and Shift+Tab, with the title as it is and with one of several lines. With the old fixed room it failed on the wide screen: 10 boxes hidden. The phone passed with it, since its bar was as tall as the room kept |
+| 6 | `page.tsx`: a place counts only when it has something to draw, for the description and `actions` too | `page.test.tsx`, new: failed on the old `Page` |
+| 7 | `screen-pop.tsx`: `leavePage()` round "Add as new lead" | new journey in `screen-pop.spec.ts`: failed with the call taken out of the built page (no question came) |
+| 8 | `project-handover.spec.ts` opens Papers and approvals and looks for the tab of the CMC register | the Field Engineer finds no tabs there; the Project Manager, by the same steps, finds the register and opens it, so the count can fail |
+| 9 | `menuWords()` always cuts the names to the screens the person may open; the Activity log's page alone gets them all (`help/screen-names.ts`) | `menu-words.test.ts`, for every role: failed on the old code (a General Manager got 73 names, not 47) |
+| 10 | `listNotices` gives a feedback's screen name and address; the panel and `noticeHref` no longer take in the help registry | `first-load.test.ts` follows the bell's panel and the Activity log's sheet: failed on the old panel, which reached `nav.ts` |
+| 11 | `border-strong` in light is measured against the ground: `#89888B` for `#908F92`, and `#6D6D6F` for `#747376` with stronger contrast. Every box's outline is that shade darker, so every light picture with a box changes | the pair in `contrast.test.ts`: failed at 2.93 (needs 3) and 4.29 (needs 4.5); also on `/design` |
+| 12 | "Clear them" gives the keyboard's place to the row's first control | the filter journey: the box was not focused before |
+| 13 | `ListFilters` takes `startsOver`, the names a choice takes off the address | `list-filter-address.test.ts`: failed on the old function |
+| 14 | §5 of the design system (and a line for `FormPage`), 0445 in `docs/05-database.md`, `errors.session_is_current`, the sign-off pack; also `wireframe-review.md` line 22, which had the same old profile menu | words, checked by copy-lint and the link check |
+
+**The question before unsaved work** already came before a change of company, a search result, voice and the rest; 3 and 7 were the ways that missed. The shell uses only `askBeforeLeaving()`, so fix/fu-settings-safety can change the guard behind it.
+
+**Checks,** on `2ccb412fd`: typecheck of `web`, the whole lint, `format:check`, copy-lint and the document links clean; unit tests `web` 2,659 passed and 1 skipped, `tokens` 214 passed; the build, and 138 pages within limits, none raised (`/design` 231.9 kB of 243); `web`'s `tests/notifications.test.ts` 18 passed on the used database.
+- **Journeys,** the three projects side by side: `shell`, `leave-guard`, `design`, `screen-pop`, `help`, `notifications`, `admin`, `profile` and `project-handover`: 313 passed, 30 skipped, 3 failed.
+- Two of the three are `project-handover.spec.ts:57`, which completes the seed's project once: it had passed in an earlier run on this database, in both projects. "lists the contracts due" uses up its row the same way, so I left it out of this run.
+- The third is `shell.spec.ts:888` on the phone: the store manager's switch changed under it. It passed three times alone. I take the cause to be the other projects, which sign in as the same person at the same time; I did not prove it. CI runs one project at a time.
+
+**Not run:** the rest of the security suite and the other journeys. The pictures are the prep's, with one new one, `design-form`.
+
+**Open**
+- `/leads` still goes over 55 kB with about 42 leads or more.
+- `/settings` in `js-budget.json` needs the owner's `checks-ok`.
+- `main` after `809114a64` is left to the prep.
+- The Help panel still fetches `nav.ts` when it is opened. No finding asks for it, and I left it.
 
 ## Review
 
