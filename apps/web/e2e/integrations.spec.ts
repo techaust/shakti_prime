@@ -74,6 +74,19 @@ test.describe('messages from other systems, as an Executive', () => {
     await page.goto('/admin/integrations');
     const failed = dataGrid(page, FAILED_MESSAGES);
     const again = failed.getByRole('button', { name: 'Process again' });
+    const note = page
+      .getByRole('note')
+      .filter({ hasText: /^Some of these messages are not filed under the company/ });
+
+    // These messages are filed under no company: from one company they are read, not handled.
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(note).toBeVisible();
+    await expect(failed.getByText('Facebook and Instagram lead forms').first()).toBeVisible();
+    await expect(again).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    await showCompany(page, 'All companies');
+    await expect(note).toHaveCount(0);
     await expect(again.first()).toBeVisible();
     // The button keeps its visible words as its name and says which message it handles.
     await expect(again.first()).toHaveAccessibleDescription(

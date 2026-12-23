@@ -5371,6 +5371,7 @@
       },
       "failedHeading": "Messages that failed",
       "failedIntro": "Process a message again once the cause is fixed. Each one is handled only once.",
+      "groupNote": "Some of these messages are not filed under the company you are viewing. To process them again, choose All companies at the top of the screen first.",
       "failedCaption": "Messages from other systems that failed, newest first",
       "empty": "No messages from other systems have failed.",
       "total": "{count, plural, one {# message failed} other {# messages failed}}",
@@ -9301,6 +9302,7 @@
     "hubs": {
       "title": "Hubs and bins",
       "intro": "The group's hubs and the bins in each. Every company's stock is kept in these bins.",
+      "groupNote": "Hubs and bins are shared by every company in the group. To add or change them, choose All companies at the top of the screen first.",
       "empty": "No hubs are set up yet.",
       "addHub": "Add hub",
       "hubTitle": "{name} ({code})",
