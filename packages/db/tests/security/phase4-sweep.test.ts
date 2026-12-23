@@ -729,6 +729,17 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.project_missing_documents(uuid,text)': { of: 'J1, J3' },
   'app.project_order_facts(smallint,uuid)': { of: 'J1', control: { by: 'system:workers' } },
   'app.project_qc_signed_off(uuid,text)': { of: 'J6' },
+  // The record search's projects, by their number. The control is the fixture's owner, who has a
+  // person's `principals` row (as for HR4's month below).
+  'app.project_search_ids(text,real,integer)': {
+    of: 'the record search',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: (r) => ({
+      0: sql`${`MX1/PRJ/2098-99/000${r.project === ids.projectA ? '1' : '2'}`}::text`,
+      1: sql`null::real`,
+    }),
+  },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',
     control: {

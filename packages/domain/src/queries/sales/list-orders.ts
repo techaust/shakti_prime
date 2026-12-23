@@ -14,6 +14,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, ilike, inArray, isNotNull, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { customerReadIn } from '../crm/customer-read-in';
 import {
   keysetOrder,
   afterCursor,
@@ -253,7 +254,13 @@ export function orderSearchQuery(ctx: OrderListContext, input: { q: string; limi
     })
     .from(so)
     .innerJoin(a, eq(a.id, so.accountId))
-    .where(and(orderNumberMatches(input.q), inArray(so.entityId, [...ctx.entityIds])))
+    .where(
+      and(
+        orderNumberMatches(input.q),
+        inArray(so.entityId, [...ctx.entityIds]),
+        customerReadIn(so.accountId, so.entityId),
+      ),
+    )
     .orderBy(sql`lower(${so.soNo}) = lower(${input.q}) desc`, desc(so.createdAt), desc(so.id))
     .limit(input.limit);
 }

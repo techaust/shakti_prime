@@ -154,6 +154,7 @@ export {
   ITEM_SORT_COLUMNS,
   KIT_SORT_COLUMNS,
   KIT_PRICE_SORT_COLUMNS,
+  SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   CUSTOMER_SEARCH_MIN_CHARS,
 } from './contract-values-by-area/lists';

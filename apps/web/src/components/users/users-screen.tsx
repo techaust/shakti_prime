@@ -20,6 +20,7 @@ import {
 } from '@shakti/ui';
 import { Ellipsis } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
@@ -81,6 +82,7 @@ export function UsersScreen({
   companies,
   companyNames,
   roleKeys,
+  only,
   startInviting = false,
   canRevokePhones = false,
 }: {
@@ -89,6 +91,8 @@ export function UsersScreen({
   companies: { id: number; name: string }[];
   companyNames: Record<number, string>;
   roleKeys: string[];
+  /** The one team member shown, when the palette's search opened them. */
+  only?: string | undefined;
   /** Opens the invite dialog on arrival, for the palette's "Invite a person". */
   startInviting?: boolean;
   /** The viewer may sign a person's phones out of the field app (`field.device.revoke`). */
@@ -104,6 +108,7 @@ export function UsersScreen({
     startInviting ? { kind: 'invite' } : undefined,
   );
   const { load, pending, failure } = useQuery<UserPageDto>();
+  const shown = only === undefined ? {} : { userId: only };
   // The order the rows on screen were read in; an answer read in an older order is dropped.
   const sorted = useRef<UserSort | undefined>(undefined);
   const view = useGridView({
@@ -114,7 +119,7 @@ export function UsersScreen({
       setRows([]);
       setNextCursor(null);
       load(
-        () => listUsers({ limit: PAGE_SIZE, ...sortInput(sort) }),
+        () => listUsers({ limit: PAGE_SIZE, ...shown, ...sortInput(sort) }),
         (page) => {
           if (sorted.current !== sort) return;
           setRows(page.items);
@@ -143,7 +148,7 @@ export function UsersScreen({
     if (nextCursor === null) return;
     const sort = sorted.current;
     load(
-      () => listUsers({ limit: PAGE_SIZE, cursor: nextCursor, ...sortInput(sort) }),
+      () => listUsers({ limit: PAGE_SIZE, cursor: nextCursor, ...shown, ...sortInput(sort) }),
       (page) => {
         if (sorted.current !== sort) return;
         setRows((all) => [...all, ...page.items.filter((u) => !all.some((x) => x.id === u.id))]);
@@ -227,7 +232,12 @@ export function UsersScreen({
     open === undefined || open.kind === 'sessions' || open.kind === 'phones' ? undefined : open;
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {only === undefined ? null : (
+          <Button variant="secondary" asChild>
+            <Link href="/admin/users">{t('everyone')}</Link>
+          </Button>
+        )}
         <Button
           ref={places.ref(INVITE)}
           onClick={() => {
@@ -255,7 +265,7 @@ export function UsersScreen({
         }
         empty={
           <EmptyState
-            message={t('empty')}
+            message={t(only === undefined ? 'empty' : 'onlyEmpty')}
             action={
               <Button
                 onClick={() => {

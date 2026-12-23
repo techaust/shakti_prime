@@ -15,7 +15,9 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
       <body>
         <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-4 py-12">
           <h1 className="text-h1">{t.title}</h1>
-          <p className="text-text-muted">{t.body}</p>
+          <p className="text-text-muted">
+            {error.digest === undefined ? t.bodyNoReference : t.body}
+          </p>
           {error.digest === undefined ? null : (
             <p className="text-text-muted tabular-nums">
               {t.reference.replace('{reference}', referenceFromDigest(error.digest))}
