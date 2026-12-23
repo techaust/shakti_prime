@@ -35,6 +35,7 @@ const lead = (over: Partial<QuoteReadinessFacts> = {}): QuoteReadinessFacts => (
   qualifiedPosition: 3,
   quotes: [],
   size: GOOD_SIZE,
+  pumpAvailable: true,
   tierId: TIER,
   priceListId: LIST,
   ...over,
@@ -49,11 +50,14 @@ describe('a lead that is ready to quote', () => {
     expect(readiness({ stagePosition: 5 })).toEqual({ state: 'ready' });
   });
 
-  it('is never a closed, a set-aside or an archived one', () => {
-    for (const state of ['won', 'lost', 'nurture'] as const) {
+  it('is never a closed or an archived one, or one set to follow up later', () => {
+    for (const state of ['won', 'lost'] as const) {
       expect(readiness({ state })).toEqual({ state: 'closed' });
     }
-    expect(readiness({ archivedAt: NOW })).toEqual({ state: 'closed' });
+    expect(readiness({ state: 'nurture' })).toEqual({ state: 'later' });
+    for (const state of ['open', 'nurture'] as const) {
+      expect(readiness({ state, archivedAt: NOW })).toEqual({ state: 'closed' });
+    }
   });
 
   it('is not one whose quote stands, a draft included', () => {
@@ -119,6 +123,29 @@ describe('a lead that is ready to quote', () => {
     expect(
       readiness({ segment: 'residential_rooftop', size: { ...GOOD_SIZE, itemId: null } }),
     ).toEqual({ state: 'ready' });
+  });
+
+  it('names a sized pump that cannot be sold now, once the size itself holds', () => {
+    const off = { pumpAvailable: false };
+    expect(readiness(off)).toEqual(missing('pump_unavailable'));
+    // A size to be made again names its own gap alone: the next one may choose another pump.
+    expect(readiness({ ...off, size: null })).toEqual(missing('size_missing'));
+    expect(readiness({ ...off, size: { ...GOOD_SIZE, engineVersion: '1' } })).toEqual(
+      missing('size_old'),
+    );
+    expect(readiness({ ...off, size: { ...GOOD_SIZE, inBounds: false } })).toEqual(
+      missing('size_out_of_bounds'),
+    );
+    expect(readiness({ ...off, size: { ...GOOD_SIZE, itemId: null } })).toEqual(
+      missing('pump_not_chosen'),
+    );
+    expect(readiness({ ...off, priceListId: null })).toEqual(
+      missing('pump_unavailable', 'price_list_missing'),
+    );
+    // Other work is quoted with whatever the list holds.
+    for (const segment of ['residential_rooftop', 'commercial_epc', 'dealer_wholesale'] as const) {
+      expect(readiness({ ...off, segment }), segment).toEqual({ state: 'ready' });
+    }
   });
 
   it('names a customer with no tier, and a tier with no list in use', () => {
@@ -215,8 +242,11 @@ const SIZES = {
   'a good rooftop size': rooftopSize(40),
   'a rooftop size out of bounds': rooftopSize(1),
 };
-/** The guard's reason that goes with each gap. */
-const REASON: Record<QuoteGap, string> = {
+/**
+ * The guard's reason that goes with each gap. A pump that cannot be sold is refused at its line,
+ * past the guards (`quote-readiness.test.ts` runs the command itself).
+ */
+const REASON: Record<Exclude<QuoteGap, 'pump_unavailable'>, string> = {
   size_missing: 'sizing_incomplete',
   size_old: 'sizing_incomplete',
   size_out_of_bounds: 'sizing_incomplete',
@@ -304,7 +334,10 @@ describe('the rule and the guards of sales.quote.create', () => {
           }
           // The command asks for the tier and the list before the size, and the rule names them last.
           const last = answer.gaps.at(-1);
-          expect(reason).toBe(last === undefined ? 'no gap named' : REASON[last]);
+          expect(last).not.toBe('pump_unavailable');
+          expect(reason).toBe(
+            last === undefined || last === 'pump_unavailable' ? 'no gap named' : REASON[last],
+          );
         });
       }
     }
