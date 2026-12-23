@@ -1,7 +1,9 @@
 'use server';
 
 import {
+  DomainError,
   HandOffWhatsAppThreadInput,
+  PlayVoiceNoteInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
   type ThreadViewDto,
@@ -16,10 +18,12 @@ import {
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
   listWaitingThreads as listWaitingThreadsQuery,
+  playVoiceNote,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
 } from '@shakti/domain';
 import { defaultAuthDeps } from '../auth/deps';
+import { fileStore } from '../files/store';
 import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
@@ -42,6 +46,46 @@ export async function listWaitingThreads(
       (context) => listWaitingThreadsQuery(context, rawInput),
       { name: 'listWaitingThreads' },
     );
+  });
+}
+
+/**
+ * `messaging.voice_note.play`: a 15-minute address that plays a customer's voice note, for a
+ * listener whose scope covers the chat's lead; `download` makes the browser save it instead (one it
+ * cannot play). Each opening is audited by the command.
+ */
+export async function openVoiceNote(
+  rawInput: unknown,
+  rawDownload?: unknown,
+): Promise<ActionResult<{ url: string }>> {
+  return toResult('openVoiceNote', async () => {
+    const principal = await signedIn();
+    const input = parseInput(PlayVoiceNoteInput, rawInput);
+    const meta = await requestMeta();
+    const store = fileStore();
+    if (store === undefined) {
+      throw new DomainError('integration_unavailable', 'no file store', {
+        reason: 'recording_missing',
+      });
+    }
+    const stored = await executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      playVoiceNote,
+      input,
+      { client: meta.client },
+    );
+    // Signed by the store that holds the note's bucket; one kept elsewhere is not played here.
+    if (stored.bucket !== store.bucket) {
+      throw new DomainError('not_found', 'voice note kept in another store', {
+        reason: 'recording_missing',
+      });
+    }
+    const get = await store.presignGet(stored.key, {
+      filename: stored.name,
+      disposition: rawDownload === true ? 'attachment' : 'inline',
+    });
+    return { url: get.url };
   });
 }
 

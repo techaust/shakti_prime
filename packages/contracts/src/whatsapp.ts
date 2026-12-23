@@ -390,6 +390,11 @@ export const WHATSAPP_FILE_KINDS = ['photo', 'pdf', 'sound', 'video', 'sticker']
 export const WhatsAppFileKindSchema = z.enum(WHATSAPP_FILE_KINDS);
 export type WhatsAppFileKind = z.infer<typeof WhatsAppFileKindSchema>;
 
+/** Where a customer's file stands: only a `ready` one opens or plays. */
+export const WHATSAPP_FILE_STATES = ['checking', 'ready', 'refused'] as const;
+export const WhatsAppFileStateSchema = z.enum(WHATSAPP_FILE_STATES);
+export type WhatsAppFileState = z.infer<typeof WhatsAppFileStateSchema>;
+
 /**
  * A message as the thread shows it: its text masked, a template's name and values, a file
  * (opened only through the file checks), and an outbound one's status and refusal.
@@ -415,6 +420,8 @@ export const WhatsAppMessageDto = z
     fileId: IdSchema.nullable(),
     /** What the file is; null with no file, or one the reader may not open. */
     fileKind: WhatsAppFileKindSchema.nullable(),
+    /** Whether the file's checks are still running, passed it or refused it; null as the kind is. */
+    fileState: WhatsAppFileStateSchema.nullable(),
     /** W2: what the file was, once the media retention job removed it; null while it is kept. */
     mediaSummary: WhatsAppMediaSummaryDto.nullable(),
     status: WhatsAppMessageStatusSchema.nullable(),
@@ -539,6 +546,8 @@ export const ThreadViewDto = z
     templates: z.array(WhatsAppTemplateDto),
     /** Whether the caller may send on this chat (`messaging.send` over it). */
     canSend: z.boolean(),
+    /** Whether the caller may hear its voice notes (`calls.recording.listen` over its lead). */
+    canListen: z.boolean(),
     /**
      * Whether the assistant answers the company's chats now (`handlesNewThreads`, and the
      * Concierge switched on with a spending limit there).

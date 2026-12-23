@@ -13,6 +13,7 @@ import {
   type MessagingRefusal,
   type WaitingThreadPageDto as WaitingPage,
   type WhatsAppFileKind,
+  type WhatsAppFileState,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -241,6 +242,12 @@ export function readMediaSummary(value: unknown): WhatsAppMediaSummaryDto | null
   return WhatsAppMediaSummaryDto.parse(summary);
 }
 
+/** A file of a chat as its message shows it: what it is, and where its checks stand. */
+interface ShownFile {
+  kind: WhatsAppFileKind;
+  state: WhatsAppFileState;
+}
+
 /** What a file of a chat is, from its checked type and how it came. */
 function fileKind(type: string, sticker: boolean | null): WhatsAppFileKind {
   if (sticker === true) return 'sticker';
@@ -250,24 +257,33 @@ function fileKind(type: string, sticker: boolean | null): WhatsAppFileKind {
 }
 
 /**
- * What each file on a page of messages is, for the files the reader sees. A query of its own, and
+ * What each file on a page of messages is, and whether it opens, for the files the reader sees. A query of its own, and
  * none for a page without files: planning the row rules of `files` costs more than the chat's read.
  */
-async function fileKinds(ctx: Ctx, rows: MessageRow[]): Promise<Map<string, WhatsAppFileKind>> {
+async function shownFiles(ctx: Ctx, rows: MessageRow[]): Promise<Map<string, ShownFile>> {
   const ids = rows.flatMap((row) => row.file_id ?? []);
   if (ids.length === 0) return new Map();
   const files = (await ctx.tx.execute(sql`
-    select f.id, f.content_type, (f.scan_result ->> 'sticker')::boolean as sticker
+    select f.id, f.content_type, f.status, (f.scan_result ->> 'sticker')::boolean as sticker
       from files f
      where f.id = any(${`{${ids.join(',')}}`}::uuid[])`)) as unknown as {
     id: string;
     content_type: string;
+    status: string;
     sticker: boolean | null;
   }[];
-  return new Map(files.map((f) => [f.id, fileKind(f.content_type, f.sticker)]));
+  const stateOf = (status: string): WhatsAppFileState =>
+    status === 'ready' ? 'ready' : status === 'rejected' ? 'refused' : 'checking';
+  return new Map(
+    files.map((f) => [
+      f.id,
+      { kind: fileKind(f.content_type, f.sticker), state: stateOf(f.status) },
+    ]),
+  );
 }
 
-function toMessage(row: MessageRow, files: Map<string, WhatsAppFileKind>): WhatsAppMessageDto {
+function toMessage(row: MessageRow, files: Map<string, ShownFile>): WhatsAppMessageDto {
+  const file = row.file_id === null ? undefined : files.get(row.file_id);
   const params = Array.isArray(row.template_params)
     ? row.template_params.filter((p): p is string => typeof p === 'string')
     : null;
@@ -283,7 +299,8 @@ function toMessage(row: MessageRow, files: Map<string, WhatsAppFileKind>): Whats
     isHeld: false,
     body: row.body_masked,
     fileId: row.file_id,
-    fileKind: row.file_id === null ? null : (files.get(row.file_id) ?? null),
+    fileKind: file?.kind ?? null,
+    fileState: file?.state ?? null,
     mediaSummary: readMediaSummary(row.media_summary),
     status: row.status,
     refusal: row.refusal as MessagingRefusal | null,
@@ -306,10 +323,12 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
   }
   const [row] = (await ctx.tx.execute(sql`
     select ${THREAD_COLUMNS},
-           app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id) as can_send
+           app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id) as can_send,
+           app.whatsapp_listen_scope_ok(t.entity_id, t.account_id, t.opportunity_id) as can_listen
       from whatsapp_threads t
      where t.id = ${input.threadId}::uuid and t.entity_id = ${input.entityId}`)) as unknown as (ThreadRow & {
     can_send: boolean;
+    can_listen: boolean;
   })[];
   if (!row) {
     throw new DomainError('not_found', `thread ${input.threadId} is not visible`, {
@@ -320,7 +339,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
     threadMessagesSql(row.id, row.entity_id, input.limit + 1, cursorOf(input.cursor)),
   )) as unknown as MessageRow[];
   const page = rows.slice(0, input.limit);
-  const files = await fileKinds(ctx, page);
+  const files = await shownFiles(ctx, page);
   const last = page.at(-1);
   const holders =
     row.account_id === null && row.wa_id !== null
@@ -380,6 +399,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
       }),
     ),
     canSend: holds && row.can_send,
+    canListen: row.can_listen,
     assistantOn: await conciergeAnswersChats(ctx.tx, row.entity_id),
     offersHeld: false,
   });

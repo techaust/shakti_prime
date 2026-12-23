@@ -701,6 +701,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // no agent holds calls.dial or calls.recording.listen, and only people may use them.
   'calls.call.dial': { entityId: 1, opportunityId: newId() },
   'calls.recording.play': { entityId: 1, providerCallId: newId() },
+  'messaging.voice_note.play': { entityId: 1, messageId: newId() },
   'crm.caller_profile.set_dial_phone': { entityId: 1, phone: '+919800000000' },
   // The Knowledge Vault's files are added, read again and archived by people (docs/03-roadmap-appendix/phase1.md §8.4).
   'knowledge.file.add': {
@@ -1260,6 +1261,7 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     sha256: 'a'.repeat(64),
   },
   'calls.recording.delete': { entityId: 1, fileId: newId() },
+  'messaging.voice_note.delete': { entityId: 1, fileId: newId() },
   'calls.transcript.reserve': {
     entityId: 1,
     providerCallId: newId(),

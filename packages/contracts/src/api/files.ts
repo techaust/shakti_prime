@@ -111,12 +111,15 @@ export const MAX_AUDIO_MS = 30 * 60 * 1000;
  * photos, stickers and PDFs above: kept from a customer's message by the platform and never taken as
  * an upload, so `UPLOAD_CONTENT_TYPES` leaves them out.
  */
-export const WHATSAPP_RECORDING_TYPES = [
+export const WHATSAPP_SOUND_TYPES = [
   'audio/aac',
   'audio/amr',
   'audio/mpeg',
   'audio/mp4',
   'audio/ogg',
+] as const;
+export const WHATSAPP_RECORDING_TYPES = [
+  ...WHATSAPP_SOUND_TYPES,
   'video/mp4',
   'video/3gpp',
 ] as const;

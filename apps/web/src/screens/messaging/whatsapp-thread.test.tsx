@@ -27,6 +27,7 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   body: null,
   fileId: null,
   fileKind: null,
+  fileState: null,
   mediaSummary: null,
   status: 'queued',
   refusal: null,
@@ -37,7 +38,7 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   ...over,
 });
 
-function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
+function render(messages: WhatsAppMessageDto[], offersHeld = false, canListen = true): string {
   const view: ThreadViewDto = {
     thread: {
       id: ID,
@@ -62,6 +63,7 @@ function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
     holders: [],
     templates: [],
     canSend: false,
+    canListen,
     assistantOn: false,
     offersHeld,
   };
@@ -73,6 +75,28 @@ function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
 }
 
 const { offerHeld: held, offerWaiting, updateHeld } = en.messaging.thread;
+
+/** A chat with one file its customer sent. */
+const file = (over: Partial<WhatsAppMessageDto>, canListen = true): string =>
+  render(
+    [
+      message(1, {
+        direction: 'inbound',
+        kind: 'media',
+        isOffer: false,
+        templateName: null,
+        templateLabel: null,
+        templateParams: null,
+        status: null,
+        sentByName: null,
+        fileId: ID,
+        fileState: 'ready',
+        ...over,
+      }),
+    ],
+    false,
+    canListen,
+  );
 
 describe('a WhatsApp chat', () => {
   it('says why an offer waits while the number is rated Low, on that offer alone', () => {
@@ -99,28 +123,50 @@ describe('a WhatsApp chat', () => {
   });
 
   it('names what the customer sent, and plays a sound or a video where it opens a photo', () => {
-    const file = (fileKind: WhatsAppMessageDto['fileKind']) =>
-      render([
-        message(1, {
-          direction: 'inbound',
-          kind: 'media',
-          isOffer: false,
-          templateName: null,
-          templateLabel: null,
-          templateParams: null,
-          status: null,
-          fileId: ID,
-          fileKind,
-        }),
-      ]);
     for (const kind of ['sound', 'video'] as const) {
-      expect(file(kind)).toContain(en.messaging.thread.fileKind[kind]);
-      expect(file(kind)).toContain('>Play<');
+      expect(file({ fileKind: kind })).toContain(en.messaging.thread.fileKind[kind]);
+      expect(file({ fileKind: kind })).toContain('>Play<');
     }
     for (const kind of ['photo', 'pdf', 'sticker'] as const) {
-      expect(file(kind)).toContain(en.messaging.thread.fileKind[kind]);
-      expect(file(kind)).toContain('>Open<');
+      expect(file({ fileKind: kind })).toContain(en.messaging.thread.fileKind[kind]);
+      expect(file({ fileKind: kind })).toContain('>Open<');
     }
-    expect(file(null)).toContain(en.messaging.thread.file);
+    expect(file({ fileKind: null, fileState: null })).toContain(en.messaging.thread.file);
+  });
+
+  it('offers no button for a file still in its checks or refused by them, and says so', () => {
+    const { fileChecking, fileRefused } = en.messaging.thread;
+    for (const fileKind of ['photo', 'pdf', 'sound', 'video', 'sticker'] as const) {
+      for (const [fileState, says] of [
+        ['checking', fileChecking],
+        ['refused', fileRefused],
+      ] as const) {
+        const shown = file({ fileKind, fileState });
+        expect(shown).toContain(says);
+        expect(shown).not.toMatch(/>(Play|Open)</);
+      }
+    }
+  });
+
+  it('plays a voice note only for a person who may listen to recordings', () => {
+    const locked = en.messaging.thread.voiceNoteLocked;
+    expect(file({ fileKind: 'sound' })).not.toContain(locked);
+    const other = file({ fileKind: 'sound' }, false);
+    expect(other).toContain(locked);
+    expect(other).not.toContain('>Play<');
+    // A photo opens for whoever reads the chat.
+    expect(file({ fileKind: 'photo' }, false)).toContain('>Open<');
+  });
+
+  it('says a video came and what to ask for, where none is kept', () => {
+    const shown = file({
+      fileId: null,
+      fileKind: null,
+      fileState: null,
+      mediaSummary: { contentType: 'video/mp4', verdict: 'not_kept' },
+    });
+    expect(shown).toContain(en.messaging.thread.videoNotKept);
+    expect(shown).not.toContain(en.messaging.thread.removed.noticePlain);
+    expect(shown).not.toMatch(/>(Play|Open)</);
   });
 });

@@ -116,7 +116,13 @@ export const WhatsAppThread = forwardRef<
       )}
       <ol aria-label={t('messagesLabel')} className="flex flex-col gap-2">
         {messages.map((m) => (
-          <MessageItem key={m.id} message={m} offersHeld={view.offersHeld} />
+          <MessageItem
+            key={m.id}
+            message={m}
+            entityId={entityId}
+            offersHeld={view.offersHeld}
+            canListen={view.canListen}
+          />
         ))}
       </ol>
       <p className="text-text-muted text-sm">
@@ -243,11 +249,16 @@ function Holders({ view, entityId }: { view: ThreadViewDto; entityId: number }) 
 /** One message: who sent it, what it says or carries, when, and how far an outbound one got. */
 function MessageItem({
   message,
+  entityId,
   offersHeld,
+  canListen,
 }: {
   message: WhatsAppMessageDto;
+  entityId: number;
   /** The company's offers wait: WhatsApp rates its number Low. */
   offersHeld: boolean;
+  /** The reader may hear the chat's voice notes, as a call's recording. */
+  canListen: boolean;
 }) {
   const t = useTranslations('messaging.thread');
   const inbound = message.direction === 'inbound';
@@ -279,12 +290,14 @@ function MessageItem({
       )}
       {message.body === null ? null : <p className="text-sm whitespace-pre-wrap">{message.body}</p>}
       {message.kind === 'media' ? (
-        message.mediaSummary !== null ? (
+        message.mediaSummary?.verdict === 'not_kept' ? (
+          <p className="text-sm">{t('videoNotKept')}</p>
+        ) : message.mediaSummary !== null ? (
           <RemovedFile summary={message.mediaSummary} />
         ) : message.fileId === null ? (
           <p className="text-text-muted text-sm">{t('mediaNotKept')}</p>
         ) : (
-          <CustomerFile fileId={message.fileId} kind={message.fileKind} />
+          <CustomerFile entityId={entityId} message={message} canListen={canListen} />
         )
       ) : null}
       {status === null ? null : (
@@ -315,7 +328,10 @@ function RemovedFile({ summary }: { summary: NonNullable<WhatsAppMessageDto['med
   const { contentType, size, verdict, keptYears } = summary;
   // A summary is read field by field: what it could not read is left out of the line.
   const described =
-    contentType !== undefined && size !== undefined && verdict !== undefined
+    contentType !== undefined &&
+    size !== undefined &&
+    verdict !== undefined &&
+    verdict !== 'not_kept'
       ? t('summary', {
           type: contentType.startsWith('image/')
             ? t('photo')

@@ -164,6 +164,7 @@ export async function queueWhatsAppMessage(
     body,
     fileId: null,
     fileKind: null,
+    fileState: null,
     status: 'queued' as const,
     refusal: null,
     sentBy: ctx.principal.id,

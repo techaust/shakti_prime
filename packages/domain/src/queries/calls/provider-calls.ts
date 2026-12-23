@@ -190,20 +190,40 @@ export async function dueCallRecordings(
 ): Promise<DueCallRecordingDto[]> {
   const rows = (await ctx.tx.execute(sql`
     select file_id, entity_id, bucket, key
-      from app.call_recordings_due(${before.toISOString()}::timestamptz, ${limit}::integer)`)) as unknown as {
-    file_id: string;
-    entity_id: number;
-    bucket: string;
-    key: string;
-  }[];
-  return rows.map((r) =>
-    DueCallRecordingDto.parse({
-      fileId: r.file_id,
-      entityId: r.entity_id,
-      bucket: r.bucket,
-      key: r.key,
-    }),
-  );
+      from app.call_recordings_due(${before.toISOString()}::timestamptz, ${limit}::integer)`)) as unknown as DueRow[];
+  return rows.map(toDueRecording);
+}
+
+/** A stored recording due for removal, as its definer answers it. */
+interface DueRow {
+  file_id: string;
+  entity_id: number;
+  bucket: string;
+  key: string;
+}
+
+const toDueRecording = (r: DueRow): DueCallRecordingDto =>
+  DueCallRecordingDto.parse({
+    fileId: r.file_id,
+    entityId: r.entity_id,
+    bucket: r.bucket,
+    key: r.key,
+  });
+
+/**
+ * A page of the request's companies' voice notes due for removal, as `dueCallRecordings` answers
+ * the calls' recordings: those whose message came before `before`, and every one of a chat whose
+ * customer was removed (`app.voice_notes_due()`).
+ */
+export async function dueVoiceNotes(
+  ctx: Pick<RequestContext, 'tx'>,
+  before: Date,
+  limit: number,
+): Promise<DueCallRecordingDto[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select file_id, entity_id, bucket, key
+      from app.voice_notes_due(${before.toISOString()}::timestamptz, ${limit}::integer)`)) as unknown as DueRow[];
+  return rows.map(toDueRecording);
 }
 
 /**

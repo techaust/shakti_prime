@@ -31,6 +31,11 @@ import { recordInboundCall, signalRinging } from '../commands/calls/inbound-call
 import { logCall } from '../commands/calls/log-call';
 import { playCallRecording } from '../commands/calls/play-recording';
 import {
+  deleteVoiceNote,
+  noteWhatsAppVideo,
+  playVoiceNote,
+} from '../commands/messaging/voice-notes';
+import {
   attachCallRecording,
   deleteCallRecording,
   recordProviderCall,
@@ -532,6 +537,9 @@ export const commands = Object.freeze({
   [claimWhatsAppMessage.name]: claimWhatsAppMessage,
   [recordWhatsAppSend.name]: recordWhatsAppSend,
   [attachWhatsAppMedia.name]: attachWhatsAppMedia,
+  [noteWhatsAppVideo.name]: noteWhatsAppVideo,
+  [playVoiceNote.name]: playVoiceNote,
+  [deleteVoiceNote.name]: deleteVoiceNote,
   [setWhatsAppMilestone.name]: setWhatsAppMilestone,
   [sendWhatsAppMilestone.name]: sendWhatsAppMilestone,
   [queueWhatsAppAnswer.name]: queueWhatsAppAnswer,

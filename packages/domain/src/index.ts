@@ -87,6 +87,11 @@ export type { FoundIngestSource } from './queries/crm/ingest-sources';
 export { dialCall, recordedDndState } from './commands/calls/dial-call';
 export { playCallRecording } from './commands/calls/play-recording';
 export {
+  deleteVoiceNote,
+  noteWhatsAppVideo,
+  playVoiceNote,
+} from './commands/messaging/voice-notes';
+export {
   attachCallRecording,
   callRecordingKey,
   deleteCallRecording,
@@ -105,6 +110,7 @@ export { placeDial } from './calls/place-dial';
 export {
   dialReadiness,
   dueCallRecordings,
+  dueVoiceNotes,
   ownDialPhone,
   ownProviderCall,
   playableRecordings,

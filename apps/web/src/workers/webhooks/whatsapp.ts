@@ -17,6 +17,7 @@ import {
   ingestIdempotencyKey,
   matchKeyword,
   matchWhatsAppThread,
+  noteWhatsAppVideo,
   queueWhatsAppMessage,
   readStatusSummary,
   recordInboundWhatsApp,
@@ -120,6 +121,8 @@ export interface WhatsAppHandlerDeps {
   downloadMedia: ((mediaId: string) => Promise<DownloadedMedia>) | undefined;
   /** Where a customer's file is kept; undefined where no store is set up. */
   store: FileStore | undefined;
+  /** Whether a customer's video is kept; `WORKSHOP_DEFAULTS.whatsapp.keepVideos` unless a test sets it. */
+  keepVideos?: boolean;
   /** `WHATSAPP_BUTTON_SECRET`, which the one-time code of a quote's acceptance is checked with. */
   buttonSecret?: string | undefined;
   logger?: Logger;
@@ -163,6 +166,8 @@ function readMessage(message: WhatsAppInboundMessage): {
   mediaType: string | undefined;
   /** Sent as a sticker, which is never a document. */
   sticker?: boolean;
+  /** Sent as a video, whatever type it says it has. */
+  video?: boolean;
 } | null {
   const text = (value: string | undefined): string | null => {
     const trimmed = value?.trim() ?? '';
@@ -214,6 +219,7 @@ function readMessage(message: WhatsAppInboundMessage): {
         mediaId: media?.id,
         mediaType: media?.mime_type,
         sticker: message.type === 'sticker',
+        video: message.type === 'video' || isVideo(media?.mime_type),
       };
     }
     default:
@@ -229,6 +235,10 @@ function readMessage(message: WhatsAppInboundMessage): {
   }
 }
 
+/** Whether a type Meta gives a file is a video's. */
+const isVideo = (type: string | undefined): boolean =>
+  type?.trim().toLowerCase().startsWith('video/') === true;
+
 /** Unix seconds as Meta sends them, as an instant. */
 const instant = (seconds: string): string => new Date(Number(seconds) * 1000).toISOString();
 
@@ -239,8 +249,10 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * one company, so a message for one company never writes in another; a change naming no active
  * number of any company records no message and the row is processed with `whatsapp_number_unknown`.
  * For each message, in order: it is recorded once (a repeat changes nothing, and answers what the
- * first delivery recorded); a photo, PDF, voice note, video or sticker is downloaded with the system key,
- * stored and attached to the message for its checks, unless the message already has its file; a number no customer
+ * first delivery recorded); a photo, PDF, voice note or sticker (and a video, once
+ * `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is on; until then it is never fetched and its message says
+ * that one came) is downloaded with the system key, stored and attached to the message for its
+ * checks, unless the message already has its file; a number no customer
  * holds goes to the lead intake, and the chat is matched to the customer it made; STOP (or Meta's
  * "Stop promotions" reply) opts the number out and sends the one confirmation, HUMAN hands the
  * chat to people; STATUS, and six digits while a quote's one-time code waits on the chat, are
@@ -257,6 +269,7 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  */
 export function whatsappHandler(deps: WhatsAppHandlerDeps) {
   const log = deps.logger ?? appLogger;
+  const keepVideos = deps.keepVideos ?? WORKSHOP_DEFAULTS.whatsapp.keepVideos;
   return async (
     payload: WhatsAppWebhook,
     context: WebhookHandlerContext,
@@ -411,9 +424,14 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
     // A file is kept when the message has none yet: an earlier try may have stopped before it.
     // Once kept, it is never downloaded or stored again, since its checks may have replaced the
     // original with a masked copy.
-    if (read.kind === 'media' && read.mediaId !== undefined && recorded.fileId === null) {
-      const { mediaId, mediaType, sticker = false } = read;
-      await keepMedia(entityId, recorded.messageId, { mediaId, mediaType, sticker }, run);
+    // A video is not even fetched while none is kept: the message says that one came.
+    if (read.kind === 'media' && recorded.fileId === null) {
+      const { mediaId, mediaType, sticker = false, video = false } = read;
+      if (video && !keepVideos) {
+        await run(noteWhatsAppVideo, { entityId, messageId: recorded.messageId });
+      } else if (mediaId !== undefined) {
+        await keepMedia(entityId, recorded.messageId, { mediaId, mediaType, sticker }, run);
+      }
     }
 
     if (recorded.accountId === null && recorded.holders === 0) {
@@ -561,6 +579,11 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
     }
     if (!MEDIA_TYPES.has(media.contentType)) {
       log.log('warn', 'messaging.media_refused', { messageId, contentType: media.contentType });
+      return;
+    }
+    if (isVideo(media.contentType) && !keepVideos) {
+      // Said to be something else, and a video by the type it came with.
+      await run(noteWhatsAppVideo, { entityId, messageId });
       return;
     }
     const contentType = media.contentType as StoredContentType;
