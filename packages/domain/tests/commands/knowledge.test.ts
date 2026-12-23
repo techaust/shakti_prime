@@ -750,6 +750,19 @@ describe('knowledge.file.view', () => {
     expect(await view(gm, vault.id)).toMatchObject({ knowledgeFileId: vault.id });
   });
 
+  it('says the whole group’s file is archived to who adds files in another company', async () => {
+    const whole = await add(executive, await upload(executive), { wholeGroup: true });
+    await run(executive, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: whole.id });
+    const elsewhere = await createTestPrincipal('general_manager', [2]);
+    await expect(view(elsewhere, whole.id)).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'knowledge_file_archived' },
+    });
+    // Who may open it is as before: in its company, not without the right to add files.
+    expect(await view(gm, whole.id)).toEqual({ knowledgeFileId: whole.id });
+    await expect(view(caller, whole.id)).rejects.toMatchObject(missing);
+  });
+
   it('an upload still in its checks, refused by them or deleted does not open', async () => {
     // The end of an upload's checks, or its deletion, written as the owner with the guards off.
     const change = (fileId: string, to: { status: string; deleted: boolean }) =>

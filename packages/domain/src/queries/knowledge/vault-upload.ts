@@ -41,7 +41,8 @@ export const opensArchived = (ctx: Pick<Ctx, 'principal'>): boolean =>
  * (`knowledge_files_read`), archived only for whom `opensArchived()`. Its upload is read under the
  * caller's own policies; a published file of the whole group, whose upload is stored under a company
  * outside the request, through `app.knowledge_group_upload()`, which applies the same rule. An
- * upload still in its checks, refused by them or deleted is refused in words.
+ * upload still in its checks, refused by them or deleted is refused in words, and so is an archived
+ * file of the whole group whose upload is out of the request's reach.
  */
 export async function openVaultFile(ctx: Ctx, knowledgeFileId: string): Promise<OpenVaultFile> {
   checkPermission(ctx.principal, 'knowledge.vault.read.staff', 'all');
@@ -96,6 +97,11 @@ export async function openVaultFile(ctx: Ctx, knowledgeFileId: string): Promise<
   if (rejected || checking) {
     throw new DomainError('conflict', `the upload of vault file ${row.id} is not ready`, {
       reason: rejected ? 'knowledge_file_rejected' : 'knowledge_upload_not_ready',
+    });
+  }
+  if (own === undefined && state === 'archived') {
+    throw new DomainError('not_found', `the upload of vault file ${row.id} is out of reach`, {
+      reason: 'knowledge_file_archived',
     });
   }
   throw new DomainError('not_found', `the upload of vault file ${row.id} is gone`, {

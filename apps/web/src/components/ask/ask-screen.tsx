@@ -104,7 +104,7 @@ export function AskScreen({
   const more = useQuery<AskConversationPageDto>();
   const remove = useCommand(deleteAskConversation);
   const box = useRef<HTMLTextAreaElement>(null);
-  // Counts what the person has put on the screen, so an answer that comes late knows whether the
+  // Counts what the person has opened or asked here, so an answer that comes late knows whether the
   // conversation it belongs to is still the one shown.
   const view = useRef(0);
 
@@ -200,6 +200,8 @@ export function AskScreen({
     setFailure(undefined);
     setNotOpened(undefined);
     setNotice('');
+    // Asking counts as acting here: a conversation still being read for Back no longer opens.
+    view.current += 1;
     const askedIn = view.current;
     try {
       const response = await fetch('/api/v1/ask', {

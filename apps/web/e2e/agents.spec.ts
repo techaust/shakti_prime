@@ -3,6 +3,7 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   showCompany,
   signedInAs,
@@ -83,11 +84,13 @@ test.describe('as a tele-caller', () => {
 
     // Keyboard first: focus the card, and A asks. Cancel holds the keyboard, so a second A, or
     // Escape, decides nothing (WCAG 2.2, 2.1.4).
-    await card.focus();
+    await (await hydrated(card)).focus();
     await page.keyboard.press('a');
     const question = page.getByRole('dialog', { name: 'Approve this suggestion?' });
     await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(question).toContainText('Add a follow-up task');
+    // This suggestion and no other: the list holds several of the same kind for this customer.
+    await expect(question).toContainText('Add a follow-up task. For Kavita Saini.');
+    await expect(question).toContainText(note);
     await expectNoAxeViolations(page);
     await page.keyboard.press('a');
     await expect(question).toBeVisible();
@@ -147,12 +150,13 @@ test.describe('as a tele-caller, a suggestion to act on herself', () => {
       const action = request.headers()['next-action'];
       if (request.method() === 'POST' && action !== undefined) sent.push(action);
     });
-    await card.focus();
+    await (await hydrated(card)).focus();
     await page.keyboard.press('a');
     await expect(card).toHaveCount(1);
     await page.keyboard.press('d');
     const question = page.getByRole('dialog', { name: 'Dismiss this suggestion?' });
-    await expect(question).toBeVisible();
+    await expect(question).toContainText('For Kavita Saini.');
+    await expect(question).toContainText(note);
     expect(sent).toHaveLength(0);
     await question.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByText('Dismissed. Nothing was changed.')).toBeVisible();

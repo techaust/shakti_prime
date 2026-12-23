@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -28,6 +28,17 @@ async function expectSourcesAndFigure(open: Locator): Promise<void> {
       .first()
       .getByText(/^₹[\d,]+\.\d{2}$/),
   ).toBeVisible();
+}
+
+/** Goes to Knowledge through the search box, which goes there without loading the page anew. */
+async function goToKnowledge(page: Page): Promise<void> {
+  await page
+    .getByRole('button', { name: /^Search or go to/ })
+    .first()
+    .click();
+  await page.getByRole('combobox').fill('Knowledge');
+  await page.getByRole('option', { name: 'Knowledge', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
 }
 
 test.describe('as a General Manager', () => {
@@ -61,8 +72,14 @@ test.describe('as a General Manager', () => {
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect(open.getByRole('article')).toHaveCount(2, { timeout: 45_000 });
 
-    // The address keeps the open conversation: Back from a source returns to it, and Ask is ready.
+    // The address keeps the open conversation. Back from another page of the app returns to it,
+    // though the page there was first read without one, and so does Back from a source, which
+    // loads the page anew; Ask is ready.
     await expect(page).toHaveURL(/\/ask\?conversation=[0-9a-f-]{36}$/);
+    await goToKnowledge(page);
+    await page.goBack();
+    await expect(open.getByRole('article')).toHaveCount(2);
+    await expect(listed.getByRole('button', { name: question })).toBeVisible();
     const sources = open.getByRole('region', { name: 'Where this comes from' }).first();
     await sources.getByRole('link').first().click();
     await expect(page).not.toHaveURL(/\/ask/);
@@ -116,18 +133,18 @@ test.describe('as an Executive', () => {
     const box = await hydrated(page.getByLabel('Your question'));
     await box.fill(`Which stages have open leads, ${projectName()}?`);
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
-    // Through the search box, which goes there without loading the page anew.
-    await page
-      .getByRole('button', { name: /^Search or go to/ })
-      .first()
-      .click();
-    await page.getByRole('combobox').fill('Knowledge');
-    await page.getByRole('option', { name: 'Knowledge', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
+    await goToKnowledge(page);
     await expect.poll(() => held, { timeout: 45_000 }).toBe(true);
     release();
     await expect.poll(() => delivered).toBe(true);
-    await page.waitForTimeout(1_000);
+    // Two frames for the page to take the answer in; `ask-screen.test.tsx` holds an answer back and
+    // proves the rest.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }),
+    );
     await expect(page).toHaveURL(/\/knowledge$/);
   });
 });

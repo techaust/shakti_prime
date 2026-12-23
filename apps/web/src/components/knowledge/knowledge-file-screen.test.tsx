@@ -12,7 +12,11 @@ vi.mock('../../actions/knowledge', () => ({
   recheckKnowledgeFile: vi.fn(),
 }));
 
-function render(file: Partial<KnowledgeFileDetailDto>, canCorrect = false): string {
+function render(
+  file: Partial<KnowledgeFileDetailDto>,
+  canCorrect = false,
+  audioArchived = false,
+): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       <KnowledgeFileScreen
@@ -36,6 +40,7 @@ function render(file: Partial<KnowledgeFileDetailDto>, canCorrect = false): stri
         company="Shakti Supreme"
         entityId={1}
         canCorrect={canCorrect}
+        audioArchived={audioArchived}
       />
     </NextIntlClientProvider>,
   );
@@ -76,5 +81,13 @@ describe('a vault file’s page', () => {
     } as const;
     expect(render(recording)).not.toContain('Pump ki service');
     expect(render(recording, true)).toContain('Pump ki service');
+  });
+
+  it('says a recording is archived where its company is out of reach, not that storage failed', () => {
+    const recording = { sourceType: 'audio', state: 'archived', entityId: null } as const;
+    const html = render(recording, true, true);
+    expect(html).toContain(en.errors.knowledge_file_archived);
+    expect(html).not.toContain(en.knowledge.file.cannotPlay);
+    expect(render(recording, true)).toContain(en.knowledge.file.cannotPlay);
   });
 });

@@ -59,6 +59,7 @@ export function KnowledgeFileScreen({
   entityId,
   canCorrect,
   audioUrl,
+  audioArchived = false,
 }: {
   initial: KnowledgeFileDetailDto;
   /** The company's name; undefined for a file of every company. */
@@ -68,6 +69,8 @@ export function KnowledgeFileScreen({
   canCorrect: boolean;
   /** The recording's short-lived address; undefined when it cannot be played here. */
   audioUrl?: string;
+  /** Whether that is because it is archived and kept under a company outside the request. */
+  audioArchived?: boolean;
 }) {
   const t = useTranslations('knowledge');
   const errors = useTranslations('errors');
@@ -176,7 +179,9 @@ export function KnowledgeFileScreen({
               {t('file.recording')}
             </h2>
             {playUrl === undefined ? (
-              <p className="text-text-muted text-sm">{t('file.cannotPlay')}</p>
+              <p className="text-text-muted text-sm">
+                {audioArchived ? errors('knowledge_file_archived') : t('file.cannotPlay')}
+              </p>
             ) : unplayable ? (
               <RecordingDownload id={file.id} />
             ) : (

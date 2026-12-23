@@ -61,6 +61,7 @@ export default async function KnowledgeFilePage({
         entityId={vault.entityId ?? principal.entityIds[0] ?? 0}
         canCorrect={can('knowledge.vault.write', 'all')}
         {...(played?.ok === true ? { audioUrl: played.data.url } : {})}
+        audioArchived={played?.ok === false && played.error === 'knowledge_file_archived'}
       />
     </Page>
   );
