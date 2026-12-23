@@ -250,7 +250,11 @@ export function reportTable(report: PeriodReport, words: ReportWords): ReportTab
     case 'funnel': {
       const group = report.groupBy;
       const name = (key: string | null, label: string | null) =>
-        key === null ? words.noneOf(group) : (label ?? key);
+        group === 'segment'
+          ? words.segment(key ?? '')
+          : key === null
+            ? words.noneOf(group)
+            : (label ?? key);
       const figures = (r: typeof report.totals) => [
         count(r.leads),
         count(r.qualified),

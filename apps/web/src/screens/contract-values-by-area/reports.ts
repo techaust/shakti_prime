@@ -28,6 +28,7 @@ export const FUNNEL_GROUPS = [
   'source',
   'campaign',
   'caller',
+  'segment',
 ] as const satisfies readonly FunnelGroup[];
 
 /** How quote to order groups its quotes (`QUOTE_ORDER_GROUPS`). */

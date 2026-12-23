@@ -1,11 +1,17 @@
-import type {
-  FulfilmentDto,
-  FunnelDto,
-  LoanStatusDto,
-  ProjectCycleDto,
-  QuoteToOrderDto,
-  SubsidyStatusDto,
+import {
+  hasGrant,
+  STAFF_ROLE_KEYS,
+  type FulfilmentDto,
+  type FunnelDto,
+  type LibraryReport,
+  type LoanStatusDto,
+  type PermissionGrant,
+  type ProjectCycleDto,
+  type QuoteToOrderDto,
+  type SubsidyStatusDto,
 } from '@shakti/contracts';
+import { grantsForRole } from '@shakti/db/testing';
+import { reportLibrary } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { navRequires } from '../nav';
@@ -16,8 +22,10 @@ import {
   reportCsv,
   reportFilters,
   reportTable,
+  type LibraryKey,
   type ReportWords,
 } from './reports';
+import { REPORT_SLUGS } from './inventory-reports';
 import { REPORT_KEYS } from './contract-values';
 
 const words: ReportWords = {
@@ -66,6 +74,39 @@ describe('the report library', () => {
     }
     expect(isPeriodReport('funnel')).toBe(true);
     expect(isPeriodReport('stock_valuation')).toBe(false);
+  });
+});
+
+// docs/runs/phase7/vs-insight.md point 1: `/reports` and `/inventory/reports` become one library,
+// offered from the domain's list. Until the pages read it, this holds the two together.
+describe('the one library of the domain', () => {
+  const MOVED: Partial<Record<LibraryKey, LibraryReport>> = {
+    funnel: 'leads_and_orders',
+    ad_roi: 'leads_and_orders',
+    ageing: 'payments_due',
+  };
+
+  it('offers each role exactly what its two libraries offered it', () => {
+    for (const role of STAFF_ROLE_KEYS) {
+      const grants = grantsForRole(role);
+      const holds = (g: PermissionGrant) => hasGrant(grants, g.key, g.scope);
+      const before = new Set<LibraryReport>();
+      if (navRequires('reports').every(holds)) {
+        for (const { key, requires, anyOf } of REPORT_LIBRARY) {
+          if (!requires.every(holds) || (anyOf !== undefined && !anyOf.some(holds))) continue;
+          before.add(MOVED[key] ?? (key as LibraryReport));
+        }
+      }
+      // The second library's pages, and the stock valuation's own, for the roles that open them.
+      if (navRequires('inventory-home').every(holds)) {
+        for (const key of Object.keys(REPORT_SLUGS) as (keyof typeof REPORT_SLUGS)[]) {
+          before.add(key === 'ageing' ? 'stock_ageing' : key);
+        }
+      }
+      if (navRequires('inventory-valuation').every(holds)) before.add('stock_valuation');
+      const now = reportLibrary(grants).flatMap((g) => g.reports.map((r) => r.report));
+      expect([...now].sort(), role).toEqual([...before].sort());
+    }
   });
 });
 
@@ -119,6 +160,21 @@ describe('reportTable and reportCsv', () => {
         '',
       ].join('\r\n'),
     );
+  });
+
+  it('names the business lines of the funnel, never their codes', () => {
+    const table = reportTable(
+      {
+        ...funnel,
+        groupBy: 'segment',
+        rows: [
+          { key: 'farmer_pumps', name: null, leads: 4, qualified: 2, quoted: 1, won: 1, lost: 1 },
+        ],
+      },
+      words,
+    );
+    expect(table.columns[0]?.heading).toBe('<segment>');
+    expect(table.rows[0]?.cells[0]).toEqual({ kind: 'text', value: 'segment farmer_pumps' });
   });
 
   it('names segments and callers in quote to order, and leaves an empty rate empty', () => {
@@ -246,6 +302,7 @@ describe('reportTable and reportCsv', () => {
       from: '2026-11-01',
       to: '2026-11-30',
       truncated: false,
+      kind: null,
       projects: 2,
       rows: [
         {
@@ -256,6 +313,8 @@ describe('reportTable and reportCsv', () => {
           skipped: 0,
           open: 0,
           medianDays: 1.5,
+          p90Days: 3.5,
+          waitingNow: 1,
         },
       ],
       gates: [

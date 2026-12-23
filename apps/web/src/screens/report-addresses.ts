@@ -9,7 +9,7 @@ import { REPORT_SLUGS } from './inventory-reports';
 const MOVED: ReadonlyMap<string, { to: string; choose?: readonly [name: string, value: string] }> =
   new Map([
     ['/inventory/reports', { to: '/reports' }],
-    ...REPORT_SLUGS.map(
+    ...Object.values(REPORT_SLUGS).map(
       (slug) => [`/inventory/reports/${slug}`, { to: `/reports/${slug}` }] as const,
     ),
     ['/reports/ad_roi', { to: '/reports/funnel', choose: ['group', 'campaign'] }],

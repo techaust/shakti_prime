@@ -1,4 +1,5 @@
 import {
+  FunnelRowDto,
   LeadsAndOrdersDto,
   newId,
   PROJECT_CYCLE_KINDS,
@@ -307,7 +308,7 @@ describe('where leads and orders come from (point 3)', () => {
         const funnel = await as(who, (c) => readFunnel(c, { entityId: E, ...dates, groupBy }));
         expect(LeadsAndOrdersDto.safeParse(page).success).toBe(true);
         expect(
-          page.rows.map(({ orders: _o, ordersValue: _v, ...figures }) => figures),
+          page.rows.map((row) => FunnelRowDto.strip().parse(row)),
           `${role} ${groupBy}`,
         ).toEqual(funnel.rows);
         expect(page.totals).toEqual({

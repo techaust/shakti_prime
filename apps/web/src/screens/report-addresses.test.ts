@@ -6,6 +6,8 @@ import { PERIOD_REPORTS } from './reports';
 // Where each report's old address leads now that there is one library
 // (docs/runs/phase7/vs-insight.md point 1), with the choices of the link kept.
 
+const SLUGS = Object.values(REPORT_SLUGS);
+
 describe('movedReportAddress', () => {
   it('sends the second library to the one library', () => {
     expect(movedReportAddress('/inventory/reports')).toBe('/reports');
@@ -13,8 +15,8 @@ describe('movedReportAddress', () => {
   });
 
   it('sends each of the five stock reports to its own page, its choices kept', () => {
-    expect(REPORT_SLUGS).toHaveLength(5);
-    for (const slug of REPORT_SLUGS) {
+    expect(SLUGS).toHaveLength(5);
+    for (const slug of SLUGS) {
       expect(movedReportAddress(`/inventory/reports/${slug}`)).toBe(`/reports/${slug}`);
     }
     expect(
@@ -62,6 +64,6 @@ describe('movedReportAddress', () => {
 
   it('gives the stock reports addresses no other report has', () => {
     const taken: readonly string[] = [...PERIOD_REPORTS, 'job-cost-variance'];
-    expect(REPORT_SLUGS.filter((slug) => taken.includes(slug))).toEqual([]);
+    expect(SLUGS.filter((slug) => taken.includes(slug))).toEqual([]);
   });
 });

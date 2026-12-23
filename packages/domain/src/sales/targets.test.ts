@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isBehind,
   isPeriodStart,
   periodBounds,
   periodEndOn,
@@ -167,5 +168,21 @@ describe('periodGone', () => {
       holidays: new Set(),
     });
     expect(gone).toEqual({ rule: 'calendar_days', byToday: 2 / 7, byYesterday: 1 / 7 });
+  });
+});
+
+describe('isBehind', () => {
+  const gone = { byYesterday: 0.5 };
+
+  it('is less done than what was due by yesterday', () => {
+    expect(isBehind(49, 100, gone)).toBe(true);
+    expect(isBehind(50, 100, gone)).toBe(false);
+    expect(isBehind(0, 100, { byYesterday: 0 })).toBe(false);
+  });
+
+  it('is nobody without a target, and nobody when the days are not counted', () => {
+    expect(isBehind(0, null, gone)).toBe(false);
+    expect(isBehind(0, 0, gone)).toBe(false);
+    expect(isBehind(0, 100, null)).toBe(false);
   });
 });

@@ -556,8 +556,9 @@ describe('the figures themselves', () => {
     );
     expect(cycle.projects).toBe(3);
     // Who waits at a step now is counted over the whole company, beside its list
-    // (`report-pages.test.ts`), so it is left out here.
-    expect(cycle.rows.map(({ waitingNow: _now, ...row }) => row)).toEqual([
+    // (`report-pages.test.ts`).
+    const waitingNow = expect.any(Number) as number;
+    expect(cycle.rows).toEqual([
       {
         key: 'site_survey',
         title: null,
@@ -567,6 +568,7 @@ describe('the figures themselves', () => {
         open: 0,
         medianDays: 1.5,
         p90Days: 1.9,
+        waitingNow,
       },
       {
         key: 'installation',
@@ -577,6 +579,7 @@ describe('the figures themselves', () => {
         open: 0,
         medianDays: 4,
         p90Days: 4,
+        waitingNow,
       },
       {
         key: 'handover',
@@ -587,6 +590,7 @@ describe('the figures themselves', () => {
         open: 1,
         medianDays: 9,
         p90Days: 9,
+        waitingNow,
       },
     ]);
     // J4's gates of P2 and P4 (P3's project is cancelled): registration answered in 3 and 1 days,
