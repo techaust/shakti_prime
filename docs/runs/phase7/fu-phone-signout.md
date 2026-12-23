@@ -169,6 +169,10 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 
 **Not verified:** the app on a real phone, and the token dropped at a real Firebase project (none exists yet; the tests use a stand-in). No journey was run: no web screen changed. No skill was loaded: the brief names none.
 
+### 23-12-2026, the lead's answer on the drafts (seat 9's finding 2)
+
+**Drafts stay in all three ways, unseen by anybody else, and at most 30 days after the sign-out.** So `forgetDrafts()` leaves `claim()`; a draft whose person has not signed in again on this phone for 30 days is removed with what hangs from it (its photos, a signature), at the app's start or a sync, and the person who comes back later is told that a form was not kept. `settings.unsaved` says what is true: it stays for this person's next sign-in on this phone, 30 days at most. The two tests of `main` change with it. In `syncOnce()` `emptiedAtStart` comes before the wait for the drafts, and `writePulled()` before `sweepDrafts()`, as seat 9 found. Take `main` in (it holds fu-field-jobs) at the start of the fix round, so that the case through the real layout (finding 5) can use `open-app.tsx`.
+
 ## Review
 
 ### 23-12-2026, seat 13: first Tier A review (the office's side)
