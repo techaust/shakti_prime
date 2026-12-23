@@ -45,6 +45,7 @@ import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
 import { dcrSerialCheck, type DcrLine } from '../../src/sizing/dcr-serials';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { orderSeen } from '../fixtures/seen';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
@@ -564,7 +565,7 @@ describe('the receipt records a DCR line’s certificate number', () => {
       deliverToWarehouseId: s.hub,
       lines,
     });
-    await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+    await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
     return run<{ id: string }>(manager, sendPurchaseOrder, {
       purchaseOrderId: po.id,
       via: 'by_hand',

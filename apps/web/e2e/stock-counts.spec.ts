@@ -275,7 +275,16 @@ test.describe('a stock count', () => {
       await expectNoAxeViolations(page);
       await snap(page, 'count-review', { element: lines });
 
-      // The first bin's cable again: back to counting, then counted at 39 on the counting screen.
+      // Another tab stands at the question before posting, which says three lines change stock.
+      const stale = await page.context().newPage();
+      await stale.goto(page.url());
+      const stalePost = stale.getByRole('region', { name: 'Post this count' });
+      await (await hydrated(stalePost.getByLabel('Note for the records'))).fill('Too early');
+      await stalePost.getByRole('button', { name: 'Post count' }).click();
+      const staleConfirm = stale.getByRole('dialog', { name: 'Post this count now' });
+      await expect(staleConfirm).toContainText('3 lines change stock.');
+
+      // The first bin's cable again: back to counting, then counted at 40 on the counting screen.
       await (
         await hydrated(
           page.getByRole('button', { name: `Count again: ${cable.name} in bin ${first}` }),
@@ -289,9 +298,9 @@ test.describe('a stock count', () => {
       await expect(cableRow).not.toContainText('38');
       await expectBlind(page);
       await cableRow.getByRole('button', { name: `Count ${cable.name}` }).click();
-      await cableRow.getByLabel('Quantity counted').fill('39');
+      await cableRow.getByLabel('Quantity counted').fill('40');
       await cableRow.getByRole('button', { name: 'Save count' }).click();
-      await expect(cableRow).toContainText('You entered 39 metres');
+      await expect(cableRow).toContainText('You entered 40 metres');
       await page.getByRole('button', { name: 'Send for review' }).click();
       await expect(page.getByText('Sent for review.')).toBeVisible();
 
@@ -299,14 +308,20 @@ test.describe('a stock count', () => {
       await expect(rowOf(lines, cable.name).filter({ hasText: first }).first()).toContainText(
         'First count 38',
       );
+      // Now two do, so the other tab's question posts nothing, and that page reads the count again.
+      await staleConfirm.getByRole('button', { name: 'Post count' }).click();
+      await expect(stalePost.getByText('Someone else changed this')).toBeVisible();
+      await expect(staleConfirm).toHaveCount(0);
+      await expect(stale.getByText('First count 38')).toBeVisible();
+      await stale.close();
       const post = page.getByRole('region', { name: 'Post this count' });
       await post.getByLabel('Note for the records').fill('Month-end count of the journey godown');
       await post.getByLabel(`Why ${serials[2]} is missing (optional)`).fill('Not on the rack');
       await expectNoAxeViolations(page);
       await post.getByRole('button', { name: 'Post count' }).click();
-      // It asks first: the cable in both bins and the missing serial change stock.
+      // It asks first: the cable in the second bin and the missing serial change stock.
       const confirm = page.getByRole('dialog', { name: 'Post this count now' });
-      await expect(confirm).toContainText('3 lines change stock. This cannot be undone.');
+      await expect(confirm).toContainText('2 lines change stock. This cannot be undone.');
       await expectNoAxeViolations(page);
       await confirm.getByRole('button', { name: 'Not now' }).click();
       await expect(confirm).toBeHidden();

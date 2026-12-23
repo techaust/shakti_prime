@@ -219,6 +219,8 @@ interface SheetRow extends Record<string, unknown> {
   placeOfSupplyStateCode: string;
   notes: string | null;
   createdAt: Date;
+  /** Not read for the printed copy. */
+  updatedAt?: Date;
 }
 
 interface LineRow extends Record<string, unknown> {
@@ -267,7 +269,7 @@ async function readOrder(
            p.cancel_reason as "cancelReason", p.close_reason as "closeReason",
            p.vendor_state_code as "vendorStateCode",
            p.place_of_supply_state_code as "placeOfSupplyStateCode", p.notes,
-           p.created_at as "createdAt"
+           p.created_at as "createdAt", p.updated_at as "updatedAt"
       from purchase_orders p
       join vendors v on v.id = p.vendor_id
       join warehouses w on w.id = p.deliver_to_warehouse_id
@@ -298,6 +300,7 @@ function orderDtoOf(row: SheetRow, lines: LineRow[], now: Date): PurchaseOrderDt
     approvedAt: iso(row.approvedAt),
     sentAt: iso(row.sentAt),
     createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt ?? null),
     overdue: purchaseOrderOverdue(row.state, row.expectedAt, now),
     lines: lines.map(withoutTaxRate),
   });

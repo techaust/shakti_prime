@@ -308,20 +308,29 @@ export function ReviewScreen({
 
 /**
  * Post the count: the note kept with every movement, and why each missing serial is missing; then,
- * before anything moves, how many lines change stock, to post or go back to checking.
+ * before anything moves, how many lines change stock, to post or go back to checking. That number is
+ * sent with the post: a count that would change another by then is refused, and read again.
  */
 function PostForm({ review }: { review: StockCountReviewDto }) {
   const t = useTranslations('inventory.counts.review.post');
   const common = useTranslations('common');
   const router = useRouter();
   const { count, lines } = review;
-  const { run, pending, failure } = useCommand(postStockCount);
+  const { run, pending, failure } = useCommand(async (input: unknown, key?: unknown) => {
+    const answer = await postStockCount(input, key);
+    if (!answer.ok && answer.error === 'concurrent_change') {
+      setAsking(undefined);
+      router.refresh();
+    }
+    return answer;
+  });
   const { fieldError, formFailure } = useFieldFailure(failure, ['note']);
   const [problem, setProblem] = useState<string | undefined>();
   const [asking, setAsking] = useState<
     { note: string; serialNotes: { lineId: string; note: string }[] } | undefined
   >();
   const submitButton = useRef<HTMLButtonElement>(null);
+  const changes = linesChangingStock(lines);
   const missing = lines.filter(
     (l) => l.serialId !== null && l.variance !== null && Number(l.variance) < 0,
   );
@@ -351,7 +360,7 @@ function PostForm({ review }: { review: StockCountReviewDto }) {
 
   function post() {
     if (pending || asking === undefined) return;
-    run({ entityId: count.entityId, countId: count.id, ...asking }, () => {
+    run({ entityId: count.entityId, countId: count.id, seenChanges: changes, ...asking }, () => {
       toast.success(t('posted'));
       setAsking(undefined);
       router.refresh();
@@ -400,9 +409,7 @@ function PostForm({ review }: { review: StockCountReviewDto }) {
           <DialogContent closeLabel={common('close')} returnFocusTo={() => [submitButton.current]}>
             <DialogHeader>
               <DialogTitle>{t('confirmTitle')}</DialogTitle>
-              <DialogDescription>
-                {t('confirmIntro', { count: linesChangingStock(lines) })}
-              </DialogDescription>
+              <DialogDescription>{t('confirmIntro', { count: changes })}</DialogDescription>
             </DialogHeader>
             <FailureMessage failure={failure} />
             <DialogFooter>

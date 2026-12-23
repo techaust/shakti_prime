@@ -58,9 +58,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
     canReceive: hasGrant(grants, 'procurement.grn.write', 'entity'),
     readsRates: hasGrant(grants, 'procurement.rate.read', 'entity'),
   };
-  // The total and what keeps the person from approving arrive only for a reader of rates.
-  const rated = hasRates(order) ? order : undefined;
-  const holds = rated?.approvalHolds;
+  // What keeps the person from approving arrives only for a reader of rates.
+  const holds = hasRates(order) ? order.approvalHolds : undefined;
   const allowed = orderActions(order.state, powers, order.approvedAt, holds);
   // The vendor's people with an email address, for Send by email.
   const vendor = allowed.send ? await getVendor({ vendorId: order.vendorId }) : undefined;
@@ -94,7 +93,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
         orderId={order.id}
         poNo={order.poNo}
         vendorName={order.vendorName}
-        total={rated?.totals?.grandTotal ?? null}
+        updatedAt={order.updatedAt}
         allowed={allowed}
         notes={approvalNotes(order.state, powers, holds)}
         emailContacts={emailContacts}

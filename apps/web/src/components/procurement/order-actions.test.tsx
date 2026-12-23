@@ -25,7 +25,7 @@ function render(holds: Parameters<typeof approvalNotes>[2]): string {
         orderId="order"
         poNo="SS/PO/1"
         vendorName="Mewar Cables"
-        total="8555.00"
+        updatedAt="2026-12-23T06:00:00.000Z"
         allowed={orderActions('draft', powers, null, holds)}
         notes={approvalNotes('draft', powers, holds)}
         emailContacts={[]}

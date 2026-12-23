@@ -48,16 +48,18 @@ describe('approvalNotes', () => {
 });
 
 describe('orderQuestion', () => {
+  const AT = '2026-12-23T06:00:00.000Z';
   const draft = {
     state: 'draft',
     vendorName: 'Mewar Cables',
     totals: { grandTotal: '4480.00' },
+    updatedAt: AT,
     approvalHolds: [],
   } as unknown as PurchaseOrderWithRatesDto;
   const approved = { ...draft, state: 'approved' } as PurchaseOrderWithRatesDto;
 
-  it('names the vendor and total of the order as it was just read', () => {
-    const question = { vendorName: 'Mewar Cables', total: '4480.00' };
+  it('names the vendor and total of the order as it was just read, and when it was written', () => {
+    const question = { vendorName: 'Mewar Cables', total: '4480.00', updatedAt: AT };
     expect(orderQuestion('approve', draft)).toEqual(question);
     expect(orderQuestion('sent', approved)).toEqual(question);
   });
@@ -70,8 +72,16 @@ describe('orderQuestion', () => {
   });
 
   it('names no total to a person who reads no rates', () => {
-    const plain = { state: 'approved', vendorName: 'Mewar Cables' } as PurchaseOrderDto;
-    expect(orderQuestion('sent', plain)).toEqual({ vendorName: 'Mewar Cables', total: null });
+    const plain = {
+      state: 'approved',
+      vendorName: 'Mewar Cables',
+      updatedAt: AT,
+    } as PurchaseOrderDto;
+    expect(orderQuestion('sent', plain)).toEqual({
+      vendorName: 'Mewar Cables',
+      total: null,
+      updatedAt: AT,
+    });
     const unread = { ...plain, state: 'draft' } as PurchaseOrderDto;
     expect(orderQuestion('approve', unread)).toBeUndefined();
   });

@@ -87,6 +87,7 @@ import * as vendorRead from '../../src/queries/procurement/vendor-read';
 import { readArrivalRecord } from '../../src/queries/projects/field-records';
 import { readStockValuationReport } from '../../src/queries/reports/stock-valuation';
 import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
+import { countSeen, orderSeen } from '../fixtures/seen';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
   confirmedOrder,
@@ -393,7 +394,10 @@ beforeAll(async () => {
     });
   }
   await act(store, submitStockCount, { countId: ids.count });
-  await act(manager, postStockCount, { countId: ids.count, note: 'Month-end count' });
+  await act(manager, postStockCount, {
+    ...(await countSeen(manager, ids.count)),
+    note: 'Month-end count',
+  });
 
   // A warranty claim: a replacement from stock at its own cost, the failed pump to its supplier,
   // and the supplier's credit.
@@ -550,7 +554,7 @@ beforeAll(async () => {
       lines: [{ itemId: ids.pump, qty: '1', rate: RECEIPT_RATE }],
     })
   ).id;
-  await act(checker, approvePurchaseOrder, { purchaseOrderId: ids.mailedPo });
+  await act(checker, approvePurchaseOrder, await orderSeen(checker, ids.mailedPo));
   await act(manager, sendPurchaseOrder, {
     purchaseOrderId: ids.mailedPo,
     via: 'email',

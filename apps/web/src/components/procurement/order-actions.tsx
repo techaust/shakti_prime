@@ -55,7 +55,7 @@ export function OrderActionsBar({
   orderId,
   poNo,
   vendorName,
-  total,
+  updatedAt,
   allowed,
   notes,
   emailContacts,
@@ -63,8 +63,8 @@ export function OrderActionsBar({
   orderId: string;
   poNo: string;
   vendorName: string;
-  /** The total with GST; null for a person who may not read supplier rates, or until it is known. */
-  total: string | null;
+  /** When the order the page shows was last written. */
+  updatedAt: string | null;
   allowed: Allowed;
   /** What a draft's approval still needs, and from whom (`approvalNotes()`). */
   notes: readonly ApprovalNote[];
@@ -127,6 +127,14 @@ export function OrderActionsBar({
     });
   }
 
+  /** The order is not what was asked about any more: nothing was done, and the page reads it again. */
+  function movedOn() {
+    toast.error(t('movedOn'));
+    acted();
+    setConfirming(undefined);
+    router.refresh();
+  }
+
   /**
    * Reads the order again before it asks, so the question names the present vendor and total. An
    * order that can no longer be approved or sent is shown as it stands, with no question.
@@ -145,12 +153,10 @@ export function OrderActionsBar({
       (order) => {
         const about = orderQuestion(kind, order);
         if (about === undefined) {
-          toast.error(t('movedOn'));
-          acted();
-          router.refresh();
+          movedOn();
           return;
         }
-        const changed = about.vendorName !== vendorName || about.total !== total;
+        const changed = about.vendorName !== vendorName || about.updatedAt !== updatedAt;
         setConfirming({ ...about, kind, changed });
         if (changed) router.refresh();
       },
@@ -271,6 +277,7 @@ export function OrderActionsBar({
             setConfirming(undefined);
             router.refresh();
           }}
+          onMoved={movedOn}
         />
       )}
       {emailing ? (

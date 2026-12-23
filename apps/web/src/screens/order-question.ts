@@ -7,6 +7,8 @@ import type { PurchaseOrderDto, PurchaseOrderWithRatesDto } from '@shakti/contra
 export interface OrderQuestion {
   vendorName: string;
   total: string | null;
+  /** When the order was last written, which an approval names. */
+  updatedAt: string | null;
 }
 
 /** The question for the order as it was just read; undefined when it can no longer be done. */
@@ -20,5 +22,9 @@ export function orderQuestion(
       ? order.state === 'approved'
       : order.state === 'draft' && rated?.approvalHolds.length === 0;
   if (!open) return undefined;
-  return { vendorName: order.vendorName, total: rated?.totals?.grandTotal ?? null };
+  return {
+    vendorName: order.vendorName,
+    total: rated?.totals?.grandTotal ?? null,
+    updatedAt: order.updatedAt,
+  };
 }

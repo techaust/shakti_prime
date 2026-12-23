@@ -108,8 +108,18 @@ export const UpdatePurchaseOrderInput = z
   .strict();
 export type UpdatePurchaseOrderInput = z.input<typeof UpdatePurchaseOrderInput>;
 
-/** `procurement.po.approve`. */
-export const ApprovePurchaseOrderInput = z.object({ purchaseOrderId: IdSchema }).strict();
+/**
+ * `procurement.po.approve`: the order as the approver was shown it, its total with GST (null while
+ * a line has no rate or GST rate) and when it was last written. An order that has changed since is
+ * not approved (`concurrent_change`).
+ */
+export const ApprovePurchaseOrderInput = z
+  .object({
+    purchaseOrderId: IdSchema,
+    seenTotal: MoneySchema.nullable(),
+    seenUpdatedAt: z.iso.datetime(),
+  })
+  .strict();
 export type ApprovePurchaseOrderInput = z.infer<typeof ApprovePurchaseOrderInput>;
 
 /**
@@ -353,6 +363,8 @@ const orderFields = {
   placeOfSupplyStateCode: z.string(),
   notes: z.string().nullable(),
   createdAt: z.string(),
+  /** When it was last written, which an approval names; null in the copy the PDF is printed from. */
+  updatedAt: z.string().nullable(),
 };
 
 /** A purchase order as every reader sees it (the General Manager, the Store Manager): no values. */

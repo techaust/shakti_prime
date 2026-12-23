@@ -247,18 +247,38 @@ test.describe('as the Executive of every company', () => {
     await expect(approve).toBeFocused();
     await expect(page.getByText('Draft', { exact: true })).toBeVisible();
     // The order changes in another tab while this one is open: the question names what it is now.
-    const other = await page.context().newPage();
-    await other.goto(`${new URL(page.url()).pathname}/edit`);
-    await (await hydrated(other.getByLabel('Quantity'))).fill('400');
-    await other.getByRole('button', { name: 'Save changes' }).click();
-    await expect(other.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
-    await other.close();
+    const changeTo = async (quantity: string) => {
+      const tab = await page.context().newPage();
+      await tab.goto(`${new URL(page.url()).pathname}/edit`);
+      await (await hydrated(tab.getByLabel('Quantity'))).fill(quantity);
+      await tab.getByRole('button', { name: 'Save changes' }).click();
+      await expect(tab.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+      await tab.close();
+    };
+    await changeTo('400');
     await approve.click();
     await expect(asked.getByText('for ₹34,220.00 with GST')).toBeVisible();
     await expect(asked.getByText('The order changed while this page was open.')).toBeVisible();
     await expectNoAxeViolations(page);
     await asked.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByRole('main')).toContainText('₹34,220.00');
+
+    // It changes once more while the question stands: nothing is approved, the page reads the order
+    // again, and the question asked anew names the new total.
+    await approve.click();
+    await expect(asked.getByText('for ₹34,220.00 with GST')).toBeVisible();
+    await changeTo('200');
+    await asked.getByRole('button', { name: 'Approve order' }).click();
+    await expect(page.getByText('This order changed while the page was open.')).toBeVisible();
+    await expect(asked).toHaveCount(0);
+    await expect(page.getByRole('main')).toContainText('₹17,110.00');
+    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+    await approve.click();
+    await expect(asked.getByText('for ₹17,110.00 with GST')).toBeVisible();
+    await asked.getByRole('button', { name: 'Not now' }).click();
+    await changeTo('400');
+    await page.reload();
+    await hydrated(approve);
 
     // A refusal whose answer never comes is not shown again as a new one.
     await approve.click();
