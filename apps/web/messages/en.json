@@ -11116,7 +11116,7 @@
       "takeBackLabel": "Take back the leave from {from}",
       "approveLabel": "Approve {name}'s leave",
       "rejectLabel": "Turn down {name}'s leave",
-      "someoneElseApproves": "You asked for this leave, so someone else approves it: their Sales Team Lead, the General Manager, another HR Admin or an Executive."
+      "someoneElseApproves": "You asked for it, so their Sales Team Lead, the General Manager, another HR Admin or an Executive approves it."
     },
     "shifts": {
       "title": "Shifts",

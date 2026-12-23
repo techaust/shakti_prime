@@ -282,7 +282,7 @@ test.describe('approved leave cancelled, and a request taken back', () => {
       dataGrid(hr, 'Leave waiting for a decision, oldest first'),
       `${dmy(first)} to ${dmy(last)}`,
     );
-    await expect(mine).toContainText('someone else approves it: their Sales Team Lead');
+    await expect(mine).toContainText('You asked for it, so their Sales Team Lead');
     await expect(mine.getByRole('button', { name: `Approve ${name}'s leave` })).toHaveCount(0);
     await expect(mine.getByRole('button', { name: `Turn down ${name}'s leave` })).toBeVisible();
     await expectNoAxeViolations(hr);

@@ -61,7 +61,7 @@ describe('a request waiting for a decision', () => {
     const html = page(true);
     expect(html).toMatch(APPROVE);
     expect(html).toMatch(REJECT);
-    expect(html).not.toContain('someone else approves it');
+    expect(html).not.toContain('You asked for it');
   });
 
   it('is not approved by whoever asked for it, who is told who can and may still turn it down', () => {
@@ -69,7 +69,7 @@ describe('a request waiting for a decision', () => {
     expect(html).not.toMatch(APPROVE);
     expect(html).toMatch(REJECT);
     expect(html).toContain(
-      'You asked for this leave, so someone else approves it: their Sales Team Lead, the General Manager, another HR Admin or an Executive.',
+      'You asked for it, so their Sales Team Lead, the General Manager, another HR Admin or an Executive approves it.',
     );
   });
 });
