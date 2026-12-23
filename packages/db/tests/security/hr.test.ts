@@ -2,12 +2,14 @@ import { newId, type Principal } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  AGENT_PRINCIPAL_SEED,
   ALL_ENTITY_IDS,
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
   createTestUser,
+  principalFor,
   testTag,
   withoutContext,
 } from '../../src/testing/index';
@@ -483,6 +485,8 @@ describe('approved leave cancelled by HR, straight through the table', () => {
   // refusal; these ask on a real row. The approval's guard reads it as `and not (the answer)`: only
   // `true` lets someone approve what they typed, and so would a null; a false or a refusal does not.
   describe('whether somebody may approve alone', () => {
+    // The seed's own agent: `fail-closed.test.ts` counts the agents, so none is added here.
+    const AGENT = AGENT_PRINCIPAL_SEED.find((a) => a.roleKey === 'agent:chief')?.id ?? '';
     const sole = async (who: Principal, id: string, set: Record<string, string> = {}) => {
       try {
         return await asPrincipal(who, async ({ tx }) => {
@@ -513,12 +517,11 @@ describe('approved leave cancelled by HR, straight through the table', () => {
     };
 
     it('is refused to whoever may not ask, who approves nothing either', async () => {
-      const agent = await createTestPrincipal('agent:chief', [E]);
       const strangers: Record<string, Principal> = {
         'a person without the right': caller,
         'HR acting for another company': await createTestPrincipal('hr_admin', [1], { id: hr.id }),
         'an Executive of another company': await createTestPrincipal('executive', [1]),
-        'an agent': agent,
+        'an agent': principalFor('agent:chief', [E], { id: AGENT }),
       };
       for (const [i, [who, principal]] of Object.entries(strangers).entries()) {
         const asked = await waitingRequest(callerEmployee, `2034-04-1${String(i)}`, principal.id);
@@ -539,9 +542,7 @@ describe('approved leave cancelled by HR, straight through the table', () => {
     });
 
     it('is no while someone else may, and for anyone who is no Executive there', async () => {
-      const agent = await createTestPrincipal('agent:chief', [E], {
-        permissions: gm.permissions,
-      });
+      const agent = principalFor('agent:chief', [E], { id: AGENT, permissions: gm.permissions });
       // An Executive's settings without the role in this company, as the database holds it.
       const inName = await createTestPrincipal('executive', [E]);
       for (const [i, who] of [exec, hr, gm, lead, inName, agent].entries()) {
