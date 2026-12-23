@@ -207,12 +207,29 @@ const auth = createAuth(
   { nextCookies: false },
 );
 
-/** The person with this email, made when missing; their roles are set to exactly these. */
+/** A company's team of this name, made when missing. */
+async function ensureTeam(entityId: number, name: string): Promise<string> {
+  return asMigrator(async (m) => {
+    const [found] = await m<{ id: string }[]>`
+      select id from teams where entity_id = ${entityId} and name = ${name}`;
+    if (found !== undefined) return found.id;
+    const id = newId();
+    await m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${name})`;
+    return id;
+  });
+}
+
+/**
+ * The person with this email, made when missing; their roles are set to exactly these, each with
+ * its team in the same save: the record of who was in which team counts their work from it, and a
+ * team given a moment later would leave what they did before it in no team.
+ */
 async function ensureUser(
   email: string,
   name: string,
   roleKey: RoleKey,
   entityIds: readonly number[],
+  teamIds: Partial<Record<number, string>> = {},
 ): Promise<string> {
   return asMigrator((m) =>
     m.begin(async (tx) => {
@@ -229,8 +246,9 @@ async function ensureUser(
       await tx`update principals set display_name = ${name} where id = ${id}`;
       await tx`delete from user_entity_roles where user_id = ${id}`;
       for (const entityId of entityIds) {
-        await tx`insert into user_entity_roles (id, user_id, entity_id, role_id)
-                 values (${newId()}, ${id}, ${entityId}, ${roleId(roleKey)})`;
+        await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
+                 values (${newId()}, ${id}, ${entityId}, ${roleId(roleKey)},
+                         ${teamIds[entityId] ?? null})`;
       }
       return id;
     }),
@@ -759,51 +777,33 @@ await prepareDatabase();
 
 const totpSecrets: Record<string, string> = {};
 const ids: Record<string, string> = {};
+progress('the calling team and the snapshot company’s team');
+// The tele-caller and the team lead share a team in company 1, so the team lead's view of the
+// team's queues lists the tele-caller (calling.spec.ts); the snapshot team lead and the tracked
+// caller share one in the snapshot company (users.ts, SNAPSHOT_TEAM).
+const callingTeam = await ensureTeam(1, CALLING_TEAM);
+const snapshotTeam = await ensureTeam(SNAPSHOT_COMPANY.entityId, SNAPSHOT_TEAM.name);
+const TEAMS_OF: Record<string, Partial<Record<number, string>>> = {
+  teleCaller: { 1: callingTeam },
+  teamLead: { 1: callingTeam },
+  converter: { 1: callingTeam },
+  snapshotLead: { [SNAPSHOT_COMPANY.entityId]: snapshotTeam },
+  snapshotTracker: { [SNAPSHOT_COMPANY.entityId]: snapshotTeam },
+};
+
 progress('the people of each role');
 for (const role of SIGNED_IN_ROLES) {
   const email = emailFor(role.key);
-  const id = await ensureUser(email, role.name, role.roleKey, role.entityIds);
+  const id = await ensureUser(email, role.name, role.roleKey, role.entityIds, TEAMS_OF[role.key]);
   await setPassword(email);
   if (role.twoFactor) totpSecrets[role.key] = await enrolAuthenticator(id, email);
   ids[role.key] = id;
 }
 
-progress('the calling team');
-// The tele-caller and the team lead share a team in company 1, so the team lead's view of the
-// team's queues lists the tele-caller (calling.spec.ts).
-await asMigrator((m) =>
-  m.begin(async (tx) => {
-    const [found] = await tx<{ id: string }[]>`
-      select id from teams where entity_id = 1 and name = ${CALLING_TEAM}`;
-    const teamId = found?.id ?? newId();
-    if (found === undefined) {
-      await tx`insert into teams (id, entity_id, name) values (${teamId}, 1, ${CALLING_TEAM})`;
-    }
-    await tx`update user_entity_roles set team_id = ${teamId}
-              where entity_id = 1
-                and user_id in (${ids.teleCaller ?? ''}, ${ids.teamLead ?? ''}, ${ids.converter ?? ''})`;
-  }),
-);
-
-progress('the snapshot company’s team');
-// The snapshot team lead and the tracked caller share a team there (users.ts, SNAPSHOT_TEAM).
-await asMigrator((m) =>
-  m.begin(async (tx) => {
-    const [found] = await tx<{ id: string }[]>`
-      select id from teams where entity_id = ${SNAPSHOT_COMPANY.entityId}
-                             and name = ${SNAPSHOT_TEAM.name}`;
-    const teamId = found?.id ?? newId();
-    if (found === undefined) {
-      await tx`insert into teams (id, entity_id, name)
-               values (${teamId}, ${SNAPSHOT_COMPANY.entityId}, ${SNAPSHOT_TEAM.name})`;
-    }
-    await tx`update user_entity_roles set team_id = ${teamId}
-              where entity_id = ${SNAPSHOT_COMPANY.entityId}
-                and user_id in (${ids.snapshotLead ?? ''}, ${ids.snapshotTracker ?? ''})`;
-    // A target is set only for an active person, and the seed sets it before anyone signs in.
-    await tx`update users set status = 'active'
-              where id in (${ids.snapshotLead ?? ''}, ${ids.snapshotTracker ?? ''})`;
-  }),
+// A target is set only for an active person, and the seed sets it before anyone signs in.
+await asMigrator(
+  (m) => m`update users set status = 'active'
+            where id in (${ids.snapshotLead ?? ''}, ${ids.snapshotTracker ?? ''})`,
 );
 
 progress('the lead converter');
@@ -861,29 +861,22 @@ progress('the leaving callers');
 // (the Move all leads journey moves them away), so the Team members list always has one to move.
 // A second caller per project sits in the calling team, so the Sales Team Lead's own move of a
 // leaving caller's leads (Lead converters, handover.spec.ts) has two leads of the team to move.
-const [callingTeam] = await asMigrator(
-  (m) => m<{ id: string }[]>`select id from teams where entity_id = 1 and name = ${CALLING_TEAM}`,
-);
 for (const project of PROJECTS) {
   for (const inTeam of [false, true]) {
-    if (inTeam && callingTeam === undefined) continue;
     const email = emailFor(`${inTeam ? 'team-leaver' : 'leaver'}-${project}`);
     const leaverId = await ensureUser(
       email,
       `${inTeam ? 'E2E team leaver' : 'E2E leaver'} ${project}`,
       'tele_caller_cc',
       [1],
+      inTeam ? { 1: callingTeam } : {},
     );
     if (inTeam) {
-      await asMigrator(
-        (m) => m`update user_entity_roles set team_id = ${callingTeam?.id ?? ''}
-                  where user_id = ${leaverId} and entity_id = 1`,
-      );
       await asMigrator((m) => m`update users set status = 'active' where id = ${leaverId}`);
     }
     const principal = principalFor('tele_caller_cc', [1], {
       id: leaverId,
-      ...(inTeam && callingTeam !== undefined ? { teamId: callingTeam.id } : {}),
+      ...(inTeam ? { teamId: callingTeam } : {}),
     });
     await leaverLeads(principal, inTeam ? `team ${project}` : project);
   }
