@@ -1,7 +1,15 @@
 seat: 6
 max_agents: 2
-updated: 23-12-2026 22:34 UTC
+updated: 23-12-2026 23:01 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 782
+role: build
+branch: fix/fu-error-words
+run_file: docs/runs/phase7/fu-error-words.md
+wait_for: none
+done_when: report: fu-error-words done
+note: Your own finding, and every area that comes needs it: after the check of orders without prices (773), which is short and first. Do not wait after the early check; go straight on to done. origin/main holds #474.
 
 lane: 799
 role: fix
@@ -18,11 +26,3 @@ run_file: docs/runs/phase7/fu-lockfile-judged.md
 wait_for: report: fu-lockfile-judged fixes
 done_when: review: fu-lockfile-judged check
 note: The check of the fixes of both reviews, short: your 1, 2 and 3 again with the real pnpm and both looks, and new ones of the same family (what else in a registry package's entry decides which command runs: its name, bin, os, engines, peers, a hoisted name); an ordinary bump of each form pnpm writes still passes with no label. Verdict: may it go to the owner's label. The owner reads this once.
-
-lane: 782
-role: build
-branch: fix/fu-error-words
-run_file: docs/runs/phase7/fu-error-words.md
-wait_for: none
-done_when: report: fu-error-words done
-note: Your own finding, and every area that comes needs it: after the check of orders without prices (773), which is short and first. Do not wait after the early check; go straight on to done. origin/main holds #474.
