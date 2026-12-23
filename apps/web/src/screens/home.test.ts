@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  daySections,
+  dayView,
   hasInventoryTab,
   homeSections,
   meterPercent,
@@ -15,7 +17,8 @@ import {
 describe('homeSections', () => {
   it('gives each role its own section', () => {
     expect(homeSections(['tele_caller_cc'])).toEqual(['caller']);
-    expect(homeSections(['tele_caller_lc'])).toEqual(['caller']);
+    // A Lead Converter's home follows Converting, not the caller's queue.
+    expect(homeSections(['tele_caller_lc'])).toEqual(['converter']);
     expect(homeSections(['sales_team_lead'])).toEqual(['lead']);
     expect(homeSections(['general_manager'])).toEqual(['manager']);
     expect(homeSections(['accounts'])).toEqual(['accounts']);
@@ -46,6 +49,7 @@ describe('homeSections', () => {
   it('shows a person with several roles the sections of each, once, in the page order', () => {
     expect(homeSections(['accounts', 'tele_caller_cc', 'tele_caller_lc'])).toEqual([
       'caller',
+      'converter',
       'accounts',
     ]);
     expect(homeSections(['executive', 'general_manager', 'sales_team_lead'])).toEqual([
@@ -53,6 +57,26 @@ describe('homeSections', () => {
       'manager',
       'executive',
     ]);
+  });
+});
+
+describe('daySections and dayView', () => {
+  it('opens on the day for the five roles of Part A alone', () => {
+    expect(daySections(homeSections(['accounts', 'tele_caller_cc', 'executive']))).toEqual([
+      'caller',
+      'executive',
+    ]);
+    expect(daySections(homeSections(['accounts', 'inventory_manager', 'hr_admin']))).toEqual([]);
+  });
+
+  it('gives a view only to who has it, and the day to everybody else', () => {
+    const all = { figures: true, inventory: true };
+    expect(dayView('figures', all)).toBe('figures');
+    expect(dayView(['inventory'], all)).toBe('inventory');
+    expect(dayView('figures', { figures: false, inventory: true })).toBe('day');
+    expect(dayView('inventory', { figures: true, inventory: false })).toBe('day');
+    expect(dayView('else', all)).toBe('day');
+    expect(dayView(undefined, all)).toBe('day');
   });
 });
 

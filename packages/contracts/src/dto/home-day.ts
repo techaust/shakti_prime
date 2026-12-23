@@ -56,6 +56,16 @@ export const HomeWaitingInput = z
   .strict();
 export type HomeWaitingInput = z.infer<typeof HomeWaitingInput>;
 
+/** A page of one waiting line's own list, in one company of the person's. */
+export const HomeListInput = z
+  .object({
+    kind: HomeWaitingKindSchema,
+    entityId: EntityIdSchema,
+    cursor: z.string().min(1).max(500).optional(),
+  })
+  .strict();
+export type HomeListInput = z.input<typeof HomeListInput>;
+
 /** A person by id and name. */
 export const HomePersonDto = z.object({ id: IdSchema, name: z.string() }).strict();
 export type HomePersonDto = z.infer<typeof HomePersonDto>;

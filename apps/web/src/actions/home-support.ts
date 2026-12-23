@@ -1,4 +1,10 @@
-import { hasGrant, type PermissionKey, type Principal, type Scope } from '@shakti/contracts';
+import {
+  DomainError,
+  hasGrant,
+  type PermissionKey,
+  type Principal,
+  type Scope,
+} from '@shakti/contracts';
 import type { HomeSection } from '../screens/home';
 import { requestMeta, sessionSectionEntities, signedInIn } from './support';
 
@@ -42,8 +48,24 @@ export const can =
     grants.some(([key, scope]) => hasGrant(principal.permissions, key, scope));
 
 /** The companies of a section where the person holds a block's grant; none leaves it out. */
-export async function anyHolds(section: HomeSection | readonly HomeSection[], holds: (p: Principal) => boolean) {
+export async function anyHolds(
+  section: HomeSection | readonly HomeSection[],
+  holds: (p: Principal) => boolean,
+) {
   const entityIds = await sessionSectionEntities(...listed(section));
   const principals = await Promise.all(entityIds.map((id) => signedInIn(id)));
   return principals.some(holds);
+}
+
+/**
+ * A read's answer, or undefined where the person's rights in that company do not cover it: its
+ * line or part is then left out of the page, as if it were not there. Any other failure stays one.
+ */
+export async function whereAllowed<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (e) {
+    if (e instanceof DomainError && e.code === 'forbidden') return undefined;
+    throw e;
+  }
 }
