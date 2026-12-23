@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
-| Built by | seat 12 (lane 699), Opus 5.6 at high, 23-12-2026 |
-| State | built and checked, all points |
+| Built by | seat 12 (lane 699; the fix round, lane 743), Opus 5.6 at high, 23-12-2026 |
+| State | reviewed; the fix round is under way |
 | Next step | the review by another seat; then the prep lane: `main` again, 10 baselines to remake and 5 to add |
 
 ## Brief
@@ -240,6 +240,8 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 - `tools/copy-lint/copy-lint.config.json` has five new button keys; no checks file of the `checks-ok` list was changed.
 
 ### The fix round, 23-12-2026, seat 12 (lane 743), cloud
+
+**State, being filled in as the checks end:** `main` merged and pushed; the slot's new database migrated and seeded. S1 and S3: 83 of 83 cases of `session-gate.test.ts` pass (45 failed before the fix). S5: the new case failed before the fix and passes after it. The typecheck of `web` and the lint of the folders changed first were clean; both are running again on the later edits. S2, S4 and P1 to P9 are written, not yet proven in a browser. Unit tests in full, the build, the security suite and the journeys are still to come.
 
 `main` is in by a merge commit (two conflicts, both sides kept; no other clash found in `actions/auth.ts`, `en.json` or the tests). Every finding of the review below, and the lead's two points:
 
