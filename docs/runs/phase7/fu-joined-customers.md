@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which record a customer's papers and projects belong to |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 10 (lanes 570 and 587), Opus 5.6 at high |
-| State | built, the whole security suite green on a fresh database |
-| Next step | the review (Tier A), then prep: renumber the two migrations, merge with `fu-sales-truth` |
+| State | built and reviewed twice, the fix round done (seat 5, lane 630) |
+| Next step | prep: take `main`, renumber the two migrations, merge with `fu-sales-truth`, then the whole suite and the journeys on a fresh database |
 
 ## Brief
 The drafts of the visual build read that `app.merge_customers()` moves neither the documents nor the projects of the customer that is joined into another. It was read, not run. Read the C5 and D1 run files, ADR 0008 and the function's latest text first. **Needs:** nothing unmerged.
@@ -41,7 +41,7 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 ## Report
 
 ### 2026-12-23, seat 5, lane 630: fix round
-**State:** every finding of both reviews is fixed. The whole security suite passed on a fresh database.
+**State:** every finding of both reviews is fixed. The whole security suite passed on a fresh database at `4b4187fc6`; two test files changed after it (Checks). One journey still needs a fresh database.
 
 `0415` is `packages/db/migrations/0415_fu_joined_customers_rls.sql`; the column is in `0414_fu_joined_payments.sql`. Both are this branch's own and were generated again in place. `main` has its own 0414 to 0416, so the prep renumbers them. "Old" below means the functions as they were before this round, put back on the lane's database.
 
@@ -94,7 +94,7 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 - **Two test files changed after the full suite** (`9a136db82`, `d95bbccfe`), so the whole suite has not run on the last commit. (1) `customer-merge-coverage.test.ts`: on the database the suites had used, its second pair of dealers' figure was not written. I took the cause to be Tally data left by other suites, did not confirm it, and gave the dealers names and no GSTIN of their own; it passes there since. (2) `joined-erasure.test.ts`: its read of every table took over 60 seconds once the database had grown, so it now reads the matching rows first. On `d95bbccfe`: both files 48 of 48, `@shakti/domain` typecheck, eslint of `packages/domain/tests` and `pnpm format:check` passed. The message of `e67db65ca` names the first change, but that commit holds only this file.
 - JavaScript budget: every page within it (137 pages).
 - Journeys `privacy`, `duplicates`, `customers` on desktop-light, desktop-dark and phone, pictures not compared: 76 passed, **3 failed**. The new privacy journey passed. The failure is one test, "the duplicates of the snapshot company, show none", once per project: it needs a company with no open pair, and the suites had left open pairs in every company of this database (330 to 2,098). Seat 10 saw the same and it passed on a fresh database; I have not run it on one.
-- PROOF4
+- Every read of the whole database in `joined-erasure.test.ts` was seen to fail by itself on the old functions, in a run where a failed line did not stop the test: `:340` found name, number, GSTIN and address in seven columns, `:362` a person's name, `:435` a GSTIN, `:483` a name and a GSTIN, `:597` and `:627` a file's name. 18 of the 23 tests fail there; the five that pass are the three of "the question" (their function is new and stayed on the database), the guard named at finding 2 and the nameless card, which has its own proof at 8. The current functions are back: 23 of 23.
 - Not run: the whole suite on the last commit, that one journey on a fresh database, the picture comparison, and gitleaks.
 
 Skill loaded: `add-command`, but only after the code was written, to check it against the list. No screenshot was made or looked at. `EXPLAIN` was not run: no list or search was added; the merge card's list gained one join by primary key.
