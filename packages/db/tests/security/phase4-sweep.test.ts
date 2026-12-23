@@ -982,6 +982,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.subsidy_module_lines(uuid)': { of: 'J4', args: () => ({ 0: uuid(SWEEP_RECORDS.project) }) },
   'app.sync_project_sites(uuid[])': { of: 'F2' },
+  'app.visit_cancel_check(smallint,uuid)': {
+    of: 'fu-visit-cancelled',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
     control: {

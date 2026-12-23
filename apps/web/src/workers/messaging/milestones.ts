@@ -197,8 +197,8 @@ export async function handleVisitCancelled(
   ctx: EventHandlerContext,
   log: Logger = appLogger,
 ): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'none_to_come'> {
-  const { v: _version, ...payload } = event.payload;
-  const { projectId, cancelledBy, visits } = VisitCancelledPayload.parse(payload);
+  // Without the version every stored payload carries.
+  const { projectId, cancelledBy, visits } = VisitCancelledPayload.strip().parse(event.payload);
   const toCome = visits.filter((visit) => new Date(visit.startsAt) > ctx.now);
   const last = toCome.at(-1);
   if (last === undefined) return 'none_to_come';

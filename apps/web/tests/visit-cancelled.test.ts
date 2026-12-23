@@ -378,7 +378,7 @@ describe('the customer hears of a cancelled visit once', () => {
     await endProject(project);
     await deliver(await eventsOf([...visits, proposed, past]), 2);
 
-    const days = [visits[1], visits[0], visits[2]].map((v) => visitTimeWords(v?.startsAt as Date));
+    const days = [visits[1], visits[0], visits[2]].map((v) => visitTimeWords(v!.startsAt));
     const told = await cancellations(project);
     expect(told.map((m) => m.template_params)).toEqual([
       [`${days[0] ?? ''}, ${days[1] ?? ''} and ${days[2] ?? ''}`],

@@ -507,7 +507,7 @@ describe('two things at the same moment', () => {
     const two = await projectOf((await customer()).accountId);
     const both = [await visitOf(two, 3 * DAY_MS), await visitOf(two, 5 * DAY_MS)];
     const second = await meets(await heldCommand(exec, cancelProject, theEnd(two)), () =>
-      run(manager, cancelSlot, byHand(both[0] as Visit)),
+      run(manager, cancelSlot, byHand(both[0]!)),
     );
     expect(second.waited).toBe(true);
     expect(second.refused).toBeDefined();
