@@ -8,6 +8,7 @@ import {
   type Principal,
   type PurchaseWorkPageDto,
   type RoleKey,
+  type StaffRoleKey,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
@@ -44,7 +45,7 @@ import {
 } from '../../src/queries/procurement/purchase-work';
 import { readPurchaseOrderWorth } from '../../src/queries/procurement/purchase-worth';
 import { listVendorWork, readVendorTabs } from '../../src/queries/procurement/vendor-work';
-import { intersectGrants } from '../../src/auth/resolve-principal';
+import { intersectGrants, type EntityGrants } from '../../src/auth/resolve-principal';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { orderSeen } from '../fixtures/seen';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
@@ -244,6 +245,18 @@ function run<T>(who: Principal, command: AnyCommand, input: unknown): Promise<T>
 }
 
 const one = (who: Principal, entityIds: number[]): Principal => ({ ...who, entityIds });
+
+/** What a person holds in All companies with these roles, one in each company from 1 on. */
+const inEvery = (...roles: StaffRoleKey[]): Principal['permissions'] =>
+  intersectGrants(
+    roles.map((roleKey, i): EntityGrants => ({
+      entityId: i + 1,
+      entityName: `Company ${String(i + 1)}`,
+      roleKey,
+      teamId: null,
+      grants: grantsForRole(roleKey),
+    })),
+  );
 
 describe('Purchase orders: the three views (B1)', () => {
   it('puts what is late first, then the drafts and the orders to send, whoever waits longest first', async () => {
@@ -496,12 +509,13 @@ describe('the companies of the lists', () => {
           (g.scope === 'entity' || g.scope === 'all'),
       );
       const who = principalFor(key as RoleKey, [1]);
-      for (const [name, query] of Object.entries({
-        listPurchaseWork: (ctx: RequestContext) => listPurchaseWork(ctx, { view: 'due' }, NOW),
-        readPurchaseTabs: (ctx: RequestContext) => readPurchaseTabs(ctx, {}, NOW),
-        readPurchaseArrivals: (ctx: RequestContext) =>
+      const queries: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+        listPurchaseWork: (ctx) => listPurchaseWork(ctx, { view: 'due' }, NOW),
+        readPurchaseTabs: (ctx) => readPurchaseTabs(ctx, {}, NOW),
+        readPurchaseArrivals: (ctx) =>
           readPurchaseArrivals(ctx, { purchaseOrderId: po.lateLong?.id ?? '' }),
-      })) {
+      };
+      for (const [name, query] of Object.entries(queries)) {
         const outcome = await asPrincipal(who, query).then(
           () => 'answered',
           (e: unknown) => (e as { code?: string }).code,
@@ -515,10 +529,7 @@ describe('the companies of the lists', () => {
   it('in All companies, asks the right in every one of them', async () => {
     // An Inventory Manager of company 1 who is a tele-caller in company 2.
     const mixed = principalFor('inventory_manager', [1, 2], {
-      permissions: intersectGrants([
-        grantsForRole('inventory_manager'),
-        grantsForRole('tele_caller_lc'),
-      ]),
+      permissions: inEvery('inventory_manager', 'tele_caller_lc'),
     });
     await expect(work(mixed, { view: 'attention' })).rejects.toMatchObject({ code: 'forbidden' });
     await expect(
@@ -532,10 +543,7 @@ describe('the companies of the lists', () => {
     );
     // A General Manager of company 2 loses the rates of company 1 with both open.
     const narrower = principalFor('inventory_manager', [1, 2], {
-      permissions: intersectGrants([
-        grantsForRole('inventory_manager'),
-        grantsForRole('general_manager'),
-      ]),
+      permissions: inEvery('inventory_manager', 'general_manager'),
     });
     expect(names(await work(narrower, { view: 'attention' }))).toContain('two');
     expect((await work(narrower, {})).view).toBe('due');

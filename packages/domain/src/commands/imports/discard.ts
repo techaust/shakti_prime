@@ -16,10 +16,11 @@ import { assertEntityInScope, implementedKind, jobState, loadJob, toImportJobDto
  *   checking and adding hold it, so the two take turns: a check that runs now ends before the job is
  *   thrown away, and one asked for after finds it gone. Once adding has begun it is refused, and
  *   what was added is taken back by undoing the import.
- * - **What goes:** `app.discard_import_job()` clears what every row said, what it was read as and
- *   whom it resembled, in this transaction, and marks the job purged. The file's bytes are deleted by
- *   the next hourly import purge, as for every import that has ended. The job, its counts and each
- *   row's state and reasons stay for the trail.
+ * - **What goes:** exactly what the import purge clears later, now: `app.discard_import_job()`
+ *   clears what every row said and what it was read as, in this transaction, and marks the job
+ *   purged. The file's bytes are deleted by the next hourly import purge, as for every import that
+ *   has ended. The job, its counts and each row's state, reasons and duplicate findings (ids only)
+ *   stay for the trail, as they do after the purge.
  *
  * A job that names other companies in its rows is thrown away from its own: nothing was written in
  * them. The audit row and the event carry the counts, never a cell of the file.

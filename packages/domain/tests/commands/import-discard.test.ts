@@ -15,6 +15,7 @@ import {
   createReadyImportFile,
   createTestPrincipal,
   principalFor,
+  ROLE_SEED,
   testPhone,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
@@ -25,6 +26,7 @@ import type { Command } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { commitImportBatch, commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
+import { createLead } from '../../src/commands/crm/create-lead';
 import { discardImportJob } from '../../src/commands/imports/discard';
 import { failImportJob } from '../../src/commands/imports/fail-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
@@ -124,8 +126,8 @@ async function kept(jobId: string) {
   const [row] = await asMigrator(
     (m) => m<{ rows: number; said: number; job: string; purged: boolean }[]>`
       select count(*)::int as rows,
-             count(*) filter (where r.raw_json <> '{}'::jsonb or r.normalised_json is not null
-                                    or r.dedupe_json is not null)::int as said,
+             count(*) filter (where r.raw_json <> '{}'::jsonb
+                                    or r.normalised_json is not null)::int as said,
              max(j.state) as job, bool_and(j.purged_at is not null) as purged
         from import_jobs j join import_rows r on r.job_id = j.id
        where j.id = ${jobId}`,
@@ -137,17 +139,39 @@ const refused = (reason: string) => ({ code: 'conflict', details: { reason } });
 const GONE = refused('import_job_transition_not_allowed');
 
 describe('who may throw an import away', () => {
-  it.each(['accounts', 'tele_caller', 'inventory_manager', 'project_manager'] as RoleKey[])(
-    'refuses a person of the role %s, who holds no imports.write',
-    async (role) => {
-      const job = await uploaded();
-      const person = await createTestPrincipal(role, [1]);
-      await expect(run(person, discardImportJob, ref(job))).rejects.toMatchObject({
+  it('refuses every role that holds no imports.write, before and past the command', async () => {
+    const job = await uploaded();
+    const refusedRoles: RoleKey[] = [];
+    for (const { key } of ROLE_SEED) {
+      const person = principalFor(key as RoleKey, [1]);
+      if (person.permissions.some((g) => g.key === 'imports.write')) continue;
+      refusedRoles.push(person.roleKey);
+      await expect(run(person, discardImportJob, ref(job)), key).rejects.toMatchObject({
         code: 'forbidden',
       });
-      expect(await kept(job.id)).toMatchObject({ said: 3, job: 'uploaded' });
-    },
-  );
+      await expect(
+        asPrincipal(person, ({ tx }) =>
+          tx.execute(sql`select app.discard_import_job(1::smallint, ${job.id}::uuid)`),
+        ),
+        key,
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+    expect(refusedRoles).toEqual(
+      expect.arrayContaining(['accounts', 'inventory_manager', 'store_manager', 'tele_caller_cc']),
+    );
+    expect(await kept(job.id)).toMatchObject({ said: 3, job: 'uploaded' });
+  });
+
+  it('gives the function to the app alone, not to the reader pool or a report', async () => {
+    const [may] = await asMigrator(
+      (m) => m<Record<string, boolean>[]>`
+        select has_function_privilege('app_user', f, 'EXECUTE') as app,
+               has_function_privilege('app_reader', f, 'EXECUTE') as reader,
+               has_function_privilege('readonly_reporter', f, 'EXECUTE') as reporter
+          from (values ('app.discard_import_job(smallint, uuid)')) as x(f)`,
+    );
+    expect(may).toEqual({ app: true, reader: false, reporter: false });
+  });
 
   it('refuses the workers and any principal that is no person, whatever it holds', async () => {
     const job = await uploaded();
@@ -267,6 +291,66 @@ describe('what throwing an import away does', () => {
       expect(list.items.find((j) => j.id === job.id)?.state).toBe('discarded');
     },
   );
+
+  it('clears exactly what the purge clears later: which row repeats another stays, by its number', async () => {
+    const twice = testPhone();
+    const known = testPhone();
+    const { account } = await run(gm, createLead, {
+      entityId: 1,
+      pipelineKey: 'farmer_pumps',
+      contact: { name: 'Known customer', phone: known },
+      account: { type: 'farm' },
+    });
+    const started = async () => {
+      const job = await run(gm, createImportJob, {
+        entityId: 1,
+        kind: 'leads',
+        fileId: await createReadyImportFile(1, gm.id),
+        format: 'csv',
+        columns: ['Name', 'Mobile', 'Village'],
+        rows: [
+          ['Ram Lal', twice, 'Sikar'],
+          ['Ram Lal again', twice, 'Sikar'],
+          ['Known', known, 'Churu'],
+          ['', testPhone(), 'Idar'],
+        ],
+      });
+      await run(gm, mapImportJob, { ...ref(job), mapping: LEADS });
+      return run(gm, previewImportJob, ref(job));
+    };
+    const stored = (jobId: string) =>
+      asMigrator(
+        (m) => m<Record<string, unknown>[]>`
+          select row_no, raw_json, normalised_json, errors_json, dedupe_json, undo_json, state,
+                 created_id
+            from import_rows where job_id = ${jobId} order by row_no`,
+      );
+    const [thrown, purged] = [await started(), await started()];
+    const before = await asPrincipal(gm, (ctx) => getImportReconciliation(ctx, ref(thrown)));
+    expect(before).toMatchObject({ rowsIn: 4, suggested: 1 });
+    await run(gm, discardImportJob, ref(thrown));
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // The trigger that stamps a change would set the time to now.
+        await tx`set local session_replication_role = replica`;
+        await tx`update import_jobs set updated_at = now() - interval '90 days' where id = ${purged.id}`;
+      }),
+    );
+    for (let i = 0; i < 20 && (await kept(purged.id))?.purged !== true; i += 1) {
+      await run(workers(), purgeImportRows, { entityId: 1 });
+    }
+    expect(await kept(purged.id)).toMatchObject({ said: 0, purged: true, job: 'previewed' });
+    const rows = await stored(thrown.id);
+    expect(rows).toEqual(await stored(purged.id));
+    expect(rows[1]?.dedupe_json).toEqual({ inFileRowNo: 1, existing: [] });
+    // Ids alone are left: no name, number or village of the file is in any row.
+    expect(JSON.stringify(rows)).not.toMatch(/Ram Lal|Known|Sikar|Churu|Idar/);
+    expect(JSON.stringify(rows)).toContain(account.id);
+    for (const number of [twice, known])
+      expect(JSON.stringify(rows)).not.toContain(number.slice(-10));
+    const after = await asPrincipal(gm, (ctx) => getImportReconciliation(ctx, ref(thrown)));
+    expect({ ...after, state: before.state }).toEqual(before);
+  });
 
   it('leaves one audit row and one event, with counts and no cell of the file', async () => {
     const job = await previewed();
@@ -550,7 +634,7 @@ describe('the kinds of file a person may bring in', () => {
   );
 
   it('is refused to a person who imports nothing', async () => {
-    const caller = await createTestPrincipal('tele_caller', [1]);
+    const caller = await createTestPrincipal('tele_caller_cc', [1]);
     await expect(asPrincipal(caller, (ctx) => listImportKinds(ctx))).rejects.toMatchObject({
       code: 'forbidden',
     });

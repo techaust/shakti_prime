@@ -5,9 +5,10 @@
 -- purge's record of a deleted file counts a job thrown away among the jobs that have ended.
 
 -- 1. Throws one import away: a job of a company of the request that nothing was added from yet
---    (`uploaded`, `mapped`, `previewed`). What every row said, what it was read as and whom it
---    resembled are cleared, and the job becomes `discarded`, marked purged. Each row's state and the
---    reasons it was refused (codes only) stay, so the counts still add up. For a person holding
+--    (`uploaded`, `mapped`, `previewed`). It clears at once exactly what app.purge_import_rows()
+--    clears later, what every row said and what it was read as, and the job becomes `discarded`,
+--    marked purged. As there, each row's state, the reasons it was refused (codes only) and its
+--    duplicate findings (ids only) stay, so the counts still add up. For a person holding
 --    imports.write in the company; an opening stock file carries costs, whose rows its restrictive
 --    policy hides, so it asks finance.cost.read too. The command checks the other rights of a kind.
 --    Answers the rows cleared.
@@ -42,10 +43,9 @@ begin
   end if;
 
   update public.import_rows r
-     set raw_json = '{}'::jsonb, normalised_json = null, dedupe_json = null, updated_by = v_actor
+     set raw_json = '{}'::jsonb, normalised_json = null, updated_by = v_actor
    where r.job_id = p_job
-     and (r.raw_json <> '{}'::jsonb or r.normalised_json is not null
-          or r.dedupe_json is not null);
+     and (r.raw_json <> '{}'::jsonb or r.normalised_json is not null);
   get diagnostics v_rows = row_count;
 
   update public.import_jobs j

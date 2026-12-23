@@ -133,7 +133,7 @@ export const importJobMachine = defineMachine<
         {
           key: 'clear_rows',
           description:
-            'what every row said, what it was read as and whom it resembled are cleared in the same transaction (`app.discard_import_job()`), and the job is marked purged',
+            'what every row said and what it was read as are cleared in the same transaction (`app.discard_import_job()`), as the import purge clears them later, and the job is marked purged',
         },
         {
           key: 'delete_file',
