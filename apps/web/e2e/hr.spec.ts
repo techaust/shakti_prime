@@ -28,6 +28,10 @@ import {
 // the seed alone writes there. Each run's notes and names carry a word of their own, so a row is
 // found by its own text on a database earlier runs used.
 
+// In order, one at a time: two journeys take and give back days of the tele-caller's one balance,
+// and each compares it with what it read at its start.
+test.describe.configure({ mode: 'default' });
+
 /** `YYYY-MM-DD` as people type it, DD-MM-YYYY. */
 function dmy(iso: string): string {
   const [y, m, d] = iso.split('-');
@@ -285,6 +289,14 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     await expect(mine).toContainText('You asked for it, so their Sales Team Lead');
     await expect(mine.getByRole('button', { name: `Approve ${name}'s leave` })).toHaveCount(0);
     await expect(mine.getByRole('button', { name: `Turn down ${name}'s leave` })).toBeVisible();
+    // The dates and the balance change with every run.
+    await snap(hr, 'leave-asked-by-approver', {
+      element: mine,
+      mask: [
+        mine.getByText(`${dmy(first)} to ${dmy(last)}`),
+        mine.getByText(daysText(before), { exact: true }),
+      ],
+    });
     await expectNoAxeViolations(hr);
     await hr.context().close();
 
@@ -336,6 +348,17 @@ test.describe('approved leave cancelled, and a request taken back', () => {
       `Days given back: 3 days. The balance of ${type} is then ${daysText(before - 2)}.`,
     );
     await expect(dialog).toContainText('Days that stay leave: 2 days.');
+    // The dates and the balance change with every run.
+    await snap(page, 'leave-cancel-dialog', {
+      element: dialog,
+      mask: [
+        dialog.getByText(/already approved/),
+        dialog.getByLabel('Last day of leave to keep'),
+        dialog.getByText(/^As DD-MM-YYYY, from/),
+        dialog.getByText(/^Days given back/),
+      ],
+      screenHeight: 1400,
+    });
     await expectNoAxeViolations(page);
     // Keep the leave leads back to its button, with nothing changed.
     await dialog.getByRole('button', { name: 'Keep the leave' }).click();
@@ -361,6 +384,16 @@ test.describe('approved leave cancelled, and a request taken back', () => {
       rowOf(dataGrid(page, 'Changes to the leave balance, newest first'), `Back at work ${word}`),
     ).toContainText('Days given back');
     await expectNoAxeViolations(page);
+    // The notice closes before the picture (slice-integration §10); the dates and the reason carry
+    // this run's own.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+    await snap(page, 'person-leave-cut-short', {
+      element: rowOf(asked, short),
+      mask: [
+        rowOf(asked, short).getByText(short, { exact: true }),
+        rowOf(asked, short).getByText(/^Ended early/),
+      ],
+    });
 
     // The person reads what became of their leave, and cancels nothing.
     const person = await asRole(browser, 'teleCaller');
@@ -406,6 +439,11 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     const dialog = page.getByRole('dialog', { name: 'Take back this leave' });
     await expect(dialog).toContainText(`${type} for ${name}, ${span}, is still waiting`);
     await expectNoAxeViolations(page);
+    // The day changes with every run.
+    await snap(page, 'leave-take-back-dialog', {
+      element: dialog,
+      mask: [dialog.getByText(/is still waiting/)],
+    });
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(takeBack).toBeFocused();
