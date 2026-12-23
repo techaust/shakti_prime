@@ -775,8 +775,10 @@ describe('the lookups find what a plain query over the policies finds, in its or
         join contact_phones ph on ph.contact_id = ac.contact_id
        where a.archived_at is null and ph.e164_reversed ^@ ${tail}`;
   };
-  const projectTexts = sql`
+  // A number matches only where it holds the text: another suite's random number may resemble it.
+  const projectTexts = (q: string) => sql`
     select p.id, p.updated_at, p.project_no as text from projects p
+     where p.project_no ilike ${containsPattern(q)}
     union all
     select p.id, p.updated_at, c.account_name
       from projects p cross join lateral app.project_customers(array[p.id]) c`;
@@ -842,7 +844,7 @@ describe('the lookups find what a plain query over the policies finds, in its or
           if (!who.permissions.some((g) => g.key === 'projects.read')) return;
           // A project's number is looked for from three characters, its customer's name from two.
           if (q.length < 3) return;
-          const projects = await plain(ctx.tx, projectTexts, q, limit);
+          const projects = await plain(ctx.tx, projectTexts(q), q, limit);
           expect(await hits(projectSearchQuery(ctx, input)), `projects ${q}`).toEqual(projects);
           compared += projects.length;
         });

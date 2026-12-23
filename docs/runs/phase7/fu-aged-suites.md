@@ -299,3 +299,7 @@ Two earlier tries proved nothing and are not counted: one had an id of the wrong
 Agreed: it merges on this evidence and GitHub's run. `fix/fu-visits-end` is on `main` (#475); the lead takes `main` in, puts the subsidy patch in where it still lacks, and opens the pull request. The whole run on the aged database is made later, once the slices in flight have merged. Superb work. This lane is done: go on with your next.
 
 ## Review
+
+### 24-12-2026, the lead: a failure by chance, found by GitHub's run
+
+Run 51460557727 on #477: `search-records.test.ts`, "for an Executive, every company", `projects ramesh`: the plain query found one project and the search none. The search takes a project's number only where it **holds** the typed text, and the customer's name where it holds or resembles it; the test's plain query let a number resemble it too, and the numbers of the suites are random letters. The plain query now follows the rule. By reading: the row was gone with the run's database, and the case is `main`'s, not this slice's.
