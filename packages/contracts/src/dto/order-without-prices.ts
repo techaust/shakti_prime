@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ItemUnitSchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { ListSalesOrdersInput, SalesOrderStateSchema } from './sales-order';
+import { SalesOrderStateSchema } from './sales-order';
 
 /**
  * An order as whoever dispatches it reads it (`inventory.dispatch.write`): what to pack, for whom
@@ -47,12 +47,6 @@ export const OrderWithoutPricesPageDto = z
   .object({ items: z.array(OrderWithoutPricesRowDto), nextCursor: z.string().nullable() })
   .strict();
 export type OrderWithoutPricesPageDto = z.infer<typeof OrderWithoutPricesPageDto>;
-
-/** The filters of `/orders`; an order held for credit is a draft, so that filter goes before `state`. */
-export const ListOrdersWithoutPricesInput = ListSalesOrdersInput.extend({
-  heldForCredit: z.literal(true).optional(),
-});
-export type ListOrdersWithoutPricesInput = z.input<typeof ListOrdersWithoutPricesInput>;
 
 /** An item or kit of the order and how much of it. */
 export const OrderLineWithoutPricesDto = z

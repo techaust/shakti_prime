@@ -127,6 +127,32 @@ export function intersectGrants(entities: readonly EntityGrants[]): PermissionGr
     .sort((a, b) => (a.key < b.key ? -1 : 1));
 }
 
+/** The principal of a user who acts in the companies given at once; undefined for none. */
+function principalOver(userId: string, selected: readonly EntityGrants[]): Principal | undefined {
+  const team = selected.length === 1 ? selected[0]?.teamId : undefined;
+  const display = [...selected].sort((a, b) => a.grants.length - b.grants.length)[0];
+  if (!display) return undefined;
+  return {
+    id: userId,
+    kind: 'user',
+    roleKey: RoleKeySchema.parse(display.roleKey),
+    entityIds: selected.map((e) => e.entityId),
+    permissions: intersectGrants(selected),
+    ...(team ? { teamId: team } : {}),
+    entityTeams: selected.flatMap((e) =>
+      e.teamId ? [{ entityId: e.entityId, teamId: e.teamId }] : [],
+    ),
+  };
+}
+
+/**
+ * The person as "All companies" would let them act, whichever company they view now: for a screen
+ * that says whether that choice would help. Undefined for a person of no company.
+ */
+export function principalForAll(principal: Principal, access: UserAccess): Principal | undefined {
+  return principalOver(principal.id, access.entities);
+}
+
 /**
  * The principal as it acts in one company of those it holds: that company's role, grants and team,
  * not the intersection across companies that "All companies" gives. For a read or a command that
@@ -186,19 +212,8 @@ export function resolvePrincipalFromGrants(
       : access.entities.find((e) => e.entityId === activeEntityId);
   if (activeEntityId !== undefined && !active) return { kind: 'entity_not_held', access };
   const selected = active ? [active] : access.entities;
-  const team = selected.length === 1 ? selected[0]?.teamId : undefined;
-  const display = [...selected].sort((a, b) => a.grants.length - b.grants.length)[0] ?? selected[0];
-  if (!display) return { kind: 'no_access', access };
-  const principal: Principal = {
-    id: userId,
-    kind: 'user',
-    roleKey: RoleKeySchema.parse(display.roleKey),
-    entityIds: selected.map((e) => e.entityId),
-    permissions: intersectGrants(selected),
-    ...(team ? { teamId: team } : {}),
-    entityTeams: selected.flatMap((e) =>
-      e.teamId ? [{ entityId: e.entityId, teamId: e.teamId }] : [],
-    ),
-  };
-  return { kind: 'principal', principal, access };
+  const principal = principalOver(userId, selected);
+  return principal === undefined
+    ? { kind: 'no_access', access }
+    : { kind: 'principal', principal, access };
 }

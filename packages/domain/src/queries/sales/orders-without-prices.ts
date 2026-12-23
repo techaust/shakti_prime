@@ -1,7 +1,7 @@
 import {
   DomainError,
   IdSchema,
-  ListOrdersWithoutPricesInput,
+  ListSalesOrdersInput,
   OrderSearchHitDto,
   OrderWithoutPricesDto,
   OrderWithoutPricesPageDto,
@@ -85,7 +85,7 @@ export async function listOrdersWithoutPrices(
   rawInput: unknown,
 ): Promise<OrderWithoutPricesPageDto> {
   const query = 'sales.order.list_without_prices';
-  const input = parseQueryInput(ListOrdersWithoutPricesInput, rawInput, query);
+  const input = parseQueryInput(ListSalesOrdersInput, rawInput, query);
   checkDispatcher(ctx.principal, query);
   requireCompany(ctx, input.entityId);
   const rows = (await ctx.tx.execute(orderPageQuery(input))) as unknown as (OrderFacts & {
@@ -103,7 +103,7 @@ export async function listOrdersWithoutPrices(
 }
 
 /** The statement `listOrdersWithoutPrices` runs, so its plan can be read (`spike:orders`). */
-export function orderPageQuery(input: z.output<typeof ListOrdersWithoutPricesInput>) {
+export function orderPageQuery(input: z.output<typeof ListSalesOrdersInput>) {
   const after =
     input.cursor === undefined ? undefined : decodeCursor(OrderCursorSchema, input.cursor);
   // An order held for credit is a draft, so that filter goes before the state.

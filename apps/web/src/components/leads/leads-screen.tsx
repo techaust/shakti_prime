@@ -180,7 +180,7 @@ export function LeadsScreen({
           />
         }
         empty={
-          canAdd ? (
+          failure !== undefined ? null : canAdd ? (
             <EmptyState
               message={t('empty')}
               action={

@@ -178,6 +178,8 @@ export const AUTH_EVENT_FIELDS: Readonly<Record<AuthAuditEvent, readonly string[
   'auth.mobile.sign_in': ['appVersion'],
   'auth.mobile.sign_out': [],
   'auth.mobile.refresh_reused': [],
+  // SR1-M1: which kind of code was given, never the code; the row's device column names the phone.
+  'auth.mobile.second_factor': ['method'],
 };
 
 /** The allow-listed fields of an auth event, masked like any other audit input. */
