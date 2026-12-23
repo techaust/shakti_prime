@@ -101,7 +101,7 @@ export function TodayScreen({
   now?: () => Date;
 }) {
   const engine = useSyncEngine();
-  const records = useJobRecords(engine, engine.owner);
+  const records = useJobRecords(engine);
   const status = useSyncStatus(engine);
   const time = useNow(now);
   const visits = todaysVisits(records, time);
@@ -365,9 +365,7 @@ function WaitsForYou({
   const why = (reason: string | null) =>
     reason === null
       ? t('today.sentBackPlain', { place })
-      : project.managerName === null
-        ? t('today.sentBackWhy', { place, reason })
-        : t('today.sentBackBy', { place, manager: project.managerName, reason });
+      : t('today.sentBackWhy', { place, reason });
   const left = (at: string | null) =>
     at === null
       ? t('today.leftPlain', { place })

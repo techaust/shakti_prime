@@ -26,6 +26,9 @@ export const hourOf = (at: Date | string | number): string => inIndia(at).slice(
 /** Unseen and unheard: where it stands, a line does not break. */
 const JOINER = '\u2060';
 
+/** A document's number, `SMP/PRJ/2026-27/0142`, never cut in two at the end of a line. */
+export const whole = (number: string): string => number.replace(/[-/]/g, `$&${JOINER}`);
+
 /** The day, `23-12-2026`, never cut in two at the end of a line. */
 export const dayOf = (at: Date | string | number): string =>
   dayKey(at).split('-').reverse().join(`-${JOINER}`);
@@ -33,6 +36,10 @@ export const dayOf = (at: Date | string | number): string =>
 /** The day and the hour, `23-12-2026 at 15:52`. */
 export const dayAndHour = (at: Date | string | number): string =>
   t('dates.dayAndHour', { day: dayOf(at), hour: hourOf(at) });
+
+/** The day and the hour as said today: `Today at 15:52`, or `22-12-2026 at 15:52`. */
+export const whenOf = (at: Date | string | number, now: Date): string =>
+  dayKey(at) === dayKey(now) ? t('dates.today', { hour: hourOf(at) }) : dayAndHour(at);
 
 /** The day with its name, `Wednesday 23-12-2026`. */
 export function namedDay(at: Date | string | number): string {

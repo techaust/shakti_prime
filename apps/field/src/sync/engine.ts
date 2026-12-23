@@ -16,6 +16,7 @@ import { PHOTO_MISSING, type ApiResult } from '../auth/api';
 import { noteIfDrafts } from '../capture/draft-people';
 import { dropOldDrafts, idsStillNamed, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
+import { forgetSignerNames, notSigned } from '../jobs/signed';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
 import { separateSurveyIds } from './survey-ids';
@@ -358,6 +359,7 @@ async function emptyRecords(database: Database, at: number): Promise<void> {
     }
   }
   await database.batch(...operations);
+  await forgetSignerNames(database);
 }
 
 /**
@@ -975,6 +977,7 @@ export function createSyncEngine(
             row.prepareDestroyPermanently(),
             ...own.map((r) => r.prepareDestroyPermanently()),
           );
+          if (row.name === 'projects.handover.sign') await notSigned(database, row.photos);
           return;
         }
         await row.update((r) => {

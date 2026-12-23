@@ -22,8 +22,8 @@ export type SiteWork =
 
 /** Whom or what a job waits for when nothing on it is the engineer's to do. */
 export type WaitsFor =
-  /** A checklist of the step is at the office, or on its way there, for its sign-off. */
-  | { on: 'decision'; step: Step }
+  /** A checklist of the step is at the office for its sign-off, or still `waiting` to go there. */
+  | { on: 'decision'; step: Step; waiting: boolean }
   /** The step is the material's, and none has left the store. */
   | { on: 'material' }
   /** A visit is booked, and it has not started. */
@@ -37,7 +37,8 @@ export type NextWork =
   | { kind: 'arrival'; delivery: JobRecords['material'][number] }
   | SiteWork
   | { kind: 'visitDone'; slot: Slot }
-  | { kind: 'stepDone'; step: Step }
+  /** `checked`: its checklist is signed off; else it has none. */
+  | { kind: 'stepDone'; step: Step; checked: boolean }
   | { kind: 'waits'; for: WaitsFor };
 
 /** What is still to do at the site for a step, or undefined when its work is done or sent. */
@@ -48,11 +49,15 @@ function workOf(records: JobRecords, project: Project, step: Step): SiteWork | u
   if (checklist !== undefined && stepState(records, project, step).canFill) {
     return { kind: 'checklist', step, items: checklist.items };
   }
-  if (step.key === 'handover' && !records.signatures.some((s) => s.projectId === project.id)) {
+  if (step.key === 'handover' && signedOnPhone(records, project.id) === undefined) {
     return { kind: 'signature' };
   }
   return undefined;
 }
+
+/** The newest signature taken on this phone that the office has not refused. */
+export const signedOnPhone = (records: JobRecords, projectId: string) =>
+  records.signatures.find((s) => s.projectId === projectId && s.state !== 'toCheck');
 
 function surveyIsOpen(records: JobRecords, project: Project): boolean {
   const survey = localSurvey(records, project.id);
@@ -147,7 +152,8 @@ export function nextWork(records: JobRecords, projectId: string, now: Date): Nex
   const coming = ahead.find((s) => Date.parse(s.startsAt) > now.getTime());
   if (open !== undefined) {
     if (!signedOff(records, project, open)) {
-      return { kind: 'waits', for: { on: 'decision', step: open } };
+      const { waiting } = stepState(records, project, open);
+      return { kind: 'waits', for: { on: 'decision', step: open, waiting } };
     }
     if (open.key === 'dispatch' && deliveriesOf(records, project).length === 0) {
       return { kind: 'waits', for: { on: 'material' } };
@@ -156,7 +162,8 @@ export function nextWork(records: JobRecords, projectId: string, now: Date): Nex
       (s) => s.milestoneId === open.id && Date.parse(s.startsAt) > now.getTime(),
     );
     if (itsVisit !== undefined) return { kind: 'waits', for: { on: 'visit', slot: itsVisit } };
-    return { kind: 'stepDone', step: open };
+    const checked = checklistOf(records, project.id, open.key) !== undefined;
+    return { kind: 'stepDone', step: open, checked };
   }
   return {
     kind: 'waits',

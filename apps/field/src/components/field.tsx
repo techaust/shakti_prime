@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useColors } from '../theme';
+import { Wrong } from './choice';
 import { Icon } from './icon';
 
 interface FieldProps extends Omit<TextInputProps, 'className'> {
   label: string;
+  /** The number of its place on the picture beside the boxes; the label says it all without it. */
+  mark?: number;
   /** What to type, under the box. */
   hint?: string;
   /** What the number is counted in, in the box after it: "m", "litres an hour". */
@@ -21,14 +24,17 @@ interface FieldProps extends Omit<TextInputProps, 'className'> {
  * A box with its label above it and its hint, or what is wrong with it, under it. A screen reader
  * hears the label, then what is under the box, together with the box.
  */
-export function Field({ label, hint, unit, before, error, end, ...input }: FieldProps) {
+export function Field({ label, mark, hint, unit, before, error, end, ...input }: FieldProps) {
   const colors = useColors();
   const [focused, setFocused] = useState(false);
   const wrong = error !== undefined;
   const under = error ?? hint;
   return (
     <View className="gap-2">
-      <Text className="text-body-phone font-medium text-text">{label}</Text>
+      <View className="flex-row items-center gap-2">
+        {mark === undefined ? null : <Mark>{mark}</Mark>}
+        <Text className="shrink text-body-phone font-medium text-text">{label}</Text>
+      </View>
       <View
         className={`min-h-control flex-row items-center gap-2 rounded-md bg-surface px-3 ${
           wrong
@@ -63,13 +69,25 @@ export function Field({ label, hint, unit, before, error, end, ...input }: Field
         {end}
       </View>
       {under === undefined ? null : wrong ? (
-        <View accessibilityLiveRegion="polite" className="flex-row items-start gap-2">
-          <Icon name="needsYou" color="danger" size={16} />
-          <Text className="flex-1 text-body-dense text-danger">{under}</Text>
-        </View>
+        <Wrong>{under}</Wrong>
       ) : (
         <Text className="text-body-dense text-text-muted">{under}</Text>
       )}
+    </View>
+  );
+}
+
+/** A number in a round mark, the same on the picture and at its box. */
+export function Mark({ children }: { children: number }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="h-5 w-5 items-center justify-center rounded-full bg-accent-soft"
+    >
+      <Text maxFontSizeMultiplier={1} className="text-caption font-semibold text-accent-text">
+        {children}
+      </Text>
     </View>
   );
 }

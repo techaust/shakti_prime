@@ -65,6 +65,23 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * A part that is dark in every look, as the camera is: what is seen through it is bright, and the
+ * words round it are read against black. The chosen contrast holds.
+ */
+export function DarkGround({ children }: { children: ReactNode }) {
+  const handle = use(ThemeContext);
+  const { colors, variables } = LOOKS.dark[handle.look.contrast];
+  return (
+    <ThemeContext value={{ ...handle, colors }}>
+      <StatusBar style="light" />
+      <View style={variables} className="flex-1 bg-bg">
+        {children}
+      </View>
+    </ThemeContext>
+  );
+}
+
 /** How the app looks, and the way to change it. */
 export function useLook(): Pick<ThemeHandle, 'look' | 'choose'> {
   return use(ThemeContext);

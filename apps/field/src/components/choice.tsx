@@ -1,13 +1,53 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon } from './icon';
+import { useTextSize } from './text-size';
 
-/** One question with its choices, of which one holds; a screen reader hears them as one set. */
-export function ChoiceGroup({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * One question with its choices, of which one holds; a screen reader hears them as one set, with
+ * what is wrong. Two short choices stand side by side (`pair`), until the text is large.
+ */
+export function ChoiceGroup({
+  label,
+  pair = false,
+  error,
+  children,
+}: {
+  label: string;
+  pair?: boolean;
+  error?: string | undefined;
+  children: ReactNode;
+}) {
+  const { stacked } = useTextSize();
   return (
-    <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View
+      className="gap-2"
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      {...(error === undefined ? {} : { accessibilityHint: error })}
+    >
       <Text className="text-body-phone font-medium text-text">{label}</Text>
-      {children}
+      {pair && !stacked ? (
+        <View className="flex-row items-stretch gap-2">
+          {Children.map(children, (choice) => (
+            <View className="flex-1">{choice}</View>
+          ))}
+        </View>
+      ) : (
+        children
+      )}
+      <Wrong>{error}</Wrong>
+    </View>
+  );
+}
+
+/** What is wrong with an answer and what to do, under it. */
+export function Wrong({ children }: { children: string | undefined }) {
+  if (children === undefined) return null;
+  return (
+    <View accessibilityLiveRegion="polite" className="flex-row items-start gap-2">
+      <Icon name="needsYou" color="danger" size={16} />
+      <Text className="flex-1 text-body-dense text-danger">{children}</Text>
     </View>
   );
 }
@@ -30,7 +70,7 @@ export function Choice({
       accessibilityLabel={detail === undefined ? label : `${label}, ${detail}`}
       accessibilityState={{ selected }}
       onPress={onPress}
-      className={`min-h-control flex-row items-center gap-3 rounded-md px-3 py-2 ${
+      className={`min-h-control grow flex-row items-center gap-3 rounded-md px-3 py-2 ${
         selected
           ? 'border-2 border-accent bg-accent-soft'
           : 'border border-border-strong bg-surface'

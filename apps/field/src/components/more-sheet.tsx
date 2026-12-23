@@ -19,7 +19,16 @@ export interface MoreItem {
  * The button with the three dots at the foot, and the sheet it opens: what the page offers beside
  * its main button. A page with nothing more to offer has no such button.
  */
-export function More({ title, items }: { title: string; items: readonly MoreItem[] }) {
+export function More({
+  title,
+  items,
+  wide = false,
+}: {
+  title: string;
+  items: readonly MoreItem[];
+  /** It stands alone at the foot: the button says its title beside the dots. */
+  wide?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   if (items.length === 0) return null;
   const close = () => {
@@ -35,9 +44,12 @@ export function More({ title, items }: { title: string; items: readonly MoreItem
         onPress={() => {
           setOpen(true);
         }}
-        className="min-h-control min-w-control items-center justify-center rounded-md border border-border-strong bg-surface active:bg-surface-2"
+        className={`min-h-control min-w-control flex-row items-center justify-center gap-2 rounded-md border border-border-strong bg-surface active:bg-surface-2 ${wide ? 'grow px-3' : ''}`}
       >
         <Icon name="more" color="text" />
+        {wide ? (
+          <Text className="shrink text-body-phone font-medium text-text">{title}</Text>
+        ) : null}
       </Pressable>
       <Overlay open={open} place="foot" label={title} onClose={close}>
         <Text accessibilityRole="header" className="text-h3 font-semibold text-text">

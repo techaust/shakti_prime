@@ -8,7 +8,7 @@ export function Section({
   children,
 }: {
   title: string;
-  /** A few words beside the heading: "4 items". */
+  /** A few words beside the heading, only where they are news: "2 of 5 photos"; never a count of its own rows. */
   note?: string;
   children: ReactNode;
 }) {
