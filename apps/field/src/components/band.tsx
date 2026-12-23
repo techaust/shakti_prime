@@ -51,6 +51,7 @@ export function Notice({
 }) {
   return (
     <View
+      accessible
       accessibilityRole="alert"
       className={`flex-row items-start gap-3 rounded-xl p-3 ${tone === 'danger' ? 'bg-danger-soft' : 'bg-info-soft'}`}
     >

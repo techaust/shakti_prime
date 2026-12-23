@@ -1,4 +1,11 @@
-import { ENTITY, checklistRecord, materialRecord, projectRecord, slotRecord, stepRecord } from '../test/fake-office';
+import {
+  ENTITY,
+  checklistRecord,
+  materialRecord,
+  projectRecord,
+  slotRecord,
+  stepRecord,
+} from '../test/fake-office';
 import { NO_RECORDS, type JobRecords, type Waiting } from './job-records';
 import { nextWork } from './next-work';
 
@@ -8,14 +15,21 @@ const HOUR = 60 * 60 * 1000;
 const at = (hours: number) => new Date(NOW.getTime() + hours * HOUR).toISOString();
 
 const step = (key: string, position: number, state: 'open' | 'done' | 'skipped' = 'open') =>
-  ({ ...stepRecord(JOB, position, key), state, id: key }) as unknown as JobRecords['milestones'][number];
+  ({
+    ...stepRecord(JOB, position, key),
+    state,
+    id: key,
+  }) as unknown as JobRecords['milestones'][number];
 const visit = (stepId: string | null, hours: number, extra: Record<string, unknown> = {}) =>
   ({
     ...slotRecord(JOB, stepId, at(hours), extra),
     id: `visit ${String(stepId)}`,
   }) as unknown as JobRecords['slots'][number];
 const checklist = (key: string) =>
-  ({ ...checklistRecord(`list ${key}`, key), id: `list ${key}` }) as unknown as JobRecords['checklists'][number];
+  ({
+    ...checklistRecord(`list ${key}`, key),
+    id: `list ${key}`,
+  }) as unknown as JobRecords['checklists'][number];
 const check = (stepId: string, state: 'submitted' | 'signed_off' | 'rejected', hours = -1) =>
   ({
     id: `check ${stepId} ${String(hours)}`,
@@ -31,7 +45,12 @@ const check = (stepId: string, state: 'submitted' | 'signed_off' | 'rejected', h
     rejectReason: state === 'rejected' ? 'The earth pit cover is missing.' : null,
   }) as unknown as JobRecords['inspections'][number];
 const delivery = (state: 'in_transit' | 'delivered', dispatchNo = 7) =>
-  ({ ...materialRecord(JOB), state, dispatchNo, id: `delivery ${String(dispatchNo)}` }) as unknown as JobRecords['material'][number];
+  ({
+    ...materialRecord(JOB),
+    state,
+    dispatchNo,
+    id: `delivery ${String(dispatchNo)}`,
+  }) as unknown as JobRecords['material'][number];
 const waiting = (name: string, recordId: string, input: Record<string, unknown> = {}): Waiting => ({
   name,
   recordId,
@@ -39,7 +58,14 @@ const waiting = (name: string, recordId: string, input: Record<string, unknown> 
   photos: [],
 });
 const survey = (state: 'open' | 'submitted') =>
-  ({ id: 'survey', projectId: JOB, kind: 'pump', state, answers: {}, answeredAt: {} }) as unknown as JobRecords['surveys'][number];
+  ({
+    id: 'survey',
+    projectId: JOB,
+    kind: 'pump',
+    state,
+    answers: {},
+    answeredAt: {},
+  }) as unknown as JobRecords['surveys'][number];
 
 function job(records: Partial<JobRecords>, project: Record<string, unknown> = {}): JobRecords {
   return {
@@ -55,9 +81,8 @@ function job(records: Partial<JobRecords>, project: Record<string, unknown> = {}
 /** The answer in a few words, so that a row of the table reads as its case. */
 function answer(records: JobRecords, now = NOW): string {
   const next = nextWork(records, JOB, now);
-  switch (next?.kind) {
-    case undefined:
-      return 'nothing known';
+  if (next === undefined) return 'nothing known';
+  switch (next.kind) {
     case 'closed':
       return `closed: ${next.state}, ${String(next.reason)}`;
     case 'correct':
@@ -170,7 +195,10 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
   ],
   [
     'the survey sent, still on the phone',
-    job({ milestones: [step('survey', 1)], waiting: [waiting('projects.survey.submit', 'survey')] }),
+    job({
+      milestones: [step('survey', 1)],
+      waiting: [waiting('projects.survey.submit', 'survey')],
+    }),
     'step done: survey',
   ],
   [
@@ -297,7 +325,10 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
   ],
   [
     "the material's step once it has arrived",
-    job({ milestones: [step('dispatch', 1), step('install', 2)], material: [delivery('delivered')] }),
+    job({
+      milestones: [step('dispatch', 1), step('install', 2)],
+      material: [delivery('delivered')],
+    }),
     'step done: dispatch',
   ],
   ['every step done', job({ milestones: [step('install', 1, 'done')] }), 'waits: office'],
@@ -305,7 +336,10 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
   // PM Surya Ghar: visits and no steps.
   [
     'a survey visit of the scheme',
-    job({ slots: [visit(null, 1, { subsidyStage: 'survey' })] }, { segment: 'residential_rooftop' }),
+    job(
+      { slots: [visit(null, 1, { subsidyStage: 'survey' })] },
+      { segment: 'residential_rooftop' },
+    ),
     'survey',
   ],
   [
