@@ -5,9 +5,10 @@
 | Branch | `fix/fu-stock-lists` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 18 (lane 727), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads the brief and answers "For the lead to decide"; the build waits for `fix/fu-stock-truth` and `fix/fu-orders-without-prices` on `main` |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 18 (lane 727), Opus 5.6 at high, 23-12-2026; built by seat 15 (lane 785), Opus 5.6 at high, 23-12-2026 |
+| State | building |
+| Base | `origin/fix/fu-orders-without-prices` at `bcd529c30` (the merge line: `main` to #474, migrations to 0454, `fix/fu-stock-truth` in it), taken in by the merge commit `6cb36a5ad` |
+| Next step | the journeys and the whole security suite, each on a fresh database |
 
 ## Brief
 Three small faults, found by reviews on 23-12-2026; each older than the slice that met it.
