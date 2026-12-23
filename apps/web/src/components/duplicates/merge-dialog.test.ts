@@ -1,6 +1,6 @@
 import { DuplicateRowDto, type DuplicateSideDto } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { openLeadOf } from './merge-dialog';
+import { countsShown, openLeadOf } from './merge-dialog';
 
 vi.mock('../../actions/duplicates', () => ({
   mergeCustomers: vi.fn(),
@@ -51,5 +51,41 @@ describe('openLeadOf', () => {
     expect(openLeadOf(row('lead', 'open', 'open'))).toBeUndefined();
     expect(openLeadOf(row('lead', 'nurture', 'nurture'))).toBeUndefined();
     expect(openLeadOf(row('customer', null, null))).toBeUndefined();
+  });
+});
+
+describe('countsShown', () => {
+  const none = {
+    contacts: 1,
+    sites: 0,
+    relationships: 0,
+    leads: 1,
+    tasks: 0,
+    tags: 0,
+    consents: 0,
+    activities: 0,
+    quotes: 0,
+    orders: 0,
+    projects: 0,
+    documents: 0,
+    products: 0,
+    claims: 0,
+  };
+
+  it('never says a customer has no projects or documents to a person who may just not see them', () => {
+    expect(countsShown(none)).toEqual([
+      'leads',
+      'contacts',
+      'sites',
+      'relationships',
+      'consents',
+      'tasks',
+      'tags',
+      'activities',
+    ]);
+    expect(countsShown({ ...none, projects: 1, documents: 2 }).slice(-2)).toEqual([
+      'projects',
+      'documents',
+    ]);
   });
 });

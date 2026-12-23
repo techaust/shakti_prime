@@ -16,6 +16,7 @@ import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges'
 import { beginUpload } from '../../src/commands/files/begin-upload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadAccount360 } from '../../src/queries/crm/customers';
+import { countMergeMoves } from '../../src/queries/crm/duplicates';
 import { listAccountLoans } from '../../src/queries/crm/loans';
 import { listCustomerDocuments } from '../../src/queries/documents/documents';
 import { accountProjects } from '../../src/queries/projects/list-projects';
@@ -418,6 +419,33 @@ describe('two customers of two companies, each with one of everything', () => {
       .map(([name]) => name)
       .filter((name) => !named.has(name));
     expect(absent, 'give the pair a row of this table').toEqual([]);
+  });
+
+  it('is asked about with the numbers of what moves, as far as the reader sees it', async () => {
+    const question = {
+      entityId: 1,
+      keptAccountId: pair.kept.accountId,
+      mergedAccountId: pair.merged.accountId,
+    };
+    const counts = (who: Principal) => asPrincipal(who, (ctx) => countMergeMoves(ctx, question));
+    const rows = (table: string) => pair.merged.rows[table]?.length ?? 0;
+    expect(rows('documents')).toBeGreaterThan(0);
+    expect(await counts(exec)).toMatchObject({
+      leads: rows('opportunities'),
+      quotes: rows('quotes'),
+      orders: rows('sales_orders'),
+      projects: rows('projects'),
+      // The paper of company 2 with those of company 1.
+      documents: rows('documents') + 1,
+      products: rows('serials'),
+      claims: rows('warranty_claims'),
+    });
+    // A team lead opens no project, paper or product: none is counted, and none is named.
+    const lead = await createTestPrincipal('sales_team_lead', [1]);
+    expect(await counts(lead)).toMatchObject({ projects: 0, documents: 0, products: 0, claims: 0 });
+    // A General Manager of company 1 alone is not told of company 2's paper.
+    const gm = await createTestPrincipal('general_manager', [1]);
+    expect((await counts(gm)).documents).toBeLessThanOrEqual(rows('documents'));
   });
 
   it('shows the kept customer everything of both, in each company', async () => {

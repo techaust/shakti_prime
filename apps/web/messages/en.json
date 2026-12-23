@@ -6626,11 +6626,12 @@
     "dialog": {
       "customerTitle": "Merge customers",
       "leadTitle": "Merge leads",
-      "customerIntro": "Choose the customer to keep. Everything recorded for the other customer moves to it, and the other customer is closed. You can undo this from the kept customer's page.",
+      "customerIntro": "Choose the customer to keep. The other customer's leads, orders, payments, projects, documents and products move to it, and the other customer is closed. You can undo this from the kept customer's page.",
       "leadIntro": "Choose the lead to keep. The other lead's open tasks and tags move to it, and the other lead is closed. Its history stays with the customer. If only the other lead came from a referral partner, the partner moves to the kept lead.",
       "leadIntroKeepOpen": "You keep the open lead, because it's the one being worked on. The lead set to follow up later is closed, and its open tasks and tags move to the open lead. Its history stays with the customer. If only the closed lead came from a referral partner, the partner moves to the open lead.",
       "keepLegend": "Which one to keep",
       "moves": "What moves to the kept customer",
+      "movesNote": "These numbers count what you can see. Anything you can't see moves too.",
       "counts": {
         "contacts": "Contacts",
         "sites": "Sites",
@@ -6639,7 +6640,13 @@
         "tasks": "Tasks",
         "tags": "Tags",
         "consents": "Consents",
-        "activities": "History entries"
+        "activities": "History entries",
+        "quotes": "Quotes",
+        "orders": "Orders",
+        "projects": "Projects",
+        "documents": "Documents",
+        "products": "Products",
+        "claims": "Warranty claims"
       },
       "submitCustomers": "Merge customers",
       "submitLeads": "Merge leads",

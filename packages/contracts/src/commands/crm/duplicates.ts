@@ -56,6 +56,21 @@ export const CustomerMergeMovedDto = z
   .strict();
 export type CustomerMergeMovedDto = z.infer<typeof CustomerMergeMovedDto>;
 
+/**
+ * What a customer merge would move, for the merge question, as far as the reader sees it. A
+ * reader without the permission for a kind reads none of it, though it moves all the same, and
+ * the question says so.
+ */
+export const CustomerMergePreviewDto = CustomerMergeMovedDto.extend({
+  quotes: Count,
+  orders: Count,
+  projects: Count,
+  documents: Count,
+  products: Count,
+  claims: Count,
+}).strict();
+export type CustomerMergePreviewDto = z.infer<typeof CustomerMergePreviewDto>;
+
 export const CustomerMergeDto = z
   .object({
     id: IdSchema,

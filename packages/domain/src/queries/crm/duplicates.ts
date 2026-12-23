@@ -1,6 +1,7 @@
 import {
   AccountDuplicatesDto,
   CustomerMergeMovedDto,
+  CustomerMergePreviewDto,
   DomainError,
   DuplicatePageDto,
   DuplicateRowDto,
@@ -327,9 +328,14 @@ function countsOf(value: unknown): CustomerMergeMovedDto {
 /**
  * What folding `mergedAccountId` into `keptAccountId` would move, counted under the caller's own
  * policies, for the merge dialog to show before anyone confirms. The merge itself is refused when
- * anything it would move lies outside the caller's scope, so a person who may merge sees it all.
+ * a relationship or a lead it would move lies outside the caller's scope; a project, a paper or a
+ * product moves whether or not the caller may read it, and is counted only for one who may, so the
+ * dialog says whose numbers these are.
  */
-export async function countMergeMoves(ctx: Ctx, rawInput: unknown): Promise<CustomerMergeMovedDto> {
+export async function countMergeMoves(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<CustomerMergePreviewDto> {
   const input = parseQueryInput(PreviewCustomerMergeInput, rawInput, 'crm.duplicates.preview');
   checkPerson(ctx);
   checkPermission(ctx.principal, 'crm.lead.merge', 'team');
@@ -359,7 +365,13 @@ export async function countMergeMoves(ctx: Ctx, rawInput: unknown): Promise<Cust
       (select count(*) from opportunity_tags ot where ot.account_id = ${from}::uuid)::int as tags,
       (select count(*) from consents c
         where c.contact_id in (select contact_id from moving_contacts))::int as consents,
+      (select count(*) from quotes q where q.account_id = ${from}::uuid)::int as quotes,
+      (select count(*) from sales_orders so where so.account_id = ${from}::uuid)::int as orders,
+      (select count(*) from projects p where p.account_id = ${from}::uuid)::int as projects,
+      (select count(*) from documents d where d.account_id = ${from}::uuid)::int as documents,
+      (select count(*) from serials s where s.account_id = ${from}::uuid)::int as products,
+      (select count(*) from warranty_claims w where w.account_id = ${from}::uuid)::int as claims,
       (select count(*) from activities a where a.account_id = ${from}::uuid)::int as activities
   `)) as unknown as Record<string, number>[];
-  return CustomerMergeMovedDto.parse(row ?? {});
+  return CustomerMergePreviewDto.parse(row ?? {});
 }

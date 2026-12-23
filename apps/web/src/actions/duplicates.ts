@@ -10,7 +10,7 @@ import {
   UnmergeCustomersInput,
   type AccountDuplicatesDto,
   type CustomerMergeDto,
-  type CustomerMergeMovedDto,
+  type CustomerMergePreviewDto,
   type DuplicateCandidateDto,
   type DuplicatePageDto,
   type LeadMergeDto,
@@ -74,7 +74,7 @@ export async function listAccountDuplicates(
 /** What a customer merge would move, for the merge dialog. */
 export async function previewCustomerMerge(
   rawInput: unknown,
-): Promise<ActionResult<CustomerMergeMovedDto>> {
+): Promise<ActionResult<CustomerMergePreviewDto>> {
   return toResult('previewCustomerMerge', async () => {
     const principal = await signedIn();
     const input = parseInput(PreviewCustomerMergeInput, rawInput);
