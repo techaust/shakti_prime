@@ -5,9 +5,9 @@
 | Branch | `fix/fu-inbox-knowledge` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who decides an agent's suggestion, and reading a knowledge file |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 16, Opus 5.6 at high |
-| State | done: points 1 to 7 and the lead's two answers |
-| Next step | the lead's review |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 16, reviewed and fixed by seat 15, all Opus 5.6 at high |
+| State | fixes: all ten findings of the review fixed |
+| Next step | the lead's prep and merge |
 
 ## Brief
 The inbox offers work a role may not do, and a knowledge file cannot be read. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-public-knowledge:docs/14-reviews/2026-12-ux-audit/public-knowledge.md`, `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -210,7 +210,7 @@ All ten findings of the review are fixed; none is left to report as open. No mig
 | `knowledge.test.ts`: the archived group file in another company | failed: the reason was `file_missing` |
 | `knowledge-file-screen.test.tsx`: the archived recording's words | failed: it told the person to check file storage |
 
-The journeys' changes, and finding 2's proof in a browser, are still to run.
+**Finding 2 in a browser.** After the journeys below, the app was built with the old Ask screen and page, and only the General Manager's journey of `ask.spec.ts` was run. In all three projects its first try failed at the new step, right after Knowledge and Back: `ask.spec.ts:81`, `await expect(open.getByRole('article')).toHaveCount(2)`, expected 2, received 0. The page then showed "New conversation" and "You have not asked anything yet." The retries in the two desktop projects stopped earlier, at line 73, on "Too many attempts in a short time": Ask takes six questions a minute from one person. The phone's retry failed at line 81 again. The files were put back; the tree is the one the suite and the journeys ran on.
 
 **Checks**
 - `pnpm typecheck`, `pnpm copy-lint`, `pnpm build`, `pnpm format:check`: passed. `js-budget` passed: `/inbox` 210.8 of 211 kB, `/ask` 204.2 of 205, `/knowledge/files/[knowledgeFileId]` 202.9 of 204.
@@ -218,7 +218,8 @@ The journeys' changes, and finding 2's proof in a browser, are still to run.
 - `pnpm test`: passed (web 1,779 and 1 skipped, domain 4,252, contracts 377, db 208, ui 114).
 - `check-doc-links.py`: `bad 1`, this run file, linked from no document.
 - **`pnpm test:security`, whole, in order, on a new database: passed in one run** (29 minutes, no code changed since). Db 3,602 of 3,602 in 110 files, domain 2,768 of 2,768 in 181 files, web 758 passed and 3 skipped in 71 files.
-- Before that run web had failed or stopped three times, each time only for how it was run. `apps/web/tests/orchestrator-scan.test.ts` depends on what ran before it on the same database:
+- **Journeys**, on a new database right after its seed, production build, all three projects, `--trace off`, pictures not compared: `agents`, `ask`, `concierge`, `knowledge` and `playbook` together 92 passed, 2 skipped (the stopped agent's journey runs in one project only), none failed or retried. Then, on the same database, since they go through the changed inbox: `handover`, `triage`, `orchestrator` and `sizing-agent` together 73 passed.
+- Before the suite's whole run, web had failed or stopped three times, each time only for how it was run. `apps/web/tests/orchestrator-scan.test.ts` depends on what ran before it on the same database:
 
 | Web run | Result | Why |
 |---|---|---|
@@ -237,7 +238,8 @@ The database showed both causes. This slice changes neither the scan nor that te
 - `orchestrator-scan.test.ts` passes only after the domain suite and only once on a database (above): it should make a project in company 1 and remove what it makes. `vitest.security.config.ts` says the web suite does not depend on the order. Not this slice's files.
 - Component tests with keys, focus and held answers are new here: `apps/web/src/testing/mount.tsx`, in jsdom, which the lockfile already installs with Vitest. No package was added.
 - **Not fixed, seen on the way:** nothing on a draft's card says that the customer has written again since; that needs a new fact from the query. In Ask, deleting a conversation and choosing another before the answer comes closes the one chosen, as on `main`.
-- **Pictures for the prep lane:** the builder's list stands (`ask`, `agent-inbox`, `playbook`, and likely `finance-order-payments-accounts`, `finance-order-payments-converter`, `integration-health`, `voice-live`). This round changes no other.
+- **Pictures for the prep lane:** the builder's list stands (`ask`, `agent-inbox`, `playbook`, and likely `finance-order-payments-accounts`, `finance-order-payments-converter`, `integration-health`, `voice-live`). This round changes no other: the cards in these pictures hold no customer's message, and the question and the Edit dialog have no picture.
+- **Not run:** the comparison of pictures, which needs the Playwright image. No journey opens the archived group file, the reply's question or two crossing answers; the component and database tests do.
 
 **For the lead: the size of `/inbox`, left out of this round**
 - It is within its limit with 0.2 kB left (210.8 of 211 kB; 210.5 before this round), so what `main` brings, or a lowered limit, may put it over at the merge.
