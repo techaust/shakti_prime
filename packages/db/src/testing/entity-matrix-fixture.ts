@@ -445,6 +445,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table checklists enable trigger checklists_append_only`;
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
+      // F4: a claim's line may name its project.
+      await tx`delete from expense_lines where id::text like ${like}`;
       await tx`delete from project_assignments where id::text like ${like}`;
       await tx`delete from project_milestones where id::text like ${like}`;
       await tx`delete from projects where id::text like ${like}`;
@@ -456,7 +458,6 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table commission_accruals enable trigger commission_accruals_guard`;
       await tx`delete from commission_rules where id::text like ${like}`;
       // F4: check-ins are append-only; check-ins and claims name an employee and a file.
-      await tx`delete from expense_lines where id::text like ${like}`;
       await tx`delete from expense_claims where id::text like ${like}`;
       // FN5: runs are append-only, and a paid claim names its run.
       await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
@@ -562,6 +563,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from provider_calls where id::text like ${like}`;
       await tx`alter table provider_calls enable trigger provider_calls_no_delete`;
       await tx`delete from caller_profiles where id::text like ${like}`;
+      // The sweeps' records (sweep-records.ts): a milestone's send names a chat and its message.
+      await tx`delete from whatsapp_milestone_sends where id::text like ${like}`;
       await tx`alter table whatsapp_messages disable trigger whatsapp_messages_guard`;
       await tx`delete from whatsapp_messages where id::text like ${like}`;
       await tx`alter table whatsapp_messages enable trigger whatsapp_messages_guard`;
@@ -574,6 +577,14 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from lead_qualifications where opportunity_id::text like ${like}`;
       await tx`delete from agent_configs where id::text like ${like}`;
       await tx`delete from user_entity_roles where id::text like ${like}`;
+      // The sweeps' records: a phone names its person; an agent's run and action are append-only.
+      await tx`delete from mobile_devices where id::text like ${like}`;
+      await tx`alter table agent_actions disable trigger agent_actions_append_only`;
+      await tx`alter table agent_runs disable trigger agent_runs_append_only`;
+      await tx`delete from agent_actions where id::text like ${like}`;
+      await tx`delete from agent_runs where id::text like ${like}`;
+      await tx`alter table agent_actions enable trigger agent_actions_append_only`;
+      await tx`alter table agent_runs enable trigger agent_runs_append_only`;
       await tx`delete from users where id::text like ${like}`;
       await tx`delete from import_rows where job_id::text like ${like}`;
       await tx`delete from import_jobs where id::text like ${like}`;
@@ -662,7 +673,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from pipeline_stages where id::text like ${like}`;
       await tx`delete from pipelines where id::text like ${like}`;
       await tx`delete from teams where id::text like ${like}`;
-      await tx`delete from principals where id = ${OTHER_USER_ID}`;
+      await tx`delete from principals
+                where kind = 'user' and id::text like ${like} and id <> ${OWNER_ID}`;
     }),
   );
 }

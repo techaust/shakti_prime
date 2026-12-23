@@ -449,6 +449,7 @@
     "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "recipient_on_dnd": "This number is on the do-not-disturb list, so a sales call to it is not allowed.",
     "webhook_not_failed": "This message is not on the failed list, so there is nothing to process again. Refresh the page to see where it stands.",
+    "webhook_needs_all_companies": "This message is not filed under the company you are viewing. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
     "payload_unreadable": "The message from the other system could not be read, so it was set aside.",
     "handler_failed": "The message from the other system could not be handled after several tries.",
     "no_handler": "The message from the other system was kept. Nothing handles this kind of message yet.",
@@ -506,6 +507,10 @@
     "copilot_summary_recorded": "This call already has its summary.",
     "copilot_lead_closed": "This lead is closed, so the Co-pilot does not write a brief for it.",
     "call_recording_pending": "The call recording is not ready yet. The Co-pilot reads it again in a few minutes.",
+    "call_transcript_not_failed": "This call's transcript is already being made, or it is ready. Refresh the page to see it.",
+    "call_transcript_final": "This recording cannot be turned into text. Play the recording to hear the call.",
+    "call_recording_gone": "This call's recording is no longer kept, so it cannot be turned into text.",
+    "call_summary_in_progress": "This call is already being turned into text. Refresh the page in a minute to see it.",
     "copilot_out_of_time": "The Co-pilot ran short of time on this call. It tries again in a moment.",
     "disposition_missing": "This call outcome is no longer in use. Refresh the page and choose another.",
     "whatsapp_quote_no_chat": "This customer has no WhatsApp chat with this company yet. Send the quote by hand and record it, or wait until they write to you.",
@@ -519,8 +524,9 @@
     "whatsapp_template_mapped": "A customer update is sent with this template, so only its label can change. Choose another template for that update first.",
     "whatsapp_code_required": "A quote of this value is accepted on WhatsApp only with the code sent to the customer.",
     "dial_phone_in_use": "Another person in this company already takes calls on this number. Enter your own phone, or ask them to clear theirs from their profile.",
-    "voice_unavailable": "Talking to Shakti is not set up yet. Type your question in Ask the Business for now.",
+    "voice_unavailable": "Talking to Shakti is not working right now. Try again later.",
     "voice_cap_reached": "You have used today's time for talking to Shakti. You can talk again tomorrow.",
+    "voice_stopped": "Talking to Shakti is stopped for everyone right now.",
     "voice_session_ended": "This talk with Shakti has ended. Start a new one to go on.",
     "voice_recording_refused": "This talk with Shakti cannot keep a recording. Only a Teach session you agreed to record keeps one, once.",
     "voice_browser": "This browser cannot talk to Shakti. Open this page in a recent Chrome, Edge, Firefox or Safari.",
@@ -565,6 +571,7 @@
     "hub_holds_stock": "This hub still holds stock. Move or adjust the stock out of its bins first.",
     "hub_kind_fixed": "A hub's kind can't be changed after it is set up.",
     "hub_missing": "We couldn't find that hub. Refresh the page to see the current list.",
+    "hub_needs_all_companies": "Hubs and bins are shared by every company in the group. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
     "hub_archived": "This hub is no longer in use, so it can't be changed.",
     "bin_code_taken": "This hub already has a bin with that code. Choose a different code.",
     "bin_holds_stock": "This bin still holds stock. Move or adjust the stock out of it first.",
@@ -590,6 +597,7 @@
     "lender_name_taken": "This company already has a lender with this name.",
     "lender_missing": "We couldn't find this lender. Refresh the page and try again.",
     "device_missing": "This phone is already signed out.",
+    "device_outside_scope": "This person works in a company you are not viewing. Choose All companies at the top of the screen and try again. If you do not work in their company, ask an Executive who does.",
     "app_update_required": "This version of the field app is too old. Update it from the Play Store to carry on.",
     "invalid_credentials": "That email and password don't match. Check them and try again.",
     "totp_invalid": "That code didn't work. Check the authenticator app and type the new code.",
@@ -726,6 +734,7 @@
     "tally_snapshot_not_held": "This Tally check is no longer waiting. A newer one may have replaced it. Refresh the page.",
     "tally_company_already_mapped": "This company is already linked to a Tally company. Remove that link first.",
     "tally_connector_revoked": "This connector has been turned off. Set up a new connector instead.",
+    "tally_needs_all_companies": "The Tally connector serves every company in the group. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
     "tally_connector_no_next_key": "There is no new key waiting. Make a new key first.",
     "tally_no_release": "There is no new version of the Tally connector yet. Keep the one you have.",
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
@@ -1186,9 +1195,10 @@
     "paletteSearching": "Looking for matches",
     "paletteSearchFailed": "We couldn't search just now. Please try again in a minute.",
     "paletteFound": "{count, plural, =0 {No matches found} one {{shown} match found} other {{shown} matches found}}",
-    "paletteLeadAt": "Lead in {village}",
-    "paletteLead": "Lead",
-    "palettePerson": "Team member",
+    "paletteInputRecords": "Type a name, a number or a page",
+    "paletteInputPages": "Type the name of a page",
+    "paletteEmptyPages": "No page matches that. Try another word for it.",
+    "paletteMore": "Other pages",
     "actions": {
       "newLead": "New lead",
       "newImport": "New import",
@@ -1199,13 +1209,11 @@
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",
-    "paletteQuote": "Quote for {name}",
     "inbox": "Agent Inbox",
     "inboxWaiting": "{count, plural, one {Agent Inbox, # waiting} other {Agent Inbox, # waiting}}",
     "inboxMore": "99+",
     "inboxMoreLabel": "Agent Inbox, more than 99 waiting",
     "notificationSettings": "Notification settings",
-    "paletteOrder": "Order for {name}",
     "incomingCall": {
       "title": "Incoming call",
       "company": "For {company}",
@@ -1223,7 +1231,9 @@
       "closeLabel": "Close the incoming call"
     },
     "helpForScreen": "Help for this screen",
-    "paletteSerial": "Serial of {item}"
+    "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
+    "partRetry": "Try again",
+    "partClose": "Close"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -2050,13 +2060,58 @@
   "errorPage": {
     "title": "Something went wrong on our side",
     "body": "Please try again in a minute. If it happens again, tell your manager the reference below.",
+    "bodyNoReference": "Please try again in a minute. If it happens again, tell your manager what you were doing.",
     "retry": "Try again",
     "home": "Go to the home screen"
   },
   "notFound": {
     "title": "We couldn't find this screen",
     "body": "The link may be old or typed wrongly. Start again from the home screen.",
-    "home": "Go to the home screen"
+    "home": "Go to the home screen",
+    "looking": "Looking for this page"
+  },
+  "recordPlace": {
+    "title": {
+      "agentRun": "This agent run belongs to {company}",
+      "customer": "This customer belongs to {company}",
+      "dispatch": "This dispatch belongs to {company}",
+      "employee": "This person works for {company}",
+      "expenseClaim": "This expense claim belongs to {company}",
+      "import": "This import belongs to {company}",
+      "knowledgeFile": "This file belongs to {company}",
+      "lead": "This lead belongs to {company}",
+      "order": "This order belongs to {company}",
+      "privacyCase": "This privacy case belongs to {company}",
+      "privacyIncident": "This incident belongs to {company}",
+      "project": "This project belongs to {company}",
+      "purchaseOrder": "This purchase order belongs to {company}",
+      "quote": "This quote belongs to {company}",
+      "serial": "This item belongs to {company}",
+      "stockCount": "This stock count belongs to {company}",
+      "stockReturn": "This return belongs to {company}",
+      "warrantyClaim": "This warranty claim belongs to {company}"
+    },
+    "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",
+    "bodyNoList": "You are now viewing {chosen}. Go back to {company} to see it.",
+    "bodyAll": "Choose {company} to see it.",
+    "toList": "Go to {screen}",
+    "back": "Back to {company}",
+    "show": "Show {company}"
+  },
+  "paletteFound": {
+    "customer": "{type, select, dealer {Dealer} other {Customer}}",
+    "customerIn": "{type, select, dealer {Dealer in {village}} other {Customer in {village}}}",
+    "person": "Team member",
+    "quote": "Quote for {name}",
+    "order": "Order for {name}",
+    "project": "Project",
+    "projectFor": "Project for {name}",
+    "dispatch": "Dispatch {number}",
+    "dispatchFor": "{known, select, both {{challan} for {name}} challan {{challan} between hubs} name {For {name}} other {Between hubs}}",
+    "purchaseOrder": "Purchase order to {name}",
+    "vendor": "Vendor",
+    "vendorIn": "Vendor in {city}",
+    "serial": "Serial of {item}"
   },
   "fields": {
     "required": "Please fill this in.",
@@ -2614,7 +2669,10 @@
     "intro": "Everyone who can sign in, their role in each company and how they sign in.",
     "invite": "Invite a person",
     "caption": "Team members",
+    "groupNote": "Some people here also work in a company you are not viewing. To change their roles, suspend them, reset their authenticator app or end their sign-ins, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
     "empty": "No one else is on the team yet. Invite the first person.",
+    "onlyEmpty": "This person has no role in the company you are viewing. Show everyone, or change the company at the top of the screen.",
+    "everyone": "Show everyone",
     "columns": {
       "name": "Name",
       "email": "Email",
@@ -2999,6 +3057,9 @@
       "copilotBriefRequest": "Co-pilot brief asked for",
       "whatsappTemplateRequest": "Suggested WhatsApp follow-up sent",
       "callTranscriptAttach": "Call transcript kept",
+      "callSummaryHold": "Call set aside for its summary",
+      "callTranscriptFailure": "Call transcript failed",
+      "callTranscriptRetry": "Call transcript asked for again",
       "callTranscriptReserve": "Call transcript started",
       "quoteAcceptRemote": "Quote accepted by the customer on WhatsApp",
       "whatsappMilestoneSet": "WhatsApp customer update set up",
@@ -3007,6 +3068,7 @@
       "inboundCallRecord": "Customer's call to the company recorded",
       "ringingSignal": "Incoming call sent to the caller's screen",
       "voiceSessionStart": "Talk to Shakti started",
+      "voiceStopSet": "Talk to Shakti stopped or let start again",
       "voiceSessionToken": "Talk to Shakti kept going",
       "voiceSessionRecord": "Talk to Shakti length and spend recorded",
       "whatsappMediaExpire": "Old WhatsApp files removed",
@@ -3316,6 +3378,7 @@
       "whatsappReceived": "WhatsApp message received",
       "whatsappButtonPressed": "WhatsApp button pressed",
       "dialCompleted": "Call from the screen ended",
+      "callTranscriptRequested": "Call transcript asked for again",
       "copilotBriefRequested": "Co-pilot brief asked for",
       "inboundRinging": "Customer's call ringing a team member",
       "missedCallRecorded": "Missed call recorded",
@@ -3594,6 +3657,7 @@
       "dailySpendCap": "Daily spending limit",
       "feature": "Feature",
       "enabled": "May run",
+      "voiceStopped": "Talking to Shakti stopped",
       "sensitivity": "Who can find it",
       "sourceType": "Kind of file",
       "wholeGroup": "For every company",
@@ -3696,6 +3760,8 @@
       "callPurpose": "Kind of call",
       "numberSeries": "Calling line",
       "callStatus": "Call status",
+      "transcriptFailure": "Why there is no transcript",
+      "transcriptRetried": "Transcript asked for again",
       "endedAt": "Ended",
       "listenedAt": "Played",
       "dialPhone": "Own calling phone",
@@ -4142,6 +4208,16 @@
         "busy": "Line busy",
         "failed": "Did not go through",
         "canceled": "Stopped before answered"
+      },
+      "transcriptFailure": {
+        "service_unavailable": "The speech service did not answer",
+        "timed_out": "It took too long",
+        "unreadable": "The words could not be made out",
+        "day_limit": "The day's spending limit was reached",
+        "switched_off": "Call transcripts were switched off",
+        "too_long": "The call was too long",
+        "not_wav": "The recording's format cannot be read",
+        "recording_gone": "The recording is no longer kept"
       },
       "copilotNoteKind": {
         "brief": "Brief before the call",
@@ -5516,7 +5592,21 @@
       "sizingInBounds": "{kind} sizing, within limits",
       "sizingOutOfBounds": "{kind} sizing, outside limits",
       "play": "Play recording",
-      "recordingLabel": "Recording of the call"
+      "recordingLabel": "Recording of the call",
+      "transcript": {
+        "failed": {
+          "service_unavailable": "No transcript yet: the speech service did not answer.",
+          "timed_out": "No transcript yet: it took too long.",
+          "unreadable": "No transcript: the words could not be made out.",
+          "day_limit": "No transcript yet: the day's spending limit was reached. Try again tomorrow.",
+          "switched_off": "No transcript: call transcripts are switched off.",
+          "too_long": "No transcript: the call was too long.",
+          "not_wav": "No transcript: the recording's format cannot be read.",
+          "recording_gone": "No transcript: the recording is no longer kept."
+        },
+        "requested": "The transcript is being made again. Refresh the page in a few minutes.",
+        "retry": "Try again"
+      }
     },
     "dialogs": {
       "accountTitle": "Edit customer details",
@@ -5698,7 +5788,9 @@
       "noLimit": "No limit, so it makes no calls",
       "reached": "Reached",
       "notReached": "Not reached",
-      "otherCompany": "Another company"
+      "otherCompany": "Another company",
+      "voiceHeading": "Talk to Shakti",
+      "voice": "Spent today: {today} in {talksToday, plural, one {# talk} other {# talks}}. This month so far: {month} in {talksMonth, plural, one {# talk} other {# talks}}. The totals above leave this out."
     },
     "jobs": {
       "heading": "Scheduled upkeep",
@@ -5742,6 +5834,7 @@
       },
       "failedHeading": "Messages that failed",
       "failedIntro": "Process a message again once the cause is fixed. Each one is handled only once.",
+      "groupNote": "Some of these messages are not filed under the company you are viewing. To process them again, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
       "failedCaption": "Messages from other systems that failed, newest first",
       "empty": "No messages from other systems have failed.",
       "total": "{count, plural, one {# message failed} other {# messages failed}}",
@@ -7345,6 +7438,19 @@
         "trip": "Trip from the visit before",
         "minutes": "{count, plural, one {# minute} other {# minutes}}"
       }
+    },
+    "voice": {
+      "heading": "Talk to Shakti",
+      "spend": "Spent today: {today} in {talksToday, plural, one {# talk} other {# talks}}. This month so far: {month} in {talksMonth, plural, one {# talk} other {# talks}}.",
+      "running": "New talks may start.",
+      "stopped": "New talks are stopped for everyone.",
+      "stop": "Stop new talks",
+      "letRun": "Let talks start",
+      "stoppedToast": "New talks are stopped. A talk under way ends at its own limit.",
+      "runningToast": "Talks may start again.",
+      "chooseAll": "Choose All companies at the top to change this. It covers every company.",
+      "acrossCompanies": "Talks across several companies are counted only under All companies.",
+      "readOnly": "Only an Executive stops talks or lets them start again."
     },
     "admin": {
       "title": "Agents",
@@ -9102,7 +9208,12 @@
   "voice": {
     "title": "Talk to Shakti",
     "intro": "Ask about the business, or teach Shakti how you work, by speaking. Shakti answers aloud and shows what it hears.",
-    "notSetUp": "Talking to Shakti is not set up yet. You can type your questions in Ask the Business for now.",
+    "notSetUp": "Talking to Shakti is not set up yet.",
+    "stopped": "Talking to Shakti is stopped for everyone right now.",
+    "typed": {
+      "heading": "Type your question instead",
+      "intro": "Shakti answers in writing from the records you can see, and shows where each answer comes from."
+    },
     "minutesLeft": "{minutes, plural, =0 {No minutes left today} one {# minute left today} other {# minutes left today}}",
     "sessionLength": "A talk lasts at most {minutes, plural, one {# minute} other {# minutes}}.",
     "start": {
@@ -9134,8 +9245,16 @@
       "shakti": "Shakti",
       "noCaptions": "Start speaking. Your words and Shakti's answers appear here.",
       "holdToTalk": "Hold to talk",
-      "weakConnection": "The connection is weak. Hold the button to speak, or type below.",
+      "holdOrType": "Hold the button to speak, or type below.",
+      "fault": {
+        "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection.",
+        "voice": "Shakti cannot speak right now, so read the answers here.",
+        "reply": "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes.",
+        "network": "Your connection has been weak in this talk."
+      },
       "typeLabel": "Type instead",
+      "typeRequest": "Type what to set up",
+      "typeRequestHint": "What you type here is a task for Shakti, just like what you say. Nothing is done until you tap Confirm.",
       "send": "Send",
       "makeDrafts": "Make drafts",
       "end": "End talk",
@@ -9167,7 +9286,7 @@
     },
     "command": {
       "heading": "Waiting for you to confirm",
-      "intro": "Shakti set these up from what you said. Nothing is done until you tap Confirm.",
+      "intro": "Shakti set these up from what you said or typed. Nothing is done until you tap Confirm.",
       "cardLabel": "Spoken task",
       "chooseLabel": "Spoken task with a choice",
       "choose": "Which one did you mean?",
@@ -9769,6 +9888,7 @@
     "hubs": {
       "title": "Hubs and bins",
       "intro": "The group's hubs and the bins in each. Every company's stock is kept in these bins.",
+      "groupNote": "Hubs and bins are shared by every company in the group. To add or change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
       "empty": "No hubs are set up yet.",
       "addHub": "Add hub",
       "hubTitle": "{name} ({code})",

@@ -1,6 +1,6 @@
 {
-  "id": "9a32c131-b6c3-41a7-bc1c-3797c81a7dea",
-  "prevId": "316bc108-5060-4702-9bb6-3b4ae2504893",
+  "id": "aa20389b-4186-49f8-b8df-4931b7ff92af",
+  "prevId": "660c54c2-0f86-44d9-b950-9544e21f2d8f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13748,28 +13748,6 @@
           "method": "btree",
           "with": {}
         },
-        "files_package_label_kept_idx": {
-          "name": "files_package_label_kept_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"purpose\" = 'package_label_sheet' and \"files\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -13950,7 +13928,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'package_label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -13963,10 +13941,6 @@
         "files_account_check": {
           "name": "files_account_check",
           "value": "(\"files\".\"purpose\" = 'customer_document') = (\"files\".\"account_id\" is not null)"
-        },
-        "files_package_label_key_check": {
-          "name": "files_package_label_key_check",
-          "value": "\"files\".\"purpose\" <> 'package_label_sheet' or \"files\".\"key\" = \"files\".\"entity_id\"::text || '/package_label_sheet/' || \"files\".\"id\"::text || '.pdf'"
         },
         "files_bytes_pending_check": {
           "name": "files_bytes_pending_check",
@@ -28591,6 +28565,36 @@
           "primaryKey": false,
           "notNull": false
         },
+        "transcript_failure": {
+          "name": "transcript_failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transcript_failed_at": {
+          "name": "transcript_failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transcript_requested_at": {
+          "name": "transcript_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summary_claim_id": {
+          "name": "summary_claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summary_claimed_until": {
+          "name": "summary_claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "call_id": {
           "name": "call_id",
           "type": "uuid",
@@ -28893,6 +28897,18 @@
         "provider_calls_duration_check": {
           "name": "provider_calls_duration_check",
           "value": "\"provider_calls\".\"duration_s\" is null or \"provider_calls\".\"duration_s\" between 0 and 14400"
+        },
+        "provider_calls_transcript_failure_check": {
+          "name": "provider_calls_transcript_failure_check",
+          "value": "\"provider_calls\".\"transcript_failure\" is null or \"provider_calls\".\"transcript_failure\" in ('service_unavailable', 'timed_out', 'unreadable', 'day_limit', 'switched_off', 'too_long', 'not_wav', 'recording_gone')"
+        },
+        "provider_calls_transcript_failed_check": {
+          "name": "provider_calls_transcript_failed_check",
+          "value": "(\"provider_calls\".\"transcript_failure\" is null) = (\"provider_calls\".\"transcript_failed_at\" is null) and (\"provider_calls\".\"transcript_failure\" is null or (\"provider_calls\".\"status\" = 'completed' and \"provider_calls\".\"transcript_file_id\" is null)) and (\"provider_calls\".\"transcript_requested_at\" is null or \"provider_calls\".\"status\" = 'completed')"
+        },
+        "provider_calls_summary_claim_check": {
+          "name": "provider_calls_summary_claim_check",
+          "value": "(\"provider_calls\".\"summary_claim_id\" is null) = (\"provider_calls\".\"summary_claimed_until\" is null) and (\"provider_calls\".\"summary_claim_id\" is null or \"provider_calls\".\"status\" = 'completed')"
         }
       },
       "isRLSEnabled": false
