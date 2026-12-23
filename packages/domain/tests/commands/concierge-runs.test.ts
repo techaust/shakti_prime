@@ -706,7 +706,10 @@ describe('a customer who writes while the assistant writes its reply', () => {
       const c = await chat();
       const older = await say(c, 'I want a 5 HP pump');
       let newer: ReturnType<typeof runOn> | undefined;
-      const olderFiled = Promise.withResolvers<undefined>();
+      let olderIsFiled = (): void => undefined;
+      const olderFiled = new Promise<void>((resolve) => {
+        olderIsFiled = resolve;
+      });
       const first = await runOn(
         c,
         older,
@@ -716,13 +719,13 @@ describe('a customer who writes while the assistant writes its reply', () => {
             c,
             msg,
             deps(c, [reply(TEXT)], undefined, () =>
-              filed === 'first' ? olderFiled.promise : Promise.resolve(),
+              filed === 'first' ? olderFiled : Promise.resolve(),
             ),
           );
           if (filed === 'last') await newer;
         }),
       );
-      olderFiled.resolve(undefined);
+      olderIsFiled();
       const second = await newer;
       const answers = await answersOf(c);
       expect(answers.get(first.runs.reply?.inboxItemId ?? '')).toMatchObject({

@@ -89,26 +89,33 @@ export function ClaimEditor({
    * that spend, or the receipt or job it was refused for, has left the form meanwhile, the answer
    * stays as it is: it names nothing the form shows, so its sentence stands under the form.
    */
-  const naming =
-    (send: typeof createExpenseClaim) => async (claim: SentClaim, idempotencyKey?: unknown) => {
-      const answer = await send(claim, idempotencyKey);
-      const about = answer.ok ? undefined : refusedSpend(answer.field, claim.lines);
-      if (about === undefined) return answer;
-      const { line, part } = about;
-      const name = partName(line, part);
-      if (!spends.current.some((l) => partName(l, part) === name)) return answer;
-      if (part === 'receiptFileId') {
-        setRefused((all) =>
-          new Map(all).set(line.id, {
-            receipt: line.receiptFileId,
-            times: (all.get(line.id)?.times ?? 0) + 1,
-          }),
-        );
-      }
-      return { ...answer, field: name };
-    };
-  const create = useCommand(naming(createExpenseClaim));
-  const update = useCommand(naming(updateExpenseClaim));
+  const sendNamed = async (
+    send: typeof createExpenseClaim,
+    claim: SentClaim,
+    idempotencyKey: unknown,
+  ) => {
+    const answer = await send(claim, idempotencyKey);
+    const about = answer.ok ? undefined : refusedSpend(answer.field, claim.lines);
+    if (about === undefined) return answer;
+    const { line, part } = about;
+    const name = partName(line, part);
+    if (!spends.current.some((l) => partName(l, part) === name)) return answer;
+    if (part === 'receiptFileId') {
+      setRefused((all) =>
+        new Map(all).set(line.id, {
+          receipt: line.receiptFileId,
+          times: (all.get(line.id)?.times ?? 0) + 1,
+        }),
+      );
+    }
+    return { ...answer, field: name };
+  };
+  const create = useCommand((claim: SentClaim, key?: unknown) =>
+    sendNamed(createExpenseClaim, claim, key),
+  );
+  const update = useCommand((claim: SentClaim, key?: unknown) =>
+    sendNamed(updateExpenseClaim, claim, key),
+  );
   const submit = useCommand(submitExpenseClaim);
   const pending = create.pending || update.pending || submit.pending;
   const failure = create.failure ?? update.failure ?? submit.failure;
