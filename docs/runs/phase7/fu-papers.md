@@ -5,9 +5,9 @@
 | Branch | `fix/fu-papers` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what customers, vendors and the electricity company read |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and build on seat 17, Opus 5.6 at high |
-| State | built: all ten points |
-| Next step | review |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check, build and fix round on seat 17, Opus 5.6 at high; review on seat 4, Opus 5.6 at high |
+| State | built: all ten points; the review's six findings fixed |
+| Next step | prep and integration |
 
 ## Brief
 The look of the papers is the design proposal's; this slice repairs what they say, cut off or leave out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-print-mail:docs/14-reviews/2026-12-ux-audit/print-mail.md`. **Needs:** nothing unmerged.
@@ -160,6 +160,44 @@ A run on a fresh database, before any journey, settles it; CI's is one.
 2. **Scanning a package's label answers "unknown".** It is not in this slice.
 3. `print/documents.ts` changes in this lane only so that the proof page gets the UPI ID (13 lines added, 3 removed); `render-job.ts` is not changed in this lane.
 4. Help pages: three lines, for Companies, Dispatch and Stock.
+
+### 23-12-2026, seat 17 (cloud): fixes
+All six findings of the review of `374b704da` are fixed. The security suite is green in one whole run on the slot's fresh database, before any journey.
+
+| # | What changed |
+|---|---|
+| 1 | The dialog that records the net meter's approval names what the handover kit will print without; the dialog that records the subsidy no longer does. phase4.md says which dialog of each flow shows it. Two journeys in `project-handover.spec.ts` open the dialogs as the General Manager, on two new seeded projects: one at the net meter's approval with a delivered panel whose item has no warranty months and no commissioning report filed, one waiting for the subsidy. Both fail on the dialogs as they were before this fix (built and run) and pass now, in the three browser projects. |
+| 2 | An office line prints in one piece after the country's code: 0141 2345678 is "+91 1412345678" on the papers and in the Edit dialog (`print/company-phone.ts`). A mobile is grouped as before. |
+| 3 | The longest package label is now tested at the real limit, a place of 551 characters. One smaller step (about 5 pt) holds it with the customer's name whole: 42.8 mm of the 50 in Chromium. A name is cut only when it and the place are both at the limit and in capitals. |
+| 4 | The comment says the count is close, not exact, and what takes in the difference. |
+| 5 | The first column of both worksheets wraps, so a long name and "Standard working days in a month" are whole. Drawn through LibreOffice: the rows grow by themselves. Not opened in Excel. |
+| 6 | Both comments are corrected. |
+
+**Tests added:** 5 cases: web units 2 (`company-phone.test.ts`), domain unit 1 (`salary-sheet-file.test.ts`), and the 2 journeys above; `labels.test.ts` also asserts that only a serial label's item name may be cut, and `admin.spec.ts` expects the new form of an office line.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, on the fresh database | exit 0: db 3554 pass, domain 2755 pass, web 751 pass and 3 skipped. It ran on `7ee1112f2`; after it only the approval dialog, the company's phone form, journey seeds and one unit test changed |
+| `pnpm typecheck`, `pnpm format:check`, `pnpm copy-lint` | pass |
+| ESLint on `apps/web` and `packages/domain/src/hr` | pass |
+| Unit tests, every workspace, uncached | 12 tasks pass (web 1781, domain 4254, contracts 380, db 208) |
+| `pnpm build`, `js-budget` | pass, 137 pages within budget |
+| Journeys `admin`, `dispatch`, `project-handover`, `subsidy`, `discom-packs`, `channels`, `print`, `print-pdf`, three projects, pictures not compared | 114 passed, 34 skipped (the specs that run in one project only), 0 failed |
+| `check-doc-links.py` | one line: this run file is an orphan until a page links it, as before |
+
+The first typecheck, ESLint, JavaScript budget and seed runs failed on this round's own mistakes (a field the approval did not carry, an unneeded `?.`, 13 bytes, a project number already in use); each is fixed and ran again.
+
+**Assumptions**
+1. An office line is written without a space after its area code, because that code can be two, three or four digits long.
+2. Only the company's own number changes. Staff screens still group any Indian number in fives, since `formatPhone()` also shows the 140 and 160 series, and is loaded by most pages.
+
+**For the lead**
+1. **`/inventory/surplus` is 6 bytes under its JavaScript budget of 229 kB** (228,994 bytes), so the merge with `main` may tip it over. This round adds nothing to that page and no budget was raised.
+2. The approval journey stops before recording the approval: that would add a running contract to the CMC register, which another journey pictures. That the approval makes the kit is tested in the domain (`project-handover.test.ts`).
+3. `subsidy-panel.tsx` differs only by the two dialogs' note and the project's id the approval dialog needs for it; git merges it with `fix/fu-projects-truth` without a conflict there.
+4. No baseline was made. The new seed rows are two projects, their orders and customers, and one delivered dispatch of company 1.
 
 ## Review
 
