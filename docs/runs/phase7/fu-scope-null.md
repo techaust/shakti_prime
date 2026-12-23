@@ -133,6 +133,18 @@ No band of the new form, in these or in the seven cases left out (orders written
 
 ## Review
 
-### 23-12-2026, seat 12: the second review (in progress)
+### 23-12-2026, seat 12: notes of the second review, stopped by the lead before it was finished
 
-So far, on the slot: the catalogue's test sees a new right-decider written `stable` (sql, plpgsql, a set) and does not see one with no volatility named, one answering text, a two-column table, or one that reads its row first. No null was found by data in the functions as they stand. The plans at volume are still to measure.
+So far, on the slot: the catalogue's test sees a new right-decider written `stable` (sql, plpgsql, a set) and does not see one with no volatility named, one answering text, a two-column table, or one that reads its row first. No null was found by data in the functions as they stand.
+
+**Raw results, handed over by the seat for whoever takes the review.** The reviewer was stopped before writing findings, so nothing below is ranked or checked a second time, and there is no verdict.
+
+- **Faults put into the listed functions** (each on a throwaway database, `right-deciders.test.ts` run after it):
+  - the test failed, as it should, for the old `scope_ok()`, `caller_profile_manages`, `attendance_covers`, `project_is_mine` (sql), and `is_agent_request` written with `nullif`;
+  - the test still passed for `stock_count_hides` with `coalesce` taken off `app.entity_ids()`, for `project_is_mine` rewritten in plpgsql to read its row first and answer `owner = app.user_id()`, and for `is_agent_request` with its `coalesce` taken off. Not shown: that each of these three can really answer null for the test's request, which decides whether it is a miss of the test.
+- **New functions of the kind:** seen when written `stable` in sql, in plpgsql or as `setof boolean`, and through an operator in `app`. Not seen: plpgsql with no volatility named, one answering text, `returns table(ok boolean, why text)`, a `void` definer that negates an operator inline, and plpgsql that reads its row first and returns false when there is none.
+- **Volume** (100,000 leads and customers, 33,333 orders, 60 owners in 6 teams; 52 runs an arm, the old and new forms taken in turn): at p50 the board, leads, orders, customers and writes are within about 2.6 ms between old and new for a tele-caller, a team lead (one company, and All) and an Executive. At p95 the team lead's orders were 66.9 ms old and 102.9 new (one company), 73.6 and 85.5 (All), and the Executive's 91.8 and 102.3. One case stands out at p50: `lead_phone_status()` over 500 numbers as an Executive, 13.2 and 13.4 ms in two old arms against 22.3 new. The other roles show no such step there (about 20 ms in each arm). Its cause was not looked for.
+- **What a person reads:** under All companies a team lead who merges, undoes a merge or adds a lead for a number of a colleague's reads "A colleague already looks after this customer. Ask your team lead to pass this lead to them.", though the reader is the team lead. With one company chosen, the same merges on a team member's customer go through.
+- **Handing on one's own lead whose customer another team holds,** under All companies, was refused as `forbidden` from a database error (42501). The sentence a person reads for it was not checked.
+
+Not done: the order of the ten rows of the table checked by data was not written down, and no suite was run in full on the final state of this slot.
