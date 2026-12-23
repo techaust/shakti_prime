@@ -235,4 +235,8 @@ Between runs 2 and 3 this lane started a whole run and stopped it, to take the s
 
 Every point stands as built. **The seat session makes the fresh database on 54331 now** (`fresh-db.sh`, on that slot's own database), starts the lane again, and the proof of point 15 runs as asked: the seed, then the whole suite twice, never stopped. If a case still fails for the age of the database, mend it in the same way and say so. The two gaps of `shadow-pack` (the end of the Concierge report's period, a reply sent after the customer wrote again) get a case each here if each is a few lines; else they are named as a follow-up. Then take `main` in, and `report: fu-aged-suites done`.
 
+### 24-12-2026, the lead: one more, found by GitHub's run
+
+`packages/domain/tests/queries/search-records.test.ts` (`DIGITS`, five random digits; the case "a customer by a name spelt differently, a contact, a village or the end of a phone") expects one customer alone, and another suite's phone can end the same (run 51439581679 on `feat/vs-leads`). Draw digits that no phone in the database ends with, or judge by the ids the file made, and keep what the case proves: a customer whose number does not end so is not found.
+
 ## Review
