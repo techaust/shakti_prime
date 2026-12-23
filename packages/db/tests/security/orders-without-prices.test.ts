@@ -76,9 +76,7 @@ describe('the definers of an order without its price', () => {
     }
     const nowhere = principalFor('inventory_manager', []);
     for (const [name, statement] of Object.entries(CALLS)) {
-      const rows = await asPrincipalOn(nowhere, 'app_user', ({ tx }) =>
-        tx.execute(statement),
-      ).catch(() => []);
+      const rows = await asPrincipalOn(nowhere, 'app_user', ({ tx }) => tx.execute(statement));
       expect({ name, rows: [...(rows as unknown as unknown[])] }).toEqual({ name, rows: [] });
     }
   });

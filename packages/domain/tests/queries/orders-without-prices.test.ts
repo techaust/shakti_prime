@@ -315,6 +315,14 @@ describe('who reads the orders without their prices, and which', () => {
     }
   });
 
+  it('answers a request of no company with no order', async () => {
+    const nowhere = await createTestPrincipal('inventory_manager', []);
+    expect(nowhere.entityIds).toEqual([]);
+    expect(await listed(nowhere)).toEqual([]);
+    expect(await search(nowhere, `R${tag}`)).toEqual([]);
+    await expect(read(nowhere, ids.main)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
   it('never an agent, the platform or a voice session', async () => {
     const others = sweepPrincipals(E, ['executive', 'inventory_manager']).filter(
       (p) => !isPersonOwn(p.principal),
