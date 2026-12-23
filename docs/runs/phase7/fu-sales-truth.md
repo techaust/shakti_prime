@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | all ten points built; `pnpm test:security` passed on an empty database; the `/leads` weight on `phone` still to be run on another |
-| Next step | the seat makes the slot an empty database, then the builder seeds it, runs the `/leads` weight and price-list journeys and reports done |
+| State | done: all ten points built; Duplicates under All companies reported, not built |
+| Next step | the lead's review, then the prep: `main` taken in and the Linux pictures checked |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -51,9 +51,7 @@ Lists that hide rows without saying so, and buttons that offer the wrong next st
 
 ## Report
 
-### 23-12-2026 (UTC), seat 7: built, needs a fresh database
-**One check is left:** the `/leads` document weight on `phone`, on an empty database freshly seeded for the journeys.
-
+### 23-12-2026 (UTC), seat 7: done
 Built on the seat's VM, on the slot's own Postgres (54331). **No migration, policy, permission or definer changed**, and the credit rule is the same. No new layout or component: the order page gains one section made of the dispatch sheet's own parts, and nothing moved. No point was already fixed.
 
 **What changed, point by point**
@@ -106,9 +104,18 @@ Built on the seat's VM, on the slot's own Postgres (54331). **No migration, poli
 - The slice changes none of these four files, and all four pass in the third run. No row was removed by hand.
 
 **Journeys**, with `--ignore-snapshots`: 16 specs (`orders uat price-master leads customers duplicates messages dispatch-gates dispatch catalogue quotes reservations returns concierge targets converting`) on `desktop-dark` and `phone`: 232 passed, 3 failed.
-- Two of the three were my new price-list journey looking for the wrong button name. Fixed, and passed on `desktop-light` and `phone`.
-- The third is `/leads` on `phone`: 55.2 kB of HTML against its 55 kB document budget. The page sends none of this slice's words, and by then the database held the leads of several runs, so I take it for an aged list. I did not run it on a fresh database; CI will. The room there is thin whoever's change comes next.
-- After those runs I changed `messaging.ts`, `messages-screen.tsx`, `waiting.ts` and a journey's last step, and re-ran only the nine journeys above, on `desktop-light`.
+- Two of the three were my new price-list journey looking for the wrong button name. Corrected, and passed on a freshly seeded database on `desktop-dark` and `phone` (25 passed with the sign-ins).
+- The third was `/leads` on `phone`: 55.2 kB of HTML against its 55 kB document budget, on a database holding several runs' leads. **The slice does not make the page heavier**, and the limit is not changed:
+
+| `/leads` on `phone`, gzip | This slice | Before it (`05b5fee86`) |
+|---|---|---|
+| Freshly seeded | 49.4 kB, passes | not measured |
+| After every spec up to `leads.spec.ts`, as CI orders them (125 leads) | 54.1 kB (54,087 bytes), passes | 54.1 kB (54,085 bytes) |
+
+  Both builds sent the same 311,378 bytes before compression, on the same data. The room left is under 1 kB and grows smaller with each lead a journey adds, so the next journey that adds leads to the tele-caller's list may fail this check; that was so before this slice.
+- The run of every spec up to `leads.spec.ts` on `phone`: 207 passed, 8 skipped, none failed. `leads` and `price-master` again on the final build, `desktop-dark` and `phone`: 45 passed.
+- The virtual machine restarted during the comparison, with the older code checked out. The worktree was put back to the pushed commit, both builds were made again, and nothing of the older code is committed.
+- After the 16-spec run I changed `messaging.ts`, `messages-screen.tsx`, `waiting.ts` and a journey's last step. The final code then passed the nine journeys above on `desktop-light`, and the runs named in this list. The specs of the 16 that come after `leads` by name, except `price-master`, were not run again in full on `desktop-dark` and `phone`.
 
 **Pictures were not checked.** This VM draws text differently from the Playwright image, so every picture reached failed here, on untouched screens too (Tax rates). By reading, no baseline should change: the changed parts are masked, empty or closed in them. The seed now makes one more order and one more pump per project in company 1, so the prep should run the pictures of stock, dispatch and inventory home with the rest.
 
