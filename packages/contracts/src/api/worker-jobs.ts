@@ -195,10 +195,11 @@ export const PdfRenderJob = z
   .strict();
 export type PdfRenderJob = z.infer<typeof PdfRenderJob>;
 
+/** `pages` and `bytes` are 0 when a job done printed nothing: a guide another release asked for. */
 export const PdfRenderResult = workerResult({
   fileId: IdSchema,
-  pages: z.number().int().min(1),
-  bytes: z.number().int().min(1),
+  pages: Count,
+  bytes: Count,
 });
 export type PdfRenderResult = z.infer<typeof PdfRenderResult>;
 

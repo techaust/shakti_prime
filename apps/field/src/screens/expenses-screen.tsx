@@ -1,22 +1,27 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
+  claimUnsaved,
   draftProblem,
   EXPENSE_CATEGORIES,
   keepReceipt,
   moneyText,
+  NO_CLAIM,
+  rupees,
   saveClaim,
-  type DraftClaim,
   type DraftLine,
   type DraftProblem,
+  type OpenClaim,
 } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
+import { useDraft } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
 import { useCaptureRecords } from '../capture/records';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
-import { Choice } from './check-in-screen';
+import { Choice, jobChoice } from './check-in-screen';
 
 const STATE_KEYS: Record<string, MessageKey> = {
   draft: 'expenses.states.draft',
@@ -40,20 +45,25 @@ const istDay = (at: Date) => new Date(at.getTime() + 330 * 60_000).toISOString()
  * My expenses (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07): the person's claims with each
  * one's state, and a claim made or changed while it is a draft: lines with their category, day,
  * amount, job or office spending and receipt photo, then sent for approval, which needs a receipt
- * on every line. Made with no signal, a claim is kept on the phone and sent later (FLD-01).
+ * on every line. A claim names its company, chosen by a person of several before anything else in
+ * it. Made with no signal, a claim is kept on the phone and sent later (FLD-01); one being filled
+ * stays through a lock, and leaving it unsaved asks first.
  */
 export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture }) {
   const engine = useSyncEngine();
   const [version, setVersion] = useState(0);
   const records = useCaptureRecords(engine, version);
   const status = useSyncStatus(engine);
-  const [draft, setDraft] = useState<DraftClaim | undefined>(undefined);
-  const [localPhotos, setLocalPhotos] = useState<ReadonlySet<string>>(new Set());
+  const work = useDraft(engine, 'claim', null, NO_CLAIM);
+  const { claim: draft, localPhotos } = work.value;
+  const [leaving, setLeaving] = useState(false);
   const [cameraFor, setCameraFor] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<DraftProblem | undefined>(undefined);
   const [saved, setSaved] = useState<'draft' | 'sent' | undefined>(undefined);
   const [saving, setSaving] = useState(false);
-  const company = records.companies[0]?.entityId;
+  const several = records.companies.length > 1;
+  const companyName = (entityId: number | null) =>
+    records.companies.find((c) => c.entityId === entityId)?.name;
 
   const newLine = (): DraftLine => ({
     id: engine.newRecordId(),
@@ -64,24 +74,47 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
     receiptFileId: null,
     projectId: null,
   });
+  const edit = (update: (claim: OpenClaim) => OpenClaim) => {
+    work.change((now) => (now.claim === null ? now : { ...now, claim: update(now.claim) }));
+  };
   const change = (id: string, patch: Partial<DraftLine>) => {
-    setDraft((d) =>
-      d === undefined
-        ? d
-        : { ...d, lines: d.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) },
-    );
+    edit((claim) => ({
+      ...claim,
+      lines: claim.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+    }));
+  };
+  const open = (claim: OpenClaim) => {
+    setSaved(undefined);
+    setProblem(undefined);
+    setLeaving(false);
+    work.change(() => ({ claim, saved: claim, localPhotos: [] }));
+  };
+  const leave = () => {
+    setLeaving(false);
+    setProblem(undefined);
+    work.clear();
   };
 
   const save = (submit: boolean) => {
-    if (draft === undefined) return;
-    const found = draftProblem(draft, submit);
+    if (draft?.entityId == null) return;
+    const claim = { ...draft, entityId: draft.entityId };
+    const found = draftProblem(claim, submit);
     setProblem(found);
+    setLeaving(false);
     if (found !== undefined) return;
     setSaving(true);
-    void saveClaim(engine, draft, { submit, localPhotos })
+    void saveClaim(engine, claim, { submit, localPhotos: new Set(localPhotos) })
       .then(() => {
         setSaved(submit ? 'sent' : 'draft');
-        setDraft(submit ? undefined : { ...draft, known: true });
+        if (submit) work.clear();
+        else {
+          // What was typed again while it was being saved stays, and is not saved yet.
+          work.change((now) => ({
+            ...now,
+            claim: now.claim === null ? null : { ...now.claim, known: true },
+            saved: { ...claim, known: true },
+          }));
+        }
         setVersion((v) => v + 1);
       })
       .finally(() => {
@@ -89,22 +122,23 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
       });
   };
 
-  if (cameraFor !== undefined && draft !== undefined) {
+  if (!work.ready) return <Screen title={t('expenses.title')}>{null}</Screen>;
+
+  if (cameraFor !== undefined && draft?.entityId != null) {
+    const { entityId } = draft;
     return (
       <Screen title={t('expenses.receiptTitle')}>
         <capture.Camera
           facing="back"
-          onTaken={(taken) => {
-            const line = cameraFor;
-            setCameraFor(undefined);
-            void keepReceipt(engine, {
-              entityId: draft.entityId,
+          onTaken={async (taken) => {
+            const photoId = await keepReceipt(engine, {
+              entityId,
               photo: taken,
               at: capture.now().toISOString(),
-            }).then((photoId) => {
-              setLocalPhotos((s) => new Set([...s, photoId]));
-              change(line, { receiptFileId: photoId });
             });
+            work.change((now) => ({ ...now, localPhotos: [...now.localPhotos, photoId] }));
+            change(cameraFor, { receiptFileId: photoId });
+            setCameraFor(undefined);
           }}
           onCancel={() => {
             setCameraFor(undefined);
@@ -114,10 +148,70 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
     );
   }
 
-  if (draft !== undefined) {
+  if (draft !== null) {
+    const name = companyName(draft.entityId);
+    // The receipts are filed under the claim's company as they are taken, so it stays with them.
+    const choosing = several && !draft.known && draft.lines.every((l) => l.receiptFileId === null);
+    const close = leaving ? (
+      <>
+        <Notice>{t('expenses.leaveUnsaved')}</Notice>
+        <Button
+          label={t('expenses.stay')}
+          onPress={() => {
+            setLeaving(false);
+          }}
+        />
+        <Button variant="secondary" label={t('expenses.leave')} onPress={leave} />
+      </>
+    ) : (
+      <Button
+        variant="secondary"
+        label={t('expenses.close')}
+        onPress={() => {
+          if (claimUnsaved(work.value)) setLeaving(true);
+          else leave();
+        }}
+      />
+    );
+    const company = choosing ? (
+      <View className="gap-2" accessibilityRole="radiogroup">
+        <Body>{t('expenses.whichCompany')}</Body>
+        {records.companies.map((c) => (
+          <Choice
+            key={c.entityId}
+            label={c.name}
+            selected={c.entityId === draft.entityId}
+            onPress={() => {
+              if (c.entityId === draft.entityId) return;
+              // A job is one company's: the spends keep everything but the job of the other.
+              edit((claim) => ({
+                ...claim,
+                entityId: c.entityId,
+                lines: claim.lines.map((l) => ({ ...l, projectId: null })),
+              }));
+            }}
+          />
+        ))}
+      </View>
+    ) : name === undefined ? null : (
+      <Body>{t('expenses.company', { company: name })}</Body>
+    );
+    if (draft.entityId === null) {
+      return (
+        <Screen title={t('expenses.claimTitle')}>
+          {company}
+          {close}
+        </Screen>
+      );
+    }
     return (
       <Screen title={t('expenses.claimTitle')}>
+        {company}
+        {several && !choosing && !draft.known ? (
+          <Body muted>{t('expenses.companyKept')}</Body>
+        ) : null}
         {problem === undefined ? null : <Notice>{t(PROBLEM_KEYS[problem])}</Notice>}
+        <NotKept draft={work} />
         {saved === 'draft' ? <Notice tone="info">{t('expenses.savedDraft')}</Notice> : null}
         {draft.lines.length === 0 ? <Body muted>{t('expenses.noLines')}</Body> : null}
         {draft.lines.map((line, index) => (
@@ -174,7 +268,7 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
                 .map((v) => (
                   <Choice
                     key={v.projectId}
-                    label={v.label === '' ? t('checkIn.aJob') : v.label}
+                    label={jobChoice(v)}
                     selected={line.projectId === v.projectId}
                     onPress={() => {
                       change(line.id, { projectId: v.projectId });
@@ -198,7 +292,10 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
               variant="secondary"
               label={t('expenses.removeLine')}
               onPress={() => {
-                setDraft({ ...draft, lines: draft.lines.filter((l) => l.id !== line.id) });
+                edit((claim) => ({
+                  ...claim,
+                  lines: claim.lines.filter((l) => l.id !== line.id),
+                }));
               }}
             />
           </View>
@@ -207,7 +304,8 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
           variant="secondary"
           label={t('expenses.addLine')}
           onPress={() => {
-            setDraft({ ...draft, lines: [...draft.lines, newLine()] });
+            const line = newLine();
+            edit((claim) => ({ ...claim, lines: [...claim.lines, line] }));
           }}
         />
         <Button
@@ -225,14 +323,7 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
             save(false);
           }}
         />
-        <Button
-          variant="secondary"
-          label={t('expenses.close')}
-          onPress={() => {
-            setDraft(undefined);
-            setProblem(undefined);
-          }}
-        />
+        {close}
       </Screen>
     );
   }
@@ -246,18 +337,17 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
       <Button
         label={t('expenses.newClaim')}
         onPress={() => {
-          if (company === undefined) return;
-          setSaved(undefined);
-          setProblem(undefined);
-          setDraft({
+          const [first] = records.companies;
+          if (first === undefined) return;
+          open({
             id: engine.newRecordId(),
-            entityId: company,
+            entityId: several ? null : first.entityId,
             known: false,
             lines: [newLine()],
           });
         }}
       />
-      {company === undefined ? <Body muted>{t('expenses.noCompany')}</Body> : null}
+      {records.companies.length === 0 ? <Body muted>{t('expenses.noCompany')}</Body> : null}
       {records.claims.length === 0 ? (
         <View className="gap-2 rounded-lg border border-border bg-surface p-6">
           <Body>{t('expenses.emptyTitle')}</Body>
@@ -269,13 +359,14 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
         const state = String(claim.state);
         const label = t('expenses.claimRow', {
           day: String(claim.createdAt).slice(0, 10),
-          total: String(claim.total),
+          total: rupees(String(claim.total)),
           count: lines.length,
         });
-        const open = () => {
-          setSaved(undefined);
-          setProblem(undefined);
-          setDraft({
+        const stateText = t(STATE_KEYS[state] ?? 'expenses.states.submitted');
+        const name = several ? companyName(Number(claim.entityId)) : undefined;
+        const caption = name === undefined ? stateText : `${stateText} · ${name}`;
+        const openDraft = () => {
+          open({
             id: claim.id,
             entityId: Number(claim.entityId),
             known: true,
@@ -294,15 +385,13 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
           <Pressable
             key={claim.id}
             accessibilityRole={state === 'draft' ? 'button' : 'text'}
-            accessibilityLabel={`${label} ${t(STATE_KEYS[state] ?? 'expenses.states.submitted')}`}
+            accessibilityLabel={`${label} ${caption}`}
             disabled={state !== 'draft'}
-            onPress={open}
+            onPress={openDraft}
             className="gap-1 rounded-lg border border-border bg-surface p-4"
           >
             <Text className="text-body-phone text-text">{label}</Text>
-            <Text className="text-caption text-text-muted">
-              {t(STATE_KEYS[state] ?? 'expenses.states.submitted')}
-            </Text>
+            <Text className="text-caption text-text-muted">{caption}</Text>
           </Pressable>
         );
       })}

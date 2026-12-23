@@ -15,6 +15,7 @@ import { transition } from '../../state-machines/define-machine';
 import { documentFilingMachine } from '../../state-machines/machines/document-filing';
 import { requireEntity } from '../crm/opportunity-shared';
 import { personActor } from '../projects/project-shared';
+import { assertKindAccepted } from './documents';
 import { intakeRecordOf } from './intake';
 import { readWaitingIntake } from '../../queries/documents/queue';
 
@@ -55,8 +56,10 @@ export const fileDocumentIntake = defineCommand({
     if (waiting.sensitive && !isSensitiveKind(input.kind)) {
       throw new DomainError('validation_failed', 'the file is an identity or bank paper', {
         reason: 'document_identity_kind',
+        issues: [{ path: 'kind', message: 'document_identity_kind' }],
       });
     }
+    await assertKindAccepted(ctx, input);
     const { to } = transition(documentFilingMachine, intakeRecordOf(waiting, true), 'file', {
       actor: personActor(ctx),
       now: ctx.now,
