@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the visit schedule and a project's end |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | built, reviewed (seat 7) and its seven findings fixed, seat 11, Opus 5.6 at high |
-| Next step | the lead answers the question on finding 3 (end of the Report section), then prep |
+| State | built, reviewed (seat 7), its seven findings fixed, and prepped on `main` `abe37e9fa`, seat 11, Opus 5.6 at high |
+| Next step | the lead takes in the `main` of the day (it has a 0415 of its own since this prep) and opens the pull request |
 
 ## Brief
 A PM Surya Ghar project cannot be given a visit, and several steps cannot be taken back. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-projects:docs/14-reviews/2026-12-ux-audit/projects.md`. **Needs:** nothing unmerged.
@@ -296,3 +296,67 @@ By Opus 5.6 at high, on `3caef3b49` (code as of `3a4ba50d7`). **No critical or h
 - **No journey was run and no screen was opened:** this session cannot sign in. I read the changed specs: `project-visits`, `projects`, `schedule`, `visits`, `subsidy`, `document-collection`, `qc-costs` and `orchestrator`. Their assertions can fail and none was weakened. One wait in `project-visits`, up to 30 seconds, is there because a visit cannot start in the past.
 - **Layout, axe, and light, dark and phone width:** not seen. The slice changes no baseline picture, so the prep lane's new ones are the first to look at, with the long project number on a phone that the report names.
 - Whole-repository lint, typecheck, build and the page budgets: the builder's results, not repeated.
+
+## Integration
+
+### Integration prep, 23-12-2026, seat 11 (lane 564)
+By Opus 5.6 at high, in the seat's cloud VM. **Prepped on `main` `abe37e9fa`, with every check and journey passed. `main` has moved since, so the two migrations must be renumbered once more.**
+
+**What the lead does next.** `main` is now at `fc61968fd`, and fu-field-jobs has taken 0415. As the lane says, I did not take it in.
+- **A trial merge with `fc61968fd`, nothing kept,** conflicts only in the migration journal, the 0415 snapshot, `docs/data/data-dictionary.md` and `docs/data/erd.md`. The two migrations then become 0416 and 0417.
+- "0286, 0416" in the `app.schedule_slots_guard()` row of `docs/05-database.md` then becomes "0286, 0417". It is the one place that cites a number.
+- fu-field-jobs also changed three files this slice changed: `today-screen.tsx`, `job-screens.test.tsx` and `fake-office.ts` in `apps/field/src`. They merge without a conflict, and I read the merged `today-screen.tsx`: it keeps both changes. The merged tree was not typechecked or tested.
+- The branches of fu-hr-leave and fu-finance-speed also hold migrations numbered 0415 or 0416.
+
+**The change of copy** (`5c1f29e7e`): `jobs.noVisits` reads "You have no visits booked for this job." No test asserted the old words. I searched the app, the help files and the documents: no other sentence promises a project's visits on the phone.
+
+**The merge** (`3ffe70ca4`).
+- **Migrations:** 0414 and 0415 became `0415_fu_subsidy_visits` and `0416_fu_subsidy_visits_guard`, with their SQL unchanged. `pnpm db:generate` reports no changes, and `pnpm db:docs` was run.
+- **Conflicts:** the four generated files the trial merge named, all written again by the scripts.
+
+**Checked beyond the conflicts.**
+
+| What | Result |
+|---|---|
+| `app.schedule_slots_guard()` | `main`'s only definition is 0286. This one differs from it only in the lines on the stage |
+| Checks on `schedule_slots` | Two new ones. No check of `main` is redefined |
+| Foreign keys | None added or changed. `milestone_id` only becomes nullable |
+| `visit-propose.ts` | Keeps `main`'s `lockVisitPicks()`, before the first check, and this slice's `subsidyStage: null` |
+| Both `en.json` files | No key twice, none changed by both sides, and every change of both sides is there |
+| `packages/domain/src/index.ts` | Both sides' exports are there |
+| The schedule's contracts, the journeys' users and seed | `main` did not change them |
+
+**`integrate.sh`, in four parts.** Each ended `INTEGRATION PARTIAL`, with every step at `rc=0`. Nothing had to be fixed. Only pictures and this file changed after them.
+
+| Part | Verdict line | Counts |
+|---|---|---|
+| 1 | `INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | |
+| 2 | `INTEGRATION PARTIAL (unit)` | 12 tasks. domain 4,266; web 1,765 with 1 skipped; contracts 378; db 208; field 186; tally-connector 148 with 1 skipped; tokens 146; ui 110; voice-agent 62; voice 51; copy-lint 20 |
+| 3 | `INTEGRATION PARTIAL (security dbverify)` | db 3,556; domain 2,763; web 781 with 3 skipped |
+| 4 | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | 137 pages within budget (project page 242.3 of 243 kB, schedule 229.7 of 231); 28 commits scanned, no leaks |
+
+**Journeys and Linux baselines:** the whole set, one run a project, each on a fresh database, with `--update-snapshots=changed`. No journey failed or was flaky. **The comparing run was not made: it is CI's, on the pull request.**
+
+| Project | Journeys | Pictures changed | New |
+|---|---|---|---|
+| desktop-light | 419 passed, 2 skipped | 15 | 0 |
+| desktop-dark | 398 passed, 23 skipped | 15 | 0 |
+| phone | 399 passed, 22 skipped | 15 | 0 |
+
+**The same 15 pictures changed in each project.** I opened each beside its old one. All come from this slice, none from `main` or a menu entry.
+
+| Pictures | Why |
+|---|---|
+| `project-page`, `project-page-engineer`, `project-handover-before`, `qc-waiting`, `qc-engineer`, `costs-tab`, `field-survey`, `field-signature` | The project's page now says "No visit is booked.", and the rest moves down |
+| `subsidy-tab` | The same sentence, "Cancel project" in place of "Cancel subsidy steps", and the line that points to Approvals below |
+| `project-hold-dialog`, `subsidy-return-dialog`, `schedule-visit-clash` | The reason's error is gone once a reason is typed. In the last two, the masks of the page behind also moved |
+| `schedule-board-day` | The day in words, for example "Monday, 2 June 2098" |
+| `visit-assistant-proposal` | The project's link and the customer's number, a fixed one from the seed |
+| `visit-book-from-free-times` | Only the masks of the longer queue behind the form |
+
+- **Expected and not changed:** `project-handover`, since a completed project's page shows only visits still open and this one has none; and `team-members`, which may have changed and did not.
+- **One small thing in the phone's `qc-waiting`:** the Handover tab is drawn darker, as when the pointer is over it. The page moved down 46 pixels, and the pointer most likely rests there after Submit for sign-off. It is 85 pixels, under the 300 allowed, so the picture passes with it or without it.
+
+**Still open:**
+- `check-doc-links.py` exits 1, because no document links this run file. The list in `readme.md` is the lead's.
+- The visit queue on a phone with a long project number, already reported for the visual build. No picture shows it.
