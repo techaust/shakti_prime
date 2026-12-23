@@ -101,6 +101,7 @@ import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-i
 import { listVoiceCommands } from '../../src/queries/voice/commands';
 // U1 vendors and supplier quotes.
 import {
+  findVendorsNamed,
   getVendor,
   listVendors,
   readQuoteComparison,
@@ -959,6 +960,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // Whether a record of an address is in the caller's companies (the not-found page).
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
+  // P45: the vendors of a name, asked before one without a GSTIN is added.
+  findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
   // J11: the CMC register's counts by state.
   cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.

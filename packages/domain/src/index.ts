@@ -389,7 +389,12 @@ export type {
   PurchaseOrderPdfState,
   PurchaseOrderPrintData,
 } from './queries/procurement/order-queries';
-export { readQuoteComparison, getVendor, listVendors } from './queries/procurement/vendor-queries';
+export {
+  findVendorsNamed,
+  readQuoteComparison,
+  getVendor,
+  listVendors,
+} from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export {
