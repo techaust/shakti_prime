@@ -389,7 +389,8 @@ describe.each(screens)('$name, a customer of several companies', ({ start }) => 
   const hit = (who: Who, entityId: number): LeadSearchHitDto => ({
     id: leadId(who),
     entityId,
-    accountId: id('d00a'),
+    pipelineKey: 'farmer_pumps',
+    state: 'open',
     customerName: NAMES.a,
     village: 'Bagru',
   });

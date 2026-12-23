@@ -222,9 +222,8 @@ export function callQueuePageSql(
  * one moment (`asOf`), which the cursor carries, so a lead does not jump between pages as calls
  * fall due. `callerId` names a member of the caller's team (a team lead's view, `calls.log` at
  * team scope or wider, a team reader in one company: `checkMember()`); RLS still decides which of
- * their leads the reader sees. Only the page's
- * customers are read after: name, village, the main phone's last four digits and whether consent
- * to calls was withdrawn.
+ * their leads the reader sees. Only the page's customers are read after: name, village, the main
+ * phone's last four digits and whether consent to calls was withdrawn.
  */
 export async function listCallQueue(
   ctx: Ctx,
