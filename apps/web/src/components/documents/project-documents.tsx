@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { askForDocuments, loadProjectDocumentAsks } from '../../actions/document-collection';
 import { formatDateTime } from '../../screens/format';
+import { documentQueueHref } from '../../screens/projects';
 import { useDocumentNames } from './document-names';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -52,7 +53,10 @@ export function ProjectDocuments({
       {view.waiting === 0 ? null : (
         <p role="status" className="flex flex-wrap items-center gap-2">
           {t('waiting', { count: view.waiting })}
-          <Link href="/projects/documents" className="text-accent-text hover:underline">
+          <Link
+            href={documentQueueHref(view.entityId)}
+            className="text-accent-text hover:underline"
+          >
             {t('openQueue')}
           </Link>
         </p>

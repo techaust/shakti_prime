@@ -77,6 +77,7 @@ export * from './dto/role';
 export * from './dto/reads';
 export * from './dto/list-sort';
 export * from './dto/search';
+export * from './dto/record-place';
 export * from './dto/sizing';
 export * from './dto/quote';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
