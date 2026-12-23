@@ -1,6 +1,6 @@
 {
-  "id": "b1878606-4d61-4d92-8d09-1d232492e239",
-  "prevId": "c3a2bcd2-93b7-4c62-9a28-3ade2dcbde82",
+  "id": "7f5ca5da-dfee-425b-acc2-d5d9b1ff2b76",
+  "prevId": "76cd6503-d6cb-4fc6-9617-381861b5a0a0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6066,7 +6066,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(name)",
+            "as": "regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -7484,7 +7484,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(village)",
+            "as": "regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -13766,6 +13766,28 @@
           "method": "btree",
           "with": {}
         },
+        "files_package_label_kept_idx": {
+          "name": "files_package_label_kept_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"files\".\"purpose\" = 'package_label_sheet' and \"files\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -13946,7 +13968,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'package_label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -13959,6 +13981,14 @@
         "files_account_check": {
           "name": "files_account_check",
           "value": "(\"files\".\"purpose\" = 'customer_document') = (\"files\".\"account_id\" is not null)"
+        },
+        "files_package_label_key_check": {
+          "name": "files_package_label_key_check",
+          "value": "\"files\".\"purpose\" <> 'package_label_sheet' or \"files\".\"key\" = \"files\".\"entity_id\"::text || '/package_label_sheet/' || \"files\".\"id\"::text || '.pdf'"
+        },
+        "files_package_label_never_replaced_check": {
+          "name": "files_package_label_never_replaced_check",
+          "value": "\"files\".\"purpose\" <> 'package_label_sheet' or (\"files\".\"scan_result\" ->> 'rejectReason') is distinct from 'file_replaced'"
         },
         "files_bytes_pending_check": {
           "name": "files_bytes_pending_check",
@@ -15697,13 +15727,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kept_in_use": {
-          "name": "kept_in_use",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "state": {
           "name": "state",
           "type": "text",
@@ -15879,10 +15902,6 @@
         "import_rows_row_no_check": {
           "name": "import_rows_row_no_check",
           "value": "\"import_rows\".\"row_no\" >= 1"
-        },
-        "import_rows_kept_in_use_check": {
-          "name": "import_rows_kept_in_use_check",
-          "value": "not \"import_rows\".\"kept_in_use\" or (\"import_rows\".\"state\" = 'rolled_back' and \"import_rows\".\"created_id\" is not null)"
         },
         "import_rows_created_check": {
           "name": "import_rows_created_check",
@@ -35197,22 +35216,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "serials_vendor_idx": {
-          "name": "serials_vendor_idx",
-          "columns": [
-            {
-              "expression": "vendor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"serials\".\"vendor_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -44333,12 +44336,6 @@
           "notNull": true,
           "default": true
         },
-        "archived_by_import": {
-          "name": "archived_by_import",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -44496,10 +44493,6 @@
         "vendors_kind_check": {
           "name": "vendors_kind_check",
           "value": "\"vendors\".\"kind\" in ('supplier', 'contractor')"
-        },
-        "vendors_archived_by_import_check": {
-          "name": "vendors_archived_by_import_check",
-          "value": "\"vendors\".\"archived_by_import\" is null or not \"vendors\".\"is_active\""
         },
         "vendors_notes_check": {
           "name": "vendors_notes_check",
