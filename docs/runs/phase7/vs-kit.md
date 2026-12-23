@@ -6,8 +6,8 @@
 | Runs on | seat 18 of the push from 23-12-2026 (seats protocol v2.2), in the cloud |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every screen stands on these parts |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, Opus 5.6 at high |
-| State | early check: the tokens are built, the list of parts waits for the lead |
-| Next step | the lead's answers, then the parts (points 2 to 6) |
+| State | built; waits for the review |
+| Next step | the lead: review, then integration; `feat/vs-kit-looks` goes to `vs-shell` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds what every later one uses: the colours, and the parts the kit lacks. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), [the design system](../../08-design-system.md) whole, the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing's `kit.css`, `app.js` and `pages/system.js` with the report of the lane `system`. **Needs:** nothing unmerged.
@@ -134,5 +134,92 @@ Every word comes from the caller, already final. "Loads" says whether a page get
 - Some dark greys of the drawing (`muted`, `subtle`, `surface-3`, `accent-text`) differ by a shade from the app's. The drawing marks as new only the ground, the sun and the chart colours, so the app's greys stay.
 - The button that confirms a serious question keeps today's filled red `danger`; the drawing shows red words. The words of the button stay the same either way.
 - `apps/web/src/design/contrast-pairs.ts` and one case in `apps/web/src/style-rules.test.ts` were changed though the brief does not list them: the first serves `/design` alone, the second is the rule of point 3's kind for the web app.
+
+### Done, 23-12-2026, seat 18, in the cloud
+Points 1 to 4 and 6 are built, and point 5 but for the menu. The one commit with the looks that change shared pictures is on **`feat/vs-kit-looks`**, cut from this branch's last commit.
+
+#### 1. What was built
+Every part takes its words from the caller and has its own entry in the package (`@shakti/ui/day-line`); none is in the kit's index, so no page gets one it does not import. *Plain* means markup with no script, fit for a server component or a public page.
+
+| Part | File in `packages/ui/src` | Changed from the early check's list |
+|---|---|---|
+| Page tabs | `page-tabs.tsx` (*plain*) | |
+| Band for what a record waits for; notice band (went wrong, done, plain) | `wait-band.tsx`, `notice-band.tsx`, one look in `band.tsx` (*plain*) | The notice band is the lead's addition |
+| Section, facts, figures, things to do | `section.tsx`, `facts.tsx`, `figure.tsx`, `todo-list.tsx` (*plain*) | |
+| Line of steps | `step-line.tsx` (*plain*) | New: vs-leads and vs-projects both ask for it |
+| Plain table | `plain-table.tsx` (*plain*) | |
+| Line chart, bar chart | `line-chart.tsx`, `bar-chart.tsx`, `chart-scale.ts` (*plain*) | The bar chart is itself the table, so `nameLabel` and `valueLabel` took the place of `tableLabel`. The line chart also takes `tickText` and `stepLabel` |
+| Day line | `day-line.tsx`, `day-line-layout.ts` (*plain*) | Drawn by a server with no script, for the landing page. Each lane takes `more?` ("and 3 more"), the hours' names come in `hours`, and `linkAs?` gives the app's own link |
+| More | `more-menu.tsx`, `deferred-menu.tsx` | Also `failed`, the words for when its code did not load, `linkAs?` and `buttonRef?`. `deferred-menu.tsx` is the same file, letter for letter, as `feat/fu-page-weight` has, so the two merge without a clash |
+| Question | `question.tsx`, `question-dialog.tsx` | Also `failed`. Focus goes back to what opened it by itself; `returnFocusTo` is only for one opened from a menu |
+| Tick box, radio buttons, switch, filter, number | `checkbox.tsx`, `radio-field.tsx`, `switch.tsx`, `filter-toggle.tsx`, `number-stepper.tsx`, `number-value.ts` | `RadioField` with `look="chips"` is the choice of a period, which vs-home, vs-insight and vs-money ask for |
+| Failed state; loading shapes | `failed-state.tsx`, `skeletons.tsx` (the shapes *plain*) | `FailedState` takes `onRetry` or a link as `action`, for pages where trying again cannot help |
+| Sorting a grid on a phone | `phone-sort.tsx` | A part for the grid's `toolbar`, not a new prop of the grid |
+| Icons | `icons.ts` | As settled in the early check; a test refuses one drawing for two things |
+
+**Extended, not doubled:** `EmptyState` (a title), `Dialog` (its cross can be left out), `Button` (keeps an `aria-disabled` its caller gives), `DataGrid` (a card's tick box can be pressed 44 px each way, drawn where it was), and every file of the kit from Tailwind's sizes to the type roles. The figure's size (26 / 32) is a token.
+
+**The rule on sizes** covers `packages/ui` now. In `apps/web` it holds everywhere but in the 56 folders and files listed as `TYPE_ROLES_TO_COME` in `style-rules.test.ts`; one that has no such class left must come off the list.
+
+**`/design`** has two views: "Colours, sizes and controls" as before, and "Shared parts" (`/design?view=parts`) with every part in every state in the four themes, and the line of steps and the day line at a page's width. They are apart because a phone's picture of both on one page was blank below about 49,000 px, so its check would have compared nothing there. The parts are not a page of their own because that needs a line in `js-budget.json`.
+
+**`docs/08-design-system.md`**: §3 (the figure, the rule on sizes), §4 (focus), §6 (the parts and the icons), §10. §2 was done at the early check. §5 speaks of nothing built here.
+
+#### 2. No shared picture changes, and how that was shown
+The branch's build and the build of its start were served on the same data, photographed and compared pixel by pixel, with a tolerance for the edge of a letter (24 of 255). The committed pictures could not serve: this VM draws even untouched pages otherwise than the Playwright image does.
+
+| What was photographed | Pictures | The same | What differs |
+|---|---|---|---|
+| Every page an Executive can reach with the seed's rows, and four public ones, whole, in light, dark and on a phone | 399 | 377 | `/design` (3); 18 of six pages that show the clock, sign-ins or running jobs: activity log, team members, Calling, Converting, Agent Inbox, profile. In light, where I ran the same code twice, all six differed too; and one customer's page in light, where the old picture was taken before the chat had loaded (dark and phone are the same) |
+| Every menu that opens from a page, and the top bar's, in light and on a phone | 60 | 49 | 11 of team members, behind whose menu the sign-in times show |
+| Every dialog that opens from a button named Add, Edit, New, Set, Record and the like, and the search | 138 | 137 | 1 of team members, 26 pixels of such a time |
+
+- **The first point's colours** came before the start used here. Between `main` and that start the CSS differs only in the ground, the sun and the five chart colours, and outside `/design` only the pump curve uses one (`item-sheet.tsx`). Its light colour is as it was, its dark one is new.
+- **The built CSS** says the same: all 861 rules of the start are in the new file in the same order, 857 of them letter for letter. The other four are two lists of variables with only additions, one class renamed from `xs` to `caption` with the same size, and one rule grouped otherwise. (Compared at an earlier commit of this lane; later ones changed only new parts and `/design`.)
+- **Not covered:** seven addresses with no row in the seed (an incident, a return, a count's review and sheet, a dispatch's pick, an order's edit and receive); screens only another role sees; dialogs behind a button of another name (such as Approve or Cancel).
+
+#### 3. Tests and checks
+The journeys still run; this part follows.
+
+#### 4. What the drafted briefs ask of the kit
+Read with `git grep` on the twelve brief branches; none was merged.
+
+**Built, because two or more ask or the lead named it:** the notice band (vs-public, vs-print); the line of steps (vs-leads, vs-projects); the day line with a mark for all day, links, "and 3 more" and no script (vs-home, vs-public); the choice of a period, `RadioField` as chips (vs-home, vs-insight, vs-money); More's way of loading (vs-shell); parts that a public page can load alone: day line, tick box, facts, notice band (vs-public).
+
+**Not built, asked by one:**
+
+| What | Who asks |
+|---|---|
+| A month calendar | vs-money; it suggests vs-projects and vs-settings could use it |
+| A picture viewer; a strip of days | vs-money |
+| The sign of the order on a plain table's heading | vs-home |
+| A search box with suggestions | vs-sales |
+| A bar at the foot that says how many changes wait | vs-insight; vs-money notes only that none is promised |
+| A dot plot (bars are there) | vs-insight |
+| A list beside the chosen item, with its phone form | vs-insight |
+| A notice with a button and a clock that stops | vs-insight |
+| A ticked list of what a step needs; a photo with a larger view; a history list | vs-projects |
+
+The page's header, the bar at the foot and the row of filters are vs-shell's.
+
+#### 5. `feat/vs-kit-looks`, one commit for vs-shell
+Cut from this branch's last commit, for `vs-shell` to take with a cherry-pick or a merge. It changes shared pictures, so it is not for `main` by itself. It holds: the corners 5, 7, 12 and 16; the page title on a phone 22 / 28; the question's title 18 / 26; the phone's 15 / 22 for body text and numbers, set in the tokens; and `/design` out of the menu and Home, still open under its address.
+
+The corners are shared with the field app's theme (`scale.radius`), so they change there too. The page title's phone size also reaches the public pages' headings, which use the same role.
+
+#### 6. For the lead
+- **`/design` is still in the menu and on Home.** Home's pictures list "Design preview" under "Where to go", so taking it out changes them, and this slice may change none. It leaves in the looks commit.
+- **The top bar is wider than the smallest phone.** At 320 px it runs 48 px past the edge, and more with large text. It does so on `/orders` too, which this slice does not touch. It is vs-shell's to mend; the journeys here measure the page below it.
+- **`fu-page-weight`:** its table of the classes `cn()` knows (`cn-classes.ts`) needs the kinds of class this slice brings, when the two meet. Its test will name them.
+- **`CardList` with text at twice its size on a 320 px phone** breaks a value letter by letter in a narrow card. It was so before; I left it, because its pictures are shared.
+- **Pictures to remake:** `design` in the three projects, and the new `design-parts`. The pump curve's in dark changes by its colour, from point 1.
+
+#### Assumptions
+- Where a part has less room than a page, it takes its phone form by its own width, not the screen's: the line of steps, the day line and the charts.
+- A line of steps with more than six shows all its words only from 1,024 px of width.
+- The app's greys and the filled red button of a serious question stay, as said at the early check.
+- "Nothing has a time today" and the other words on `/design` are the preview's own; each screen brings its own.
+
+**Skills loaded:** `dataviz` and `vercel-composition-patterns`, both before the parts were built.
 
 ## Review
