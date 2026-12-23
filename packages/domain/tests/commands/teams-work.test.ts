@@ -25,8 +25,10 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { setUserRoles } from '../../src/commands/admin/set-user-roles';
 import { archiveTeam, createTeam } from '../../src/commands/admin/teams';
+import { logCall } from '../../src/commands/calls/log-call';
 import { assignOpportunity } from '../../src/commands/crm/assign-opportunity';
 import { createLead } from '../../src/commands/crm/create-lead';
+import { nurtureOpportunity } from '../../src/commands/crm/nurture-opportunity';
 import { reassignAllLeads } from '../../src/commands/crm/reassign-all';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { completeTask, createTask } from '../../src/commands/crm/tasks';
@@ -259,18 +261,18 @@ describe('work about a lead stays with whoever reads the lead', () => {
   });
 });
 
-/** Waits until a transaction is waiting on a lock, of a row or of a person's team. */
-async function someoneWaits(): Promise<void> {
+/** Waits until so many transactions are waiting on a lock, of a row or of a person's team. */
+async function someoneWaits(many = 1): Promise<void> {
   for (let i = 0; i < 200; i += 1) {
     const [row] = await asMigrator(
       (m) => m<{ n: number }[]>`select count(*)::int as n from pg_locks l
          join pg_database d on d.datname = current_database()
         where not l.granted and (l.database = d.oid or l.database is null)`,
     );
-    if ((row?.n ?? 0) > 0) return;
+    if ((row?.n ?? 0) >= many) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  throw new Error('nothing waited');
+  throw new Error(`fewer than ${String(many)} waited`);
 }
 
 describe('work that arrives while its person changes team ends in the new team', () => {
@@ -379,6 +381,93 @@ describe('work that arrives while its person changes team ends in the new team',
       { lead: to, customer: to },
       { lead: to, customer: to },
     ]);
+  });
+});
+
+describe("work set for a lead's owner while the owner changes team", () => {
+  /** A weekday inside calling hours. */
+  const NOW = new Date('2026-12-21T06:30:00Z');
+
+  /**
+   * The change of team first in line for the caller's team, and the work on their lead second,
+   * both held back until each has come to its first wait. Work that held the lead by then would
+   * stop the change, and the change the work.
+   */
+  async function changeThenWork(command: AnyCommand, input: (lead: string) => Promise<object>) {
+    const [from, to] = [await newTeam('From'), await newTeam('To')];
+    const caller = await person('tele_caller_cc', from);
+    const lead = await newLead(caller);
+    const given = await input(lead.id);
+    let both: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(
+          hashtextextended(${`team-of:${String(E)}:${caller}`}, 0))`;
+        const change = giveRole(caller, 'tele_caller_cc', to);
+        change.catch(() => undefined);
+        await someoneWaits(1);
+        const work = asPrincipal(gm, (context) =>
+          runCommand(command, { context, audit, outbox, now: NOW }, given),
+        );
+        both = Promise.allSettled([change, work]);
+        await someoneWaits(2);
+      }),
+    );
+    expect(
+      (await both)?.map((r) => (r.status === 'fulfilled' ? 'done' : String(r.reason))),
+    ).toEqual(['done', 'done']);
+    const rows = await asMigrator(
+      (m) => m<{ team: string | null; assignee: string }[]>`
+        select team_id as team, assignee_id as assignee from tasks where opportunity_id = ${lead.id}`,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toEqual({ team: to, assignee: caller });
+  }
+
+  it('a lead sent to nurture: both are done, and its calls are in the new team', async () => {
+    await changeThenWork(nurtureOpportunity, (opportunityId) =>
+      Promise.resolve({ entityId: E, opportunityId, reasonCode: 'not_reachable' }),
+    );
+  });
+
+  it('an unanswered call logged for the owner: both are done, and the next call is in the new team', async () => {
+    await changeThenWork(logCall, async (opportunityId) => {
+      const [outcome] = await asMigrator(
+        (m) => m<{ id: string }[]>`select id from call_dispositions
+          where entity_id is null and segment is null and archived_at is null
+            and next_action = 'retry' order by position limit 1`,
+      );
+      if (!outcome) throw new Error('no outcome asks for another try');
+      return { entityId: E, opportunityId, dispositionId: outcome.id };
+    });
+  });
+
+  it("a lead given to somebody else since it was read: the calls are the new owner's", async () => {
+    const [from, to] = [await newTeam('From'), await newTeam('To')];
+    const caller = await person('tele_caller_cc', from);
+    const taker = await person('tele_caller_cc', to);
+    const lead = await newLead(caller);
+    let nurture: Promise<unknown> | undefined;
+    await asPrincipal(gm, async (context) => {
+      await runCommand(
+        assignOpportunity,
+        { context, audit, outbox },
+        { entityId: E, opportunityId: lead.id, ownerId: taker },
+      );
+      nurture = run(gm, nurtureOpportunity, {
+        entityId: E,
+        opportunityId: lead.id,
+        reasonCode: 'not_reachable',
+      });
+      await someoneWaits();
+    });
+    await nurture;
+    const rows = await asMigrator(
+      (m) => m<{ team: string | null; assignee: string }[]>`
+        select team_id as team, assignee_id as assignee from tasks where opportunity_id = ${lead.id}`,
+    );
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row).toEqual({ team: to, assignee: taker });
   });
 });
 

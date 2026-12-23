@@ -98,7 +98,6 @@ describe('the store’s version 4 (F5)', () => {
       extraLokiOptions: { autosave: true, autosaveInterval: 60_000 },
     });
     const old = createSyncEngine(createDatabase(before), office.transport(PERSON), {
-      owner: PERSON,
       now: office.now,
     });
     office.setOnline(false);
@@ -139,7 +138,7 @@ describe('the store’s version 4 (F5)', () => {
     office.setOnline(true);
     const transport = office.transport(PERSON);
     const engine = withUploads(
-      createSyncEngine(database, transport, { owner: PERSON, now: office.now }),
+      createSyncEngine(database, transport, { now: office.now }),
       transport.photos,
       { now: office.now },
     );

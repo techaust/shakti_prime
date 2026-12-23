@@ -331,7 +331,7 @@ describe('the team in the invitation and Change roles', () => {
     expect(leaves).toContain('No team lead will see this work.');
     expect(leaves).toContain('Without a team, this person sees only their own work.');
     expect(field(lead(''), { current })).toContain(
-      'Their leads, customers, orders, tasks and chats',
+      'Their leads, customers and orders leave the team with them, and so do the tasks and chats about their own leads.',
     );
 
     const without: EntityRoleDto[] = [{ entityId: 1, roleKey: 'sales_team_lead', teamId: null }];
@@ -343,17 +343,17 @@ describe('the team in the invitation and Change roles', () => {
     expect(joins).toContain('This person sees the leads, customers and calls of this team.');
   });
 
-  it('says that customers, orders, tasks and chats go too, also with no open lead', () => {
+  it('says that customers, orders and the work about their own leads go too, also with no open lead', () => {
     const caller = (teamId: string) => ({ 1: { roleKey: 'tele_caller_cc', teamId } });
     const none = [{ entityId: 1, openLeads: 0 }];
     const at = (teamId: string | null): EntityRoleDto[] => [
       { entityId: 1, roleKey: 'tele_caller_cc', teamId },
     ];
     expect(field(caller(TEAM.id), { current: at(null), openLeads: none })).toContain(
-      'Their customers, orders, tasks and chats go along. The team lead will see them.',
+      'Their customers, their orders, and the tasks and chats about their own leads go along. The team lead will see them.',
     );
     expect(field(caller(''), { current: at(TEAM.id), openLeads: none })).toContain(
-      'Their customers, orders, tasks and chats leave the team with them. No team lead will see this work.',
+      'Their customers, their orders, and the tasks and chats about their own leads leave the team with them. No team lead will see this work.',
     );
   });
 

@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
 | State | built, reviewed twice, corrected; on the merge line (its migrations are 0447 to 0450 there) |
-| Next step | the check of the fixes by seat 20, the pictures from GitHub's run, then the owner's `checks-ok` (`js-budget.json`, `playwright.config.ts`) |
+| Next step | the owner's `checks-ok` (`js-budget.json`, `playwright.config.ts`); the points of the check and the pictures are done (last report) |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
@@ -494,6 +494,44 @@ Both databases are used now. No server or run of mine is left, and the heavy-com
 
 Both databases are used. No server or run of mine is left.
 
+### 24-12-2026, seat 4 (lane 756, cloud, Opus 5.6 at high): the points of the check, and the pictures
+
+From `6af6e4066`. The numbers are those of seat 20's check at the end of this file.
+
+| # | State | What was done |
+|---|---|---|
+| 1 | closed | `use-command.hook.test.ts` runs a counted refusal through `useCommand` on a mounted page. Without the lead's line it fails (the number is missing), with it it passes |
+| 2 | closed, without the list of customers | The refusal says to finish the tasks on the customers' pages and the enquiries in Agent Inbox, in the dialog and in the plain sentence |
+| 3 | closed | Change roles and the invitation say "the tasks and chats about their own leads"; the help of Team members says the same |
+| 4 | closed | `lockOpportunityForOwner()` (`opportunity-shared.ts`): reads the owner, holds their team, then locks the lead; `nurture-opportunity.ts` and `log-call.ts` call it in place of `lockOpportunity()`. It is one short function besides the two lines, since the owner has to be read before the lead is locked |
+| 5 | a follow-up | not touched |
+
+**Finding 4, how it holds.** The owner worked for is the one of the locked row. If somebody gives the lead away between the two reads, the new owner's team is not held first; `crm.task.create` then holds it, as before this change. In that rare case the two can still stop each other for a second and one is refused with `concurrent_change`; nothing is half done.
+
+**Tests, in `teams-work.test.ts`:** the change of team first in line and the work second, forced, for nurture and for a call logged. Both failed before the change with the refusal, and pass now: both are done and the calls are in the new team. A third, a lead given away while nurture waits, passed before and after: the calls are the new owner's.
+
+**Pictures,** in the Linux image, each project on its own fresh database, `--update-snapshots=changed`, the four specs: 44 passed in each of desktop-light, desktop-dark and phone, none flaky.
+- **New: `teams.spec.ts/teams.png` in all three projects.** The Teams page is new; it shows the snapshot company's one team, its two people and the caller who needs a team, all of the seed. Each was opened.
+- **No other picture changed,** so the lead's from the line's own run stand for these four specs.
+
+**Seen on the pictures, not changed**
+- On the phone the arrow of the company's name touches the search icon for a long company name. The same top bar is in 15 older pictures (`duplicates`, `admin-agents` and others), so it is not of this slice.
+- With one person in need of a team, the note says "1 person needs a team" and then "These people are callers ... until they are in a team". True, but plural.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| whole `pnpm typecheck` | 12 of 12 |
+| lint of `packages/domain` commands and their tests, `apps/web/src/components` | clean (one finding in the new test, mended) |
+| `format:check`, `copy-lint` | clean |
+| unit tests | `@shakti/domain` 4,402 passed; `web` 2,791 passed, 1 skipped |
+| on Postgres | 10 files of `@shakti/domain` that use the two commands or teams, 222 passed; 3 files of `web`, 93 passed |
+| `pnpm build`, `js-budget` | passed; 138 pages within their budget |
+| the journeys of the four specs | 44 passed in each project |
+
+**Not repeated:** the whole security suite, the db suite (no table, function or grant changed) and the other journeys.
+
 ## Review
 
 ### 23-12-2026, seat 20 (lane 696), Opus 5.6 at high: the first of two, by data
@@ -634,3 +672,115 @@ Fix every finding of this review in the fix lane (704), 1 to 8 first, each with 
 **Not run:** the security suites, which the builder's seat runs, and `packages/domain`'s tests; the other journeys; any comparison of pictures (`--ignore-snapshots`), so the new baseline of `teams.spec.ts/teams` and the changed ones are still to be made. The cutover was followed on the screens, without real files, and the acceptance steps on prices, tax, credit and orders were not. Phone and dark were looked at after the teams existed: finding 5's place of the button is measured on a desktop only.
 
 No server is left running. The lane's database has been used by the walk and the journeys' seed.
+
+### 23-12-2026, seat 20 (lane 750), Opus 5.6 at high: the check of the fixes, at `77cbda0bb`
+
+**Verdict: not yet to the owner's label. One line blocks it.** Taking the merge line in put `count: result.count` in the wrong function (finding 1), so the archive dialog no longer says how many leads are in the way, and the journey `teams.spec.ts:281` waits for that sentence and must fail. With the line put back, **yes**. The High finding of the first review is closed, and nothing found in the database blocks.
+
+**Findings**
+
+| # | Severity | Where | What goes wrong, for whom | How confirmed | Smallest fix |
+|---|---|---|---|---|---|
+| 1 | Medium, **blocks** (the journey cannot pass) | `apps/web/src/components/screens/use-command.ts`, `useCommand`, the `failure` after `field: result.field` | In `656298761` the line `count: result.count` was in `useCommand`; in `77cbda0bb` it is only in `useQuery`. An Executive who archives a team reads "Open leads are still on this team. Move all leads of the people who left it first", without the number and without where to press; the same for people and for open work. The three sentences with a number are never shown. The 120 component tests pass all the same: none runs a counted refusal through the hook | Run: archived a team with 2 open leads in the browser. Read: both parents of the merge. The journey itself was not run | Add `count: result.count,` in `useCommand`, and one test of the hook with a counted refusal |
+| 2 | Medium | `en.json`, `teams.archiveDialog.workOnTeam` and `errors.team_has_work` | The refusal for open work is hard to follow. It says "finish it on the customer's page", but an enquiry passed on is finished in the Agent Inbox (the customer's page has no button for it), it is called a chat, and no customer is named. The Executive cannot tell which of the company's customers to open | Run: a team with one task on a won lead and one enquiry of somebody who left; the customer's page and the Inbox opened | Follow-up: say "tasks on the customers' pages, enquiries in Agent Inbox", and list the customers in the people of the team |
+| 3 | Low | `en.json`, `users.rolesField.note.joins`, `moves`, `leaves` | "Their … tasks and chats go along" is not true of work on somebody else's lead, which now stays with that lead, rightly. A team lead moved from Kota to Ajmer held a review, a task and an enquiry on a caller's lead: all three stayed, and the lead's page answered "We couldn't find this screen" | Run, on the screens | Follow-up: "with their customers, their orders, and the tasks and chats about their own leads" |
+| 4 | Low | `nurture-opportunity.ts`, `log-call.ts` (through `createCallTask`, `tasks.ts:72`) | They hold the lead first and its owner's team after; a change of team holds them the other way round. When a team lead sends a caller's lead to nurture at that moment, the two stop each other for a second and one is refused (`concurrent_change`). Nothing is half done, and pressing again works. It was so in the code of the first review | Run: 3 of 3 with the order forced; 5 refusals in 45 s of seven people at once. `log-call.ts` by reading | Follow-up: `holdPersonsTeam()` for the lead's owner before `lockOpportunity()` in both |
+| 5 | Low | `app.teams_work_left()`, `reopen-opportunity.ts` | A lost lead of somebody who left can be opened again on an archived team, also at the very moment of the archive. The company's managers read it, and no screen says that its team is gone | Run, both orders | None needed now; if wanted, a reopen clears the team when it is archived |
+
+**Finding 1 of the first review: closed.** Every case ran through the commands, and who reads was asked as each person, row security on. "Managers" are the General Manager and the Executive, who read the work in every case.
+
+| Case | Who reads the open work before | After |
+|---|---|---|
+| The reviewer moves from A to B | A's two team leads, managers | A's other team lead, managers |
+| The caller moves from A to B with a review open | A's team leads, managers | B's team lead, who could finish it, managers |
+| Move all leads, then the caller moves: their follow-up | A's team leads, the caller, managers | A's team leads (one finished it), managers |
+| An item held by A's team lead, who moves to B | A's team leads, managers | A's other team lead, the holder, managers |
+| **Sizing of a lead in no team** | the General Manager, for whom the review is opened (`no_team_lead`), the Executive | caller joins B: B's team lead too; a new sizing opens one for B's team lead; caller taken out again: managers |
+| The only team lead of A, who holds a review, moves away | that team lead, managers | managers; a new sizing goes to the General Manager; the next team lead of A reads the first one |
+| **Archived team:** a lost lead opened again, with a new task, review and item; a task on a won lead | managers; the item its holder too | lead given to a caller in A: A's team leads read all of it; the won lead's task stays with managers |
+| **Given away twice,** A to B to C, and back to A: a review, two tasks, an item of the caller, an item of nobody | A's team leads, managers | B's, then C's, then A's team lead each time, all of it; the callback goes to the new owner |
+| Work written after the lead went to B, for A's team lead | not applicable | B's team lead, managers; an item its holder too. The old owner and A's team lead with the form still open are refused (`lead_missing`) |
+| Lead given to nobody (by SQL: no command does it) | A's team leads, the caller, managers | managers; given to B's team lead: they read all of it |
+| Owner out of the company, back in B, then another role in C, then no team | A's team leads, managers | A's, then B's, then C's team lead, then managers |
+| An item about the customer, when lead and customer are given to B | A's team leads, its holder, managers | the same people; B's team lead does not (decision 4) |
+
+**Two changes at once,** on two connections with the first held open:
+
+| First | Second | Who waited, and the end |
+|---|---|---|
+| Caller A to B | a task for A's team lead on their lead; and the other way round | the second waited; both done, all of it in B |
+| Lead given to B | its old owner A to C; and the other way round | the second waited; the lead and its work in B |
+| Lead given to B | the same lead given to C | the second waited and won; all in C |
+| Lead given to a person | that person changes team; and the other way round | the second waited; all in the person's new team |
+| A task finished | the lead given to B | the second waited; the task stays finished in A. The other way round, finishing it is refused (`forbidden`) |
+| An item written | the lead given to B; and the other way round | the second waited; the item in B |
+| A task on a lost lead | its team archived | the archive waited, then refused (`team_has_work`). The other way round the task is written on the archived team, for the managers |
+
+Then 45 s of seven people at once on 24 leads (changes of team, assigns, Move all leads, tasks, items, nurture, reopen; about 1,200 commands): no lead, task or item off its team at the end, and only finding 4's refusals.
+
+**What the two triggers cost.** Turn about with and without them, rolled back each time, 3,000 leads with 12,000 tasks and 3,000 items on one caller beside 15,000 leads with 60,000 tasks; middle values, machine load about 2 of another lane:
+
+| | With | Without | Tries |
+|---|---|---|---|
+| Save a task (the command) | 20.1 ms | 19.7 ms | 15 |
+| Save a task (the insert alone) | 3.3 ms | 3.2 ms | 15 |
+| Save a lead whose team stays (to nurture) | 65.6 ms | 64.1 ms | 15 |
+| Give one lead to another team | 27.2 ms | 25.4 ms | 15 |
+| Move all leads, a full run of 500 with 2,000 tasks and 500 items | 10.1 s | 9.7 s | 5 |
+| Change of team with all 3,000 leads | 1.49 s | 0.36 s | 5 |
+
+The trigger finds a lead's work by index (`tasks_opportunity_idx`, `inbox_items_subject_idx`). Move all leads takes its 10 s without them too, about 20 ms a lead, each through the assign command.
+
+**The correction of old rows.** A second database at 0446 with four companies, 20 teams (4 archived), 30,000 leads, 120,000 tasks and 150,000 items, two thirds of the open work about a lead on a wrong team or none; then 0447 to 0450 in one transaction, as the migrator runs them:
+- **Changed:** 50,000 of 90,000 open tasks and 50,000 of 60,000 open items about leads, the team alone; afterwards none is off its lead's team, and none is on another company's team.
+- **Not changed:** 30,000 finished or cancelled tasks, 30,000 done items, 60,000 items about customers and projects, every lead, customer and team, `updated_at` and `updated_by` of every row, the audit, outbox and timeline tables.
+- **Time and locks:** 5.3 s in all, 2.4 for the tasks and 2.9 for the items. `tasks`, `inbox_items` and `account_entities` are closed to readers and writers from the first statement to the commit; `opportunities`, `teams` and the roles can be read and not written. A request waits up to 10 s, so none should fail at this size. No hosted database exists today.
+- **A second time:** 0 and 0 rows.
+- Two live teams of one name in a company would stop 0447 at its index. By reading; no command could make such teams before.
+
+**The merge `77cbda0bb`.** Functions with their grants, triggers, policies and constraints were read out of the database at 0446 and at 0450 and compared: only what the slice means to change differs. The four functions it takes over (`attach_account_entity`, `ingest_lead_write`, `record_missed_call`, `open_sizing_review`) keep everything their latest earlier text had, but the refusal of a lead in no team, which the slice lifts; no policy changed. 451 journal entries in order of time, the snapshots linked. Of the 17 files both sides changed, one is wrong: finding 1. The catalogue has every sentence of both sides.
+
+**The findings of the two reviews**
+
+| First review | State | How checked |
+|---|---|---|
+| 1 | closed | above |
+| 2 | closed | the log reads "RCREF: Sales Team Lead, Kota team" before and "Ajmer team" after |
+| 3 | closed but for finding 1 here | refused; "2 open leads left behind"; Move all leads from the team's people moved them |
+| 4 | closed; finding 3 here is what is left of the wording | the form opened for five changes |
+| 5 | closed | by reading and `user-roles.test.ts`, which was not run here |
+| 6 | closed | `teams-work.test.ts` run; the races above |
+| 7 | closed | `queries/teams.test.ts` run; "(invited)" read |
+| 8 | closed | `peopleOnly` in both; `agent-refusals.test.ts` run |
+| 9 | left on purpose, a follow-up | the lead's answer |
+
+| Second review | State | How checked |
+|---|---|---|
+| 1 | closed | Home as a team lead in no team |
+| 2, 3, 14 | closed | the papers read |
+| 4 | closed | DEPLOY and the page's code read; no Store Manager was on the page I opened |
+| 5 | closed | Add a team stands above the list |
+| 6 | closed | `sizing.test.ts` run; the sentences read, not met on a screen |
+| 7 | closed | as 2 above |
+| 8 | closed | the loader read, not run |
+| 9, 13 | closed by reading | not tried by keyboard or with two tabs |
+| 10, 11 | closed | the notes and Team members' "No team" |
+| 12 | closed | Home of a caller, Targets of a team lead |
+| 15 | closed by reading | the dialog with all companies asks for one |
+| 16 | left on purpose, to `vs-leads` | the lead's answer |
+| 17 | not checked | |
+
+**The sentences, by three people** on the running app:
+- **A team lead in no team:** Home, Lead converters and Targets say "You are not in a team yet. Ask an Executive to add you to one." True, plain, and says what to do. Calling and Converting open on their own queue, and what they say there is true.
+- **A tele-caller in no team:** "No target can be set for you until you are in a team. Ask an Executive to add you to one." True and plain. Nothing on Home, Calling or the customer's page is untrue for them.
+- **An Executive who archives a team:** "2 people need a team", the leads left behind and Move all leads lead to the end. The refusals are true, but lack their numbers (finding 1), and the one for open work cannot be followed (finding 2). The note in Change roles says too much about tasks (finding 3).
+
+**The builder's four decisions**
+1. **Accept.** A won or lost lead may stay on an archived team: managers read it, and all work written there later. Whoever opens it again is a manager, so they know of it.
+2. **Accept.** Without it, open work would be left on a team nobody leads. The sentence needs finding 2.
+3. **Accept.** It is true, and says who should work the size out again.
+4. **Accept.** The person and their team lead read such an item, so it is never lost. Customers imported in the moment of a change are mended by saving the roles again.
+
+**Ran:** 11 files of `packages/domain`'s security suite (261 passed), 3 of `packages/db`'s (551), 2 unit files of `packages/db` (4), the component tests of Teams and the shared screens (120).
+
+**Not checked:** the journeys and every picture; the whole suites, typecheck, lint and the build; phone, dark and keyboard; the sizing sentences on a screen; the General Manager's own screens (what they would do was tried as the Executive); the loader; item 17 of the second review.
