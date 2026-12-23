@@ -290,7 +290,7 @@ After `172ba2a9e` only this file and this journey's spec, seed and fixtures chan
 | 5 | no Leads and no Quotes sections, and a sentence that names no leads, for whoever reads none | `account-screen.test.tsx`, the journey |
 | 6 | a cancelled order passes no availability, so the column goes | `orders/pages.test.tsx` |
 | 7 | a follow-up, below | |
-| 8 | the text takes the row, the buttons go under it on a phone | seen by eye only |
+| 8 | the text takes the row, the buttons go under it on a phone | no test; still to be looked at on a phone, with the journeys |
 
 **The price list.** `inventory_manager` leaves `pricing.read` in the seed, SECURITY's matrix and the tests; Price lists leaves the menu and `/price-master` is the not-found screen.
 - **A database already seeded:** `db:seed` replaces the grants of a role no Executive has customised as a set, so the grant goes at the next `db:seed`, which every migrate run ends with. A customised role keeps it. `seeds.test.ts` proves both. There is no migration.
