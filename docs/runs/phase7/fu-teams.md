@@ -1,0 +1,216 @@
+# Teams are made and filled from the screens
+
+| | |
+|---|---|
+| Branch | `fix/fu-teams` on GitHub, from `main` `fcae5097c` (last migration 0416) |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
+| Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
+| State | brief drafted |
+| Next step | the lead reads the brief, settles the points marked (lead to confirm) and commits it; the build starts once `fix/fu-group-writes` has merged |
+
+## Brief
+Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
+
+Read first: [SECURITY §3](../../07-security.md), [DATABASE](../../05-database.md) on `teams`, `user_entity_roles`, `opportunities` and `targets`, [phase1 §7 to §9](../../03-roadmap-appendix/phase1.md), and "What was tried" below.
+
+### What was tried (23-12-2026, at `fcae5097c`)
+**The seed under every observation:** `pnpm db:migrate` and `pnpm db:seed` on an empty database, which is what production gets, and no journeys' seed. The first Executive came from the `invite-executive` script. A Sales Team Lead and a Tele-Caller (Cold Calling) of Shakti Supreme were then invited by that Executive on Team members, set their passwords from the links the local mailer prints and signed in, all on the built app's screens.
+
+| The note's claim | Verdict | Evidence |
+|---|---|---|
+| No screen makes a team | Holds | No page or form for it; the seed leaves `teams` with 0 rows |
+| No command makes a team | Holds | No file of `packages/domain/src/commands` inserts or updates `teams`; only `apps/web/e2e/setup/seed.ts:744-792` and test fixtures do, by SQL |
+| No screen puts a person in one | Holds | The invitation asks for name, work email and a role per company. After both invitations `user_entity_roles.team_id` was null for both people |
+| The commands take a `teamId` nobody sends | Holds in part | `entityRolesFrom()` (`apps/web/src/screens/user-roles.ts:19-43`) sends back the team a person already has while the role stays the same. **With a new role it drops the team without a word** (run by hand: same role keeps it, new role loses it) |
+| A Sales Team Lead sees only their own work | Holds | The caller added a lead; the team lead's Leads, Board, Customers and Calling stayed empty. Home says "You are not in a team yet. Ask an Executive to add you to one." |
+| A team's targets are empty | Holds, and worse | The Executive's Targets page says "There are no callers or teams to set a target for yet. Add people to a team in Team members." **No one in the company can set a target**, and the sentence sends them to a screen that cannot do it |
+| A team's queues are empty | Holds | My team on Calling says "Nobody on your team saves calls yet", which is not the reason |
+| A team's handover is empty | Holds in part | Lead converters is empty for the team lead. The handover itself still works: `app.handover_team_lead()` takes any active team lead of the company when no team matches, and `app.ingest_team_lead()` never asks for a team |
+| A team's leave and attendance scopes are empty | **Does not hold** | Leave, attendance and expense claims follow the employee's manager in HR (`employees.manager_id`, `packages/domain/src/hr/approver-scope.ts`), never `team_id`. They were empty in the walk because nobody was on the staff list. This slice changes nothing there |
+
+**Then a team was made by hand, in SQL** (a stand-in, since no screen can), and both people were put in it. After a new sign-in the team lead had the team's queues, the leaderboard, the converters and the targets form. **The lead added before stayed out of their sight**, and so did its customer; only a lead added afterwards showed. A lead takes its team when it is written and keeps it, so putting people in teams later does not mend what they already hold. That is why point 4 exists.
+
+### Every place that reads a team
+"Bad" is for a person on a production with no teams: **A** stops the work, **B** hides something or answers wrongly, **C** hardly seen. Migrations are in `packages/db/migrations`, queries and commands in `packages/domain/src`.
+
+**Row rules and definers**
+
+| Place | What it reads | With no team | Bad |
+|---|---|---|---|
+| `app.team_id()` (`0003:4`), set by `packages/db/src/context.ts:92-110` | The caller's team, only when the request is for one company | Null | A |
+| `app.scope_ok()` (`0003:11`) | A row's team against the caller's | The team part never answers yes (it answers null until `fix/fu-scope-null` merges); own rows still pass | A |
+| `opportunities_*` (`0005:225-228`, read `0213:83`), `account_entities_*` (`0018:35`, read `0213:64`) | The lead's or the customer's team | The team lead reads and changes only their own | A |
+| 20 tables read through a lead or a customer: `quotes`, `sales_orders`, `activities`, `calls`, `sizings`, `documents`, `whatsapp_threads`, `dealer_terms`, `customer_loans`, `customer_sites`, `accounts` and others | Their parent's rule | Hidden with the parent | A |
+| `tasks_*` (`0078:22-30`, read `0213:93`), `inbox_items_*` (`0108:185-199`) | The team on the task or the item | Colleagues' callbacks and routed enquiries hidden | B |
+| `targets_read`, `targets_insert` (`0127:65-77`), `app.target_caller_in_team()`, `app.target_caller_ok()` (`0127:24-37`) | The target's team, and the caller's now | No target can be set or read | A |
+| `app.target_actuals()` (`0357:254`) | Whether the people asked about are in the caller's team | Refuses a team lead anyone but themselves | A |
+| `app.finance_readable_orders` (`0416:20`), `app.order_finance_readable()` (`0264:112`) | The order's lead or dealer | Payments of the team's orders hidden | B |
+| `app.customer_search_ids()` (`0088:103`), `app.lead_search_ids()` (`0299:20`), `app.quote_search_ids()` (`0111:24`), `app.order_search_ids()` (`0135:15`) | The team scope inside the search | Search finds only their own | A |
+| `app.handover_candidates()` (`0125:209`), `app.caller_profile_manages()` and `app.caller_profile_people()` (`0125:19`, `:101`) | The people of the caller's team | The team lead sees and changes no converter; the handover worker, which reads the whole company, is not affected | B |
+| `app.handover_team_lead()` (`0125:252`), `app.ingest_team_lead()` (`0178:418`) | The lead's team first, then any; no team at all | Still find a team lead | C |
+| `app.handover_assign()` (`0125:287`), `app.ingest_lead_write()` (`0178:494`), `app.ingest_customer()` (`0178:322`), `app.record_missed_call()` (`0196:163`) | Write the new owner's team on the lead, the customer or the task | Write none, for good | A |
+| `app.attach_account_entity()` (`0113:856`) | Writes the caller's team on the customer | Writes none, for good | A |
+| `app.open_sizing_review()` (`0191:7`) | The team lead in the lead's team | **Opens no review task and says nothing:** a sizing outside its limits is reviewed by nobody | A |
+| `app.may_confirm_order()` (`0117:278`), `app.cancel_commission_accrual()` (`0117:479`), `app.order_loan_gate()` (`0264:266`), `app.hold_quote_lead()` (`0155:21`), `app.line_availability()` (`0391:986`) | The order's or quote's lead | The team lead cannot confirm or check a caller's order | A |
+| `app.merge_customers()`, `app.unmerge_customers()` (`0185:8`, `:200`), `app.merge_leads()` (`0151:77`), `app.record_duplicates()` (`0113:277`), `app.customer_held_by()`, `app.enquiry_holder()` (`0119:480-517`), `app.hand_over_customer()` (`0125:421`), `app.account_in_scope()` (`0024:47`), `app.lead_phone_status()` (`0055:31`), `app.contact_phone_status()` (`0088:59`) | Whether the caller covers the customer | The team's customers count as a colleague's | B |
+| `app.dial_facts()` (`0163:146`), `app.playable_recordings()` (`0171:59`), `app.call_recording_to_play()` (`0169:373`), `app.whatsapp_send_scope_ok()` (`0183:129`) | The lead's team | No listening to, or writing in, a caller's calls and chats | B |
+| `app.incentive_payees()` (`0357:1074`) | The team scope in the payee's rule | Nothing at team scope; HR and the Executive are not affected | C |
+| `app.hr_manages()`, `app.expense_manages()`, `app.attendance_manages()`, `app.attendance_covers()` and what uses them | `employees.manager_id`, **not the team** | Not affected | none |
+
+**Commands and queries**
+
+| Place | What it reads | With no team | Bad |
+|---|---|---|---|
+| `commands/crm/create-lead.ts:166`, `:254`, `:320`, `:358` | Writes the caller's team on the lead and the customer | Writes none | A |
+| `imports/commit-leads.ts:58`, `:225`, `:288`; `imports/commit-accounts.ts:111-147` | Writes the importer's team | Writes none; Move all leads then writes the new owner's, if they have one by then | A |
+| `commands/crm/assign-opportunity.ts:57-148`, `tasks.ts:66-168`, `reassign-all.ts` (through `app.handover_candidates()`) | The new owner's team | A team lead can hand work to nobody else | A |
+| `commands/sales/set-target.ts:39-128` | The person's team | Refuses everybody: `target_caller_no_team` | A |
+| `commands/crm/call-tasks.ts:73`, `customer.ts:629` | Whether the caller covers the task's or the lead's team | A team lead cannot act on a caller's callbacks or customer sites | B |
+| `commands/agents/record-run.ts:433-456` | Writes the assignee's team on the suggestion | Writes none | B |
+| `commands/crm/route-enquiry.ts:12-83`, `crm/repeat-enquiry.ts:104`, `ingest-lead.ts:388`, `hand-over-lead.ts` | The holder's or the new owner's team | Work without it; the item carries no team | C |
+| `queries/crm/list-leads.ts:47`, `customers.ts:569`, `loans.ts:165-173`, `queries/agents/inbox.ts:47` | The team scope of a list | Own rows only | A |
+| `queries/crm/list-lead-assignees.ts:51` | Who may be given a lead | Only the team lead themselves | A |
+| `queries/calls/call-queue.ts:419`, `:545-551` | A caller's queue and the team's queues | Nothing; the whole-company view still works | A |
+| `queries/crm/converting-board.ts:43`, `caller-profiles.ts:16-44` | The people of the team | Nobody | A |
+| `queries/sales/targets.ts:233-495` | People **with** a team, for company-wide readers too | Empty for the General Manager and the Executive as well | A |
+| `reports/shared.ts`, `ask/tools.ts:442-459` | The caller's own rules | Figures and answers cover only their own work, and do not say so | B |
+| `auth/resolve-principal.ts:23-200`, `voice-principal.ts:29-42`, `app.user_grants()` (`0410:11`) | The team per company at sign-in | None | A |
+
+**Screens, workers, agents and the field app**
+
+| Place | With no team | Bad |
+|---|---|---|
+| `components/home/sections.tsx:127`, `actions/home.ts` | Says the person is in no team; the only place that does | B |
+| `calling/page.tsx`, `converting/page.tsx`, the lead converters and targets screens | Empty, with sentences that give another reason | B |
+| `screens/user-roles.ts:19-43`, `components/users/roles-field.tsx`, `user-dialogs.tsx`, `users-screen.tsx` | No choice of team, and no sign that one is missing | A |
+| Workers: handover, incoming leads, missed calls | Through the definers above | B |
+| Agents | They hold no team; their suggestions take the assignee's | B |
+| Field app | `api/me.ts:20` returns the team; the app does not use it | none |
+
+**What an audit already holds:** the UX audit's finding L1 (the team lead who views All companies and is shown only their own) is another fault: `app.team_id()` is empty whenever the request holds more than one company. `fix/fu-sales-truth`, `fix/fu-shell-search` and `fix/fu-customers-across` hold it. It is not built here, but a team lead of two companies needs both.
+
+### Points
+
+1. **The database holds the rules of a team.**
+   - A team belongs to exactly one company. No command makes one for the whole group, though the column allows it and the matrix fixture has one (lead to confirm).
+   - Two live teams of one company cannot share a name, whatever its capitals or outer spaces: a unique index over the live ones, so an archived name can be used again (lead to confirm). Several fixtures insert the same name twice; give them names of their own. A local database aged by the suites may refuse the index and is made again.
+   - A role's team is of the role's company, or of none. Today only `resolveEntityRoles()` checks it. Add a trigger or a key on `user_entity_roles`, tried by SQL.
+   - `teams_insert` and `teams_update` are `fix/fu-group-writes`'s: `admin.users.write:all`, and a company of the request. Use them as merged.
+2. **Three commands,** `admin.team.create`, `admin.team.rename`, `admin.team.archive`, in `packages/domain/src/commands/admin/`, by the `add-command` skill.
+   - `admin.users.write` at scope all (the Executive, as for inviting), people only, the team's company in the request. An Executive narrowed to one company reaches only its teams.
+   - Audit, event and catalogue reasons as the neighbours have them. An event carries ids only, never the team's name.
+   - **`lead_principal_id` stays empty and nobody sets it** (lead to confirm): who leads a team is whoever holds a team lead's role in it. A second answer could disagree with the first.
+   - Rename changes the name everywhere at once, past targets included, since they name the team by its id.
+3. **A person is put in a team by the two forms that give the role.**
+   - In the invitation and in Change roles, each company with a role shows a Team field: that company's live teams, and "No team". The commands already take it.
+   - **Changing the role keeps the team** unless the person changing it says otherwise. This mends the silent loss in `entityRolesFrom()`.
+   - `resolveEntityRoles()` locks the team it reads, so a team archived at the same moment is refused.
+   - An invitation sent again to someone who has not signed in changes neither role nor team today. Leave it, and let the form say to use Change roles.
+   - A change of team signs the person out everywhere, as a change of role does. Keep it: their rights change at once.
+4. **A person's work follows them into their team.** Nothing in the design says what happens to work when a team changes; DATABASE says only that a lead's team is its owner's when it is given to them, and that a target keeps the team it was set for. The rest is this draft's advice **(all lead to confirm)**:
+
+   | What the person holds in that company | When their team changes, or they get their first |
+   |---|---|
+   | Leads, of every state but erased ones | Take the new team; the owner, stage, lock and next call stay |
+   | Customers they look after | Take the new team |
+   | Open tasks and open inbox items | Take the new team; finished ones keep the old |
+   | Quotes, orders, payments, chats | Nothing to do: they are read through the lead or the customer. This is why won leads move too, or a team lead would lose sight of a running order |
+   | Their own targets | Stay as set. The rules already follow the caller's team of today for the caller's own targets; test that the new team lead reads them, and report if not |
+   | The team's target | Stays with the old team |
+
+   - One definer does it, in the command's transaction, for the company whose role row changed. It checks `admin.users.write:all`, a person and not an agent, and the company, and reads the new team from the role row, never from an argument. The application's role cannot change `tasks.team_id` or `inbox_items.team_id` today, and does not get that right.
+   - **It moves whatever differs on every save, also when the team is unchanged,** so work written without a team in the meantime is mended by saving the person's roles again.
+   - **`updated_at` and `updated_by` stay as they are.** The lead list sorts by it, and `app.lead_idle()` and `app.customer_idle()` count from it when old records are erased: a change of team must not make 5,000 leads look worked on today. `app.opportunities_set_updated_at()` already leaves out the score; the other three tables use the common trigger.
+   - One audit row with counts, no line on each lead's timeline, no notices.
+   - A role taken away in a company leaves the work there on its team, so the team lead can still give it to somebody else.
+   - The form says, before saving, how many open leads go along. Whoever wants them to stay moves them first with Move all leads.
+   - Leaving a team for "No team" clears it on the same work. The form warns that no team lead will see it.
+   - Take the locks in the order `app.handover_assign()` does. Test a lead assigned to the person while their team changes.
+   - Measure it with 5,000 leads on one person (`EXPLAIN (ANALYZE)`, and the command's time).
+5. **Archiving a team is refused while anybody is in it** (lead to confirm), suspended people included, and the refusal says how many. The Executive moves them first, so no person and no lead loses its team by a side effect. An archived team is offered nowhere, takes nobody and no new target, and its name still shows on past targets. Work left on it by people who have since moved needs no rule: point 4 took it along. Archiving has no undo; a new team can take the name.
+6. **The Executive is told.**
+   - Someone "needs a team" when their role holds, at team scope, a permission that is read through `app.team_id()`. Ask that of the permissions, not of the role's name, since roles can be edited, and leave out the leave, attendance and expense ones, which follow the manager. One pure function in `packages/domain`, with its test.
+   - The form says so as soon as such a role has no team: "Without a team, this person sees only their own work." It does not stop the save, since the first team lead may be invited before the teams are settled.
+   - Team members shows the team beside each role, and "No team" where one is needed.
+   - The Teams page lists them at the top, with the people who take calls and have no team, for whom no target can be set.
+7. **A Teams place in the settings,** `/admin/teams`, beside Team members, for whoever holds `admin.users.write` at scope all.
+   - The list: the team, its company, who leads it, how many people, and its state. Actions: Add a team, Rename, Archive. A row opens the people in it, each leading to their row in Team members, where the team is changed.
+   - Only the parts of today: `DataGrid`, `Dialog`, `ConfirmDialog`, `Banner`, and the menu, loading and help entries as the neighbours have them. No new layout, since `vs-settings` redraws it.
+   - No teams yet: say what a team does, with Add a team.
+   - Read the list in one query, with its `EXPLAIN (ANALYZE)`; index what it needs.
+8. **The sentences that were untrue** (`apps/web/messages/en.json`): the Targets page's empty sentence says where teams are made, to those who can make them, and whom to ask, to the others. My team on Calling, on Converting and on Lead converters says that the person is in no team when that is the reason, as Home does.
+9. **The first set-up.**
+   - [DEPLOY](../../runbooks/deploy.md) after "The first Executive": make the teams, then invite the team leads and callers each into theirs, before the first caller signs in. The check at the end: the Teams page lists nobody without a team.
+   - [The cutover](../../runbooks/cutover.md): the teams join the row "Three weeks before"; a check that every caller has a team before **Saturday 13:00**, when Move all leads writes the new owner's team on each lead; the targets of Sunday 12:00 depend on it.
+   - The acceptance tests: a step to make a team and put a person in it in `docs/13-client-packs/uat/executive.md`. Steps 1 and 3 to 8 of `sales-team-lead.md` cannot pass without a team, so its "Before you start" names one. The test accounts in `pentest-scope.md` include "another caller in the same team" and need the same.
+   - The go-live pack is `g7-go-live`, whose run file is on `feat/g7-go-live` and not on `main`. Do not edit it; give the lead the lines for it in the report.
+   - The module documents: DATABASE's lines on `teams` and `user_entity_roles`, the definer's row, SECURITY's rights, and ADR 0016's line that no command writes a team.
+
+**People are not imported.** The import kinds are leads, customers, vendors, items, opening stock, PIN codes and the installed base; there is nothing to add a team to. Leads and customers carry the importer's team, and Move all leads puts that right.
+
+**Early check:** points 1, 2, 4 and 5, the command half of 3 and the function of 6, with their tests and the measure of point 4. The form, the page, the sentences and the documents follow the lead's reading.
+
+**Tests, by role and company**
+- The three commands: the Executive in one company and under All companies passes; every other seeded role, an agent, and an Executive on a team of a company outside the request are refused, by the command and by SQL.
+- A name taken by a live team is refused, also by two people at once; an archived team's name is free.
+- A role with a team of another company is refused by the command and by SQL.
+- The work follows: from no team to a team, from one to another, to none; in the changed company only; `updated_at` as it was; finished tasks untouched; saving twice changes nothing.
+- What a team lead reads before and after, on leads, customers, quotes, orders, tasks, the inbox, search and team queues; the old team lead no longer reads it; the lead of another company never does.
+- Archiving with a person in it, with a suspended one, empty, and at the same moment as somebody is put in.
+- A target can be set for a caller put in a team by the commands alone.
+- One journey, **on people and a team made only through the screens**, never by the seed's SQL: the Executive makes a team, puts a team lead and a caller in it, the caller adds a lead, the team lead sees it and sets a target. Another: a lead added before the team is seen after.
+- Axe and the keyboard on the page and both forms; the new page's screenshot baselines, on seed rows only.
+
+**Files owned:** one schema and one hand-written migration; `packages/domain/src/commands/admin/` (the three commands, `shared.ts`, `set-user-roles.ts`, `invite-user.ts`), `packages/domain/src/queries/admin/` for teams, their contracts, events and tests; `apps/web/src/app/(bos)/admin/teams/`, `components/teams/`, `components/users/` (the roles field, the two forms, the roles column), `screens/user-roles.ts`, the team actions; the empty states of point 8; the documents of point 9.
+
+**Do not touch:** who holds which permission; `app.team_id()` and `app.scope_ok()` (`fix/fu-scope-null`); what happens under All companies (L1's three slices); leave, attendance and expenses, which follow the manager; how the handover and the incoming leads choose a team lead; the agents' files; the layout of Team members (`feat/vs-settings`); `feat/g7-go-live`.
+
+**Needs, waits for, collides with** (all open on 23-12-2026):
+
+| Slice | What it means here |
+|---|---|
+| `fix/fu-group-writes` | **Needed first.** It rewrites the write policies of `teams` and lists every command that writes a shared table: `teams` is `group_or_company` in `packages/db/src/testing/shared-writes.ts`, and each new command needs its entry in `packages/domain/tests/security/shared-write-commands.ts` |
+| `fix/fu-page-weight` | Take it in first: it moves the row menu of Team members and its page limit (`users-screen.tsx`, `js-budget.json`) |
+| `fix/fu-settings-safety` | Take it in before the screens: use its list wait and its guard for a form left half done |
+| `fix/fu-shell-search` | Collides in `list-users.ts`, `admin/users/page.tsx`, `users-screen.tsx`, `js-budget.json` and DEPLOY |
+| `fix/fu-hr-leave`, `fix/fu-papers` | Collide in `users-screen.tsx` and DEPLOY, and in `actions/admin.ts`; small |
+| `fix/fu-scope-null` | Merge it first if it is ready. With it a missing team refuses instead of answering nothing; this slice does not depend on it |
+| `fix/fu-sales-truth`, `fix/fu-customers-across` | Hold L1. No file in common found |
+| `fu-late-finds` (a documents branch) | None of its three slices covers teams. Its `fu-calls-lists` edits the imports, which this slice does not |
+| `feat/vs-settings` | **Comes after, and its brief says nothing of teams.** It must take over: the Teams page and its place in the settings; the Team field in Invite and in Change roles; the team per company on a person's own page; "needs a team" among its Needs you facts. Its drawing renames Team members to "Team", which would then stand beside "Teams": one of the two needs another word (lead to confirm) |
+| `feat/vs-shell`, `feat/vs-home`, `feat/vs-leads` | The settings hub lists the new page; the team lead's home and Lead converters keep the "no team" sentence |
+
+**The pull request changes the checks:** the new page needs its limit in `apps/web/js-budget.json`, so the owner adds `checks-ok` after reading it.
+
+**Review checklist:** no person reads a row more or fewer than their team gives them, tried by role and company before and after a change of team; the old team lead loses it at the next request; the definer takes no team and no person outside the request, and refuses an agent; `updated_at` is unchanged on all four tables; no team can be made, renamed or archived for a company outside the request; the command and the database refuse the same things; a change of role never drops a team without saying so; no sentence sends a person to a screen that cannot help them; the journey stands on the screens alone.
+
+### For the owner and the client, not for the builder
+None of these holds up the build.
+1. Which teams each company has, their names, and who leads each. It is needed before the cutover's "Three weeks before" row. Until then nothing is seeded.
+2. Whether one person leads teams in more than one company. The product allows one role and one team per person and company.
+3. Whether a team lead may see a caller's old won and lost leads when that caller joins the team. The brief says yes, so running orders stay in sight.
+4. Whether people below the Executive, such as a General Manager for their own company, should make teams. The brief says no, as for invitations.
+
+### For the lead, outside this slice
+- The cutover's Sunday 10:00 asks each General Manager to check people and roles on Team members, which only the Executive can open.
+- `app.ingest_team_lead()` always picks the same person when a company has several team leads, and never asks for the team.
+- `app.open_sizing_review()` opens nothing and says nothing when the lead has no team or its team has no lead. Teams mend the first; a company-wide fallback would mend the second.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: fu-teams <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: fu-teams blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Report
+
+## Review
