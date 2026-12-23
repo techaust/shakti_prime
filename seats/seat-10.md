@@ -1,15 +1,7 @@
 seat: 10
 max_agents: 2
-updated: 23-12-2026 11:30 UTC
+updated: 23-12-2026 11:56 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 621
-role: review
-branch: review/fu-shell-search
-run_file: docs/runs/phase7/fu-shell-search.md
-wait_for: none
-done_when: review: fu-shell-search done
-note: Tier B, one review, and every new screen of the visual build waits for it. By data first: what each role finds, with one company, with all, and as a team lead of two; nothing found that the person may not open, no count or name of it either; numbers, phones, villages, Hindi names, one letter, an apostrophe, a very long text. Then as a person: Enter never opens a thing not shown, late answers, by keyboard and by screen reader, on a phone; the change of company on a record's page, a list and a form with unsaved work; each part of the shell failing alone. The builder's assumptions are the lead's too: the everyday words stay out of en.json since nobody sees them. At the same time seat 2 takes main's queue into the branch: review the commit you start from.
 
 lane: 639
 role: fix
@@ -25,4 +17,4 @@ branch: fix/fu-voice-fallbacks
 run_file: docs/runs/phase7/fu-voice-fallbacks.md
 wait_for: report: fu-voice-fallbacks fixes
 done_when: report: fu-voice-fallbacks prepped
-note: The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (pull request 453) and renumber after 0421. /voice has a lower limit there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
+note: NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (pull request 453) and renumber after 0421. /voice has a lower limit there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
