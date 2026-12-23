@@ -233,8 +233,9 @@ describe('loadConvertingTeam', () => {
   it('counts what each converter’s own board shows, for a lead of two companies', async () => {
     const team = await load(leadOfTwo);
     expect(team.asOf).toBe(NOW.toISOString());
-    expect(team.people.map(({ userId, ...row }) => row)).toEqual([
+    expect(team.people).toEqual([
       {
+        userId: busy.id,
         name: 'Zoya Busy',
         entityId: 2,
         presence: 'away',
@@ -247,6 +248,7 @@ describe('loadConvertingTeam', () => {
         maxOpen: null,
       },
       {
+        userId: abroad.id,
         name: 'Meera Abroad',
         entityId: 3,
         presence: 'present',
@@ -259,6 +261,7 @@ describe('loadConvertingTeam', () => {
         maxOpen: 25,
       },
       {
+        userId: calm.id,
         name: 'Anil Calm',
         entityId: 2,
         presence: 'present',

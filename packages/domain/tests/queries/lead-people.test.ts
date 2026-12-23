@@ -18,7 +18,7 @@ import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 
 let team: string;
 let otherTeam: string;
-let ids: Record<string, string>;
+let ids: Record<'away' | 'busy' | 'free' | 'unset' | 'other', string>;
 let lead: Principal;
 
 const load = (who: Principal, entityId = 4) =>
@@ -82,11 +82,39 @@ afterAll(closeDb);
 
 describe('listLeadPeople', () => {
   it('shows a team lead their team, those present first, with what each has', async () => {
-    expect((await load(lead)).map(({ id, teamId, ...row }) => row)).toEqual([
-      { name: 'Asha Free', presence: 'present', openLeads: 0, maxOpen: null },
-      { name: 'Bala Busy', presence: 'present', openLeads: 3, maxOpen: 3 },
-      { name: 'Aarti Away', presence: 'away', openLeads: 1, maxOpen: 40 },
-      { name: 'Dev Unset', presence: 'away', openLeads: 0, maxOpen: null },
+    expect(await load(lead)).toEqual([
+      {
+        id: ids.free,
+        teamId: team,
+        name: 'Asha Free',
+        presence: 'present',
+        openLeads: 0,
+        maxOpen: null,
+      },
+      {
+        id: ids.busy,
+        teamId: team,
+        name: 'Bala Busy',
+        presence: 'present',
+        openLeads: 3,
+        maxOpen: 3,
+      },
+      {
+        id: ids.away,
+        teamId: team,
+        name: 'Aarti Away',
+        presence: 'away',
+        openLeads: 1,
+        maxOpen: 40,
+      },
+      {
+        id: ids.unset,
+        teamId: team,
+        name: 'Dev Unset',
+        presence: 'away',
+        openLeads: 0,
+        maxOpen: null,
+      },
     ]);
   });
 
@@ -100,7 +128,7 @@ describe('listLeadPeople', () => {
       const people = await load(who);
       expect(people.map((p) => p.id).sort()).toEqual([...new Set(offered.map((p) => p.id))].sort());
     }
-    expect((await load(gm)).find((p) => p.id === ids['other'])).toMatchObject({ openLeads: 2 });
+    expect((await load(gm)).find((p) => p.id === ids.other)).toMatchObject({ openLeads: 2 });
   });
 
   it('shows a lead of two companies the team they lead in the one asked for', async () => {
