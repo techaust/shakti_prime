@@ -11,6 +11,7 @@ Everyone who can sign in, their role and team in each company and how they sign 
 
 ## Good to know
 
+- To change a person who also works in a company you are not viewing, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.
 - Reset a person's authenticator, or lift a lock, only after you have confirmed who is asking, by phone or in person.
 - A change of roles or teams signs the person out, and they sign in again with the new ones.
 - A person's leads, customers and open tasks go with them to a new team. To leave the leads with the old team, move them first with **Move all leads**.

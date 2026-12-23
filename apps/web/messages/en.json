@@ -2360,6 +2360,7 @@
     "intro": "Everyone who can sign in, their role and team in each company and how they sign in.",
     "invite": "Invite a person",
     "caption": "Team members",
+    "groupNote": "Some people here also work in a company you are not viewing. To change their roles, suspend them, reset their authenticator app or end their sign-ins, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
     "empty": "No one else is on the team yet. Invite the first person.",
     "columns": {
       "name": "Name",
@@ -5498,7 +5499,7 @@
       },
       "failedHeading": "Messages that failed",
       "failedIntro": "Process a message again once the cause is fixed. Each one is handled only once.",
-      "groupNote": "Some of these messages are not filed under the company you are viewing. To process them again, choose All companies at the top of the screen first.",
+      "groupNote": "Some of these messages are not filed under the company you are viewing. To process them again, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
       "failedCaption": "Messages from other systems that failed, newest first",
       "empty": "No messages from other systems have failed.",
       "total": "{count, plural, one {# message failed} other {# messages failed}}",
@@ -9441,7 +9442,7 @@
     "hubs": {
       "title": "Hubs and bins",
       "intro": "The group's hubs and the bins in each. Every company's stock is kept in these bins.",
-      "groupNote": "Hubs and bins are shared by every company in the group. To add or change them, choose All companies at the top of the screen first.",
+      "groupNote": "Hubs and bins are shared by every company in the group. To add or change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
       "empty": "No hubs are set up yet.",
       "addHub": "Add hub",
       "hubTitle": "{name} ({code})",

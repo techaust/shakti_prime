@@ -1,5 +1,12 @@
-import { newId, PLATFORM_ONLY_PERMISSIONS, type Principal, type RoleKey } from '@shakti/contracts';
+import {
+  newId,
+  PLATFORM_ONLY_PERMISSIONS,
+  serializeGrants,
+  type Principal,
+  type RoleKey,
+} from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ALL_ENTITY_IDS,
@@ -9,24 +16,36 @@ import {
   createTestMobileDevice,
   createTestTeam,
   createTestUser,
+  judge,
   LEAD_SOURCE_SEED,
   principalFor,
   roleId,
   SHARED_WRITE_DEFINERS,
+  SHARED_WRITE_KEYS,
   SHARED_WRITE_TABLES,
+  SHARED_WRITE_TRIGGERS,
+  sqlTokens,
+  sqlUse,
   STAFF_MATRIX,
   testTag,
   tierId,
   type SharedWriteRule,
+  type SqlUse,
   type TestUser,
+  type Verdict,
 } from '../../src/testing/index';
 
 /**
  * A record that several companies use is written only by a request entitled to all of them
  * (ADR 0016), a company's only by a request that holds that company, and a person only from a
- * company they work in. The first half reads the database's own catalogue: every table and definer
- * that can write such a record stands in `SHARED_WRITE_TABLES` or `SHARED_WRITE_DEFINERS` with its
- * rule, and its policies ask for what the rule says. The second half tries the writes.
+ * company they work in. The first half reads the database's own catalogue: every table, function,
+ * trigger and foreign key that can write such a record stands in the lists of
+ * `packages/db/src/testing/shared-writes.ts` with its rule and its reason, and is held to it. The
+ * second half tries the writes.
+ *
+ * What the lists cannot see, so a reviewer must: whether a function's own condition is the right one
+ * (they find that it compares the companies of the request, not with what), a statement a function
+ * builds as text from more than its own words, and whether a rule in the lists is the right rule.
  */
 
 afterAll(closeDb);
@@ -34,12 +53,19 @@ afterAll(closeDb);
 /** The pools requests run on. The auth, outbox and webhook roles serve their own modules. */
 const REQUEST_ROLES = ['app_user', 'app_reader'];
 
+/** What a failure of the lists asks for. */
+const ADD =
+  'the database and the lists of packages/db/src/testing/shared-writes.ts differ: add what is new there with its rule and its reason, or make its policy or body ask for the companies (docs/07-security.md §3.2)';
+
 interface TableRow {
+  /** `schema.table`, or the name alone in `public`. */
   name: string;
   /** `entity_id` is there and never null. */
   company: boolean;
   /** An update may set the company: the table names none, or a request role may change it. */
   moves: boolean;
+  /** A request role holds some grant on it. */
+  granted: boolean;
   writes: string[];
 }
 
@@ -52,6 +78,7 @@ interface PolicyRow {
 }
 
 interface FunctionRow {
+  /** `schema.function`. */
   name: string;
   body: string;
   definer: boolean;
@@ -59,14 +86,22 @@ interface FunctionRow {
   callable: boolean;
 }
 
+interface KeyRow {
+  name: string;
+  company: boolean;
+}
+
 let tables: TableRow[];
 let policies: PolicyRow[];
 let functions: FunctionRow[];
+let keys: KeyRow[];
+const uses = new Map<FunctionRow, SqlUse>();
 
 beforeAll(async () => {
   await asMigrator(async (m) => {
     tables = await m<TableRow[]>`
-      select c.relname as name,
+      select case when c.relnamespace = 'public'::regnamespace then c.relname
+                  else n.nspname || '.' || c.relname end as name,
              exists (select 1 from pg_attribute a
                       where a.attrelid = c.oid and a.attname = 'entity_id'
                         and not a.attisdropped and a.attnotnull) as company,
@@ -76,6 +111,10 @@ beforeAll(async () => {
                             and not exists (select 1 from unnest(${REQUEST_ROLES}::text[]) r(role)
                                              where has_column_privilege(r.role, c.oid, a.attnum,
                                                                         'UPDATE'))) as moves,
+             exists (select 1 from unnest(${REQUEST_ROLES}::text[]) r(role)
+                      where has_table_privilege(r.role, c.oid, 'DELETE, TRUNCATE')
+                         or has_any_column_privilege(r.role, c.oid, 'SELECT, INSERT, UPDATE')
+                    ) as granted,
              array(select w.command
                      from (values ('INSERT', 'a'), ('UPDATE', 'w'), ('DELETE', 'd'))
                             w(privilege, command)
@@ -84,8 +123,8 @@ beforeAll(async () => {
                                               then has_table_privilege(r.role, c.oid, 'DELETE')
                                               else has_any_column_privilege(r.role, c.oid, w.privilege)
                                          end)) as writes
-        from pg_class c
-       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname in ('public', 'app') and c.relkind in ('r', 'p')
          and not c.relispartition
        order by c.relname`;
     // A restrictive policy only narrows what a permissive one opened, so it is left out.
@@ -94,32 +133,114 @@ beforeAll(async () => {
              pg_get_expr(p.polqual, p.polrelid) as using,
              pg_get_expr(p.polwithcheck, p.polrelid) as check
         from pg_policy p join pg_class c on c.oid = p.polrelid
-       where c.relnamespace = 'public'::regnamespace and p.polcmd <> 'r' and p.polpermissive
+       where c.relnamespace = 'public'::regnamespace and p.polpermissive
          and (0 = any (p.polroles)
               or exists (select 1 from pg_roles r
                           where r.oid = any (p.polroles) and r.rolname = any (${REQUEST_ROLES})))
        order by 1, 2`;
+    // Every schema: a function elsewhere writes as well as one of `app`. An extension's own, and
+    // the platform's, are left out by their dependency. `begin atomic` bodies are kept parsed.
     functions = await m<FunctionRow[]>`
-      select p.proname as name, p.prosecdef as definer,
-             regexp_replace(p.prosrc, '--[^\n]*', '', 'g') as body,
+      select n.nspname || '.' || p.proname as name, p.prosecdef as definer,
+             coalesce(pg_get_function_sqlbody(p.oid), p.prosrc) as body,
              p.prorettype = 'trigger'::regtype as is_trigger,
              exists (select 1 from unnest(${REQUEST_ROLES}::text[]) r(role)
                       where has_function_privilege(r.role, p.oid, 'EXECUTE')) as callable
-        from pg_proc p
-       where p.pronamespace = 'app'::regnamespace
-       order by p.proname`;
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname !~ '^pg_' and n.nspname <> 'information_schema' and p.prokind in ('f', 'p')
+         and not exists (select 1 from pg_depend d
+                          where d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                            and d.deptype = 'e')
+       order by 1`;
+    keys = await m<KeyRow[]>`
+      select c.conname as name,
+             exists (select 1 from unnest(c.conkey, c.confkey) k(child, parent)
+                       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.child
+                       join pg_attribute b on b.attrelid = c.confrelid and b.attnum = k.parent
+                      where a.attname = 'entity_id' and b.attname = 'entity_id') as company
+        from pg_constraint c
+       where c.contype = 'f' and c.conparentid = 0
+         and (c.confdeltype in ('c', 'n', 'd') or c.confupdtype in ('c', 'n', 'd'))
+       order by 1`;
   });
+  for (const f of functions) uses.set(f, sqlUse(f.body));
 });
 
-const COMPANIES = 'app.entity_ids()';
+const COMPANY = /^(\w+\.)?entity_id = ANY\(app\.entity_ids\(\)\)$/;
 const GROUP = 'app.request_covers_group()';
+const OWN = /^(\w+\.)?\w+ = app\.user_id\(\)$/;
+
+/** The row and the request, by what is refused: each says which conditions are then not true. */
+type World = (condition: string, table: string) => boolean;
+
+/** The one table whose row is a company, not a row of one. */
+const companyItself: World = (c, table) =>
+  table === 'entities' && c === 'id = ANY(app.entity_ids())';
+/** The row is of a company outside the request. */
+const otherCompany: World = (c, table) =>
+  c === GROUP ||
+  COMPANY.test(c) ||
+  /^(\w+\.)?entity_id IS NULL$/.test(c) ||
+  companyItself(c, table);
+/** The row is of no company, and some company is outside the request. */
+const partOfTheGroup: World = (c, table) =>
+  c === GROUP ||
+  COMPANY.test(c) ||
+  /^(\w+\.)?entity_id IS NOT NULL$/.test(c) ||
+  companyItself(c, table);
+const both =
+  (world: World, more: (c: string) => boolean): World =>
+  (c, table) =>
+    world(c, table) || more(c);
+
+/** For each rule, the requests its tables' policies must refuse, whatever else is true. */
+const REFUSES: Record<SharedWriteRule, World[]> = {
+  // The companies alone are not enough: only the whole group.
+  group: [(c) => c === GROUP],
+  group_or_company: [otherCompany, partOfTheGroup],
+  company: [otherCompany],
+  // Not theirs, and no company of the person (or not every one) is in the request.
+  person: [
+    both(
+      otherCompany,
+      (c) => OWN.test(c) || /^app\.user_roles_outside_request\(\w+\) = '\{\}'$/.test(c),
+    ),
+  ],
+  own: [(c) => OWN.test(c) || /^actor_principal_id = app\.voice_session_id\(\)$/.test(c)],
+  customer: [both(otherCompany, (c) => /^app\.(account|contact)_in_scope\(/.test(c))],
+  // A request with no company at all.
+  supplier: [(c) => c === 'cardinality(app.entity_ids()) > 0'],
+  platform: [],
+};
+
+/** Whether a policy of the table can still be true where the world refuses the row. */
+function opens(table: string, text: string, world: World): boolean {
+  const reading = new Map<string, Verdict>();
+  const judged = (on: string, expression: string): Verdict =>
+    judge(expression, {
+      condition: (c) => (world(c, on) ? 'false' : 'open'),
+      // A parent row counts as the row's own company: its read policies are judged the same way.
+      reads: (parent) => {
+        const known = reading.get(parent);
+        if (known) return known;
+        reading.set(parent, 'open');
+        const read = policies.filter((p) => p.table_name === parent && '*r'.includes(p.command));
+        const verdict =
+          read.length > 0 && read.every((p) => p.using && judged(parent, p.using) === 'false')
+            ? 'false'
+            : 'open';
+        reading.set(parent, verdict);
+        return verdict;
+      },
+    });
+  return judged(table, text) === 'open';
+}
 
 /** The policies that let a write of the table through, each with the texts that decide it. */
 function writePolicies(table: TableRow): { policy: string; insert: boolean; texts: string[] }[] {
   return policies
-    .filter(
-      (p) => p.table_name === table.name && (p.command === '*' || table.writes.includes(p.command)),
-    )
+    .filter((p) => p.table_name === table.name && p.command !== 'r')
+    .filter((p) => p.command === '*' || table.writes.includes(p.command))
     .map((p) => {
       const texts = [p.using];
       // An update that cannot change the row's company leaves it where `using` found it.
@@ -132,103 +253,135 @@ function writePolicies(table: TableRow): { policy: string; insert: boolean; text
     });
 }
 
-/** What each rule's policies ask for, in the words PostgreSQL prints them in. */
-const ASKS: Record<SharedWriteRule, (text: string) => boolean> = {
-  group: (t) => t.includes(GROUP),
-  group_or_company: (t) =>
-    t.includes(GROUP) || (t.includes(COMPANIES) && !/entity_id IS NULL/i.test(t)),
-  company: (t) => t.includes('FROM projects p') && t.includes('project_id'),
-  person: (t) =>
-    t.includes('app.user_roles_outside_request(') ||
-    t.includes('= ( SELECT app.user_id()') ||
-    (t.includes('user_entity_roles') && t.includes(COMPANIES)) ||
-    t.includes(GROUP),
-  own: (t) => t.includes('= ( SELECT app.user_id()'),
-  customer: (t) =>
-    /app\.(account|contact)_in_scope\(/.test(t) ||
-    (t.includes('FROM account_entities') && t.includes(COMPANIES)),
-  supplier: (t) => t.includes(COMPANIES),
-  platform: () => false,
-};
-
-/** `app.*` functions a body calls, by name. */
-function called(body: string): string[] {
-  return [...body.matchAll(/\bapp\.([a-z_0-9]+)\s*\(/g)].map((m) => m[1] ?? '');
-}
-
-/** The bodies a call runs: its own and those of every `app.*` function it reaches. */
-function reached(name: string): string[] {
-  const seen = new Set<string>();
-  const waiting = [name];
-  const bodies: string[] = [];
-  for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
-    if (seen.has(next)) continue;
-    seen.add(next);
-    for (const f of functions.filter((x) => x.name === next)) {
-      bodies.push(f.body);
-      waiting.push(...called(f.body));
+/** What a function runs: itself and every function it calls, and they call. */
+function reached(from: FunctionRow): FunctionRow[] {
+  const seen = new Set([from]);
+  for (const f of seen) {
+    for (const call of uses.get(f)?.calls ?? []) {
+      const names = call.includes('.') ? [call] : [`app.${call}`, `public.${call}`];
+      for (const g of functions) if (names.includes(g.name)) seen.add(g);
     }
   }
-  return bodies;
+  return [...seen];
 }
 
-function written(bodies: string[]): string[] {
-  const names = new Set(tables.map((t) => t.name));
-  return bodies.flatMap((b) =>
-    [
-      ...b.matchAll(
-        /\b(?:insert\s+into|update|delete\s+from|merge\s+into)\s+(?:only\s+)?(?:public\.)?([a-z_]+)/gi,
-      ),
-    ]
-      .map((m) => (m[1] ?? '').toLowerCase())
-      .filter((t) => names.has(t)),
+/** The tables a function writes, itself or through what it calls. */
+const written = (f: FunctionRow) => [
+  ...new Set(reached(f).flatMap((x) => uses.get(x)?.tables ?? [])),
+];
+
+/**
+ * Whether a function compares something with the companies of the request: `= any (…)` or `<@` with
+ * `app.entity_ids()` or a variable that holds it, or `app.request_covers_group()`. To name them, in
+ * code or in a comment, is not enough.
+ */
+function looks(f: FunctionRow): boolean {
+  const text = sqlTokens(f.body)
+    .map((t) => (t.kind === 'string' ? "''" : t.text))
+    .join(' ');
+  const compared = (what: string) =>
+    new RegExp(`(= any \\(|<@) (coalesce \\( )?${what}`).test(text);
+  const held = /(\w+) \w+ \[ \] := (?:coalesce \( )?app \. entity_ids \(/.exec(text)?.[1];
+  return (
+    compared('app \\. entity_ids \\(') ||
+    (held !== undefined && compared(`${held}\\b`)) ||
+    /(if|and|or|not|when|where|select|\() app \. request_covers_group \(/.test(text)
   );
 }
 
+const short = (f: FunctionRow) => f.name.replace(/^app\./, '');
 const callableDefiners = () => functions.filter((f) => f.definer && f.callable && !f.is_trigger);
+const definer = (name: string) => {
+  const found = callableDefiners().find((f) => short(f) === name);
+  if (!found) throw new Error(`${name} is not a function a request role may call`);
+  return found;
+};
+
+/** `permission:scope` of every `app.has_perm(…)` in a body; what is no plain text reads `?`. */
+function permissions(f: FunctionRow): string[] {
+  const t = sqlTokens(f.body);
+  return t.flatMap((x, i) =>
+    x.text === 'has_perm' && t[i + 1]?.text === '('
+      ? [
+          t[i + 2]?.kind === 'string' && [')', '::'].includes(t[i + 3]?.text ?? '')
+            ? (t[i + 2]?.text.slice(1, -1) ?? '?')
+            : '?',
+        ]
+      : [],
+  );
+}
 
 describe('the list, made by the database', () => {
-  it('holds every table a request role may write that has no company, may leave it empty, or is written without looking at the companies', () => {
+  it('holds every table a request role may write that has no company, may leave it empty, or lets a row of another company through', () => {
     const found = tables
       .filter((t) => t.writes.length > 0)
       .filter(
         (t) =>
           !t.company ||
-          writePolicies(t).some((p) =>
-            p.texts.some((x) => !x.includes(COMPANIES) && !x.includes(GROUP)),
+          writePolicies(t).some(
+            (p) => p.texts.length === 0 || p.texts.some((x) => opens(t.name, x, otherCompany)),
           ),
       )
       .map((t) => t.name);
-    expect(found).toEqual(Object.keys(SHARED_WRITE_TABLES).sort());
+    expect(found, ADD).toEqual(Object.keys(SHARED_WRITE_TABLES).sort());
   });
 
-  it('holds every definer a request role may call that writes such a record, or writes without looking at the companies', () => {
-    const shared = new Set(tables.filter((t) => !t.company).map((t) => t.name));
+  it('holds every function with its owner’s rights a request role may call that writes such a record, or writes without comparing the companies', () => {
+    // A definer's own scratch rows: no request role reads or writes them.
+    const scratch = tables.filter((t) => t.name.startsWith('app.') && !t.granted);
+    const one = new Set([...tables.filter((t) => t.company), ...scratch].map((t) => t.name));
     const found = callableDefiners()
       .filter((f) => {
-        const bodies = reached(f.name);
-        const writes = written(bodies);
+        const writes = written(f);
         if (writes.length === 0) return false;
-        const looks = bodies.some((b) => b.includes(COMPANIES) || b.includes(GROUP));
-        return !looks || writes.some((t) => shared.has(t));
+        return !reached(f).some(looks) || writes.some((t) => !one.has(t));
       })
-      .map((f) => f.name);
-    expect([...new Set(found)]).toEqual(Object.keys(SHARED_WRITE_DEFINERS).sort());
+      .map(short);
+    expect(found, ADD).toEqual(Object.keys(SHARED_WRITE_DEFINERS).sort());
   });
 
-  it('misses no definer that writes through a statement built as text', () => {
-    // Read here: `stock_move` asks whether an item is stocked, `whatsapp_media_files_in_use` reads.
-    const built = callableDefiners()
-      .filter((f) => reached(f.name).some((b) => /\bexecute\s+(?!function\b)/i.test(b)))
-      .map((f) => f.name);
-    for (const body of new Set(built.flatMap(reached))) {
-      for (const [, statement] of body.matchAll(/\bexecute\s+([^;]*);/gi)) {
-        expect(statement).not.toMatch(/\b(insert|update|delete|merge|truncate)\b/i);
-      }
-    }
+  it('has one function of each name, so an entry stands for one body', () => {
+    const names = functions.map((f) => f.name);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+  });
+
+  it('holds every trigger that writes, with the tables it writes: they run past every policy', () => {
+    const found = functions
+      .filter((f) => f.is_trigger && written(f).length > 0)
+      .map((f) => [short(f), written(f).sort()] as const);
+    expect(Object.fromEntries(found), ADD).toEqual(
+      Object.fromEntries(Object.entries(SHARED_WRITE_TRIGGERS).map(([n, t]) => [n, t.writes])),
+    );
+  });
+
+  it('holds every foreign key that deletes or changes rows and does not hold the company on both sides', () => {
     expect(
-      functions.filter((f) => /\bexecute\s+/i.test(f.body) && f.definer).map((f) => f.name),
-    ).toEqual(['stock_move', 'whatsapp_media_files_in_use']);
+      keys.filter((k) => !k.company).map((k) => k.name),
+      ADD,
+    ).toEqual(Object.keys(SHARED_WRITE_KEYS).sort());
+  });
+
+  it('reads every write: none names its table at run time, and none stands in a statement built as text', () => {
+    const read = new Set(callableDefiners().concat(functions.filter((f) => f.is_trigger)));
+    const bodies = new Set([...read].flatMap(reached));
+    expect([...bodies].flatMap((f) => uses.get(f)?.unread ?? [])).toEqual([]);
+    const built = [...bodies].filter((f) => {
+      const t = sqlTokens(f.body);
+      return t.some((x, i) => x.text === 'execute' && t[i + 1]?.text !== 'function');
+    });
+    // Read here: `stock_move` asks whether an item is stocked, `ringing_wake` sends through Realtime
+    // and counts what arrived, `whatsapp_media_files_in_use` reads.
+    expect(built.map(short).sort()).toEqual([
+      'ringing_wake',
+      'stock_move',
+      'whatsapp_media_files_in_use',
+    ]);
+    for (const f of built) {
+      const texts = sqlTokens(f.body).filter((t) => t.kind === 'string');
+      expect(
+        texts.filter((t) => /\b(insert|update|delete|merge|truncate)\b/i.test(t.text)),
+      ).toEqual([]);
+    }
   });
 
   it.each(Object.entries(SHARED_WRITE_TABLES))(
@@ -237,9 +390,14 @@ describe('the list, made by the database', () => {
       const table = tables.find((t) => t.name === name);
       if (!table) throw new Error(`${name} is not a table`);
       const open = writePolicies(table)
-        .filter((p) => p.texts.length === 0 || !p.texts.every(ASKS[entry.rule]))
+        .filter(
+          (p) =>
+            p.texts.length === 0 ||
+            p.texts.some((x) => REFUSES[entry.rule].some((world) => opens(name, x, world))),
+        )
         .map((p) => (p.insert && entry.newRow !== undefined ? 'a new row' : p.policy));
       if (entry.closedBy !== undefined) return; // The other branch's gap: true with and without it.
+      expect(REFUSES[entry.rule]).not.toEqual([]);
       expect(open).toEqual(entry.newRow === undefined ? [] : ['a new row']);
     },
   );
@@ -248,36 +406,44 @@ describe('the list, made by the database', () => {
     '%s: its body asks for its rule',
     (name, entry) => {
       if (entry.closedBy !== undefined) return;
-      const bodies = reached(name).join('\n');
-      const permissions = [...bodies.matchAll(/has_perm\(\s*'([a-z_.]+):[a-z]+'/g)].map(
-        (m) => m[1],
-      );
+      const bodies = reached(definer(name));
+      const calls = bodies.flatMap((f) => uses.get(f)?.calls ?? []);
       switch (entry.rule) {
         case 'group':
         case 'group_or_company':
-          expect(bodies).toContain(GROUP);
+          expect(calls).toContain('app.request_covers_group');
           break;
         case 'person':
-          expect(bodies).toMatch(/app\.user_roles_outside_request\(/);
+          expect(calls).toContain('app.user_roles_outside_request');
           break;
         case 'own':
-          expect(bodies).toMatch(/app\.user_id\(\)/);
+          // Tried below, each against another person's rows.
+          expect(calls).toContain('app.user_id');
           break;
-        case 'platform':
-          expect(permissions.some((p) => PLATFORM_ONLY_PERMISSIONS.includes(p ?? ''))).toBe(true);
+        case 'platform': {
+          // Every permission it takes is one no person holds, or it would open the job to people.
+          const asked = bodies.flatMap(permissions);
+          expect(asked).not.toEqual([]);
+          expect(
+            asked.filter((p) => !PLATFORM_ONLY_PERMISSIONS.includes(p.replace(/:\w+$/, ''))),
+          ).toEqual([]);
           break;
+        }
         default:
-          expect(bodies).toContain(COMPANIES);
+          expect(bodies.some(looks)).toBe(true);
       }
     },
   );
 
   it('says why for each', () => {
-    for (const entry of [
-      ...Object.values(SHARED_WRITE_TABLES),
-      ...Object.values(SHARED_WRITE_DEFINERS),
-    ]) {
-      expect(entry.reason.trim().split(' ').length).toBeGreaterThanOrEqual(4);
+    const reasons = [
+      ...Object.values(SHARED_WRITE_TABLES).map((e) => e.reason),
+      ...Object.values(SHARED_WRITE_DEFINERS).map((e) => e.reason),
+      ...Object.values(SHARED_WRITE_TRIGGERS).map((e) => e.reason),
+      ...Object.values(SHARED_WRITE_KEYS),
+    ];
+    for (const reason of reasons) {
+      expect(reason.trim().split(' ').length).toBeGreaterThanOrEqual(4);
     }
   });
 });
@@ -554,5 +720,86 @@ describe("a person's identity and phone are written from the companies they work
     const row = sql`insert into users (id, name, email, status)
       values (${inOne.id}, 'Invited', ${`sw-${tag}@shakti.test`}, 'invited')`;
     expect(await wrote(executive([]), row)).toBe('refused');
+  });
+});
+
+/**
+ * A definer runs past row security, so what it takes from the caller decides. Each runs as one
+ * person with every row of another person in its tables watched.
+ */
+describe("a function for the caller's own row changes nobody else's", () => {
+  const browser = (person: string) => sql`select app.claim_push_subscription(
+    ${`https://push.example.test/${person}`}, ${'p'.repeat(88)}, ${'a'.repeat(22)}, 'Test browser')`;
+  const talk = () => sql`select outcome from app.voice_session_open(${newId()}::uuid,
+    '{1}'::smallint[], 'ask', true, 1000, 1000000, 15)`;
+  const CALLS: Record<string, { call: (person: string) => SQL; tables: string[] }> = {
+    claim_push_subscription: { call: browser, tables: ['push_subscriptions'] },
+    set_own_contrast: { call: () => sql`select app.set_own_contrast('high')`, tables: ['users'] },
+    set_own_theme: { call: () => sql`select app.set_own_theme('dark')`, tables: ['users'] },
+    voice_session_open: { call: talk, tables: ['principals', 'voice_sessions'] },
+  };
+  const OWNER: Record<string, string> = {
+    principals: 'coalesce(created_by, id)',
+    push_subscriptions: 'user_id',
+    users: 'id',
+    voice_sessions: 'user_id',
+  };
+
+  it('tries each, on every table it writes', () => {
+    const own = Object.entries(SHARED_WRITE_DEFINERS).filter(([, e]) => e.rule === 'own');
+    expect(Object.keys(CALLS)).toEqual(own.map(([name]) => name));
+    for (const [name, { tables: watched }] of Object.entries(CALLS)) {
+      expect([name, written(definer(name)).sort()]).toEqual([name, watched]);
+    }
+  });
+
+  it.each(Object.entries(CALLS))('%s', async (_name, { call, tables: watched }) => {
+    const [caller, other] = await Promise.all([
+      createTestUser([{ entityId: 1, roleKey: 'executive' }]),
+      createTestUser([{ entityId: 1, roleKey: 'executive' }]),
+    ]);
+    const as = (person: TestUser) => principalFor('executive', [1], { id: person.id });
+    const permissions = serializeGrants(as(caller).permissions);
+    const dialect = new PgDialect();
+    await asMigrator((m) =>
+      m
+        .begin(async (tx) => {
+          const run = async (person: TestUser) => {
+            await tx`select set_config('app.user_id', ${person.id}, true),
+                            set_config('app.entity_ids', '{1}', true),
+                            set_config('app.role', 'executive', true),
+                            set_config('app.permissions', ${permissions}, true)`;
+            const q = dialect.sqlToQuery(call(person.id));
+            await tx.unsafe(q.sql, q.params as string[]);
+          };
+          const rows = async (owner: string) => {
+            const found: Record<string, string[]> = {};
+            for (const table of watched) {
+              const of = OWNER[table] ?? '';
+              const list = await tx.unsafe<{ row: string; mine: boolean }[]>(
+                `select t::text as row, ${of} = $1 as mine from public.${table} t order by 1`,
+                [owner],
+              );
+              found[table] = list.filter((r) => !r.mine).map((r) => r.row);
+              found[`${table}: own`] = list.filter((r) => r.mine).map((r) => r.row);
+            }
+            return found;
+          };
+          // The other person holds a row of each table first.
+          await run(other);
+          const before = await rows(caller.id);
+          await run(caller);
+          const after = await rows(caller.id);
+          for (const table of watched) {
+            expect(before[table]?.length).toBeGreaterThan(0);
+            expect(after[table]).toEqual(before[table]);
+            expect(after[`${table}: own`]).not.toEqual(before[`${table}: own`]);
+          }
+          throw rollback;
+        })
+        .catch((e: unknown) => {
+          if (e !== rollback) throw e;
+        }),
+    );
   });
 });

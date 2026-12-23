@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
-| State | done: all four points built, the whole security suite and the slice's journeys green on the final code |
-| Next step | the review; then the prep (the `integration-health` pictures, and the `closedBy` lines once fu-test-suites is on `main`) |
+| State | done: both reviews' findings fixed, the whole security suite and the journeys green; the lead's lines for `AGENTS.md` and the skills, and the `closedBy` lines, are open |
+| Next step | the prep (the migrations after `main`'s last, the pictures, `integrate.sh`, and the `closedBy` lines once fu-test-suites is on `main` or prepped) |
 
 ## Brief
 fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
@@ -43,6 +43,52 @@ fu-test-suites found that a request for one company could change the group's Tal
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Fix round, 23-12-2026, seat 1 (lane 655, cloud, Opus 5.6 at high): both reviews
+
+Every finding of both reviews has its fix below, but two parts are the lead's (finding 10 and the `closedBy` lines, at the end). For each finding with a test I made the reviewer's break, saw the named test fail, and undid it; the three findings of words alone (the notes, the erasure reasons, the documents) have no test, and their rows say why. After the database breaks a digest of every policy, function, constraint and trigger was the same as before them.
+
+| Finding | What changed | The break, and what failed |
+|---|---|---|
+| Seat 8's 1, seat 3's 1 (medium): the definers' list | `shared-writes.test.ts` in `packages/db` reads every schema and each body as tokens (`sqlUse()`, new, unit tested): comments and strings count for nothing, quoted names, `truncate`, `merge` and `begin atomic` bodies are read. A definer counts as looking at the companies only if it compares something with them. Two functions of one name fail. Two new lists: `SHARED_WRITE_TRIGGERS` (12 triggers that write, each with the tables it writes) and `SHARED_WRITE_KEYS` (7 foreign keys that delete or change rows with no company on both sides; the other 18 hold it) | a trigger on `tasks` that rewrites `lead_sources`; a second `app.webhook_replay`; a `begin atomic` body; a quoted name; `truncate`; a definer in `public`; a body that only names `app.entity_ids()` in code, and one in a comment; a new `on delete set null` key: each named by its list's test |
+| Seat 3's 2 (medium): words, not the join | `judge()` (`policy-logic.ts`, new, 17 unit cases) answers whether a policy can still be true when given conditions are refused. Every table's policies are judged with the companies of its rule refused, and the table list is found the same way. What it cannot read counts as open | "company or permission" on `opportunities`; one company writing the group's row on `holidays`, `leave_types`, `shifts`, `tags`, `agent_configs`, `call_dispositions`; an `or` on `vendors`, `saved_views`, `project_milestones` and `items`: 11 breaks, each named |
+| Seat 3's 3 (medium): the scan of the commands | `command-writes.ts` reads a table put into SQL by its name, quotes, `import * as`, dynamic `import()` and any transaction whatever its name; a write whose table it cannot name is unread and fails | `` sql`update ${schema.leadSources}` ``, a quoted name, both imports: four commands named; a table picked at run time through `conn`, and through `sql.identifier()`: both unread |
+| Seat 3's 4: a command's rule against its record's | a command that reaches a record of another rule is named in `SHARED_WRITES_BESIDE` with its reason (10 commands) | `inventory.hub.create` without its refusal, filed under `supplier`: named |
+| Seat 3's 5: `own` and `platform` | the four `own` definers run as one person with every row of another watched, on each table they write; a `platform` definer may take no permission a person can hold | `app.set_own_theme()` writing everyone's row; `app.webhook_mark()` also taking an Executive's permission: both failed |
+| Seat 3's 6: people | `UserDto.canChangeAccess`, from `app.user_roles_outside_request()`; without it Change roles, Suspend, Reactivate, Reset authenticator app and the end of a sign-in are not offered, and a note says what to choose | the answer always true: `admin-lists`; the menu ignoring it: `user-roles.test.ts`; Sign out always shown: the new journey "changes a person only while every company they work in is viewed" |
+| Seat 8's 2, seat 3's 7: the notes | both notes and both guides say whom to ask | no test: the sentence is wording, and which rows show the note is unchanged; a test would only repeat the sentence. `copy-lint` checks its style, not its advice |
+| Seat 8's 3: erasure | the two erasure definers, and the two triggers of an erasure, have a reason of their own that names the leads of every company | no test for the wording: a reason explains and nothing runs on it, so a test can only ask that there is one of at least four words, which "says why for each" does; whether it is true is for the reviewer |
+| Seat 3's 8: group tags | made and archived with `assertConfigScope()` first; Archive is offered on a group tag only while every company is viewed (`canArchiveGroupTags`) | both checks out: `tags.test.ts`, two cases; the offer: `customers.test.ts` in domain and in `web` |
+| Seat 3's 9: a bin's menu | the journey opens one bin's menu from one company | Edit offered to everyone: the journey failed on "Edit DISPATCH" |
+| Seat 3's 10: documents | the failing tests say where to add the entry and what else to do; the rest is the lead's or the prep's, below | no test of its own: it is the message the list tests print, seen in the breaks above |
+
+**The list lost one table:** `project_milestones` no longer stands in it. It has a company, and `judge()` shows that its write policy is false for a project of another company; the `or` break brings it back.
+
+**What the lists still cannot see,** which ADR 0016, SECURITY §3.2 and TESTING now say: whether a definer's condition is the right one (only that it compares), SQL a function or a command builds while it runs from more than its own words, a write made by a package other than `packages/domain`, and whether the rule in the list is the right rule. `judge()` takes a parent row to be of the row's own company, when the sub-select is tied to the row.
+
+**New:** the migration `fu_group_writes_people`, one grant: `app_reader` may execute `app.user_roles_outside_request()`, since the people list is read on that pool. `EXPLAIN (ANALYZE)` as `app_reader` with 2,124 people, 51 asked for: 7.9 ms, the definer called for the 51 rows only, after the sort and the limit.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, one run on a fresh database, started by the seat session on `41596d88f` | green in 28 min 5 s: db 3,679, domain 2,772, web 750 with 3 skipped; none cached. After it only `apps/web/e2e/admin.spec.ts` and this file changed |
+| The journeys inventory, admin, integrations, field phones, customers, handover, labels and help, one project at a time, on a fresh database seeded once | `desktop-light` 68 passed, 1 skipped; `desktop-dark` 65 and 4; `phone` 66 and 3; none failed, none retried |
+| `admin.spec.ts`'s people journey again, with its sign-in step added after that run | passed in all three projects |
+| `pnpm typecheck`; eslint on `packages/db`, `packages/domain`, `packages/contracts`, `apps/web`; `format:check`; `copy-lint` | clean |
+| Unit tests | contracts 377, db 239, domain 4,252, web 1,750 with 1 skipped |
+| `pnpm build`, `js-budget` | passed, 137 pages |
+| `check-doc-links.py` | one finding, as before: no document links this run file; the list of runs is the lead's |
+
+The skipped cases are the specs' own per-project conditions. Pictures were not compared (`--ignore-snapshots`) and none was written.
+
+**For the lead**
+- `closedBy` stays on its six entries and two groups of commands: `origin/fix/fu-test-suites` does not carry its "prepped" report (its head is `23084d5c5`).
+- `AGENTS.md` and the skills are yours, so I changed neither. The lines I propose: AGENTS §6 and `add-table`, "A table with no company, or whose policies let another company's row through, a definer or trigger that writes, and a foreign key that changes other rows stand in `packages/db/src/testing/shared-writes.ts` with their rule; `shared-writes.test.ts` fails until they do." AGENTS §5 and `add-command`, "A command that reaches such a record stands in `packages/domain/tests/security/shared-write-commands.ts` under its record's rule."
+- DATABASE's rows of `app.replay_dead_letter()`, `app.webhook_health()` and `app.webhook_replay()` take this slice's migration as a later source, and `app.user_roles_outside_request()` the new one: the prep adds the numbers once they are final.
+- The catalogue's and the GST screen's notes on `main` lack the same sentence; I left them, since they are not this slice's screens.
+- `fix/fu-teams` keeps every name it uses. Its three commands fit their group; `app.move_work_to_team()` and `app.open_sizing_review()` compare the companies in a shape the test reads.
+- Pictures for the prep: `integrations.spec.ts/integration-health.png` as before, and `admin.spec.ts/team-members.png`, which now carries the note, both in all three projects.
 
 ### Done, 23-12-2026, seat 1 (cloud, Opus 5.6 at high)
 
@@ -236,3 +282,58 @@ Two databases in the slot's container, one with the base's migrations and one wi
 - `pnpm test:security`, whole, one run on the empty database, nothing cached: green. db 3672, domain 2768, web 750 with 3 skipped.
 - **Not run:** the journeys (`inventory`, `integrations`, `field-phones`, `labels`, `help`), whose changed cases I read; screenshots; `pnpm build`, lint, typecheck and unit tests, for which I rely on the builder's report.
 - The two scratch databases had no pg_cron (it lives in one database per server), so its functions were stood in for; their policies equal the slot database's but for pg_cron's own two. Both are dropped. The sweep had no rows for twelve tables, GST splits, kits, PIN codes and feature flags among them, so those rest on the list's reading of their policies.
+
+### Second review, 23-12-2026, seat 3 (lane 637, cloud, Opus 5.6 at high)
+
+Reviewed at `ce0fd54b9`. **No critical or high finding: nothing found blocks the merge.** The rules, the policies and the commands do what the brief asks. The lists catch the plain ways of breaking the rule, and miss several others, so the sentence in ADR 0016 that a new table, definer or command "fails the suite until it does" stand in a list is not yet true. None of the shapes that slip through exists in the code today. I recommend closing 1 to 3 in this slice's fix round, since the lists are its point 1.
+
+| # | Severity | Where | What is wrong | How it fails | Fix |
+|---|---|---|---|---|---|
+| 1 | Medium, *confirmed* | `packages/db/tests/security/shared-writes.test.ts:102` (the functions read), `:160` (`reached`), `:175` (`written`), `:205` (the definers' list) | The definers' list misses eight kinds of new definer: an **overload of a listed name** without the check, a body written `begin atomic`, a quoted table name, `truncate`, a definer in schema `public`, a trigger that writes a group table, and a body that only names `app.entity_ids()`, in code or in a block comment. | Someone adds a parameter to `app.webhook_replay()` with `create or replace`: PostgreSQL makes a second function and the list still passes, since it goes by name and joins the bodies. Tried as `app_user` for company 2: the listed one refused, the overload put the message back. The whole `packages/db` suite did not notice any of the eight. | Go by `oid::regprocedure` and judge each overload alone; read `pg_get_functiondef()`; strip block comments; look in `app` and `public`; allow quotes; add `truncate`; list trigger definers that write a listed table. |
+| 2 | Medium, *confirmed* | the same file, `:136` (`ASKS`), `:191` (the tables' list) | A policy passes when the right words are in it, whatever they are joined with. "company **or** permission" on a company table is not listed; "group **or** permission" on a listed table passes its rule. | A policy written `entity_id = any (...) or has_perm(...)` on `opportunities` passes this file, `crm-scope` and `fail-closed`. The same change to `holidays_update`, `leave_types_update`, `shifts_update`, `tags_update`, `agent_configs_update` and `call_dispositions_update`, which lets one company change the group's row, passes the whole `packages/db` suite. | Judge the expression, not its words: with every company check taken as false, a policy must be false. A 40-line reader of the policy text did this over all 263 policies and named only the known exceptions. Or add an update of the group's row from one company for those six tables to the writes tried. |
+| 3 | Medium, *confirmed* | `packages/domain/tests/security/command-writes.ts:34` (`SQL_WRITE`), `:83` (imports), `:204` (`unread`) | The scan of the commands misses a table put into SQL as `${schema.leadSources}`, a quoted table name, a helper reached by `import * as` or a dynamic `import()`, and a table picked at run time when the transaction is not called `tx`. "No write left unread" stays green for each. | A command with `` sql`update ${schema.leadSources} set ...` `` is in no list and no test fails. The policy still refuses it in the database, but with no plain sentence. No command is written this way today. | Match the table inside `${schema.x}` and in quotes; follow namespace and dynamic imports; report as unread any `.insert/.update/.delete` of one argument on a transaction, whatever its name, and any SQL write whose table is not a name. |
+| 4 | Low, *confirmed* | `packages/domain/tests/security/shared-write-commands.ts`; `shared-writes.test.ts:59` | A command's rule is not compared with the rule of the table it writes. Only `group`, `person` and `platform` commands are checked at all. | `inventory.hub.create` with its refusal removed and filed under `supplier` passes the list; only `inventory.test.ts`, which knows hubs by name, failed. | A command that reaches a `group` table must be filed under `group`, or named as an exception with its reason. |
+| 5 | Low, *confirmed* | `shared-writes.test.ts:263` (`own`), `:266` (`platform`) in `packages/db` | Two rule checks for definers can hardly fail: `own` asks only that `app.user_id()` appears, which nearly every definer has, and `platform` only that a platform permission is named. | `app.set_own_theme()` changed to write every person's row passes. `app.webhook_mark()` that also takes an Executive's permission passes here; `webhooks.test.ts` caught it. | For `platform`, refuse any permission a person may hold; for `own`, call each as one person against another's row. |
+| 6 | Low, *confirmed by reading* | `apps/web/src/screens/user-roles.ts:40`; `apps/web/src/components/users/users-screen.tsx:395` | Team members offers Change roles, Suspend, Reactivate, Reset authenticator and ending a sign-in for a person who also works in a company not chosen. Each press is refused. These commands are in the slice's list as `person`, so point 4 covers them; the report names only Phones. It was so before this slice. | An Executive in company 1 suspends someone who also works in company 2 and is told to switch to all companies. The sentence is right; the button should not be there. | A follow-up: the list answers whether every company of the person is in the request, as `canProcessAgain` does for messages. |
+| 7 | Low, *confirmed by reading* | `apps/web/messages/en.json:5374`, `:9305` | The two new notes say only "choose All companies". | An Executive of three of the four companies who already has All companies chosen still sees the note and cannot follow it. The refusals say who can help; the notes do not. | Add the refusals' last sentence: "If you do not work in every company, ask an Executive who does." |
+| 8 | Low, *confirmed by reading* | `packages/domain/src/commands/crm/tags.ts:33`, `:66` | A tag of the whole group is `group_or_company`, but its two commands do not refuse first. From one company, making one answers the general "You don't have access to this", and archiving one answers "This tag is no longer available for this lead". The tag dialog (`customer-dialogs.tsx:836`) offers Archive on it. | Only if a group tag exists; no screen makes one today. | `assertConfigScope()` in both, and no Archive on a group tag outside such a request. |
+| 9 | Low, *confirmed by reading* | `apps/web/e2e/inventory.spec.ts:187` | The hubs journey looks for the buttons outside the menus. Edit and Archive of a bin are in each bin's menu, which it does not open from one company. | A bin's Edit shown from one company would pass. | Open one bin's menu there and expect the label items only. |
+| 10 | Low | `docs/05-database.md:116-122`; `AGENTS.md` §5 and §6; the add-table and add-command skills | The rows of the three replaced functions do not name this migration as a later source, as other rows do. The recipes do not mention the two new lists, and the failing tests print two arrays without saying where to add the entry. | A builder with a red suite has to search for the list. | The prep adds the number once it is final; one line in each recipe (the lead's files). |
+
+#### What I broke, and what noticed
+
+Each break was made alone, on this slot's database or in the worktree, and undone; 16 of the unnoticed ones were then put in together for one run of the whole `packages/db` suite. The catalogue (every policy, function, grant, column right and trigger) is the same as before the first break, and the worktree held only this file.
+
+**New tables, policies, definers and commands: 36 tried, 17 noticed by the two lists.**
+
+| | Noticed | Not noticed by the lists |
+|---|---|---|
+| Tables, 7 | no company; company may be empty; a company table asking a permission alone; an insert right on one column | company **or** permission (`grants` failed, but only as for any new table); a view with its owner's rights over `lead_sources` (`phase4-sweep` failed: it lists the views of `public`); a table in schema `app` (`privacy-coverage` failed) |
+| Policies, 5 | a second policy asking a permission alone, on `tax_rates` and on `opportunities`; group **or** permission on `lead_sources` | company **or** permission on `opportunities`; group **or** permission on `tax_rates` (`catalogue-scope` failed) |
+| Definers, 12 | writes `lead_sources`; writes `opportunities` without looking; SQL built as text; through a helper | the eight of finding 1 |
+| Commands, 12 | plain Drizzle; plain SQL; a table picked at run time on `ctx.tx`; `tx` under another name; a named helper in another file; a call of a listed definer | the six of finding 3 (interpolated in an update and in an insert, quoted, namespace import, dynamic import, picked at run time under another name) |
+
+**Rules of the 54 tables, one at a time.** Ten asked for, twelve done, each policy cut down to its permission alone. All twelve failed by name ("every policy that lets a write through asks for its rule"): `lead_sources`, `warehouses`, `pin_codes`, `teams`, `holidays`, `price_list_items`, `project_milestones`, `mobile_devices`, `customer_sites`, `vendors`, `commission_rules`, `saved_views`. `lead_sources`, `warehouses`, `teams` and `mobile_devices` failed by the write tried as well.
+
+**The same rules kept in words and defeated by an `or`:** 18 tables, with each table's own test files.
+- Noticed, 9: `lead_sources`, `warehouses`, `teams`, `mobile_devices` (this slice's writes); `pin_codes`, `price_list_items`, `customer_sites`, `commission_rules`, `kits` (their own files).
+- Not noticed, 9: the six of finding 2, and `vendors`, `saved_views` and `project_milestones`. For `vendors` and `saved_views` the change opens next to nothing, since the rule is weak or the read policy hides the rows; for `project_milestones` it would let someone who only reads a project change its milestones.
+
+**Commands without their own refusal, the policies left in place** (which the builder's report could not separate): the six hub and bin commands, `field.device.revoke`, `webhooks.event.replay` and `admin.session.revoke`: all nine noticed, so the tests hold the command and the database apart.
+
+**Seven listed or changed functions altered:** `webhook_mark`, `reset_two_factor`, `webhook_replay`, `replay_dead_letter` (twice) and `webhook_health` noticed; `set_own_theme` not by this file, the only one run for it.
+
+#### Checked and found sound
+- **The policies as they are.** With every company check taken as false, the write policies of the request roles (263) let through only: the caller's own rows, a new customer or contact, `feature_flags` (fu-test-suites closes it), and two update checks on Playbook rows whose `using` holds the company. Price list items and project milestones follow the read policy of their list and project, which holds the company.
+- **The definers as they are.** 177 that a request role may call write something. I read the company check of each of the 136 not listed: all restrict by it. Today there is no overload, `begin atomic` body, quoted name, `truncate`, definer in `public`, writable view, or table outside `public` that a request may write.
+- **The two functions of the integrations page** against `main`'s latest text (`0161`, not replaced since): `app.webhook_health()` gains only `canProcessAgain`, and `app.webhook_replay()` only the company check, after the row is locked and before it is changed. `app.replay_dead_letter()` gains only the company. Roles, grants and `search_path` stay. `main`'s migrations 0414 to 0416 touch none of the 15 policies or three functions.
+- **`closedBy`.** With those lines removed, 6 tests in `packages/db` and 5 in `packages/domain` fail today; with fu-test-suites' migration and commands put in, 116 of 116 and 28 of 28 pass. The prep can remove the lines once that branch is on `main`.
+- **The buttons of the slice's own screens.** Hubs and bins: Add, Edit, Add bin, Archive and the bin menu all hang on one answer, `app.request_covers_group()`, the same the command asks. Process again shows exactly where the definer lets it through. Send again lists only events of the companies chosen. Phones: everyone listed has a role in a company of the request, which the rule asks for.
+- **The refusals** `hub_needs_all_companies`, `webhook_needs_all_companies` and `device_outside_scope` each say what to choose and who can help.
+- **Nothing is lost by an agent or worker.** In the source, only the hub and bin commands and the Team members commands write the tables whose policies changed (the invitation is the one that adds a principal and a user, and it still works from one company), and no agent or worker may call them.
+
+#### Not checked
+- **The journeys were not run** (no sign-in in this session). I read `inventory.spec.ts`, `integrations.spec.ts` and `field-phones.spec.ts`; `labels.spec.ts` and `help.spec.ts` are also of this slice's run and I ran neither. No picture was looked at: the `integration-health` ones are still to be remade.
+- The whole security suite was not run on the slice as built, which the builder did on the same code. I ran the two `shared-writes` files on it (116 and 23 passed), and the whole `packages/db` suite only with 16 breaks in place at once: 3,667 passed and 5 failed, all five from the view and the table in schema `app`. The whole `packages/domain` suite was not run with the policies broken; I ran one or two files for each table.
+- A view in schema `app`, the shape `main` gained with #450, was not tried; only one in `public` was.
+- The merge itself: `main` also has a migration 0414, and fu-test-suites' ADR 0016 already holds the line "The other records of the whole group follow it too", so the prep meets it twice.

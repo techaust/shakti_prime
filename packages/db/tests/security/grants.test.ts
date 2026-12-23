@@ -862,6 +862,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.target_caller_in_team(uuid,smallint,uuid)',
       'app.target_caller_ok(uuid,smallint,uuid)',
       'app.user_is_active(uuid)',
+      // Whether every company of a person is being viewed, for Team members (ADR 0016).
+      'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.

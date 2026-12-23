@@ -70,6 +70,7 @@ function page(
     canEdit: false,
     canWorkLeads: false,
     canManageTags: false,
+    canArchiveGroupTags: false,
     canSetTier: false,
     canChangeDealer: false,
     canQuote: false,
