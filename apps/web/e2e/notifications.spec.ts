@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import {
+  accountButton,
   expect,
   expectNoAxeViolations,
   projectName,
@@ -175,9 +176,9 @@ test.describe('notices as a tele-caller', () => {
     ).toBeVisible();
   });
 
-  test('the profile menu opens the notification settings', async ({ page }) => {
+  test("the person's menu opens the notification settings", async ({ page }) => {
     await page.goto('/home');
-    await page.getByRole('button', { name: 'Your account' }).click();
+    await (await accountButton(page)).click();
     await page.getByRole('menuitem', { name: 'Notification settings' }).click();
     await expect(page).toHaveURL(/\/settings\/notifications$/);
   });

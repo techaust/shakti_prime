@@ -1,9 +1,9 @@
-import { Button, EmptyState } from '@shakti/ui';
+import { EmptyState } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { leadFormOptions, listBoardLeads } from '../../../../actions/crm';
 import { LeadBoardScreen } from '../../../../components/leads/lead-board-screen';
+import { leadsHeaderActions } from '../../../../components/leads/header-actions';
 import { LeadsViewSwitch } from '../../../../components/leads/view-switch';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
@@ -31,22 +31,17 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
   const t = await getTranslations('leads');
   const words = await getTranslations('leadBoard');
   const params = await searchParams;
-  const canAdd = can('crm.lead.write', 'own') && can('crm.account.write', 'own');
-  const actions = (
-    <>
-      <LeadsViewSwitch current="board" />
-      {canAdd ? (
-        <Button asChild>
-          <Link href="/leads/new">{t('add')}</Link>
-        </Button>
-      ) : null}
-    </>
-  );
+  const header = {
+    title: t('title'),
+    description: words('intro'),
+    actions: <LeadsViewSwitch current="board" />,
+    ...(await leadsHeaderActions(principal.permissions)),
+  };
 
   const options = await leadFormOptions();
   if (!options.ok) {
     return (
-      <Page title={t('title')} description={words('intro')} actions={actions}>
+      <Page {...header}>
         <FailureMessage failure={firstFailure(options)} />
       </Page>
     );
@@ -70,7 +65,7 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
         });
 
   return (
-    <Page title={t('title')} description={words('intro')} actions={actions}>
+    <Page {...header}>
       {pipeline === undefined || board === undefined ? (
         <EmptyState message={words('noPipelines')} />
       ) : board.ok ? (

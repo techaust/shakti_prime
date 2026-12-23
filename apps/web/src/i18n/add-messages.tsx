@@ -9,20 +9,21 @@ import {
 import { useMemo, type ReactNode } from 'react';
 
 /**
- * The parent's groups and the added ones. A group both hold is the parts of both, since a scope may
- * send one part of a group (`auth.home`) and the one below it another.
+ * Both sets of messages; a group in both holds the words of both, since a scope may send one part
+ * of a group (`auth.changePassword`) and the one below it another.
  */
-export function withMessages(
-  parent: AbstractIntlMessages,
+export function addWords(
+  above: AbstractIntlMessages,
   added: AbstractIntlMessages,
 ): AbstractIntlMessages {
-  const merged = { ...parent };
-  for (const [name, group] of Object.entries(added)) {
-    const before = merged[name];
-    merged[name] =
-      typeof before === 'object' && typeof group === 'object' ? { ...before, ...group } : group;
+  const all: AbstractIntlMessages = { ...above, ...added };
+  for (const [name, words] of Object.entries(added)) {
+    const before = above[name];
+    if (typeof words === 'object' && typeof before === 'object') {
+      all[name] = { ...before, ...words };
+    }
   }
-  return merged;
+  return all;
 }
 
 /**
@@ -39,7 +40,7 @@ export function AddMessages({
 }) {
   const parent = useMessages();
   const locale = useLocale();
-  const merged = useMemo(() => withMessages(parent, messages), [parent, messages]);
+  const merged = useMemo(() => addWords(parent, messages), [parent, messages]);
   return (
     <NextIntlClientProvider locale={locale} messages={merged}>
       {children}

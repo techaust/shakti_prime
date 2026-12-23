@@ -124,14 +124,19 @@ export const ViewDocumentInput = z
   .strict();
 export type ViewDocumentInput = z.infer<typeof ViewDocumentInput>;
 
+/** What `documents.requirement.set` is asked to do: add a requirement, or change one there is. */
+export const DOCUMENT_REQUIREMENT_MODES = ['add', 'change'] as const;
+
 /**
  * `documents.requirement.set` (an Executive): one requirement of a flow's step in a company,
- * added or changed. A requirement is turned off rather than removed, so the seed never brings
- * back one an Executive took away.
+ * added or changed, as `mode` says, so an Add never writes over a requirement the step already
+ * has. A requirement is turned off rather than removed, so the seed never brings back one an
+ * Executive took away.
  */
 export const SetDocumentRequirementInput = z
   .object({
     entityId: EntityIdSchema,
+    mode: z.enum(DOCUMENT_REQUIREMENT_MODES),
     flow: DocumentFlowSchema,
     stepKey: DocumentStepKeySchema,
     requirementKey: DocumentRequirementKeySchema,

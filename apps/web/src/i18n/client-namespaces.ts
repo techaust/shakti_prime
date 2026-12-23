@@ -3,7 +3,7 @@ import type en from '../../messages/en.json';
 /** A top-level group of the message catalogue. */
 export type Namespace = keyof typeof en;
 
-/** A group, or one part of it (`auth.home`) where a screen uses no other. */
+/** A group, or one part of it (`auth.changePassword`) where a screen uses no other. */
 type GroupOrPart =
   Namespace | { [N in Namespace]: `${N}.${keyof (typeof en)[N] & string}` }[Namespace];
 
@@ -23,7 +23,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['auth.home', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -57,6 +57,8 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    // The question before a role's changes are left unsaved.
+    'unsaved',
     'users',
   ],
   '/ask': ['ask'],
@@ -96,8 +98,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   '/hr': ['common', 'hr', 'incentives'],
-  // F4: My expenses, with the receipt uploader's words.
-  '/expenses': ['expenses', 'files'],
+  // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
+  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -186,6 +188,7 @@ export const CLIENT_SCOPES = {
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
     'activity',
+    // The profile page's change of password.
     'auth.changePassword',
     // J6: Settings › Checklists.
     'checklists',
@@ -196,12 +199,15 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'leadSources',
+    // A company's list being read, or not read, and the question before unsaved changes are left.
+    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
     'projects',
     'taxSettings',
+    'unsaved',
     'whatsappTemplates',
   ],
   '/targets': ['targets'],

@@ -120,7 +120,7 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
 
   it('gives each route folder the provider of its own scope', () => {
     const provides = (file: string, scope: string) =>
-      readFileSync(file, 'utf8').includes(`<ClientMessages scope="${scope}">`);
+      readFileSync(file, 'utf8').includes(`<ClientMessages scope="${scope}"`);
     expect(provides(join(app, 'layout.tsx'), 'root')).toBe(true);
     expect(provides(join(app, '(public)', 'layout.tsx'), 'public')).toBe(true);
     expect(provides(join(bos, 'layout.tsx'), 'bos')).toBe(true);
