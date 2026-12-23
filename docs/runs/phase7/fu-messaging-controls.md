@@ -5,9 +5,9 @@
 | Branch | `fix/fu-messaging-controls` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026 |
-| State | early check ready: points 1 to 3 and 5's worker side, with tests and no screens; the full suite is not green on the seat's aged database (see the report) |
-| Next step | the lead reads the early check, then a build lane on a fresh database: point 4, the screens of 2, 3 and 5, INCIDENTS §13 to §16, the journeys |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026 |
+| State | built: all five points, their journeys and INCIDENTS' lines; the `whatsapp-templates` and `help-panel` baselines are to be remade |
+| Next step | review, then integration |
 
 ## Brief
 INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or calling goes wrong. Build the ones the code can do now. Read the W1, S3, T3, T4 and E1 run files and INCIDENTS §13 to §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -83,5 +83,55 @@ Points 1 to 3 and point 5's worker side, with their tests. No screen, no point 4
 **For the lead**
 - `org.channel.set` still lets two companies enter the same new number, as before; only the restore checks the other companies. The brief names only the restore, so I left it.
 - Next lane, screens: the switch and the restore button; the caller's sentence with the number; the hold's reason in the chat; playing a recording (today the chat shows its Open link); the names of the new types in the activity log and in the removed file's line, which read "audio ogg" and "other" now.
+
+### 23-12-2026, seat 14 (cloud, lane 510, slot 1): screens, point 4, journeys
+All five points are built. No skill was loaded in this part (`add-command` in the first); `web-design-guidelines` and the `vercel-*` skills were not used.
+
+**Left for integration:** two baselines, in all three projects, no longer match and need the Playwright image, which a builder does not run: `whatsapp-templates` (a new button) and `help-panel` (the Calling help has a new line).
+
+**Built**
+- **Setting a number (the lead's addition).** `org.channel.set` refuses a number another company has in use, with the restore's constraint and sentence. The same guard now runs on insert too (migration `fu_msg_channel_restore`, changed in place because it is not on `main`).
+- **Companies › Numbers** (`channels-dialog.tsx`): "Numbers out of use" with **Bring back**, and "Calling from the screen" with **Turn off** and **Turn on**. `companies-screen.tsx` is untouched.
+- **The caller's sentence** (`call-bar.tsx`): with the switch off, the bar gives way to a sentence that sends the caller to **Show number**, just above it.
+- **The hold's reason in the chat** (`thread-view.ts`, `whatsapp-thread.tsx`): a waiting offer says "Offers wait while WhatsApp rates this company's number Low." The web layer adds it, because the rating is in the key-value store; when the store cannot be read, the sentence is left out and the failure logged.
+- **Playing files** (`customer-file.tsx`): voice notes and videos play in the chat, photos, stickers and PDFs open. When the browser cannot play a file, the chat offers to save it.
+- **The types' names** (`screens/files.ts`): every sound and video type has its own words.
+- **Point 4** (`register-dialog.tsx`, `template-blanks.ts`, `actions/whatsapp-templates.ts`): **Register a template** for each company. The form counts the blanks in the pasted message and asks what each stands for. It calls no one outside.
+- **Documents:** INCIDENTS §13 to §15 (§12 and §16 name no control built here), DATABASE, phase 2 design, four help pages, the data dictionary.
+
+**Tests added:** 5 unit cases (2 blanks, 2 chat, 1 copy, which replaces one the new form made untrue), 1 domain case (a number set in two companies, also at the same moment). Existing cases widened: the guard on insert (db), the hold's reason and the file kinds (web `whatsapp`). Journeys: 3 new (the switch and the caller's sentence, a voice note played, a template registered), and the channels journey now brings a number back.
+
+**Checks**
+- `pnpm typecheck`, `pnpm lint` (whole repository), `pnpm format:check`, `pnpm copy-lint`: clean. The first whole lint found two errors in the early check's `recording-check.ts` and `recording-samples.ts`; both fixed. After that fix I ran again: web typecheck, whole lint, format, the file workers' unit tests (69 passed, 1 skipped), web `whatsapp.test.ts` (26 passed), build and `js-budget`.
+- Unit: contracts 378, domain 4,256, db 208, web 1,761 and 1 skipped, copy-lint 20.
+- `pnpm build` passed; `js-budget`: every page within its budget (137 pages). The templates page was over at first, so its form now loads when opened.
+- `check-doc-links.py`: 1 finding, `ORPHAN` for this run file, as before.
+- Journeys (`channels`, `messages`, `whatsapp-quotes`, `click-to-dial`): 69 passed, 4 skipped (journeys that run in one project), **with `--ignore-snapshots`**. The run before it compared pictures against this machine's own Chromium: `messages` and `call-bar-ended` differed in letter edges only (I looked at the desktop-light pictures of both), `whatsapp-templates` by its new button. `messages` ran again after the chat's query changed: 34 passed. `help`, run because its pictures show help I edited: 36 passed, 4 skipped, also with `--ignore-snapshots`; with pictures, `help-panel` differed by the new line and `print-guide-tele-caller` in letter edges only.
+- The journeys found one fault, fixed: on a phone the templates table could not be scrolled by keyboard.
+
+**Security suite**, once in full, each workspace by itself, on the database the journeys had already used:
+
+| Workspace | Result |
+|---|---|
+| db | 3,554 passed, 1 failed (`alert-counts.test.ts`) |
+| domain | 2,749 passed, 2 failed (`attendance-review.test.ts`) |
+| web | 755 passed, 3 skipped |
+
+The three failures are not this slice's. Each comes from a row the journeys' seed writes, and this slice changes neither those tests nor those seeds:
+- `alert-counts.test.ts`, "counts failed and waiting rows, caps and voice use": it inserts a Co-pilot setting for company 3, and the seed (`e2e/setup/seed.ts`) had written one, hence `agent_configs_scope_unique`.
+- `attendance-review.test.ts`, both cases: they expect 06-10-2026 to read late in company 2, and the seed (`e2e/setup/salary-sheet.ts`) had written "Salary sheet journeys holiday" on that day.
+- Proof: with the rows present, the two files failed again on the same three cases. With only those two rows deleted, and nothing else changed, they passed whole (8 of 8, 12 of 12). The seed then put the rows back. The suites were not run on a database the journeys had never touched.
+
+`sync.test.ts` and `reader-parity.test.ts` **both pass** on this newer database, which fits the early check's reading that they failed from age. `visits.test.ts`, "takes one of two picks of different places made at once", passed this time; its known race still goes to its own slice.
+
+**`EXPLAIN (ANALYZE)`** of the chat's page as `app_user` under row security, 5,000 messages put in and rolled back, 31 rows read by `whatsapp_messages_thread_created_idx`: planning 3.4 ms, execution 1.0 ms. My first version read `files` inside that query and took about 50 ms to plan, so a page's files are now read by their own query (`files_pkey`; planning 27 ms, execution 8 ms), and only when the page has some.
+
+**Limits and assumptions**
+- **The template's message is not kept.** The brief lists the body, but neither the command nor the table has one, so the form reads it only for its blanks.
+- The language is English alone, as the command takes no other; the form offers no choice.
+- A template must be registered before Meta reviews it. The app learns the status only from Meta's events, so one registered after its approval stays "Waiting for review" until Meta reports on it again. The form, the help and INCIDENTS §13 say so.
+- Registering a name the company already has changes that template, as the command does today.
+- No journey shows the held offer's sentence, because the server's rating store starts empty and only Meta's event fills it; a unit test and the web suite cover it.
+- The voice note played in the journey is a one-second tone made with `ffmpeg`. No file from a real WhatsApp message has been tried, and AMR still not on any real file.
 
 ## Review
