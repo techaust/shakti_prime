@@ -79,6 +79,10 @@ Findings 1 to 6 are fixed, each with its test, and so are 10 and 11, a few lines
 - **New, on `main`:** `serials.vendor_id` has no index, so removing a vendor reads all serials: with 20,000 serials, 0.66 s for 500 vendors. An index would end it.
 - The `visits.test.ts` race is untouched, as the lane says.
 
+**For the prep**
+- `main` has a migration 0414 of its own (`0414_sr1_second_factor_at`), so `0414_fu_import_vendors_undo` moves after it. A trial merge conflicts in the migrations' `_journal.json` and `0414_snapshot.json`, and in `erd.md` and `data-dictionary.md` of `docs/data`, which `pnpm db:docs` writes again. No code file conflicts, and nothing on `main` redefines the function.
+- Pictures to make again: `imports-list`, `imports-upload` and `imports-new-items`, as the done report says. This round changes no picture that I know of. As the review asks, look at the check step at phone width too: three buttons, and for opening stock one more sentence.
+
 ### Done, 23-12-2026 (IST), seat 9
 All six points are built. No migration and no schema change; nothing below the screens changed since the early check.
 
