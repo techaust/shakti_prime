@@ -5,9 +5,9 @@
 | Branch | `fix/fu-field-jobs` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what a field engineer records, and under which job |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 18, Opus 5.6 at high |
-| State | the fix round is done: all ten findings of the review fixed as triaged; the fixes are not reviewed |
-| Next step | the lead's look at the fixes, then the merge, where its migration 0414 moves after SR1's 0414 |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 18, Opus 5.6 at high; the last point by seat 9, Opus 5.6 at high |
+| State | the fix round is done: all ten findings of the review fixed as triaged; the second check found the fixes good but for N1, fixed since, not reviewed; its N2 and N3 are follow-ups |
+| Next step | once SR1 has merged, the prep and the merge, where its migration 0414 moves after SR1's 0414 |
 
 ## Brief
 The field app keeps one copy of each job screen for every job, so what was typed for one job is saved under the next. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -217,6 +217,42 @@ All ten findings are fixed as the triage rules, finding 1 first and as its own c
 - "Not saved yet" is on the survey only, the one form with a Save apart from Submit.
 - A draft that can no longer be saved is left out of the sign-out question, not deleted.
 - Files outside the owned list: `src/sync/engine.ts`, `schema.ts`, `survey-ids.ts`, `src/uploads/uploader.ts`, `src/test/`, and finding 10's contract, domain and web files. `_layout.tsx`, `src/auth` and `src/sync/sync-context.tsx` were not touched.
+
+### 23-12-2026, seat 9: last point (N1 of the second check)
+**N1 is fixed:** a number box that holds what is no number is there as typed when the app is opened again, says "Not saved yet", and Sign out names its survey. The second check is copied into the Review section word for word, in its own commit. N2 and N3 were not built, and `main` was not taken in. No skill was named, so none was loaded.
+
+- **The fix** (`apps/field/src/capture/draft-kinds.ts`, the `survey` case of `leftUnsaved`): an answer that is no number is never dropped; any other is dropped only when a waiting save holds the same value, as before.
+- **Not the reviewer's line, but the same result.** Theirs asks whether a waiting save has the field. The survey screen saves nothing at all while any box is no number (`typedAnswers` in `jobs/survey-screen.tsx`), so no save can hold such a box, and the code says that directly.
+- **A save that holds the field cleared** cannot be made: the screen leaves an emptied box out of a save or refuses to save, and `SurveyAnswersSchema` takes no null. So the fix brings no saved work back.
+- **An emptied number box also stays empty** and "Not saved yet", where the old number came back before. That is how it stands while the app is open. Save still asks for a number there.
+
+**Tests:** two added, both seen to fail without the fix.
+- `draft-kinds.test.ts`: "40-45", "12.5.3" and an emptied box, with nothing waiting, beside a save of other fields, and beside a save of an earlier number in the same box; the fields that save holds are still dropped.
+- `unsaved-work.test.tsx`: "40-45" typed on the real screen, the app closed and opened; the box, its "Not saved yet" and the name before a sign-out.
+
+**The same comparison elsewhere in the field app** (by reading unless said; nothing changed)
+
+| Where | What was found |
+|---|---|
+| The survey's "Not saved yet", and what Sign out names (`jobs/unsaved-work.ts`) | No comparison: both follow the draft, so N1 was their only fault |
+| Checklist | Not affected. Numbers stay as typed, and the draft goes only once its step waits to be sent |
+| Expense claim (`leftOfClaim`) | Not affected. An amount that is no amount is `undefined` on one side only, since a save always has valid amounts |
+| Signature, arrival | Compared by id; no number |
+
+**For the lead: two small faults seen on the way, neither built**
+1. **Remarks cannot be emptied** *(ran)*. With "Gate" saved, the remarks emptied and a level typed, Save says it is saved, sends the level only, and "Gate" is back in the box. `main`'s screen leaves emptied remarks out of a save too.
+2. **A checklist number does not take a decimal comma** *(read)*: `30,5` is refused as incomplete (`jobs/checklist-screen.tsx:122`), while the survey takes it.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `@shakti/field`, whole suite | 32 suites, 215 tests, all passed |
+| `@shakti/field` typecheck; eslint on `apps/field`; `pnpm format:check` | clean |
+| `pnpm copy-lint` | not run: no words changed |
+| `check-doc-links.py` | the one finding from before, this run file linked from nowhere; left to the lead |
+
+**Not run:** the security suite, the build and the journeys, since only the phone app and this file changed; no phone or emulator. The merge with SR1 is still to be tested by the prep.
 
 ## Review
 
