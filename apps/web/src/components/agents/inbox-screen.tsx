@@ -9,7 +9,6 @@ import {
   useFocusTargets,
   type FocusTargets,
 } from '@shakti/ui';
-import type { ErrorKey } from '../../i18n/types';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -48,7 +47,7 @@ import { projectHref } from '../../screens/projects';
 import { quoteSuggestionHref } from '../../screens/quotes';
 import { DateTime, momentValues } from '../date-time';
 import type { DecisionQuestion } from '../screens/decision-dialog';
-import { FailureMessage } from '../screens/failure';
+import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** The edit dialog loads when first opened, so the list itself stays light. */
@@ -387,8 +386,6 @@ export function InboxCard({
   onDecided: (decision: InboxDecisionDto) => void;
 }) {
   const t = useTranslations('agents');
-  // AU1: the sentence of a refused execution's reason.
-  const errors = useTranslations('errors');
   const approve = useCommand(approveSuggestion);
   const reject = useCommand(rejectSuggestion);
   const dismiss = useCommand(dismissSuggestion);
@@ -460,11 +457,7 @@ export function InboxCard({
         <div role="note" className="border-border bg-surface-2 rounded-md border p-3 text-sm">
           <p>{t('inbox.refused')}</p>
           <p className="text-text-muted">
-            {errors(
-              errors.has(item.refusalReason as ErrorKey)
-                ? (item.refusalReason as ErrorKey)
-                : 'internal',
-            )}
+            <ErrorFact reason={item.refusalReason} />
           </p>
         </div>
       )}

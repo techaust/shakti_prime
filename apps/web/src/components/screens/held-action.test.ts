@@ -553,7 +553,7 @@ describe('an answer that never came', () => {
 
   it('is a refusal like any other, and the same input goes again with the same key', async () => {
     const t = await loseOne();
-    expect(t.refused).toMatchObject([{ error: 'internal' }]);
+    expect(t.refused).toMatchObject([{ error: 'connection_lost' }]);
     t.time.pass(5_000);
     t.hold.hold({ ...NO_ANSWER }, t.lost);
     // The press is the one of before: it happened when the person first pressed.

@@ -180,6 +180,23 @@ describe('the first load of every signed-in page', () => {
   });
 });
 
+describe('the message catalogue', () => {
+  it('is in no page: what holds it whole stays on the server', () => {
+    const holders = [
+      'apps/web/src/screens/result.ts',
+      'apps/web/src/i18n/error-words-file.ts',
+      'apps/web/src/i18n/request.ts',
+      'apps/web/src/auth/errors.ts',
+      'apps/web/src/auth/public-errors.ts',
+    ];
+    expect(holders.filter((file) => pagesLoading(file).length > 0)).toEqual([]);
+    const shell = firstLoad(SHELL);
+    expect(holders.filter((file) => shell.has(file))).toEqual([]);
+    // The part that asks for the file of error sentences is what the shell brings instead.
+    expect(shell).toContain('apps/web/src/i18n/error-words.ts');
+  });
+});
+
 describe('the contract values a page downloads (contract-values.ts)', () => {
   const list = 'apps/web/src/screens/contract-values.ts';
   const areas = readdirSync(join(src, 'screens', 'contract-values-by-area'));

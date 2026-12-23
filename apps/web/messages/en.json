@@ -1032,7 +1032,9 @@
     "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
     "slot_step_required": "Choose the step this visit is for.",
-    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again."
+    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
+    "connection_lost": "The answer did not arrive. Check your connection and try again.",
+    "not_saved": "This did not go through, so nothing was saved. Please try again."
   },
   "auth": {
     "signIn": {

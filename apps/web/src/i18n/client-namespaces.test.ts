@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AUTH_FORM_ERRORS, PUBLIC_ERROR_KEYS } from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
 import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
+import { SHORT_ERROR_KEYS } from './short-errors';
 
 // The test reads the source of every page and what it imports, slow beside other checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -131,5 +132,36 @@ describe('the error sentences of the public pages', () => {
     expect(AUTH_FORM_ERRORS.every((key) => literals.includes(key))).toBe(true);
     expect(PUBLIC_ERROR_KEYS).not.toContain('quote_expired');
     expect(PUBLIC_ERROR_KEYS.length).toBeLessThan(60);
+  });
+});
+
+describe('the error sentences of the staff pages', () => {
+  it('are the short set: the rest is in one file the browser keeps (error-words-file.ts)', () => {
+    // Whoever adds one adds it to every page: only what must be said without the file belongs here.
+    expect(SHORT_ERROR_KEYS).toEqual([
+      'connection_lost',
+      'unauthorized',
+      'rate_limited',
+      'internal',
+      'not_saved',
+      'invite_mail_failed',
+      'tally_key_not_shown',
+    ]);
+    // Of the staff scopes only the shell's names the group, which `ClientMessages` cuts.
+    const naming = Object.entries(CLIENT_SCOPES).filter(([, ns]) => ns.some((n) => n === 'errors'));
+    expect(naming.map(([scope]) => scope)).toEqual(['public', 'bos']);
+  });
+
+  it('are read in one place, which knows the file may not be here', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) return files(path);
+        return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+      });
+    const reading = files(src).filter((file) =>
+      /useTranslations\(\s*(?:\)|[`'"]errors\b)/.test(readFileSync(file, 'utf8')),
+    );
+    expect(reading).toEqual([join(src, 'i18n', 'use-error-words.ts')]);
   });
 });

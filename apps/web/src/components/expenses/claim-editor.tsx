@@ -22,6 +22,7 @@ import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../.
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { moneyFromTyped } from '../../screens/format';
+import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { ConfirmDialog } from '../screens/confirm-dialog';
@@ -62,7 +63,7 @@ export function ClaimEditor({
 }) {
   const t = useTranslations('expenses');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const router = useRouter();
   const [draft, setDraft] = useState(editing);
   const [lastSaved, setLastSaved] = useState(editing);
@@ -183,7 +184,7 @@ export function ClaimEditor({
             checkingLong: t('receiptChecking'),
             ready: t('receiptReady'),
             failed: files('uploader.failed'),
-            error: (key) => errors(key),
+            error: sayError,
           },
           (fileId) => {
             recorded = fileId;
