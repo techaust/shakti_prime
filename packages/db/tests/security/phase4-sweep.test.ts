@@ -26,10 +26,12 @@ import {
   AGENT_MATRIX,
   OWN_COMPANY,
   OWN_CUSTOMER,
+  PHASE5_RECORDS,
   REFUSED,
   SWEEP_POOLS,
   SWEEP_PUSH_TOKEN,
   SWEEP_RECORDS,
+  SWEEP_VOICE_NOTES_BEFORE,
   addSweepRecords,
   argumentFor,
   asMigrator,
@@ -296,7 +298,14 @@ describe('the sweep covers every Phase 4 table, definer and view (completeness g
     const named = await definersNaming(Object.keys(TABLES));
     const open = named.filter((d) => d.app || d.reader).map((d) => d.fn);
     expect(open.filter((fn) => !(fn in DEFINERS))).toEqual([]);
-    expect(Object.keys(DEFINERS).filter((fn) => !open.includes(fn))).toEqual([]);
+    // One that names no Phase 4 table says so, and no other does.
+    expect(
+      Object.keys(DEFINERS).filter(
+        (fn) => open.includes(fn) === (DEFINERS[fn]?.beside !== undefined),
+      ),
+    ).toEqual([]);
+    const closed = named.filter((d) => !d.app && !d.reader).map((d) => d.fn);
+    expect(closed.sort()).toEqual(Object.keys(CLOSED).sort());
   });
 
   it('lists every view in public (Phase 4 made none; a new one must join the sweep)', async () => {
@@ -498,6 +507,8 @@ interface DefinerRule {
   of: string;
   /** Read by people only: every agent and voice session is refused or answered nothing. */
   people?: true;
+  /** With `people`: a person's voice session, which holds their grants, is answered too: the reason. */
+  voice?: string;
   /** An answer that names no record: the reason it may answer anyone in the company. */
   open?: string;
   /**
@@ -528,10 +539,32 @@ interface DefinerRule {
   engineers?: string;
   /** It watches the whole group in one run, whichever companies it runs in: the reason. */
   group?: string;
+  /** It names no Phase 4 table, so the completeness guard does not ask for it: why it is here. */
+  beside?: string;
   /** Arguments by position, where the default by name and type does not reach its check. */
   args?: (records: SweepRecords) => Readonly<Record<number, SQL>>;
 }
 const uuid = (id: string): SQL => sql`${id}::uuid`;
+
+/**
+ * The definers that name a Phase 4 table and that no request role may call, so no call of the sweep
+ * reaches them: why each checks no caller of its own. The guard above fails when one is opened to a
+ * request role, and when a new one is not here.
+ */
+const CLOSED: Readonly<Record<string, string>> = {
+  'app.discom_pack_records(uuid)':
+    'J10: a gate’s records, for the pack’s printer and its preview, which check their callers',
+  'app.erase_privacy_people(smallint,uuid,uuid,uuid[],uuid[],uuid[],uuid[],uuid[])':
+    'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
+    'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.handover_certificate_file(uuid,text)':
+    'J11: a certificate’s file, for the kit’s printer and its gaps, which check their callers',
+  'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
+  'app.may_open_project_papers(uuid)':
+    'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+};
+
 const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.agent_note_reversal(smallint,text,uuid,timestamp with time zone)': {
     of: 'AU1',
@@ -660,6 +693,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: 'P0002', message: /privacy request .* not found/ },
     },
   },
+  'app.drop_voice_note(smallint,uuid)': {
+    of: 'the voice notes’ hourly sweep',
+    beside: 'it writes that a customer’s voice note is removed',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.voiceNoteFile) }),
+  },
   'app.expense_claim_cost_entries(uuid)': {
     of: 'FN5',
     control: { by: 'owner:accounts' },
@@ -712,10 +752,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
     of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
     people: true,
-    control: {
-      by: 'owner:executive',
-      refused: { code: '42501', message: /no vendors import of the company/ },
-    },
+    voice:
+      'it asks for the two grants alone, as docs/05-database.md §4.1 gives it; no voice route undoes an import',
+    control: { by: 'owner:executive' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.vendorsImport),
+      2: sql`array[${uuid(SWEEP_RECORDS.importedVendor)}]`,
+    }),
   },
   'app.job_dispatches(uuid[])': {
     of: 'F3',
@@ -884,7 +927,23 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.record_leave_unavailability(smallint,uuid)': {
     of: "J5, HR1's approved leave",
+    people: true,
     control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(PHASE5_RECORDS.approvedLeave) }),
+  },
+  'app.retired_files_due(text,timestamp with time zone,integer)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it answers where a company’s replaced proof pages and guides are kept',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 0: sql`'matrix'`, 2: sql`50` }),
+  },
+  'app.retired_files_gone(smallint,uuid[],timestamp with time zone)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it writes that a company’s replaced file is deleted',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.retiredFile)}]` }),
   },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',
@@ -937,10 +996,31 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`null::timestamptz`, 2: sql`null::uuid`, 3: sql`50` }),
   },
+  'app.voice_notes_due(timestamp with time zone,integer)': {
+    of: 'the voice notes’ hourly sweep',
+    beside: 'it answers where a company’s customers’ voice notes are kept',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 0: sql`${SWEEP_VOICE_NOTES_BEFORE}::timestamptz`, 1: sql`50` }),
+  },
+  'app.whatsapp_listen_scope_ok(smallint,uuid)': {
+    of: 'whether the caller may hear a chat’s voice notes',
+    beside: 'a customer’s voice, by the chat’s own row security (it runs as its caller)',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.thread) }),
+  },
   'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)': {
     of: 'S3, J9, J11',
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`'installed'`, 3: uuid(SWEEP_RECORDS.project), 5: sql`null::uuid` }),
+  },
+  'app.whatsapp_note_video(uuid)': {
+    of: 'a customer’s video, which is not kept',
+    beside: 'it writes on a customer’s message',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.video) }),
   },
   'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
     { of: 'S3, J9, J11', control: { by: 'system:workers' } },
@@ -1113,13 +1193,24 @@ describe('every definer naming a Phase 4 table refuses or answers nothing to who
 
   it('to every agent and voice session, for a definer people alone read', async () => {
     const found: unknown[] = [];
+    const answeredToVoice = new Set<string>();
     for (const who of PRINCIPALS.filter(
       (p) => p.principal.kind === 'agent' || p.principal.kind === 'voice_session',
     )) {
       const seen = await leaks(who.principal, records.A, (r) => r.people === true);
-      if (seen.length > 0) found.push({ who: who.label, seen });
+      const excused = (fn: string): boolean =>
+        who.principal.kind === 'voice_session' && DEFINERS[fn]?.voice !== undefined;
+      for (const { fn } of seen) if (excused(fn)) answeredToVoice.add(fn);
+      const leaked = seen.filter((s) => !excused(s.fn));
+      if (leaked.length > 0) found.push({ who: who.label, seen: leaked });
     }
     expect(found).toEqual([]);
+    // Each reason given for answering a voice session is held too: one must still be answered.
+    expect([...answeredToVoice].sort()).toEqual(
+      Object.keys(DEFINERS)
+        .filter((fn) => DEFINERS[fn]?.voice !== undefined)
+        .sort(),
+    );
   });
 
   it('answers no cost or identity digits to anyone without its grant', async () => {

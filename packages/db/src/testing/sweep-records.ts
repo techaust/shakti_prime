@@ -84,11 +84,24 @@ export const SWEEP_RECORDS = {
   undoneTask: at(0x58),
   agentRun: at(0x59),
   agentAction: at(0x5a),
+  /** A vendors import, finished, and the vendor it added, which nothing else names. */
+  vendorsFile: at(0x60),
+  vendorsImport: at(0x61),
+  importedVendor: at(0x62),
+  /** A proof page a newer one replaced, its bytes still to delete. */
+  retiredFile: at(0x63),
+  /** The chat's voice note, old enough to go, and a video that came and was not yet noted. */
+  voiceNoteFile: at(0x64),
+  voiceNote: at(0x65),
+  video: at(0x66),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
 export const SWEEP_ORDER_NO = 'MX1/SO/2098-99/0101';
 export const SWEEP_PUSH_TOKEN = 'matrix push token';
+
+/** The day before which the voice note came, and no other suite's message. */
+export const SWEEP_VOICE_NOTES_BEFORE = '1990-01-01T00:00:00Z';
 
 /** Writes the control records into company 1, after `entityMatrixFixture()`. */
 export async function addSweepRecords(): Promise<void> {
@@ -291,6 +304,31 @@ export async function addSweepRecords(): Promise<void> {
           result_id, created_by)
         values (${R.agentAction}, 1, ${R.agentRun}, ${agent}, 'crm.task.create', '{}'::jsonb, 'automatic',
           'executed', ${R.undoneTask}, ${AGENT_PRINCIPAL_IDS[agent]})`;
+
+      // ---- a vendors import to undo, a file a newer one replaced, and the chat's audio and video
+      const files = [
+        [R.vendorsFile, 'import', 'text/csv', 'ready', null],
+        [R.retiredFile, 'print_proof', 'application/pdf', 'rejected', 'file_replaced'],
+        [R.voiceNoteFile, 'whatsapp_media', 'audio/ogg', 'ready', null],
+      ] as const;
+      for (const [id, purpose, type, status, reason] of files) {
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+            status, scan_result, created_at, updated_at, created_by)
+          values (${id}, 1, ${purpose}, 'matrix', ${`matrix/${id}`}, 'matrix file', ${type}, 1,
+            ${'f'.repeat(64)}, ${status}, ${reason === null ? null : tx.json({ rejectReason: reason })},
+            '1989-12-01', '1989-12-01', ${owner})`;
+      }
+      await tx`insert into vendors (id, name, created_by)
+        values (${R.importedVendor}, 'matrix imported vendor', ${owner})`;
+      await tx`insert into import_jobs (id, entity_id, kind, file_id, format, columns_json, state, created_by)
+        values (${R.vendorsImport}, 1, 'vendors', ${R.vendorsFile}, 'csv', '[]'::jsonb, 'committed', ${owner})`;
+      await tx`insert into import_rows (job_id, entity_id, row_no, raw_json, state, created_type, created_id,
+          created_by)
+        values (${R.vendorsImport}, 1, 1, '{}'::jsonb, 'committed', 'vendor', ${R.importedVendor}, ${owner})`;
+      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
+          file_id, created_at) values
+        (${R.voiceNote}, 1, ${R.thread}, 'inbound', 'media', 'matrix-voice-note', ${R.voiceNoteFile}, '1989-12-01'),
+        (${R.video}, 1, ${R.thread}, 'inbound', 'media', 'matrix-video', null, '1989-12-01')`;
     }),
   );
 }
