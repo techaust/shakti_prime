@@ -64,7 +64,6 @@ export default async function VendorsPage({
       />
       {first.ok ? (
         <VendorsScreen
-          key={vendor ?? 'all'}
           openVendor={vendor}
           initialPage={first.data}
           powers={{

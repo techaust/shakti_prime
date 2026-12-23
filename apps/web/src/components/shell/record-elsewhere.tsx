@@ -16,7 +16,8 @@ export interface RecordElsewhereProps {
 /**
  * A record the person may read in another of their companies: which company it belongs to, with the
  * list of that kind in the company chosen, or the way back. For any other address, and when the
- * look fails, `children`: the page says nothing of a record the person may not read.
+ * look fails, `children`: the page says nothing of a record the person may not read. Drawn in the
+ * region of `shell-not-found.tsx`, which reads the answer out.
  */
 export function RecordElsewhere({ looking, children }: RecordElsewhereProps) {
   const pathname = usePathname();
@@ -48,7 +49,7 @@ export function RecordElsewhere({ looking, children }: RecordElsewhereProps) {
   if (found === undefined) return looking;
   return (
     <>
-      <div role="status" className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2">
         <h1 className="text-h1">{found.title}</h1>
         <p className="text-text-muted">{found.body}</p>
       </div>

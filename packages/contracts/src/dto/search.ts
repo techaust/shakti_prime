@@ -10,7 +10,7 @@ import { QuoteSearchHitDto } from './quote';
 import { OrderSearchHitDto } from './sales-order';
 import { SearchTextSchema } from './search-text';
 
-export { SEARCH_MIN_CHARS, SearchTextSchema } from './search-text';
+export { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, SearchTextSchema } from './search-text';
 
 /** The most hits one search answers per kind: the palette shows a short list, not a page. */
 export const SEARCH_MAX_HITS = 20;

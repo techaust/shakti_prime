@@ -138,7 +138,7 @@ The server-side times through `executeQuery`, 8 hits a kind, 40 timed runs one a
 | Inventory Manager, one company | 10.1 / 13.1 / 15.1 | 57.2 / 137.9 / 144.6 | 96.8 / 103.8 / 123.6 | 43.9 / 57.7 / 58.5 |
 | Field Engineer, own projects | 7.5 / 12.0 / 12.4 | 30.1 / 35.0 / 36.7 | 36.7 / 39.2 / 42.6 | 20.9 / 28.3 / 28.4 |
 
-Every 95th percentile is under 300 ms. The slowest is an Executive's two letters, which begin the first name of one customer in thirteen: too short for spelling, so every match is scored, and one call of 40 took 306 ms.
+Every 95th percentile in this run is under 300 ms; in the later run below, an Executive's "Ra" reached 306 ms. The slowest is an Executive's two letters, which begin the first name of one customer in thirteen: too short for spelling, so every match is scored, and one call of 40 took 306 ms.
 
 The box reads through `searchRecordsAcross()`: one read for a person whose reads need no team, and with All companies chosen one read per company for a person who reads by team, joined best first. Measured on the same VM and data in a later run of the same script:
 

@@ -3,7 +3,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
 import { Search } from 'lucide-react';
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { cn } from './cn';
 import { DialogOverlay } from './dialog';
 
@@ -36,30 +36,36 @@ const itemValue = (group: PaletteGroup, item: PaletteItem) =>
 /**
  * The list of a palette whose caller orders it. Enter opens the best match, so the choice goes to
  * the first item whenever that changes, such as when a search answers after its page matches are
- * shown, unless the person has already moved it for this text.
+ * shown, unless the person has already moved it for this text. Before anything is listed there is
+ * no choice to move.
+ *
+ * cmdk holds the choice itself: given it as `value`, cmdk tells a screen reader
+ * (`aria-activedescendant`), and scrolls to, the item chosen before.
  */
 function BestFirst({
   best,
   query,
   ...props
 }: ComponentProps<typeof Command> & { best: string; query: string }) {
-  const [chosen, setChosen] = useState(best);
+  const root = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   useEffect(() => {
     moved.current = false;
   }, [query]);
   useEffect(() => {
-    if (!moved.current) setChosen(best);
+    if (moved.current || best === '') return;
+    // cmdk's own way to its first item.
+    root.current?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    moved.current = false;
   }, [best, query]);
   const move = () => {
-    moved.current = true;
+    if (best !== '') moved.current = true;
   };
   return (
     <Command
       {...props}
+      ref={root}
       shouldFilter={false}
-      value={chosen}
-      onValueChange={setChosen}
       onPointerMove={move}
       onKeyDown={(event) => {
         // cmdk's own keys, Ctrl with N, J, P or K among them.
@@ -173,7 +179,10 @@ export function CommandPalette({
                 {item.icon ?? null}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.hint === undefined ? null : (
-                  <span className="text-text-muted text-xs">{item.hint}</span>
+                  // On a phone these words give way, so a name or a number is read whole.
+                  <span className="text-text-muted text-xs max-md:max-w-3/10 max-md:shrink-0 max-md:truncate">
+                    {item.hint}
+                  </span>
                 )}
               </Command.Item>
             ))}

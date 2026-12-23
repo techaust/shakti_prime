@@ -17,7 +17,7 @@ import type {
 } from '@shakti/contracts';
 import type { Route } from 'next';
 import type en from '../../messages/en.json';
-import { SEARCH_MIN_CHARS } from './contract-values';
+import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from './contract-values';
 import { customerHref } from './customers';
 import { dispatchHref } from './dispatch';
 import { serialHref } from './inventory';
@@ -93,9 +93,12 @@ export const OWN_SCREENS: readonly OwnScreen[] = [
  */
 export type SearchReach = 'customers' | 'records' | 'pages';
 
-/** The text to search for, or undefined while fewer than two characters are typed. */
+/**
+ * The text to search for, or undefined while fewer than two characters are typed. A longer text
+ * than a search takes, such as a pasted name with its address, is searched for by its start.
+ */
 export function searchText(query: string): string | undefined {
-  const text = query.trim();
+  const text = query.trim().slice(0, SEARCH_MAX_CHARS).trim();
   return text.length >= SEARCH_MIN_CHARS ? text : undefined;
 }
 

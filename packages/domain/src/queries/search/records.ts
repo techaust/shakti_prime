@@ -65,8 +65,9 @@ function queriesOf(ctx: Ctx, input: { q: string; limit: number }): [Kind, SQL][]
   const out: [Kind, SQL][] = [];
   if (customers) out.push(['customers', customerSearchQuery(ctx, input)]);
   if (leads) out.push(['quotes', sql`${quoteSearchQuery(ctx, input)}`]);
-  // An order is read with its lead or, for a dealer's, the dealer.
-  if (leads || customers) out.push(['orders', sql`${orderSearchQuery(ctx, input)}`]);
+  // An order's page asks for the reading of customers, as the menu does; row security then reads
+  // the order with its lead or, for a dealer's, the dealer.
+  if (customers) out.push(['orders', sql`${orderSearchQuery(ctx, input)}`]);
   if (hasGrant(grants, 'projects.read', 'own')) {
     out.push(['projects', projectSearchQuery(ctx, input)]);
   }

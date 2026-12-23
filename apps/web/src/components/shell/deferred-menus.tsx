@@ -18,7 +18,7 @@ import {
   type CompanyOption,
 } from './menu-triggers';
 import { PartBoundary, usePartFailure, type ShellPartName } from './shell-part';
-import { useCompanySwitch } from './use-company-switch';
+import { useCompanySwitch, useFocusAfterSwitch } from './use-company-switch';
 
 /**
  * The company switcher and the profile menu: the top bar draws their buttons at once, and the menu
@@ -84,6 +84,7 @@ export function DeferredCompanySwitcher({
 }) {
   const { pending, switchTo } = useCompanySwitch();
   const button = useRef<HTMLButtonElement>(null);
+  useFocusAfterSwitch(active, button);
   const only = companies.length === 1 ? companies[0] : undefined;
   if (only !== undefined) {
     return (
