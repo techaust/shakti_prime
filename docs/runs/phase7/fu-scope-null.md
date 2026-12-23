@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the function every right on a row goes through |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 581), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed twice, the findings mended; the prep on the merged queue is under way |
-| Next step | the lead's integration; there is no screen |
+| State | reviewed twice, the findings mended, prepped on `04af8a9dd` |
+| Next step | the lead's integration: `main` has moved since, and holds this migration's number; there is no screen |
 
 ## Brief
 The review of fu-sales-truth found (its finding 6, reproduced) that a team lead who views All companies can merge away a customer whose lead belongs to another team. `app.scope_ok()` answers null, not false, when the caller holds a permission for a team and the request carries no team; a definer that asks `if not app.scope_ok(...)` then refuses nothing. Row policies are not affected: null denies there. Read that finding first (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`), SECURITY §3 and the function's latest text. **Needs:** nothing unmerged.
@@ -357,3 +357,16 @@ Before the second review's mends:
 | desktop-light, 1 | 224 | 2 | 0 | none |
 | desktop-light, 2 | 229 | 0 | 0 | none |
 | desktop-dark, 1 | 217 | 9 | 0 | none |
+| desktop-dark, 2 | 214 | 15 | 0 | none |
+| phone, 1 | 217 | 9 | 0 | none |
+| phone, 2 | 214 | 15 | 0 | none |
+
+- Part 1 ran `access.spec.ts` to `leads.spec.ts` (45 files, 226 tests) and part 2 `loans.spec.ts` to `whatsapp-quotes.spec.ts` (51 files, 229 tests) in every project: the parts are the ones named, and together all 96 specs.
+- No picture is new or changed, as expected of a slice with no screen, so none is committed. The comparing run is CI's.
+- The skipped tests skip themselves: those of one project only, such as the print templates in light, and `documents.spec.ts`, which needs `OCR_LANG_PATH` and so did **not** run here.
+- `duplicates.spec.ts` "finds a customer typed in twice, merges the two and undoes the merge", the one journey that meets the change, passes in all three projects.
+
+**Left open**
+- **`main` moved during the journeys** (`9c6bf2371`: fu-papers, #463, and fu-close-out-ci, #458) and holds 0422 to 0428, so this branch conflicts with it in the journal, the 0422 snapshot, `data-dictionary.md` and `erd.md`, and needs one more round of §5 before its pull request: the migration moves to 0429, with `git rev-parse HEAD` of this branch as the script's second argument. That round is not done, and the runs above do not cover the merged tree it makes. Read ahead: none of those seven migrations redefines `scope_ok()` or one of the seven definers, and the one new yes-or-no function, `app.may_open_project_papers()`, cannot answer null (three questions that never do, joined by `and`).
+- Follow-ups not built: the catalogue's test asking each function about one real row (seat 13, finding 2); the sentence a refused team lead reads (seat 3's finding 3, seat 13's 6), in fu-customers-across.
+- `integrate.sh` ends with `INTEGRATION PARTIAL` and rc=0 when its security step is stopped from outside, since turbo leaves with 0: a verdict line is read together with the suites' counts.
