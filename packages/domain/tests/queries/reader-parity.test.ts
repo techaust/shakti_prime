@@ -291,6 +291,11 @@ import {
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
 import {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  searchOrdersWithoutPrices,
+} from '../../src/queries/sales/orders-without-prices';
+import {
   readOrderHistory,
   readOrderPaid,
   readOrderPapers,
@@ -878,6 +883,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
   getSalesOrder: (ctx) => getSalesOrder(ctx, { entityId: 1, orderId: newId() }, QUOTES_AT),
+  // The same orders without a price, for whoever dispatches them.
+  listOrdersWithoutPrices: (ctx) => listOrdersWithoutPrices(ctx, { limit: 20 }),
+  searchOrdersWithoutPrices: (ctx) => searchOrdersWithoutPrices(ctx, { q: 'SO/2026', limit: 8 }),
+  getOrderWithoutPrices: (ctx) => getOrderWithoutPrices(ctx, { entityId: 1, orderId: newId() }),
   loadSalesOrderBuilder: (ctx) =>
     loadSalesOrderBuilder(ctx, { entityId: 1, accountId: newId() }, QUOTES_AT),
   // WhatsApp (W1): /messages, a customer's chats, one chat, Integration Health's counts and the

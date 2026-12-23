@@ -88,6 +88,8 @@ export * from './dto/quote-lead';
 export * from './dto/quote-suggestion';
 export * from './dto/order-record';
 export * from './dto/sales-order';
+// An order without its prices, for whoever dispatches it.
+export * from './dto/order-without-prices';
 export * from './dto/home';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
