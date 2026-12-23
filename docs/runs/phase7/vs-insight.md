@@ -126,4 +126,42 @@ No table, no migration and no new write are expected. An index is added only whe
 
 ## Report
 
+### 23-12-2026, seat 12 (lane 742, Opus 5.6 at high): early check of part 1, in progress
+
+The domain and contract half, with no screen, page, component or redirect. **Still running or not yet run at this commit:** the security suite, the build, the page weight, and the plans at volume; no plan is measured yet.
+
+**Built**
+- Contracts: `packages/contracts/src/reports/pages.ts` (the library, the choice of dates, leads and orders, a report with its earlier days, job costs against budget), `commands/sales/targets-grid.ts`; `reports/library.ts` gains the funnel's grouping by business line, project cycle's `kind`, `p90Days` and `waitingNow`.
+- Domain, `packages/domain/src/queries/reports/`: `chosenPeriod()` and `comparedPeriod()` in `shared.ts`; `lead-figures.ts` (one set of figures for the funnel, ad ROI and the page of both); `leads-and-orders.ts`; `report-page.ts` (quote to order, fulfilment, project cycle, loans, subsidies); `job-costs-against-budget.ts`; `library.ts`; `work-order.ts`. `targetsGrid()` in `queries/sales/targets.ts`, with `periodGone()`, `sharedDaysOff()` and `isBehind()` in `sales/targets.ts`.
+- Web, pure only: `screens/report-addresses.ts`; the web's copy of the funnel's groupings and the business line's name in `reportTable()`.
+- No migration, no table, no new write, no change to an agent's file.
+
+**What each role reads** (as before, proved below)
+
+| Role | Library |
+|---|---|
+| Executive | all fifteen |
+| Accounts | all but incentive statements |
+| General Manager | leads and orders, quote to order, fulfilment, the five stock reports, project cycle, subsidies, payments due, loans |
+| Project Manager | the same without payments due |
+| Sales Team Lead | leads and orders, quote to order, payments due, loans, each their team's |
+| Store Manager, Inventory Manager | the five stock reports |
+| HR Admin | incentive statements |
+| Both tele-callers, Field Engineer | none |
+
+Job costs, their counts and the stock value reach only holders of `finance.cost.read` (Executive and Accounts). The Targets grid is the Executive's, the General Manager's and a team lead's (their own team).
+
+**Decided**
+- "This month" is set beside last month to the same day, or its last day when shorter; "Last month" beside the whole month before; "Last 3 months" is this month and the two before it, to today, beside the three before to the same day; chosen dates beside as many days just before.
+- Loans and subsidies have no earlier days: they are counted by where they stand now, and no picture of a past day is kept.
+- Orders and their value are given by source and campaign only; the totals always carry them.
+- Jobs over budget stand by how far over, in rupees. A job without a full budget is counted apart. Past the cap of 500 the sentence counts the 500 newest jobs, and `truncated` says so. The download keeps its order.
+- Two kinds of project never mix. Steps follow the newest checklist; a step only an older one has stands after the step it followed there.
+- A working day is neither a holiday of the company or the group nor a weekday every one of its shifts has off; calendar days when neither is recorded, and the answer names the rule. Behind means less than what was due by yesterday; nobody is behind in a period of one day or one not begun. Past 200 callers a team's figure is not given.
+- The `reports` entry of `nav.ts` is unchanged: opened now, it would send the Store Manager to a library page that does not list the stock reports yet. It changes with the screens.
+
+**Meeting points**
+- vs-money: `overBudget()` and its test are byte for byte the ones on `feat/vs-money`; `git merge-tree` shows no conflict in either file.
+- fu-team-day: `targetsGrid()` reads its figures only through `actualsOf()`; `teamProgress()`, `myProgress()` and `LeaderboardRowDto` return what they did.
+
 ## Review
