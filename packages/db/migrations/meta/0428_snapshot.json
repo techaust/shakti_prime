@@ -1,6 +1,6 @@
 {
-  "id": "87cc9eed-a39e-4e8e-80d7-9f4ee409d885",
-  "prevId": "ce3fa962-2e00-472c-b520-baa7be22d687",
+  "id": "3d9f791a-8c10-4b42-bf3c-c5fc1b99e9e1",
+  "prevId": "b7f914de-d14d-4231-a75b-968bc6d426d9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12019,6 +12019,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "bank_json": {
           "name": "bank_json",
           "type": "jsonb",
@@ -12124,6 +12142,18 @@
         "entities_pin_check": {
           "name": "entities_pin_check",
           "value": "\"entities\".\"pin\" is null or \"entities\".\"pin\" ~ '^[1-9][0-9]{5}$'"
+        },
+        "entities_phone_check": {
+          "name": "entities_phone_check",
+          "value": "\"entities\".\"phone\" is null or \"entities\".\"phone\" ~ '^\\+[1-9]\\d{6,14}$'"
+        },
+        "entities_email_check": {
+          "name": "entities_email_check",
+          "value": "\"entities\".\"email\" is null or (length(\"entities\".\"email\") <= 254 and \"entities\".\"email\" ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
+        },
+        "entities_website_check": {
+          "name": "entities_website_check",
+          "value": "\"entities\".\"website\" is null or (length(\"entities\".\"website\") <= 120 and \"entities\".\"website\" ~ '^([a-z0-9-]+\\.)+[a-z]{2,24}(/[^\\s]*)?$')"
         },
         "entities_upi_id_check": {
           "name": "entities_upi_id_check",
@@ -42414,12 +42444,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "routed_reason": {
-          "name": "routed_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "due_at": {
           "name": "due_at",
           "type": "timestamp with time zone",
@@ -42686,10 +42710,6 @@
           "name": "tasks_done_at_check",
           "value": "(\"tasks\".\"state\" <> 'done') = (\"tasks\".\"done_at\" is null)"
         },
-        "tasks_routed_reason_check": {
-          "name": "tasks_routed_reason_check",
-          "value": "\"tasks\".\"routed_reason\" in ('no_team_lead')"
-        },
         "tasks_title_length_check": {
           "name": "tasks_title_length_check",
           "value": "char_length(\"tasks\".\"title\") between 1 and 80"
@@ -42908,28 +42928,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "teams_live_name_unique": {
-          "name": "teams_live_name_unique",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(btrim(\"name\"))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"teams\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

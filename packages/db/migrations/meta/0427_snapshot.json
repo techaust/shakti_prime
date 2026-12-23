@@ -1,6 +1,6 @@
 {
-  "id": "ce3fa962-2e00-472c-b520-baa7be22d687",
-  "prevId": "93aa63bc-ebf4-4d91-9712-476bea7fa324",
+  "id": "b7f914de-d14d-4231-a75b-968bc6d426d9",
+  "prevId": "9253ac4b-f3b2-4efd-8f10-f6591624b011",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -42414,12 +42414,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "routed_reason": {
-          "name": "routed_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "due_at": {
           "name": "due_at",
           "type": "timestamp with time zone",
@@ -42686,10 +42680,6 @@
           "name": "tasks_done_at_check",
           "value": "(\"tasks\".\"state\" <> 'done') = (\"tasks\".\"done_at\" is null)"
         },
-        "tasks_routed_reason_check": {
-          "name": "tasks_routed_reason_check",
-          "value": "\"tasks\".\"routed_reason\" in ('no_team_lead')"
-        },
         "tasks_title_length_check": {
           "name": "tasks_title_length_check",
           "value": "char_length(\"tasks\".\"title\") between 1 and 80"
@@ -42908,28 +42898,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "teams_live_name_unique": {
-          "name": "teams_live_name_unique",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(btrim(\"name\"))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"teams\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

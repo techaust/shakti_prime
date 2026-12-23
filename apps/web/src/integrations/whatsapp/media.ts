@@ -1,3 +1,5 @@
+import type { StoredContentType } from '@shakti/contracts';
+import { UPLOAD_LIMITS, uploadMaxBytes } from '@shakti/domain';
 import {
   asNumber,
   asString,
@@ -65,15 +67,32 @@ export interface DownloadedMedia {
   contentType: string;
 }
 
-/** The largest file a customer's message brings in, as an upload's limit (15 MB). */
-export const MEDIA_MAX_BYTES = 15 * 1024 * 1024;
+/** The largest file a customer's message brings in: its type's own limit (`UPLOAD_LIMITS`). */
+function mediaMaxBytes(contentType: string): number {
+  const limit = UPLOAD_LIMITS.whatsapp_media;
+  if (limit === undefined) return 0;
+  return uploadMaxBytes(limit, contentType as StoredContentType);
+}
+
+/**
+ * A file over its type's limit: it will be no smaller on another try, so it is not kept and the
+ * delivery goes on, where a failed download is tried again.
+ */
+export class MediaTooLarge extends Error {
+  constructor(readonly contentType: string) {
+    super('the file is over its type’s limit');
+    this.name = 'MediaTooLarge';
+  }
+}
+
 const MEDIA_TIMEOUT_MS = 20_000;
 
 /**
  * A customer's file by its media id: Meta answers its address, type and size, then the bytes, with
- * the system key, which goes only to an address on `access.mediaHosts`. A file over
- * `MEDIA_MAX_BYTES`, an address on any other host, or bytes that are not the size Meta said, are
- * refused as `invalid_response`. Reads may be retried; nothing is sent.
+ * the system key, which goes only to an address on `access.mediaHosts`. A file over its type's limit
+ * is refused as `MediaTooLarge`, before its bytes are asked for when Meta gives their size; an address
+ * on any other host, or bytes that are not the size Meta said, as `invalid_response`. Reads may be
+ * retried; nothing is sent.
  */
 export async function downloadMedia(
   access: WhatsAppAccess,
@@ -100,9 +119,9 @@ export async function downloadMedia(
   ) {
     throw new ProviderError('whatsapp', 'invalid_response', { status: info.status });
   }
-  if (size !== undefined && size > MEDIA_MAX_BYTES) {
-    throw new ProviderError('whatsapp', 'invalid_response', { status: info.status });
-  }
+  const type = contentType.split(';')[0]?.trim().toLowerCase() ?? contentType;
+  const maxBytes = mediaMaxBytes(type);
+  if (size !== undefined && size > maxBytes) throw new MediaTooLarge(type);
   const file = await providerFetch(
     'whatsapp',
     deps,
@@ -112,12 +131,9 @@ export async function downloadMedia(
   );
   if (!file.ok) throw new ProviderError('whatsapp', 'http', { status: file.status });
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (
-    bytes.length === 0 ||
-    bytes.length > MEDIA_MAX_BYTES ||
-    (size !== undefined && bytes.length !== size)
-  ) {
+  if (bytes.length > maxBytes) throw new MediaTooLarge(type);
+  if (bytes.length === 0 || (size !== undefined && bytes.length !== size)) {
     throw new ProviderError('whatsapp', 'invalid_response', { status: file.status });
   }
-  return { bytes, contentType: contentType.split(';')[0]?.trim().toLowerCase() ?? contentType };
+  return { bytes, contentType: type };
 }

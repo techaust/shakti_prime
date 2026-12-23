@@ -1,0 +1,4 @@
+ALTER TABLE "unavailability" ADD COLUMN "leave_request_id" uuid;--> statement-breakpoint
+ALTER TABLE "unavailability" ADD CONSTRAINT "unavailability_leave_request_fk" FOREIGN KEY ("leave_request_id","entity_id") REFERENCES "public"."leave_requests"("id","entity_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "unavailability_leave_starts_unique" ON "unavailability" USING btree ("leave_request_id","starts_at") WHERE "unavailability"."leave_request_id" is not null;--> statement-breakpoint
+ALTER TABLE "unavailability" ADD CONSTRAINT "unavailability_leave_check" CHECK ("unavailability"."leave_request_id" is null or "unavailability"."kind" = 'leave');

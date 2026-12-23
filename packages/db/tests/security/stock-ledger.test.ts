@@ -235,17 +235,25 @@ describe('the ledger, its costs, the balances, the serials and item costs', () =
   });
 
   it('a movement and its cost stay as written, for the table owner too', async () => {
-    const movements = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from stock_movements limit 1`,
-    );
-    const movement = movements[0];
-    if (movement === undefined) return;
-    await expect(
-      asMigrator((m) => m`update stock_movements set qty = qty where id = ${movement.id}`),
-    ).rejects.toMatchObject({ message: expect.stringMatching(/append-only/) as unknown });
-    await expect(
-      asMigrator((m) => m`delete from stock_movement_costs where movement_id = ${movement.id}`),
-    ).rejects.toMatchObject({ message: expect.stringMatching(/append-only/) as unknown });
+    // Its own movement, made and undone with each try, so it asks nothing of the other files' rows.
+    const id = newId();
+    const item = newId();
+    const refused = (change: 'movement' | 'cost') =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`insert into items (id, sku, name, category, hsn, unit)
+            values (${item}, ${`SL-${tag}`}, 'ledger test cable', 'cable', '8544', 'metre')`;
+          await tx`insert into stock_movements (id, entity_id, item_id, to_bin_id, qty, reason, batch_id, moved_by)
+            values (${id}, 1, ${item}, ${binId}, 1, 'adjust_gain', ${id}, ${owner.id})`;
+          await tx`insert into stock_movement_costs (movement_id, entity_id, unit_cost) values (${id}, 1, 10)`;
+          if (change === 'movement')
+            await tx`update stock_movements set qty = qty where id = ${id}`;
+          else await tx`delete from stock_movement_costs where movement_id = ${id}`;
+        }),
+      );
+    for (const change of ['movement', 'cost'] as const) {
+      expect((await failure(refused(change))).message, change).toMatch(/append-only/);
+    }
   });
 });
 

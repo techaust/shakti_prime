@@ -46,7 +46,7 @@ test.describe('as the Inventory Manager of company 1', () => {
 
     await page.getByRole('link', { name: 'New purchase order' }).click();
     await expect(page.getByRole('heading', { name: 'New purchase order', level: 1 })).toBeVisible();
-    const vendor = await hydrated(page.getByLabel('Vendor'));
+    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
     await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
     await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });

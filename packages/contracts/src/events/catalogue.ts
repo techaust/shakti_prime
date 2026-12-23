@@ -58,7 +58,7 @@ interface CatalogueEntrySpec {
 const eventCatalogue = {
   'org.entity.updated': {
     meaning:
-      "A company's brand name, UPI id, GSTIN, state, registered address or bank account changed; `fields` names which.",
+      "A company's brand name, UPI id, GSTIN, state, registered address, phone, email, website or bank account changed; `fields` names which.",
     emittedBy: ['org.entity.update'],
     subscribed: false,
     payload: z
@@ -74,6 +74,9 @@ const eventCatalogue = {
               'addressLine2',
               'city',
               'pin',
+              'phone',
+              'email',
+              'website',
               'bankDetails',
             ]),
           )
@@ -344,13 +347,13 @@ const eventCatalogue = {
       })
       .strict(),
   },
-  // HR1 people and leave: the seam where J5's unavailability takes approved leave
-  // (docs/03-roadmap-appendix/phase5.md §14).
+  // HR1 people and leave: approved leave becomes the person's time away on J5's schedule
+  // (docs/03-roadmap-appendix/phase5.md §6.4).
   'hr.leave.approved': {
     meaning:
       "A person's leave was approved: the request, the person on the staff and the first and last day, both included.",
     emittedBy: ['hr.leave.approve'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         leaveRequestId: IdSchema,
@@ -766,7 +769,7 @@ const eventCatalogue = {
    */
   'print.labels.requested': {
     meaning:
-      'A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF.',
+      'A sheet of QR labels is to be printed: the render worker reads the serials, bins or packages, prints the labels at the stock size and stores the PDF.',
     emittedBy: ['inventory.label.print', 'inventory.label.reprint'],
     subscribed: true,
     payload: z

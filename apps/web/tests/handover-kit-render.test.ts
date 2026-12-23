@@ -341,15 +341,16 @@ describe('a handover kit through the render route', () => {
       { projectId: project.id, fileId: job.eventId, v: 1 },
     ]);
 
-    // The kit's pages: the cover, the commissioning report as its photo, and the net meter
-    // certificate not filed; never a price.
+    // The kit's pages: the cover, the commissioning report as its photo, and nothing of the
+    // net meter certificate, which is not filed; never a price.
     const [page] = state.pages;
     const kit = en.print.handoverKit;
     expect(page).toContain(project.projectNo);
     expect(page).toContain(project.customer);
     expect(page).toContain(kit.certificates.commissioning_report);
     expect(page).toContain('data:image/png;base64,');
-    expect(page).toContain(kit.notRecorded);
+    expect(page).not.toContain(kit.certificates.net_meter_certificate);
+    expect(page).not.toMatch(/not recorded yet/i);
     expect(page).toContain(kit.noCards);
     expect(page).not.toContain('₹');
 

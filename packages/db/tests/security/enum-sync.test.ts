@@ -51,6 +51,7 @@ import {
   AUDIT_OUTCOMES,
   ConsentChannelSchema,
   EntityChannelKindSchema,
+  MEDIA_SUMMARY_VERDICTS,
   MESSAGING_REFUSALS,
   WHATSAPP_HANDOFF_REASONS,
   WHATSAPP_MESSAGE_DIRECTIONS,
@@ -402,10 +403,13 @@ const PAIRS: Record<string, readonly string[]> = {
   whatsapp_messages_template_check: WHATSAPP_MESSAGE_KINDS.filter(
     (k) => k === 'template' || k === 'system',
   ),
-  // W2: a summary is a JSON object, and only a media message's file has one.
+  // W2: a summary is a JSON object, and only a media message has one; without a file, only `not_kept`.
   whatsapp_messages_media_summary_check: [
     'object',
     ...WHATSAPP_MESSAGE_KINDS.filter((k) => k === 'media'),
+    ...MEDIA_SUMMARY_VERDICTS.filter((v) => v === 'not_kept'),
+    // The summary's field the check reads.
+    'verdict',
   ],
   whatsapp_templates_language_check: WHATSAPP_TEMPLATE_LANGUAGES,
   whatsapp_templates_category_check: WHATSAPP_TEMPLATE_CATEGORIES,
@@ -666,6 +670,8 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // Time away that names an approved leave is of kind leave.
+  unavailability_leave_check: ['leave'],
   // HR3: a rule's role, metric, mode and release, released on payment only for orders and kW; the
   // ledger's kinds, states, outcomes and metrics, and the kinds that carry an event, a reason and a
   // sequence, and an earned accrual's order (the kind and outcome it is read by, then the metrics).

@@ -101,7 +101,7 @@ export function CommandPalette({
                     key={group.id}
                     heading={group.heading}
                     forceMount={group.prefiltered === true}
-                    className="[&_[cmdk-group-heading]]:text-text-subtle [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium"
+                    className="[&_[cmdk-group-heading]]:text-text-subtle [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-caption [&_[cmdk-group-heading]]:font-medium"
                   >
                     {group.items.map((item) => (
                       <Command.Item
@@ -125,7 +125,7 @@ export function CommandPalette({
                         {item.icon ?? null}
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {item.hint === undefined ? null : (
-                          <span className="text-text-muted text-xs">{item.hint}</span>
+                          <span className="text-text-muted text-caption">{item.hint}</span>
                         )}
                       </Command.Item>
                     ))}
