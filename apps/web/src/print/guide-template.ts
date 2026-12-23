@@ -16,15 +16,15 @@ export interface GuidePrint {
 }
 
 const css = `
-body{font-size:15px;line-height:22px;}
-.top{padding-bottom:10px;border-bottom:2px solid var(--text);margin-bottom:10px;}
-.brand{color:var(--text-muted);margin:0 0 2px;}
-h1{font-size:21px;line-height:28px;font-weight:590;letter-spacing:-0.015em;}
-h2{font-size:16px;line-height:24px;font-weight:590;margin:14px 0 2px;}
-h3{font-size:15px;line-height:22px;margin:8px 0 2px;}
-p{margin:0 0 6px;}
-ul,ol{margin:0 0 6px;padding-left:20px;}
-li{margin:0 0 2px;}
+.guide{font-size:15px;line-height:22px;}
+.guide header{padding-bottom:10px;border-bottom:2px solid var(--text);margin-bottom:10px;}
+.guide h1{font-size:21px;line-height:28px;letter-spacing:-0.015em;}
+.guide h2{font-size:16px;line-height:24px;margin:14px 0 2px;break-after:avoid;}
+.guide h3{font-size:15px;line-height:22px;margin:8px 0 2px;}
+.guide p,.guide ul,.guide ol{margin:0 0 6px;}
+.guide ul,.guide ol{padding-left:20px;}
+.guide li{margin:0 0 2px;}
+.guide .brand{color:var(--text-muted);margin:0 0 2px;}
 `;
 
 /** A run of a line: words, bold words, and a link's words with the screen it names. */
@@ -59,11 +59,13 @@ function block(b: HelpBlock): Html {
 
 export function renderGuide(guide: GuidePrint, options: TemplateOptions = {}): PrintDocument {
   const t = printCopy();
-  const body = html`<header class="top">
+  const body = html`<main class="guide">
+    <header>
       <p class="brand">${t('guide.brand')}</p>
       <h1>${guide.title}</h1>
     </header>
-    ${guide.blocks.map(block)}`;
+    ${guide.blocks.map(block)}
+  </main>`;
   return paperDocument({ title: guide.title, css, body, foot: t('guide.footer') }, options);
 }
 

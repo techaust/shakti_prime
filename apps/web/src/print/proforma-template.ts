@@ -71,14 +71,14 @@ export interface ProformaPrint {
 }
 
 const css = `
-.pay{display:flex;gap:22px;margin-top:14px;padding:14px 18px;border:2px solid var(--text);border-radius:8px;break-inside:avoid;}
+.pay{display:flex;gap:16px;margin-top:14px;padding:14px 18px;border:2px solid var(--text);border-radius:8px;break-inside:avoid;}
 .pay .what{flex:0 0 206px;overflow-wrap:anywhere;}
 .pay .where{flex:1 1 0;min-width:0;}
 .pay .value{display:block;font-weight:590;font-size:32px;line-height:40px;letter-spacing:-0.022em;white-space:nowrap;}
 .pay .value.fitted{font-size:20px;}
 .pay .value.said{font-size:22px;line-height:30px;white-space:normal;}
 .pay .what p+p,.pay .value+p{margin-top:4px;}
-.pay dl{margin:2px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;}
+.pay dl{margin:2px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;}
 .pay dt{color:var(--text-muted);}
 .pay dd{margin:0;font-weight:510;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 .pay .code{flex:0 0 126px;text-align:center;}

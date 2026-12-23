@@ -41,7 +41,7 @@ test.describe('the print templates (ADR 0009), light only', () => {
     page: tab,
   }) => {
     await show(tab, printPage('quote'), A4);
-    await expect(tab.getByRole('heading', { name: 'Agro Solar Hub' })).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Agro Solar Hub', level: 1 })).toBeVisible();
     await expect(tab.getByText('Bank account for payment')).toBeVisible();
     await snap(tab, 'print-quote');
   });

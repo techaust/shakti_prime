@@ -54,7 +54,7 @@ table.lines>tbody>tr:last-child{break-before:avoid;}
 .missing{color:var(--text-muted);font-style:italic;}
 .serials p{margin:0 0 4px;}
 .declaration{margin:14px 0;}
-.signs{margin-top:28px;max-width:90mm;}
+.part .signs{margin-top:28px;max-width:90mm;}
 svg.sld{display:block;width:100%;height:auto;margin:16px 0 12px;}
 .sld-box rect{fill:var(--bg);stroke:var(--text);stroke-width:1.5;}
 .sld-missing rect{stroke:var(--text-muted);stroke-dasharray:6 4;}
