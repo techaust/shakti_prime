@@ -8728,7 +8728,7 @@
         "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection.",
         "voice": "Shakti cannot speak right now, so read the answers here.",
         "reply": "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes.",
-        "network": "Your connection is weak."
+        "network": "Your connection has been weak in this talk."
       },
       "typeLabel": "Type instead",
       "send": "Send",

@@ -215,7 +215,7 @@ test.describe('as an Executive', () => {
     await expect(
       page.getByText('Shakti cannot hear speech right now.', { exact: false }),
     ).toBeVisible();
-    await expect(page.getByText('Your connection is weak.')).toHaveCount(0);
+    await expect(page.getByText('Your connection has been weak in this talk.')).toHaveCount(0);
     await expect(page.getByText('Hold the button to speak, or type below.')).toBeVisible();
     await expectNoAxeViolations(page);
     // Speaking back and answering fail with their own sentences, and each goes when it is well.
@@ -232,7 +232,7 @@ test.describe('as an Executive', () => {
     });
     await expect.poll(() => sent(page)).toEqual([{ type: 'weak_connection' }]);
     await worker(page, { type: 'faults', faults: ['network'] });
-    await expect(page.getByText('Your connection is weak.')).toBeVisible();
+    await expect(page.getByText('Your connection has been weak in this talk.')).toBeVisible();
     await expect(page.getByText('Shakti cannot answer right now.', { exact: false })).toHaveCount(
       0,
     );
