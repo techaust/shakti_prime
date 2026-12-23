@@ -411,6 +411,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/workers/files/handle-file-uploaded.ts': [
         'handleFileUploaded.read getStoredFile',
       ],
+      'apps/web/src/workers/files/sweep-retired.ts': [
+        'packageLabels.due packageLabelsDue',
+        'replacedFiles.due retiredFilesDue',
+      ],
       'apps/web/src/workers/incentive-close.ts': [
         'monthsDueByQuery incentiveMonthsDue',
         'runIncentiveClose.standing companyStanding',
@@ -427,7 +431,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/workers/payment-reminders.ts': [
         'runPaymentReminders.spec.batch.page readDueReminders',
       ],
-      'apps/web/src/workers/pdf/render-job.ts': ['recorded.file getStoredFile'],
+      'apps/web/src/workers/pdf/render-job.ts': [
+        'dropUnrecorded.file getStoredFile',
+        'recorded.file getStoredFile',
+      ],
       'apps/web/src/workers/procurement-reorder.ts': ['runReorder.standing companyStanding'],
       'apps/web/src/workers/project-reminders.ts': ['runProjectReminders.standing companyStanding'],
       'apps/web/src/workers/quote-expiry.ts': ['runQuoteExpiry.standing companyStanding'],
