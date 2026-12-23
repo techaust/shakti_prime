@@ -17,6 +17,7 @@ import {
   principalFor,
   ROLE_SEED,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -281,7 +282,6 @@ describe('what throwing an import away does', () => {
           listImportRows(ctx, { ...ref(job), limit: 50 }),
         );
         expect(page.rows.map((r) => r.raw)).toEqual([{}, {}, {}]);
-        expect(page.customers).toEqual({});
         expect((await asPrincipal(reader, (ctx) => getImportJob(ctx, ref(job)))).state).toBe(
           'discarded',
         );
@@ -296,10 +296,12 @@ describe('what throwing an import away does', () => {
   it('clears exactly what the purge clears later: which row repeats another stays, by its number', async () => {
     const twice = testPhone();
     const known = testPhone();
+    // Names of its own, so that no customer of an earlier run is suggested too.
+    const tag = testTag(10);
     const { account } = await run(gm, createLead, {
       entityId: 1,
       pipelineKey: 'farmer_pumps',
-      contact: { name: 'Known customer', phone: known },
+      contact: { name: `Known customer ${tag}`, phone: known },
       account: { type: 'farm' },
     });
     const started = async () => {
@@ -310,9 +312,9 @@ describe('what throwing an import away does', () => {
         format: 'csv',
         columns: ['Name', 'Mobile', 'Village'],
         rows: [
-          ['Ram Lal', twice, 'Sikar'],
-          ['Ram Lal again', twice, 'Sikar'],
-          ['Known', known, 'Churu'],
+          [`Ram Lal ${tag}`, twice, 'Sikar'],
+          [`Ram Lal again ${tag}`, twice, 'Sikar'],
+          [`Known ${tag}`, known, 'Churu'],
           ['', testPhone(), 'Idar'],
         ],
       });

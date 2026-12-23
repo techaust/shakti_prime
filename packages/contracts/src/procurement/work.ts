@@ -168,7 +168,8 @@ export type ReadPurchaseOrderWorthInput = z.infer<typeof ReadPurchaseOrderWorthI
  */
 export const PurchaseOrderWorthDto = z
   .object({
-    purchaseOrderId: IdSchema,
+    /** The order's. */
+    id: IdSchema,
     updatedAt: z.iso.datetime(),
     /** Null while a line has no rate or no GST rate. */
     totals: PurchaseOrderTotalsDto.nullable(),

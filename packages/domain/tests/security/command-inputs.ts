@@ -425,6 +425,8 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  // vs-buying: an import is thrown away by a person, as one is started by a person.
+  'imports.job.discard': { entityId: 1, jobId: newId() },
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',

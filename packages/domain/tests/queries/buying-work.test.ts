@@ -668,10 +668,10 @@ describe('what a page of orders comes to (B2)', () => {
       return readPurchaseOrderWorth({ ...ctx, tx }, { purchaseOrderIds: ids }, NOW);
     });
     expect(statements).toBe(1);
-    expect(items.map((o) => o.purchaseOrderId)).toEqual(ids);
+    expect(items.map((o) => o.id)).toEqual(ids);
     for (const item of items) {
       const sheet = await asPrincipal(who, (ctx) =>
-        getPurchaseOrder(ctx, { purchaseOrderId: item.purchaseOrderId }, NOW),
+        getPurchaseOrder(ctx, { purchaseOrderId: item.id }, NOW),
       );
       expect('totals' in sheet).toBe(true);
       if (!('totals' in sheet)) continue;
@@ -680,10 +680,8 @@ describe('what a page of orders comes to (B2)', () => {
       expect(item.updatedAt).toBe(sheet.updatedAt);
     }
     // 10 at 100 with 18 % GST.
-    expect(items.find((o) => o.purchaseOrderId === po.approveNew?.id)?.totals?.grandTotal).toBe(
-      '1180.00',
-    );
-    expect(items.find((o) => o.purchaseOrderId === po.noRate?.id)).toMatchObject({
+    expect(items.find((o) => o.id === po.approveNew?.id)?.totals?.grandTotal).toBe('1180.00');
+    expect(items.find((o) => o.id === po.noRate?.id)).toMatchObject({
       totals: null,
       approvalHolds: expect.arrayContaining(['po_lines_incomplete']) as string[],
     });
@@ -691,9 +689,7 @@ describe('what a page of orders comes to (B2)', () => {
 
   it('leaves out an order of another company and one that is not there', async () => {
     const ids = [po.two?.id ?? '', newId(), po.toSend?.id ?? ''];
-    expect((await worth(one(manager, [1]), ids)).items.map((o) => o.purchaseOrderId)).toEqual([
-      po.toSend?.id,
-    ]);
+    expect((await worth(one(manager, [1]), ids)).items.map((o) => o.id)).toEqual([po.toSend?.id]);
     expect((await worth(one(manager, [1, 2]), ids)).items).toHaveLength(2);
   });
 

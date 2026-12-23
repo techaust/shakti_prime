@@ -60,7 +60,7 @@ export async function readPurchaseOrderWorth(
       const totals = purchaseOrderTotals(row.lines, row);
       return [
         {
-          purchaseOrderId: id,
+          id,
           updatedAt: new Date(row.updatedAt).toISOString(),
           totals,
           approvalHolds: approvalHolds(
