@@ -43,6 +43,7 @@ import {
   newRefreshToken,
   nextRefreshToken,
   refreshTokenHash,
+  refreshTokenLedTo,
   signMobileAccessToken,
 } from './mobile-tokens';
 import { appVersionAccepted, fieldAppVersions } from './mobile-version';
@@ -79,6 +80,18 @@ export const MOBILE_AUTH_CAPS = {
   revokePerAddress: { window: 15 * 60, max: 120 },
   revokePerDevice: { window: 15 * 60, max: 10 },
 } as const satisfies Record<string, CapRule>;
+
+/**
+ * How far a sign-out follows a refresh token that was replaced: as many rotations as the refresh's
+ * cap per phone lets one phone make in the 30 days a refresh token lives, about a tenth of a second
+ * of work at the most.
+ */
+export const SIGN_OUT_ROTATIONS =
+  (MOBILE_REFRESH_SECONDS / MOBILE_AUTH_CAPS.refreshPerDevice.window) *
+  MOBILE_AUTH_CAPS.refreshPerDevice.max;
+
+/** How a cap names one phone: by its id, however the caller spelled it. */
+const phoneKey = (deviceId: string): string => deviceId.toLowerCase();
 
 export interface MobileRouteDeps {
   auth: Auth;
@@ -285,7 +298,7 @@ export async function mobileRefreshRoute(
     }
     const byDevice = await capped(
       deps.keyValue,
-      `mobile-refresh:device:${body.deviceId}`,
+      `mobile-refresh:device:${phoneKey(body.deviceId)}`,
       MOBILE_AUTH_CAPS.refreshPerDevice,
     );
     if (byDevice !== undefined) return refused(byDevice, requestId);
@@ -420,7 +433,7 @@ export async function mobileSecondFactorRoute(
     }
     const byDevice = await capped(
       deps.keyValue,
-      `mobile-second-factor:device:${body.deviceId}`,
+      `mobile-second-factor:device:${phoneKey(body.deviceId)}`,
       MOBILE_AUTH_CAPS.secondFactorPerDevice,
     );
     if (byDevice !== undefined) return refused(byDevice, requestId);
@@ -604,8 +617,11 @@ export function mobileRevokeRoute(request: Request, deps: MobileRouteDeps): Prom
 /**
  * The sign-out by the phone's own refresh token, in the refresh's order: the version gate, the
  * caps, then the token. No code is asked, and a person who may no longer act may still sign out. A
- * token that is not the phone's own gets the refresh's answer and ends nothing, neither its own
- * phone nor the one it names; the try is audited against the person it belongs to.
+ * token of the phone's own that was replaced longer ago than the refresh's retry allows gets the
+ * refresh's answer and signs the phone out as a refresh with it does, since someone else may hold
+ * the live one. Any other token gets the refresh's answer too and ends nothing, neither its own
+ * phone nor the one it names; the try is audited against the person whose live token it is or,
+ * when it is nobody's, against the person signed in on the phone it names.
  */
 async function revokeByRefreshToken(request: Request, deps: MobileRouteDeps): Promise<Response> {
   const requestId = incomingRequestId(request.headers);
@@ -633,7 +649,7 @@ async function revokeByRefreshToken(request: Request, deps: MobileRouteDeps): Pr
     }
     const byDevice = await capped(
       deps.keyValue,
-      `mobile-revoke:device:${body.deviceId}`,
+      `mobile-revoke:device:${phoneKey(body.deviceId)}`,
       MOBILE_AUTH_CAPS.revokePerDevice,
     );
     if (byDevice !== undefined) return refused(byDevice, requestId);
@@ -646,31 +662,37 @@ async function revokeByRefreshToken(request: Request, deps: MobileRouteDeps): Pr
       presentedHash: refreshTokenHash(body.refreshToken),
       newHash: refreshTokenHash(nextRefreshToken(body.refreshToken, setup.keys)),
       now: (deps.now ?? (() => new Date()))(),
+      ledTo: (liveHash) =>
+        refreshTokenLedTo(body.refreshToken, liveHash, setup.keys, SIGN_OUT_ROTATIONS),
     });
-    if (outcome.kind === 'signedOut' || outcome.kind === 'reused') {
+    if (outcome.kind === 'signedOut') {
       await recordAuthEvent(
         {
           event: 'auth.mobile.sign_out',
+          outcome: 'ok',
           actorId: outcome.userId,
           headers: request.headers,
-          ...(outcome.kind === 'signedOut'
-            ? { outcome: 'ok' }
-            : { outcome: 'denied', errorCode: 'refresh_reused' }),
         },
         deps.logger,
       );
+      return signedOutAnswer(outcome.deviceId, requestId);
     }
-    switch (outcome.kind) {
-      case 'signedOut':
-        return signedOutAnswer(outcome.deviceId, requestId);
-      case 'reused':
-        return refused(refuse('unauthorized', 'refresh_reused'), requestId);
-      case 'revoked':
-        return refused(refuse('unauthorized', 'device_revoked'), requestId);
-      case 'expired':
-      case 'unknown':
-        return refused(refuse('unauthorized', 'refresh_expired'), requestId);
+    if (outcome.kind === 'reused' && !outcome.ended) {
+      await recordAuthEvent(
+        {
+          event: 'auth.mobile.sign_out',
+          outcome: 'denied',
+          actorId: outcome.userId,
+          errorCode: 'refresh_reused',
+          headers: request.headers,
+        },
+        deps.logger,
+      );
+      return refused(refuse('unauthorized', 'refresh_reused'), requestId);
     }
+    // The phone ended for safety is audited as such, as a refresh that ends one is.
+    const notOwn = await tokenNotOwn(outcome, request, deps);
+    return refused(notOwn ?? refuse('unauthorized', 'refresh_expired'), requestId);
   } catch (error) {
     return failed(deps, 'mobile.revoke_failed', requestId, error);
   }

@@ -47,9 +47,10 @@ import {
   mobileRevokeRoute,
   mobileSecondFactorRoute,
   mobileTokenRoute,
+  SIGN_OUT_ROTATIONS,
   type MobileRouteDeps,
 } from '../src/auth/mobile-routes';
-import { refreshTokenHash } from '../src/auth/mobile-tokens';
+import { nextRefreshToken, refreshTokenHash, refreshTokenLedTo } from '../src/auth/mobile-tokens';
 import {
   finishEnrolment,
   invalidatePrincipal,
@@ -802,6 +803,23 @@ describe('a phone signed out by its own refresh token', () => {
     });
   }
 
+  /** Waits until a statement waits for a lock the connection holds. */
+  async function blockedBy(holder: number) {
+    await asMigrator((m) =>
+      expect
+        .poll(
+          async () => {
+            const [waiting] = await m<{ n: number }[]>`
+              select count(*)::int as n from pg_stat_activity
+               where wait_event_type = 'Lock' and ${holder} = any (pg_blocking_pids(pid))`;
+            return waiting?.n;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(1),
+    );
+  }
+
   it('from the code screen, with no code, ending that phone alone', async () => {
     const { user, phone, tokens, secret } = await executiveOnPhone();
     // The same Executive on a second phone, which stays signed in.
@@ -875,29 +893,124 @@ describe('a phone signed out by its own refresh token', () => {
       ['denied', 'refresh_reused'],
     ]);
 
-    // A token rotated away two minutes ago or more, and one two rotations back.
+    // The live token past its 30 days: the phone's sign-in has ended by itself.
     const start = clock;
     try {
-      const next = await pair(await refresh(mine.tokens.refreshToken, mine.phone.deviceId));
-      clock = new Date(start.getTime() + 121_000);
-      expect(
-        await reasonOf(await signOutByToken(mine.tokens.refreshToken, mine.phone.deviceId)),
-      ).toEqual(REUSED);
-      await stillSignedIn(mine, next.refreshToken);
-      const last = await pair(await refresh(next.refreshToken, mine.phone.deviceId));
-      expect(
-        await reasonOf(await signOutByToken(mine.tokens.refreshToken, mine.phone.deviceId)),
-      ).toEqual(REUSED);
-      await stillSignedIn(mine, last.refreshToken);
-
-      // The live token past its 30 days: the phone's sign-in has ended by itself.
       clock = new Date(start.getTime() + 31 * 24 * 60 * 60 * 1000);
       expect(
-        await reasonOf(await signOutByToken(last.refreshToken, mine.phone.deviceId)),
+        await reasonOf(await signOutByToken(mine.tokens.refreshToken, mine.phone.deviceId)),
       ).toMatchObject({ status: 401, reason: 'refresh_expired' });
-      await stillSignedIn(mine, last.refreshToken);
+      await stillSignedIn(mine);
     } finally {
       clock = start;
+    }
+  });
+
+  it('with its own token replaced long ago ends the phone, and whoever holds the live one', async () => {
+    const at = await engineerOnPhone();
+    const other = await engineerOnPhone();
+    const start = clock;
+    try {
+      // A copy of the phone's token is used at minute 3 and goes on; the phone never hears of it.
+      clock = new Date(start.getTime() + 180_000);
+      let copy = await pair(await refresh(at.tokens.refreshToken, at.phone.deviceId));
+      copy = await pair(await refresh(copy.refreshToken, at.phone.deviceId));
+      // The same old token under another phone's id reaches neither phone.
+      clock = new Date(start.getTime() + 480_000);
+      expect(
+        await reasonOf(await signOutByToken(at.tokens.refreshToken, other.phone.deviceId)),
+      ).toEqual(REUSED);
+      await stillSignedIn(at, copy.refreshToken);
+      await stillSignedIn(other);
+      // The person signs out at minute 8.
+      expect(
+        await reasonOf(await signOutByToken(at.tokens.refreshToken, at.phone.deviceId)),
+      ).toEqual(REUSED);
+      expect(await phoneRow(at.user.id, at.phone.deviceId)).toMatchObject({
+        revoked_reason: 'refresh_reused',
+      });
+      const ended = { status: 401, code: 'unauthorized', reason: 'device_revoked' };
+      expect(await reasonOf(await me(copy.accessToken))).toEqual(ended);
+      expect(await reasonOf(await refresh(copy.refreshToken, at.phone.deviceId))).toEqual(ended);
+      await stillSignedIn(other);
+      // Recorded as the refresh records it: signed out for safety.
+      const [recorded] = await asMigrator(
+        (m) => m<{ n: number }[]>`select count(*)::int as n from audit_logs
+          where actor_principal_id = ${at.user.id} and command = 'auth.mobile.refresh_reused'`,
+      );
+      expect(recorded?.n).toBe(1);
+      expect(await signOutRows(at.user.id)).toEqual([]);
+    } finally {
+      clock = start;
+    }
+  });
+
+  it('with a token of the sign-in before leaves the same person’s new sign-in alone', async () => {
+    const at = await engineerOnPhone();
+    const old = await pair(await refresh(at.tokens.refreshToken, at.phone.deviceId));
+    const again = await pair(
+      await mobileTokenRoute(
+        post('/auth/mobile/token', {
+          email: at.user.email,
+          password: PASSWORD,
+          device: at.phone,
+        }),
+        deps(),
+      ),
+    );
+    for (const token of [at.tokens.refreshToken, old.refreshToken]) {
+      expect(await reasonOf(await signOutByToken(token, at.phone.deviceId))).toEqual(REUSED);
+    }
+    await stillSignedIn(at, again.refreshToken);
+  });
+
+  it('follows a replaced token as far as one phone can refresh in 30 days, and no further', () => {
+    const keys = { refreshKey: Buffer.alloc(32, 7) };
+    const sent = 'A'.repeat(43);
+    let live = sent;
+    for (let i = 0; i < SIGN_OUT_ROTATIONS; i += 1) live = nextRefreshToken(live, keys);
+    const led = (hash: string) => refreshTokenLedTo(sent, hash, keys, SIGN_OUT_ROTATIONS);
+    expect(led(refreshTokenHash(live))).toBe(true);
+    expect(led(refreshTokenHash(nextRefreshToken(live, keys)))).toBe(false);
+    // The token itself is no rotation, and another key leads elsewhere.
+    expect(led(refreshTokenHash(sent))).toBe(false);
+    const elsewhere = { refreshKey: Buffer.alloc(32, 8) };
+    expect(
+      refreshTokenLedTo(sent, refreshTokenHash(nextRefreshToken(sent, keys)), elsewhere, 9),
+    ).toBe(false);
+  });
+
+  it('waits for the same person’s new sign-in under way, and leaves it standing', async () => {
+    const at = await engineerOnPhone();
+    const next = refreshTokenHash('B'.repeat(43));
+    // The new sign-in has written the row and not committed when the late sign-out arrives.
+    const out = await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update mobile_devices set refresh_token_hash = ${next}, signed_in_at = now()
+                  where user_id = ${at.user.id} and device_id = ${at.phone.deviceId}`;
+        const [held] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        const sent = signOutByToken(at.tokens.refreshToken, at.phone.deviceId);
+        await blockedBy(held?.pid ?? 0);
+        return { sent };
+      }),
+    );
+    expect(await reasonOf(await out.sent)).toEqual(REUSED);
+    expect(await phoneRow(at.user.id, at.phone.deviceId)).toMatchObject({
+      revoked_at: null,
+      hash: next,
+    });
+  });
+
+  it('never blocks two phones that send each other’s tokens at once', async () => {
+    for (let i = 0; i < 15; i += 1) {
+      const [a, b] = [await engineerOnPhone(), await engineerOnPhone()];
+      const answers = await Promise.all([
+        signOutByToken(a.tokens.refreshToken, b.phone.deviceId),
+        signOutByToken(b.tokens.refreshToken, a.phone.deviceId),
+      ]);
+      for (const answer of answers) expect(await reasonOf(answer)).toEqual(REUSED);
+      await stillSignedIn(a);
+      await stillSignedIn(b);
     }
   });
 
@@ -1001,6 +1114,39 @@ describe('a phone signed out by its own refresh token', () => {
     }
     expect(last?.status).toBe(429);
     expect(last?.headers.get('retry-after')).not.toBeNull();
+  });
+
+  it('counts one phone once however its id is spelled, here, at the refresh and at the code', async () => {
+    const id = newId();
+    const spelled = (n: number) =>
+      [...id].map((c, i) => (((n >> (i % 5)) & 1) === 1 ? c.toUpperCase() : c)).join('');
+    const token = 'A'.repeat(43);
+    for (const [send, cap] of [
+      [(as: string) => signOutByToken(token, as), MOBILE_AUTH_CAPS.revokePerDevice],
+      [(as: string) => refresh(token, as), MOBILE_AUTH_CAPS.refreshPerDevice],
+      [
+        (as: string) => secondFactor(token, as, { totpCode: '123456' }),
+        MOBILE_AUTH_CAPS.secondFactorPerDevice,
+      ],
+    ] as const) {
+      const statuses: number[] = [];
+      for (let n = 0; n <= cap.max; n += 1) statuses.push((await send(spelled(n))).status);
+      expect(statuses).toEqual([...Array<number>(cap.max).fill(401), 429]);
+    }
+  });
+
+  it('is capped per address, whichever phones it names', async () => {
+    const from = { 'x-forwarded-for': nextAddress() };
+    const statuses: number[] = [];
+    for (let i = 0; i <= MOBILE_AUTH_CAPS.revokePerAddress.max; i += 1) {
+      statuses.push((await signOutByToken('A'.repeat(43), newId(), from)).status);
+    }
+    expect(statuses).toEqual([
+      ...Array<number>(MOBILE_AUTH_CAPS.revokePerAddress.max).fill(401),
+      429,
+    ]);
+    // Another address still gets through.
+    expect((await signOutByToken('A'.repeat(43), newId())).status).toBe(401);
   });
 });
 
