@@ -217,7 +217,7 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 - Skills: none loaded with the Skill tool (the brief names none).
 
 ### 23-12-2026, seat 16 (lane 728): fixes
-In the cloud, on 54332 and 3032 (slot 2, a new database). No skill was loaded. Every finding the lead marked is applied. `main` was taken in twice: at `1d9eade01` as asked, and again at `809114a64`, because #470 merged during the work with its migrations at 0444 and 0445. **The migration is therefore 0446, not 0444**, its journal time after 0445's.
+In the cloud, on 54332 and 3032 (slot 2, a new database). No skill was loaded. Every finding the lead marked is applied. `main` was taken in three times: at `1d9eade01` as asked, at `809114a64` (#470, with its migrations at 0444 and 0445) and at `e5d2ea37d` (#472, with one at 0446), since both merged during the work. **The migration is therefore 0447, not 0444**, its journal time after 0446's. #472 changed the Agent Inbox beside this slice; the five overlaps keep both sides: a rejection asks `assertDecidable()` and then records what overtook the suggestion, a page of the inbox reads the customer's message and the ended visits, and the keys leave Approve and Edit out for a reply of an ended project.
 
 #### What changed
 | Finding | Fix |
@@ -250,8 +250,14 @@ In the Linux image, at `6c91ae099`, before `main` was taken in the second time. 
 #### Checks
 - At `a0d37492a`: `db:generate` without changes, typecheck 12 of 12, the whole lint, format, copy-lint, the unit suites (web 2,553 and 1 skipped, domain 4,311, contracts 382, db 240, ui 216, tokens 209, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20), build, and js-budget (137 pages within budget).
 - **The first full security suite, there, failed on two sweeps**, both for this slice's definers, and rightly. `main` had made `phase4-sweep` stricter with #470's line: a control must be answered a row or refused past its check, and three of the definers were only named. `right-deciders` had no line for `app.hold_visit_reply_project()`. db 116 files passed and 2 failed; domain and web did not run.
-- **What that changed:** the three have real controls (a cancelled project and the assistant's reply in `sweep-records.ts`). With them the sweep showed that `app.visit_replies_of_ended_projects()` answered **a person's voice session** which project-ended replies there were; it refuses one now. `app.hold_visit_project()` answers whether the company has the project, where it answered nothing.
-- After that change: `db:generate`, typecheck and the whole lint again, clean; the full security suite: running when this was pushed.
+- **What changed because of it:**
+  - The three have real controls: a cancelled project and the assistant's reply, in `sweep-records.ts`.
+  - With them the sweep showed that `app.visit_replies_of_ended_projects()` told **a person's voice session** which replies were of ended projects. It refuses one now. No voice tool reads the inbox, so nothing loses an answer.
+  - `app.hold_visit_project()` answers whether the company has the project; it answered nothing.
+  - `right-deciders` lists `app.hold_visit_reply_project()` among those that refuse a caller they do not know.
+- **Who in `packages/domain` relies on the new answers: nobody.** `holdVisitProject()` in `schedule-shared.ts` is the only caller of the hold and ignores the yes or no: `requireOpenStep()` reads the project next, as before. `repliesOfEndedVisits()` is the only caller of the other, for the inbox and the chat's draft, both a signed-in person's.
+- **The slot's own database (54332) does not have this version.** It holds the migration as it stood for the journeys (0444 then) and none of `main`'s since, and its record of applied migrations no longer matches. Nothing was applied by hand after the journeys and nothing ran on it; the lead makes it anew. Every later run used a throwaway database built from the migrations, or 54340, where the project's own migrator applied them.
+- Running when this was pushed: the unit suites, build, js-budget, the pictures on #472's look and the full security suite, all on the merged code. Done there: `db:generate`, typecheck, the whole lint and format, clean.
 - **Document links: one orphan**, `docs/runs/phase7/vs-kit.md`, which is `main`'s and not this slice's; left alone.
 
 #### Plans
