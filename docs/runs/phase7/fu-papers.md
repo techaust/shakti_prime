@@ -199,6 +199,10 @@ The first typecheck, ESLint, JavaScript budget and seed runs failed on this roun
 3. `subsidy-panel.tsx` differs only by the two dialogs' note and the project's id the approval dialog needs for it; git merges it with `fix/fu-projects-truth` without a conflict there.
 4. No baseline was made. The new seed rows are two projects, their orders and customers, and one delivered dispatch of company 1.
 
+### 23-12-2026, the lead's answer
+
+**Yes to the four points; they are mended in the new prep lane (629),** which stands on the queue (`origin/fix/fu-page-weight`), as its note says.
+
 ## Review
 
 ### 23-12-2026, seat 4 (cloud, Opus 5.6 at high): review of `374b704da`
