@@ -37,16 +37,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CONCIERGE_PURPOSE,
   conciergeCeilings,
+  conciergeVisitKey,
   runConcierge,
 } from '../../src/ai/concierge/run-concierge';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { approveInboxItem, editInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
+import { promotionDecisions } from '../../src/ai/promotion';
 import { loadConciergeDraft } from '../../src/queries/agents/concierge';
+import { listInbox } from '../../src/queries/agents/inbox';
 import { createAiProvider } from '../../src/ai/provider';
 import { agentPrincipal, runAgentStep } from '../../src/ai/runtime';
 import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import {
   sendWhatsAppMilestone,
@@ -59,7 +63,7 @@ import {
 } from '../../src/commands/messaging/platform';
 import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
 import { draftProject } from '../../src/commands/projects/create-project';
-import { cancelProject } from '../../src/commands/projects/move-project';
+import { cancelProject, holdProject } from '../../src/commands/projects/move-project';
 import {
   cancelSlot,
   confirmSlot,
@@ -728,10 +732,13 @@ describe("the Concierge's visit tool", () => {
         stage: 'guard',
       });
     }
-    // The Concierge binds only its own reply on its own chat.
-    expect(
-      await failed(runBound(concierge(), customer.threadId, bindVisitOffer, bind)),
-    ).toMatchObject({ code: 'validation_failed', reason: 'visit_offer_missing' });
+    // The Concierge binds only its own reply on its own chat, to an offer or to a visit picked.
+    const { batchId, ...rest } = bind;
+    for (const input of [bind, { ...rest, slotId: batchId }]) {
+      expect(
+        await failed(runBound(concierge(), customer.threadId, bindVisitOffer, input)),
+      ).toMatchObject({ code: 'validation_failed', reason: 'visit_offer_missing' });
+    }
   });
 });
 
@@ -1435,6 +1442,74 @@ describe('an agent proposes no visit for a step that has one (fu-visits-end)', (
     expect(await slotsOf(project.projectId)).toHaveLength(2);
   });
 
+  /** The Orchestrator's record on visits in the company since `since`, as the promotion rule counts it. */
+  const recordSince = async (since: Date) => {
+    const [row] = await asPrincipal(exec, (ctx) =>
+      promotionDecisions(ctx.tx, {
+        entityIds: [E],
+        since,
+        until: new Date(Date.now() + 60_000),
+        agent: 'agent:orchestrator',
+        actionType: VISIT,
+      }),
+    );
+    return { decided: row?.decided ?? 0, rejected: row?.rejected ?? 0 };
+  };
+  const overtakenOf = async (itemId: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ overtaken_by: string | null }[]>`
+        select a.overtaken_by from agent_actions a
+          join inbox_items i on i.agent_action_id = a.id where i.id = ${itemId}`,
+    );
+    return row?.overtaken_by;
+  };
+
+  it('leaves a suggestion out of the agent’s record when the step had a visit before its rejection', async () => {
+    const { customer, offer, itemId } = await both();
+    await pick(customer, offer.id);
+    const since = new Date();
+    await run(manager, rejectInboxItem, { entityId: E, itemId });
+    expect(await overtakenOf(itemId)).toBe('step_visit');
+    expect(await recordSince(since)).toEqual({ decided: 0, rejected: 0 });
+  });
+
+  it('leaves it out when the project ended before its rejection', async () => {
+    const project = await projectOf(await customerWithChat());
+    const itemId = (await suggested(project)).inboxItemId ?? '';
+    await run(manager, cancelProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'The customer left',
+    });
+    expect(await failed(run(...approval(itemId)))).toMatchObject({
+      reason: 'slot_project_not_active',
+    });
+    const since = new Date();
+    await run(manager, rejectInboxItem, { entityId: E, itemId });
+    expect(await overtakenOf(itemId)).toBe('project_end');
+    expect(await recordSince(since)).toEqual({ decided: 0, rejected: 0 });
+  });
+
+  it('counts an ordinary rejection, and one on a project only on hold', async () => {
+    const since = new Date();
+    const project = await projectOf(await customerWithChat());
+    const first = (await suggested(project)).inboxItemId ?? '';
+    await run(manager, rejectInboxItem, { entityId: E, itemId: first });
+    expect(await overtakenOf(first)).toBeNull();
+    const second = (await suggested(project)).inboxItemId ?? '';
+    await run(manager, holdProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'The customer is away',
+    });
+    expect(await failed(run(...approval(second)))).toMatchObject({
+      reason: 'slot_project_on_hold',
+    });
+    await run(manager, rejectInboxItem, { entityId: E, itemId: second });
+    expect(await overtakenOf(second)).toBeNull();
+    expect(await recordSince(since)).toEqual({ decided: 2, rejected: 2 });
+  });
+
   it('refuses the customer’s pick once the suggestion was approved', async () => {
     const { customer, project, offer, itemId } = await both();
     await run(...approval(itemId));
@@ -1653,6 +1728,141 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
     },
   );
 
+  /** The offer's time passed for good, as when the customer answers days later. */
+  const lapse = (offer: OfferRow) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update visit_offers set created_at = now() - interval '9 days',
+                        expires_at = now() - interval '1 hour'
+                  where batch_id = (select batch_id from visit_offers where id = ${offer.id})`;
+      }),
+    );
+
+  const CLOSED = [
+    { name: 'the offer lapsed', close: (_c: Customer, [first]: OfferRow[]) => lapse(first!) },
+    {
+      name: 'a time of it was picked',
+      close: (customer: Customer, [, second]: OfferRow[]) => pick(customer, second?.id ?? ''),
+      visits: 1,
+    },
+  ];
+  const THANKS_WORDS = [
+    { form: 'visit_pick', text: THANKS },
+    { form: 'greeting', text: 'Thank you for choosing a time. Our team will see you then.' },
+    { form: 'greeting', text: 'Thank you, we have noted the time you picked.' },
+  ];
+
+  it.each(CLOSED.flatMap((c) => THANKS_WORDS.map((w) => ({ ...c, ...w }))))(
+    'records no reply and hands the chat to people when $name before the message, "$text" as $form',
+    async ({ close, visits, form, text }) => {
+      const customer = await customerWithChat();
+      const project = await projectOf(customer);
+      const offers = await offered(customer, 'needs_approval', 'approve');
+      await close(customer, offers);
+      const before = await repliesAbout(customer);
+      const picked = await say(customer, '1');
+      const refused = await runWith(customer, picked, answerOf({ pick: 1 }, form, text));
+      expect(refused).toMatchObject({
+        outcome: 'ran',
+        handoff: 'other',
+        runs: { reply: { outcome: 'nothing_to_do', actionId: null } },
+      });
+      expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+      expect(await repliesAbout(customer)).toBe(before);
+      expect(await slotsOf(project.projectId)).toHaveLength(visits ?? 0);
+    },
+  );
+
+  /** The visit tool's pick as the run makes it, with its own key, and nothing after it. */
+  const toolPick = (customer: Customer, eventId: string, offerId: string) =>
+    executeCommand(
+      concierge(),
+      { entityIds: [E], agentThreadId: customer.threadId },
+      proposeVisit,
+      { entityId: E, threadId: customer.threadId, offerId },
+      { idempotencyKey: conciergeVisitKey(eventId) },
+    );
+
+  it.each([
+    { name: 'refused', kept: false },
+    { name: 'kept', kept: true },
+  ])(
+    'hands the chat over on the second delivery when the first stopped after the tool, the pick $name',
+    async ({ kept }) => {
+      const customer = await customerWithChat();
+      const project = await projectOf(customer);
+      const [first] = await offered(customer, 'needs_approval', 'approve');
+      if (first === undefined) throw new Error('no time offered');
+      const picked = await say(customer, '1');
+      const eventId = newId();
+      if (!kept) await lapse(first);
+      const tool = failed(toolPick(customer, eventId, first.id));
+      expect((await tool).reason).toBe(kept ? undefined : 'visit_offer_lapsed');
+      const before = await repliesAbout(customer);
+      const again = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS), {
+        eventId,
+      });
+      expect(again).toMatchObject({
+        handoff: 'other',
+        runs: { reply: { outcome: 'nothing_to_do', actionId: null } },
+      });
+      expect(await chatNow(customer)).toEqual(WITH_PEOPLE);
+      expect(await repliesAbout(customer)).toBe(before);
+      // A pick that stood still waits on the board for a person, once.
+      expect((await slotsOf(project.projectId)).map((s) => s.state)).toEqual(
+        kept ? ['proposed'] : [],
+      );
+    },
+  );
+
+  it('leaves the chat with the assistant when the first delivery kept the pick and recorded its thanks', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [first] = await offered(customer, 'needs_approval', 'approve');
+    const picked = await say(customer, '1');
+    const eventId = newId();
+    await toolPick(customer, eventId, first?.id ?? '');
+    const recorded = await runAgentStep(
+      {
+        agent: 'agent:concierge',
+        entityId: E,
+        eventId,
+        purpose: CONCIERGE_PURPOSE,
+        actionType: REPLY,
+        threadId: customer.threadId,
+        decide: () =>
+          Promise.resolve({
+            input: {
+              entityId: E,
+              threadId: customer.threadId,
+              accountId: customer.accountId,
+              body: THANKS,
+            },
+            subjectType: 'account' as const,
+            subjectId: customer.accountId,
+            assigneeId: customer.owner.id,
+          }),
+        ceilings: conciergeCeilings(E),
+      },
+      {
+        provider: createAiProvider({
+          claude: fakeModelTransport([]),
+          voyage: undefined,
+          keyValue: memoryKeyValue(),
+          logger: memoryLogger(),
+        }),
+      },
+    );
+    const again = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS), {
+      eventId,
+    });
+    expect(again.handoff).toBeUndefined();
+    expect(again.runs.reply).toEqual(recorded);
+    expect(await chatNow(customer)).toEqual({ handledBy: 'assistant', draft: THANKS });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
   it('records no reply and hands the chat to people when there is no free time to offer', async () => {
     const customer = await customerWithChat();
     await projectOf(customer);
@@ -1847,6 +2057,110 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
     expect(twice.runs.reply).toEqual(once.runs.reply);
     expect(await chatNow(customer)).toEqual({ handledBy: 'assistant', draft: THANKS });
     expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+});
+
+describe('a reply about a visit of a project that has ended (fu-visits-end)', () => {
+  const end = (project: ProjectFacts) =>
+    [
+      manager,
+      cancelProject,
+      { entityId: E, projectId: project.projectId, reason: 'The customer left' },
+    ] as const;
+  const ENDED = { code: 'conflict', reason: 'visit_reply_project_ended' };
+
+  /** The draft waiting for the lead's owner, as the chat and the Agent Inbox show it. */
+  async function waiting(customer: Customer) {
+    const { draft } = await asPrincipal(customer.owner, (ctx) =>
+      loadConciergeDraft(ctx, { entityId: E, threadId: customer.threadId }),
+    );
+    if (draft === null) throw new Error('no draft waits');
+    const { items } = await asPrincipal(customer.owner, (ctx) => listInbox(ctx, { limit: 50 }));
+    const card = items.find((i) => i.id === draft.itemId);
+    return { ...draft, inChat: draft.visitEnded, onCard: card?.visitEnded };
+  }
+  /** The messages of the assistant's drafts on the chat that were given to the sender. */
+  async function sentDrafts(customer: Customer): Promise<number> {
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from whatsapp_messages
+        where thread_id = ${customer.threadId} and drafted_by_agent_action_id is not null`,
+    );
+    return row?.n ?? 0;
+  }
+
+  /** The offer's times, or the thanks for a pick of them, waiting for the lead's owner. */
+  async function drafted(kind: 'offer' | 'thanks') {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    await offered(customer, 'needs_approval', kind === 'offer' ? 'none' : 'approve');
+    if (kind === 'thanks') {
+      const picked = await say(customer, '1');
+      await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS));
+    }
+    const draft = await waiting(customer);
+    expect(draft).toMatchObject({ inChat: false, onCard: false });
+    return { customer, project, draft, sent: await sentDrafts(customer) };
+  }
+
+  it.each(['offer', 'thanks'] as const)(
+    'refuses the %s as drafted and edited, says so on the card, and lets it be set aside',
+    async (kind) => {
+      const { customer, project, draft, sent } = await drafted(kind);
+      await run(...end(project));
+      expect(await waiting(customer)).toMatchObject({ inChat: true, onCard: true });
+      const item = { entityId: E, itemId: draft.itemId };
+      expect(await failed(run(customer.owner, approveInboxItem, item))).toMatchObject(ENDED);
+      expect(
+        await failed(
+          run(customer.owner, editInboxItem, { ...item, changes: { body: 'See you soon.' } }),
+        ),
+      ).toMatchObject(ENDED);
+      expect(await sentDrafts(customer)).toBe(sent);
+      await run(customer.owner, rejectInboxItem, item);
+    },
+  );
+
+  it.each(['offer', 'thanks'] as const)(
+    'the end first: the approval of the %s waits for it, and nothing is sent',
+    async (kind) => {
+      const { customer, project, draft, sent } = await drafted(kind);
+      const met = await meets(await heldCommand(...end(project)), () =>
+        run(customer.owner, approveInboxItem, { entityId: E, itemId: draft.itemId }),
+      );
+      expect(met).toMatchObject({ waited: true, refused: ENDED.reason });
+      expect(await sentDrafts(customer)).toBe(sent);
+    },
+  );
+
+  it('the approval first: the end waits for it, and the times are sent', async () => {
+    const { customer, project, draft, sent } = await drafted('offer');
+    const held = await heldCommand(customer.owner, approveInboxItem, {
+      entityId: E,
+      itemId: draft.itemId,
+    });
+    expect(await meets(held, () => run(...end(project)))).toMatchObject({
+      waited: true,
+      refused: undefined,
+    });
+    expect(await sentDrafts(customer)).toBe(sent + 1);
+  });
+
+  it('sends a reply about anything else to that customer, and one about a project on hold', async () => {
+    const { customer, project, draft, sent } = await drafted('offer');
+    await run(manager, holdProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'The customer is away',
+    });
+    await run(customer.owner, approveInboxItem, { entityId: E, itemId: draft.itemId });
+    expect(await sentDrafts(customer)).toBe(sent + 1);
+    await run(...end(project));
+    const asked = await say(customer, 'Hello');
+    await runWith(customer, asked, answerOf(null));
+    const greeting = await waiting(customer);
+    expect(greeting).toMatchObject({ inChat: false, onCard: false });
+    await run(customer.owner, approveInboxItem, { entityId: E, itemId: greeting.itemId });
+    expect(await sentDrafts(customer)).toBe(sent + 2);
   });
 });
 

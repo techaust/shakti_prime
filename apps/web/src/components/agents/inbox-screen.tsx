@@ -89,8 +89,7 @@ const actYourself = (item: InboxItemDto): boolean =>
  * the approval of a reply about a visit of a project that has ended.
  */
 const fits = (item: InboxItemDto, decision: Decision): boolean =>
-  actYourself(item) === (decision === 'dismiss') &&
-  !(decision === 'approve' && item.visitEnded);
+  actYourself(item) === (decision === 'dismiss') && !(decision === 'approve' && item.visitEnded);
 
 /**
  * The Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1): the caller's open suggestions, newest first.

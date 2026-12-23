@@ -870,6 +870,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.vault_upload_readable(uuid)',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
+      // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).
+      'app.visit_replies_of_ended_projects(uuid[])',
       // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
       'app.voice_spend(timestamp with time zone,timestamp with time zone)',
       // Integration Health's webhook counts and failed rows (P5).

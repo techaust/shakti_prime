@@ -229,7 +229,10 @@ export const agentActions = pgTable(
       'agent_actions_refusal_check',
       sql`${t.refusalReason} is null or (${t.autonomy} <> 'shadow' and ${t.autonomy} <> 'suggest' and ${t.autonomy} <> 'automatic' and ${t.refusalReason} ~ '^[a-z_]{1,64}$')`,
     ),
-    check('agent_actions_overtaken_by_check', sql`${t.overtakenBy} in ('step_visit', 'project_end')`),
+    check(
+      'agent_actions_overtaken_by_check',
+      sql`${t.overtakenBy} in ('step_visit', 'project_end')`,
+    ),
     // Only a rejection is left out of the record. Not-equal tests only, as above.
     check(
       'agent_actions_overtaken_check',

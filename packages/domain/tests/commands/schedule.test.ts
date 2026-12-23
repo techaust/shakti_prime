@@ -477,7 +477,7 @@ describe('projects.slot.propose', () => {
         proposeSlot,
         visit(held, { engineerId: engineer.id }, '10:00', '11:00'),
       ),
-    ).toMatchObject({ code: 'conflict', reason: 'slot_project_not_active' });
+    ).toMatchObject({ code: 'conflict', reason: 'slot_project_on_hold' });
   });
 
   it('refuses an engineer outside the company and a visit with neither or both of an engineer and a crew', async () => {
@@ -1247,7 +1247,7 @@ describe('review fixes', () => {
     const ref = { entityId: E, slotId: slot.id };
     expect(await failure(manager, confirmSlot, ref)).toMatchObject({
       code: 'conflict',
-      reason: 'slot_project_not_active',
+      reason: 'slot_project_on_hold',
     });
     expect(
       await failure(manager, moveSlot, {
@@ -1256,7 +1256,7 @@ describe('review fixes', () => {
         startsAt: at('15:00'),
         endsAt: at('16:00'),
       }),
-    ).toMatchObject({ code: 'conflict', reason: 'slot_project_not_active' });
+    ).toMatchObject({ code: 'conflict', reason: 'slot_project_on_hold' });
     // A visit of a step since done.
     const done = await makeProject();
     const second = await run<ScheduleSlotDto>(
