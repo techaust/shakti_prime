@@ -163,7 +163,7 @@ export function SendAgainForm({
         attempt={state}
         nonce={nonce}
       />
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col sm:gap-2">
         <div className="flex flex-col gap-x-5 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Link href="/sign-in" className={linkButton('secondary')}>
             {t('back')}

@@ -248,7 +248,7 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 
 ### The fix round, 23-12-2026, seat 12 (lane 743), cloud
 
-**State, being filled in as the checks end:** `main` merged and pushed; the slot's new database migrated and seeded. S1 and S3: 99 of 99 cases of `session-gate.test.ts` pass (45 failed before the fix). The typecheck of `web` and the lint of the folders changed first were clean; both are running again on the later edits. S2, S4 and P1 to P9 are written, not yet proven in a browser. Unit tests in full, the build, the security suite and the journeys are still to come.
+**State, being filled in as the checks end:** `main` merged; every finding settled as the table says. On the code as it stands: typecheck of `web`, lint of the folders changed and 2,566 unit tests of `web` (4 of this round's own new cases were wrong, mended, then 138 of 138 in their folders); production build; every page inside its limit, the sign-in page itself 5.8 kB of 6. The pages that need no sign-in were looked at again on the production build. To come: the security suite in full, then the pages behind a sign-in and the journeys.
 
 `main` is in by a merge commit (two conflicts, both sides kept; no other clash found in `actions/auth.ts`, `en.json` or the tests). Every finding of the review below, and the lead's two points:
 
@@ -294,7 +294,7 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 | Difference | Now |
 |---|---|
 | The buttons of "Check your email", "Your password is saved" and "This link no longer works" stood under each other at full width | Built as drawn: side by side at their own width from a tablet up. Send it again keeps the look of a link |
-| On a tablet the way in stands under the headline, not beside it | HERO |
+| On a tablet the way in stands under the headline, not beside it | Kept: beside it, the headline at its size would break into three lines and the sentence would stand in 300 px; under it, both read as on a computer |
 | The day on a phone is a list down the hours, about 700 px longer than the drawn picture | Kept: the Brief asks for the kit's day line, which runs down on a phone and can be read there without moving the page sideways |
 | A refusal has a triangle, the drawing a circle | Kept: it is the sign of the kit's notice band, the same on every page of the app |
 
