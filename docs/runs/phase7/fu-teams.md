@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
 | State | built, reviewed twice, corrected; on the merge line (its migrations are 0447 to 0450 there) |
-| Next step | the check of the fixes by seat 20, the pictures from GitHub's run, then the owner's `checks-ok` (`js-budget.json`, `playwright.config.ts`) |
+| Next step | the owner's `checks-ok` (`js-budget.json`, `playwright.config.ts`); the points of the check and the pictures are done (last report) |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
@@ -493,6 +493,44 @@ Both databases are used now. No server or run of mine is left, and the heavy-com
 - Pictures: new, `teams.spec.ts/teams`; changed, `admin.spec.ts/team-members`, `field-phones.spec.ts/team-member-phones`, `targets.spec.ts/home-executive` and `home-caller-no-target`. This list is from reading; no picture was compared, and `main` has just made the first two of the changed ones again.
 
 Both databases are used. No server or run of mine is left.
+
+### 24-12-2026, seat 4 (lane 756, cloud, Opus 5.6 at high): the points of the check, and the pictures
+
+From `6af6e4066`. The numbers are those of seat 20's check at the end of this file.
+
+| # | State | What was done |
+|---|---|---|
+| 1 | closed | `use-command.hook.test.ts` runs a counted refusal through `useCommand` on a mounted page. Without the lead's line it fails (the number is missing), with it it passes |
+| 2 | closed, without the list of customers | The refusal says to finish the tasks on the customers' pages and the enquiries in Agent Inbox, in the dialog and in the plain sentence |
+| 3 | closed | Change roles and the invitation say "the tasks and chats about their own leads"; the help of Team members says the same |
+| 4 | closed | `lockOpportunityForOwner()` (`opportunity-shared.ts`): reads the owner, holds their team, then locks the lead; `nurture-opportunity.ts` and `log-call.ts` call it in place of `lockOpportunity()`. It is one short function besides the two lines, since the owner has to be read before the lead is locked |
+| 5 | a follow-up | not touched |
+
+**Finding 4, how it holds.** The owner worked for is the one of the locked row. If somebody gives the lead away between the two reads, the new owner's team is not held first; `crm.task.create` then holds it, as before this change. In that rare case the two can still stop each other for a second and one is refused with `concurrent_change`; nothing is half done.
+
+**Tests, in `teams-work.test.ts`:** the change of team first in line and the work second, forced, for nurture and for a call logged. Both failed before the change with the refusal, and pass now: both are done and the calls are in the new team. A third, a lead given away while nurture waits, passed before and after: the calls are the new owner's.
+
+**Pictures,** in the Linux image, each project on its own fresh database, `--update-snapshots=changed`, the four specs: 44 passed in each of desktop-light, desktop-dark and phone, none flaky.
+- **New: `teams.spec.ts/teams.png` in all three projects.** The Teams page is new; it shows the snapshot company's one team, its two people and the caller who needs a team, all of the seed. Each was opened.
+- **No other picture changed,** so the lead's from the line's own run stand for these four specs.
+
+**Seen on the pictures, not changed**
+- On the phone the arrow of the company's name touches the search icon for a long company name. The same top bar is in 15 older pictures (`duplicates`, `admin-agents` and others), so it is not of this slice.
+- With one person in need of a team, the note says "1 person needs a team" and then "These people are callers ... until they are in a team". True, but plural.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| whole `pnpm typecheck` | 12 of 12 |
+| lint of `packages/domain` commands and their tests, `apps/web/src/components` | clean (one finding in the new test, mended) |
+| `format:check`, `copy-lint` | clean |
+| unit tests | `@shakti/domain` 4,402 passed; `web` 2,791 passed, 1 skipped |
+| on Postgres | 10 files of `@shakti/domain` that use the two commands or teams, 222 passed; 3 files of `web`, 93 passed |
+| `pnpm build`, `js-budget` | passed; 138 pages within their budget |
+| the journeys of the four specs | 44 passed in each project |
+
+**Not repeated:** the whole security suite, the db suite (no table, function or grant changed) and the other journeys.
 
 ## Review
 
