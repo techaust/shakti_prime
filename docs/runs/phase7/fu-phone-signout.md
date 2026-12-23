@@ -237,9 +237,15 @@ The run plays no full phone and no wrong clock, so findings 9 and 10 rest on the
 - **The 30 days of a draft** run from when the app heard of the sign-out, on the phone's clock, and from the day the clock was put back. The drafts go at the app's next start or sync after that, since a closed app does nothing.
 - **Work already on a phone under an email** as its owner would not be found under the id. No phone has the app yet, so nothing moves it.
 
-CHECKS_HERE
+**Checks, on the seat, all through the lock, on the final code (`6976f41af`)**
+- The security suite in full on a fresh database (54336), one package after another: db 111 files, 3,588 passed; domain 180 files, 2,778 passed; web 71 files, 826 passed and 3 skipped (the real text reader's).
+- Unit tests: field 38 suites, 300 passed; contracts 32 files, 378 passed; web 235 files, 1,925 passed and 1 skipped.
+- `pnpm typecheck` (12 of 12), `pnpm lint` (whole repository), `pnpm format:check`, `pnpm copy-lint`, `pnpm build` and `js-budget` ("Every page is within its budget (137 pages)"): exit 0 each.
+- `check-doc-links.py`: exit 1, "bad 1", this run file alone, which no document links to yet, as at the early check. The link is the lead's to add.
+- No migration, table, list or search, so no `EXPLAIN`.
+- Of the tests, this round added 29 in the field app (26 by seat 6, 3 here), 7 in `mobile-auth.test.ts` and 4 ways in `field-push.test.ts`.
 
-**For the prep:** a trial merge with `origin/main` at `a5540043c` (#465) has no conflict (`git merge-tree`, exit 0). `main` has changed nothing in `apps/field` since #454; SECURITY and phase 4's design are changed on both sides and join by themselves.
+**For the prep:** a trial merge with `origin/main` at `809114a64` has no conflict (`git merge-tree`, exit 0). `main` has changed nothing in `apps/field` since #454; SECURITY and phase 4's design are changed on both sides and join by themselves.
 
 **Not verified:** a real phone and a real Firebase project; no journey (no web screen changed). No skill was loaded: the brief names none.
 
