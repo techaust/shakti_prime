@@ -312,4 +312,12 @@ The question with a box of its own, which the borders gave to the kit, is there 
 
 **Not done:** the screens, journeys and pictures (they wait for vs-shell). **Skills:** none was loaded; the brief names none for the reads, and the slice adds no table and no command.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved: the reads, the definer and the three indexes stand.
+1. **The policy of the ledger stays as it is.** One company answers in 199 ms, and 6,000 levels in each of four companies is far beyond what the group holds. It is written down as the first thing to try if that reader is ever slow.
+2. and 3. Good; `feat/vs-home` takes the index from here, and the later of the two leaves its own out.
+4. Mend the report too: while a hub is counted, a counter's report leaves its levels out and says so, as the new lists do.
+- **`main` has moved (#475):** the Inventory Manager now opens every order of their companies, without prices. So an order's number and customer are no longer empty for them, also where it came from a lead; no line's value and no loan's amount is told. Your tests say so.
+
 ## Review
