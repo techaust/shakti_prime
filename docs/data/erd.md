@@ -2874,6 +2874,7 @@ erDiagram
     timestamptz ends_at
     text kind
     text note "null"
+    uuid leave_request_id FK "null"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -2999,6 +3000,7 @@ erDiagram
   surveys }o--|| projects : "project_id, entity_id"
   surveys }o--o| principals : "submitted_by"
   unavailability }o--|| entities : "entity_id"
+  unavailability }o--o| leave_requests : "leave_request_id, entity_id"
   unavailability }o--|| principals : "person_id"
   visit_offers }o--o| agent_actions : "action_id"
   visit_offers }o--|| principals : "engineer_id"
@@ -3055,6 +3057,7 @@ erDiagram
     uuid project_id FK "null"
     boolean over_limit
     numeric policy_limit "(14,2), null"
+    boolean receipt_released
     timestamptz created_at
     timestamptz updated_at
   }

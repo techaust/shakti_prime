@@ -123,7 +123,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### entity_channels
 
-**Catalogue entry** (05-database.md §6.1; created in 0162): `entity_id`, `channel` (`whatsapp`, `call_promo_140`, `call_service_160`, `ivr`, `missed_call`), `number_e164`, `provider_ref` (WhatsApp's `phone_number_id`, Exotel's ExoPhone sid; unique among active rows), `dlt_header`, `is_active`, `verified_at`; one active row per company and channel, a replaced number kept out of use and never put back (`app.entity_channels_guard()`); read by every principal acting in the company, written by an Executive through `org.channel.set` and `org.channel.archive` (column grants: only the reference, header, verification and active mark change); entered on Settings › Companies › Channels, never seeded
+**Catalogue entry** (05-database.md §6.1; created in 0162): `entity_id`, `channel` (`whatsapp`, `call_promo_140`, `call_service_160`, `ivr`, `missed_call`), `number_e164`, `provider_ref` (WhatsApp's `phone_number_id`, Exotel's ExoPhone sid; unique among active rows), `dlt_header`, `is_active`, `verified_at`; one active row per company and channel, a replaced number kept out of use, and put back only as it was, by `org.channel.restore`, never while another number is on the channel; no number, new or brought back, is put in use while another company has it in use (`app.entity_channels_guard()`, which looks across the companies); read by every principal acting in the company, written by an Executive through `org.channel.set`, `org.channel.archive` and `org.channel.restore` (column grants: only the reference, header, verification and active mark change); entered on Settings › Companies › Channels, never seeded
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -164,7 +164,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 **Triggers**
 
-- `entity_channels_guard`: before update, runs `app.entity_channels_guard()`
+- `entity_channels_guard`: before insert or update, runs `app.entity_channels_guard()`
 - `set_updated_at`: before update, runs `app.set_updated_at()`
 
 **Row-level security:** enabled and forced; 3 policies.
@@ -2540,7 +2540,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### whatsapp_messages
 
-**Catalogue entry** (05-database.md §6.2; created in 0182, 0183, 0203, 0205, 0221, 0222; partitioned, append-only; partitioned by range (created_at)): `entity_id`, `thread_id` (composite key to the thread's `(id, entity_id)`), `direction`, `kind` (`text`, `template`, `media`, `button`, `system`: the confirmation of a STOP), `provider_message_id`, `template_name`, `template_params` (masked), `body_masked` (Aadhaar and bank account numbers masked by the shared finder before the row is written), `button_payload`, `file_id`, `status` (outbound only: `queued`, `sent`, `delivered`, `read`, `failed`, `refused`), `status_at`, `refusal` (`MESSAGING_REFUSALS`), `error_code` (Meta's), `sent_by`, `drafted_by_agent_action_id`, `send_attempted_at` (taken by the worker, once), `media_summary` (W2: what a file removed after the retention period was, an object of at most 1,000 bytes on a media message with a file only, `whatsapp_messages_media_summary_check`; written once by `app.whatsapp_expire_media()`, guarded by `whatsapp_messages_media_summary_guard`, read leniently by the chat), `created_at`; the W2 keyset `whatsapp_messages_media_kept_idx (entity_id, created_at, id) where kind = 'media' and file_id is not null and media_summary is null`; monthly partitions (§7); read with the thread; a person queues a session or template message on a thread they may message (`whatsapp_messages_insert`), everything else is the platform's; `app.whatsapp_messages_guard()` keeps a message as written but for its delivery columns, moves its status only forward, refuses every delete, refuses any outbound message to a thread with no number and any but the one STOP confirmation to a number that opted out, whoever writes it, and lets only the stale-lead anonymisation clear the customer's words (§4.4); the platform's own answers (STATUS, an acceptance, a code that does not match, the one-time code, a quote no longer open) are queued by `app.whatsapp_queue_answer()`, the one-time code's message with no value (the code is made as it is sent, never stored), and answering leaves the thread's `needs_reply` as it was, so a question the customer wrote before still waits for a person
+**Catalogue entry** (05-database.md §6.2; created in 0182, 0183, 0203, 0205, 0221, 0222; partitioned, append-only; partitioned by range (created_at)): `entity_id`, `thread_id` (composite key to the thread's `(id, entity_id)`), `direction`, `kind` (`text`, `template`, `media`, `button`, `system`: the confirmation of a STOP), `provider_message_id`, `template_name`, `template_params` (masked), `body_masked` (Aadhaar and bank account numbers masked by the shared finder before the row is written), `button_payload`, `file_id`, `status` (outbound only: `queued`, `sent`, `delivered`, `read`, `failed`, `refused`), `status_at`, `refusal` (`MESSAGING_REFUSALS`), `error_code` (Meta's), `sent_by`, `drafted_by_agent_action_id`, `send_attempted_at` (taken by the worker, once), `media_summary` (W2: what a file removed after the retention period was, an object of at most 1,000 bytes on a media message with a file only, or, with the verdict `not_kept`, on one with none: a video that was not kept, `whatsapp_messages_media_summary_check`; written once by `app.whatsapp_expire_media()`, `app.drop_voice_note()` or `app.whatsapp_note_video()`, guarded by `whatsapp_messages_media_summary_guard`, read leniently by the chat), `created_at`; the W2 keyset `whatsapp_messages_media_kept_idx (entity_id, created_at, id) where kind = 'media' and file_id is not null and media_summary is null`; monthly partitions (§7); read with the thread; a person queues a session or template message on a thread they may message (`whatsapp_messages_insert`), everything else is the platform's; `app.whatsapp_messages_guard()` keeps a message as written but for its delivery columns, moves its status only forward, refuses every delete, refuses any outbound message to a thread with no number and any but the one STOP confirmation to a number that opted out, whoever writes it, and lets only the stale-lead anonymisation clear the customer's words (§4.4); the platform's own answers (STATUS, an acceptance, a code that does not match, the one-time code, a quote no longer open) are queued by `app.whatsapp_queue_answer()`, the one-time code's message with no value (the code is made as it is sent, never stored), and answering leaves the thread's `needs_reply` as it was, so a question the customer wrote before still waits for a person
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -2583,7 +2583,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `whatsapp_messages_direction_check`: `"whatsapp_messages"."direction" in ('inbound', 'outbound')`
 - `whatsapp_messages_direction_shape_check`: `case when "whatsapp_messages"."direction" = 'inbound' then "whatsapp_messages"."provider_message_id" is not null and "whatsapp_messages"."status" is null and "whatsapp_messages"."sent_by" is null and "whatsapp_messages"."send_attempted_at" is null else "whatsapp_messages"."status" is not null and "whatsapp_messages"."sent_by" is not null end`
 - `whatsapp_messages_kind_check`: `"whatsapp_messages"."kind" in ('text', 'template', 'media', 'button', 'system')`
-- `whatsapp_messages_media_summary_check`: `"whatsapp_messages"."media_summary" is null or (jsonb_typeof("whatsapp_messages"."media_summary") = 'object' and "whatsapp_messages"."kind" = 'media' and "whatsapp_messages"."file_id" is not null and octet_length("whatsapp_messages"."media_summary"::text) <= 1000)`
+- `whatsapp_messages_media_summary_check`: `"whatsapp_messages"."media_summary" is null or (jsonb_typeof("whatsapp_messages"."media_summary") = 'object' and "whatsapp_messages"."kind" = 'media' and ("whatsapp_messages"."file_id" is not null) = ("whatsapp_messages"."media_summary" ->> 'verdict' is distinct from 'not_kept') and octet_length("whatsapp_messages"."media_summary"::text) <= 1000)`
 - `whatsapp_messages_provider_id_check`: `"whatsapp_messages"."provider_message_id" is null or char_length("whatsapp_messages"."provider_message_id") between 1 and 256`
 - `whatsapp_messages_refusal_check`: `"whatsapp_messages"."refusal" is null or "whatsapp_messages"."refusal" in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter')`
 - `whatsapp_messages_refused_check`: `("whatsapp_messages"."status" = 'refused') = ("whatsapp_messages"."refusal" is not null)`
@@ -3431,7 +3431,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### feature_flags
 
-**Catalogue entry** (05-database.md §6.10; created in 0247): `key`, `entity_id` (null for the group's row; a company's row wins for that company), `enabled`; unique `(key, entity_id)` with nulls not distinct; read by every request with a principal (the group's rows and the request's companies'), written with `admin.flags.write:all` through `admin.flag.set`; switched, never deleted; a person has a flag on when any of their companies does (`resolveFeatureFlags()`)
+**Catalogue entry** (05-database.md §6.10; created in 0247): `key`, `entity_id` (null for the group's row; a company's row wins for that company), `enabled`; unique `(key, entity_id)` with nulls not distinct; read by every request with a principal (the group's rows and the request's companies'), written with `admin.flags.write:all` through `admin.flag.set`; switched, never deleted; a person has a flag on when any of their companies does (`resolveFeatureFlags()`); `calls.click_to_dial` is read for one company instead, its own row, else the group's, else on (`clickToDialOn()`)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -3773,7 +3773,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### import_rows
 
-**Catalogue entry** (05-database.md §6.10; created in 0040): primary key `(job_id, row_no)`, `entity_id`, `raw_json` (what the file said, without its columns of Aadhaar numbers and with any other Aadhaar number masked to its last four digits; never updated by a request, and cleared by the import purge or the lead anonymisation), `normalised_json`, `errors_json`, `dedupe_json`, `undo_json` (what a rollback restores of a record the row changed: a vendors row that updated a vendor keeps the vendor as it was and the time of its change, U1), `state` (`pending`, `valid`, `invalid`, `committed`, `skipped`, `rolled_back`), `created_type` (`opportunity`, `account`, `pin_code`, `item`, `stock_movement`, `vendor`: the record the row made; `account_link`: the existing customer a customers row was added to, and `vendor_update`: the existing vendor a vendors row updated, both of which a rollback leaves as they are; none for an office a PIN code file corrected or an item an items file changed; 0105), `created_id`, `committed_batch`; follows its job's policies; not granted to `readonly_reporter`
+**Catalogue entry** (05-database.md §6.10; created in 0040): primary key `(job_id, row_no)`, `entity_id`, `raw_json` (what the file said, without its columns of Aadhaar numbers and with any other Aadhaar number masked to its last four digits; never updated by a request, and cleared by the import purge or the lead anonymisation), `normalised_json`, `errors_json`, `dedupe_json` (the earlier row a row repeats, and the customers, or for a vendors row with no GSTIN the vendors and the other row of its name, it may already be), `undo_json` (what a rollback restores of a record the row changed: a vendors row that updated a vendor keeps the vendor as it was and the time of its change, U1), `state` (`pending`, `valid`, `invalid`, `committed`, `skipped`, `rolled_back`), `created_type` (`opportunity`, `account`, `pin_code`, `item`, `stock_movement`, `vendor`, `serial`: the record the row made; `account_link`: the existing customer a customers row was added to, and `vendor_update`: the existing vendor a vendors row updated, both of which a rollback leaves as they are; none for an office a PIN code file corrected or an item an items file changed; 0105), `created_id`, `committed_batch`; follows its job's policies; not granted to `readonly_reporter`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -9661,7 +9661,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### unavailability
 
-**Catalogue entry** (05-database.md §6.6; created in 0285): `entity_id`, `person_id` (a person of the company), `starts_at`, `ends_at` (after the start, at most 90 days), `kind` (`leave`, `training`, `other`), `note`; read by the company's schedulers and by the person, recorded and removed by the schedulers, never edited; Phase 5's approved leave writes into it
+**Catalogue entry** (05-database.md §6.6; created in 0285): `entity_id`, `person_id` (a person of the company), `starts_at`, `ends_at` (after the start, at most 90 days), `kind` (`leave`, `training`, `other`), `note`, `leave_request_id null` (0433: composite foreign key, the approved leave of the same company the platform wrote it for, kind `leave` only, unique with `starts_at` so a leave is written once); read by the company's schedulers and by the person, recorded and removed by the schedulers, never edited; the platform writes that of an approved leave (`app.record_leave_unavailability()`), which no scheduler removes
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -9672,6 +9672,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `ends_at` | timestamp with time zone | no |  |  |
 | `kind` | text | no |  |  |
 | `note` | text | yes |  |  |
+| `leave_request_id` | uuid | yes |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 | `created_by` | uuid | no |  | → `principals.id` |
@@ -9685,17 +9686,20 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `unavailability_created_by_principals_id_fk`: (`created_by`) → `principals` (`id`)
 - `unavailability_entity_id_entities_id_fk`: (`entity_id`) → `entities` (`id`)
+- `unavailability_leave_request_fk`: (`leave_request_id`, `entity_id`) → `leave_requests` (`id`, `entity_id`)
 - `unavailability_person_id_principals_id_fk`: (`person_id`) → `principals` (`id`)
 - `unavailability_updated_by_principals_id_fk`: (`updated_by`) → `principals` (`id`)
 
 **Check constraints**
 
 - `unavailability_kind_check`: `"unavailability"."kind" in ('leave', 'training', 'other')`
+- `unavailability_leave_check`: `"unavailability"."leave_request_id" is null or "unavailability"."kind" = 'leave'`
 - `unavailability_time_check`: `"unavailability"."ends_at" > "unavailability"."starts_at" and "unavailability"."ends_at" - "unavailability"."starts_at" <= interval '90 days'`
 
 **Indexes**
 
 - `unavailability_entity_starts_idx` (btree): `entity_id, starts_at`
+- `unavailability_leave_starts_unique` (btree, unique): `leave_request_id, starts_at` where `"unavailability"."leave_request_id" is not null`
 - `unavailability_person_starts_idx` (btree): `person_id, starts_at`
 
 **Triggers**
@@ -9890,6 +9894,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Triggers**
 
 - `expense_claims_guard`: before update, runs `app.expense_claims_guard()`
+- `expense_receipts_release`: after update of state, runs `app.expense_receipts_release()`
 - `set_updated_at`: before update, runs `app.set_updated_at()`
 
 **Row-level security:** enabled and forced; 5 policies.
@@ -9902,7 +9907,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### expense_lines
 
-**Catalogue entry** (05-database.md §6.7; created in 0317, 0318; FN5 0332, 0333): `claim_id` (composite foreign key, removed with its draft), `entity_id`, `category` (`travel`, `fuel`, `food`, `site_purchase`), `spent_on`, `amount` (more than 0), `description`, `receipt_file_id` (an `expense_receipt` file the person uploaded, used by one line; null until it is added, never on a submitted claim; read by whoever reads the line, `files_expense_receipt_approver_read`), `project_id null` (a project the person reads in the company; null is overhead), `policy_limit` (FN5: the limit that applied when the claim was submitted, the highest of the person's roles in the company in `WORKSHOP_DEFAULTS.expenses.roleLimits`, else the category's in `categoryLimits`; null for none, all none until HR-3), `over_limit` (exactly `amount > policy_limit`, a check); the id is the client's. Read with the claim; written and removed by the claim's person while it is a draft (`app.expense_draft_is_mine()`, `app.expense_line_refs_ok()`)
+**Catalogue entry** (05-database.md §6.7; created in 0317, 0318; FN5 0332, 0333; 0435, 0436): `claim_id` (composite foreign key, removed with its draft), `entity_id`, `category` (`travel`, `fuel`, `food`, `site_purchase`), `spent_on`, `amount` (more than 0), `description`, `receipt_file_id` (an `expense_receipt` file the person uploaded, on one line at a time, `expense_lines_receipt_unique` over the lines that have not let it go; null until it is added, never on a submitted claim; read by whoever reads the line, `files_expense_receipt_approver_read`), `project_id null` (a project the person reads in the company; null is overhead), `policy_limit` (FN5: the limit that applied when the claim was submitted, the highest of the person's roles in the company in `WORKSHOP_DEFAULTS.expenses.roleLimits`, else the category's in `categoryLimits`; null for none, all none until HR-3), `over_limit` (exactly `amount > policy_limit`, a check), `receipt_released` (set on every line of a claim by its rejection alone, `app.expense_receipts_release()`: the line still shows its receipt, and the person may put it on a new claim; a rejected claim is never paid, so no receipt is on two claims that could both be); the id is the client's. Read with the claim; written and removed by the claim's person while it is a draft (`app.expense_draft_is_mine()`, `app.expense_line_refs_ok()`)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -9917,6 +9922,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `project_id` | uuid | yes |  |  |
 | `over_limit` | boolean | no | `false` |  |
 | `policy_limit` | numeric(14, 2) | yes |  |  |
+| `receipt_released` | boolean | no | `false` |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 | `created_by` | uuid | no |  | → `principals.id` |
@@ -9947,7 +9953,8 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `expense_lines_claim_idx` (btree): `claim_id, spent_on, id`
 - `expense_lines_project_idx` (btree): `project_id`
-- `expense_lines_receipt_unique` (btree, unique): `receipt_file_id`
+- `expense_lines_receipt_idx` (btree): `receipt_file_id`
+- `expense_lines_receipt_unique` (btree, unique): `receipt_file_id` where `not "expense_lines"."receipt_released"`
 
 **Triggers**
 
@@ -9956,7 +9963,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Row-level security:** enabled and forced; 4 policies.
 
 - `expense_lines_delete` (delete, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and app.expense_draft_is_mine(claim_id, entity_id)`
-- `expense_lines_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and created_by = (select app.user_id()) and app.expense_draft_is_mine(claim_id, entity_id) and app.expense_line_refs_ok(entity_id, receipt_file_id, project_id)`
+- `expense_lines_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and created_by = (select app.user_id()) and not receipt_released and app.expense_draft_is_mine(claim_id, entity_id) and app.expense_line_refs_ok(entity_id, receipt_file_id, project_id)`
 - `expense_lines_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and exists (select 1 from expense_claims c where c.id = expense_lines.claim_id and c.entity_id = expense_lines.entity_id)`
 - `expense_lines_update` (update, to app_user): using `entity_id = any ((select app.entity_ids())::int[]) and app.expense_draft_is_mine(claim_id, entity_id)`; with check `entity_id = any ((select app.entity_ids())::int[]) and updated_by = (select app.user_id()) and app.expense_draft_is_mine(claim_id, entity_id) and app.expense_line_refs_ok(entity_id, receipt_file_id, project_id)`
 

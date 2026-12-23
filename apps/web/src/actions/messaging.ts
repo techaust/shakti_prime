@@ -1,8 +1,10 @@
 'use server';
 
 import {
+  DomainError,
   HandOffWhatsAppThreadInput,
   ListAccountThreadsInput,
+  PlayVoiceNoteInput,
   ReadThreadInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
@@ -20,10 +22,13 @@ import {
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
   listWaitingThreads as listWaitingThreadsQuery,
-  readWhatsAppThread,
+  playVoiceNote,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
 } from '@shakti/domain';
+import { defaultAuthDeps } from '../auth/deps';
+import { fileStore } from '../files/store';
+import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
@@ -60,6 +65,46 @@ async function waitingPage(principal: Principal, rawInput: unknown): Promise<Wai
   );
 }
 
+/**
+ * `messaging.voice_note.play`: a 15-minute address that plays a customer's voice note, for whoever
+ * may read its chat; `download` makes the browser save it instead (one it cannot play). Each
+ * opening is audited by the command.
+ */
+export async function openVoiceNote(
+  rawInput: unknown,
+  rawDownload?: unknown,
+): Promise<ActionResult<{ url: string }>> {
+  return toResult('openVoiceNote', async () => {
+    const principal = await signedIn();
+    const input = parseInput(PlayVoiceNoteInput, rawInput);
+    const meta = await requestMeta();
+    const store = fileStore();
+    if (store === undefined) {
+      throw new DomainError('integration_unavailable', 'no file store', {
+        reason: 'recording_missing',
+      });
+    }
+    const stored = await executeCommand(
+      principal,
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
+      playVoiceNote,
+      input,
+      { client: meta.client },
+    );
+    // Signed by the store that holds the note's bucket; one kept elsewhere is not played here.
+    if (stored.bucket !== store.bucket) {
+      throw new DomainError('not_found', 'voice note kept in another store', {
+        reason: 'recording_missing',
+      });
+    }
+    const get = await store.presignGet(stored.key, {
+      filename: stored.name,
+      disposition: rawDownload === true ? 'attachment' : 'inline',
+    });
+    return { url: get.url };
+  });
+}
+
 /** A customer's chats in one company (Account 360, the Converting workspace). */
 export async function listAccountThreads(
   rawInput: unknown,
@@ -83,12 +128,7 @@ export async function loadThread(rawInput: unknown): Promise<ActionResult<Thread
     const principal = await signedIn();
     const input = parseInput(ReadThreadInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { ...customerScope(principal, input.entityId), requestId },
-      (context) => readWhatsAppThread(context, input),
-      { name: 'loadThread' },
-    );
+    return readThreadView(principal, requestId, input, defaultAuthDeps().keyValue);
   });
 }
 
