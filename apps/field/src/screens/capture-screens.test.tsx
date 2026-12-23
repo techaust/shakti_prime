@@ -20,6 +20,7 @@ import {
 } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import { rupees } from '../capture/capture';
+import { draftsKey } from '../capture/draft-people';
 import { closeDrafts } from '../capture/drafts';
 import { CheckInScreen } from './check-in-screen';
 import { ExpensesScreen } from './expenses-screen';
@@ -360,7 +361,7 @@ describe('the My expenses screen', () => {
     await press('shutter');
     await screen.findByText(t('expenses.receiptAdded'));
     await waitFor(async () => {
-      const kept = await engine.database.localStorage.get('drafts.');
+      const kept = await engine.database.localStorage.get(draftsKey(PERSON));
       expect(JSON.stringify(kept)).toMatch(/"receiptFileId":"/);
     });
     await first.unmount();
@@ -372,7 +373,7 @@ describe('the My expenses screen', () => {
     const create = (await outbox(engine)).find((r) => r.name === 'finance.expense.claim.create');
     // The receipt is still known as a photo of this phone, which the claim waits for.
     expect(create?.photos).toHaveLength(1);
-    expect(await engine.database.localStorage.get('drafts.')).toEqual({});
+    expect(await engine.database.localStorage.get(draftsKey(PERSON))).toEqual({});
   });
 
   it('names the company of a claim, and never files it before a person of several has chosen', async () => {

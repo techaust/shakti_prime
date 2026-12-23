@@ -87,8 +87,8 @@ export async function dropLeftDrafts(
       }
       forget(owner);
       await store.remove(draftsKey(owner));
-      const { [owner]: _gone, ...others } = await peopleOf(database);
-      await store.set(PEOPLE_KEY, others);
+      const people = Object.entries(await peopleOf(database));
+      await store.set(PEOPLE_KEY, Object.fromEntries(people.filter(([id]) => id !== owner)));
     }
   });
   for (const uri of dropped) files?.drop(uri);
