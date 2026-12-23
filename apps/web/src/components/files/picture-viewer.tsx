@@ -41,7 +41,7 @@ function leaveIfSignedOut(error: string): void {
 }
 
 /** `createPicture` for the file with this id, signed when it is shown and forgotten when it goes. */
-function usePicture(id: string | undefined, sign: SignFile) {
+export function usePicture(id: string | undefined, sign: SignFile) {
   const [picture] = useState(() => createPicture(sign, Date.now, leaveIfSignedOut));
   const shown = useSyncExternalStore(picture.subscribe, picture.shown, picture.shown);
   // Before the file is shown. A screen may write `sign` in place, new at each render: that alone

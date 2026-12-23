@@ -390,6 +390,7 @@ describe('what the page says of a lead', () => {
     expect(aside).toMatchObject({
       state: 'nurture',
       nurtureReason: 'waiting_for_funds',
+      readiness: { state: 'later', gaps: [] },
       nextCall: { kind: 'nurture' },
       waitsFor: { kind: 'follow_up', at: aside.nextCall?.dueAt },
       can: { log: true, quote: false },
@@ -401,6 +402,7 @@ describe('what the page says of a lead', () => {
       state: 'lost',
       lostReason: 'price_too_high',
       nurtureReason: null,
+      readiness: { state: 'closed', gaps: [] },
       waitsFor: null,
       dispositions: [],
       can: { log: false, write: true, assign: false, quote: false },

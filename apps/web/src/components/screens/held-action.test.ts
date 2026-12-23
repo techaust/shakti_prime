@@ -35,6 +35,11 @@ function testClock() {
   return {
     clock,
     waiting: () => timers.length,
+    /** The device's own time is put right; a timer that runs keeps its length. */
+    set: (to: number) => {
+      timers = timers.map((t) => ({ ...t, at: t.at - now + to }));
+      now = to;
+    },
     pass: (ms: number) => {
       now += ms;
       const due = timers.filter((t) => t.at <= now);
@@ -80,8 +85,7 @@ function testPage() {
 function setUp() {
   const time = testClock();
   const tab = testPage();
-  const sent: { input: Outcome; key: string; answer: (result: ActionResult<string>) => void }[] =
-    [];
+  const sent: (HeldAction<Outcome> & { answer: (result: ActionResult<string>) => void })[] = [];
   const lost: (() => void)[] = [];
   const saved: { action: HeldAction<Outcome>; data: string }[] = [];
   const refused: {
@@ -92,9 +96,9 @@ function setUp() {
     gone: boolean;
   }[] = [];
   const options: HoldOptions<Outcome, string> = {
-    send: (input, key) =>
+    send: (press) =>
       new Promise((resolve, reject) => {
-        sent.push({ input, key, answer: resolve });
+        sent.push({ ...press, answer: resolve });
         lost.push(() => {
           reject(new Error('the connection dropped'));
         });
@@ -362,6 +366,19 @@ describe('the clock of the notice', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('never waits longer than was left, whatever happens to the device’s own time', () => {
+    const { hold, time, sent } = setUp();
+    hold.hold(NO_ANSWER);
+    time.pass(4_000);
+    // The phone takes the time from the network and goes back an hour.
+    time.set(START - 3_600_000);
+    hold.pause('pointer');
+    hold.resume('pointer');
+    expect(hold.view().endsAt).toBe(START - 3_600_000 + HOLD_MS);
+    time.pass(HOLD_MS);
+    expect(sent).toHaveLength(1);
+  });
+
   it('counts each stop once, however often it is told', () => {
     const { hold, time } = setUp();
     hold.hold(NO_ANSWER);
@@ -409,17 +426,64 @@ describe('a second press', () => {
     hold.hold(NO_ANSWER);
     time.pass(9_000);
     hold.pause('pointer');
+    hold.resume('pointer');
     hold.hold(BUSY);
     expect(keysSent()).toEqual(['key-1']);
     expect(hold.view().endsAt).toBe(START + 9_000 + HOLD_MS);
   });
 
-  it('has a key of its own for the same details', () => {
-    const { hold, keysSent } = setUp();
+  it.each(['pointer', 'keyboard'] as const)(
+    'stands still too while the %s rests on the notice, until it goes',
+    (by) => {
+      const { hold, time, keysSent } = setUp();
+      hold.hold(NO_ANSWER);
+      time.pass(9_000);
+      hold.pause(by);
+      // The next lead's answer, by a number key: the browser tells of no new entry.
+      hold.hold(BUSY);
+      expect(hold.view()).toMatchObject({ held: { key: 'key-2' }, endsAt: null });
+      time.pass(60_000);
+      expect(keysSent()).toEqual(['key-1']);
+      hold.resume(by);
+      expect(hold.view().endsAt).toBe(START + 69_000 + HOLD_MS);
+      time.pass(HOLD_MS);
+      expect(keysSent()).toEqual(['key-1', 'key-2']);
+    },
+  );
+
+  it('does not stand still for a pointer that was on a notice taken away', () => {
+    const { hold, time, keysSent } = setUp();
     hold.hold(NO_ANSWER);
+    hold.pause('pointer');
+    hold.leave();
+    hold.enter();
+    hold.hold(BUSY);
+    time.pass(HOLD_MS);
+    expect(keysSent()).toEqual(['key-1', 'key-2']);
+  });
+
+  it('is the first one again for the same details, whatever the order they are written in', () => {
+    const { hold, time, keysSent } = setUp();
+    hold.hold(NO_ANSWER);
+    time.pass(4_000);
     hold.hold({ ...NO_ANSWER });
+    hold.hold({ outcome: 'no_answer', leadId: 'lead-a' });
+    expect(keysSent()).toEqual([]);
+    expect(hold.view()).toMatchObject({ held: { key: 'key-1' }, endsAt: START + HOLD_MS });
+    time.pass(HOLD_MS);
+    expect(keysSent()).toEqual(['key-1']);
+    // The press of before has gone: this is a new one.
+    hold.hold(NO_ANSWER);
     hold.leave();
     expect(keysSent()).toEqual(['key-1', 'key-2']);
+  });
+
+  it('is one of its own after Undo', () => {
+    const { hold } = setUp();
+    hold.hold(NO_ANSWER);
+    hold.undo();
+    hold.hold(NO_ANSWER);
+    expect(hold.view().held?.key).toBe('key-2');
   });
 
   it('keeps each answer with its own press, whichever comes first', async () => {
@@ -496,6 +560,23 @@ describe('an answer that never came', () => {
     expect(t.hold.view().held).toEqual(t.lost);
     t.time.pass(HOLD_MS);
     expect(t.keysSent()).toEqual(['key-1', 'key-1']);
+    expect(t.sent.map((press) => press.pressedAt)).toEqual([new Date(START), new Date(START)]);
+  });
+
+  it('is the same input when its fields come in another order, at any depth', () => {
+    const { hold } = setUp();
+    const at = { place: { lat: 1, lng: 2 }, tags: ['a', 'b'] };
+    const first = { ...NO_ANSWER, ...at };
+    hold.hold(first);
+    const undone = hold.undo();
+    if (undone === null) throw new Error('nothing was held');
+    const again = { tags: ['a', 'b'], place: { lng: 2, lat: 1 }, ...NO_ANSWER };
+    hold.hold(again, undone);
+    expect(hold.view().held?.key).toBe('key-1');
+    hold.undo();
+    const other = { ...again, tags: ['b', 'a'] };
+    hold.hold(other, undone);
+    expect(hold.view().held?.key).toBe('key-2');
   });
 
   it('gives a changed input a key and a time of its own', async () => {

@@ -14683,7 +14683,8 @@
   },
   "pictureViewer": {
     "opening": "The picture is opening.",
-    "notDrawn": "This picture did not open. Check your connection, then try again.",
+    "noAnswer": "This picture did not open. Check your connection, then try again.",
+    "notDrawn": "This picture did not open. It may be damaged or removed. Try again, or tell your manager.",
     "mayBeDocument": "This file could not be shown as a picture. It may be a document, which opens in a new tab.",
     "isDocument": "This file is a document, not a picture. It opens in a new tab.",
     "tryAgain": "Try again",

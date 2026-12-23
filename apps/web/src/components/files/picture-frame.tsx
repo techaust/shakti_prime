@@ -54,6 +54,12 @@ function Notice({ children, alert = false }: { children: ReactNode; alert?: bool
   );
 }
 
+/** The sentence of a picture that failed without a refusal. */
+function whyNot({ lost, mayBeDocument }: Extract<PictureView, { step: 'failed' }>) {
+  if (lost === true) return 'noAnswer';
+  return mayBeDocument ? 'mayBeDocument' : 'notDrawn';
+}
+
 /**
  * One file in its frame, as `view` says it stands: its loading shape, the picture whole and uncut,
  * a document to open, or a sentence with Try again. The address is in the markup while the picture
@@ -120,7 +126,7 @@ export function PictureFrame({
           {view.step === 'failed' ? (
             <>
               {view.failure === undefined ? (
-                <Notice alert>{t(view.mayBeDocument ? 'mayBeDocument' : 'notDrawn')}</Notice>
+                <Notice alert>{t(whyNot(view))}</Notice>
               ) : (
                 <FailureMessage failure={view.failure} />
               )}

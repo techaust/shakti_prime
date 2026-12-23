@@ -78,10 +78,13 @@ export const LeadWaitDto = z
   .strict();
 export type LeadWaitDto = z.infer<typeof LeadWaitDto>;
 
-/** Whether a quote can be made for the lead now, and what is missing when it cannot. */
+/**
+ * Whether a quote can be made for the lead now, and what is missing when it cannot. `later` is a
+ * lead in Follow up later, which is not closed and waits for its next call.
+ */
 export const LeadQuoteReadinessDto = z
   .object({
-    state: z.enum(['ready', 'missing', 'too_early', 'quoted', 'closed']),
+    state: z.enum(['ready', 'missing', 'too_early', 'quoted', 'later', 'closed']),
     gaps: z.array(QuoteGapSchema),
   })
   .strict();

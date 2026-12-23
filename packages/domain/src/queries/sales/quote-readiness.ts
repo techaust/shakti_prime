@@ -7,7 +7,19 @@ import {
   type SizingKind,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import {
@@ -44,7 +56,7 @@ export async function quoteReadinessOf(
   return new Map([...facts].map(([id, lead]) => [id, quoteReadiness(lead, now)]));
 }
 
-/** What the rule asks of each lead the person may quote, in four reads of the bounded set. */
+/** What the rule asks of each lead the person may quote, in five reads of the bounded set. */
 export async function quoteReadinessFactsOf(
   ctx: Ctx,
   input: { leadIds: readonly string[] },
@@ -66,8 +78,19 @@ export async function quoteReadinessFactsOf(
   const quotes = await standingQuotesQuery(ctx, ids);
   const sizes = await newestSizesQuery(ctx, ids);
   const tierIds = [...new Set(leads.flatMap((l) => (l.tierId === null ? [] : [l.tierId])))];
-  const lists =
-    tierIds.length === 0 ? [] : await liveListsQuery(ctx, tierIds, istCalendarDate(now));
+  const today = istCalendarDate(now);
+  const lists = tierIds.length === 0 ? [] : await liveListsQuery(ctx, tierIds, today);
+  const sized = sizes.filter((size) => size.kind === 'pump').map((size) => size.itemId);
+  const pumpIds = [...new Set(sized.filter((itemId) => itemId !== null))];
+  const pumps =
+    pumpIds.length === 0
+      ? []
+      : await sellablePumpsQuery(
+          ctx,
+          pumpIds,
+          lists.map((list) => list.id),
+          today,
+        );
 
   const quotesOf = new Map<string, QuoteReadinessFacts['quotes'][number][]>();
   for (const { opportunityId, ...quote } of quotes) {
@@ -77,12 +100,22 @@ export async function quoteReadinessFactsOf(
   }
   const sizeOf = new Map(sizes.map((size) => [`${size.opportunityId}:${size.kind}`, size]));
   const listOf = new Map(lists.map((list) => [`${list.tierId}:${String(list.entityId)}`, list.id]));
+  const sellable = new Set(pumps.map((pump) => pump.itemId));
+  const pricedOn = new Set(pumps.map((pump) => `${pump.itemId}:${String(pump.priceListId)}`));
   return new Map(
     leads.map((lead) => {
       const segment = SegmentSchema.parse(lead.segment);
       const kind: SizingKind | undefined = SIZED_KIND[segment];
       const size = kind === undefined ? undefined : sizeOf.get(`${lead.id}:${kind}`);
       const { tierId } = lead;
+      // The company's own list stands before the group's (`livePriceList()`).
+      const priceListId =
+        tierId === null
+          ? null
+          : (listOf.get(`${tierId}:${String(lead.entityId)}`) ??
+            listOf.get(`${tierId}:null`) ??
+            null);
+      const pumpId = size?.itemId ?? null;
       return [
         lead.id,
         {
@@ -100,14 +133,13 @@ export async function quoteReadinessFactsOf(
                   inBounds: size.inBounds,
                   itemId: size.itemId,
                 },
+          pumpAvailable:
+            pumpId !== null &&
+            (priceListId === null
+              ? sellable.has(pumpId)
+              : pricedOn.has(`${pumpId}:${priceListId}`)),
           tierId,
-          // The company's own list stands before the group's (`livePriceList()`).
-          priceListId:
-            tierId === null
-              ? null
-              : (listOf.get(`${tierId}:${String(lead.entityId)}`) ??
-                listOf.get(`${tierId}:null`) ??
-                null),
+          priceListId,
         },
       ] as const;
     }),
@@ -118,7 +150,7 @@ export async function quoteReadinessFactsOf(
  * The leads the person may quote, by the insert policy's own test (`quotes_insert`), each with its
  * place in the pipeline and its customer's price tier in use, as `quoteTier()` finds it: the
  * customer's own, else the one set for their kind. Unexecuted, as the reads below are, so the plan
- * can be read (`tests/spike/converting-explain.ts`).
+ * can be read (`tests/spike/open-leads-explain.ts`).
  */
 export function quotableLeadsQuery(ctx: Ctx, ids: readonly string[]) {
   const o = schema.opportunities;
@@ -210,5 +242,38 @@ export function liveListsQuery(ctx: Ctx, tierIds: readonly string[], day: string
         lte(pl.effectiveFrom, day),
         or(isNull(pl.effectiveTo), gt(pl.effectiveTo, day)),
       ),
+    );
+}
+
+/**
+ * The sized pumps that can be sold on `day`, one row for each of the lists that prices the pump
+ * and one with no list when none does: on sale (`loadQuoteSources()`), with a tax rate of their own
+ * or of their HSN code (`resolveRate()`).
+ */
+export function sellablePumpsQuery(
+  ctx: Ctx,
+  itemIds: readonly string[],
+  listIds: readonly string[],
+  day: string,
+) {
+  const i = schema.items;
+  const pli = schema.priceListItems;
+  const tr = schema.taxRates;
+  const taxed = ctx.tx
+    .select({ one: sql`1` })
+    .from(tr)
+    .where(
+      and(
+        or(eq(tr.itemId, i.id), and(isNull(tr.itemId), eq(tr.hsn, i.hsn))),
+        lte(tr.effectiveFrom, day),
+        or(isNull(tr.effectiveTo), gt(tr.effectiveTo, day)),
+      ),
+    );
+  return ctx.tx
+    .select({ itemId: i.id, priceListId: pli.priceListId })
+    .from(i)
+    .leftJoin(pli, and(eq(pli.itemId, i.id), inArray(pli.priceListId, [...listIds])))
+    .where(
+      and(inArray(i.id, [...itemIds]), eq(i.isActive, true), isNull(i.archivedAt), exists(taxed)),
     );
 }

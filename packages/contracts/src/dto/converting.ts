@@ -30,14 +30,18 @@ export const ConvertingSizingStateSchema = z.enum(['none', 'stale', 'current']);
 export type ConvertingSizingState = z.infer<typeof ConvertingSizingStateSchema>;
 
 /**
- * What a lead still lacks before its quote can be made: its size, or a price for it
- * (`quoteReadiness()` in the domain decides).
+ * What a lead still lacks before its quote can be made: its size, a pump that can be sold, or a
+ * price list (`quoteReadiness()` in the domain decides). `pump_unavailable` is a pump lead whose
+ * sized pump is off sale, has no price on the customer's list or has no tax rate today: the quote
+ * takes that pump alone, so the lead waits for the pump to be sold again or for a size with another
+ * one.
  */
 export const QuoteGapSchema = z.enum([
   'size_missing',
   'size_old',
   'size_out_of_bounds',
   'pump_not_chosen',
+  'pump_unavailable',
   'price_tier_missing',
   'price_list_missing',
 ]);

@@ -20,6 +20,7 @@ import { moveOpportunityStage } from '../../src/commands/crm/move-opportunity-st
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
+import { loadLeadPage } from '../../src/queries/crm/lead-page';
 
 // The Lead Converter's board and its next-best-action list (docs/03-roadmap-appendix/phase1.md §9, PRD
 // TEL-03): the converter's own open leads with the facts the rules read, under the same policies
@@ -38,7 +39,11 @@ afterAll(async () => {
       await tx`alter table quote_lines enable trigger quote_lines_append_only`;
       await tx`alter table quote_versions enable trigger quote_versions_append_only`;
       await tx`update price_lists set archived_at = coalesce(archived_at, now()) where tier_id = ${TIER}`;
-      await tx`update price_tiers set is_active = false, archived_at = now() where id = ${TIER}`;
+      await tx`update price_tiers set is_active = false, archived_at = now()
+                where id in ${tx([TIER, SOLD.tier])}`;
+      await tx`update price_lists set archived_at = now() where id = ${SOLD.list}`;
+      await tx`delete from tax_rates where item_id = ${SOLD.pump}`;
+      await tx`update items set is_active = false where id = ${SOLD.pump}`;
     }),
   );
   await asMigrator((m) =>
@@ -58,6 +63,8 @@ const tag = testTag(8);
 const LIST = '01990000-0000-7000-8000-000000a70001';
 /** A price tier of this run's own, with no price list until a test gives it one. */
 const TIER = newId();
+/** A pump of this run's own with a tax rate and a price on its own tier's list. */
+const SOLD = { tier: newId(), list: newId(), pump: newId() };
 const NOW = new Date();
 const HOUR = 3_600_000;
 const phone = () => testPhone();
@@ -435,5 +442,49 @@ describe('who the board says is ready for a quote', () => {
     expect((await board(owner)).leads.find((l) => l.opportunityId === roof)?.quoteReady).toBe(
       false,
     );
+  });
+
+  it('names a pump lead while its pump can be sold, and asks for no size when it cannot', async () => {
+    const owner = await createTestPrincipal('tele_caller_lc', [ENTITY], { teamId: team });
+    const id = await newLead(owner, 'Sized pump');
+    await qualify(owner, id);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into price_tiers (id, code, name)
+                 values (${SOLD.tier}, ${`t_conv_pump_${tag}`}, 'Converting pump test tier')`;
+        await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, approved_by, approved_at)
+                 values (${SOLD.list}, ${SOLD.tier}, ${ENTITY}, 1, '2026-04-01', ${gm.id}, now())`;
+        await tx`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json)
+                 values (${SOLD.pump}, ${`CNV-${SOLD.pump}`}, 'Converting test pump', 'pump',
+                         ${`9${testPhone().slice(-7)}`}, 'nos', false, '{}'::jsonb)`;
+        await tx`alter table price_list_items disable trigger price_list_items_log_change`;
+        await tx`insert into price_list_items (id, price_list_id, item_id, price)
+                 values (${newId()}, ${SOLD.list}, ${SOLD.pump}, 50000.00)`;
+        await tx`alter table price_list_items enable trigger price_list_items_log_change`;
+        await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
+                 values (${newId()}, ${SOLD.pump}, 12.00, '2026-04-01', 'converting test')`;
+        await tx`update accounts set tier_id = ${SOLD.tier}
+                  where id = (select account_id from opportunities where id = ${id})`;
+        await tx`insert into sizings (id, entity_id, opportunity_id, kind, inputs_json, result_json,
+                                      in_bounds, reasons_json, engine_version, item_id, created_by)
+                 values (${newId()}, ${ENTITY}, ${id}, 'pump', '{}'::jsonb, '{}'::jsonb, true,
+                         '[]'::jsonb, '2', ${SOLD.pump}, ${owner.id})`;
+      }),
+    );
+    const { leads, actions } = await board(owner);
+    expect(leads).toMatchObject([{ opportunityId: id, sizeGap: null, quoteReady: true }]);
+    expect(actions.map((a) => a.rule)).toEqual(['quote_ready']);
+
+    // Off sale: the size still holds, so the list neither calls the lead ready nor asks to size it.
+    await asMigrator((m) => m`update items set is_active = false where id = ${SOLD.pump}`);
+    const off = await board(owner);
+    expect(off.leads).toMatchObject([{ sizeGap: null, quoteReady: false }]);
+    expect(off.actions).toEqual([]);
+    // The lead's own page says what stands in the way.
+    const page = await asPrincipal(owner, (ctx) =>
+      loadLeadPage(ctx, { entityId: ENTITY, opportunityId: id }, NOW),
+    );
+    expect(page.readiness).toEqual({ state: 'missing', gaps: ['pump_unavailable'] });
+    expect(page.sizeGap).toBeNull();
   });
 });

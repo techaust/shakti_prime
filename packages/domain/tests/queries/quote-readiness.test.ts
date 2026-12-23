@@ -54,6 +54,7 @@ const ids = {
   cable: newId(),
 };
 const madeTiers: string[] = [ids.tier];
+const madePumps: string[] = [];
 
 let team: string;
 let converter: Principal;
@@ -245,11 +246,11 @@ afterAll(async () => {
       await tx`delete from quotes where price_list_id = ${ids.list}`;
       await tx`alter table quote_lines enable trigger quote_lines_append_only`;
       await tx`alter table quote_versions enable trigger quote_versions_append_only`;
-      await tx`delete from tax_rates where item_id in (${ids.pump}, ${ids.cable})`;
+      await tx`delete from tax_rates where source_ref = 'readiness test'`;
       await tx`update price_lists set archived_at = coalesce(archived_at, now()) where tier_id in ${tx(madeTiers)}`;
       await tx`update price_tiers set is_active = false, archived_at = coalesce(archived_at, now())
                 where id in ${tx(madeTiers)}`;
-      await tx`update items set is_active = false where id in (${ids.pump}, ${ids.weakPump}, ${ids.cable})`;
+      await tx`update items set is_active = false where id in ${tx([ids.pump, ids.weakPump, ids.cable, ...madePumps])}`;
     }),
   );
   await closeDb();
@@ -348,9 +349,11 @@ describe('the lead’s place and its quotes', () => {
       );
       return readOne(lead);
     };
-    for (const closed of ['won', 'lost', 'nurture']) {
+    for (const closed of ['won', 'lost']) {
       expect(await state({ state: closed }), closed).toEqual({ state: 'closed' });
     }
+    expect(await state({ state: 'nurture' })).toEqual({ state: 'later' });
+    expect(await state({ state: 'nurture', archived: true })).toEqual({ state: 'closed' });
     expect(await state({ archived: true })).toEqual({ state: 'closed' });
     expect(await readOne(await newLead('farmer_pumps', { stage: 2 }))).toEqual({
       state: 'too_early',
@@ -434,6 +437,124 @@ describe('the size', () => {
     // Nor does it stand before the person's own.
     await sizePump(lead);
     expect(await readOne(lead)).toEqual(READY);
+  });
+});
+
+describe('the pump that was sized', () => {
+  interface Sold {
+    active?: boolean;
+    archived?: boolean;
+    priced?: 'here' | 'elsewhere' | 'both';
+    /** The tax rows it may use: its own or its HSN code's, each from and to a day. */
+    tax?: { hsn?: boolean; from?: string; to?: string | null }[];
+  }
+
+  /** A pump of its own that carries the flow, sold as `over` says; answers its id. */
+  async function pumpSold(over: Sold = {}): Promise<string> {
+    const pump = newId();
+    // Eight digits of its own, so no other row of the shared tax table taxes it.
+    const hsn = `9${testPhone().slice(-7)}`;
+    const elsewhere = await tierWith([{}]);
+    const priced = over.priced ?? 'here';
+    const lists = [
+      ...(priced === 'elsewhere' ? [] : [ids.list]),
+      ...(priced === 'here' ? [] : elsewhere.lists),
+    ];
+    madePumps.push(pump);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json)
+                 values (${pump}, ${`RDY-${pump}`}, 'readiness test pump', 'pump', ${hsn}, 'nos', false,
+                         ${tx.json({ hp: 7.5, kw: 5.5, phase: 'three', pumpType: 'submersible', outletMm: 50, maxHeadM: 50 })})`;
+        await tx`insert into pump_curves (id, item_id, head_m, flow_lph) values
+                 (${newId()}, ${pump}, 30.00, 20000.00), (${newId()}, ${pump}, 50.00, 16000.00)`;
+        await tx`alter table price_list_items disable trigger price_list_items_log_change`;
+        for (const list of lists) {
+          await tx`insert into price_list_items (id, price_list_id, item_id, price)
+                   values (${newId()}, ${list}, ${pump}, 50000.00)`;
+        }
+        await tx`alter table price_list_items enable trigger price_list_items_log_change`;
+        for (const row of over.tax ?? [{}]) {
+          await tx`insert into tax_rates (id, item_id, hsn, rate_pct, effective_from, effective_to, source_ref)
+                   values (${newId()}, ${row.hsn === true ? null : pump}, ${row.hsn === true ? hsn : null},
+                           12.00, ${row.from ?? '2026-04-01'}, ${row.to ?? null}, 'readiness test')`;
+        }
+      }),
+    );
+    return pump;
+  }
+
+  /** A lead sized with the pump while it was on sale; then the pump is put as `over` says. */
+  async function sizedWith(over: Sold, tier?: string): Promise<{ lead: string; pump: string }> {
+    const pump = await pumpSold(over);
+    const lead = await newLead('farmer_pumps', tier === undefined ? {} : { tier });
+    expect((await sizePump(lead, pump)).inBounds).toBe(true);
+    await asMigrator(
+      (m) => m`update items set is_active = ${over.active ?? true},
+                                archived_at = ${over.archived === true ? NOW.toISOString() : null}
+                where id = ${pump}`,
+    );
+    return { lead, pump };
+  }
+  const quoted = (lead: string, itemId: string) =>
+    run<QuoteDto>(converter, createQuote, {
+      entityId: E,
+      opportunityId: lead,
+      lines: [{ itemId, qty: '1' }],
+    });
+
+  it('must be on sale, priced on the customer’s list and taxed today, as a quote asks', async () => {
+    const cases: readonly [string, Sold, string][] = [
+      ['off sale', { active: false }, 'quote_item_missing'],
+      ['archived', { archived: true }, 'quote_item_missing'],
+      ['priced on another list alone', { priced: 'elsewhere' }, 'quote_price_missing'],
+      ['with no tax rate', { tax: [] }, 'tax_rate_missing'],
+      ['taxed until yesterday', { tax: [{ to: day(0) }] }, 'tax_rate_missing'],
+      ['taxed from tomorrow', { tax: [{ from: day(1) }] }, 'tax_rate_missing'],
+    ];
+    for (const [what, over, reason] of cases) {
+      const { lead, pump } = await sizedWith(over);
+      expect(await readOne(lead), what).toEqual(missing('pump_unavailable'));
+      await expect(quoted(lead, pump), what).rejects.toMatchObject({ details: { reason } });
+    }
+  });
+
+  it('is ready with a rate of its own or its HSN code’s, and with a price on more lists', async () => {
+    const cases: readonly [string, Sold][] = [
+      ['its own', {}],
+      ['its HSN code’s', { tax: [{ hsn: true }] }],
+      ['its own lapsed, its HSN code’s in force', { tax: [{ to: day(0) }, { hsn: true }] }],
+      ['until tomorrow', { tax: [{ to: day(1) }] }],
+      ['on two lists', { priced: 'both' }],
+    ];
+    for (const [what, over] of cases) {
+      const { lead, pump } = await sizedWith(over);
+      expect(await readOne(lead), what).toEqual(READY);
+      expect((await quoted(lead, pump)).state, what).toBe('draft');
+    }
+  });
+
+  it('is asked for beside a missing list, and never of other work', async () => {
+    const bare = await tierWith([]);
+    const { lead: unlisted } = await sizedWith({}, bare.tier);
+    expect(await readOne(unlisted)).toEqual(missing('price_list_missing'));
+    const { lead: gone } = await sizedWith({ active: false }, bare.tier);
+    expect(await readOne(gone)).toEqual(missing('pump_unavailable', 'price_list_missing'));
+    const epc = await newLead('commercial_epc');
+    expect(await readOne(epc)).toEqual(READY);
+  });
+
+  it('is each lead’s own when many are asked for at once', async () => {
+    const sold = await sizedWith({});
+    const off = await sizedWith({ active: false });
+    const dear = await sizedWith({ priced: 'elsewhere' });
+    expect(await read(converter, [dear.lead, off.lead, sold.lead])).toEqual(
+      new Map<string, QuoteReadiness>([
+        [sold.lead, READY],
+        [off.lead, missing('pump_unavailable')],
+        [dear.lead, missing('pump_unavailable')],
+      ]),
+    );
   });
 });
 
@@ -613,6 +734,7 @@ describe('ready, held against sales.quote.create', () => {
     expect(Object.keys(facts.get(lead) ?? {}).sort()).toEqual([
       'archivedAt',
       'priceListId',
+      'pumpAvailable',
       'qualifiedPosition',
       'quotes',
       'segment',

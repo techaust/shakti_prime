@@ -185,6 +185,17 @@ describe('a picture that does not open', () => {
     expect(t.view()).toEqual({ step: 'picture', url, drawn: true });
   });
 
+  it('says our side failed, with its reference, when that is what the action answers', async () => {
+    const t = setUp();
+    t.picture.show('one');
+    await t.signed[0]?.answer({ ok: false, error: 'internal', reference: '8F3K2Q' });
+    expect(t.view()).toEqual({
+      step: 'failed',
+      failure: { error: 'internal', reference: '8F3K2Q', attempt: 1 },
+      mayBeDocument: false,
+    });
+  });
+
   it('says why its action refused, and counts the refusals', async () => {
     const t = setUp();
     t.picture.show('one');
@@ -200,7 +211,7 @@ describe('a picture that does not open', () => {
     expect(t.refusals).toEqual(['file_missing', 'unauthorized']);
   });
 
-  it('says so when no answer comes at all', async () => {
+  it('says it is the connection when no answer comes at all, not our side', async () => {
     const picture = createPicture(
       () => Promise.reject(new Error('the connection dropped')),
       () => 0,
@@ -208,7 +219,7 @@ describe('a picture that does not open', () => {
     );
     picture.show('one');
     await settled();
-    expect(picture.shown().view).toMatchObject({ step: 'failed', failure: { error: 'internal' } });
+    expect(picture.shown().view).toEqual({ step: 'failed', lost: true, mayBeDocument: false });
   });
 });
 
@@ -229,6 +240,22 @@ describe('a file that is no picture', () => {
     expect(t.view()).toEqual({ step: 'failed', mayBeDocument: true });
     // Each signing of a customer's paper is recorded: one look is one signing.
     expect(t.ids()).toEqual(['paper']);
+  });
+
+  it('is no document once it was drawn: a later failure says the picture did not open', async () => {
+    const t = setUp();
+    t.picture.show('paper');
+    await t.signed[0]?.answer({ ok: true, data: { url: 'https://files/paper' } });
+    t.picture.drawn('https://files/paper');
+    t.picture.broken('https://files/paper');
+    expect(t.view()).toEqual({ step: 'failed', mayBeDocument: false });
+    // Still one look, and one signing on record.
+    expect(t.ids()).toEqual(['paper']);
+    // The next file has not been drawn yet.
+    t.picture.show('other');
+    await t.signed[1]?.answer({ ok: true, data: { url: 'https://files/other' } });
+    t.picture.broken('https://files/other');
+    expect(t.view()).toEqual({ step: 'failed', mayBeDocument: true });
   });
 
   it('of an unnamed kind is signed again when its address may have lapsed', async () => {

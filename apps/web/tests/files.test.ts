@@ -9,6 +9,8 @@ import {
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { ALL_ENTITY_IDS, asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import {
+  executeCommand,
+  fileDocument,
   localDiskFileStore,
   memoryFileStore,
   memoryKeyValue,
@@ -53,6 +55,7 @@ vi.mock('../src/files/store', () => ({
 
 const { fileStatus, finishUpload, listCompanyBranding, openFile, startUpload } =
   await import('../src/actions/files');
+const { openDocument } = await import('../src/actions/documents');
 const { localUpload } = await import('../src/files/local-route');
 const { completeRoute, presignRoute, FILE_ROUTE_CAP } = await import('../src/files/routes');
 const { completeUploadFor, presignUpload } = await import('../src/files/uploads');
@@ -325,6 +328,54 @@ describe('an upload from a screen, end to end on the development store', () => {
     });
     if (!started.ok) throw new Error(started.error);
     expect(await openFile(started.data.fileId)).toEqual({ ok: false, error: 'file_missing' });
+  });
+
+  it('opens a customer’s paper through its document alone, on record, and says what it is', async () => {
+    const [account, fileId] = [newId(), newId()];
+    await asMigrator(async (m) => {
+      await m`insert into accounts (id, type, name, created_by)
+              values (${account}, 'household', 'files suite customer', ${executive.id})`;
+      await m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+              values (${newId()}, ${account}, 1, ${executive.id}, ${executive.id})`;
+      await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                 status, scan_result, account_id, created_by)
+              values (${fileId}, 1, 'customer_document', ${request.store?.bucket ?? ''},
+                      ${`1/customer_document/${fileId}-checked.pdf`}, 'Paper.pdf', 'application/pdf', 10,
+                      ${'b'.repeat(64)}, 'ready',
+                      ${m.json({ verdict: 'not_scanned', sanitising: 'masked', lastFour: { aadhaar: ['0123'], bankAccount: [] } })},
+                      ${account}, ${executive.id})`;
+    });
+    const document = await executeCommand(
+      executive,
+      { entityIds: [1] },
+      fileDocument,
+      {
+        entityId: 1,
+        accountId: account,
+        fileId,
+        kind: 'identity_proof',
+        requirementKey: 'identity_proof',
+      },
+      { hosted: false },
+    );
+    const openings = async () => {
+      const [found] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from audit_logs
+           where aggregate_id = ${document.id} and command = 'documents.document.view'`,
+      );
+      return found?.n;
+    };
+
+    // The same person may see the file, and gets no address of it without its record.
+    expect(await openFile(fileId)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await openings()).toBe(0);
+    const opened = await openDocument({ entityId: 1, documentId: document.id });
+    if (!opened.ok) throw new Error(opened.error);
+    // Its kind, so a page never tries a PDF as a picture first and signs it twice.
+    expect(opened.data.contentType).toBe('application/pdf');
+    expect(new URL(opened.data.url).origin).toBe(ORIGIN);
+    expect(await openings()).toBe(1);
   });
 });
 

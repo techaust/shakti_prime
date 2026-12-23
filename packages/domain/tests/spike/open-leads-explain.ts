@@ -3,8 +3,8 @@
 // `pnpm --filter @shakti/domain exec tsx tests/spike/open-leads-explain.ts`. Fills the local
 // database with 50,000 made-up leads in the four companies (customers named `EXPLL customer …`),
 // a tenth of them won or lost, over the four pipelines and their stages, and over 80 people in two
-// teams of ten per company; each lead has a size, two in three a quote, and each customer one of
-// four tiers with 100 price lists between them. Then prints `EXPLAIN (ANALYZE, BUFFERS)` of both
+// teams of ten per company; each lead has a size with one of 300 pumps, two in three a quote, and
+// each customer one of four tiers with 100 price lists between them, every pump on each list. Then prints `EXPLAIN (ANALYZE, BUFFERS)` of both
 // counts, and of each statement of the readiness read for 200 leads, run under the policies as an
 // Executive, a General Manager, a team lead and a Lead Converter, with the middle time of 20 runs
 // of each read. What it makes stays, so run it on a database that is made fresh afterwards, and
@@ -34,6 +34,7 @@ import {
   newestSizesQuery,
   quotableLeadsQuery,
   quoteReadinessOf,
+  sellablePumpsQuery,
   standingQuotesQuery,
 } from '../../src/queries/sales/quote-readiness';
 
@@ -41,6 +42,7 @@ const LEADS = 50_000;
 const COMPANIES = [1, 2, 3, 4] as const;
 const TEAM_SIZE = 10;
 const ASKED = 200;
+const PUMPS = 300;
 const RUNS = 20;
 const PIPELINES = PIPELINE_SEED.map((p) => p.id);
 
@@ -122,6 +124,23 @@ async function fill(exec: Principal, people: readonly Person[]): Promise<void> {
                         ${exec.id}, now()
                    from generate_series(0, 4) company, generate_series(1, 5) v`;
       }
+      await tx`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json)
+               select app.uuid_v7(), 'EXPLL-' || g, 'EXPLL pump ' || g, 'pump',
+                      (99000000 + g % 7)::text, 'nos', false, '{}'::jsonb
+                 from generate_series(1, ${PUMPS}::int) g`;
+      await tx`alter table price_list_items disable trigger price_list_items_log_change`;
+      await tx`insert into price_list_items (id, price_list_id, item_id, price)
+               select app.uuid_v7(), l.id, i.id, 50000
+                 from price_lists l, items i
+                where l.tier_id = any (${tiers}::uuid[]) and i.name like 'EXPLL pump %'`;
+      await tx`alter table price_list_items enable trigger price_list_items_log_change`;
+      // Half the pumps have a rate of their own, the rest their HSN code's.
+      await tx`insert into tax_rates (id, item_id, hsn, rate_pct, effective_from, source_ref)
+               select app.uuid_v7(), id, null::text, 12, date '2026-04-01', 'made up' from items
+                where name like 'EXPLL pump %' and right(sku, 1) in ('1', '3', '5', '7', '9')
+                union all
+               select app.uuid_v7(), null::uuid, (99000000 + g)::text, 12, date '2026-04-01', 'made up'
+                 from generate_series(0, 6) g`;
       await tx`insert into accounts (id, type, name, tier_id, created_by)
                select app.uuid_v7(), 'farm', 'EXPLL customer ' || g, (${tiers}::uuid[])[1 + g % 4], ${exec.id}
                  from generate_series(1, ${LEADS}::int) g`;
@@ -146,10 +165,13 @@ async function fill(exec: Principal, people: readonly Person[]): Promise<void> {
                         where pipeline_id = any (${PIPELINES}::uuid[]) and archived_at is null) s
                       on s.place = 1 + a.n % s.stages`;
       await tx`insert into sizings (id, entity_id, opportunity_id, kind, inputs_json, result_json,
-                                    in_bounds, reasons_json, engine_version, created_by)
+                                    in_bounds, reasons_json, engine_version, created_by, item_id)
                select app.uuid_v7(), o.entity_id, o.id, kind, '{}'::jsonb, '{}'::jsonb, true,
-                      '[]'::jsonb, '2', o.owner_id
-                 from opportunities o join accounts a on a.id = o.account_id,
+                      '[]'::jsonb, '2', o.owner_id,
+                      case when kind = 'pump'
+                           then pumps.ids[1 + abs(hashtext(o.id::text)) % ${PUMPS}::int] end
+                 from (select array_agg(id) as ids from items where name like 'EXPLL pump %') pumps,
+                      opportunities o join accounts a on a.id = o.account_id,
                       unnest(array['pump', 'rooftop']) kind
                 where a.name like 'EXPLL customer %'`;
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
@@ -170,7 +192,9 @@ async function fill(exec: Principal, people: readonly Person[]): Promise<void> {
     for (const table of ['accounts', 'account_entities', 'opportunities', 'sizings', 'quotes']) {
       await m`vacuum analyze ${m(table)}`;
     }
-    await m`analyze price_lists`;
+    for (const table of ['price_lists', 'price_list_items', 'items', 'tax_rates']) {
+      await m`analyze ${m(table)}`;
+    }
     await m`analyze principals`;
   });
 }
@@ -254,7 +278,20 @@ async function main(): Promise<void> {
     await explain(label('lists'), principal, (ctx) =>
       liveListsQuery(ctx, tierIds, istCalendarDate(now)),
     );
-    await time(label('readiness, all four reads'), principal, async (ctx) => {
+    const [pumpIds, listIds] = await asMigrator(async (m) => {
+      const pumps = await m<{ item_id: string }[]>`
+        select distinct item_id from sizings
+         where opportunity_id = any (${ids}::uuid[]) and item_id is not null`;
+      const lists = await m<{ id: string }[]>`
+        select id from price_lists
+         where tier_id = any (${tierIds}::uuid[]) and effective_to is null
+           and (entity_id is null or entity_id = any (${[...principal.entityIds]}::int[]))`;
+      return [pumps.map((p) => p.item_id), lists.map((l) => l.id)] as const;
+    });
+    await explain(label(`pumps (${String(pumpIds.length)})`), principal, (ctx) =>
+      sellablePumpsQuery(ctx, pumpIds, listIds, istCalendarDate(now)),
+    );
+    await time(label('readiness, all five reads'), principal, async (ctx) => {
       const states = [...(await quoteReadinessOf(ctx, { leadIds: ids }, now)).values()];
       const ready = states.filter((s) => s.state === 'ready').length;
       return `${String(states.length)} answered, ${String(ready)} ready`;
