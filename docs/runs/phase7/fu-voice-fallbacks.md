@@ -274,6 +274,8 @@ Seat 5's findings are on another branch, `claude/upbeat-maxwell-eqjlpg` (`e78178
 
 ## Integration prep
 
+**Not ready to merge as it stands (seat 10, 23-12-2026, 16:10 UTC).** This prep holds `fix/fu-papers` and numbers the migrations 0429 and 0430. The lane's note was changed at 14:45 UTC, after the prep had started, and the seat did not pass the change on: the slice goes after `fix/fu-money-confirm`, which holds 0429 to 0436. A trial merge with that branch has conflicts (`contract-values.ts`, `contract-values-by-area/calls.ts`, `command-inputs.ts`, `copy-lint.config.json`, `05-database.md`, the generated documents and the migrations' journal and snapshots). The seat goes on with the lane: it takes `fix/fu-money-confirm` in, renumbers after 0436 and runs the checks again. The results below are those of the tree before that.
+
 ### 23-12-2026, seat 10, lane 640 (cloud: Postgres 54331, app 3031; the integration database on 54340)
 **The merge**
 - **Taken in:** `origin/fix/fu-papers` at `68e69792d`, which holds `main` at `04af8a9dd` (#454), both sales slices and the papers. Premerge `fde1a8fd1`, merge commit `c86e91ed5`.
