@@ -171,6 +171,16 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
     ),
   );
   for (const [key, label] of crews) names.set(key, label);
+  const details = await inboxDetails(
+    ctx,
+    typed.map(({ row, proposed }) => ({
+      itemId: row.item.id,
+      actionType: row.actionType,
+      subjectId: row.item.subjectId,
+      readsLead: row.accountId !== null,
+      input: proposed,
+    })),
+  );
   const projects = await projectCardFacts(
     ctx,
     typed
@@ -181,16 +191,6 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         actionType: row.actionType,
         input: proposed,
       })),
-  );
-  const details = await inboxDetails(
-    ctx,
-    typed.map(({ row, proposed }) => ({
-      itemId: row.item.id,
-      actionType: row.actionType,
-      subjectId: row.item.subjectId,
-      readsLead: row.accountId !== null,
-      input: proposed,
-    })),
   );
   const answered = await answeredMessages(
     ctx,
