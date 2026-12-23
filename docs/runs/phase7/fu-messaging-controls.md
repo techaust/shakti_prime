@@ -5,9 +5,9 @@
 | Branch | `fix/fu-messaging-controls` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026; who may play a voice note by seat 14 (lane 604), Opus 5.6 at high, 23-12-2026 |
-| State | built and reviewed; every finding marked to fix is fixed, and M6 is as the lead answered it: whoever may read a chat may play its voice notes; the `whatsapp-templates` and `help-panel` baselines are to be remade |
-| Next step | a prep lane takes `main` in, then integration |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026; who may play a voice note by seat 14 (lane 604), Opus 5.6 at high, 23-12-2026; prepared by seat 14 (lane 605), Opus 5.6 at high, 23-12-2026 |
+| State | built and reviewed; every finding marked to fix is fixed, and M6 is as the lead answered it: whoever may read a chat may play its voice notes; prepared for integration, its baselines remade |
+| Next step | the lead checks the prep and opens the pull request, whose CI makes the comparing run of the pictures |
 
 ## Brief
 INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or calling goes wrong. Build the ones the code can do now. Read the W1, S3, T3, T4 and E1 run files and INCIDENTS §13 to §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -265,3 +265,65 @@ So the builder's failures (`alert-counts`, `attendance-review`, and earlier `syn
 - **No new picture was looked at**: the slice has none, and `whatsapp-templates` and `help-panel` are to be remade. The numbers dialog, the template form and the player have not been seen by this review in light, dark or phone width.
 - Typecheck, whole lint, build and `js-budget`: the builder's results, not repeated.
 - Meta's meaning of each quality event (H1), a real WhatsApp voice note or AMR file, and playing from S3.
+
+## Integration prep
+
+### 23-12-2026, seat 14 (cloud, lane 605, slot 1; Postgres 54331, app 3031, integration database 54340)
+The slice is on `main` and every part passed at the first run. **No comparing run of the pictures was made here**: it is CI's, on the pull request.
+
+- **`main`:** `fcae5097c` (#450, fu-finance-speed), still its head when this was written. Premerge `300a0b9d4`, merge commit `af8d97af1`. Only generated files conflicted (the journal, the snapshots 0414 to 0416, `data-dictionary.md`, `erd.md`); `main`'s were taken and made again by the tools, so no merge helper was needed.
+- **Migrations**, each file's SQL unchanged:
+
+  | Was | Is |
+  |---|---|
+  | `0414_fu_msg_channel_restore` | `0417_fu_msg_channel_restore` |
+  | `0415_fu_msg_unkept_media` | `0418_fu_msg_unkept_media` |
+  | `0416_fu_msg_voice_notes` | `0419_fu_msg_voice_notes` |
+
+  `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` were run. No document cites the old numbers.
+- **Redefinitions**, each name searched for in every migration of `main`:
+
+  | Redefined | `main`'s latest definition | Result |
+  |---|---|---|
+  | `app.entity_channels_guard()` and its trigger | 0163, the only one | Nothing of `main`'s is lost. The slice's version replaces the rule that no number comes back, as its brief asks |
+  | `whatsapp_messages_media_summary_check` | 0221, the only one | The object, kind and size conditions are kept; the file condition is the slice's widened one |
+  | `app.whatsapp_note_video`, `app.whatsapp_listen_scope_ok`, `app.voice_notes_due`, `app.drop_voice_note` (new) | none | The names are not on `main` |
+
+  The slice redefines no foreign key and not `app.platform_only_permissions()`. `main`'s 0414 to 0416 touch phones, attendance and finance: nothing the slice redefines or calls.
+- **Shared lists:** `en.json` holds exactly both sides' changes (104 keys of the slice, 6 of `main`, none in common) and no key twice. `audit.ts`, `contract-values.ts` and `index.ts` hold no entry twice from the merge.
+- **Typecheck right after the merge:** 12 of 12.
+
+**`integrate.sh`, in parts, through the lock, without e2e**
+
+| Verdict line | Result |
+|---|---|
+| `INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0 |
+| `INTEGRATION PARTIAL (unit)` | rc=0: tokens 146; copy-lint 20; ui 110; voice 51; voice-agent 62; contracts 379; db 208; tally-connector 148, 1 skipped; field 249; domain 4,273; web 1,904, 1 skipped |
+| `INTEGRATION PARTIAL (security dbverify)` | both rc=0: db 3,587 (111 files); domain 2,774 (181 files); web 791, 3 skipped (71 files) |
+| `INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | every step rc=0: audit 7 ignored, all already reviewed; 137 pages within budget; 31 commits scanned, no leaks |
+
+The clash of far-future days in `promotion-path.test.ts` did not show. The merge broke nothing and Prettier found nothing, so no code was changed.
+
+**Journeys**, the whole set, one run a project with `--update-snapshots=changed`, each on a fresh database. None failed or was retried.
+
+| Project | Result | Pictures updated |
+|---|---|---|
+| desktop-light | 419 passed, 2 skipped (17.4 min) | 2 |
+| desktop-dark | 397 passed, 24 skipped (15.6 min) | 2 |
+| phone | 398 passed, 23 skipped (14.2 min) | 2 |
+
+**Pictures**, the same two in each project, each opened and looked at:
+- `whatsapp-templates`: the new **Register a template** button beside "Registered templates", which moves the table down 12 px (22 px on the phone); and under Payment due and Handover documents the sentence now says to register a template there, in place of asking the team that sets up WhatsApp.
+- `help-panel`: the Calling help's new line on what to do when calling from the screen is turned off.
+- The printed tele-caller guide did not change: it does not print the screens' help. No menu entry changed.
+
+**The voice note, the numbers dialog and the template form are in no baseline.** I looked at them in light, dark and phone with a throwaway spec, neither committed nor kept in the tree. They read well in all three, and the player, the switch and the fields keep their colours in dark. Two small things, left as they are:
+- On the phone, the template form's "Sent by the system as" cuts its first choice short ("None: staff or a customer update send").
+- In the numbers dialog on a desktop, the 160-series row drops its buttons to a line below while the other rows keep theirs beside. The list's layout is older than this slice.
+
+Not seen: "Numbers out of use" with a number in it, which only the desktop-light journey makes, and the held offer's sentence.
+
+**For the lead**
+- `documents.spec.ts` "uploads a bill and an identity paper" is skipped in every project here, as `OCR_LANG_PATH` is empty; CI's journeys job sets none either. This slice changes the file check that upload goes through, so the unit and security suites are what cover it.
+- `check-doc-links.py` finds only the `ORPHAN` of this run file: its line in `docs/runs/phase7/readme.md` is the lead's.
+- Still open from the Report, none stopping the merge: a real WhatsApp voice note and an AMR file, and the workshop pack's retention wording.
