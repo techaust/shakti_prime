@@ -15,8 +15,9 @@ import {
 // The Inventory Manager opens an order made from a quote, which they read with no lead of their own:
 // from Orders, the search, the item's stock card and the dispatch, and makes its dispatch from it.
 // No price is on the screen, in the page's source or in what the server answers the browser. The seed
-// gives each project its order (`e2e/setup/orders-without-prices.ts`). The steps run in order, and
-// the dispatch is taken back at the end.
+// gives each project its orders (`e2e/setup/orders-without-prices.ts`). The steps run in order, and
+// the dispatch is taken back at the end. A dealer's own order opens in the same form, from the
+// dealer's page too, and is sent off.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -42,7 +43,7 @@ const MONEY_FIELD =
 /** What of the order's price, its quote or its lead a text holds. */
 function leaks(text: string): string[] {
   const project = projectName();
-  const figures = [j.total, j.unitPrice, j.due];
+  const figures = [j.total, j.unitPrice, j.due, j.dealer.total];
   const secrets = [
     ...figures.flatMap(written),
     j.quotes[project],
@@ -59,13 +60,13 @@ interface Answer {
 }
 
 /**
- * Every page, page part and action answer of `/orders` the server sends from now on, read before the
+ * Every page, page part and action answer of `/orders`, or of the pages asked for, the server sends from now on, read before the
  * browser has it: a streamed answer's text is lost to a listener once the page moves on.
  */
-async function answersOf(page: Page): Promise<Answer[]> {
+async function answersOf(page: Page, of = /^\/orders(\/|$)/): Promise<Answer[]> {
   const seen: Answer[] = [];
   await page.route(
-    ({ pathname }) => /^\/orders(\/|$)/.test(pathname),
+    ({ pathname }) => of.test(pathname),
     async (route) => {
       const request = route.request();
       const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
@@ -181,8 +182,74 @@ test.describe('as the Inventory Manager', () => {
   });
 });
 
+test.describe('as the Inventory Manager, a dealer’s own order', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('opens from the dealer’s page with no price, and goes from its dispatch to Send off', async ({
+    page,
+  }) => {
+    const answers = await answersOf(page, /^\/(orders|customers)(\/|$)/);
+    const project = projectName();
+    const soNo = j.dealer.orderNo[project];
+    const path = `/orders/${String(j.entityId)}/${j.dealer.orders[project]}`;
+    await page.goto(`/customers/${j.dealer.accounts[project]}?company=${String(j.entityId)}`);
+    const orders = page.getByRole('region', { name: 'Orders', exact: true });
+    await expect(orders).toContainText(/Made on /);
+    await expect(orders).not.toContainText('₹');
+    await expectNoAxeViolations(page);
+    await orders.getByRole('link', { name: soNo }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+    const main = page.locator('main');
+    await expect(main).toContainText(j.dealer.customer[project]);
+    await expect(
+      rowOf(dataGrid(page, 'Items on this order'), j.dealer.item[project].name),
+    ).toBeVisible();
+    await expect(main).not.toContainText(/₹|HSN|GST/);
+    await expectNoAxeViolations(page);
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+    expect(leaks(await page.content())).toEqual([]);
+    await page.unrouteAll({ behavior: 'wait' });
+    expect(answers.some((a) => a.text.includes(soNo))).toBe(true);
+    expect(answers.flatMap((a) => leaks(a.text))).toEqual([]);
+
+    const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
+    await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
+    await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+    await page.getByRole('button', { name: new RegExp(j.dealer.item[project].name) }).click();
+    await page.getByRole('button', { name: 'Pick', exact: true }).click();
+    await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+    for (const step of ['Mark ready', 'Send off']) {
+      await (await hydrated(page.getByRole('button', { name: step }))).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: step }).click();
+      await expect(dialog).toBeHidden();
+    }
+    await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
+    // The delivery's value stays on its own sheet: the e-way bill needs it.
+    await expect(main).toContainText('₹6,284.37');
+    await main.getByRole('link', { name: soNo, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+    await expect(main).not.toContainText('₹');
+  });
+});
+
 test.describe('as the General Manager', () => {
   test.use(signedInAs('gm'));
+
+  test('still reads a dealer’s own order in full, and its total on the dealer’s page', async ({
+    page,
+  }) => {
+    const project = projectName();
+    await page.goto(`/customers/${j.dealer.accounts[project]}?company=${String(j.entityId)}`);
+    await expect(page.getByRole('region', { name: 'Orders', exact: true })).toContainText(
+      '₹6,284.37, made on ',
+    );
+    await page.goto(`/orders/${String(j.entityId)}/${j.dealer.orders[project]}`);
+    await expect(page.locator('main')).toContainText('₹6,284.37');
+  });
 
   test('still opens the same order in full, with its amounts', async ({ page }) => {
     await page.goto(orderPath());

@@ -91,8 +91,10 @@ test.describe("a dispatch waiting for the customer's loan", () => {
       await dispatchOrder(page, g.loanOrders[projectName()], null);
       loanSheet = new URL(page.url()).pathname;
       await expect(checks(page).getByText("Waits for the customer's loan")).toBeVisible();
-      // The Inventory Manager reads the order's customer, so the order's Loan section is linked.
-      await expect(checks(page).getByRole('link', { name: "Open the order's loan" })).toBeVisible();
+      // The Inventory Manager opens the order without its prices, which has no Loan section to link.
+      await expect(checks(page).getByRole('link', { name: "Open the order's loan" })).toHaveCount(
+        0,
+      );
       const dialog = await askToSendOff(page);
       await expect(
         dialog.getByText(
@@ -143,8 +145,8 @@ test.describe('a dispatch waiting for a payment', () => {
   }) => {
     const waits = 'Waits for a payment due before dispatch';
     await page.goto(`/orders/${String(g.entityId)}/${g.paymentOrders[projectName()]}`);
-    const before = page.getByRole('region', { name: 'What the next dispatch waits for' });
-    await expect(before.getByText(waits)).toBeVisible();
+    const before = page.getByRole('region', { name: 'What this order waits for' });
+    await expect(before.getByText('A payment due before dispatch is not in.')).toBeVisible();
     // Whoever has no finance.read learns that a payment is due, never how much.
     await expect(before.getByText(/₹|4,000/)).toHaveCount(0);
     await expectNoAxeViolations(page);

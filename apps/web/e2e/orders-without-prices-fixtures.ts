@@ -28,4 +28,17 @@ export const PLAIN_ORDER_JOURNEY = {
   total: '7531.29',
   unitPrice: '3765.65',
   due: '2719.53',
+  /** A dealer's own order, of no quote and no lead: one of an item of its own, held for it. */
+  dealer: {
+    accounts: byProject(id('05')),
+    customer: byProject((n) => `Journey canal traders ${n}`),
+    item: byProject((n) => ({
+      id: `01990000-0000-7000-8000-0000e2c7060${n}`,
+      sku: `JRN-CND-${n}`,
+      name: `Journey dealer pump ${n}`,
+    })),
+    orders: byProject(id('07')),
+    orderNo: byProject((n) => `JRN/SO/2098-99/D00${n}`),
+    total: '6284.37',
+  },
 } as const;
