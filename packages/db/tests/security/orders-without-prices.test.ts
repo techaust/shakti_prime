@@ -71,19 +71,20 @@ const call = (who: Principal, pool: (typeof SWEEP_POOLS)[number], statement: SQL
 
 describe('the definers of an order without its price', () => {
   it('answer the people who dispatch for a company, and refuse everyone else, on both pools', async () => {
+    const swept = sweepPrincipals(E, ['executive', 'inventory_manager']);
+    const sizing = swept.find((c) => c.label === 'agent:sizing');
+    if (sizing === undefined) throw new Error('agent:sizing is not swept');
     const { permissions } = principalFor('inventory_manager', [E]);
     const callers = [
-      ...sweepPrincipals(E, ['executive', 'inventory_manager']),
+      ...swept,
       { label: 'system:tally_connector', principal: principalFor('system:tally_connector', [E]) },
       // An agent given the grant itself, which none holds: refused for not being a person.
-      {
-        label: 'agent with the grant',
-        principal: principalFor('agent:sizing', [E], { permissions }),
-      },
+      { label: 'agent with the grant', principal: { ...sizing.principal, permissions } },
     ];
     const labels = callers.map((c) => c.label);
     for (const role of [...STAFF_ROLE_KEYS, ...AGENT_ROLE_KEYS]) expect(labels).toContain(role);
-    for (const { principal } of callers) await known(principal);
+    // The agents have their seeded rows.
+    for (const { principal } of callers) if (principal.kind !== 'agent') await known(principal);
     for (const { label, principal } of callers) {
       const expected =
         isPersonOwn(principal) && DISPATCHERS.includes(principal.roleKey) ? 'answered' : '42501';
