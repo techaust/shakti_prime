@@ -1733,18 +1733,18 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
   );
 
   /** The offer's time passed for good, as when the customer answers days later. */
-  const lapse = (offer: OfferRow) =>
+  const lapse = (offer: OfferRow | undefined) =>
     asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
         await tx`update visit_offers set created_at = now() - interval '9 days',
                         expires_at = now() - interval '1 hour'
-                  where batch_id = (select batch_id from visit_offers where id = ${offer.id})`;
+                  where batch_id = (select batch_id from visit_offers where id = ${offer?.id ?? null})`;
       }),
     );
 
   const CLOSED = [
-    { name: 'the offer lapsed', close: (_c: Customer, [first]: OfferRow[]) => lapse(first!) },
+    { name: 'the offer lapsed', close: (_c: Customer, [first]: OfferRow[]) => lapse(first) },
     {
       name: 'a time of it was picked',
       close: (customer: Customer, [, second]: OfferRow[]) => pick(customer, second?.id ?? ''),
