@@ -1,6 +1,6 @@
 seat: 7
 max_agents: 2
-updated: 23-12-2026 18:16 UTC
+updated: 23-12-2026 20:13 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 720
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-joined-customers.md
 wait_for: none
 done_when: report: fu-joined-customers prepped
 note: Your check is excellent. The lead's answers stand at the end of the run file: N1 and the first half of N2 first, each with its test, then the prep. The line of the queue is origin/fix/fu-test-suites (pull request 468: main with everything up to voice; migrations to 0441) or main once it holds it; fu-group-writes and fu-shell-search come before you, so number after 0445 for now and take each in when it lands. Compare each function you redefine with the line's latest text, merges and erasure first; fu-test-suites' stricter sweeps meet your definers for the first time. Then the whole integrate.sh and every journey, one project and part at a time, each on a fresh database. The fixes of orders without prices (720) may run beside it when the machine allows.
+
+lane: 757
+role: brief
+branch: fix/fu-erase-assistants
+run_file: docs/runs/phase7/fu-erase-assistants.md
+wait_for: none
+done_when: brief: fu-erase-assistants drafted
+note: Draft the outline into a brief, light, beside your work. Read the code each point names and say what is true today, with file and line; the smallest right build; each choice marked (lead to confirm) with your recommendation; the reads and their cost; the tests that fail today; the files owned and not to be touched; the review checklist whole. Read fix/fu-erase-own's run file and code first. No code.
