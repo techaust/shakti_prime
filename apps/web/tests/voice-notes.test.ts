@@ -14,7 +14,7 @@ import {
 import { memoryFileStore } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-// A customer's voice note under the rules of a call recording (docs/07-security.md §8): opened only
+// A customer's voice note (docs/07-security.md §8), heard by whoever reads its chat: opened only
 // through its own audited action, never as any file is, and removed by the calls' hourly sweep. The
 // request, the signed-in caller and the store are stand-ins; the commands and database are real.
 
@@ -43,11 +43,13 @@ const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
 let channel: WhatsAppChannelFixture;
 let customer: WhatsAppCustomerFixture;
 let teamLead: Principal;
+let otherCaller: Principal;
 
 beforeAll(async () => {
   channel = await whatsappChannel(1);
   customer = await whatsappCustomer(1);
   teamLead = await createTestPrincipal('sales_team_lead', [1], { teamId: customer.teamId });
+  otherCaller = (await whatsappCustomer(1)).owner;
 });
 afterAll(closeDb);
 
@@ -76,19 +78,19 @@ const listens = async (note: WhatsAppMediaFixture): Promise<number> => {
 };
 
 describe('a customer’s voice note', () => {
-  it('plays for a listener through its own action, each opening audited, and for no one else', async () => {
+  it('plays for whoever reads the chat through its own action, each opening audited, and for no one else', async () => {
     const store = memoryFileStore();
     request.store = store;
     const note = await voiceNote(store, 1);
     const input = { entityId: 1, messageId: note.messageId };
 
-    request.principal = teamLead;
+    request.principal = customer.owner;
     const opened = await openVoiceNote(input);
     expect(opened).toEqual({ ok: true, data: { url: expect.any(String) as string } });
     expect(await openVoiceNote(input, true)).toMatchObject({ ok: true });
     expect(await listens(note)).toBe(2);
 
-    request.principal = customer.owner;
+    request.principal = otherCaller;
     expect((await openVoiceNote(input)).ok).toBe(false);
     expect(await listens(note)).toBe(2);
   });

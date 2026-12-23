@@ -76,7 +76,7 @@ export function monthsBefore(at: Date, months: number): Date {
  *    (`calls.recording.delete`), keeping the call and the file's row; a recording the store refuses
  *    is never recorded deleted while its bytes remain, and waits for the next hour. Without a store
  *    the recordings wait;
- * 3. a customer's voice note on WhatsApp, kept under the rules of a call recording
+ * 3. a customer's voice note on WhatsApp, kept as long as a call recording
  *    (docs/07-security.md §8), goes the same way at the same age (`messaging.voice_note.delete`),
  *    and its message keeps what it was.
  */

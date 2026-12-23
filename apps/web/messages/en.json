@@ -7638,7 +7638,6 @@
       "templateValues": "Filled in: {values}",
       "mediaNotKept": "The customer sent something this chat cannot show.",
       "videoNotKept": "The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.",
-      "voiceNoteLocked": "Your Team Lead, GM or an Executive can play it. Ask the customer to write it as a message, or call them.",
       "fileChecking": "It is being checked. Open the chat again in a few minutes.",
       "fileRefused": "It did not pass the file checks, so it was not kept. Ask the customer to send it again, or another way.",
       "file": "File from the customer",

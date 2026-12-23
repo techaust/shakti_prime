@@ -11,22 +11,23 @@ import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 
-// What a customer says or films cannot be masked (docs/07-security.md §8): a voice note is kept
-// under the rules of a call recording, and a video is not kept while
+// What a customer says or films cannot be masked (docs/07-security.md §8): each listen to a voice
+// note is audited and it is removed when a call recording would be, and a video is not kept while
 // `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off.
 
 /**
- * `messaging.voice_note.play`, under `calls.recording.listen`, for people only: where a voice note
- * of a chat is stored, for the server to sign a 15-minute address to it, answered as a call's
- * recording is (`calls.recording.play`): only to a person who reads the chat and whose listen scope
- * covers its customer's lead (`app.whatsapp_listen_scope_ok()`), while the note is kept and its
- * checks passed; anything else is not found (`recording_missing`). A command, not a query, so
- * every listen leaves its audit row; `openFile` never opens a voice note.
+ * `messaging.voice_note.play`, for people only: where a voice note of a chat is stored, for the
+ * server to sign a 15-minute address to it. Whoever may read the chat may play it, by the rule its
+ * messages are read by (`app.whatsapp_listen_scope_ok()`): a voice note is a message the customer
+ * sent to the person answering, not a recording made of them. `crm.account.read`, at any scope, is
+ * the grant a chat is read with. Only while the note is kept and its checks passed; anything else
+ * is not found (`recording_missing`). A command, not a query, so every listen leaves its audit row;
+ * `openFile` never opens a voice note.
  */
 export const playVoiceNote = defineCommand({
   name: 'messaging.voice_note.play',
-  permission: 'calls.recording.listen',
-  minScope: 'team',
+  permission: 'crm.account.read',
+  minScope: 'own',
   peopleOnly: true,
   input: PlayVoiceNoteInput,
   output: VoiceNoteToPlayDto,
@@ -39,7 +40,7 @@ export const playVoiceNote = defineCommand({
         join whatsapp_threads t on t.id = m.thread_id and t.entity_id = m.entity_id
         join files f on f.id = m.file_id and f.entity_id = m.entity_id
        where m.id = ${input.messageId}::uuid and m.entity_id = ${input.entityId}
-         and app.whatsapp_listen_scope_ok(t.entity_id, t.account_id, t.opportunity_id)
+         and app.whatsapp_listen_scope_ok(t.entity_id, t.id)
          and f.purpose = 'whatsapp_media' and f.content_type like 'audio/%'
          and f.status = 'ready' and f.deleted_at is null`)) as unknown as {
       file_id: string;

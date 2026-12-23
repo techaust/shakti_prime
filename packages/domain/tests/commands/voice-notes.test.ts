@@ -26,9 +26,9 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { dueVoiceNotes } from '../../src/queries/calls/provider-calls';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 
-// A customer's voice note, kept under the rules of a call recording, and a video, not kept
-// (docs/07-security.md §8), on real Postgres. The suites never clean these tables, so every
-// assertion is about this run's own rows.
+// A customer's voice note, heard by whoever reads its chat, each listen audited, and removed when a
+// call recording would be; and a video, not kept (docs/07-security.md §8), on real Postgres. The
+// suites never clean these tables, so every assertion is about this run's own rows.
 
 afterAll(closeDb);
 
@@ -62,10 +62,27 @@ async function failure(
 const thread = (principal: Principal, threadId: string) =>
   asPrincipal(principal, (ctx) => readWhatsAppThread(ctx, { entityId: 1, threadId, limit: 50 }));
 
+/** Whether a principal reads a chat, and whether the database lets it hear the chat's voice notes. */
+async function reads(principal: Principal, threadId: string) {
+  const [row] = await asPrincipal(
+    principal,
+    async ({ tx }) =>
+      (await tx.execute(sql`
+        select exists (select 1 from whatsapp_threads where id = ${threadId}::uuid) as chat,
+               app.whatsapp_listen_scope_ok(1::smallint, ${threadId}::uuid) as listen`)) as unknown as {
+        chat: boolean;
+        listen: boolean;
+      }[],
+  );
+  return row;
+}
+
 let channel: WhatsAppChannelFixture;
 let customer: WhatsAppCustomerFixture;
 let teamLead: Principal;
 let otherTeamLead: Principal;
+let otherCaller: Principal;
+let manager: Principal;
 
 const voiceNote = (at = daysAgo(1), status: 'ready' | 'scanning' = 'ready') =>
   whatsappMediaMessage(channel, customer, { at, contentType: 'audio/ogg', status });
@@ -74,37 +91,49 @@ beforeAll(async () => {
   channel = await whatsappChannel(1);
   customer = await whatsappCustomer(1);
   teamLead = await createTestPrincipal('sales_team_lead', [1], { teamId: customer.teamId });
-  otherTeamLead = await createTestPrincipal('sales_team_lead', [1]);
+  const otherTeamId = (await whatsappCustomer(1)).teamId;
+  otherTeamLead = await createTestPrincipal('sales_team_lead', [1], { teamId: otherTeamId });
+  otherCaller = await createTestPrincipal('tele_caller_cc', [1], { teamId: otherTeamId });
+  manager = await createTestPrincipal('general_manager', [1]);
 });
 
 describe('messaging.voice_note.play', () => {
-  it('is refused to a caller without calls.recording.listen, and to an agent', async () => {
+  it('is refused to every agent and to the workers, whatever chat they read', async () => {
     const note = await voiceNote();
     const input = { entityId: 1, messageId: note.messageId };
-    expect(await failure(run(customer.owner, playVoiceNote, input))).toMatchObject({
-      code: 'forbidden',
+    const agents = ['agent:concierge', 'agent:chief', 'agent:copilot'] as const;
+    for (const principal of [...agents.map((key) => principalFor(key, [1])), workers()]) {
+      expect(await failure(run(principal, playVoiceNote, input))).toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    // The database refuses an agent that reads the chat itself, not only the command.
+    expect(await reads(principalFor('agent:chief', [1]), note.threadId)).toEqual({
+      chat: true,
+      listen: false,
     });
+    expect(await reads(customer.owner, note.threadId)).toEqual({ chat: true, listen: true });
+  });
+
+  it('refuses a company outside the request, and finds nothing for a caller of another team', async () => {
+    const note = await voiceNote();
+    const input = { entityId: 1, messageId: note.messageId };
     expect(
-      await failure(run(principalFor('agent:concierge', [1]), playVoiceNote, input)),
+      await failure(run(customer.owner, playVoiceNote, { ...input, entityId: 2 })),
     ).toMatchObject({ code: 'forbidden' });
+    for (const principal of [otherCaller, otherTeamLead]) {
+      expect(await failure(run(principal, playVoiceNote, input))).toEqual({
+        code: 'not_found',
+        reason: 'recording_missing',
+      });
+    }
   });
 
-  it('refuses a company outside the request, and finds nothing for another team', async () => {
+  it('answers where the note is kept to whoever reads the chat, each listen audited', async () => {
     const note = await voiceNote();
     const input = { entityId: 1, messageId: note.messageId };
-    expect(await failure(run(teamLead, playVoiceNote, { ...input, entityId: 2 }))).toMatchObject({
-      code: 'forbidden',
-    });
-    expect(await failure(run(otherTeamLead, playVoiceNote, input))).toEqual({
-      code: 'not_found',
-      reason: 'recording_missing',
-    });
-  });
-
-  it('answers where the note is kept to a listener of the lead’s team, each listen audited', async () => {
-    const note = await voiceNote();
-    const input = { entityId: 1, messageId: note.messageId };
-    expect(await run(teamLead, playVoiceNote, input)).toEqual({
+    // The caller the customer wrote to, who holds no calls.recording.listen.
+    expect(await run(customer.owner, playVoiceNote, input)).toEqual({
       messageId: note.messageId,
       fileId: note.fileId,
       bucket: note.bucket,
@@ -116,12 +145,41 @@ describe('messaging.voice_note.play', () => {
     const listens = await asMigrator(
       (m) => m<{ actor: string; after_json: unknown }[]>`
         select actor_principal_id as actor, after_json from audit_logs
-         where command = 'messaging.voice_note.play' and aggregate_id = ${note.fileId}`,
+         where command = 'messaging.voice_note.play' and aggregate_id = ${note.fileId}
+         order by id`,
     );
-    expect(listens).toEqual([
-      { actor: teamLead.id, after_json: { listenedAt: expect.any(String) as string } },
-      { actor: teamLead.id, after_json: { listenedAt: expect.any(String) as string } },
-    ]);
+    expect(listens).toHaveLength(2);
+    expect(listens).toEqual(
+      expect.arrayContaining(
+        [customer.owner.id, teamLead.id].map((actor) => ({
+          actor,
+          after_json: { listenedAt: expect.any(String) as string },
+        })),
+      ),
+    );
+  });
+
+  it('plays on a chat with no team, and on one matched to no customer, for whoever reads it', async () => {
+    const alone = await whatsappCustomer(1);
+    const note = await whatsappMediaMessage(channel, alone, {
+      at: daysAgo(1),
+      contentType: 'audio/ogg',
+    });
+    const input = { entityId: 1, messageId: note.messageId };
+    await asMigrator(async (m) => {
+      await m`update account_entities set team_id = null where account_id = ${alone.accountId}`;
+      await m`update opportunities set team_id = null where id = ${alone.opportunityId}`;
+    });
+    expect(await run(alone.owner, playVoiceNote, input)).toMatchObject({ fileId: note.fileId });
+    // Matched to no customer: read, and so heard, by who messages for the whole company.
+    await asMigrator(
+      (m) => m`update whatsapp_threads set account_id = null, opportunity_id = null,
+                      contact_phone_id = null, assignee_id = null where id = ${note.threadId}`,
+    );
+    expect(await failure(run(alone.owner, playVoiceNote, input))).toMatchObject({
+      code: 'not_found',
+    });
+    expect(await run(manager, playVoiceNote, input)).toMatchObject({ fileId: note.fileId });
   });
 
   it('plays no photo, and no note whose checks have not passed', async () => {
@@ -135,23 +193,18 @@ describe('messaging.voice_note.play', () => {
     }
   });
 
-  it('tells the chat who may listen, and where each file’s checks stand', async () => {
+  it('tells the chat where each file’s checks stand', async () => {
     const note = await voiceNote();
     const waiting = await voiceNote(daysAgo(1), 'scanning');
     const refused = await whatsappMediaMessage(channel, customer, {
       at: daysAgo(1),
       status: 'rejected',
     });
-    const heard = await thread(teamLead, note.threadId);
-    expect(heard.canListen).toBe(true);
-    const state = new Map(heard.messages.map((m) => [m.id, [m.fileKind, m.fileState]]));
+    const read = await thread(customer.owner, note.threadId);
+    const state = new Map(read.messages.map((m) => [m.id, [m.fileKind, m.fileState]]));
     expect(state.get(note.messageId)).toEqual(['sound', 'ready']);
     expect(state.get(waiting.messageId)).toEqual(['sound', 'checking']);
     expect(state.get(refused.messageId)).toEqual(['photo', 'refused']);
-    // The caller reads the chat, and that a voice note came.
-    const read = await thread(customer.owner, note.threadId);
-    expect(read.canListen).toBe(false);
-    expect(read.messages.find((m) => m.id === note.messageId)?.fileKind).toBe('sound');
   });
 });
 

@@ -50,9 +50,9 @@ export async function listWaitingThreads(
 }
 
 /**
- * `messaging.voice_note.play`: a 15-minute address that plays a customer's voice note, for a
- * listener whose scope covers the chat's lead; `download` makes the browser save it instead (one it
- * cannot play). Each opening is audited by the command.
+ * `messaging.voice_note.play`: a 15-minute address that plays a customer's voice note, for whoever
+ * may read its chat; `download` makes the browser save it instead (one it cannot play). Each
+ * opening is audited by the command.
  */
 export async function openVoiceNote(
   rawInput: unknown,

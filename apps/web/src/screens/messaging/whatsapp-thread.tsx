@@ -116,13 +116,7 @@ export const WhatsAppThread = forwardRef<
       )}
       <ol aria-label={t('messagesLabel')} className="flex flex-col gap-2">
         {messages.map((m) => (
-          <MessageItem
-            key={m.id}
-            message={m}
-            entityId={entityId}
-            offersHeld={view.offersHeld}
-            canListen={view.canListen}
-          />
+          <MessageItem key={m.id} message={m} entityId={entityId} offersHeld={view.offersHeld} />
         ))}
       </ol>
       <p className="text-text-muted text-sm">
@@ -251,14 +245,11 @@ function MessageItem({
   message,
   entityId,
   offersHeld,
-  canListen,
 }: {
   message: WhatsAppMessageDto;
   entityId: number;
   /** The company's offers wait: WhatsApp rates its number Low. */
   offersHeld: boolean;
-  /** The reader may hear the chat's voice notes, as a call's recording. */
-  canListen: boolean;
 }) {
   const t = useTranslations('messaging.thread');
   const inbound = message.direction === 'inbound';
@@ -297,7 +288,7 @@ function MessageItem({
         ) : message.fileId === null ? (
           <p className="text-text-muted text-sm">{t('mediaNotKept')}</p>
         ) : (
-          <CustomerFile entityId={entityId} message={message} canListen={canListen} />
+          <CustomerFile entityId={entityId} message={message} />
         )
       ) : null}
       {status === null ? null : (

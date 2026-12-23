@@ -21,18 +21,15 @@ interface Address {
  * A file the customer sent (docs/07-security.md §8). Once its checks passed, a voice note, a sound
  * or a video plays here, and a photo, a sticker or a PDF opens in another tab, each at a 15-minute
  * address asked for on the press; before that, or when the checks refused it, a sentence says so. A
- * voice note is kept as a call recording is, so only a person who may listen to recordings plays
- * one (`canListen`). A phone's older formats (an AMR voice note, a 3GP video) play in few browsers,
+ * voice note plays through its own action, so each listen is audited (`openVoiceNote`). A phone's older formats (an AMR voice note, a 3GP video) play in few browsers,
  * so one that will not play here is offered to save and play on the device.
  */
 export function CustomerFile({
   entityId,
   message,
-  canListen,
 }: {
   entityId: number;
   message: Pick<WhatsAppMessageDto, 'id' | 'fileId' | 'fileKind' | 'fileState'>;
-  canListen: boolean;
 }) {
   const t = useTranslations('messaging.thread');
   const { load, pending, failure } = useQuery<{ url: string }>();
@@ -65,18 +62,12 @@ export function CustomerFile({
     );
   }
 
-  if (fileState === 'checking' || fileState === 'refused' || (kind === 'sound' && !canListen)) {
+  if (fileState === 'checking' || fileState === 'refused') {
     return (
       <div className="flex flex-col gap-1 text-sm">
         <span>{label}</span>
         <p className="text-text-muted">
-          {t(
-            fileState === 'checking'
-              ? 'fileChecking'
-              : fileState === 'refused'
-                ? 'fileRefused'
-                : 'voiceNoteLocked',
-          )}
+          {t(fileState === 'checking' ? 'fileChecking' : 'fileRefused')}
         </p>
       </div>
     );

@@ -323,12 +323,10 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
   }
   const [row] = (await ctx.tx.execute(sql`
     select ${THREAD_COLUMNS},
-           app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id) as can_send,
-           app.whatsapp_listen_scope_ok(t.entity_id, t.account_id, t.opportunity_id) as can_listen
+           app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id) as can_send
       from whatsapp_threads t
      where t.id = ${input.threadId}::uuid and t.entity_id = ${input.entityId}`)) as unknown as (ThreadRow & {
     can_send: boolean;
-    can_listen: boolean;
   })[];
   if (!row) {
     throw new DomainError('not_found', `thread ${input.threadId} is not visible`, {
@@ -399,7 +397,6 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
       }),
     ),
     canSend: holds && row.can_send,
-    canListen: row.can_listen,
     assistantOn: await conciergeAnswersChats(ctx.tx, row.entity_id),
     offersHeld: false,
   });

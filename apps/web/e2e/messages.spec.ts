@@ -66,43 +66,6 @@ test.describe('as a tele-caller', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('reads that a voice note and a video came, and what to do about each', async ({ page }) => {
-    await openCustomer(page);
-    const chat = page.getByRole('region', { name: 'WhatsApp' });
-    // A voice note is kept as a call recording is: the caller cannot play it.
-    const note = chat
-      .getByRole('listitem')
-      .filter({ hasText: 'Voice note or sound from the customer' })
-      .last();
-    await expect(
-      note.getByText(
-        'Your Team Lead, GM or an Executive can play it. Ask the customer to write it as a message, or call them.',
-      ),
-    ).toBeVisible();
-    await expect(note.getByRole('button', { name: 'Play' })).toHaveCount(0);
-    await expect(
-      chat
-        .getByText(
-          'The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.',
-        )
-        .last(),
-    ).toBeVisible();
-    await expectNoAxeViolations(page);
-  });
-
-  test('reads the chat on the customer’s page', async ({ page }) => {
-    await openCustomer(page);
-    const section = page.getByRole('region', { name: 'WhatsApp' });
-    await expect(section.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
-    await expect(section.getByLabel('Reply')).toBeVisible();
-    await expectNoAxeViolations(page);
-  });
-});
-
-test.describe('as an Executive, who may listen to recordings', () => {
-  // The seeded customers are in no team, so their recordings are the whole company's listeners' own.
-  test.use(signedInAs('executive'));
-
   test('plays a voice note the customer sent, in the chat', async ({ page }) => {
     await openCustomer(page);
     const chat = page.getByRole('region', { name: 'WhatsApp' });
@@ -118,6 +81,27 @@ test.describe('as an Executive, who may listen to recordings', () => {
       .poll(() => player.evaluate((audio) => (audio as HTMLAudioElement).duration))
       .toBeGreaterThan(0.5);
     await expect(note.getByText('This browser cannot play the file.')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('reads that a video came, and what to do about it', async ({ page }) => {
+    await openCustomer(page);
+    const chat = page.getByRole('region', { name: 'WhatsApp' });
+    await expect(
+      chat
+        .getByText(
+          'The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.',
+        )
+        .last(),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('reads the chat on the customer’s page', async ({ page }) => {
+    await openCustomer(page);
+    const section = page.getByRole('region', { name: 'WhatsApp' });
+    await expect(section.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
+    await expect(section.getByLabel('Reply')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

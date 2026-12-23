@@ -1,8 +1,8 @@
--- A customer's video and voice note on WhatsApp (docs/07-security.md §5, docs/05-database.md §7).
+-- A customer's video and voice note on WhatsApp (docs/07-security.md §8, docs/05-database.md §7).
 -- Neither can be masked, so a video is not kept while WORKSHOP_DEFAULTS.whatsapp.keepVideos is off,
--- its message saying only that one came, and a voice note is kept under the rules of a call
--- recording: heard by who may listen to the recordings of the customer's lead, each listen
--- audited, and removed when a call recording would be.
+-- its message saying only that one came. A voice note is a message like any other of the chat, heard
+-- by the people who read the chat; what it takes from a call recording is that each listen is
+-- audited, and that it is removed when a call recording would be.
 
 -- 1. A video that came and was not kept (messaging.media.note_video): the platform writes on the
 --    inbound message, once, what it was and that it was not kept. A message with a file, or with
@@ -28,26 +28,20 @@ revoke execute on function app.whatsapp_note_video(uuid) from public, readonly_r
 grant execute on function app.whatsapp_note_video(uuid) to app_user;
 --> statement-breakpoint
 
--- 2. Whether the caller may hear a chat's voice notes: calls.recording.listen over the customer's
---    lead on the chat, as a call's recording asks over the call's lead; over the customer in the
---    company when the chat has no open lead; for the whole company when it has no customer yet.
-create or replace function app.whatsapp_listen_scope_ok(p_entity smallint, p_account uuid, p_opportunity uuid)
+-- 2. Whether the caller may hear a chat's voice notes: a person who reads the chat, by the rule its
+--    messages are read by (whatsapp_threads_read, which this runs under as the caller); never an
+--    agent, the platform or a voice session, whatever chat they read.
+create or replace function app.whatsapp_listen_scope_ok(p_entity smallint, p_thread uuid)
   returns boolean
   language sql stable set search_path = '' as $$
-  select app.has_perm('calls.recording.listen:entity')
-      or (p_opportunity is not null
-          and exists (select 1 from public.opportunities o
-                       where o.id = p_opportunity and o.entity_id = p_entity
-                         and app.scope_ok('calls.recording.listen', o.owner_id, o.team_id)))
-      or (p_opportunity is null and p_account is not null
-          and exists (select 1 from public.account_entities ae
-                       where ae.account_id = p_account and ae.entity_id = p_entity
-                         and app.scope_ok('calls.recording.listen', ae.owner_id, ae.team_id)))
+  select app.request_is_person()
+     and exists (select 1 from public.whatsapp_threads t
+                  where t.id = p_thread and t.entity_id = p_entity)
 $$;
 --> statement-breakpoint
-revoke execute on function app.whatsapp_listen_scope_ok(smallint, uuid, uuid) from public, readonly_reporter;
+revoke execute on function app.whatsapp_listen_scope_ok(smallint, uuid) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.whatsapp_listen_scope_ok(smallint, uuid, uuid) to app_user, app_reader;
+grant execute on function app.whatsapp_listen_scope_ok(smallint, uuid) to app_user;
 --> statement-breakpoint
 
 -- 3. The voice notes the hourly sweep removes, as app.call_recordings_due() answers the calls'

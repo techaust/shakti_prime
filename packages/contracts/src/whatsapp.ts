@@ -546,8 +546,6 @@ export const ThreadViewDto = z
     templates: z.array(WhatsAppTemplateDto),
     /** Whether the caller may send on this chat (`messaging.send` over it). */
     canSend: z.boolean(),
-    /** Whether the caller may hear its voice notes (`calls.recording.listen` over its lead). */
-    canListen: z.boolean(),
     /**
      * Whether the assistant answers the company's chats now (`handlesNewThreads`, and the
      * Concierge switched on with a spending limit there).

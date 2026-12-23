@@ -38,7 +38,7 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   ...over,
 });
 
-function render(messages: WhatsAppMessageDto[], offersHeld = false, canListen = true): string {
+function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
   const view: ThreadViewDto = {
     thread: {
       id: ID,
@@ -63,7 +63,6 @@ function render(messages: WhatsAppMessageDto[], offersHeld = false, canListen = 
     holders: [],
     templates: [],
     canSend: false,
-    canListen,
     assistantOn: false,
     offersHeld,
   };
@@ -77,26 +76,22 @@ function render(messages: WhatsAppMessageDto[], offersHeld = false, canListen = 
 const { offerHeld: held, offerWaiting, updateHeld } = en.messaging.thread;
 
 /** A chat with one file its customer sent. */
-const file = (over: Partial<WhatsAppMessageDto>, canListen = true): string =>
-  render(
-    [
-      message(1, {
-        direction: 'inbound',
-        kind: 'media',
-        isOffer: false,
-        templateName: null,
-        templateLabel: null,
-        templateParams: null,
-        status: null,
-        sentByName: null,
-        fileId: ID,
-        fileState: 'ready',
-        ...over,
-      }),
-    ],
-    false,
-    canListen,
-  );
+const file = (over: Partial<WhatsAppMessageDto>): string =>
+  render([
+    message(1, {
+      direction: 'inbound',
+      kind: 'media',
+      isOffer: false,
+      templateName: null,
+      templateLabel: null,
+      templateParams: null,
+      status: null,
+      sentByName: null,
+      fileId: ID,
+      fileState: 'ready',
+      ...over,
+    }),
+  ]);
 
 describe('a WhatsApp chat', () => {
   it('says why an offer waits while the number is rated Low, on that offer alone', () => {
@@ -146,16 +141,6 @@ describe('a WhatsApp chat', () => {
         expect(shown).not.toMatch(/>(Play|Open)</);
       }
     }
-  });
-
-  it('plays a voice note only for a person who may listen to recordings', () => {
-    const locked = en.messaging.thread.voiceNoteLocked;
-    expect(file({ fileKind: 'sound' })).not.toContain(locked);
-    const other = file({ fileKind: 'sound' }, false);
-    expect(other).toContain(locked);
-    expect(other).not.toContain('>Play<');
-    // A photo opens for whoever reads the chat.
-    expect(file({ fileKind: 'photo' }, false)).toContain('>Open<');
   });
 
   it('says a video came and what to ask for, where none is kept', () => {

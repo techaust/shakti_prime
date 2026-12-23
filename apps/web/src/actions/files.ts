@@ -118,7 +118,7 @@ export async function openFile(
     });
     // A customer document opens only through its document (`documents.document.view`), so the opening of
     // an identity or bank paper is audited (J3, DATABASE §4.3); a customer's voice note plays only
-    // through its message (`messaging.voice_note.play`), as a call's recording does.
+    // through its message (`messaging.voice_note.play`), which audits each listen.
     if (
       file?.status !== 'ready' ||
       file.deletedAt !== null ||
