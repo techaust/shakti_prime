@@ -248,7 +248,7 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 
 ### The fix round, 23-12-2026, seat 12 (lane 743), cloud
 
-**State, being filled in as the checks end:** `main` merged; every finding settled as the table says. On the code as it stands: typecheck of `web`, lint of the folders changed and 2,566 unit tests of `web` (4 of this round's own new cases were wrong, mended, then 138 of 138 in their folders); production build; every page inside its limit, the sign-in page itself 5.8 kB of 6. The pages that need no sign-in were looked at again on the production build. To come: the security suite in full, then the pages behind a sign-in and the journeys.
+**State, being filled in as the checks end:** `main` merged; every finding settled as the table says. On the code as it stands: typecheck of `web`, lint of the folders changed and 2,566 unit tests of `web` (4 of this round's own new cases were wrong, mended, then 138 of 138 in their folders); production build; every page inside its limit, the sign-in page itself 5.8 kB of 6. The pages that need no sign-in were looked at again on the production build. The security suite so far: db 117 files, 3,799 passed. To come: the rest of the suite, then the pages behind a sign-in and the journeys.
 
 `main` is in by a merge commit (two conflicts, both sides kept; no other clash found in `actions/auth.ts`, `en.json` or the tests). Every finding of the review below, and the lead's two points:
 
