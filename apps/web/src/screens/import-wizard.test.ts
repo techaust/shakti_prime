@@ -250,12 +250,21 @@ describe('the rows of the check step', () => {
     expect(rowProblemKey('vendors', 'gstin', 'vendor_archived')).toBe('rowErrors.vendor_archived');
   });
 
+  it('says who a row may already be only while it can still be decided', () => {
+    const vendors = [newId()];
+    const dedupe = { inFileRowNo: null, existing: [], vendors, sameNameRowNo: 2 };
+    expect(rowFindings({ state: 'valid', errors: [], dedupe }, {})).toHaveLength(2);
+    expect(rowFindings({ state: 'committed', errors: [], dedupe }, {})).toEqual([]);
+    expect(rowFindings({ state: 'rolled_back', errors: [], dedupe }, {})).toEqual([]);
+  });
+
   it('names the vendors and the other row a vendor may already be (P45)', () => {
     const seen = { id: newId(), name: 'Balaji Pipes', gstin: null, city: 'Ajmer' };
     const hidden = newId();
     expect(
       rowFindings(
         {
+          state: 'valid',
           errors: [],
           dedupe: { inFileRowNo: null, existing: [], vendors: [seen.id, hidden], sameNameRowNo: 4 },
         },
@@ -283,6 +292,7 @@ describe('the rows of the check step', () => {
     const unseen = newId();
     const findings = rowFindings(
       {
+        state: 'valid',
         errors: [{ field: 'phone', code: 'phone_invalid' }],
         dedupe: {
           inFileRowNo: 2,
@@ -301,7 +311,7 @@ describe('the rows of the check step', () => {
       { kind: 'customer', name: 'Shree Farm', matchedBy: 'phone' },
       { kind: 'customer', name: undefined, matchedBy: 'name_village' },
     ]);
-    expect(rowFindings({ errors: [], dedupe: null }, {})).toEqual([]);
+    expect(rowFindings({ state: 'valid', errors: [], dedupe: null }, {})).toEqual([]);
   });
 
   it('names the customer a row is added to once, and what became of a repeated row’s site', () => {
@@ -310,6 +320,7 @@ describe('the rows of the check step', () => {
     expect(
       rowFindings(
         {
+          state: 'valid',
           errors: [],
           dedupe: {
             inFileRowNo: null,
@@ -327,7 +338,10 @@ describe('the rows of the check step', () => {
       { kind: 'customer', name: 'Other Farm', matchedBy: 'name_village' },
     ]);
     expect(
-      rowFindings({ errors: [], dedupe: { inFileRowNo: 3, existing: [], site: 'added' } }, {}),
+      rowFindings(
+        { state: 'valid', errors: [], dedupe: { inFileRowNo: 3, existing: [], site: 'added' } },
+        {},
+      ),
     ).toEqual([{ kind: 'sameAsRow', rowNo: 3, site: 'added' }]);
   });
 
@@ -336,6 +350,7 @@ describe('the rows of the check step', () => {
     expect(
       rowFindings(
         {
+          state: 'valid',
           errors: [],
           dedupe: {
             inFileRowNo: null,
@@ -348,7 +363,10 @@ describe('the rows of the check step', () => {
       ),
     ).toEqual([{ kind: 'linked', name: 'Known Farm', site: 'kept' }]);
     expect(
-      rowFindings({ errors: [], dedupe: { inFileRowNo: 2, existing: [], site: 'kept' } }, {}),
+      rowFindings(
+        { state: 'valid', errors: [], dedupe: { inFileRowNo: 2, existing: [], site: 'kept' } },
+        {},
+      ),
     ).toEqual([{ kind: 'sameAsRow', rowNo: 2, site: 'kept' }]);
   });
 

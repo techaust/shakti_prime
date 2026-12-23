@@ -583,10 +583,11 @@ export type FoldedSite = NonNullable<NonNullable<ImportRowDto['dedupe']>['site']
  * A row's findings: what is wrong with it, then the customer a customers row is added to, then
  * who it may already be (the customer it is added to is not suggested again): a customer, or, for a
  * vendors row with no GSTIN, the vendors and the other row of its name. A record the person may not
- * see has no name here.
+ * see has no name here. Once a row is added or taken back there is nothing left to decide, so who it
+ * may be is said no more.
  */
 export function rowFindings(
-  row: Pick<ImportRowDto, 'errors' | 'dedupe'>,
+  row: Pick<ImportRowDto, 'state' | 'errors' | 'dedupe'>,
   customers: Readonly<Record<string, string>>,
   vendors: Readonly<Record<string, VendorNamesakeDto>> = {},
 ): RowFinding[] {
@@ -615,6 +616,7 @@ export function rowFindings(
         ...(site === undefined ? {} : { site }),
       });
     }
+    if (row.state === 'committed' || row.state === 'rolled_back') return findings;
     for (const match of row.dedupe.existing) {
       if (seen.has(match.accountId)) continue;
       seen.add(match.accountId);

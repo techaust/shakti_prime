@@ -4642,7 +4642,6 @@
     "empty": "No imports yet. Add a spreadsheet to start.",
     "columns": {
       "file": "File",
-      "kind": "What it holds",
       "status": "Status",
       "total": "Rows in file",
       "valid": "Ready to add",
