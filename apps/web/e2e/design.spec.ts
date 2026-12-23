@@ -92,6 +92,7 @@ test('More opens by the keyboard, says why an action is not there, and gives the
   await expect(menu).toBeVisible();
   // The serious one is last, and opens the question instead of acting.
   await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem', { name: 'Cancel the order' })).toBeFocused();
   await page.keyboard.press('Enter');
   const question = page.getByRole('alertdialog');
   await question.getByRole('button', { name: 'Keep the order' }).press('Enter');
