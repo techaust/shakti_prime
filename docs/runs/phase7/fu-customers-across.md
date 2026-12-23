@@ -337,3 +337,11 @@ The first type check after the last merge failed on `reader-parity.test.ts`, whe
 **Not run:** every journey after the last merge (only `team-lead-across` ran again), the audit and the secret scan of `integrate.sh`. **Not green:** the three journeys above that fail on an aged database. No list or search query changed in this lane, so the `EXPLAIN (ANALYZE)` evidence is the early check's. No skill was loaded in this lane.
 
 ## Review
+
+### 23-12-2026, seat 2 (lane 754): Tier A, first of two
+
+First findings; the review goes on.
+
+| # | Severity | Where | What | How known |
+|---|---|---|---|---|
+| 1 | low | `packages/domain/tests/security/several-company-reads.ts` (`READERS`, `WRAPPERS`, `queryOf`) | The guard misses a new read in 8 of 17 shapes tried (listed at the end of the review). The likeliest is a second query added inside a call already on its list, since an entry names only the first query a call runs | confirmed, by a run in a scratch copy |
