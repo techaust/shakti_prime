@@ -267,7 +267,7 @@ test.describe('the salary sheet for the CA', () => {
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Cancel leave' }).click();
     const done = page.getByRole('dialog', { name: 'Leave cancelled' });
-    await expect(done).toContainText('The salary sheet of these months still counts');
+    await expect(done).toContainText('The salary sheet of these months is already made');
     await expectNoAxeViolations(page);
     // The month's name moves with the clock.
     await snap(page, 'leave-cancelled-sheets-dialog', {

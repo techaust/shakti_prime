@@ -90,7 +90,7 @@ describe('your own leave', () => {
   const own = (over: Partial<LeaveRequestRowDto>): string => {
     const row = asOwn(waiting(false));
     const screen: LeaveScreenDto = {
-      own: [{ id: row.employeeId, entityId: 1 }],
+      own: [{ id: row.employeeId, entityId: 1, name: row.employeeName }],
       leaveTypes: [],
       balances: [],
       requests: [{ ...row, state: 'approved', decisionNote: 'Fine', ...over }],

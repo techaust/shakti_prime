@@ -381,7 +381,7 @@ const eventCatalogue = {
   // The schedule holds the leave only of people who go on visits.
   'projects.visit_people.changed': {
     meaning:
-      "A person's role in a company, a crew they are in, or the visits given to them changed, so they may have started or stopped going on visits there.",
+      "A person's role in a company, a crew they are in, or the visits given to them changed, or a visit of theirs moved, so their leave may have to come on the schedule or go off it.",
     emittedBy: [
       'admin.user.role.set',
       'projects.crew.save',
