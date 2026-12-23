@@ -256,4 +256,8 @@ The seven exported reads are in `reader-parity.test.ts`. No new command, so the 
 
 **Left for the screens:** every page, the actions that call these reads, the copy, the journeys and the addresses in `js-budget.json`.
 
+### 24-12-2026, the lead's answers to the early check
+
+Read, and very good. **The load:** as built, an approval takes a load only when it equals the one recorded; when the company allows another, it is sent back and sent again, so the approver never locks a load nobody sent. The page says that in one sentence where the load is typed. **The time:** 472 ms for an Executive over 8,500 projects going on stands; the page draws its shape first and streams the list, and the figure is noted for the next look at volume. Every assumption stands. The screens wait for `vs-shell`; until then nothing is open here.
+
 ## Review
