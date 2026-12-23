@@ -94,7 +94,7 @@ async function explain(label: string, who: Principal, of: 'count' | 'page'): Pro
 }
 
 /** The page's drafted replies: 50 open items of the run, each on a chat of its own. */
-async function explainAnswers(who: Principal): Promise<void> {
+async function explainAnswers(who: Principal, readable: boolean): Promise<void> {
   const channel = newId();
   try {
     const drafts = await asMigrator((m) =>
@@ -108,7 +108,10 @@ async function explainAnswers(who: Principal): Promise<void> {
              order by i.created_at desc limit 50),
           threads as (
             insert into whatsapp_threads (id, entity_id, channel_id, account_id, created_by)
-            select thread, 1, ${channel}, account, ${who.id} from picked)
+            select thread, 1, ${channel}, account, ${who.id} from picked),
+          customers as (
+            insert into account_entities (id, account_id, entity_id, created_by)
+            select app.uuid_v7(), account, 1, ${who.id} from picked where ${readable})
           select item, thread from picked`;
         await tx`
           insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id, created_at)
@@ -127,12 +130,14 @@ async function explainAnswers(who: Principal): Promise<void> {
         )) as unknown as Record<string, string>[],
     );
     process.stdout.write(
-      `\n=== The messages 50 drafts answer ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
+      `\n=== The messages 50 drafts answer, on chats the reader ${readable ? 'reads' : 'may not read'} ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
     );
   } finally {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
+        await tx`delete from account_entities where account_id in
+                  (select account_id from whatsapp_threads where channel_id = ${channel})`;
         await tx`delete from whatsapp_messages where thread_id in
                   (select id from whatsapp_threads where channel_id = ${channel})`;
         await tx`delete from whatsapp_threads where channel_id = ${channel}`;
@@ -165,7 +170,8 @@ try {
     await explain(label, who, 'count');
     await explain(label, who, 'page');
   }
-  await explainAnswers(executive);
+  await explainAnswers(executive, true);
+  await explainAnswers(executive, false);
 } finally {
   await remove();
   await asMigrator((m) => m`delete from user_entity_roles where user_id = ${manager.id}`);

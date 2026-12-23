@@ -212,7 +212,10 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
   };
 }
 
-/** The newest inbound message on each draft's chat when it was filed; the spike reads its plan. */
+/**
+ * The newest inbound message on each draft's chat when it was filed; the spike reads its plan. The
+ * chat is read first, once, so one the caller may not read has none of its messages looked at.
+ */
 export function answeredMessagesSql(
   drafts: readonly { item: string; entity: number; thread: string }[],
 ): SQL {
@@ -221,9 +224,10 @@ export function answeredMessagesSql(
       from jsonb_to_recordset(${JSON.stringify(drafts)}::jsonb)
              as w(item uuid, entity smallint, thread uuid)
       join inbox_items i on i.id = w.item
+      join whatsapp_threads t on t.id = w.thread and t.entity_id = w.entity
       cross join lateral (
         select m.body_masked, m.created_at from whatsapp_messages m
-         where m.thread_id = w.thread and m.entity_id = w.entity
+         where m.thread_id = t.id and m.entity_id = t.entity_id
            and m.direction = 'inbound' and m.created_at <= i.created_at
          order by m.created_at desc, m.id desc limit 1) asked`;
 }
