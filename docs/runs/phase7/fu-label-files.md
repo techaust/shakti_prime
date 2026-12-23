@@ -405,3 +405,45 @@ Read at `d8a7f6fcc` (code as at `921d6b18e`), against `main` at `1d9eade01`. The
 **Questions for the lead or the owner**
 1. DECISIONS has no row for the 30 days, while DATABASE, SECURITY and FIN-2 cite the owner's decision of 23-12-2026. Will the lead add it before the merge?
 2. Finding 6: is the sweep of stored PDFs that no row names given a slice?
+
+### 24-12-2026, seat 19 (lane 761): the check of the fixes
+
+Read at `7ac201170` (`2a2c89496` only marks the start), with `main` at `e5d2ea37d` inside. Only the fixes and what they touch were checked.
+
+**Verdict: it may merge. Nothing critical, high or medium is open; one new low finding, which can be a follow-up.** The three journeys have not run since the print job changed, so the prep runs them before the merge.
+
+| # | Severity | Where | What is wrong, and what was seen | Fix |
+|---|---|---|---|---|
+| 1 | Low, *confirmed for two runs of one job at once; the event's claim prevents that today* | `apps/web/src/workers/pdf/render-job.ts:91` (`dropUnrecorded()`), `:312` and `:315` | A job whose record fails reads the row, sees `pending`, then deletes the bytes, with nothing held between the two. If a second run of the same job records the sheet in that gap, or takes the first one's bytes as its own just before they go (`?? printed.pdf`), the sheet is `ready` with no bytes. Its job run again answers "done" and never mends it; only new labels do. Shown in both orders, and in 15 of 120 random pairs run without the claim. Through `deliverEvent()`, which claims the event for six minutes against the route's 60 seconds, 0 of 120 | Take the deletion out: the `pending` row already lets the next delivery use the bytes, and the sweep removes them a day later under the row's lock. Tried here, then put back: 0 of 120 without the claim, 0 of 120 with it, and the 48 cases below still hold. The cost is that a failed print's bytes stay up to about a day, where the lead's answer has the job delete them at once, so the choice is the lead's |
+
+**The print, by data** (the real job, commands, sweeps and database, with a store on disk)
+- **48 cases:** each of six steps (the row, the bytes, reading them back, the record, the check after a failure, the deletion) broken four ways: it throws, it works but its answer is lost, the process stops before it, the process stops after it. Each was then tried again, or left for the sweep at 25 hours. No sheet that opens was without its bytes, and no bytes were without a row.
+- Tried again, every sheet came out `ready` with its bytes. Left alone, every `pending` row was refused at 25 hours and its bytes went. After 31 days no bytes were left, and a late job brought none back.
+- **Two at once** with random faults, a third delivery after them and both sweeps running throughout: finding 1.
+
+**The deletion, by data**
+- The store refuses, its answer is lost, the record fails, its answer is lost, or the process stops at either: the next hour put each right, and a job delivered between stored nothing.
+- Between the bytes and the record, a sheet past its 30 days still reads `ready` and opens to nothing. The brief accepts that, and a record that keeps failing now fails the hour, so the third in a row tells the owner.
+- If the day-old refusal goes in but its answer is lost, the bytes wait for day 30. Their row names them and nobody can open them.
+
+**Each earlier finding against its fix**
+
+| Finding | Now |
+|---|---|
+| Bytes with no row (seat 9's 1, seat 19's 6) | Fixed, as above |
+| One company's failure ends the run (4; 1) | Fixed. Listing and recording are caught per company and kind. The slice's route test shows the later steps run and the answer is 500 |
+| Words for a deleted sheet (2) | Fixed, the lead's sentence, and still there after `main`'s rewrite of `openFile` |
+| Claims wider than the database (3; 5) | Fixed. The worker is refused by `files_package_label_never_replaced_check`; the documents now say the insert grant would allow a date |
+| A backlog looks quiet (5) | Fixed: `waiting` |
+| The 30 days' source (6; question 1) | Changed in the four places. The DECISIONS row is the lead's, still not on `main` |
+| Migrations (the prep; 2) | 0447 and 0448 are word for word the two I reviewed, 0449 adds one check. Journal times rise |
+| The definers in `phase4-sweep.test.ts` (the prep) | Added, and passing |
+| Files refused for days, S3 with no time limit (seat 19's 3 and 4) | Not built, named as follow-ups |
+
+**Against `main`, 0446 included:** `files_purpose_check` (last in 0392) and `app.file_purpose_grant()` (last in 0393) differ by the new purpose alone. Both new checks on `files` are validated.
+
+**Run here, all passed:** db 552 (`files`, `phase4-sweep`, `privacy-coverage`, `grants`, `enum-sync`), domain 24 (`package-label-files`, `print`), web 92 (`files-sweep`, `label-render`, `files`, `pdf-render`), `pnpm db:generate` with no change, the typecheck forced.
+
+**Not run:** the whole `pnpm test:security`, the unit suites, ESLint, `pnpm build` and `js-budget`. No journey (`dispatch`, `labels`, `print`), no Linux picture, no real Chromium and no real S3.
+
+**For the lead:** `check-doc-links.py` still reads the branch name in the lead's answers above as a missing path.
