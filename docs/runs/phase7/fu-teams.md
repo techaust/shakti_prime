@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads the brief, settles the points marked (lead to confirm) and commits it; the build starts once `fix/fu-group-writes` has merged |
+| State | briefed; every choice confirmed by the lead, 23-12-2026 |
+| Next step | the build lane, to the early check |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
@@ -93,14 +93,14 @@ Read first: [SECURITY §3](../../07-security.md), [DATABASE](../../05-database.m
 ### Points
 
 1. **The database holds the rules of a team.**
-   - A team belongs to exactly one company. No command makes one for the whole group, though the column allows it and the matrix fixture has one (lead to confirm).
-   - Two live teams of one company cannot share a name, whatever its capitals or outer spaces: a unique index over the live ones, so an archived name can be used again (lead to confirm). Several fixtures insert the same name twice; give them names of their own. A local database aged by the suites may refuse the index and is made again.
+   - A team belongs to exactly one company. No command makes one for the whole group, though the column allows it and the matrix fixture has one (the lead confirms it).
+   - Two live teams of one company cannot share a name, whatever its capitals or outer spaces: a unique index over the live ones, so an archived name can be used again (the lead confirms it). Several fixtures insert the same name twice; give them names of their own. A local database aged by the suites may refuse the index and is made again.
    - A role's team is of the role's company, or of none. Today only `resolveEntityRoles()` checks it. Add a trigger or a key on `user_entity_roles`, tried by SQL.
    - `teams_insert` and `teams_update` are `fix/fu-group-writes`'s: `admin.users.write:all`, and a company of the request. Use them as merged.
 2. **Three commands,** `admin.team.create`, `admin.team.rename`, `admin.team.archive`, in `packages/domain/src/commands/admin/`, by the `add-command` skill.
    - `admin.users.write` at scope all (the Executive, as for inviting), people only, the team's company in the request. An Executive narrowed to one company reaches only its teams.
    - Audit, event and catalogue reasons as the neighbours have them. An event carries ids only, never the team's name.
-   - **`lead_principal_id` stays empty and nobody sets it** (lead to confirm): who leads a team is whoever holds a team lead's role in it. A second answer could disagree with the first.
+   - **`lead_principal_id` stays empty and nobody sets it** (the lead confirms it): who leads a team is whoever holds a team lead's role in it. A second answer could disagree with the first.
    - Rename changes the name everywhere at once, past targets included, since they name the team by its id.
 3. **A person is put in a team by the two forms that give the role.**
    - In the invitation and in Change roles, each company with a role shows a Team field: that company's live teams, and "No team". The commands already take it.
@@ -108,7 +108,7 @@ Read first: [SECURITY §3](../../07-security.md), [DATABASE](../../05-database.m
    - `resolveEntityRoles()` locks the team it reads, so a team archived at the same moment is refused.
    - An invitation sent again to someone who has not signed in changes neither role nor team today. Leave it, and let the form say to use Change roles.
    - A change of team signs the person out everywhere, as a change of role does. Keep it: their rights change at once.
-4. **A person's work follows them into their team.** Nothing in the design says what happens to work when a team changes; DATABASE says only that a lead's team is its owner's when it is given to them, and that a target keeps the team it was set for. The rest is this draft's advice **(all lead to confirm)**:
+4. **A person's work follows them into their team.** Nothing in the design says what happens to work when a team changes; DATABASE says only that a lead's team is its owner's when it is given to them, and that a target keeps the team it was set for. The rest is this draft's advice **(the lead confirms all of it)**:
 
    | What the person holds in that company | When their team changes, or they get their first |
    |---|---|
@@ -128,7 +128,7 @@ Read first: [SECURITY §3](../../07-security.md), [DATABASE](../../05-database.m
    - Leaving a team for "No team" clears it on the same work. The form warns that no team lead will see it.
    - Take the locks in the order `app.handover_assign()` does. Test a lead assigned to the person while their team changes.
    - Measure it with 5,000 leads on one person (`EXPLAIN (ANALYZE)`, and the command's time).
-5. **Archiving a team is refused while anybody is in it** (lead to confirm), suspended people included, and the refusal says how many. The Executive moves them first, so no person and no lead loses its team by a side effect. An archived team is offered nowhere, takes nobody and no new target, and its name still shows on past targets. Work left on it by people who have since moved needs no rule: point 4 took it along. Archiving has no undo; a new team can take the name.
+5. **Archiving a team is refused while anybody is in it** (the lead confirms it), suspended people included, and the refusal says how many. The Executive moves them first, so no person and no lead loses its team by a side effect. An archived team is offered nowhere, takes nobody and no new target, and its name still shows on past targets. Work left on it by people who have since moved needs no rule: point 4 took it along. Archiving has no undo; a new team can take the name.
 6. **The Executive is told.**
    - Someone "needs a team" when their role holds, at team scope, a permission that is read through `app.team_id()`. Ask that of the permissions, not of the role's name, since roles can be edited, and leave out the leave, attendance and expense ones, which follow the manager. One pure function in `packages/domain`, with its test.
    - The form says so as soon as such a role has no team: "Without a team, this person sees only their own work." It does not stop the save, since the first team lead may be invited before the teams are settled.
@@ -146,6 +146,8 @@ Read first: [SECURITY §3](../../07-security.md), [DATABASE](../../05-database.m
    - The acceptance tests: a step to make a team and put a person in it in `docs/13-client-packs/uat/executive.md`. Steps 1 and 3 to 8 of `sales-team-lead.md` cannot pass without a team, so its "Before you start" names one. The test accounts in `pentest-scope.md` include "another caller in the same team" and need the same.
    - The go-live pack is `g7-go-live`, whose run file is on `feat/g7-go-live` and not on `main`. Do not edit it; give the lead the lines for it in the report.
    - The module documents: DATABASE's lines on `teams` and `user_entity_roles`, the definer's row, SECURITY's rights, and ADR 0016's line that no command writes a team.
+
+10. **A sizing outside its limits is always reviewed by somebody.** `app.open_sizing_review()` opens nothing and says nothing when the lead has no team or its team has no lead. Then the review goes to a General Manager of the company, and to the Executive where there is none; the task says so. From `main`'s latest text, with its test for each case.
 
 **People are not imported.** The import kinds are leads, customers, vendors, items, opening stock, PIN codes and the installed base; there is nothing to add a team to. Leads and customers carry the importer's team, and Move all leads puts that right.
 
@@ -178,7 +180,7 @@ Read first: [SECURITY §3](../../07-security.md), [DATABASE](../../05-database.m
 | `fix/fu-scope-null` | Merge it first if it is ready. With it a missing team refuses instead of answering nothing; this slice does not depend on it |
 | `fix/fu-sales-truth`, `fix/fu-customers-across` | Hold L1. No file in common found |
 | `fu-late-finds` (a documents branch) | None of its three slices covers teams. Its `fu-calls-lists` edits the imports, which this slice does not |
-| `feat/vs-settings` | **Comes after, and its brief says nothing of teams.** It must take over: the Teams page and its place in the settings; the Team field in Invite and in Change roles; the team per company on a person's own page; "needs a team" among its Needs you facts. Its drawing renames Team members to "Team", which would then stand beside "Teams": one of the two needs another word (lead to confirm) |
+| `feat/vs-settings` | **Comes after, and its brief says nothing of teams.** It must take over: the Teams page and its place in the settings; the Team field in Invite and in Change roles; the team per company on a person's own page; "needs a team" among its Needs you facts. Its drawing renames Team members to "Team", which would then stand beside "Teams": one of the two needs another word (the lead confirms it) |
 | `feat/vs-shell`, `feat/vs-home`, `feat/vs-leads` | The settings hub lists the new page; the team lead's home and Lead converters keep the "no team" sentence |
 
 **The pull request changes the checks:** the new page needs its limit in `apps/web/js-budget.json`, so the owner adds `checks-ok` after reading it.
@@ -193,6 +195,7 @@ None of these holds up the build.
 4. Whether people below the Executive, such as a General Manager for their own company, should make teams. The brief says no, as for invitations.
 
 ### For the lead, outside this slice
+- **Ruled by the lead, 23-12-2026:** "Team members" becomes "People" when vs-settings redraws it, and this page is "Teams". The cutover's Sunday line names the Executive, in this slice. `app.ingest_team_lead()` stays as it is; which team lead takes an enquiry with no team is asked of the client.
 - The cutover's Sunday 10:00 asks each General Manager to check people and roles on Team members, which only the Executive can open.
 - `app.ingest_team_lead()` always picks the same person when a company has several team leads, and never asks for the team.
 - `app.open_sizing_review()` opens nothing and says nothing when the lead has no team or its team has no lead. Teams mend the first; a company-wide fallback would mend the second.
