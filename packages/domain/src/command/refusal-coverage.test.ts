@@ -17,20 +17,6 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const SUITES = ['packages/domain/tests', 'packages/db/tests', 'apps/web/tests'];
 
 const REVIEWED: Record<string, string> = {
-  // H1 stock ledger
-  'inventory.bin.archive':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.bin.create':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.bin.update':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.hub.archive':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.hub.create':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.hub.update':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-
   'catalogue.item.archive':
     'Catalogue data is shared by every company: the company case is a request for one company, refused with `catalogue_needs_all_companies` in catalogue.test.ts "refuses a GM or an Inventory Manager acting for one company, in every command".',
   'catalogue.item.restore':
@@ -80,8 +66,6 @@ const REVIEWED: Record<string, string> = {
     'A webhook delivery belongs to no company when it is claimed (`webhook_inbox`, platform data): the worker runs with no company, and the denied case refuses every person and agent in webhooks.test.ts.',
   'webhooks.inbox.sweep':
     'The webhook retention and its list of waiting rows belong to no company (`webhook_inbox`, platform data): the worker runs with no company, and the denied case refuses every person and agent in webhooks.test.ts.',
-  'webhooks.event.replay':
-    'A failed webhook delivery belongs to no company: Process again is an Executive acting for the group (`integrations.dlq.replay:all`), and the denied case refuses every other role, the workers and agents in webhooks.test.ts.',
   'voice.session.record':
     'A voice session may cover several companies, so the platform records it with no company (`app.record_voice_session()`, `voice.session.record:all`): there is no company to be outside of, and the denied case refuses a person, an Executive included, in voice-sessions.test.ts.',
   'voice.stop.set':

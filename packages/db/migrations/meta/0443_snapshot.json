@@ -1,6 +1,6 @@
 {
-  "id": "01a469d4-d4ef-4599-b5ce-0bec04a1dfcc",
-  "prevId": "3d3f554e-af96-4662-b2db-dc702d904799",
+  "id": "7fc7840d-044a-4df0-ac8e-e847e9dd1d27",
+  "prevId": "55f42aca-67f0-4244-bdb8-b859d2d87c67",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6066,7 +6066,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(name)",
+            "as": "regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -7484,7 +7484,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(village)",
+            "as": "regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -15679,13 +15679,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kept_in_use": {
-          "name": "kept_in_use",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "state": {
           "name": "state",
           "type": "text",
@@ -15861,10 +15854,6 @@
         "import_rows_row_no_check": {
           "name": "import_rows_row_no_check",
           "value": "\"import_rows\".\"row_no\" >= 1"
-        },
-        "import_rows_kept_in_use_check": {
-          "name": "import_rows_kept_in_use_check",
-          "value": "not \"import_rows\".\"kept_in_use\" or (\"import_rows\".\"state\" = 'rolled_back' and \"import_rows\".\"created_id\" is not null)"
         },
         "import_rows_created_check": {
           "name": "import_rows_created_check",
@@ -35140,22 +35129,6 @@
           ],
           "isUnique": false,
           "where": "\"serials\".\"bin_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "serials_vendor_idx": {
-          "name": "serials_vendor_idx",
-          "columns": [
-            {
-              "expression": "vendor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"serials\".\"vendor_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
