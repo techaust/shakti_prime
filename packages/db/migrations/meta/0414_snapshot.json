@@ -1,5 +1,5 @@
 {
-  "id": "c16c2f5c-c7dd-466a-b5a6-f6abf2cdced2",
+  "id": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "prevId": "7fad4fab-612d-4e10-9405-f582c42d61ca",
   "version": "7",
   "dialect": "postgresql",
@@ -12015,24 +12015,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "website": {
-          "name": "website",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "bank_json": {
           "name": "bank_json",
           "type": "jsonb",
@@ -12138,18 +12120,6 @@
         "entities_pin_check": {
           "name": "entities_pin_check",
           "value": "\"entities\".\"pin\" is null or \"entities\".\"pin\" ~ '^[1-9][0-9]{5}$'"
-        },
-        "entities_phone_check": {
-          "name": "entities_phone_check",
-          "value": "\"entities\".\"phone\" is null or \"entities\".\"phone\" ~ '^\\+[1-9]\\d{6,14}$'"
-        },
-        "entities_email_check": {
-          "name": "entities_email_check",
-          "value": "\"entities\".\"email\" is null or (length(\"entities\".\"email\") <= 254 and \"entities\".\"email\" ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')"
-        },
-        "entities_website_check": {
-          "name": "entities_website_check",
-          "value": "\"entities\".\"website\" is null or (length(\"entities\".\"website\") <= 120 and \"entities\".\"website\" ~ '^([a-z0-9-]+\\.)+[a-z]{2,24}(/[^\\s]*)?$')"
         },
         "entities_upi_id_check": {
           "name": "entities_upi_id_check",
@@ -20508,6 +20478,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "push_token": {
           "name": "push_token",

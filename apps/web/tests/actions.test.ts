@@ -733,14 +733,14 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(back.status).toBe('active');
     // Lock the account the way failed sign-ins do, then lift it through the command.
     const guard = createSignInGuard(defaultAuthDeps().keyValue);
-    for (let i = 0; i < 6; i += 1) await guard.recordFailure(target.email, '10.0.9.1');
-    await expect(guard.check(target.email, '10.0.9.1')).rejects.toBeDefined();
+    for (let i = 0; i < 5; i += 1) await (await guard.take(target.email, '10.0.9.1')).failed();
+    await expect(guard.take(target.email, '10.0.9.1')).rejects.toBeDefined();
     const key = crypto.randomUUID();
     await expect(clearSignInLock({ userId: target.id }, key)).resolves.toEqual({
       ok: true,
       data: null,
     });
-    await expect(guard.check(target.email, '10.0.9.1')).resolves.toBeUndefined();
+    await expect(guard.take(target.email, '10.0.9.1')).resolves.toBeDefined();
     // A repeat with the same key is answered from the first call and records nothing more.
     await expect(clearSignInLock({ userId: target.id }, key)).resolves.toEqual({
       ok: true,

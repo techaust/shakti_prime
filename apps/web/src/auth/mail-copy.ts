@@ -18,9 +18,16 @@ export function twoFactorResetMail(user: { email: string; name: string }): MailM
   };
 }
 
-/** The changes to a person's own sign-in details that are mailed to them (SR1-M2, ASVS 2.5.5). */
+/**
+ * The changes to a person's own sign-in details that are mailed to them (SR1-M2, ASVS 2.5.5), and
+ * an authenticator code that verified and was then used again within its two minutes (ASVS 2.8.5).
+ */
 export type AccountChange =
-  'passwordChanged' | 'passwordReset' | 'authenticatorSetUp' | 'backupCodesNew';
+  | 'passwordChanged'
+  | 'passwordReset'
+  | 'authenticatorSetUp'
+  | 'backupCodesNew'
+  | 'authenticatorCodeReused';
 
 /**
  * The notice a person gets after their own sign-in details change: what changed, when (in IST),
