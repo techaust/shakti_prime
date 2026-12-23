@@ -280,3 +280,50 @@ Reviewed at `5ade70104`, Opus 5.6 at high; the other review not read. **Verdict:
 - Of the 48 faults, four ran the two whole files; the rest ran the list's, the evals' and the capitals' cases, with the looks of the name at fault.
 
 **For the lead:** any push to `fix/fu-close-out-ci`, this entry copied there included, starts the owner's 15 minutes again.
+
+### 23-12-2026, seat 3 (lane 653): the check of lane 632's fixes, both reviews
+Checked at `5105b41ca` (the workflow of `46d3090d5`, with the queue's #454 merged in), Opus 5.6 at high. **Verdict: ask for the owner's label after one more push, two lines in `CHECKS_PATH` (finding 1).** Seat 4's five ways are closed as it described them, and all the findings of both reviews are fixed. Two ways past still work, neither from lane 632's fixes: a file the queue brings (finding 1), and the lockfile (finding 2, on `main` today too). Finding 2 needs a slice of its own and does not hold this label: no name in this list can close it, and the branch is stricter than `main` in every case I tried.
+
+| # | Severity | Where | What is wrong | Fix | Status |
+|---|---|---|---|---|---|
+| 1 | Medium, before the label since it is two lines | `automerge.yml:130`; `apps/web/playwright.config.ts:5` | The queue's `apps/web/e2e/support/parts.ts` picks the journeys each CI job runs. The Playwright config imports it, and the list holds only the other import, `server-env.ts`, though its comment (line 88) says it holds "what the Playwright config imports". One line added to `parts.ts`: `playwright test` ended with exit 0 and no output for part 1 and part 2; without it the same run fails here, with no app. A condition on one name left a spec out (52 files, then 51). `tools/load/check-harness.mjs` and its `lib/harness.js`, which alone decide the new *Load harness* job, are the same kind | `or . == "apps/web/e2e/support/parts.ts"` and `or test("^tools/load/(check-harness\\.mjs\|lib/harness\\.js)$")`, with the three paths in the tests' `CHECK_FILES` | Confirmed: all three merge unlabelled and after the label. For the load files the effect is read, not run. On a copy with the two lines all three wait, and the ordinary cases below answer as before |
+| 2 | High, a slice of its own | `automerge.yml:107` (the lockfile is left out) | Seat 4 found that the lockfile can stay ordinary, because pnpm refuses one that sends vitest elsewhere. That holds for the form `vitest@5.0.0` with another tarball, not for others. With `^5.0.0` untouched in the `package.json`, pnpm 12.10.1's `--frozen-lockfile` check passed (exit 0) a lockfile whose entry is `link:` to a committed folder, `file:` to a committed archive or folder, or an `https:` archive. So a pull request with only `pnpm-lock.yaml` and such a folder would replace a package's test runner, and it merges with no label | Judge the lockfile by entry, as `PACKAGE_KEYS` does a `package.json`: each line that holds `link:`, `file:`, `directory:`, `tarball:` or an address. Today those are 15, all links to the workspace's own packages, so a bump still merges. The file is 811 KB, and GitHub's contents API gives up to 1 MB | The merge is confirmed. The effect is **plausible**: I ran the check with `--lockfile-only`, since this lane may not install. First step of the slice: one real offline install in a throwaway folder |
+| 3 | Low | `automerge.yml:165-168` | `plain_range` takes `1-a.tgz`, `x-a.tgz` and `5.0.0-a.tgz` as plain, so they merge. pnpm asked the registry for each and not the file of that name beside it. What it does when the registry answers that there is none I could not try | Let a prerelease follow three numbers only, and refuse a version that ends in `.tgz`, `.tar` or `.tar.gz`; with finding 2 | Merge confirmed, no effect seen |
+| 4 | Low | `docs/09-testing.md:203` | Two phrases of the joined paragraph (below) | Below | Confirmed |
+
+**How it was tested.** A program took the step and its definitions out of the workflow file, and they ran unchanged in a scratch folder. A stand-in `gh` answered from a real throwaway git repository made of this branch's own files and only wrote down each write. Nothing acted on GitHub. **The stand-in can fail:** the same cases ran on `main`'s version too.
+
+**Seat 4's five ways again:** 47 changes, each unlabelled, labelled with nothing pushed since, and pushed after a label. Line numbers are of `automerge.yml` on this branch.
+
+| Way | Inputs | Unlabelled | Pushed after the label | Decided by |
+|---|---|---|---|---|
+| 1 | `.turbo/` with a cache entry, a `config.json`, in a package, in capitals; turbo's old cache under `node_modules` | waits | label off | line 120; line 141 |
+| 2 | `.gitleaks.toml` | waits | label off | line 117 |
+| 3 | the base `tsconfig` changed and deleted, a package's, two `.tsbuildinfo` | waits | label off | lines 118, 119 |
+| 4 | `tools/lint/run.mjs` emptied and deleted | waits | label off | line 133 |
+| 5 | `name` changed, removed and given twice; `bin`, `directories`, `babel`, `jest`, `prettier`; a script; no JSON; a list for the dependencies; vitest as a number | waits | label off | lines 173 to 175 and 172 |
+| 5 | vitest as `workspace:`, `file:`, `link:`, `npm:`, `jsr:`, `catalog:`, three addresses, `a/b`, six paths, a tag, an empty text | waits | label off | lines 176 and 177 |
+| 5 | vitest as `5.0.0-a.tgz`, `1.0.0-a.tar.gz`, `1.0.0-a.tar` | **merges** | **merges** | line 168, finding 3 |
+
+- On this branch 44 of the 47 wait, and the same 44 take the label off; labelled and untouched, all 47 merge. On `main`, 45 merge unlabelled and unread; the other two are the script and the broken JSON.
+- 102,203 random versions: none with `/`, `:`, `@`, `#` or `%` counts as plain. Of the repository's 97 different versions only `workspace:*` is not plain.
+- The root's `resolutions`, `overrides` and `pnpm.overrides` merge, and pnpm reads none of them. `packageManager` and `devEngines` merge, as recorded.
+
+**The keys before and after the label** (whole looks, the label given for a changed script)
+- **Label off:** a push that changes the name, the bin or the approved script again, points an approved alias elsewhere, deletes the `package.json` or adds a new one; `main` taken in with another key slipped in, or with `main`'s own new key dropped. The summary names the key each time.
+- **Merges:** a version bump, a plain dependency moved between two kinds, keys only put in another order, `main`'s own key taken in cleanly, that and an ordinary push after it. So do a push that takes the approved change back, and `main`'s script kept in place of the pull request's: no key then differs from `main`.
+
+**Ordinary pull requests**
+- **Merge unlabelled:** a bump with its lockfile; a plain dependency added and one removed; a package's own version and `exports`; a screen with its copy, migration, spec and run file; the copy lint's settings; a Dependabot group over every package. All but the group, also as a push after the label.
+- **Wait:** a Dependabot major, and a group that also changes a script.
+- **From the repository itself**, by commit: #438 (a group) is updated from `main`, #431 (a major) and #402 (Actions) wait, the same on both versions. This branch waits, and merges once labelled.
+
+**Seat 4's 6 to 10 and seat 10's 1 and 2** are fixed as lane 632 says, read in the list and its tests: 367 passed (367) in the two workflow test files and `ci-journeys.test.ts`, run by me on the joined branch. The merge changed neither the workflow nor its two test files.
+
+**The paragraph in `docs/09-testing.md`.** It says what the workflow does, and the join is clean: every phrase is one side's, and neither side's change is lost. The slice's words on the label and the queue's figures (125, 75, 23, 45, 15, 375 and 1,250 minutes) are all there, and the sums agree. Two phrases to mend with the push:
+- "(its files, its `scripts`, how far it is behind)": the workflow reads all the keys of `PACKAGE_KEYS` now. "Its `package.json` keys" in place of "its `scripts`".
+- "a full pull-request run is about 125 minutes" leaves out the two jobs that run only for some changes: the field app's build (about 25, for each lockfile change) and the load harness (about 8). The one green run of the new shape (#454) took 170 minutes with both and 137 without; its journeys took 81, the security parts 25. A documents-only run took 16.
+
+**Not run:** any journey. This slice changes no journey spec, and those the queue brings belong to its own reviews; I read `parts.ts`, the Playwright config and `ci-journeys.test.ts`, and only had Playwright list the specs. Also not run: `pnpm test:security`, build, typecheck, lint and the whole web suite (the builder's figures), an install of any kind, the Windows runner. Data isolation, definers, commands, money, copy and layout do not apply.
+
+**For the lead:** the push for finding 1 starts the owner's 15 minutes. With the label's request, still say that `default-model.ts` gets no live run. After those two lines another review is not needed: their test cases are the check.
