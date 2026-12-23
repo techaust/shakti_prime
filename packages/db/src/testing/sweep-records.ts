@@ -65,6 +65,9 @@ export const SWEEP_RECORDS = {
   deliveryLine: at(0x39),
   deliverySerial: at(0x3a),
   serial: at(0x3b),
+  /** A second delivery of the order, still on its way. */
+  arriving: at(0x3c),
+  arrivingLine: at(0x3d),
   /** The person's own project (of the paid order), whose open step has no visit. */
   unvisitedProject: at(0x40),
   unvisitedStep: at(0x41),
@@ -243,9 +246,15 @@ export async function addSweepRecords(): Promise<void> {
         select ${R.delivery}, 1, 9101, 'delivery', ${R.order}, d.from_warehouse_id, 'delivered', 100, now(),
           now(), ${matrixId(1, 0xc8)}, ${owner}
           from dispatches d where d.id = ${matrixId(1, 0xc0)}`;
+      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state,
+          consignment_value, departed_at, created_by)
+        select ${R.arriving}, 1, 9102, 'delivery', ${R.order}, d.from_warehouse_id, 'in_transit', 100, now(),
+          ${owner}
+          from dispatches d where d.id = ${matrixId(1, 0xc0)}`;
       await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, sales_order_line_id, item_id, qty,
-          qty_picked, created_by)
-        values (${R.deliveryLine}, 1, ${R.delivery}, 1, ${R.moduleLine}, ${R.module}, 1, 1, ${owner})`;
+          qty_picked, created_by) values
+        (${R.deliveryLine}, 1, ${R.delivery}, 1, ${R.moduleLine}, ${R.module}, 1, 1, ${owner}),
+        (${R.arrivingLine}, 1, ${R.arriving}, 1, ${R.moduleLine}, ${R.module}, 1, 1, ${owner})`;
       await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, delivered_at, created_by)
         values (${R.serial}, 1, ${R.module}, 'MX-SERIAL-SWEEP', 'with_customer', ${R.account}, now(), ${owner})`;
       await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)

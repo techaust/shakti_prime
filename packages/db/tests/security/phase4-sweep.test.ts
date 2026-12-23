@@ -580,10 +580,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.dispatch_arrive(uuid,uuid)': {
     of: 'F3',
-    control: {
-      by: 'owner:project_manager',
-      refused: { code: '23514', message: /dispatch_missing/ },
-    },
+    control: { by: 'owner:project_manager' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.arriving), 1: uuid(matrixId(1, 0xc8)) }),
     refusals: {
       '23514':
         'a delivery it cannot read is missing to it (the stock rule answers dispatch_missing)',
