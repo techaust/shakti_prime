@@ -5,13 +5,7 @@ import type { SyncEngine } from '../sync/engine';
 import type { OutboxModel } from '../sync/models';
 import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from '../sync/schema';
 import { leftUnsaved } from './draft-kinds';
-import {
-  draftsKey,
-  dropLeftDrafts,
-  idsIn,
-  idsInWork,
-  noteDraftsOf,
-} from './draft-people';
+import { draftsKey, dropLeftDrafts, idsIn, idsInWork, noteDraftsOf } from './draft-people';
 
 /**
  * What the person has typed and not saved yet, kept on the phone under the job it was typed for

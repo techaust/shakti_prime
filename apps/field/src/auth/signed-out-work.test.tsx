@@ -407,7 +407,10 @@ describe('a phone signed out', () => {
         }
         return get(...args);
       });
-    const engine = createSyncEngine(database, office.transport(), { now: office.now, owner: FIRST });
+    const engine = createSyncEngine(database, office.transport(), {
+      now: office.now,
+      owner: FIRST,
+    });
     expect(await engine.syncOnce()).toEqual({ kind: 'refused', reason: 'sign_in_gone' });
     expect(await pulled(database)).toBe(0);
   });

@@ -13,11 +13,12 @@ const SHORT = '1-2000';
 
 /**
  * Seeds that fail on the session with each defect put back, played every time. Each order has its
- * own case in `session.test.ts` or `owed-sign-out.test.ts`: a change to how the days are played
- * moves the seeds.
+ * own case in `session.test.ts` or `owed-sign-out.test.ts`. A change to how the days are played, or
+ * to what the session keeps and when, moves the seeds: they are then found again, defect by defect.
  */
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [
   [190, 'a code due heard after a lock opened the code screen with no PIN'],
+  [111432, 'an access token that ran out on its way to the phone signed it out'],
   [10675, 'an access token that ran out on its way to the office signed the phone out'],
   [15937, 'coming back as the sign-in ended showed the unlock screen'],
   [348, 'a refresh begun as the phone signed out left its new token there'],
