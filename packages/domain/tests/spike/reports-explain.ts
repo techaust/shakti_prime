@@ -147,12 +147,13 @@ async function main(): Promise<void> {
           from (select a.id, row_number() over () as r from accounts a where a.name like ${`${MARK} %`}) a`;
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id, price_list_id, scheme,
                   place_of_supply_state, supply_kind, valid_until, state, accepted_via, subtotal, cgst, sgst, igst, tax_total,
-                  round_off, grand_total, created_by, created_at)
+                  round_off, grand_total, created_by, created_at, sent_at)
         select gen_random_uuid(), ${E}, ${`${MARK}/`} || r, ${fy}, o.id, o.account_id, gen_random_uuid(), gen_random_uuid(),
                'none', '08', 'intra', now() + (r % 48) * interval '1 hour',
                case when r % 3 = 0 then 'accepted' when r % 3 = 1 then 'sent' else 'draft' end,
                case when r % 3 = 0 then 'whatsapp_reply' else null end,
-               0, 0, 0, 0, 0, 0, 0, ${exec.id}, o.created_at + interval '1 day'
+               0, 0, 0, 0, 0, 0, 0, ${exec.id}, o.created_at + interval '1 day',
+               case when r % 3 < 2 and r % 20 <> 0 then o.created_at + interval '2 days' else null end
           from (select o.id, o.account_id, o.created_at, row_number() over () as r
                   from opportunities o join accounts a on a.id = o.account_id
                  where a.name like ${`${MARK} %`} limit 15000) o`;
@@ -293,6 +294,9 @@ async function main(): Promise<void> {
     );
     await explained(`quote to order by caller, a year, the ${name}`, who, (c) =>
       readQuoteToOrder(c, { entityId: E, ...year, groupBy: 'caller' }, NOW),
+    );
+    await explained(`quote to order by segment, this month, the ${name}`, who, (c) =>
+      readQuoteToOrder(c, { entityId: E, ...month }, NOW),
     );
   }
   for (const [who, name] of [

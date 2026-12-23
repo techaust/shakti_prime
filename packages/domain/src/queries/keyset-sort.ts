@@ -108,3 +108,51 @@ export function nextCursor(
   if (!more || last === undefined) return null;
   return encodeCursor({ s: sortName(order), v: last.value, id: last.id });
 }
+
+/** One row's place in a list's order: its sort value as Postgres text, and its id. */
+export interface RowPlace {
+  value: string | null;
+  id: string;
+}
+
+/**
+ * Two sort values of one column as `order by` compares them. Only for the types whose text form
+ * orders here as in the database: a timestamp's text (`YYYY-MM-DD HH:MM:SS[.ffffff]+00`, every read
+ * in the one session time zone) sorts as text, with or without its fraction; a text column's
+ * order is its collation's, which this cannot repeat.
+ */
+function compareValues(type: SortKey['type'], a: string, b: string): number {
+  switch (type) {
+    case 'integer':
+      return Number(a) - Number(b);
+    case 'timestamptz':
+      return a < b ? -1 : a > b ? 1 : 0;
+    default:
+      throw new DomainError('internal', `rows sorted by a ${type} are not merged`);
+  }
+}
+
+/**
+ * One page of a list read in parts (one read per company), each part already in `order` and holding
+ * its first `limit` rows after the same cursor: the first `limit` rows of them all, and whether more
+ * follow. Every row a part left out comes after that part's last, so the page misses none.
+ */
+export function mergeParts<T extends { place: RowPlace }>(
+  order: KeysetOrder,
+  parts: readonly { rows: readonly T[]; more: boolean }[],
+  limit: number,
+): { rows: T[]; more: boolean } {
+  const { type, nullable } = order.key;
+  if (nullable) throw new DomainError('internal', 'rows with empty sort values are not merged');
+  const sign = order.direction === 'asc' ? 1 : -1;
+  const rows = parts
+    .flatMap((p) => [...p.rows])
+    .sort((a, b) => {
+      const byValue = compareValues(type, a.place.value ?? '', b.place.value ?? '');
+      return sign * (byValue !== 0 ? byValue : a.place.id < b.place.id ? -1 : 1);
+    });
+  return {
+    rows: rows.slice(0, limit),
+    more: rows.length > limit || parts.some((p) => p.more),
+  };
+}

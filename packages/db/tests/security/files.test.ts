@@ -4,6 +4,7 @@ import {
   newId,
   ROLE_KEYS,
   STAFF_ROLE_KEYS,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
   type FilePurpose,
   type PermissionKey,
   type Principal,
@@ -420,5 +421,41 @@ describe('a file changes only through its checks', () => {
            where rp.permission_key = 'files.process'`,
     );
     expect(rows).toEqual([{ role: 'system:workers', scope: 'all' }]);
+  });
+});
+
+describe('the retired files’ definers (docs/05-database.md §6.10)', () => {
+  it('answer the worker alone, for a company in its request', async () => {
+    const worker = (entityIds: number[]) =>
+      principalFor('system:workers', entityIds, { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+    const due = (who: Principal) =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(sql`select * from app.retired_files_due('local', now(), 10)`),
+      );
+    const gone = (who: Principal, entityId: number) =>
+      asPrincipal(who, ({ tx }) =>
+        tx.execute(sql`select app.retired_files_gone(${entityId}::smallint,
+                                                     ${`{${newId()}}`}::uuid[], now())`),
+      );
+    const refused = { cause: { code: '42501' } };
+    for (const person of [
+      await createTestPrincipal('executive', [1]),
+      principalFor('agent:triage', [1]),
+    ]) {
+      await expect(due(person)).rejects.toMatchObject(refused);
+      await expect(gone(person, 1)).rejects.toMatchObject(refused);
+    }
+    await expect(gone(worker([2]), 1)).rejects.toMatchObject(refused);
+    expect(await due(worker([1]))).toBeDefined();
+    expect(await gone(worker([1]), 1)).toHaveLength(0);
+    // With no request context at all, neither answers.
+    await expect(
+      withoutContext(sql`select * from app.retired_files_due('local', now(), 10)`),
+    ).rejects.toMatchObject(refused);
+
+    const [row] = await withoutContext<{ reporter: boolean; reader: boolean }>(sql`
+      select has_function_privilege('readonly_reporter', 'app.retired_files_due(text, timestamptz, integer)', 'EXECUTE') as reporter,
+             has_function_privilege('app_reader', 'app.retired_files_gone(smallint, uuid[], timestamptz)', 'EXECUTE') as reader`);
+    expect(row).toEqual({ reporter: false, reader: false });
   });
 });

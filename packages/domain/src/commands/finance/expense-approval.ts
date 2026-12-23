@@ -223,8 +223,8 @@ export const accountsApproveExpenseClaim = defineCommand({
 
 /**
  * `finance.expense.claim.reject` (machine `reject`): the whole claim, at either step, with the
- * reason the person reads on My expenses. Final: the person makes a new claim, with its receipts
- * photographed again.
+ * reason the person reads on My expenses. Final: the person makes a new claim, which may carry the
+ * receipts this one lets go (`app.expense_receipts_release()`).
  */
 export const rejectExpenseClaim = defineCommand({
   name: 'finance.expense.claim.reject',

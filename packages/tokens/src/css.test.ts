@@ -69,7 +69,7 @@ describe('generated CSS', () => {
       '.theme-dark-high {',
     ]) {
       const block = css.slice(css.indexOf(scope), css.indexOf('}', css.indexOf(scope)));
-      expect(block).toContain('--chart-2: var(--info);');
+      expect(block).toContain('--stock-reserved: var(--info);');
       expect(block).toContain('--stage-new: var(--text-subtle);');
     }
   });

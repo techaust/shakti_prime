@@ -19,6 +19,7 @@ import {
 } from '@shakti/ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
@@ -38,7 +39,13 @@ import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 
-type Open = 'ready' | 'eway' | 'depart' | 'deliver' | 'cancel' | undefined;
+/** Q1's labels dialog, fetched when someone first prints a dispatch's labels. */
+const LabelsDialog = dynamic(() =>
+  import('../inventory/labels-dialog').then((m) => m.LabelsDialog),
+);
+
+type Open =
+  'ready' | 'eway' | 'depart' | 'deliver' | 'cancel' | 'printLabels' | 'reprintLabels' | undefined;
 
 /** The dispatch facts its dialogs need. */
 export interface DispatchFacts {
@@ -51,6 +58,8 @@ export interface DispatchFacts {
   arrivalFileId: string | null;
   /** Every picked line, for the one package Ready packs them in. */
   picked: { lineId: string; qty: string }[];
+  /** The packages it was packed in, for their labels (INV-07). */
+  packageIds: string[];
 }
 
 /** The input fields left out when empty, so the command keeps what the dispatch has. */
@@ -63,7 +72,8 @@ function optional(data: FormData, name: string): Record<string, string> {
  * What a person may do with the dispatch in its state (`dispatchActions()`): pick on the picking
  * screen, mark it ready (its challan numbered, packed in one package), record its e-way bill, send
  * it off, record its arrival with the photo of the material at the site, or cancel it with a
- * reason; and open its challan once printed and its arrival photo. Each command checks again; the
+ * reason; print its packages' labels, and again with why; and open its challan once printed and its
+ * arrival photo. Each command checks again; the
  * sheet reloads with what the dispatch now is.
  */
 export function DispatchActionsBar({
@@ -76,7 +86,11 @@ export function DispatchActionsBar({
   photoLimit: UploadLimitView;
 }) {
   const t = useTranslations('dispatch.actions');
+  const labels = useTranslations('inventory.labels');
   const router = useRouter();
+  const printButton = useRef<HTMLButtonElement>(null);
+  const reprintButton = useRef<HTMLButtonElement>(null);
+  const packages = dispatch.packageIds.length;
   const [open, setOpen] = useState<Open>();
   const file = useOpenFile();
   const close = () => {
@@ -144,6 +158,28 @@ export function DispatchActionsBar({
             {t('openChallan')}
           </Button>
         )}
+        {allowed.labels && packages > 0 ? (
+          <>
+            <Button
+              ref={printButton}
+              variant="secondary"
+              onClick={() => {
+                setOpen('printLabels');
+              }}
+            >
+              {labels('packages', { count: packages })}
+            </Button>
+            <Button
+              ref={reprintButton}
+              variant="secondary"
+              onClick={() => {
+                setOpen('reprintLabels');
+              }}
+            >
+              {labels('packagesAgain', { count: packages })}
+            </Button>
+          </>
+        ) : null}
         {dispatch.arrivalFileId === null ? null : (
           <Button
             variant="secondary"
@@ -181,6 +217,30 @@ export function DispatchActionsBar({
       ) : null}
       {open === 'cancel' ? (
         <CancelDialog dispatch={dispatch} onClose={close} onDone={done} />
+      ) : null}
+      {open === 'printLabels' ? (
+        <LabelsDialog
+          mode="print"
+          entityId={dispatch.entityId}
+          labelKind="package"
+          ids={dispatch.packageIds}
+          title={labels('printPackagesTitle', { number: dispatch.dispatchNo })}
+          intro={labels('printPackagesIntro', { count: packages })}
+          returnFocusTo={() => [printButton.current]}
+          onClose={close}
+        />
+      ) : null}
+      {open === 'reprintLabels' ? (
+        <LabelsDialog
+          mode="reprint"
+          entityId={dispatch.entityId}
+          labelKind="package"
+          ids={dispatch.packageIds}
+          title={labels('reprintPackagesTitle', { number: dispatch.dispatchNo })}
+          intro={labels('reprintPackagesIntro', { count: packages })}
+          returnFocusTo={() => [reprintButton.current]}
+          onClose={close}
+        />
       ) : null}
     </div>
   );

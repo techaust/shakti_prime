@@ -5,7 +5,7 @@ import { DataGrid, EmptyState, type DataGridColumn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { INGEST_CHANNELS } from '../../screens/contract-values';
-import { oneOf } from '../../screens/audit';
+import { oneOf } from '../../screens/words';
 import { DateTime } from '../date-time';
 
 /**

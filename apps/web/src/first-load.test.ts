@@ -1,0 +1,232 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+import { activeNavId } from './components/shell/nav-entry';
+import { helpScreenOf } from './help/registry';
+import { NAV_ITEMS } from './nav';
+import { SCREENS_WITH_OWN_HELP_KEY, usesOwnHelpKey } from './screens/help';
+
+// What a page's first load may not hold (BLUEPRINT §11.4). The budget in `js-budget.json` notices
+// that a page grew; these tests name the import that made it grow. They follow the static imports
+// of the client files a route reaches, as the build does: a type costs nothing, a part behind
+// `import()` loads later, and a name taken from a file that only passes others on
+// (`@shakti/ui`, `contract-values.ts`) costs the file it comes from.
+
+const src = import.meta.dirname;
+const root = join(src, '..', '..', '..');
+const bos = join(src, 'app', '(bos)');
+
+interface Link {
+  file: string;
+  /** The names taken, or `*` for the whole module. */
+  names: readonly string[] | '*';
+}
+
+interface Module {
+  client: boolean;
+  /** A server action file: the browser gets only its actions' names. */
+  actions: boolean;
+  imports: Link[];
+  /** For a file that does nothing but pass others on: where each name comes from. */
+  barrel: Map<string, Link> | undefined;
+}
+
+function resolveImport(from: string, spec: string): string | undefined {
+  const base =
+    spec === '@shakti/ui'
+      ? join(root, 'packages', 'ui', 'src', 'index.ts')
+      : spec.startsWith('.')
+        ? resolve(dirname(from), spec)
+        : undefined;
+  if (base === undefined) return undefined;
+  return [base, `${base}.tsx`, `${base}.ts`, join(base, 'index.tsx'), join(base, 'index.ts')].find(
+    (path) => /\.tsx?$/.test(path) && existsSync(path) && statSync(path).isFile(),
+  );
+}
+
+const modules = new Map<string, Module>();
+
+function read(file: string): Module {
+  const known = modules.get(file);
+  if (known !== undefined) return known;
+  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
+  const first = source.statements[0];
+  const directive =
+    first !== undefined && ts.isExpressionStatement(first) && ts.isStringLiteral(first.expression)
+      ? first.expression.text
+      : undefined;
+  const imports: Link[] = [];
+  const passedOn = new Map<string, Link>();
+  let ownCode = false;
+  for (const node of source.statements) {
+    if (ts.isImportDeclaration(node)) {
+      const target = resolveImport(file, (node.moduleSpecifier as ts.StringLiteral).text);
+      const clause = node.importClause;
+      if (target === undefined || clause?.phaseModifier === ts.SyntaxKind.TypeKeyword) continue;
+      const bound = clause?.namedBindings;
+      if (bound !== undefined && ts.isNamedImports(bound) && clause?.name === undefined) {
+        const names = bound.elements
+          .filter((e) => !e.isTypeOnly)
+          .map((e) => (e.propertyName ?? e.name).text);
+        if (names.length > 0) imports.push({ file: target, names });
+      } else imports.push({ file: target, names: '*' });
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
+      const target = resolveImport(file, (node.moduleSpecifier as ts.StringLiteral).text);
+      if (target === undefined || node.isTypeOnly) continue;
+      if (node.exportClause !== undefined && ts.isNamedExports(node.exportClause)) {
+        for (const e of node.exportClause.elements) {
+          const link = { file: target, names: [(e.propertyName ?? e.name).text] };
+          if (e.isTypeOnly) continue;
+          passedOn.set(e.name.text, link);
+          imports.push(link);
+        }
+      } else {
+        ownCode = true;
+        imports.push({ file: target, names: '*' });
+      }
+    } else if (!ts.isInterfaceDeclaration(node) && !ts.isTypeAliasDeclaration(node)) {
+      ownCode = true;
+    }
+  }
+  const found: Module = {
+    client: directive === 'use client',
+    actions: directive === 'use server',
+    imports,
+    barrel: ownCode || passedOn.size === 0 ? undefined : passedOn,
+  };
+  modules.set(file, found);
+  return found;
+}
+
+/** The files whose code the browser gets with the first load of a route's files. */
+function firstLoad(entries: readonly string[]): Set<string> {
+  const loaded = new Set<string>();
+  const seen = new Set<string>();
+  const visit = ({ file, names }: Link, inBrowser: boolean) => {
+    const found = read(file);
+    if (found.barrel !== undefined && names !== '*') {
+      for (const name of names) {
+        const link = found.barrel.get(name);
+        if (link !== undefined) visit(link, inBrowser);
+      }
+      return;
+    }
+    if (inBrowser && found.actions) return;
+    const client = inBrowser || found.client;
+    const key = `${client ? 'client' : 'server'} ${file}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (client) loaded.add(relative(root, file).replaceAll('\\', '/'));
+    for (const link of found.imports) visit(link, client);
+  };
+  for (const file of entries) visit({ file, names: '*' }, false);
+  return loaded;
+}
+
+/** The shell every signed-in page loads: the (bos) layout and its error screen. */
+const SHELL = [join(bos, 'layout.tsx'), join(bos, 'error.tsx')];
+
+/** Each signed-in page's files, by its folder under `(bos)`. */
+function pages(dir = bos): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return pages(path);
+    return name === 'page.tsx' ? [path] : [];
+  });
+}
+const PAGES = pages();
+const pageName = (file: string) => `/${relative(bos, dirname(file)).replaceAll('\\', '/')}`;
+/** The pages whose own files bring `module` with the first load. */
+const pagesLoading = (module: string) =>
+  PAGES.filter((file) => firstLoad([file]).has(module))
+    .map(pageName)
+    .sort();
+
+describe('the import walk itself', () => {
+  it('finds the shell, follows the kit by name and stops at a part loaded later', () => {
+    const shell = firstLoad(SHELL);
+    expect(shell).toContain('apps/web/src/components/shell/app-shell.tsx');
+    expect(shell).toContain('packages/ui/src/button.tsx');
+    expect(shell).not.toContain('packages/ui/src/board.tsx');
+    expect(shell).not.toContain('apps/web/src/components/help/help-panel.tsx');
+    expect(PAGES.length).toBeGreaterThan(100);
+  });
+});
+
+describe('the first load of every signed-in page', () => {
+  it('does not hold the menu table: the server draws the menu (nav.ts)', () => {
+    const shell = firstLoad(SHELL);
+    expect(shell).not.toContain('apps/web/src/nav.ts');
+    expect(shell).not.toContain('apps/web/src/help/registry.ts');
+    // The bell loads beside every page, so the table must not hide in its code either.
+    const bell = firstLoad([join(src, 'components', 'notifications', 'notification-bell.tsx')]);
+    expect(bell).toContain('apps/web/src/screens/bell.ts');
+    expect(bell).not.toContain('apps/web/src/nav.ts');
+  });
+
+  it("follows the saved theme without the profile's switches", () => {
+    const shell = firstLoad(SHELL);
+    expect(shell).toContain('apps/web/src/components/theme-sync.tsx');
+    expect(shell).not.toContain('apps/web/src/components/theme.tsx');
+    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual(['/settings/profile']);
+  });
+
+  it("holds the Activity log's tables only where changes and events are named", () => {
+    expect(pagesLoading('apps/web/src/screens/audit.ts')).toEqual([
+      '/admin/activity',
+      '/admin/integrations',
+    ]);
+  });
+});
+
+describe('the contract values a page downloads (contract-values.ts)', () => {
+  const list = 'apps/web/src/screens/contract-values.ts';
+  const areas = readdirSync(join(src, 'screens', 'contract-values-by-area'));
+  const areasOf = (page: string) =>
+    [...firstLoad([join(bos, page, 'page.tsx')])]
+      .filter((file) => file.includes('/contract-values-by-area/'))
+      .map((file) => file.slice(file.lastIndexOf('/') + 1, -'.ts'.length))
+      .sort();
+
+  it('are those of its own areas, since the list only passes them on', () => {
+    expect(areas.length).toBeGreaterThan(30);
+    // A value written in the list itself would send every area to every page that reads one.
+    expect(pagesLoading(list)).toEqual([]);
+    expect(read(join(root, list)).barrel?.size).toBeGreaterThan(200);
+    expect(areasOf('hr/attendance')).toEqual(['attendance']);
+    expect(areasOf('admin/privacy')).toEqual(['privacy']);
+    expect(areasOf('leads')).toEqual(['lead-settings', 'lists']);
+    const most = Math.max(...PAGES.map((file) => areasOf(relative(bos, dirname(file))).length));
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThan(10);
+  });
+});
+
+describe('a menu opened on a press', () => {
+  it('is not in the first load of a grid, whose Columns button opens one', () => {
+    const grid = firstLoad([join(root, 'packages', 'ui', 'src', 'data-grid.tsx')]);
+    expect(grid).toContain('packages/ui/src/deferred-menu.tsx');
+    expect(grid).not.toContain('packages/ui/src/dropdown-menu.tsx');
+  });
+
+  it('is in no working page: the Views menu and the rows fetch theirs too', () => {
+    // The design preview draws the open menu itself.
+    expect(pagesLoading('packages/ui/src/dropdown-menu.tsx')).toEqual(['/design']);
+    expect(pagesLoading('apps/web/src/components/screens/views-dialogs.tsx')).toEqual([]);
+  });
+});
+
+describe('the ? key, told apart by address instead of by the menu table', () => {
+  it('agrees with the menu for every screen of it, and for the pages under each', () => {
+    for (const item of NAV_ITEMS) {
+      for (const path of [item.href, `${item.href}/0199`, `${item.href}x`]) {
+        expect({ path, own: usesOwnHelpKey(path) }).toEqual({
+          path,
+          own: SCREENS_WITH_OWN_HELP_KEY.some((s) => activeNavId(path, NAV_ITEMS) === s.screen),
+        });
+      }
+    }
+    expect(helpScreenOf('/converting')).toBe('converting');
+  });
+});
