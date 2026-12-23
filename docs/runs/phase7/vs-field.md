@@ -469,3 +469,87 @@ With findings 1 to 4 fixed, no screen is under 8 but for what the report already
 **Sound:** the four looks, with the contrast of every pair tested; no word past the edge but findings 3 and 11; no target under 44 px; every box and button with a name; one way back; no coordinate, whole phone number or id on a page. The slice changes only `apps/field` and documents. Its typecheck, its lint and the copy lint pass, and `phase4.md` says what the code does. `check-doc-links.py` names one orphan, the run file of `vs-kit`, which is not this slice's.
 
 **Not checked:** a real phone, and so sunlight, a glove, TalkBack itself, the keyboard over the foot, the camera, the fingerprint, Android's own Back and the launch window; axe, `js-budget` and Lighthouse, which do not reach this app; the native build and Metro's bundle; the security suite, `pnpm build` and the web's journeys, since the slice has no server or web code. Check in, Claims and To check were not scored: they are part two's.
+
+### 24-12-2026, seat 12, lane 790: the check of the fixes
+
+**Verdict: yes, the slice may be prepared for the merge; nothing has to be mended first.** Findings 1 to 14 are closed, and so is the added fault. I found no way left to write a record to the wrong job. Two low findings are new, both for a follow-up. The owner's `checks-ok` is still needed, as the report says.
+
+**Finding 1, each way in.** From the code, the field app has these (`grep` for `Modal`, `Question`, `More` and `capture.Camera`): eleven questions and sheets that belong to a page, one question over the code page, five cameras. Alerts open the job's page or Today only.
+
+How it was run: the real app, router, lock, sync and store, with an office in memory, as the slice's route tests have it; two jobs in the same state, so a question of one also fits the other. For each pair the thing was opened on job A, the way was taken, everything that would answer it was pressed wherever it stood in the tree, and the outbox and the drafts were read with the job each names. That is 14 things by 14 ways, 196 pairs. **None wrote anything to B.** With the two files of the fix put back to the old code, the same probe did write "step done" to B, so it can see the fault.
+
+| Way in | The nine questions and the sheet of a job (step done, visit done, More, checklist sent, survey submitted, photo off ×3, signature cleared or again) | The cameras of the survey, the checklist and a delivery | Sign out, in Settings |
+|---|---|---|---|
+| An alert of B | closed; nothing done | out of sight on A's own page, still A's; not on B | closed |
+| A second alert (B, A, B), and two at once | closed on A too; the last alert wins | the same | closed |
+| An alert, then the same work on B | closed | gone; B's page has none | closed |
+| The phone's Back | closes it first; A's page stays | the slice's own test, with the real camera: the camera first, and it waits while a photo is kept | closed |
+| A link to B's page, or B's work straight from A's | closed | gone | closed |
+| The bar, then Today, then B | closed | out of sight, still A's | closed once Settings is left |
+| Lock and unlock | gone; opens on Today | gone | gone |
+| An alert while locked | gone; opens on B | gone | gone |
+| Screen off and on | stays, on A; its answer is A's | stays, on A; its photo is A's | stays |
+| Signed out from another place | gone, with the drafts kept | gone | gone |
+| The code asked, an alert under it | put away, then closed | stays under the code page, still A's | put away, then closed |
+| The office takes the job away | gone from sight (see N2) | gone from sight (see N2) | stays; it is of no job |
+| The office puts the job on hold | those of the checklist and the survey go, and so does "Clear it"; step done, visit done, More, a delivery's photo and "Take it again" stay, all A's | stays; its photo is A's | stays |
+
+The header's Back cannot be pressed under a question or a camera. Beside the pairs:
+- **An answer on its way as the alert comes** (the store held back after "Mark it done", "Send it" and "Submit it"): B's page opens with nothing on it, and the record lands on A, for a step, a visit, a checklist and a survey.
+- **A photo on its way** (shutter pressed, the alert, the same page of B opened, then the picture and later the place arrive): the photo and its place go to A, for all three cameras; B's page shows no photo.
+- **A survey's answers** typed on A go to A each time the page is left.
+- **Check in and Claims:** their cameras are kept to their place and their spend by the slice's own test, which I read; I did not run them against every way. The question over the code page signs the phone out and is of no job.
+
+**Findings 2, 3 and 4, seen.** A stand-in of my own, made as the builder's (the app's screens bundled with esbuild, drawn in Chromium in Inter), with the code before and after side by side: light, dark, both with higher contrast, and twice the text light and dark at 360 by 780, then twice the text at 320 by 568.
+
+| # | Before | After |
+|---|---|---|
+| 2 | "Nothing for you to do now", main button Directions, right above the visit of yesterday; Today does not name it | "Now: mark the visit of 22-12-2026 done", main button "Mark the visit done"; Today has it first under "Waits for you", or under the day's line when there is a visit today. Right in all seven |
+| 3 | the answer 60 is not on the screen | 60 stands at the right, its long name on two lines; right in all looks |
+| 4 | at 320 by 568 and twice the text the picture is 23 px high | 129 px, with the note, Cancel and the shutter whole; at 360 it is 413 px, 279 before |
+
+**The others:** all closed, by the code, its test and, where it can be seen, a picture.
+- **5:** the question's box ends at 548 of 568 px, clear of the phone's buttons; it ended at 568.
+- **6:** the earlier job's survey is handed over; seen in my runs too, by a link from one survey to the other.
+- **7:** `again` goes back when the page is left; its test walks it.
+- **8:** the ground is no button and still closes at a press. What TalkBack says is not shown.
+- **9:** the sentence names the form and the 30 days.
+- **10:** the three buttons are one height at 320 px, on three jobs.
+- **11:** "Check in", "To check" and "Outlet" are whole at 320 px.
+- **12:** the hour and the photo's name are read once in the tree, and the double stop is gone.
+- **13:** closed with 1; no question of A is left in the tree.
+- **14:** More has no signature at the installation; it is there at the handover, or with a visit booked for it.
+- **The added fault:** after signing with no signal the job goes on to "Mark it done"; my runs of "step done" all pass that way.
+
+**The tests:** none removed, skipped or weaker. In `job-screens.test.tsx` the signature is opened from its row instead of More, because the visit that is now booked puts it there; both end in the same check. The spoken lines of `today-screen.test.tsx` are still compared whole. The two stand-ins in `setup.ts` are as the first review saw them, the file is untouched by this round, and what that review says of them holds: a small map, and a call that always answers yes. Nothing in them speaks against `checks-ok`.
+
+**New findings**
+
+| # | Severity | Where | What a person meets | Smallest fix |
+|---|---|---|---|---|
+| N1 | low, confirmed by a run | `apps/field/src/capture/device.tsx:155`, `FullCamera` | The authenticator code is asked while a camera is open. The phone's Back should leave the app; instead the first press closes the camera under the code page, out of sight, and only the second leaves. The camera listens again at each drawing, since `onCancel` is new each time, and so comes before the code page. Nothing is written or lost. It was there before this round | do not listen while `CoveredContext` is true |
+| N2 | low, confirmed by a run | `job-screen.tsx`, `checklist-screen.tsx` and the like: the question is not drawn when the job is missing, so nothing closes it | The office takes a job away while its question or camera is open, and gives it back while that page still shows: the question or the camera opens again by itself. It is of the same job, and the person still has to press | set `asked`, `asking` and `camera` back when the job is not there |
+
+**Scores.** Points 6 and 7 have none, as before: no session can check them here. Seven screens moved, and I agree with the builder's count but for the camera's 4.
+
+| Screen | 1 | 2 | 3 | 4 | 5 | 8 | 9 | 10 | What keeps it from ten |
+|---|---|---|---|---|---|---|---|---|---|
+| Sign in | 10 | 10 | 10 | 10 | 10 | 9 | 10 | 9 | at twice the text Sign in is under the first screen |
+| Choose and confirm a PIN | 10 | 10 | 10 | 10 | 10 | 9 | not drawn | 9 | at twice the text on a small phone the box is under a page of words |
+| Type the PIN | 10 | 10 | 10 | 8 | 10 | 9 | 9 | 8 | no way to the email but five wrong tries |
+| Authenticator code | 10 | 10 | 8 | 10 | 10 | 10 | not drawn | 8 | Continue is silent until six digits |
+| Update the app | 10 | 10 | 10 | 10 | 10 | 8 | not drawn | 9 | no journey; the button is cut by the fold at twice the text on a small phone |
+| Today | 9 | 10 | 10 | 10 | 10 | 10 | 9 | 9 | the day line's own measures; a long reason pushes the jobs far down |
+| Settings | 10 | 10 | 9 | 10 | 10 | 9 | 9 | 9 | the look before the work |
+| The job | 9 | 10 | 10 | 10 | 10 | 10 | 8 | 9 | the step line's own measures; no pump size and nothing left over, as reported; a tall open step |
+| Camera | 9 | 9 | 10 | 9 | 10 | 8 | 9 | 9 | N1; no real camera |
+| Survey | 8 | 10 | 10 | 10 | 10 | 10 | 8 | 9 | the well's own measures; a long page at twice the text |
+| Checklist | 10 | 10 | 10 | 10 | 10 | 10 | 8 | 9 | the office's reason does not lead to its item |
+| Material | 10 | 10 | 9 | 10 | 10 | 9 | 8 | 9 | with two deliveries the main button does not say in sight which one it is for |
+| Signature | 9 | 10 | 9 | 10 | 10 | 9 | 8 | 9 | drawn with a made-up line; no "Cannot sign with a finger" |
+
+**For the lead to accept or turn:** the checklist of `visual-build.md` asks for 9 or more at point 10, and two screens stand at 8. Type the PIN needs a way to the email in `src/auth`, which is not this slice's. The code page's silent Continue is held so by a test of `sr1-sessions-lockout`. Neither moved in this round, and both were in the report from the start.
+
+**Checks:** `pnpm --filter @shakti/field test` 50 suites, 591 tests passed; its typecheck and `eslint apps/field --max-warnings 0` pass. The probe files are out of the tree again and the two files put back are as they were.
+
+**Not checked:** a real phone, and so TalkBack, the camera itself, Android's own window of a question, the keyboard and sunlight; links from outside the app, which I opened through the router and not through Android; a question's colours in light, where my stand-in drew it dark; the code page's question as a picture; Sign in, the PIN pages, Update the app and Settings, whose scores are carried over from the first review, with the code page's 5 raised for the words of 9; axe, `js-budget` and Lighthouse; the native build, `pnpm build`, the security suite and the web's journeys, since no server or web code changed.
