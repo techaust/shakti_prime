@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 15, Opus 5.6 at high (lanes 455 and 502 to the early check, lane 536 to done) |
-| State | prepped on `origin/fix/fu-papers` `68e69792d` (seat 10, lane 640) |
-| Next step | the lead merges after fu-papers and opens the pull request; CI's run compares the pictures |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0439 and 0440 there) |
+| Next step | none |
 
 ## Brief
 When live voice, speech or transcription fails, the screen blames the network or says nothing. Read the V1, V2, VC1 and A2 run files and INCIDENTS §17 and §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.

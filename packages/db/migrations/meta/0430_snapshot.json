@@ -1,6 +1,6 @@
 {
-  "id": "3bc78a71-8200-4c67-b371-7e30c4c35492",
-  "prevId": "fd03bbc3-0e3f-47b6-863f-ccd46353a33d",
+  "id": "0f0934be-2482-46c9-8643-7f8be8e4c3c3",
+  "prevId": "ae6a069e-cc75-49f4-86be-133876636487",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -28542,36 +28542,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "transcript_failure": {
-          "name": "transcript_failure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "transcript_failed_at": {
-          "name": "transcript_failed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "transcript_requested_at": {
-          "name": "transcript_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "summary_claim_id": {
-          "name": "summary_claim_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "summary_claimed_until": {
-          "name": "summary_claimed_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "call_id": {
           "name": "call_id",
           "type": "uuid",
@@ -28874,18 +28844,6 @@
         "provider_calls_duration_check": {
           "name": "provider_calls_duration_check",
           "value": "\"provider_calls\".\"duration_s\" is null or \"provider_calls\".\"duration_s\" between 0 and 14400"
-        },
-        "provider_calls_transcript_failure_check": {
-          "name": "provider_calls_transcript_failure_check",
-          "value": "\"provider_calls\".\"transcript_failure\" is null or \"provider_calls\".\"transcript_failure\" in ('service_unavailable', 'timed_out', 'unreadable', 'day_limit', 'switched_off', 'too_long', 'not_wav', 'recording_gone')"
-        },
-        "provider_calls_transcript_failed_check": {
-          "name": "provider_calls_transcript_failed_check",
-          "value": "(\"provider_calls\".\"transcript_failure\" is null) = (\"provider_calls\".\"transcript_failed_at\" is null) and (\"provider_calls\".\"transcript_failure\" is null or (\"provider_calls\".\"status\" = 'completed' and \"provider_calls\".\"transcript_file_id\" is null)) and (\"provider_calls\".\"transcript_requested_at\" is null or \"provider_calls\".\"status\" = 'completed')"
-        },
-        "provider_calls_summary_claim_check": {
-          "name": "provider_calls_summary_claim_check",
-          "value": "(\"provider_calls\".\"summary_claim_id\" is null) = (\"provider_calls\".\"summary_claimed_until\" is null) and (\"provider_calls\".\"summary_claim_id\" is null or \"provider_calls\".\"status\" = 'completed')"
         }
       },
       "isRLSEnabled": false

@@ -54,6 +54,7 @@ import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+import { ensureTallyCheckJourneys } from './tally-checks';
 // HR3 incentives
 import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
@@ -1025,6 +1026,9 @@ const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?
 // TC3: the reconciliation journeys' receipts waiting in the review queue.
 progress('the reconciliation journeys');
 const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
+// TC2: a held Tally check per project for the Executive, on those journeys' connector.
+progress('the Tally checks journeys');
+await ensureTallyCheckJourneys();
 // FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
 progress('the collections journeys');
 const collections = await ensureCollectionsJourneys(

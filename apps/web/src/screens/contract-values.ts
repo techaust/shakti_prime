@@ -52,6 +52,7 @@ export {
   VOICE_SESSION_MODE_VALUES,
   VOICE_COMMAND_STATE_VALUES,
   CALL_TRANSCRIPT_FAILURE_VALUES,
+  CLICK_TO_DIAL_FLAG,
 } from './contract-values-by-area/calls';
 
 // WhatsApp and a company's channels.
@@ -68,6 +69,8 @@ export {
   WHATSAPP_TEMPLATE_PURPOSES,
   WHATSAPP_MILESTONES,
   WHATSAPP_LIVE_MILESTONE_VALUES,
+  WHATSAPP_TEMPLATE_HEADERS,
+  WHATSAPP_BUTTON_KINDS,
 } from './contract-values-by-area/messaging';
 
 // Quotes, orders, targets and commission.

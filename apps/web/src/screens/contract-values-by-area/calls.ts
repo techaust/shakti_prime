@@ -93,3 +93,6 @@ export const CALL_TRANSCRIPT_FAILURE_VALUES = [
   'not_wav',
   'recording_gone',
 ] as const satisfies readonly CallTranscriptFailure[];
+
+/** The flag that turns calling from the screen on or off (`admin.flag.set`). */
+export const CLICK_TO_DIAL_FLAG = 'calls.click_to_dial';
