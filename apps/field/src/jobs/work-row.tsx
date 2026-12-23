@@ -69,9 +69,7 @@ function SurveyRow({ records, project, now, onPress }: WorkRowProps) {
             : answered(total - surveyLeft(survey, typed).length, total)
       }
       state={
-        sent || survey.submitWaiting
-          ? stateOf(t('survey.state'), 'success', 'done')
-          : undefined
+        sent || survey.submitWaiting ? stateOf(t('survey.state'), 'success', 'done') : undefined
       }
       onPress={onPress}
     />

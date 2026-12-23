@@ -41,6 +41,12 @@ export const dayAndHour = (at: Date | string | number): string =>
 export const whenOf = (at: Date | string | number, now: Date): string =>
   dayKey(at) === dayKey(now) ? t('dates.today', { hour: hourOf(at) }) : dayAndHour(at);
 
+/** When what a person fills in was last kept: `Saved at 15:52`, with its day when not today. */
+export const savedAt = (at: Date | string | number, now: Date): string =>
+  dayKey(at) === dayKey(now)
+    ? t('dates.savedToday', { hour: hourOf(at) })
+    : t('dates.savedOn', { day: dayOf(at), hour: hourOf(at) });
+
 /** The day with its name, `Wednesday 23-12-2026`. */
 export function namedDay(at: Date | string | number): string {
   const name = DAYS[new Date(`${dayKey(at)}T00:00:00.000Z`).getUTCDay()] ?? 'sunday';

@@ -52,8 +52,7 @@ export function usePhoto(photoId: string): PhotoNow | undefined {
               { fileId: photoId, uri: undefined, takenAt: undefined }
             : {
                 fileId: row.fileId,
-                uri:
-                  row.fileId === null && row.lastReason !== PHOTO_MISSING ? row.uri : undefined,
+                uri: row.fileId === null && row.lastReason !== PHOTO_MISSING ? row.uri : undefined,
                 takenAt: row.takenAt,
               },
         );

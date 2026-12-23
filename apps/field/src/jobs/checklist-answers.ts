@@ -14,7 +14,9 @@ export const WORDS_MAX = 500;
 
 export const NOTHING_ANSWERED: ChecklistDraft = { answers: {}, typed: {} };
 
-const isEmpty = (draft: ChecklistDraft): boolean =>
+/** Whether anything was answered or changed on this phone since the checklist was opened. */
+const untouched = (draft: ChecklistDraft): boolean => draft.at === undefined && holdsNothing(draft);
+export const holdsNothing = (draft: ChecklistDraft): boolean =>
   Object.keys(draft.answers).length === 0 && Object.keys(draft.typed).length === 0;
 
 /** A typed number, a comma read as a point; undefined for anything else. */
@@ -24,10 +26,7 @@ function numberOf(typed: string): number | undefined {
 }
 
 /** The bounds of a number, in words: under its box, and in what is wrong with it. */
-export function boundsOf(
-  item: ChecklistItem,
-  of: 'hint' | 'wrong' = 'hint',
-): string | undefined {
+export function boundsOf(item: ChecklistItem, of: 'hint' | 'wrong' = 'hint'): string | undefined {
   const { min, max } = item;
   const between = of === 'hint' ? 'checklist.between' : 'checklist.wrong.between';
   const atLeast = of === 'hint' ? 'checklist.atLeast' : 'checklist.wrong.atLeast';
@@ -63,10 +62,8 @@ export function problemOf(item: ChecklistItem, draft: ChecklistDraft): string | 
 export const typedWrong = (item: ChecklistItem, draft: ChecklistDraft): boolean =>
   item.kind === 'number' && (draft.typed[item.key] ?? '').trim() !== '';
 
-export const answeredCount = (
-  items: readonly ChecklistItem[],
-  draft: ChecklistDraft,
-): number => items.filter((item) => problemOf(item, draft) === undefined).length;
+export const answeredCount = (items: readonly ChecklistItem[], draft: ChecklistDraft): number =>
+  items.filter((item) => problemOf(item, draft) === undefined).length;
 
 /** The answers as the office takes them, once no item has a problem. */
 export function answersOf(
@@ -114,7 +111,7 @@ export function earlierAnswers(
 
 /** What the form holds: what was changed on this phone, or else the answers that came back. */
 export const formOf = (kept: ChecklistDraft, earlier: ChecklistDraft): ChecklistDraft =>
-  isEmpty(kept) ? earlier : kept;
+  untouched(kept) ? earlier : kept;
 
 /** Every photo the office already has of a step's checks: none of them is uploaded again. */
 export const officePhotos = (inspections: readonly Inspection[]): string[] =>

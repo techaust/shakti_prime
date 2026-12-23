@@ -68,9 +68,7 @@ function Frame({
     <SafeAreaView edges={barBelow ? ABOVE_THE_BAR : ALL} className="flex-1 bg-surface">
       <KeyboardAvoidingView behavior="padding" className="flex-1">
         <ScrollView
-          {...(scroll === undefined
-            ? {}
-            : { ref: scroll.scroller, innerViewRef: scroll.inside as RefObject<never> })}
+          {...(scroll === undefined ? {} : { ref: scroll.scroller, innerViewRef: scroll.inside })}
           className="flex-1"
           contentContainerClassName="gap-4 px-4 pt-4 pb-6"
           keyboardShouldPersistTaps="handled"

@@ -92,10 +92,7 @@ export async function readJobRecords(engine: SyncEngine): Promise<JobRecords> {
       ...(JSON.parse(String(r._getRaw('record'))) as T),
       id: r.id,
     }));
-  const companies = await db
-    .get(SYNC_TABLES.reference)
-    .query(Q.where('kind', 'company'))
-    .fetch();
+  const companies = await db.get(SYNC_TABLES.reference).query(Q.where('kind', 'company')).fetch();
   const signatures = await db.get<SignatureModel>(SYNC_TABLES.signatures).query().fetch();
   const waiting = await engine.waitingCommands();
   const held = new Set(

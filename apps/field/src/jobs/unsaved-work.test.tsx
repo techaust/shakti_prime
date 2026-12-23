@@ -27,7 +27,8 @@ import {
 import { memoryDatabase } from '../test/memory-database';
 import { ChecklistScreen } from './checklist-screen';
 import { recordSignature, saveSurveyAnswers, submitSurvey } from './job-actions';
-import { SURVEY_FIELDS, SurveyScreen } from './survey-screen';
+import { SURVEY_FIELDS } from './survey-answers';
+import { SurveyScreen } from './survey-screen';
 import { TodayScreen } from './today-screen';
 import { unsavedWork } from './unsaved-work';
 

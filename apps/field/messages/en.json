@@ -118,8 +118,12 @@
     "email": "Email",
     "versionLabel": "App version",
     "askSignOut": "Sign out of this phone?",
-    "kept": "{changes, plural, one {# change} other {# changes}} and {photos, plural, one {# photo} other {# photos}} are not sent yet. They stay on this phone and are sent once you sign in here again.",
-    "signOutYes": "Sign out"
+    "keptBoth": "{changes, plural, one {# change} other {# changes}} and {photos, plural, one {# photo} other {# photos}} are not sent yet. They stay on this phone and are sent once you sign in here again.",
+    "keptChanges": "{count, plural, one {# change is not sent yet. It stays on this phone and is} other {# changes are not sent yet. They stay on this phone and are}} sent once you sign in here again.",
+    "keptPhotos": "{count, plural, one {# photo is not sent yet. It stays on this phone and is} other {# photos are not sent yet. They stay on this phone and are}} sent once you sign in here again.",
+    "signOutYes": "Sign out",
+    "phone": "This phone",
+    "unsavedShort": "Not saved yet: {work}. This phone keeps it for you for 30 days, and nobody else can see it."
   },
   "update": {
     "title": "Update the app",
@@ -436,6 +440,7 @@
     "directions": "Directions",
     "aJob": "Job",
     "missingWhy": "It may have been given to someone else. Your work that was not sent yet is kept on this phone.",
+    "backToJob": "Back to the job",
     "toToday": "Go to Today",
     "backTo": "Back to {place}",
     "line": "{name}. {number}",
@@ -560,8 +565,6 @@
     "state": "Submitted",
     "readOnly": "This job is not in progress, so the survey cannot be changed now.",
     "count": "{done} of {total} answered.",
-    "savedAt": "Saved. {when}",
-    "savedPhone": "Kept on this phone.",
     "depths": "The well",
     "depthsWhy": "Each number on the picture is the box with the same number.",
     "pump": "The pump and the pipe",
@@ -608,7 +611,11 @@
       "monthlyUnitsKwh": "Type the units from the electricity bill.",
       "roofAreaSqm": "Type the area, in square metres.",
       "sanctionedLoadKw": "Type the load from the electricity bill, in kW."
-    }
+    },
+    "pictureGround": "Ground",
+    "pictureRest": "Water at rest",
+    "picturePumping": "While pumping",
+    "pictureOutlet": "Outlet"
   },
   "checklist": {
     "title": "{step} checklist",
@@ -632,7 +639,6 @@
     "sentBack": "Sent back: {reason}",
     "waiting": "Waiting to be sent",
     "aList": "Checklist",
-    "items": "The checklist",
     "noneWhy": "The office has set no checklist for this step.",
     "takeAnother": "Take another photo",
     "takeName": "Take a photo: {item}",
@@ -650,7 +656,6 @@
     "answersSent": "What was sent",
     "noAnswer": "Not answered",
     "count": "{done} of {total} answered.",
-    "savedAt": "Kept. {when}",
     "cannotNow": "This checklist cannot be filled in now.",
     "cannotNowWhy": "Its step is done, or the job is not in progress.",
     "leftOut": "{count, plural, one {# item still needs an answer. It is marked in red.} other {# items still need an answer. Each is marked in red.}}",
@@ -662,7 +667,9 @@
       "between": "Type a number between {min} and {max}.",
       "atLeast": "Type {min} or more.",
       "atMost": "Type {max} or less."
-    }
+    },
+    "earlier": "Sent back before",
+    "sentOn": "Sent. {when}"
   },
   "material": {
     "title": "Material",
@@ -705,7 +712,8 @@
     "photoOf": "Photo of the material",
     "recordNamed": "Record the arrival of delivery {number}",
     "photographNamed": "Photograph the material of delivery {number}",
-    "held": "This job is not in progress, so an arrival cannot be recorded now."
+    "held": "This job is not in progress, so an arrival cannot be recorded now.",
+    "more": "Other deliveries"
   },
   "signature": {
     "title": "Customer's signature",
@@ -734,7 +742,7 @@
     "signed": "Signed",
     "signedWaits": "It is kept on this phone and sent when you have signal.",
     "signedSent": "The office has it.",
-    "signedCheck": "The office did not take it. Open To check to see why.",
+    "signedCheck": "The office did not take the last signature. Open To check to see why, before you take another.",
     "picture": "The customer's signature",
     "pictureGone": "The picture is with the office. This phone no longer keeps it.",
     "by": "Signed by",
@@ -748,7 +756,8 @@
   "drafts": {
     "notKept": "The phone could not keep what you have typed or photographed here. It may be full: free some space, and leave the app open until this message goes.",
     "lost": "A form you had not saved is no longer on this phone. The phone keeps one for 30 days after you sign out. Fill it in again if it is still needed.",
-    "lostRead": "OK"
+    "lostRead": "OK",
+    "notDone": "The phone could not keep this. It may be full: free some space, then try again."
   },
   "photos": {
     "noPosition": "No position: location was off or not found. The photo is kept with its time.",
@@ -757,12 +766,12 @@
     "removeShort": "Remove",
     "removeNamed": "Remove {photo}",
     "number": "Photo {number}",
-    "askRemove": "Remove {photo}?",
-    "askRemoveTitle": "Remove this photo?",
     "askRemoveWhy": "It is taken off this phone and does not go to the office.",
     "askRemoveSent": "The office no longer counts it as a photo of this site.",
     "removeYes": "Remove the photo",
-    "removeNo": "Keep it"
+    "removeNo": "Keep it",
+    "askRemoveLeftOut": "It is left out of the checklist you send. The office keeps the earlier one.",
+    "askRemoveTitle": "Remove this photo?"
   },
   "uploads": {
     "heading": "Photos",
@@ -800,7 +809,9 @@
     },
     "named": "{name} {day}",
     "dayAndHour": "{day} at {hour}",
-    "today": "Today at {hour}"
+    "today": "Today at {hour}",
+    "savedToday": "Saved at {hour}",
+    "savedOn": "Saved on {day} at {hour}"
   },
   "parts": {
     "close": "Close"

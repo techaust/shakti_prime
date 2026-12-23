@@ -91,7 +91,9 @@ function visitNote(records: JobRecords, slots: readonly Slot[], now: Date): stri
 function doneNote(step: Step): string {
   if (step.state === 'skipped') return t('jobs.stepSkipped');
   if (step.state !== 'done') return t('jobs.stepWaiting');
-  return step.doneAt === null ? t('jobs.stepDone') : t('jobs.stepDoneOn', { day: dayOf(step.doneAt) });
+  return step.doneAt === null
+    ? t('jobs.stepDone')
+    : t('jobs.stepDoneOn', { day: dayOf(step.doneAt) });
 }
 
 /**
@@ -136,8 +138,7 @@ export function lineOf(records: JobRecords, project: Project, now: Date): LineSt
       state: done ? 'done' : slot.id === next?.id ? 'open' : 'later',
       title: name === '' ? t('jobs.aVisit') : name,
       note: visitNote(records, [slot], now),
-      work:
-        !done && slot.subsidyStage === 'survey' ? [surveyWork(records, project.id)] : [],
+      work: !done && slot.subsidyStage === 'survey' ? [surveyWork(records, project.id)] : [],
     };
   });
   const line = [...ofSteps, ...ofVisits];

@@ -9,7 +9,7 @@ export { Field, Mark, PasswordField } from './field';
 export { Icon, type IconName } from './icon';
 export { Logo } from './logo';
 export { More, type MoreItem } from './more-sheet';
-export { Actions, Door, Page, Screen, usePageScroll, type Part } from './page';
+export { Actions, Door, Page, Screen, usePageScroll, type PageScroll, type Part } from './page';
 export { Progress } from './progress';
 export { Question } from './question';
 export { ActionRow, OpenRow, Rows } from './rows';

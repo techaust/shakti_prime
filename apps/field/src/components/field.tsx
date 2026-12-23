@@ -7,11 +7,11 @@ import { Icon } from './icon';
 interface FieldProps extends Omit<TextInputProps, 'className'> {
   label: string;
   /** The number of its place on the picture beside the boxes; the label says it all without it. */
-  mark?: number;
+  mark?: number | undefined;
   /** What to type, under the box. */
-  hint?: string;
+  hint?: string | undefined;
   /** What the number is counted in, in the box after it: "m", "litres an hour". */
-  unit?: string;
+  unit?: string | undefined;
   /** What stands before what is typed: "₹". */
   before?: string;
   /** What is wrong with this answer and what to do; it takes the hint's place. */

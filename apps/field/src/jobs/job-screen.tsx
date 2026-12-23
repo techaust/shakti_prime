@@ -12,6 +12,7 @@ import {
   Fact,
   Facts,
   More,
+  Notice,
   Page,
   Question,
   Section,
@@ -23,7 +24,7 @@ import { hasDirections, openDirections } from '../navigation/maps';
 import { useSyncEngine } from '../sync/sync-context';
 import { answeredCount, NOTHING_ANSWERED } from './checklist-answers';
 import { markStepDone, markVisitDone } from './job-actions';
-import { localSurvey, stepsOf, useJobRecords, type JobRecords } from './job-records';
+import { localSurvey, type stepsOf, useJobRecords, type JobRecords } from './job-records';
 import { checklistName, deliveryName, jobName, stepName, visitName, visitWhen } from './names';
 import { nextWork, type NextWork } from './next-work';
 import { lineOf, workOfJob, type LineStep, type Work } from './job-line';
@@ -68,6 +69,7 @@ export function JobScreen({
   const records = useJobRecords(engine, version);
   const [asked, setAsked] = useState<Asked | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  const [full, setFull] = useState(false);
   const time = now();
   const next = nextWork(records, projectId, time);
   const survey = useDraft(engine, 'survey', projectId, NOTHING_TYPED).value;
@@ -119,7 +121,14 @@ export function JobScreen({
             milestoneKey: asked.step.key,
           })
     )
-      .catch(() => undefined)
+      .then(
+        () => {
+          setFull(false);
+        },
+        () => {
+          setFull(true);
+        },
+      )
       .finally(() => {
         setPending(false);
         setAsked(undefined);
@@ -196,6 +205,7 @@ export function JobScreen({
         ) : undefined
       }
     >
+      {full ? <Notice>{t('drafts.notDone')}</Notice> : null}
       <NextBand
         next={next}
         count={
@@ -469,9 +479,7 @@ function NextBand({
       return (
         <Band
           tone={next.state === 'on_hold' ? 'others' : 'plain'}
-          title={t(
-            next.state === 'on_hold' ? 'nextWork.onHoldPlain' : `nextWork.${next.state}`,
-          )}
+          title={t(next.state === 'on_hold' ? 'nextWork.onHoldPlain' : `nextWork.${next.state}`)}
           detail={next.reason ?? undefined}
         />
       );
@@ -528,11 +536,7 @@ function NextBand({
       }
       if (whom.on === 'visit') {
         return (
-          <Band
-            tone="plain"
-            title={t('jobs.band.visit')}
-            detail={visitWhen(whom.slot, now)}
-          />
+          <Band tone="plain" title={t('jobs.band.visit')} detail={visitWhen(whom.slot, now)} />
         );
       }
       return (

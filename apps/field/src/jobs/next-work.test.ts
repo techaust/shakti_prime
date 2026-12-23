@@ -228,7 +228,15 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
     'a handover signed on this phone',
     job({
       milestones: [step('handover', 1)],
-      signatures: [{ projectId: JOB, signerName: 'Bhanwar Lal', recordedAt: at(-1), photoId: 'p', state: 'sent' }],
+      signatures: [
+        {
+          projectId: JOB,
+          signerName: 'Bhanwar Lal',
+          recordedAt: at(-1),
+          photoId: 'p',
+          state: 'sent',
+        },
+      ],
     }),
     'step done: handover',
   ],
@@ -236,7 +244,15 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
     "another job's signature is not this one's",
     job({
       milestones: [step('handover', 1)],
-      signatures: [{ projectId: 'other', signerName: 'Shanti', recordedAt: at(-1), photoId: 'p', state: 'sent' }],
+      signatures: [
+        {
+          projectId: 'other',
+          signerName: 'Shanti',
+          recordedAt: at(-1),
+          photoId: 'p',
+          state: 'sent',
+        },
+      ],
     }),
     'signature',
   ],

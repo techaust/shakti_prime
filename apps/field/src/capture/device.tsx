@@ -2,14 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentType } from 'react';
-import {
-  ActivityIndicator,
-  BackHandler,
-  Linking,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, BackHandler, Linking, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Actions, Body, Button, Notice } from '../components/ui';
 import { t } from '../i18n';
