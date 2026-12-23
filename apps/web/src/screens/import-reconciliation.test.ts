@@ -58,6 +58,7 @@ describe('the reconciliation of an import', () => {
       'Not added,2',
       '"Checked, not added yet",0',
       '"Added, then taken back",0',
+      '"Kept, because it is in use",0',
       'Something required was missing,1',
       'The phone number was wrong,1',
       '',

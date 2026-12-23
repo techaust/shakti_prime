@@ -14,4 +14,5 @@ Bring in many records at once from a spreadsheet, such as leads, customers, vend
 - The check says when a row may already be on your list. Look at those rows before you add them.
 - Download the rows to correct, correct them in that file, and import it again.
 - Opening stock is added once. Correct every row of its file before you add any.
-- An import can be taken back. The question before it says what is removed and what stays.
+- An import can be taken back. The question before it says what is removed and what stays. A record that is in use stays, and the counts say how many were kept.
+- An items file can be added again after it was taken back. Its items go back on sale. An item somebody took out of sale stays out.
