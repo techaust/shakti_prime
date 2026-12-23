@@ -104,24 +104,20 @@ export async function listPaymentsDue(
         : sql``;
   const pattern = input.q === undefined ? null : containsPattern(input.q);
   const digits = input.q === undefined ? undefined : phoneDigits(input.q);
-  const search =
-    pattern === null
-      ? sql``
-      : sql`where p.number_found
-          or exists (select 1 from accounts a where a.id = p.account_id and a.name ilike ${pattern})
+  // Digits are part of a phone or of an order's number; anything else may be a name or a village.
+  const byCustomer =
+    digits === undefined
+      ? sql`exists (select 1 from accounts a where a.id = p.account_id and a.name ilike ${pattern})
           or exists (select 1 from customer_sites cs
                       where cs.account_id = p.account_id and cs.archived_at is null
                         and cs.village ilike ${pattern})
           or exists (select 1 from account_contacts ac join contacts c on c.id = ac.contact_id
-                      where ac.account_id = p.account_id and c.name ilike ${pattern})
-          ${
-            digits === undefined
-              ? sql``
-              : sql`or exists (select 1 from account_contacts ac
-                                 join contact_phones ph on ph.contact_id = ac.contact_id
-                                where ac.account_id = p.account_id
-                                  and right(ph.e164, ${digits.length}::int) = ${digits})`
-          }`;
+                      where ac.account_id = p.account_id and c.name ilike ${pattern})`
+      : sql`exists (select 1 from account_contacts ac
+                      join contact_phones ph on ph.contact_id = ac.contact_id
+                     where ac.account_id = p.account_id
+                       and right(ph.e164, ${digits.length}::int) = ${digits})`;
+  const search = pattern === null ? sql`` : sql`where p.number_found or ${byCustomer}`;
 
   const inView: Record<PaymentsDueView, SQL> = {
     long_late: sql`f.days > ${b1}`,
