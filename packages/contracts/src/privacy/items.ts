@@ -81,6 +81,8 @@ export const PrivacyItemDto = z
     text: z.string().nullable(),
     /** What kind of paper, call or enquiry it is, as a code the screen has a word for. */
     detail: z.string().nullable(),
+    /** The customer it is on, to open it there. */
+    customer: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
     /** The asker's name or number stands in its words: a sign, never a proof. */
     namesAsker: z.boolean(),
     choice: PrivacyItemChoiceSchema.nullable(),

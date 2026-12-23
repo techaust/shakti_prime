@@ -903,10 +903,10 @@
     "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
     "privacy_lead_several_people": "This lead's customer has more than one person. Log the erasure for the person who asked, not for the lead.",
     "privacy_erasure_choices_missing": "Choose Erase or Keep for each record on this case, then erase the person's records.",
-    "privacy_item_missing": "This case no longer asks about this record. Refresh the page to see what is left to choose.",
+    "privacy_item_missing": "This case no longer asks about that record. The list shows what is left to choose.",
     "privacy_item_hidden": "You can't open this record, so you can't choose what happens to it. Ask someone who can open it.",
     "privacy_orders_under_way": "The order these records are needed for is still open. Try again once it is cancelled, dispatched, invoiced or paid.",
-    "privacy_erasure_waiting": "Some of this person's records are needed for an open order. Erase what is left once the order is closed, then close this case.",
+    "privacy_erasure_waiting": "Some of this person's records are needed for an open order. Erase what is left once that order is closed, then close this case.",
     "regularisation_for_someone_else": "You can ask to correct only your own days. HR can ask for someone else.",
     "regularisation_future_day": "This day has not come yet, so there is nothing to correct.",
     "regularisation_outside_staff_days": "This person was not on the staff that day. Choose a day after they joined.",
@@ -14250,7 +14250,16 @@
       "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
-      "eraseRecords": "Erase their records"
+      "eraseRecords": "Erase their records",
+      "nameOneTitle": "This case must name the person who asked",
+      "nameOne": "It is about a lead, and the lead's customer has more than one person, so we can't tell whose records to erase. Log a new case for the person who asked, then refuse this one and say why.",
+      "answerAfter": "You can mark this case answered once their records are erased.",
+      "choicesFailed": "We couldn't load the records you need to choose about. Refresh the page, and erase only once you can see them.",
+      "waitTitle": "Some records wait for an open order",
+      "waitDetail": "An open order still needs them. Once it is cancelled, dispatched, invoiced or paid, erase what is left. Then you can close this case.",
+      "waitLine": "{record}: kept until order <order></order> is closed",
+      "waitListLabel": "Records that wait for an order",
+      "eraseLeft": "Erase what is left"
     },
     "dialogs": {
       "logTitle": "Log a privacy case",
@@ -14339,7 +14348,13 @@
       "stepSubmit": "Add step",
       "closeSubmit": "Close incident",
       "stepSaved": "Step added.",
-      "closed": "Incident closed."
+      "closed": "Incident closed.",
+      "eraseChosen": "You chose to erase: {list}.",
+      "eraseChosenKept": "You chose to keep: {list}. The answer to this person says so.",
+      "erasedWaiting": "Their records are erased, except those that wait for an order.",
+      "eraseLeftTitle": "Erase what is left",
+      "eraseLeftIntro": "This erases what waited for an order and that no law asks us to keep, for {person}.",
+      "answerKept": "This starts with what was erased and what we keep. Change it as you need."
     },
     "incidents": {
       "title": "Privacy incidents",
@@ -14379,7 +14394,95 @@
       "noSteps": "No steps recorded yet.",
       "stepBy": "{at}, {name}"
     },
-    "logCase": "Log a case"
+    "logCase": "Log a case",
+    "waiting": {
+      "customer": "{count, plural, one {The customer's name} other {# customers' names}}",
+      "sites": "{count, plural, one {# site address} other {# site addresses}}",
+      "quotes": "{count, plural, one {# quote} other {# quotes}}",
+      "documents": "{count, plural, one {# paper} other {# papers}}"
+    },
+    "choices": {
+      "title": "Records to choose about",
+      "intro": "Other people are on the same customer, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
+      "left": "{left, plural, =0 {You have chosen for every record.} one {# of {shown} records still needs a choice.} other {# of {shown} records still need a choice.}}",
+      "kinds": {
+        "customer": "Customer's name",
+        "lead": "Enquiries",
+        "site": "Site addresses",
+        "note": "Notes",
+        "task": "Tasks",
+        "document": "Papers",
+        "upload": "Files never filed",
+        "chat": "WhatsApp chats",
+        "call": "Call recordings",
+        "enquiry_note": "Notes on enquiries passed to a colleague"
+      },
+      "one": {
+        "customer": "Customer's name",
+        "lead": "Enquiry",
+        "site": "Site address",
+        "note": "Note",
+        "task": "Task",
+        "document": "Paper",
+        "upload": "File",
+        "chat": "WhatsApp chat",
+        "call": "Call recording",
+        "enquiry_note": "Note on an enquiry"
+      },
+      "takes": {
+        "customer": "Erase takes the name and the GSTIN. The customer is then named after its other people.",
+        "lead": "Erase takes what was entered for it: the consumer number, the electricity bill, the sizing, and any quote that never became an order.",
+        "site": "Erase takes the address, its place on the map and the site's details.",
+        "note": "Erase takes the note.",
+        "task": "Erase takes the words of the task.",
+        "document": "Erase takes the paper and, for an identity paper, its last four digits.",
+        "upload": "Erase takes the file.",
+        "chat": "Erase takes the number, the customer's messages, and the files and papers sent in the chat.",
+        "call": "Erase takes the recording, its written copy and the notes made from it. The time and the length of the call stay.",
+        "enquiry_note": "Erase takes the note."
+      },
+      "keepSays": "Keep leaves a record where it is. The answer to this person then says that it was kept, and why.",
+      "choose": "Choose for: {what}",
+      "named": "Mentions this person",
+      "hidden": "You can't open this record. An Executive who can open it needs to choose.",
+      "hiddenIn": "You can't open this record. An Executive who also works in {company} needs to choose.",
+      "noWords": "There are no words to show.",
+      "readAll": "Read all of it",
+      "openPaper": "Open paper",
+      "showMore": "{count, plural, one {Show # more} other {Show # more}}",
+      "firstChoose": "Choose Erase or Keep for each record first.",
+      "firstOthers": "The records still to choose are ones you can't open. Ask an Executive who can open them.",
+      "callIn": "Call from the customer",
+      "callOut": "Call to the customer"
+    },
+    "items": {
+      "customer": "{count, plural, one {the customer's name} other {# customers' names}}",
+      "lead": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "site": "{count, plural, one {# site address} other {# site addresses}}",
+      "note": "{count, plural, one {# note} other {# notes}}",
+      "task": "{count, plural, one {# task} other {# tasks}}",
+      "document": "{count, plural, one {# paper} other {# papers}}",
+      "upload": "{count, plural, one {# file} other {# files}}",
+      "chat": "{count, plural, one {# WhatsApp chat} other {# WhatsApp chats}}",
+      "call": "{count, plural, one {# call recording} other {# call recordings}}",
+      "enquiry_note": "{count, plural, one {# note on an enquiry} other {# notes on enquiries}}"
+    },
+    "answerDraft": {
+      "erased": "We have erased your records.",
+      "nothing": "We could not erase your records, because we need to keep each of them.",
+      "kept": "We keep these, and this is why:",
+      "line": "- {record}: {why}",
+      "more": "We also keep other records that the law asks us to keep. Ask us for the full list.",
+      "records": {
+        "shared_customer": "The customer you were on, with what belongs to its other people",
+        "privacy_requests": "Your other cases with us about your records",
+        "consents": "The record of what you agreed to"
+      },
+      "why": {
+        "may_be_others": "we could not tell whether they are yours or belong to someone else on the same customer",
+        "consent_proof": "proof of what you agreed to and when you withdrew"
+      }
+    }
   },
   "privacyNotice": {
     "metaTitle": "Privacy notice · Shakti Prime",

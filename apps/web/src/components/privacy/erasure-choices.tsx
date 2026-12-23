@@ -1,0 +1,300 @@
+'use client';
+
+import type { PrivacyItemChoice, PrivacyItemDto } from '@shakti/contracts';
+import { Button, StatusBadge } from '@shakti/ui';
+import { Fold } from '@shakti/ui/fold';
+import { RadioField } from '@shakti/ui/radio-field';
+import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { choosePrivacyItem } from '../../actions/privacy';
+import { customerHref } from '../../screens/customers';
+import { formatCount, formatDate } from '../../screens/format';
+import { privacyItemGroups, privacyItemKey } from '../../screens/privacy';
+import { PlayRecording } from '../calling/play-recording';
+import { useOpenDocument } from '../documents/use-open-document';
+import { FailureMessage } from '../screens/failure';
+import { useCommand } from '../screens/use-command';
+import { usePrivacyText } from './use-privacy-text';
+
+/** Longer words are cut here, with the whole of them behind one press. */
+const SHOWN_WORDS = 240;
+/** The records of one kind shown at first; "Show more" adds as many again. */
+const SHOWN_ROWS = 20;
+
+/** What the caller of the page chose, by kind, for the last question before the erasure. */
+export type Chosen = Record<PrivacyItemChoice, { kind: PrivacyItemDto['kind']; count: number }[]>;
+
+const rowId = (key: string) => `choose-${key.replace(':', '-')}`;
+
+function Words({ item }: { item: PrivacyItemDto }) {
+  const t = useTranslations('privacy.choices');
+  const text = item.text ?? '';
+  if (text === '') {
+    return item.kind === 'call' ? null : <p className="text-text-muted text-sm">{t('noWords')}</p>;
+  }
+  if (text.length <= SHOWN_WORDS) {
+    return <p className="break-words whitespace-pre-line">{text}</p>;
+  }
+  return (
+    <>
+      <p className="break-words whitespace-pre-line">{`${text.slice(0, SHOWN_WORDS).trimEnd()}…`}</p>
+      <Fold title={t('readAll')}>
+        <p className="break-words whitespace-pre-line">{text}</p>
+      </Fold>
+    </>
+  );
+}
+
+/** One record: what it is and says, a way to read it in full, and the choice about it. */
+function Row({
+  item,
+  choice,
+  entityId,
+  companies,
+  onChoose,
+}: {
+  item: PrivacyItemDto;
+  choice: PrivacyItemChoice | null;
+  entityId: number;
+  companies: Readonly<Record<number, string>>;
+  onChoose: (choice: PrivacyItemChoice) => void;
+}) {
+  const t = useTranslations('privacy.choices');
+  const words = usePrivacyText();
+  const paper = useOpenDocument();
+  const key = privacyItemKey(item);
+  const company = item.entityId === null ? undefined : companies[item.entityId];
+  const detail = words.itemDetail(item.kind, item.detail);
+  const day = formatDate(item.at);
+  // What a screen reader hears before Keep and Erase: enough to tell this record from the next.
+  const what = [t(`one.${item.kind}`), detail, day, item.text?.slice(0, 80)]
+    .filter((x) => x !== undefined && x !== null && x !== '')
+    .join(', ');
+  return (
+    <li
+      id={rowId(key)}
+      tabIndex={-1}
+      className="border-border flex flex-wrap items-start gap-x-4 gap-y-2 border-b py-3 outline-none last:border-b-0"
+    >
+      <div className="flex min-w-0 grow basis-72 flex-col gap-1">
+        <p className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          {detail === undefined ? null : <span>{detail}</span>}
+          <span>{day}</span>
+          {company === undefined || item.entityId === entityId ? null : <span>{company}</span>}
+          {item.customer === null || item.customer.name === '' ? null : (
+            <Link
+              href={customerHref(item.customer.id, item.entityId ?? entityId)}
+              className="text-accent-text break-words hover:underline"
+            >
+              {item.customer.name}
+            </Link>
+          )}
+          {item.namesAsker ? <StatusBadge tone="neutral">{t('named')}</StatusBadge> : null}
+        </p>
+        {item.visible ? (
+          <Words item={item} />
+        ) : (
+          <p className="text-sm">
+            {item.entityId === null || item.entityId === entityId || company === undefined
+              ? t('hidden')
+              : t('hiddenIn', { company })}
+          </p>
+        )}
+        {item.visible && item.kind === 'document' && item.entityId !== null ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="self-start"
+            pending={paper.opening}
+            onClick={() => {
+              if (item.entityId !== null) paper.open(item.entityId, item.recordId);
+            }}
+          >
+            {t('openPaper')}
+          </Button>
+        ) : null}
+        {item.visible && item.kind === 'call' && item.entityId !== null ? (
+          <PlayRecording entityId={item.entityId} providerCallId={item.recordId} />
+        ) : null}
+        <FailureMessage failure={paper.failure} />
+      </div>
+      {item.visible ? (
+        <RadioField<PrivacyItemChoice>
+          legend={t('choose', { what })}
+          legendHidden
+          name={rowId(key)}
+          look="chips"
+          value={choice ?? undefined}
+          onValueChange={onChoose}
+          options={[
+            { value: 'keep', label: words.choice('keep') },
+            { value: 'erase', label: words.choice('erase') },
+          ]}
+        />
+      ) : choice === null ? null : (
+        <StatusBadge tone="neutral">{words.choice(choice)}</StatusBadge>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The records of a customer several people share that nothing shows to be the asker's or another
+ * person's (docs/runs/phase7/fu-erase-own.md, point 4): one line each, by kind, with Keep or Erase.
+ * A choice is saved as it is made and can change until the erasure, which waits for them all.
+ * Another person may choose on the same case: an answer that counts other than this page, or a
+ * record gone since, reads the list again.
+ */
+export function ErasureChoices({
+  requestId,
+  entityId,
+  items,
+  companies,
+  onErase,
+}: {
+  requestId: string;
+  entityId: number;
+  items: readonly PrivacyItemDto[];
+  companies: Readonly<Record<number, string>>;
+  onErase: (chosen: Chosen, button: HTMLButtonElement | null) => void;
+}) {
+  const t = useTranslations('privacy');
+  const router = useRouter();
+  const { run, failure } = useCommand(choosePrivacyItem);
+  const [seen, setSeen] = useState(items);
+  // What was pressed since the list was read, before the list says so itself.
+  const [pressed, setPressed] = useState<Record<string, PrivacyItemChoice>>({});
+  const [shown, setShown] = useState<Record<string, number>>({});
+  const [unready, setUnready] = useState(0);
+  const button = useRef<HTMLButtonElement>(null);
+  if (seen !== items) {
+    setSeen(items);
+    setPressed({});
+  }
+  const choiceOf = (item: PrivacyItemDto) => pressed[privacyItemKey(item)] ?? item.choice;
+  const open = items.filter((i) => choiceOf(i) === null);
+  const left = open.length;
+  const leftNow = useRef(left);
+  const waiting = useRef(0);
+  useEffect(() => {
+    leftNow.current = left;
+  }, [left]);
+  const groups = privacyItemGroups(items);
+
+  function choose(item: PrivacyItemDto, choice: PrivacyItemChoice) {
+    const key = privacyItemKey(item);
+    if (choiceOf(item) === choice) return;
+    setPressed((p) => ({ ...p, [key]: choice }));
+    waiting.current += 1;
+    run(
+      { entityId, requestId, kind: item.kind, recordId: item.recordId, choice },
+      (saved) => {
+        waiting.current -= 1;
+        if (waiting.current === 0 && saved.left !== leftNow.current) router.refresh();
+      },
+      {
+        subject: key,
+        onFailed: () => {
+          waiting.current -= 1;
+          setPressed((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== key)));
+          router.refresh();
+        },
+      },
+    );
+  }
+
+  /** The first record still to choose about, brought into the list and given the focus. */
+  function showFirst() {
+    const first = open.find((i) => i.visible) ?? open[0];
+    if (first === undefined) return;
+    const at = items.filter((i) => i.kind === first.kind).indexOf(first);
+    flushSync(() => {
+      setUnready((n) => n + 1);
+      setShown((s) => ({
+        ...s,
+        [first.kind]: Math.max(s[first.kind] ?? SHOWN_ROWS, at + 1),
+      }));
+    });
+    const row = document.getElementById(rowId(privacyItemKey(first)));
+    (row?.querySelector('input') ?? row)?.focus();
+  }
+
+  function erase() {
+    if (left > 0) {
+      showFirst();
+      return;
+    }
+    const count = (choice: PrivacyItemChoice) =>
+      groups.flatMap((g) => {
+        const n = g.items.filter((i) => choiceOf(i) === choice).length;
+        return n === 0 ? [] : [{ kind: g.kind, count: n }];
+      });
+    onErase({ erase: count('erase'), keep: count('keep') }, button.current);
+  }
+
+  return (
+    <>
+      {items.length === 0 ? null : (
+        <div className="flex flex-col gap-3">
+          <h3 className="font-medium">{t('choices.title')}</h3>
+          <p className="text-sm">{t('choices.intro')}</p>
+          <p className="text-sm">{t('choices.keepSays')}</p>
+          {groups.map((g) => {
+            const upTo = shown[g.kind] ?? SHOWN_ROWS;
+            const more = Math.min(SHOWN_ROWS, g.items.length - upTo);
+            return (
+              <section key={g.kind} aria-labelledby={`choose-${g.kind}`} className="min-w-0">
+                <h4 id={`choose-${g.kind}`} className="font-medium">
+                  {t(`choices.kinds.${g.kind}`)}{' '}
+                  <span className="text-text-muted text-sm tabular-nums">
+                    {formatCount(g.items.length)}
+                  </span>
+                </h4>
+                <p className="text-text-muted text-sm">{t(`choices.takes.${g.kind}`)}</p>
+                <ul aria-labelledby={`choose-${g.kind}`} className="flex flex-col">
+                  {g.items.slice(0, upTo).map((item) => (
+                    <Row
+                      key={privacyItemKey(item)}
+                      item={item}
+                      choice={choiceOf(item)}
+                      entityId={entityId}
+                      companies={companies}
+                      onChoose={(choice) => {
+                        choose(item, choice);
+                      }}
+                    />
+                  ))}
+                </ul>
+                {more > 0 ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setShown((s) => ({ ...s, [g.kind]: upTo + SHOWN_ROWS }));
+                    }}
+                  >
+                    {t('choices.showMore', { count: more })}
+                  </Button>
+                ) : null}
+              </section>
+            );
+          })}
+          <p role="status" className="text-sm font-medium">
+            {t('choices.left', { left, shown: formatCount(items.length) })}
+          </p>
+          <FailureMessage failure={failure} />
+        </div>
+      )}
+      {unready > 0 && left > 0 ? (
+        <p key={unready} role="alert" className="text-danger text-sm">
+          {open.some((i) => i.visible) ? t('choices.firstChoose') : t('choices.firstOthers')}
+        </p>
+      ) : null}
+      <Button ref={button} variant="danger" className="self-start" onClick={erase}>
+        {t('erasure.eraseRecords')}
+      </Button>
+    </>
+  );
+}

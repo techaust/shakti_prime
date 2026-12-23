@@ -670,7 +670,7 @@ export const PRIVACY_SHARED_FILES: Readonly<Record<string, string>> = {
   proforma_pdf: 'proformas',
   privacy_export: 'privacy_requests',
   arrival_photo: 'dispatches',
-  label_sheet: 'dispatches',
+  package_label_sheet: 'dispatches',
   challan_pdf: 'delivery_challans',
   handover_kit_pdf: 'project_handovers',
   discom_pack_pdf: 'discom_packs',

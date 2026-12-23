@@ -508,6 +508,8 @@ export const PrivacyRequestDto = PrivacyRequestRowDto.extend({
   joinedCustomers: PrivacyJoinedCustomersSchema.nullable(),
   /** Such a case about a lead whose customer has several people: it must name the person instead. */
   leadOfSeveral: z.boolean(),
+  /** Of the orders the erasure waits for, those the viewer may open in the case's company. */
+  waitingOrders: z.array(IdSchema),
 }).strict();
 export type PrivacyRequestDto = z.infer<typeof PrivacyRequestDto>;
 

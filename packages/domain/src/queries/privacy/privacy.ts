@@ -8,6 +8,7 @@ import {
   ListPrivacyIncidentsInput,
   ListPrivacyRequestsInput,
   PrivacyContactDto,
+  PrivacyErasureSchema,
   PrivacyIncidentDto,
   PrivacyIncidentPageDto,
   PrivacyRequestDto,
@@ -212,6 +213,16 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
     erasable &&
     r.subjectKind === 'lead' &&
     (await leadHasSeveralPeople(ctx.tx, input.entityId, r.subjectId));
+  const waiting = PrivacyErasureSchema.nullable().parse(r.erasureJson)?.waiting ?? [];
+  const waitingOrders =
+    waiting.length === 0
+      ? []
+      : ((await ctx.tx.execute(sql`
+          select so.id from sales_orders so
+           where so.entity_id = ${input.entityId}
+             and so.id = any (${sql.param(waiting.map((w) => w.orderId))}::uuid[])`)) as unknown as {
+          id: string;
+        }[]);
   return PrivacyRequestDto.parse({
     ...row(r),
     details: r.details,
@@ -235,6 +246,7 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
     erasure: r.erasureJson ?? null,
     joinedCustomers: joined?.joinedCustomers ?? null,
     leadOfSeveral,
+    waitingOrders: waitingOrders.map((o) => o.id),
   });
 }
 

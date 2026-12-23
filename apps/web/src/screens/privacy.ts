@@ -1,8 +1,14 @@
 // Addresses and display rules of Admin › Privacy (DP1, docs/runs/phase7/dp1-privacy-rights.md).
 // Browser code: types only from the contracts.
-import type { PrivacyRequestState, PrivacyRequestView, PrivacySubjectDto } from '@shakti/contracts';
+import type {
+  PrivacyItemDto,
+  PrivacyRequestState,
+  PrivacyRequestView,
+  PrivacySubjectDto,
+} from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
+import { PRIVACY_ITEM_KINDS } from './contract-values';
 import { customerHref } from './customers';
 
 /** A company's privacy cases, open or all. */
@@ -46,6 +52,20 @@ export const PRIVACY_STATE_TONE: Record<PrivacyRequestState, StatusTone> = {
   answered: 'success',
   refused: 'neutral',
 };
+
+/** One record an erasure asks about, told apart from every other. */
+export const privacyItemKey = (item: Pick<PrivacyItemDto, 'kind' | 'recordId'>): string =>
+  `${item.kind}:${item.recordId}`;
+
+/** The records of each kind in the order the page shows the kinds, without the empty ones. */
+export function privacyItemGroups<T extends Pick<PrivacyItemDto, 'kind'>>(
+  items: readonly T[],
+): { kind: T['kind']; items: T[] }[] {
+  return PRIVACY_ITEM_KINDS.map((kind) => ({
+    kind,
+    items: items.filter((i) => i.kind === kind),
+  })).filter((g) => g.items.length > 0);
+}
 
 /**
  * A `datetime-local` value (the person's own clock, India for the staff) as the instant the
