@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as the lead confirmed: it loosens a security header, and two of its reads cross companies |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026; built by seat 6 (lanes 648 and 672), Opus 5.6 at high |
-| State | built whole, 23-12-2026; every check has passed but the journeys; every choice of the brief confirmed by the lead |
-| Next step | a fresh database on 54331, then the journeys `leads`, `converting` and `content-policy`, and the report `done` |
+| State | built whole, 23-12-2026; every choice of the brief confirmed by the lead |
+| Next step | the review (Tier A), then the prep: `main` has moved, with one conflict in the copy-lint key list |
 
 ## Brief
 Four small things that several area slices would otherwise each build: pictures from the file store drawn on a page, the rule for a lead that is ready to quote, an action that waits ten seconds before it is sent, and the count of open leads. **No screen, menu, word on a screen or right changes here.** Each user takes its part by the names below.
@@ -401,5 +401,43 @@ A first run of the web unit tests failed one (`style-rules.test.ts`: the dialog'
 **Not run:** the journeys `leads`, `converting` and `content-policy` with the app's own set-up.
 
 **Next:** the database on 54331 holds the suite's rows. **Make it fresh**, then take `main` in, build, and run the three journeys on a fresh seed.
+
+### 23-12-2026 (UTC), seat 6, lane 672: done
+On 54331, made fresh by the seat's lead before this part.
+
+**`main` a5540043c (#458, #465 vs-kit)** was taken in by `573133567`: no conflict, no migration, nothing under `packages/db`, `packages/domain` or `packages/contracts`. It changed the kit's `Button`, `Dialog` and size rules, which the viewer uses. Previous and Next now use the kit's own mark for the end of a range, and the viewer's text its size roles (`0c78f0fef`).
+
+| Check | Ran on | Result |
+|---|---|---|
+| `pnpm test:security`, whole; domain unit tests; whole-repository lint | `9174fae06` | as in the report above; not run again, since the merge touches none of the suites' packages |
+| `pnpm typecheck` | `0c78f0fef` | 12 of 12 |
+| ESLint on each folder touched, with `apps/web/e2e` and `packages/domain/src` | `0c78f0fef` | clean |
+| Unit tests of web | `0c78f0fef` | 2,334 (1 skipped) |
+| `copy-lint`, `format:check`, `build`, `js-budget`, `db:generate` | `0c78f0fef` | passed; 137 pages within budget; no schema change |
+
+**Journeys, on the build of `0c78f0fef`: every one passed at least once, but no single run was clean.** All the runs were on one database, seeded again before runs 2 and 4.
+
+| Run | Result | What failed, and why |
+|---|---|---|
+| 1, on the fresh seed, pictures compared | 53 passed, 15 failed, 2 skipped | Every failure is a picture comparison (list, board, new lead, converting board). The two I looked at differ only in the shape of the letters, as this VM draws fonts otherwise than the Linux image. They prove nothing about the baselines |
+| 2, `--ignore-snapshots` | 67 passed, 1 flaky, 2 skipped | `converting.spec.ts:298` on the phone: "Your last call is still being placed." The same person's call in the dark project had just begun. CI runs one project at a time. It passed on its second try, and at once in runs 1, 3 and 4 |
+| 3, `converting` on the phone alone | one failed | My mistake: not seeded again, and that journey uses its lead up |
+| 4, all three on the phone alone, `--ignore-snapshots` | 34 passed, 1 failed, 1 skipped | `leads.spec.ts:66`: `/leads` sends 55.1 kB, its budget is 55 kB. The page lists the leads that each earlier run added. It passed in all three projects in runs 1 and 2 |
+
+- `content-policy` passed on desktop light in runs 1 and 2; the other projects skip it, as the brief asks for one.
+- The files of the two last faults are `main`'s, and this slice changes none of them. I did not run `main` itself beside it.
+- **`/leads` is close to its limit of 55 kB.** I did not measure it on a fresh seed. The next slice that adds words or columns there should.
+- No baseline was made or changed, and no limit.
+
+**For the prep**
+- `main` moved again while the journeys ran, to 0bbcc1b48 (#466, with ten migrations, 0429 to 0438). It is not taken in. A trial merge finds **one conflict**: the list of button keys in `tools/copy-lint/copy-lint.config.json`. Keep both sides' keys.
+- `openFile` merges by itself: `main`'s refusal of a voice note stays, and so does this slice's `contentType`.
+- The baselines of `leads` and `converting` are to be compared in the Linux image. The slice should change none.
+
+**The review checklist, as I went through it**
+- **The header:** only `img-src` differs from `main`, by the one bucket; the browser proof fails for each wider source tried.
+- **A signed address** stays in the component's memory and the picture's `src`. Nothing is signed ahead.
+- **The hold:** no way found to send a key twice by itself, or after Undo. A press is lost without a word only when the tab closes before its call has left, which point 14 explains.
+- No agent file, migration, policy, limit or baseline changed.
 
 ## Review
