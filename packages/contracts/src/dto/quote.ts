@@ -9,6 +9,7 @@ import {
   StateCodeSchema,
   SupplyKindSchema,
 } from '../tax/engine';
+import { SearchTextSchema } from './search-text';
 
 /**
  * Where a quote stands (docs/03-roadmap-appendix/phase1.md §7.3, the quote machine). `quotes.state` holds the
@@ -174,6 +175,65 @@ export const ListQuotesInput = z
   })
   .strict();
 export type ListQuotesInput = z.input<typeof ListQuotesInput>;
+
+/**
+ * The views of `/quotes`. A quote is in `follow_up` when it is not answered and runs out within the
+ * expiry notice's window, or ran out lately on a lead still open with no newer quote; `not_sent` and
+ * `waiting` hold the drafts and the sent quotes still valid. A quote past its validity is in no other
+ * view than `follow_up` and `all`.
+ */
+export const QUOTE_VIEWS = ['follow_up', 'not_sent', 'waiting', 'accepted', 'all'] as const;
+export const QuoteViewSchema = z.enum(QUOTE_VIEWS);
+export type QuoteView = z.infer<typeof QuoteViewSchema>;
+
+/** The order of a view: the soonest to run out first, or the newest first. */
+export const QUOTE_VIEW_ORDERS = ['runs_out', 'newest'] as const;
+export const QuoteViewOrderSchema = z.enum(QUOTE_VIEW_ORDERS);
+export type QuoteViewOrder = z.infer<typeof QuoteViewOrderSchema>;
+
+/** One row of a view of `/quotes`: what the quote is for, from its own lines, and who made it. */
+export const QuoteViewRowDto = QuoteRowDto.extend({
+  /** The quote's first line and how many more it has; null for a quote with no line. */
+  firstItem: z.string().nullable(),
+  moreItems: z.number().int().min(0),
+  madeByName: z.string().nullable(),
+  /** When it was sent; null for a draft and for a quote sent before the time was kept. */
+  sentAt: z.iso.datetime().nullable(),
+}).strict();
+export type QuoteViewRowDto = z.infer<typeof QuoteViewRowDto>;
+
+/** How many quotes each view holds, under the filters of the page. */
+export const QuoteViewCountsDto = z.record(QuoteViewSchema, z.number().int().min(0));
+export type QuoteViewCountsDto = z.infer<typeof QuoteViewCountsDto>;
+
+export const QuoteViewPageDto = z
+  .object({
+    items: z.array(QuoteViewRowDto),
+    nextCursor: z.string().nullable(),
+    /** The search took its most customers or numbers (200), so matches may be left out. */
+    searchCapped: z.boolean(),
+    /** The counts of every view beside the first page; null on the pages after it. */
+    counts: QuoteViewCountsDto.nullable(),
+  })
+  .strict();
+export type QuoteViewPageDto = z.infer<typeof QuoteViewPageDto>;
+
+/** A view of `/quotes`, of one company or every company of the request. */
+export const ListQuoteViewInput = z
+  .object({
+    view: QuoteViewSchema.default('follow_up'),
+    entityId: EntityIdSchema.optional(),
+    /** A customer, by a name, a village or the last digits of a phone, or any part of a quote number. */
+    q: SearchTextSchema.optional(),
+    /** The person who made the quote. */
+    madeBy: IdSchema.optional(),
+    /** The soonest to run out first in the open views, and the newest first in the others. */
+    order: QuoteViewOrderSchema.optional(),
+    cursor: z.string().max(512).optional(),
+    limit: z.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+export type ListQuoteViewInput = z.input<typeof ListQuoteViewInput>;
 
 /** A quote the ⌘K search found by its number (RPT-03). */
 export const QuoteSearchHitDto = z
