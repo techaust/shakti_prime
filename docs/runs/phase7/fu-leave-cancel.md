@@ -6,15 +6,15 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
 | Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads, edits and commits the brief, and puts questions 1 to 4 to the owner; the build lane starts once fu-hr-leave is on `main` |
+| State | briefed; every choice of the draft confirmed by the lead, 23-12-2026; kept whole, and built before vs-people |
+| Next step | the owner answers questions 1 to 4; the build lane starts then, once fu-hr-leave is on `main` |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.
 
 **Read first:** fu-hr-leave's run file (its Review, findings 1, 4 and 5, and "Fixes"); [phase 5's design §6.4](../../03-roadmap-appendix/phase5.md#64-hr1-employees-shifts-holidays-and-leave), [§7.4](../../03-roadmap-appendix/phase5.md#74-hr2-attendance-review-and-regularisation) and [§9.1](../../03-roadmap-appendix/phase5.md#91-hr4-the-monthly-export-for-the-ca); [PRD](../../02-prd.md) HR-02; [DATABASE](../../05-database.md) §4.1, §5 and §6.8; [SECURITY](../../07-security.md) §3.2 and §3.3; [ADR 0020](../../adr/0020-system-workers-treated-as-agent.md).
 
-**How to read a point.** *Today* is the code at fu-hr-leave's tip `bfa8964db`; lines move at its merge, so go by the names. *Decided* is what a document already settles. Every choice of this draft is marked **(lead to confirm)**. What only the owner or HR can decide is a numbered question at the end of the Brief.
+**How to read a point.** *Today* is the code at fu-hr-leave's tip `bfa8964db`; lines move at its merge, so go by the names. *Decided* is what a document already settles. Every choice of this draft is marked **(the lead confirms it)**. What only the owner or HR can decide is a numbered question at the end of the Brief.
 
 **What waits for an answer:** points 1 to 4 (cancelling approved leave) are written for the recommended answers to questions 1 to 4, and are not built before the owner has answered them. Points 5 to 7 need no answer. If the answers are late, the lead can start the lane with points 5 to 7 only.
 
@@ -41,14 +41,14 @@ Approved leave is final today. A person whose plans change stays "On leave" in a
 **Decided:** "cancel only while it waits" (design §6.4); HR1 recorded, as its own assumption, that approved leave is not cancelled and HR corrects the balance by hand. This slice changes that line. Nothing says who may cancel or until when: the question is open in the [push plan](push-plan.md) §4, question 1.
 
 **After:**
-1. **One new command, `hr.leave.withdraw`** (lead to confirm the name). People only, `hr.employee.write` at `all`: HR Admin and the Executive, as question 1 recommends. Input: the request, `lastDayKept` (a date, or null to cancel it all), `seenToDate` (the last day the screen showed) and a reason, which is required.
-2. **Two machine events** (lead to confirm): `withdraw`, `approved` to `cancelled`; and `shorten`, `approved` to `approved`, as a visit's move does. `approved` stops being final. The machine writes its time to `decided_at` today (`:48`); these two write the new column instead, so the approval's time stays. The generated `docs/state-machines/leave-request.md` and the counts in `docs/state-machines/readme.md` change; no other machine does.
-3. **Never one's own leave** (lead to confirm). It mirrors `leave_own_decision`: HR's own leave is cancelled by another HR Admin or the Executive. A company with one HR Admin always has the Executive. The limit is approval's own: a record with no sign-in is nobody's "own".
-4. **Only from the end** (lead to confirm). A leave is one unbroken span, so it is cancelled whole or after a last day kept. To free days in its middle or at its start, HR cancels it whole and asks again, and an approver decides; two approved parts from one request would need a second approval nobody gave.
-5. **The approval stays as it was** (lead to confirm). New columns on `leave_requests` hold who cancelled, when, why, and the last day as approved. Shortening moves `to_date` and `days`, so every reader (attendance, the salary sheet, the overlap rule, the board) is right without a change of its own. The alternative, a second "effective" last day, leaves every reader to remember it.
+1. **One new command, `hr.leave.withdraw`** (the lead confirms the name). People only, `hr.employee.write` at `all`: HR Admin and the Executive, as question 1 recommends. Input: the request, `lastDayKept` (a date, or null to cancel it all), `seenToDate` (the last day the screen showed) and a reason, which is required.
+2. **Two machine events** (the lead confirms it): `withdraw`, `approved` to `cancelled`; and `shorten`, `approved` to `approved`, as a visit's move does. `approved` stops being final. The machine writes its time to `decided_at` today (`:48`); these two write the new column instead, so the approval's time stays. The generated `docs/state-machines/leave-request.md` and the counts in `docs/state-machines/readme.md` change; no other machine does.
+3. **Never one's own leave** (the lead confirms it). It mirrors `leave_own_decision`: HR's own leave is cancelled by another HR Admin or the Executive. A company with one HR Admin always has the Executive. The limit is approval's own: a record with no sign-in is nobody's "own".
+4. **Only from the end** (the lead confirms it). A leave is one unbroken span, so it is cancelled whole or after a last day kept. To free days in its middle or at its start, HR cancels it whole and asks again, and an approver decides; two approved parts from one request would need a second approval nobody gave.
+5. **The approval stays as it was** (the lead confirms it). New columns on `leave_requests` hold who cancelled, when, why, and the last day as approved. Shortening moves `to_date` and `days`, so every reader (attendance, the salary sheet, the overlap rule, the board) is right without a change of its own. The alternative, a second "effective" last day, leaves every reader to remember it.
 6. **The database holds the same rules** for any write: the guard is redefined from `main`'s latest body, and allows a change of the last day or the days only in `shorten`, only earlier, only by a holder of `hr.employee.write:all` and never on one's own leave; the new columns are set only with those two events. The new columns are also classified in `PRIVACY_COVERAGE` and added to the person's copy.
-7. **The word on screen** (lead to confirm): "Taken back" for a request that was never approved, "Cancelled" for approved leave. The stored state is `cancelled` for both; the new columns tell them apart.
-8. **A person who has left** (lead to confirm): HR may still cancel days, although `hr.leave.request` refuses such a person. Otherwise their time away stands on the board of every company they still work for. Marking a person as left cancels nothing by itself, as today; the end of employment is HR's step.
+7. **The word on screen** (the lead confirms it): "Taken back" for a request that was never approved, "Cancelled" for approved leave. The stored state is `cancelled` for both; the new columns tell them apart.
+8. **A person who has left** (the lead confirms it): HR may still cancel days, although `hr.leave.request` refuses such a person. Otherwise their time away stands on the board of every company they still work for. Marking a person as left cancels nothing by itself, as today; the end of employment is HR's step.
 
 **Shown by:** a whole and a shortened leave with their rows before and after; a refusal for each other role, for one's own leave, for a rejected, waiting or already cancelled request, for a last day kept that is before the first day, or not earlier than the present last day; the same refusals by a direct write as `app_user`.
 
@@ -58,9 +58,9 @@ Approved leave is final today. A person whose plans change stays "On leave" in a
 **Decided:** a balance is the sum of its movements, never stored, and the movements are append-only (DATABASE §5 and §6.8); an approved leave reduces the balance (PRD HR-02); leave days are the working days by the person's shift and the holidays (design §6.4). Whether the days go back is question 3.
 
 **After:**
-1. **A fourth kind, `return`,** shown as "Days given back" (lead to confirm): above zero, naming the request, with the reason. Several may stand for one request (shortened, then cancelled). The alternative is an `adjust` written by the command: no new kind, but the link to the leave is lost and the database cannot stop a second one.
-2. **The database holds the sum** (lead to confirm): after a `return`, the request's `use` and `return` rows add up to minus the days that still stand, and to 0 once it is cancelled. A row policy on `leave_balances` cannot read `leave_balances`, so this is an insert trigger with a narrow definer.
-3. **How many days go back** (lead to confirm). Whole: exactly what is still taken, never a new count, so a holiday added since approval cannot leave a day behind. Shortened: the working days after the last day kept, by `countLeaveDays()` with the shift and holidays as they stand now; the days that stay are the old number less these.
+1. **A fourth kind, `return`,** shown as "Days given back" (the lead confirms it): above zero, naming the request, with the reason. Several may stand for one request (shortened, then cancelled). The alternative is an `adjust` written by the command: no new kind, but the link to the leave is lost and the database cannot stop a second one.
+2. **The database holds the sum** (the lead confirms it): after a `return`, the request's `use` and `return` rows add up to minus the days that still stand, and to 0 once it is cancelled. A row policy on `leave_balances` cannot read `leave_balances`, so this is an insert trigger with a narrow definer.
+3. **How many days go back** (the lead confirms it). Whole: exactly what is still taken, never a new count, so a holiday added since approval cannot leave a day behind. Shortened: the working days after the last day kept, by `countLeaveDays()` with the shift and holidays as they stand now; the days that stay are the old number less these.
    - If that would leave nothing, it is refused with "cancel it all instead".
    - If only days off were cancelled, the leave gets shorter and no movement is written.
 4. **No year is involved.** `days_per_year` and `carries_forward` are recorded, but nothing lapses or carries days yet (HR-2), so days given back in January for December's leave simply count.
@@ -73,7 +73,7 @@ Approved leave is final today. A person whose plans change stays "On leave" in a
 **Decided:** a day is decided only by `classifyAttendanceDay()`, at each read, and approved leave comes before a holiday, a day off and check-ins, with the mark "worked on a day off" (§7.4). A sheet's version never changes, and a later one carries its reason (§9.1).
 
 **After:** no code of attendance or of the sheet changes. A cancelled day that has passed becomes what its check-ins say: present, late, a half day, or absent with none. With the leave gone, a correction may be asked for that day, which is refused while it stands (`regularisation_day_off`); one approved before the leave counts again.
-1. **A month whose sheet is made** (lead to confirm, under question 2): HR may cancel, the question names each such month before HR confirms, and the answer links to it. The slice never makes a version by itself: the sheet goes to the CA, and `hr.export` is its own permission.
+1. **A month whose sheet is made** (the lead confirms it, under question 2): HR may cancel, the question names each such month before HR confirms, and the answer links to it. The slice never makes a version by itself: the sheet goes to the CA, and `hr.export` is its own permission.
 2. **A leave across two months** needs nothing more: each month's sheet counts its own days. Only the months with a cancelled day are named.
 3. **A sheet made at the same moment** holds the days as they were when it was read. Its check then names the person, which is the existing way back; no lock is added.
 
@@ -85,11 +85,11 @@ Approved leave is final today. A person whose plans change stays "On leave" in a
 **Decided:** the board follows HR's record, nobody removes such a row by hand, and a visit is not moved for it (§6.4). Only the platform's `projects.unavailability.process` writes it (SECURITY §3.3, ADR 0020).
 
 **After:**
-1. **One definer that makes the rows equal the leave** (lead to confirm), in place of the one that adds: it reads the request, the person's present sign-in and the days, and adds, removes or replaces rows so that they match, none when the leave is not approved. Run twice, or for events in the wrong order, it ends the same. It returns what it added and removed, for the audit row.
-2. **A new event, `hr.leave.changed`** (lead to confirm), with ids only, from `withdraw` and `shorten`. `hr.leave.approved` stays as it is; both workers call the one command. `projects.unavailability.record_leave` keeps its name, with its Activity log words widened to "Time away updated for leave".
+1. **One definer that makes the rows equal the leave** (the lead confirms it), in place of the one that adds: it reads the request, the person's present sign-in and the days, and adds, removes or replaces rows so that they match, none when the leave is not approved. Run twice, or for events in the wrong order, it ends the same. It returns what it added and removed, for the audit row.
+2. **A new event, `hr.leave.changed`** (the lead confirms it), with ids only, from `withdraw` and `shorten`. `hr.leave.approved` stays as it is; both workers call the one command. `projects.unavailability.record_leave` keeps its name, with its Activity log words widened to "Time away updated for leave".
 3. **Its locks:** the request row, in a mode that two runs cannot share, then the people's schedules in the order `lockPeople()` takes them, so a visit booked at that moment is checked against one truth.
 4. **The guard is widened by one case:** the platform, holding that permission, removes a row that names a leave. A person still cannot, and the platform still cannot remove a row recorded by hand.
-5. **A visit is not moved back,** and the question HR confirms says so (lead to confirm).
+5. **A visit is not moved back,** and the question HR confirms says so (the lead confirms it).
 
 **Shown by:** rows after a whole cancellation, a shortening, a leave over 90 days shortened across a stretch, and days recorded by hand that stay; the cancellation's event delivered before the approval's; each delivered twice; the clash and the free times before and after; the booking race.
 
@@ -99,9 +99,9 @@ Approved leave is final today. A person whose plans change stays "On leave" in a
 **Decided:** nothing more than "cancel only while it waits".
 
 **After:**
-1. **Take back on the person's page,** on a waiting request the caller may take back. The read answers `canTakeBack` for each request, never who asked (lead to confirm).
-2. **Any HR Admin or Executive may take back a request HR made** for the person (asked by someone other than the person), not only the colleague who typed it (lead to confirm). Otherwise a request typed by someone now away can only be turned down. The machine's guard and the database's both change. A request the person made stays theirs to take back, or an approver's to turn down.
-3. **It asks first,** as taking back cannot be undone (lead to confirm). `/hr/leave` stays as it is: vs-people adds the question there.
+1. **Take back on the person's page,** on a waiting request the caller may take back. The read answers `canTakeBack` for each request, never who asked (the lead confirms it).
+2. **Any HR Admin or Executive may take back a request HR made** for the person (asked by someone other than the person), not only the colleague who typed it (the lead confirms it). Otherwise a request typed by someone now away can only be turned down. The machine's guard and the database's both change. A request the person made stays theirs to take back, or an approver's to turn down.
+3. **It asks first,** as taking back cannot be undone (the lead confirms it). `/hr/leave` stays as it is: vs-people adds the question there.
 
 **Shown by:** the four callers (who asked; another HR Admin; an Executive; a Team Lead) on a request by HR and on one by the person; the button only where the command would pass; approve and take back at the same moment.
 
@@ -111,9 +111,9 @@ Approved leave is final today. A person whose plans change stays "On leave" in a
 **Decided:** the time away is the person's, "for a person who signs in" (§6.4). The gap is a fault, not a choice.
 
 **After:**
-1. **`hr.employee.update` emits `hr.employee.sign_in_changed`,** with the employee's id only, when the sign-in changes and not otherwise (lead to confirm). A worker runs point 4's definer for each approved leave of that record, through a second one that takes the employee.
-2. **Past leave too** (lead to confirm): the rows are another person's data on the wrong record, and one rule with no date is the simplest to prove. Taking a sign-in away removes the rows.
-3. **Not covered** (lead to confirm): a role in the company given or taken later, as sign-ins are already checked for one when they are linked.
+1. **`hr.employee.update` emits `hr.employee.sign_in_changed`,** with the employee's id only, when the sign-in changes and not otherwise (the lead confirms it). A worker runs point 4's definer for each approved leave of that record, through a second one that takes the employee.
+2. **Past leave too** (the lead confirms it): the rows are another person's data on the wrong record, and one rule with no date is the simplest to prove. Taking a sign-in away removes the rows.
+3. **Not covered** (the lead confirms it): a role in the company given or taken later, as sign-ins are already checked for one when they are linked.
 
 **Shown by:** linked late; corrected from one person to another (rows leave the first and reach the second, both boards read); taken away; an update of another field emits nothing; approval and link at the same moment, in both orders.
 
@@ -172,7 +172,7 @@ Then `report: fu-leave-cancel early check`. No screen before the lead's answer.
 
 ### Files two slices want, for the lead to give to one
 
-| File | Also wanted by | Proposed (lead to confirm) |
+| File | Also wanted by | Proposed (the lead confirms it) |
 |---|---|---|
 | `components/hr/person-screen.tsx` | vs-people (part 2 of vs-money's brief), which redraws it | this slice first, with its dialogs in new files that vs-people keeps. If vs-people builds first, points 5 and 7 follow it |
 | `components/hr/hr-text.ts` ("Cancelled" beside "Taken back") | vs-settings-people owns it | one added function, by agreement; else put it in `person-screen.tsx` |
