@@ -81,7 +81,7 @@
 
 | Where | What it reads | Verdict |
 |---|---|---|
-| `0303:519`, `app.stock_count_review()` | a serial's first movement since its count, by time and id | **mended here** |
+| `0303:520`, `app.stock_count_review()` | a serial's first movement since its count, by time and id | **mended here** |
 | the same function, `serial_moved_since`; `0303:161`, `app.stock_count_moved()` | whether any moved, and sums | sound: no order |
 | `queries/inventory/stock.ts:240` (the stock card), `:303` (a serial's history); `queries/inventory/reports.ts:361` (the movements report); `queries/inventory/counts.ts:428` (movements during a count) | newest first, by time and id | **reported:** the pages neither lose nor repeat a row, but the two movements of one find, or of a returned unit sent to surplus (`0391`, `app.stock_return_dispose()`), can be listed in the wrong order. No figure is worked out from it |
 | `0273:710`, `app.goods_receipt_unpost()`; `imports/opening-stock.ts:74`, `reverseOpeningStock()` | the order the movements are reversed in, by id | **reported, small:** quantities and values are right in any order. When the reversal takes an item's stock to nothing and its lines had different costs, the average left on the item is the last line's, whichever that is |
