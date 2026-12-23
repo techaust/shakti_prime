@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The lead's watcher: one line for every new `report:` commit and finished lane (its `done_when`) on a lane's branch, every merge on
-# `main`, and every started lane with no push for an hour. Run it under a monitor from the ops/seats
+# `main`, and every started lane of a seat silent for an hour. Run it under a monitor from the ops/seats
 # worktree and arm it again at each expiry: what it has already said is kept in the git folder, so
 # nothing is lost or repeated between two runs. `--once` looks once and ends.
 set -u
@@ -29,10 +29,16 @@ while :; do
       fi
     done < <(git log --format='%h %s' "origin/main..$ref")
     read -r at sha last < <(git log -1 --format='%ct %h %s' "$ref")
-    [ $(($(date +%s) - at)) -gt 3600 ] && ! git log --format=%s "origin/main..$ref" | grep -qxF -- "$done_when" &&
+    # A seat is silent when none of its lanes was pushed for an hour; one lane alone, a long suite, after three.
+    newest=0
+    for other in $(awk '{gsub(/\r/,"")} /^branch:/{print $2}' "seats/seat-$seat.md"); do
+      t=$(git log -1 --format=%ct "origin/$other" 2>/dev/null || echo 0); [ "${t:-0}" -gt "$newest" ] && newest=$t
+    done
+    now=$(date +%s)
+    { [ $((now - newest)) -gt 3600 ] || [ $((now - at)) -gt 10800 ]; } && ! git log --format=%s "origin/main..$ref" | grep -qxF -- "$done_when" &&
       [[ "$last" != report:* ]] &&
       git log --format=%s "origin/main..$ref" | grep -q "^start: lane $lane " &&
-      say "silent $lane $sha" "SILENT seat $seat lane $lane $branch: no push for an hour, last \"$last\""
+      say "silent $lane $sha" "SILENT seat $seat lane $lane $branch: no push for $(((now - at) / 60)) minutes, the seat's last $(((now - newest) / 60)) minutes ago, last \"$last\""
   done < <(awk '{gsub(/\r/,"")} /^lane:/{l=$2} /^branch:/{b=$2} /^done_when:/{f=FILENAME; gsub(/[^0-9]/,"",f); sub(/^done_when: */,""); print f, l, b, $0}' OFS='\t' seats/seat-*.md)
   [ "${1:-}" = --once ] && break
   sleep 60
