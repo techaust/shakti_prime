@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the visit schedule and a project's end |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | built, reviewed (seat 7), its seven findings fixed, and prepped on `main` `abe37e9fa`, seat 11, Opus 5.6 at high |
-| Next step | the lead takes in the `main` of the day (it has a 0415 of its own since this prep) and opens the pull request |
+| State | built, reviewed, prepared; in the merge queue (its migrations are 0417 and 0418 there) |
+| Next step | none |
 
 ## Brief
 A PM Surya Ghar project cannot be given a visit, and several steps cannot be taken back. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-projects:docs/14-reviews/2026-12-ux-audit/projects.md`. **Needs:** nothing unmerged.

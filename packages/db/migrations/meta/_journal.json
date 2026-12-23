@@ -2910,15 +2910,29 @@
     {
       "idx": 415,
       "version": "7",
-      "when": 1797973830790,
-      "tag": "0415_fu_subsidy_visits",
+      "when": 1797975722475,
+      "tag": "0415_fu_check_in_without_place",
       "breakpoints": true
     },
     {
       "idx": 416,
       "version": "7",
-      "when": 1797973842597,
-      "tag": "0416_fu_subsidy_visits_guard",
+      "when": 1797975723475,
+      "tag": "0416_fu_finance_speed_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 417,
+      "version": "7",
+      "when": 1797975724475,
+      "tag": "0417_fu_subsidy_visits",
+      "breakpoints": true
+    },
+    {
+      "idx": 418,
+      "version": "7",
+      "when": 1797975725475,
+      "tag": "0418_fu_subsidy_visits_guard",
       "breakpoints": true
     }
   ]

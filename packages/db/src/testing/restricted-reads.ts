@@ -351,6 +351,19 @@ export const RESTRICTED_VIEWS = {
 } as const;
 
 /**
+ * The views of `public` and `app` that read past their caller's row security (no `security_invoker`,
+ * which a materialised view never has), each with the suite that holds its rows to the caller's: a
+ * view missing here fails phase3-isolation.test.ts, whatever tables it reads.
+ */
+export const OWNER_RIGHTS_VIEWS = {
+  'app.finance_readable_orders': {
+    of: 'fu-finance-speed (Phase 7)',
+    answers: 'the ids of the orders whose money the caller reads',
+    heldBy: 'finance-readable-orders.test.ts',
+  },
+} as const;
+
+/**
  * The figures the registry restricts, as keys of an answer, an event's payload, an audit value or
  * a notice (compared without case or separators by `forbiddenFields`): any of them reaching a
  * caller without its grant is a leak.
