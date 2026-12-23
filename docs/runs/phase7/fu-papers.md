@@ -162,3 +162,38 @@ A run on a fresh database, before any journey, settles it; CI's is one.
 4. Help pages: three lines, for Companies, Dispatch and Stock.
 
 ## Review
+
+### 23-12-2026, seat 4 (cloud, Opus 5.6 at high): review of `374b704da`
+**One high finding blocks the merge: the note about an unfinished handover kit is missing where a PM Surya Ghar kit is made.** Everything else is sound or low.
+
+| # | Severity | Where | What is wrong, and what happens | Fix |
+|---|---|---|---|---|
+| 1 | **High**, confirmed | `apps/web/src/components/projects/subsidy-panel.tsx:970` (`CreditDialog`) and `:851` (`DecideDialog`) | A PM Surya Ghar kit is made when the net meter approval is recorded (`subsidy-flow.ts:481`, `recordHandover()`; phase4.md line 450), not when the subsidy is credited. The approval dialog shows no note about the kit; the credit dialog shows one, though crediting makes no kit. **What happens:** the General Manager records the net meter approval for a project whose inverter has no warranty months and whose commissioning report is not filed. Nothing is said. The warranty dates are fixed without an end, and the kit goes to the customer on WhatsApp by itself (`handleHandoverKitReady`), once; a kit prepared again is never sent. Weeks later the credit dialog says "The handover kit will print without these details", which is untrue and too late. Point 6 is not met for this flow. No test shows the kit's note in any dialog, so nothing caught it. | Show `PaperGaps` for `handover_kit` in `DecideDialog` when `kind` is `approve` and the gate is `net_metering`; take it out of `CreditDialog`; correct phase4.md line 454 ("the dialogs that complete the project"); add a journey step or component test for the approval dialog |
+| 2 | Low, confirmed | `apps/web/src/screens/format.ts:27`, used by `print/documents.ts:199` | The Edit dialog invites "an office line with its area code, such as 0141 and the number", and every paper then prints it grouped as a mobile: 0141 2345678 becomes "+91 14123 45678" (`admin.spec.ts` expects it). It can be dialled, but a customer does not see a Jaipur number. | Print a number that is not a mobile (first digit 1 to 5) without the mobile's grouping |
+| 3 | Low, confirmed | `print/fixtures/spike-documents.ts:357`, `print/label-fit.ts` | The "longest" package label is tested with a place of 308 characters. The contracts allow 300 for the address, 120 each for the tehsil and the district, and the PIN code. Drawn at that limit, the customer's name is cut after two lines ("…"), which the `nameWhole` rule and the test say does not happen. The challan number, the package number and the place stay whole, and no ordinary label comes near it. | Use the real limit in the fixture, and either allow the cut name in the test and the comment or add a smaller step |
+| 4 | Low, confirmed | `print/label-fit.ts:3-5` | The comment says the count is never less than the lines Chromium makes. In 1,200 random serial labels 43 came out taller than counted, by up to a line. None left the paper (the tallest was 23.1 mm of 25), so nothing is cut. | Correct the comment |
+| 5 | Low, confirmed | `packages/domain/src/hr/salary-sheet-file.ts` (`WIDTHS.name`) | "Standard working days in a month" is cut to "…in a m" in the sheet's first column, 24 wide, on the screen and on paper; a person's name over about 26 letters is cut too. It was cut before as well, at 16. | Wrap the first column |
+| 6 | Low, confirmed | `print/handover-kit-template.ts:94`; `print/fixtures/spike-documents.ts:365` | The first comment names `paperGapsOf()`, which does not exist (`handoverKitPaperGaps()`); the second says the kit prints "Not recorded yet", which it no longer does. | Two lines |
+
+**For the owner, as the builder says:** package label sheets are never deleted. The privacy register keeps them as tax records of the dispatch, which does not fit the sheet of a dispatch that was cancelled and never left: it still names the customer and the place after an erasure.
+
+**Checked and sound**
+- **Cost and office notes:** no paper prints a cost. A transfer's challan and every label carry no value; a purchase order's rates are as before. The pack no longer prints the office's list. The only note newly printed is the purchase order's: no agent and no job writes one, and its box now says the vendor reads it.
+- **Labels:** 14 labels drawn at 203 dpi, among them the longest and the widest codes, a name and place in Devanagari, and a package at the contracts' limits. Every QR code scanned from the picture. No serial, item code or bin code was cut. At its longest a serial prints at about 4 pt, so it is read by scanning.
+- **Package labels by kind and role:** a delivery names the customer and the site, a transfer the receiving hub and its address, a collection no place. Only the Executive and the Inventory Manager can print them. A Field Engineer holds `inventory.stock.move` for their own only, so the command refuses them and row security hides the sheets others printed. Another company's packages and a cancelled dispatch's are refused.
+- **Definers:** each of the six redefined functions was compared with its last version: only the intended lines differ. The new ones check the caller, set an empty `search_path` and are listed in DATABASE; the three internal ones are executable by no role. The two that a person calls ask for the same as the pack's and the kit's own row security.
+- **The company's fields:** only the Executive changes them; a General Manager and another company are refused in tests. They are printed only when recorded, and a change makes no paper again.
+- **The other notes of point 6:** quote, proforma, pack, a standard project's completion and Prepare the kit again show the note in the right place, and name details, never values.
+- **Emails:** the invitation's link works for 24 hours, as it says, and its inviter and companies come from the records; the wrong-password mail's menu names match the screen and its time is India's; the order's mail is signed by its sender.
+- **Tagged PDFs,** measured here with both browsers (median of 5, untagged to tagged). Hosted build: quote 10 to 14 ms and 26 to 58 KB, 500 labels 397 to 564 ms and 1,140 to 1,810 KB. Local build: 10 to 15 ms and 25 to 58 KB, 399 to 528 ms and 1,025 to 1,695 KB. The builder's sizes hold.
+- **Papers drawn and looked at:** the three challans, the proof page (one page still), the kit, the pack with its whole diagram, and the salary workbook through LibreOffice.
+
+**Run here**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, on this slot's empty database | pass: db 3554, domain 2755, web 751 and 3 skipped |
+| Unit tests: web (`print`, `auth`, `screens`, `i18n`, `components`, `workers`), domain `hr`, contracts | 1080 pass and 1 skipped, 73, 380 |
+| `pnpm typecheck`, `pnpm copy-lint` | pass |
+
+**Not run:** no journey, since this session cannot sign in: `admin`, `dispatch`, `discom-packs`, `print` and `print-pdf` were read only, so the new screens were not seen in light, dark or at phone width, and their axe checks were not run. Nor were the build, the JavaScript budget and ESLint, which the builder reports as passing. No Linux baseline exists yet for the pictures the builder names, so none was looked at. The labels were not printed on a real printer.
