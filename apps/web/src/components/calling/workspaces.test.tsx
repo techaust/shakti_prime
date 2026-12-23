@@ -230,6 +230,7 @@ const suggestion = (who: Who, n: number): InboxItemDto => ({
   segment: null,
   note: null,
   consentChannel: null,
+  answers: null,
   createdAt: NOW,
 });
 const copilotPanel = (who: Who, ...numbers: number[]): CopilotPanelDto => ({

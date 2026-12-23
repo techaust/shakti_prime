@@ -185,6 +185,7 @@ test.describe('the Caller Co-pilot as a Lead Converter', () => {
       segment: null,
       note: null,
       consentChannel: null,
+      answers: null,
       createdAt: new Date().toISOString(),
     } satisfies CopilotPanelDto['suggestions'][number];
     await signInThroughScreens(page, emailFor(converterKey(projectName())));
