@@ -157,9 +157,9 @@ export async function readCountTabs(ctx: Ctx, rawInput: unknown): Promise<CountT
 
 /**
  * How many items differ in each of these counts while it waits for review, for a holder of
- * `inventory.stock.adjust` alone: the review's own lines and its own rule (`varianceMilli()`). An
- * item asked for again counts as neither. A count in another state, or of a company outside the
- * request, is left out.
+ * `inventory.stock.adjust` alone: the review's own lines and its own rule (`varianceMilli()`). A
+ * count in another state (one with an item asked for again is being counted), or of a company
+ * outside the request, is left out.
  */
 export async function readCountDifferences(
   ctx: Ctx,
@@ -175,8 +175,8 @@ export async function readCountDifferences(
   const counts: CountDifferencesDto['counts'] = [];
   for (const { id } of waiting) {
     const lines = await readReviewLines(ctx.tx, id);
-    // A line with no count that stands has no variance yet.
-    const differ = lines.filter((l) => !l.recountOpen && (varianceMilli(l) ?? 0) !== 0);
+    // A line nobody counted has no variance.
+    const differ = lines.filter((l) => (varianceMilli(l) ?? 0) !== 0);
     counts.push({ countId: id, itemsDiffer: new Set(differ.map((l) => l.itemId)).size });
   }
   return CountDifferencesDto.parse({ counts });

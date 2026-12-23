@@ -710,6 +710,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
       'app.dispatch_order_facts(uuid[])',
+      // The Dispatch list's search, by number, order or customer, for the page's readers.
+      'app.dispatch_find_ids(text,integer,real,smallint,text[],integer)',
       'app.dispatch_search_ids(text,integer,integer)',
       // J7: what the platform's worker reads of a document taken in, between its steps.
       'app.document_intake_facts(uuid)',
