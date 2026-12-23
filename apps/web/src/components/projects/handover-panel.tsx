@@ -3,6 +3,7 @@
 import type { HandoverMilestone, ProjectHandoverDto } from '@shakti/contracts';
 import { Button, CardList, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { getProjectHandover, prepareHandoverKit } from '../../actions/project-handover';
@@ -21,6 +22,8 @@ import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { CmcRenewDialog } from './cmc-renew-dialog';
+
+const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 
 /**
  * The project's Handover tab (docs/03-roadmap-appendix/phase4.md §9.1, PRD PRJ-06 and PRJ-07): the
@@ -231,6 +234,11 @@ export function HandoverPanel({
           {openButton}
           {waiting && !slow ? null : prepareButton}
         </div>
+        {canPrepare ? (
+          <PaperGaps
+            paper={{ paper: 'handover_kit', entityId: view.entityId, projectId: view.projectId }}
+          />
+        ) : null}
         <FailureMessage failure={kitOpen.failure ?? prepare.failure} />
       </Section>
 

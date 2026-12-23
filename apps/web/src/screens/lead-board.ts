@@ -123,20 +123,20 @@ export function boardColumns(
     });
 }
 
-/** What dropping a card on a column asks for. */
-export type MoveDecision = 'none' | 'move' | 'win' | 'lose';
+/** What dropping a card on a column asks for; `unsold` is a win that cannot be asked for yet. */
+export type MoveDecision = 'none' | 'move' | 'win' | 'unsold' | 'lose';
 
 /**
  * A drop on the lead's own column does nothing; on the won or lost column it asks to close the
- * lead that way (a stage move never closes one); on another open stage it moves the lead. Whether
- * the lead may go there is the command's to decide, and its refusal is shown as the sentence.
+ * lead that way (a stage move never closes one), but a lead nothing was sold to is not asked about
+ * a win it would be refused; on another open stage it moves the lead. Whether the lead may go there is the command's to decide, and its refusal is shown as the sentence.
  */
 export function moveDecision(
-  lead: Pick<BoardLeadDto, 'stageId'>,
+  lead: Pick<BoardLeadDto, 'stageId' | 'sold'>,
   target: Pick<PipelineStageDto, 'id' | 'kind'>,
 ): MoveDecision {
   if (lead.stageId === target.id) return 'none';
-  if (target.kind === 'won') return 'win';
+  if (target.kind === 'won') return lead.sold ? 'win' : 'unsold';
   if (target.kind === 'lost') return 'lose';
   return 'move';
 }
@@ -152,17 +152,18 @@ export interface CardActions {
 }
 
 export function cardActions(
-  state: OpportunityState,
+  lead: Pick<BoardLeadDto, 'state' | 'sold'>,
   can: { write: boolean; assign: boolean },
 ): CardActions {
+  const { state } = lead;
   const open = state === 'open';
   return {
     move: can.write && open,
     assign: can.assign && can.write && open,
     nurture: can.write && open,
     reopen: can.write && (state === 'nurture' || state === 'lost'),
-    // Offered on every open lead; until quotes and orders exist it answers why it cannot be won.
-    win: can.write && open,
+    // Only once a quote of it is accepted or an order confirmed: the win is refused before that.
+    win: can.write && open && lead.sold,
     lose: can.write && (open || state === 'nurture'),
   };
 }

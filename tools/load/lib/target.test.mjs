@@ -20,6 +20,19 @@ test('the preview site is a target, with or without its closing slash', () => {
   });
 });
 
+test('the check needs no URL, which k6 does not have', () => {
+  const kept = globalThis.URL;
+  delete globalThis.URL;
+  try {
+    assert.equal(checkTarget(PREVIEW_ORIGIN).kind, 'staging');
+    assert.equal(checkTarget('http://localhost:3033').kind, 'local');
+    assert.throws(() => checkTarget('https://www.shaktiprime.com'), TargetRefused);
+    assert.throws(() => checkTarget('https://a.preview.shaktiprime.com'), TargetRefused);
+  } finally {
+    globalThis.URL = kept;
+  }
+});
+
 test('another hosted site the owner names is a target, by its https address alone', () => {
   for (const origin of ['https://trial.example.net', 'https://load.example.in']) {
     assert.deepEqual(checkTarget(origin), { kind: 'staging', origin });

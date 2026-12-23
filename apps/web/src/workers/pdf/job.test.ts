@@ -102,21 +102,16 @@ describe('a sheet of labels and its event (Q1)', () => {
     expect(labelsJobOf(back)).toEqual(job);
   });
 
-  it('refuses a sheet with no ids, and a package sheet until dispatch adds packages', () => {
+  it('refuses a sheet with no ids', () => {
     expect(() => labelsJobOf({ ...sheet(), payload: { ...sheet().payload, ids: [] } })).toThrow();
-    expect(() =>
-      renderEventOf({
-        eventId: newId(),
-        entityId: 1,
-        target: {
-          kind: 'labels',
-          sheetId: newId(),
-          labelKind: 'package',
-          size: '100x50',
-          ids: [newId()],
-        },
-      }),
-    ).toThrow(expect.objectContaining({ code: 'not_found' }));
+  });
+
+  it('carries a sheet of package labels both ways too (INV-07)', () => {
+    const event = sheet();
+    const payload = { ...event.payload, labelKind: 'package', size: '100x50' };
+    const job = labelsJobOf({ ...event, payload });
+    expect(job.target).toMatchObject({ kind: 'labels', labelKind: 'package', size: '100x50' });
+    expect(renderEventOf(job)).toMatchObject({ type: LABELS_EVENT, payload });
   });
 });
 

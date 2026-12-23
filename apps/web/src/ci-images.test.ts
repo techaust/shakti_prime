@@ -23,6 +23,8 @@ describe('the container images', () => {
   it('pin the Postgres image by digest, the same one everywhere', () => {
     const found = references('supabase/postgres');
     expect(found.map((f) => f.path)).toEqual([
+      // The security suite, the journeys, Lighthouse and the load harness.
+      '.github/workflows/ci.yml',
       '.github/workflows/ci.yml',
       '.github/workflows/ci.yml',
       '.github/workflows/ci.yml',
@@ -35,6 +37,8 @@ describe('the container images', () => {
   it('pin the Playwright image by digest, the same one everywhere, at the version of @playwright/test', () => {
     const found = references('mcr.microsoft.com/playwright');
     expect(found.map((f) => f.path)).toEqual([
+      // The journeys and the load harness.
+      '.github/workflows/ci.yml',
       '.github/workflows/ci.yml',
       'apps/web/e2e/setup/snap-in-linux.ts',
     ]);

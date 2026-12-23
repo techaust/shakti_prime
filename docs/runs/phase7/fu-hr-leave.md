@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456), screen (lane 496) and fixes (lane 566) built, and the prep (lane 567) made, on Opus 5.6 at high, seat 19 |
-| State | prepped on the merge queue, `fix/fu-page-weight` `815253ef1` (lane 628); `main` has since taken that queue in and #454 beside it (`04af8a9dd`) |
-| Next step | the lead takes `main` in (one picture conflicts; the migrations stay 0422 and 0423), then opens the pull request, whose CI makes the comparing run of the pictures |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0433 and 0434 there) |
+| Next step | none; cancelling an approved leave is fu-leave-cancel |
 
 ## Brief
 HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.

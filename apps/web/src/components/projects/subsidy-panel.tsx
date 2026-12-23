@@ -79,6 +79,7 @@ const MOVES = {
 } as const satisfies Partial<Record<StageMove, unknown>>;
 
 // J10 DISCOM packs: a gate's packs, loaded on demand.
+const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 const DiscomPacks = dynamic(() => import('./discom-packs').then((m) => m.DiscomPacks));
 
 type Asking =
@@ -253,6 +254,12 @@ function Flow({
               packs={packs}
               gate={gate}
               atStage={flow.stage === gate.gate}
+              connection={[
+                flow.discom,
+                flow.consumerNo,
+                flow.portalApplicationNo,
+                flow.sanctionedLoadKw,
+              ].join('|')}
               required={required(gate.gate)}
               documentsHref={project.documentsHref}
               rights={rights}
@@ -280,6 +287,7 @@ function Flow({
         <DecideDialog
           kind={asking.kind}
           entityId={project.entityId}
+          projectId={project.id}
           gate={asking.gate}
           load={flow.sanctionedLoadKw}
           onClose={() => {
@@ -420,6 +428,7 @@ function GateCard({
   packs,
   gate,
   atStage,
+  connection,
   required,
   documentsHref,
   rights,
@@ -432,6 +441,8 @@ function GateCard({
   packs: DiscomPacksRead;
   gate: SubsidyGateDto;
   atStage: boolean;
+  /** The connection's details as last saved: what the pack lacks is asked again when they change. */
+  connection: string;
   required: readonly DocumentRequirementKey[];
   documentsHref: Route | null;
   rights: SubsidyRights;
@@ -491,6 +502,13 @@ function GateCard({
       ) : (
         <p className="text-text-muted text-sm">{t('tab.waitsForStage')}</p>
       )}
+      {/* Sending the gate prepares its pack too, so what the pack lacks is said above both. */}
+      {atStage && rights.write ? (
+        <PaperGaps
+          paper={{ paper: 'discom_pack', entityId, gateId: gate.id }}
+          version={connection}
+        />
+      ) : null}
       {canSend || canDecide ? (
         <div className="flex flex-wrap gap-2">
           {canSend ? (
@@ -834,6 +852,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function DecideDialog({
   kind,
   entityId,
+  projectId,
   gate,
   load,
   onClose,
@@ -841,6 +860,7 @@ function DecideDialog({
 }: {
   kind: 'approve' | 'return';
   entityId: number;
+  projectId: string;
   gate: SubsidyGateDto;
   load: string | null;
   onClose: () => void;
@@ -885,6 +905,10 @@ function DecideDialog({
         </DialogHeader>
         {kind === 'approve' && gate.gate === 'feasibility' && load !== null ? (
           <p>{t('dialogs.approveFeasibility', { load })}</p>
+        ) : null}
+        {/* The net meter's approval hands the project over, which makes the kit and sends it once. */}
+        {kind === 'approve' && gate.gate === 'net_metering' ? (
+          <PaperGaps paper={{ paper: 'handover_kit', entityId, projectId }} />
         ) : null}
         {kind === 'return' ? (
           <Field

@@ -203,8 +203,8 @@ async function companyCode(ctx: CommandContext, entityId: number): Promise<strin
 /**
  * `inventory.dispatch.ready`: picked and packed. The challan is numbered from the company's
  * `challan` series in this transaction (no gaps), the packages recorded, the value set; the
- * challan's PDF prints from `print.document.requested`. Package labels (Q1's `package` kind) are
- * not printed yet: no loader reads a package for the label sheet (the design's Built record).
+ * challan's PDF prints from `print.document.requested`. The packages' labels are
+ * printed on their own, with `inventory.label.print`.
  * `inventory.dispatch.write`.
  */
 export const readyDispatch = defineCommand({
