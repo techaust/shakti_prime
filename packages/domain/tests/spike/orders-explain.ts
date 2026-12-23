@@ -264,7 +264,7 @@ async function main(): Promise<void> {
     p_before: `'${new Date(Date.now() - 15_000 * 60_000).toISOString()}'::timestamptz`,
   });
   await explainDefiner(
-    'its page, held for credit (none of the 20,000 is)',
+    'its page, held for credit (none of the made-up orders is)',
     'order_page_without_prices',
     {
       ...nothing,

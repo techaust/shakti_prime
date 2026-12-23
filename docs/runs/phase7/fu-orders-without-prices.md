@@ -5,9 +5,9 @@
 | Branch | `fix/fu-orders-without-prices` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who reads an order, and what of it |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
+| State | early check reported 23-12-2026 |
+| Next step | the lead's early check, then the lane with `continue` for point 3 |
 
 ## Brief
 The Inventory Manager packs and sends every order, but can open only dealers' orders: one made from a quote is read through its lead, which the role does not read. The lead's advice, told to the owner on 23-12-2026, is that they open every order of their companies, without a price they may not see. Read ADR 0008, SECURITY §3, the policies of `sales_orders` and its lines, and fu-sales-truth's report (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`) first. **Needs:** nothing unmerged; fu-sales-truth merges first.
@@ -39,5 +39,77 @@ The Inventory Manager packs and sends every order, but can open only dealers' or
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 7 (cloud VM, Opus 5.6 at high)
+
+Points 1 and 2 are built with their tests. No screen is touched; point 3 waits for the lane with `continue`.
+
+**What was true first.** The follow-up stands on `main`: `sales_orders_read` reads a quote's order through its lead, and the Inventory Manager holds no `crm.lead.read`, so they opened the dealers' orders only.
+
+**The permission: `inventory.dispatch.write` for the company, people only.** The Executive, the General Manager and the Project Manager hold it too. A test shows that each of them already read every one of these orders in full, so only the Inventory Manager gains. No agent holds it; agents, the platform and voice sessions are refused in the definers as well as in the query. No table, policy or permission changed.
+
+**Built**
+- Migration `0414_orders_without_prices_rls` (custom): `app.orders_without_prices()`, `app.order_lines_without_prices()`, `app.order_page_without_prices()`, `app.order_search_without_prices()`, and the check they share, `app.order_dispatcher_entities()`, which no request role may run. None selects a money column, the lead, the quote or the customer's id or phone.
+- `packages/contracts/src/dto/order-without-prices.ts`: strict DTOs with no field for money, and the waits as `confirmation`, `credit`, `payment`, `loan`, `loan_rejected`, `stock`.
+- `packages/domain/src/queries/sales/orders-without-prices.ts`: `getOrderWithoutPrices()`, `listOrdersWithoutPrices()`, `searchOrdersWithoutPrices()`.
+- `queries/inventory/dispatch.ts`: the site's place and address lines became two shared functions; the dispatch reads answer as before. `dispatch-gates.ts`: `loanGateOf` is exported and `dispatchPaymentGate()` added; `commands/inventory/dispatch-shared.ts` uses it.
+- DATABASE's definer table, SECURITY §3.2 and `docs/data`.
+
+**Holds, dispatches and returns** need no new read: `readLineAvailability()`, `listReservations()`, `listOrderDispatches()` and `listReturns()` already answer this role for a quote's order, and the money walk covers them. `listReservations()` gives no order number for such an order (`soNo` null), for the screens' lane to fill.
+
+**Tests added: 32**
+- `packages/domain/tests/queries/orders-without-prices.test.ts` (27): each of the 11 staff roles in one company, the other and both; agents, platform and voice; a request of no company; each definer called directly across companies; a customer of both companies; a lead that changed owner and was archived; the whole answer walked for money, with a control that finds it in the full read; direct selects as `app_user` and `app_reader` of orders, lines, quotes, quote lines, leads, milestones, proformas and payments; both pools alike; every wait; paging, filters and search.
+- `packages/db/tests/security/orders-without-prices.test.ts` (5): callers, the exact columns answered, grants, the limit of 500, no request.
+- Entries in `grants.test.ts` and `reader-parity.test.ts`.
+
+**They fail without the change.** With the functions dropped, 15 of the then 26 domain tests and all 5 database tests fail. Each of these also fails at least one test: a line's total put in its description, no person check, no permission check, paging by time alone, a wider policy on `sales_orders`, and the company check taken out of each of the four definers. The first try at that last one passed everything, because the query names the company too; the direct definer test was added for it. All functions were restored from the migration and pass.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, run 1, on the empty database | failed: db 3,556 passed, 3 failed, all in the new database test (its principals had no row). It stopped there: domain and web did not run |
+| Run 2, same database | failed: db 3,558 passed, 1 failed (`fail-closed.test.ts` counts agents; the new test had left two agent rows). Test fixed, the two rows deleted |
+| Run 3, same database | passed: db 3,559, domain 2,768, web 750 with 3 skipped (no skip is this slice's) |
+| After run 3 | one domain test, the plan script, a migration comment and `docs/data` changed; the two new files were run again: 27 and 5 passed |
+| `pnpm typecheck` | 12 of 12 tasks, before the last edits (the plan script's label, the comment) |
+| `eslint --max-warnings 0` on contracts, domain, db | clean |
+| `pnpm format:check` | clean |
+| Unit tests | contracts 377, domain 4,252, db 208 (one failed until `pnpm db:docs` was run) |
+| `machines:docs` | no change |
+| `check-doc-links.py` | 1 orphan: this run file, which no document links; not from this change |
+
+**No full suite has passed on an empty database**: the only run on one is run 1. The prep lane or CI gives that.
+
+**Plans** (`spike:orders`, 20,000 made-up orders in company 2, as the definers' owner with the values written in)
+
+| Read | Time | How |
+|---|---|---|
+| The list's whole statement, 50 rows, Inventory Manager | 4.8 ms | the page, then its rows |
+| The page, four companies | 0.6 ms | index only scan, `sales_orders_entity_created_idx` |
+| The page, deep in the list | 0.3 ms | the same index, on `(created_at, id)` |
+| Held for credit | 14 ms | sequential scan once a company |
+| A part of a number, four companies | 81 ms | sequential scan once a company |
+| Search, a number typed whole | 22 ms | sequential scan; the full search (`app.order_search_ids()`) took 22 ms in the first run of the script |
+
+The two filtered lists grow with the table. They are fine at this size; an index would be a change of its own.
+
+**At the merge with fu-sales-truth.** A trial `git merge-tree` on this branch before its last commits had no conflict; typecheck and tests of the merged tree were not run.
+- `dispatchPaymentGate()` and its use in `dispatch-shared.ts` are that branch's own text, copied here so there is one read of the gate. Take its version of both files, plus the `export` on `loanGateOf`.
+- `ListOrdersWithoutPricesInput` adds `heldForCredit`, which that branch puts on `ListSalesOrdersInput`: drop the extension then.
+- Its `readOrderDispatchGates()` still answers this role `not_found` for a quote's order, since it reads `sales_orders`. This form uses `waits`, from the same two definers.
+
+**Assumptions**
+- "Held for credit" is a reason the order waits, so it is said, without the limit, the exposure or the hold's reason.
+- A gate that gives no answer counts as waiting, as at the dispatch.
+- The cancel reason is left out, being free text that could hold a figure.
+- The e-way bill and the panels stay with each dispatch.
+
+**Questions for the owner**
+1. `docs/11-decisions.md` on `main` holds no decision for this wider read; the brief calls it the lead's advice, told to the owner. Is it agreed?
+2. The Inventory Manager still opens a dealer's own order in full, with its prices, as before. Should those open without prices too? It would narrow a read they have, so nothing was changed.
+3. The dispatch sheet already shows this role a delivery's value and each line's value, which come from the order's prices with GST. Is that to stay? It is outside this brief.
+
+**Unfinished:** point 3 (list, page, links, search, journeys). Skills loaded: none, as no table or command was added.
 
 ## Review

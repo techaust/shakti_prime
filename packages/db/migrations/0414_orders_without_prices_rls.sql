@@ -89,9 +89,9 @@ grant execute on function app.order_lines_without_prices(uuid) to app_user, app_
 
 -- 4. A page of /orders, the newest first by (created_at, id): of one company or every one of the
 --    request, of one state, of those held for credit, of a number holding the text (escaped for
---    LIKE as containsPattern() escapes it). Each company is read on its own along
---    `sales_orders_entity_created_idx`, or on the trigram index of `so_no` where the text is rare,
---    and the companies are merged. plan_cache_mode = force_custom_plan plans each call with its own
+--    LIKE as containsPattern() escapes it). Each company is read on its own, along
+--    `sales_orders_entity_created_idx` where no filter is asked for, and the companies are merged.
+--    plan_cache_mode = force_custom_plan plans each call with its own
 --    values, so a filter that is not asked for costs nothing.
 create or replace function app.order_page_without_prices(
     p_entity smallint, p_state text, p_held boolean, p_text text,
