@@ -794,6 +794,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: "J5, HR1's approved leave",
     control: { by: 'system:workers' },
   },
+  'app.record_person_leave_unavailability(smallint,uuid,uuid)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+    // The staff record or the person, exactly one of the two.
+    args: () => ({ 2: sql`null::uuid` }),
+  },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',
     args: () => ({ 1: sql`now()`, 2: sql`now() + interval '1 day'` }),

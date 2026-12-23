@@ -38,8 +38,8 @@ import {
  * for anyone on the staff; an approver decides in their scope (the people they manage at team
  * scope, the company, every company), never on their own leave and never on a request they typed
  * for someone else; an approval takes the days off the balance once, HR gives days back by
- * cancelling approved leave, and a balance is only ever its movements. No leave rule is filled in for the
- * client: a request is not held against the balance, which the approver sees.
+ * cancelling approved leave, and a balance is only ever its movements. No leave rule is filled in
+ * for the client: a request is not held against the balance, which the approver sees.
  */
 
 const REQUEST_AUDIT_FIELDS = ['fromDate', 'toDate', 'leaveDays', 'note', 'state'] as const;
