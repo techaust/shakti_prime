@@ -33,6 +33,7 @@ describe('Talk to Shakti on Admin › Agents', () => {
     expect(running).toContain(
       'Spent today: ₹12.50 in 1 talk. This month so far: ₹1,480.00 in 37 talks.',
     );
+    expect(running).not.toContain(copy.acrossCompanies);
     expect(running).toContain(copy.running);
     expect(running).toContain(copy.stop);
     const stopped = render({ stopped: true, atGroup: true, canStop: true });
@@ -43,6 +44,8 @@ describe('Talk to Shakti on Admin › Agents', () => {
   it('gives no switch for one company, nor to anyone else, and says so', () => {
     const oneCompany = render({ stopped: false, atGroup: false, canStop: true });
     expect(oneCompany).toContain(copy.chooseAll);
+    // One company's spend leaves out talks across several, and says so.
+    expect(oneCompany).toContain(copy.acrossCompanies);
     expect(oneCompany).not.toContain('<button');
     const manager = render({ stopped: true, atGroup: true, canStop: false });
     expect(manager).toContain(copy.stopped);

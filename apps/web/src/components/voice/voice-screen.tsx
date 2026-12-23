@@ -68,7 +68,8 @@ export function dayMinutesLeft(
  * `/voice` (docs/03-roadmap-appendix/phase2.md §7.5): the recording question before each talk,
  * then the listening light, the captions, the cited records of an answer, Teach's drafts with a
  * Save on each, push-to-talk and a text box when speech does not work, with a sentence for what is
- * wrong (the person's connection, or which service). When a talk cannot be held at all (not set up,
+ * wrong (the person's connection, or which service). In a Command talk that box says that what is
+ * typed is a request like a spoken one, waiting for the person's Confirm. When a talk cannot be held at all (not set up,
  * stopped for everyone, no minutes left today, a start that failed, a talk that broke off), a text
  * box asks Ask the Business instead (`TypedQuestion`). The minutes left today and the minutes left in the talk are kept apart: the worker reports the talk's, and the day's
  * come from the server again after every talk. The recording answer is cleared after every talk
@@ -435,7 +436,7 @@ function StartForm({
   );
 }
 
-function LiveTalk({
+export function LiveTalk({
   live,
   companies,
   onEnd,
@@ -563,7 +564,13 @@ function LiveTalk({
             </Button>
           </div>
           <form onSubmit={send} className="flex max-w-2xl flex-col gap-3">
-            <Field id="voice-text" label={t('live.typeLabel')}>
+            <Field
+              id="voice-text"
+              // In a Command talk typed words are filed like spoken ones, so the box says so.
+              {...(live.mode === 'command'
+                ? { label: t('live.typeRequest'), helper: t('live.typeRequestHint') }
+                : { label: t('live.typeLabel') })}
+            >
               <Textarea
                 rows={2}
                 maxLength={TEXT_MAX}

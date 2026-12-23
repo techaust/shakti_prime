@@ -30,9 +30,12 @@ import type { WavRecorder } from './wav-recorder';
  * by sentence, each sentence spoken as soon as it ends; the person speaking over Shakti stops it
  * at once (barge-in); captions and the listening light go to the page. When the speech service
  * fails, or the person's connection stays weak, the session falls back to push-to-talk and typed
- * questions, and the page is told which of the two it is (`VoiceFault`). Every turn is timed by step,
- * and the session ends itself at its longest length, at the day's spend, or when the BOS stops
- * refreshing its token (the token's refusal past `notAfter` is the BOS's own backstop).
+ * words, and says which of the two it is, aloud and to the page (`VoiceFault`). Typed words are a
+ * turn like spoken ones, through the same `Responder`: in a Command talk they are a request, filed
+ * under the same checks, limits and refusals, and nothing runs before the person confirms its card.
+ * Every turn is timed by step, and the session ends itself at its longest length, at the day's
+ * spend, or when the BOS stops refreshing its token (the token's refusal past `notAfter` is the
+ * BOS's own backstop).
  */
 
 /** What answers a turn: Ask through the BOS, Teach through the model, Command through both. */
@@ -334,8 +337,8 @@ export class VoiceSession {
   }
 
   /**
-   * Push-to-talk and typed questions from now on. Shakti says so aloud only for a weak connection,
-   * whose line is that; the speech service's failure is said by the page.
+   * Push-to-talk and typed words from now on, which Shakti says aloud once, with the line of what is
+   * wrong: the person's connection, or the speech service on our side.
    */
   private async fallBack(cause: 'speech' | 'network'): Promise<void> {
     if (this.ended) return;
@@ -347,7 +350,7 @@ export class VoiceSession {
     this.stt = undefined;
     open?.end();
     await this.setState('push_to_talk');
-    if (cause === 'network') this.say('voice_network_weak');
+    this.say(cause === 'network' ? 'voice_network_weak' : 'voice_speech_failed');
   }
 
   private async onPage(message: VoicePageMessage): Promise<void> {

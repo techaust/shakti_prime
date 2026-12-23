@@ -94,7 +94,7 @@ class Channel<T> {
 }
 
 /**
- * How long LiveKit must call the person's connection poor before the page takes it as weak: a dip
+ * How long LiveKit must call the person's connection poor or lost before the page takes it as weak: a dip
  * of a few seconds changes nothing.
  */
 export const WEAK_AFTER_MS = 10_000;
@@ -103,6 +103,8 @@ export const WEAK_AFTER_MS = 10_000;
 const CAPTION_MAX = 2_000;
 /** The most cited records one answer shows (`VoiceRoomMessage`). */
 const CARDS_MAX = 50;
+/** An id's length (`IdSchema`); the server checks a filing's group itself when the page reads it. */
+const ID_LENGTH = 36;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -178,6 +180,10 @@ function readMessage(payload: Uint8Array): VoiceRoomMessage | undefined {
         : undefined;
     case 'draft':
       return isDraft(value.draft) ? { type: 'draft', draft: value.draft } : undefined;
+    case 'command':
+      return isText(value.groupId, ID_LENGTH)
+        ? { type: 'command', groupId: value.groupId }
+        : undefined;
     case 'minutes':
       return Number.isInteger(value.minutesLeft) &&
         typeof value.minutesLeft === 'number' &&
@@ -265,7 +271,8 @@ export async function liveKitVoiceRoom(
   });
   room.on('connectionQualityChanged', (quality, participant) => {
     if (leaving || saidWeak || !participant.isLocal) return;
-    if (quality !== 'poor') {
+    // `lost` is LiveKit's word for worse than poor, so moving between the two is still weak.
+    if (quality !== 'poor' && quality !== 'lost') {
       forgetWeak();
       return;
     }

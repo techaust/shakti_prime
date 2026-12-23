@@ -6997,6 +6997,7 @@
       "stoppedToast": "New talks are stopped. A talk under way ends at its own limit.",
       "runningToast": "Talks may start again.",
       "chooseAll": "Choose All companies at the top to change this. It covers every company.",
+      "acrossCompanies": "Talks across several companies are counted only under All companies.",
       "readOnly": "Only an Executive stops talks or lets them start again."
     },
     "admin": {
@@ -8731,6 +8732,8 @@
         "network": "Your connection has been weak in this talk."
       },
       "typeLabel": "Type instead",
+      "typeRequest": "Type what to set up",
+      "typeRequestHint": "What you type here is a task for Shakti, just like what you say. Nothing is done until you tap Confirm.",
       "send": "Send",
       "makeDrafts": "Make drafts",
       "end": "End talk",

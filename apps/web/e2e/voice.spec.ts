@@ -4,7 +4,7 @@ import type { VoiceConnection } from '../src/components/voice/room';
 import {
   expect,
   expectNoAxeViolations,
-  hydrated,
+  openVoice,
   projectName,
   signedInAs,
   snap,
@@ -130,10 +130,9 @@ test.describe('as an Executive', () => {
   }) => {
     test.setTimeout(90_000);
     const session = await fakeRoom(page);
-    await page.goto('/voice');
+    const start = await openVoice(page);
     await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
     await expect(page.getByText('Answer the recording question to start.')).toBeVisible();
-    const start = await hydrated(page.getByRole('button', { name: 'Start talking' }));
     // No talk starts without the recording answer.
     await expect(start).toBeDisabled();
     await expectNoAxeViolations(page);
@@ -324,9 +323,8 @@ test.describe('as a General Manager', () => {
     page.on('request', (request) => {
       if (request.url().endsWith('/api/v1/ask')) asked.push(request.postDataJSON());
     });
-    await page.goto('/voice');
+    const start = await openVoice(page);
     const typed = page.getByRole('region', { name: 'Type your question instead' });
-    const start = await hydrated(page.getByRole('button', { name: 'Start talking' }));
     await expect(typed).toHaveCount(0);
 
     session.refuseNext('voice_unavailable');

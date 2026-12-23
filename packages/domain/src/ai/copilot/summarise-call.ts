@@ -446,11 +446,11 @@ async function summariseHeld(
   }
   if (call.leadAnonymised) return { outcome: 'skipped', why: 'anonymised' };
   // Another event's run (the ended dial's, or a person's try-again) made the summary before this
-  // one held the call: nothing to ask the model for. An event whose own answer is kept goes on, to
-  // finish what its answer starts.
+  // one held the call: nothing to ask the model for. While the call's answer is kept, the ended
+  // dial's event goes on, to finish what the answer starts.
   if (
     call.transcript !== null &&
-    (job.retry === true || !(await deps.keyValue?.get(copilotAnswerKey(job.eventId)))) &&
+    (job.retry === true || !(await deps.keyValue?.get(copilotAnswerKey(job.providerCallId)))) &&
     (await summaryRecorded(job))
   ) {
     return { outcome: 'recent', runs: {}, transcribed: false };
@@ -577,8 +577,10 @@ async function summariseHeld(
     if (outcome === 'not_recorded' || outcome === 'missing') {
       return { outcome: 'skipped', why: 'not_recorded' };
     }
-    // Another delivery kept its transcript first: that one is the call's.
+    // Another run kept its transcript first (this one's hold ran out): that one is the call's, and
+    // once its summary is made there is nothing left to ask the model for.
     if (outcome === 'other_file') {
+      if (await summaryRecorded(job)) return { outcome: 'recent', runs: {}, transcribed: true };
       const again = await readCallFacts(job, deps.platform);
       if (again?.transcript === null || again?.transcript === undefined) {
         return { outcome: 'skipped', why: 'not_recorded' };
@@ -590,9 +592,12 @@ async function summariseHeld(
     transcribed = true;
   }
 
+  // Keyed by the call, not the event: the ended dial's event and a person's try-again are two events
+  // of one call, and whichever comes second finds the steps the first recorded, kept note or not.
+  // (A stop before this is the event's own, so it never blocks a later try-again.)
   const result = await runCopilot(
     {
-      eventId: job.eventId,
+      eventId: job.providerCallId,
       kind: 'call_summary',
       entityId: job.entityId,
       opportunityId: call.opportunityId,

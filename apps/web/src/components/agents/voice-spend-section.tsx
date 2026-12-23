@@ -43,6 +43,7 @@ export function VoiceSpendSection({
           talksMonth: voice.talksMonthToDate,
         })}
       </p>
+      {atGroup ? null : <p className="text-text-muted text-sm">{t('acrossCompanies')}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <p role="status">{t(voice.stopped ? 'stopped' : 'running')}</p>
         {canStop && atGroup ? (

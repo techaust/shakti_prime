@@ -4,6 +4,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  openVoice,
   projectName,
   showCompany,
   signedInAs,
@@ -229,30 +230,30 @@ test.describe('as an Executive', () => {
     await expect(card).toHaveCount(0);
   });
 
-  test('Talk to Shakti is stopped for everyone and started again', async ({ page }) => {
-    // The switch is the whole group's, so one project alone works it.
+  test('Talk to Shakti is stopped for everyone and started again', async ({ page, context }) => {
+    // The switch is the whole group's, so one project alone works it, and it stays on for one page
+    // load only: the talks' journeys may run beside this one (`openVoice`).
     test.skip(projectName() !== KILL_SWITCH.project, 'one project works the stop switch');
     await page.goto('/admin/agents');
     const voice = page.getByRole('region', { name: 'Talk to Shakti' });
     await expect(voice.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
     await (await hydrated(voice.getByRole('button', { name: 'Stop new talks' }))).click();
     await expect(voice.getByText('New talks are stopped for everyone.')).toBeVisible();
+    const stopped = await context.newPage();
     try {
-      await expectNoAxeViolations(page);
-      await page.goto('/voice');
-      await expect(
-        page.getByText('Talking to Shakti is stopped for everyone right now.'),
-      ).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Start talking' })).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Type your question instead' })).toBeVisible();
-      await expectNoAxeViolations(page);
+      await Promise.all([stopped.goto('/voice'), expectNoAxeViolations(page)]);
     } finally {
-      await page.goto('/admin/agents');
-      await (await hydrated(voice.getByRole('button', { name: 'Let talks start' }))).click();
+      await voice.getByRole('button', { name: 'Let talks start' }).click();
       await expect(voice.getByText('New talks may start.')).toBeVisible();
     }
-    await page.goto('/voice');
-    await expect(page.getByRole('button', { name: 'Start talking' })).toBeVisible();
+    // The page as it was served while talks were stopped.
+    await expect(
+      stopped.getByText('Talking to Shakti is stopped for everyone right now.'),
+    ).toBeVisible();
+    await expect(stopped.getByRole('button', { name: 'Start talking' })).toHaveCount(0);
+    await expect(stopped.getByRole('region', { name: 'Type your question instead' })).toBeVisible();
+    await expectNoAxeViolations(stopped);
+    await openVoice(stopped);
   });
 });
 

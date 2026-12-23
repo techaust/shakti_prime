@@ -156,7 +156,9 @@ grant execute on function app.record_transcript_failure(smallint, uuid, text) to
 
 -- 4. calls.transcript.retry: a person whose crm.lead.read covers the call's lead (who reads the
 --    call, provider_calls_read) asks for a failed transcript again: the failure is cleared and the
---    request's time kept, so a second press finds nothing failed. 'final' for a failure the
+--    request's time kept, so a second press finds nothing failed. A request of an hour ago or more
+--    (CALL_TRANSCRIPT_REQUEST_MINUTES) that left no transcript, with no run holding the call, was
+--    lost with its worker: it counts as failed, and may be asked for again. 'final' for a failure the
 --    recording itself causes, and 'recording_gone' once the recording is removed or the lead is
 --    anonymised: neither changes anything.
 create or replace function app.retry_call_transcript(p_entity smallint, p_call uuid)
@@ -180,7 +182,10 @@ begin
   if not found then
     return 'missing';
   end if;
-  if v_call.transcript_failure is null then
+  if v_call.transcript_failure is null
+     and not coalesce(v_call.transcript_file_id is null
+                      and v_call.transcript_requested_at <= pg_catalog.now() - interval '1 hour'
+                      and coalesce(v_call.summary_claimed_until <= pg_catalog.now(), true), false) then
     return 'not_failed';
   end if;
   if v_call.transcript_failure in ('too_long', 'not_wav', 'recording_gone') then
@@ -274,7 +279,7 @@ end
 $$;
 --> statement-breakpoint
 
--- 5. calls.summary.hold: one summary run at a time holds a completed call, so a redelivery and a
+-- 6. calls.summary.hold: one summary run at a time holds a completed call, so a redelivery and a
 --    person's try-again at the same moment never both pay for it. Taken in one update, so of two
 --    at once the second waits for the first's row and reads its hold. A hold ends by itself after
 --    p_seconds: a run that stopped without letting go blocks no later one for longer. With

@@ -1,5 +1,6 @@
 import {
   CALL_SUMMARY_HOLD_SECONDS,
+  CALL_TRANSCRIPT_REQUEST_MINUTES,
   callTranscriptKey,
   DomainError,
   newId,
@@ -1355,6 +1356,37 @@ describe('a call transcription that failed', () => {
       await drop(cap);
     });
 
+    it('asks the model nothing when its hold ran out and another run made the summary meanwhile', async () => {
+      const { l, call, store } = await recorded();
+      const cap = await setting({ cap: 50_000 });
+      const { provider, transport } = model(answer());
+      const quick = transcriber(HEARD);
+      // While the slow run waits on the speech service its hold runs out, and another does it all.
+      const slow: RecordingTranscriber = {
+        ...transcriber(HEARD),
+        transcribe: async () => {
+          await asMigrator(
+            (m) => m`update provider_calls set summary_claimed_until = now() - interval '1 second'
+                      where id = ${call}`,
+          );
+          expect(await summarise(call, deps(store, quick, provider), true)).toMatchObject({
+            outcome: 'ran',
+            transcribed: true,
+          });
+          return HEARD;
+        },
+      };
+      expect(await summarise(call, deps(store, slow, provider))).toEqual({
+        outcome: 'recent',
+        runs: {},
+        transcribed: true,
+      });
+      expect(quick.calls).toBe(1);
+      expect(transport.requests).toHaveLength(1);
+      expect(await notesOf(l.opportunityId)).toHaveLength(1);
+      await drop(cap);
+    });
+
     it('lets go after a failure, and a run that died blocks no later one for good', async () => {
       const { l, call, store } = await recorded();
       const cap = await setting({ cap: 50_000 });
@@ -1531,6 +1563,74 @@ describe('a call transcription that failed', () => {
       expect(speech.calls).toBe(1);
       expect(transport.requests).toHaveLength(1);
       expect(await notesOf(l.opportunityId)).toHaveLength(1);
+      await drop(cap);
+    });
+
+    it('pays the model once and files its suggestion once, though the filter refused the note', async () => {
+      const { l, call, store } = await recorded();
+      const cap = await setting({ cap: 50_000 });
+      const needs = await setting({ actionType: 'crm.task.create', autonomy: 'needs_approval' });
+      // A phone number in the note: the output filter refuses it, so no note says the work is done.
+      const { provider, transport } = model(
+        JSON.stringify({
+          note: 'Call the brother on 98123 45678 tomorrow.',
+          facts: {},
+          outcome: outcomeCode,
+          followUp: { dueAt: tomorrowAtEleven(), title: 'Call back about the pump' },
+          template: null,
+        }),
+      );
+      const dialled = newId();
+      await refusal(summarise(call, deps(store, down(), provider), false, dialled));
+      await retry(l.owner, call);
+      const speech = transcriber(HEARD);
+      expect(await summarise(call, deps(store, speech, provider), true)).toMatchObject({
+        outcome: 'ran',
+        noteRefused: expect.any(String) as string,
+      });
+      expect(await inboxOf(l.opportunityId)).toBe(1);
+      // The ended dial's own event comes again: another event of the same call.
+      await summarise(call, deps(store, speech, provider), false, dialled);
+      expect(speech.calls).toBe(1);
+      expect(transport.requests).toHaveLength(1);
+      expect(await inboxOf(l.opportunityId)).toBe(1);
+      expect(await notesOf(l.opportunityId)).toEqual([]);
+      await drop(needs);
+      await drop(cap);
+    });
+
+    it('reads as failed again an hour after a request whose worker died, and not before', async () => {
+      const { l, call, store } = await recorded();
+      const cap = await setting({ cap: 50_000 });
+      const { provider } = model(answer());
+      await refusal(summarise(call, deps(store, down(), provider)));
+      await retry(l.owner, call);
+      const asked = (minutesAgo: number, heldSeconds: number | null) =>
+        asMigrator(
+          (m) => m`update provider_calls
+                      set transcript_requested_at = now() - make_interval(mins => ${minutesAgo}),
+                          summary_claim_id = ${heldSeconds === null ? null : newId()},
+                          summary_claimed_until = now() + make_interval(secs => ${heldSeconds}::int)
+                    where id = ${call}`,
+        );
+      const waiting = { state: 'requested', entityId: ENTITY };
+      await asked(CALL_TRANSCRIPT_REQUEST_MINUTES - 1, null);
+      expect(await stateFor(l.owner, call)).toEqual(waiting);
+      expect(await refusal(retry(l.owner, call))).toMatchObject({
+        reason: 'call_transcript_not_failed',
+      });
+      // Past the hour a run still at work is waited for; one that died is not.
+      await asked(CALL_TRANSCRIPT_REQUEST_MINUTES, 60);
+      expect(await stateFor(l.owner, call)).toEqual(waiting);
+      await asked(CALL_TRANSCRIPT_REQUEST_MINUTES, -1);
+      expect(await stateFor(l.owner, call)).toEqual(failed('service_unavailable'));
+      await retry(l.owner, call);
+      expect(await stateFor(l.owner, call)).toEqual(waiting);
+      expect(await summarise(call, deps(store, transcriber(HEARD), provider), true)).toMatchObject({
+        outcome: 'ran',
+        transcribed: true,
+      });
+      expect(await stateFor(l.owner, call)).toBeUndefined();
       await drop(cap);
     });
 

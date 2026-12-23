@@ -7,7 +7,8 @@ import { requireEntity } from '../crm/opportunity-shared';
  * `calls.transcript.retry` (`crm.lead.read`, for people only): a person who reads a call asks for
  * its failed transcript again, through `app.retry_call_transcript()`, which checks that their
  * grant covers the call's lead and clears the failure, so a second press finds nothing failed and
- * is never paid for twice. The summary worker tries again from `calls.transcript.requested`,
+ * is never paid for twice. A request lost with its worker counts as failed after an hour
+ * (`CALL_TRANSCRIPT_REQUEST_MINUTES`). The summary worker tries again from `calls.transcript.requested`,
  * under the Co-pilot's own switch, coverage and spending limit as for any call.
  */
 export const retryCallTranscript = defineCommand({

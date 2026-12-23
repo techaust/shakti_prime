@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { VoiceCommandDto } from '@shakti/contracts';
+import type { VoiceRoom } from './room';
 import { withCommands } from './voice-commands';
-import { dayMinutesLeft, VoiceScreen } from './voice-screen';
+import { dayMinutesLeft, LiveTalk, VoiceScreen } from './voice-screen';
 
 vi.mock('../../actions/playbook', () => ({ draftDirective: vi.fn() }));
 vi.mock('../../actions/voice', () => ({
@@ -79,6 +80,46 @@ describe('/voice during a talk', () => {
     expect(dayMinutesLeft({ dayMinutesAtStart: 30, talkMinutes: 15, minutesLeft: 0 })).toBe(15);
     // The last 4 minutes of the day, used up.
     expect(dayMinutesLeft({ dayMinutesAtStart: 4, talkMinutes: 4, minutesLeft: 0 })).toBe(0);
+  });
+});
+
+describe('the text box of a talk', () => {
+  const box = (mode: 'ask' | 'teach' | 'command') =>
+    renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <LiveTalk
+          live={{
+            room: {} as VoiceRoom,
+            mode,
+            state: 'push_to_talk',
+            faults: ['speech'],
+            reconnecting: false,
+            soundBlocked: false,
+            minutesLeft: 10,
+            dayMinutesAtStart: 20,
+            talkMinutes: 15,
+            captions: [],
+            cards: [],
+            drafts: [],
+          }}
+          companies={[]}
+          onEnd={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+  it('says in a Command talk, and only there, that what is typed is a task to set up', () => {
+    const command = box('command');
+    expect(command).toContain(`>${en.voice.live.typeRequest}<`);
+    expect(command).toContain('just like what you say. Nothing is done until you tap Confirm.');
+    // The words are read with the box by a screen reader.
+    const [, described] = /<textarea[^>]*aria-describedby="([^"]*)"/.exec(command) ?? [];
+    expect(described).toBeDefined();
+    expect(command).toContain(`id="${described ?? ''}"`);
+    for (const mode of ['ask', 'teach'] as const) {
+      expect(box(mode)).toContain(`>${en.voice.live.typeLabel}<`);
+      expect(box(mode)).not.toContain(en.voice.live.typeRequest);
+    }
   });
 });
 

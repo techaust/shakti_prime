@@ -325,8 +325,16 @@ export const RetryCallTranscriptDto = z
 export type RetryCallTranscriptDto = z.infer<typeof RetryCallTranscriptDto>;
 
 /**
+ * How long a transcript asked for again may take before it counts as failed: longer than the
+ * queue's last try comes after the request, so a call whose worker died says so and may be asked
+ * for again. `app.retry_call_transcript()` holds the same hour.
+ */
+export const CALL_TRANSCRIPT_REQUEST_MINUTES = 60;
+
+/**
  * A call without a transcript that a screen has something to say about: it failed (and may be
- * tried again or not), or it was asked for again and is waiting. A call never tried, or with a
+ * tried again or not), or it was asked for again and is waiting, for at most
+ * `CALL_TRANSCRIPT_REQUEST_MINUTES`. A call never tried, or with a
  * transcript, has none.
  */
 export const CallTranscriptStateDto = z.discriminatedUnion('state', [

@@ -1,5 +1,6 @@
 import {
   CALL_TRANSCRIPT_FAILURES,
+  CALL_TRANSCRIPT_REQUEST_MINUTES,
   FINAL_TRANSCRIPT_FAILURES,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
@@ -208,6 +209,42 @@ describe('app.retry_call_transcript', () => {
         final.includes(why) ? 'final' : 'requested',
       ]);
     }
+  });
+
+  it('takes a request lost with its worker as failed after its hour, not before nor while it is held', async () => {
+    const id = await call();
+    await record(workers(), id, 'service_unavailable');
+    expect(await retry(fx.principals.a, id)).toBe('requested');
+    const asked = (minutesAgo: number) =>
+      asMigrator(
+        (m) => m`update provider_calls
+                    set transcript_requested_at = now() - make_interval(mins => ${minutesAgo})
+                  where id = ${id}`,
+      );
+    await asked(CALL_TRANSCRIPT_REQUEST_MINUTES - 1);
+    expect(await retry(fx.principals.a, id)).toBe('not_failed');
+    await asked(CALL_TRANSCRIPT_REQUEST_MINUTES);
+    const run = newId();
+    const hold = (seconds: number) =>
+      rows(
+        workers(),
+        sql`select app.hold_call_summary(1::smallint, ${id}::uuid, ${run}::uuid, ${seconds})`,
+      );
+    await hold(60);
+    expect(await retry(fx.principals.a, id)).toBe('not_failed');
+    await hold(0);
+    // Asked for again, it has another hour of its own.
+    expect(await retry(fx.principals.a, id)).toBe('requested');
+    expect(await retry(fx.principals.a, id)).toBe('not_failed');
+    // And a call whose transcript came is never asked for again, however long ago it was.
+    await asked(CALL_TRANSCRIPT_REQUEST_MINUTES * 24);
+    const file = newId();
+    await rows(
+      workers(),
+      sql`select outcome from app.attach_call_transcript(1::smallint, ${id}::uuid, ${file}::uuid,
+            'local', ${`1/call_transcript/${file}.txt`}, 10, ${'f'.repeat(64)})`,
+    );
+    expect(await retry(fx.principals.a, id)).toBe('not_failed');
   });
 
   it('is refused once the recording is no longer kept', async () => {
