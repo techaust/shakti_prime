@@ -102,7 +102,6 @@
     "openStore": "Open the Play Store",
     "unsaved": "Not saved yet: {work}. This phone keeps it for you for 30 days after you sign out, and nobody else can see it. Open it and save it, or sign out anyway.",
     "stay": "Stay signed in",
-    "look": "How the app looks",
     "office": "Your work at the office",
     "changes": "Changes",
     "photos": "Photos",
@@ -114,9 +113,7 @@
     "alertsOn": "On",
     "alertsOff": "Off",
     "alertsNotSetUp": "Not set up yet",
-    "app": "You and this app",
     "name": "Signed in as",
-    "email": "Email",
     "versionLabel": "App version",
     "askSignOut": "Sign out of this phone?",
     "keptBoth": "{changes, plural, one {# change} other {# changes}} and {photos, plural, one {# photo} other {# photos}} are not sent yet. They stay on this phone and are sent once you sign in here again.",
@@ -389,7 +386,7 @@
     "leave": "Leave without saving"
   },
   "jobs": {
-    "missing": "This job is no longer on your list.",
+    "missing": "This job is no longer on your list",
     "back": "Back",
     "state": {
       "active": "In progress",
@@ -506,7 +503,6 @@
     "notSigned": "Not signed yet",
     "signedBy": "Signed by {name}",
     "signedOn": "Signed on {day}",
-    "toCheck": "Needs you, in To check",
     "main": {
       "correct": "Correct it",
       "correctName": "Correct the checklist",
@@ -572,7 +568,6 @@
     "readOnly": "This job is not in progress, so the survey cannot be changed now.",
     "count": "{done} of {total} answered",
     "depths": "The well",
-    "depthsWhy": "Each number on the picture is the box with the same number.",
     "pump": "The pump and the pipe",
     "roof": "The roof and the supply",
     "photosTitle": "Photos of the site",
@@ -626,7 +621,7 @@
   "checklist": {
     "title": "{step} checklist",
     "intro": "Your answers and photos are kept on this phone until you send them.",
-    "none": "This step has no checklist.",
+    "none": "This step has no checklist",
     "yes": "Yes",
     "no": "No",
     "between": "Between {min} and {max}",
@@ -718,8 +713,7 @@
     "photoOf": "Photo of the material",
     "recordNamed": "Record the arrival of delivery {number}",
     "photographNamed": "Photograph the material of delivery {number}",
-    "held": "This job is not in progress, so an arrival cannot be recorded now.",
-    "more": "Other deliveries"
+    "held": "This job is not in progress, so an arrival cannot be recorded now."
   },
   "signature": {
     "title": "Customer's signature",
@@ -737,7 +731,6 @@
     "acceptsNoPlace": "{customer} accepts the work of {company}, project {number}.",
     "theCustomer": "The customer",
     "ourCompany": "our company",
-    "signHere": "Sign here",
     "askClear": "Clear the signature?",
     "askClearWhy": "What is drawn in the box is lost, and the customer signs again.",
     "clearYes": "Clear it",

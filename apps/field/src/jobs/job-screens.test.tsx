@@ -121,7 +121,7 @@ describe('the Today screen', () => {
       expect(screen.getByText(`${t('jobs.stepNames.survey')}, Kishangarh`)).toBeTruthy();
       expect(screen.getByText('Bhanwar Lal')).toBeTruthy();
       expect(screen.getByText('Bhanwar Lal, Kishangarh')).toBeTruthy();
-      expect(screen.getByText('SS/PRJ/2026-27/0002')).toBeTruthy();
+      expect(screen.getByText(cutAtLastPart(whole('SS/PRJ/2026-27/0002')))).toBeTruthy();
       await fireEvent.press(
         screen.getByRole('button', {
           name: t('today.openJobOf', { place: 'Bhanwar Lal, Kishangarh' }),

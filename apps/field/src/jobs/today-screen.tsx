@@ -15,7 +15,7 @@ import {
   StateLabel,
 } from '../components/ui';
 import { DayLine, DayNow, DayStop } from '../components/day-line';
-import { dayKey, dayOf, hourOf, namedDay, whole } from '../dates';
+import { dayKey, dayOf, hourOf, namedDay } from '../dates';
 import { t } from '../i18n';
 import { hasDirections, openDirections } from '../navigation/maps';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
@@ -163,7 +163,7 @@ export function TodayScreen({
                   <OpenRow
                     key={p.id}
                     title={jobName(p)}
-                    detail={whole(p.projectNo)}
+                    number={p.projectNo}
                     state={
                       p.state === 'on_hold'
                         ? {

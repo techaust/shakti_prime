@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { whole } from '../dates';
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
 import { useTextSize } from './text-size';
@@ -17,6 +18,7 @@ export function Rows({ label, children }: { label: string; children: ReactNode }
 export function OpenRow({
   icon,
   title,
+  number,
   detail,
   state,
   hint,
@@ -24,6 +26,8 @@ export function OpenRow({
 }: {
   icon?: IconName;
   title: string;
+  /** A document's number: drawn in one piece, and read out as it is written. */
+  number?: string;
   detail?: string | undefined;
   /** Its `StateLabel`, and the same in words for a screen reader. */
   state?: { label: ReactNode; words: string } | undefined;
@@ -35,7 +39,9 @@ export function OpenRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, detail, state?.words].filter((v) => v !== undefined).join(', ')}
+      accessibilityLabel={[title, number, detail, state?.words]
+        .filter((v) => v !== undefined)
+        .join(', ')}
       {...(hint === undefined ? {} : { accessibilityHint: hint })}
       onPress={onPress}
       className="min-h-control flex-row items-center gap-3 border-b border-border py-3 active:bg-surface-2"
@@ -43,8 +49,11 @@ export function OpenRow({
       {icon === undefined ? null : <Icon name={icon} color="text-muted" />}
       <View className="flex-1 gap-1">
         <Text className="text-body-phone font-medium text-text">{title}</Text>
+        {number === undefined ? null : (
+          <Text className="text-body-phone text-text-muted">{lines(whole(number))}</Text>
+        )}
         {detail === undefined ? null : (
-          <Text className="text-body-phone text-text-muted">{lines(detail)}</Text>
+          <Text className="text-body-phone text-text-muted">{detail}</Text>
         )}
         {state?.label}
       </View>
