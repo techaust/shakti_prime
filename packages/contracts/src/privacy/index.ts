@@ -506,6 +506,8 @@ export const PrivacyRequestDto = PrivacyRequestRowDto.extend({
   erasure: PrivacyErasureSchema.nullable(),
   /** An erasure case still to run, for whoever may run it; null otherwise. */
   joinedCustomers: PrivacyJoinedCustomersSchema.nullable(),
+  /** Such a case about a lead whose customer has several people: it must name the person instead. */
+  leadOfSeveral: z.boolean(),
 }).strict();
 export type PrivacyRequestDto = z.infer<typeof PrivacyRequestDto>;
 

@@ -156,7 +156,8 @@ describe('the definers', () => {
            and p.proname in ('privacy_people_on', 'privacy_whose', 'privacy_words_name', 'privacy_telling',
                              'privacy_shared_records', 'privacy_open_orders', 'privacy_asked_kinds',
                              'privacy_waiting', 'erasing_a_person', 'privacy_erasure_items', 'choose_privacy_item',
-                             'erase_privacy_left', 'erase_privacy_projects', 'erase_privacy_finance')
+                             'erase_privacy_left', 'erase_privacy_projects', 'erase_privacy_finance',
+                             'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
            and has_function_privilege(r.rolname, p.oid, 'execute')
          order by 1, 2`,
@@ -166,6 +167,8 @@ describe('the definers', () => {
       'erase_privacy_left app_user',
       'privacy_erasure_items app_reader',
       'privacy_erasure_items app_user',
+      'privacy_lead_has_several app_reader',
+      'privacy_lead_has_several app_user',
     ]);
   });
 

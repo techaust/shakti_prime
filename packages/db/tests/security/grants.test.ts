@@ -800,6 +800,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
+      // Yes or no: whether an erasure about a lead must name the person instead.
+      'app.privacy_lead_has_several(smallint,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the

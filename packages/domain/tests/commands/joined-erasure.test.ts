@@ -30,6 +30,7 @@ import {
   inHand,
   join,
   named,
+  onePerson,
   placesOf,
   reasonOf,
   rowsOf,
@@ -59,6 +60,7 @@ beforeAll(async () => {
 describe('a customer an erasure reached never comes back', () => {
   it('not when both were kept for their own orders', async () => {
     const pair = await seedCustomerPair();
+    await onePerson(pair.kept.contactId, pair.merged.contactId);
     const merge = await join(pair.kept.accountId, pair.merged.accountId);
     await erase({ kind: 'lead', id: pair.kept.leadId });
     const both = [pair.kept.accountId, pair.merged.accountId] as const;
@@ -92,6 +94,7 @@ describe('a customer an erasure reached never comes back', () => {
 
   it('nor for a person who may merge but not erase, and the card offers no undoing', async () => {
     const pair = await seedCustomerPair();
+    await onePerson(pair.kept.contactId, pair.merged.contactId);
     const merge = await join(pair.kept.accountId, pair.merged.accountId);
     const gm = await createTestPrincipal('general_manager');
     const card = () =>
@@ -108,6 +111,7 @@ describe('a customer an erasure reached never comes back', () => {
 
   it('and the card of a merge names no one once the name is gone', async () => {
     const [kept, merged] = [await customer(), await customer()];
+    await onePerson(kept.person, merged.person);
     await claimOf(kept.account);
     await join(kept.account, merged.account);
     await erase({ kind: 'lead', id: kept.lead });
@@ -346,6 +350,7 @@ describe('a name is kept for the customer’s own tax record, whichever merge br
   it('and for no other customer’s, up a chain of merges', async () => {
     const { merged: last } = await seedCustomerPair();
     const [top, middle] = [await customer(), await customer()];
+    await onePerson(top.person, middle.person, last.contactId);
     await join(middle.account, last.accountId);
     await join(top.account, middle.account);
     const answer = await erase({ kind: 'lead', id: top.lead });
@@ -381,6 +386,7 @@ describe('a name is kept for the customer’s own tax record, whichever merge br
   it('and the customer kept has its own from the merge on: a proforma made for it', async () => {
     const { merged: last } = await seedCustomerPair();
     const top = await customer();
+    await onePerson(top.person, last.contactId);
     await join(top.account, last.accountId);
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -451,6 +457,7 @@ const GONE_FILE = { name: 'Erased file', deleted: true, pending: true };
 describe('the papers of joined customers', () => {
   it('go with the customer they were of, and an upload never filed goes with anyone’s', async () => {
     const [kept, joined] = [await customer(), await customer()];
+    await onePerson(kept.person, joined.person);
     await claimOf(kept.account);
     const filedKept = await paper(kept.account, { name: `Bill ${kept.name}.jpg`, filed: true });
     const looseKept = await paper(kept.account, { name: `Loose ${kept.name}.jpg`, filed: false });
@@ -475,6 +482,7 @@ describe('the papers of joined customers', () => {
   it('stay with a kept project, though the customer they are on now loses its name', async () => {
     const { merged: last } = await seedCustomerPair();
     const top = await customer();
+    await onePerson(top.person, last.contactId);
     const onProject = await paper(last.accountId, {
       name: 'Net metering.jpg',
       filed: true,
@@ -514,6 +522,7 @@ describe('the question before an erasure', () => {
       await customer(),
       await customer(),
     ];
+    await onePerson(top.person, middle.person, last.person);
     await join(middle.account, last.account);
     await join(top.account, middle.account);
     const requestId = await inHand('erasure', { kind: 'lead', id: top.lead });

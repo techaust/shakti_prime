@@ -32,6 +32,7 @@ import {
 } from '../../state-machines/machines/privacy-request';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { privacyItemRows } from '../../queries/privacy/items';
+import { leadHasSeveralPeople } from '../../queries/privacy/privacy';
 import { assertEntityInScope } from '../imports/shared';
 
 /**
@@ -213,6 +214,23 @@ async function assertSubject(
   if (!found) throw new DomainError('not_found', 'the person was not found', SUBJECT_MISSING);
 }
 
+/**
+ * An erasure names the person who asked. A lead names no one, so on a customer with several people
+ * it would take them all; `app.erase_privacy_subject()` refuses it too, for people added since.
+ */
+async function assertErasureNamesOne(
+  ctx: CommandContext,
+  entityId: number,
+  subject: PrivacySubject,
+): Promise<void> {
+  if (subject.kind !== 'lead') return;
+  if (await leadHasSeveralPeople(ctx.tx, entityId, subject.id)) {
+    throw new DomainError('conflict', 'the lead’s customer has several people', {
+      reason: 'privacy_lead_several_people',
+    });
+  }
+}
+
 function subjectColumns(subject: PrivacySubject): {
   subjectKind: PrivacySubjectKind;
   opportunityId: string | null;
@@ -248,6 +266,7 @@ export const logPrivacyRequest = defineCommand({
       });
     }
     await assertSubject(ctx, input.entityId, input.subject);
+    if (input.kind === 'erasure') await assertErasureNamesOne(ctx, input.entityId, input.subject);
     const state = fire(
       ctx,
       { state: null, kind: input.kind, exportRecorded: false, erased: false, waiting: false },
@@ -510,7 +529,8 @@ export const choosePrivacyItem = defineCommand({
  * request what was erased and what was kept with why. Irreversible: the screen asks for its
  * confirmation (`confirm`). One audit row records the counts, never a value.
  *
- * On a customer others share it takes what is shown to be the person's own, and is refused while a
+ * Asked for by a lead whose customer has several people, it is refused: the case must name the
+ * person. On a customer others share it takes what is shown to be the person's own, and is refused while a
  * record nothing shows whose it is has no choice (`privacy.request.item.choose`). What an order
  * under way stands on waits, and keeps the request in hand: once the order is cancelled, or is one
  * the law keeps, the same command erases or keeps it (`app.erase_privacy_left()`).
@@ -526,6 +546,7 @@ export const erasePrivacyRequest = defineCommand({
   constraintReasons: {
     privacy_erasure_choices_missing: 'privacy_erasure_choices_missing',
     privacy_orders_under_way: 'privacy_orders_under_way',
+    privacy_lead_several_people: 'privacy_lead_several_people',
   },
   auditInput: (input) => ({ ...refAudit(input), confirm: input.confirm }),
   async handler(ctx, input) {

@@ -20,9 +20,11 @@ import {
   refusePrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { getPrivacyRequest, leadHasSeveralPeople } from '../../src/queries/privacy/privacy';
 import {
   accounts,
   choose,
+  claimOf,
   customer,
   erase,
   eraseNow,
@@ -157,13 +159,14 @@ async function paper(
   account: string,
   name: string,
   last4: string,
+  project: string | null = null,
 ): Promise<{ id: string; file: string }> {
   const fileId = await file('customer_document', name, account);
   const id = newId();
   await asMigrator((m) =>
     m.begin(async (tx) => {
-      await tx`insert into documents (id, entity_id, account_id, kind, file_id, sensitive, filed_by_kind, filed_by)
-        values (${id}, 1, ${account}, 'identity_proof', ${fileId}, true, 'person', ${exec.id})`;
+      await tx`insert into documents (id, entity_id, account_id, project_id, kind, file_id, sensitive, filed_by_kind, filed_by)
+        values (${id}, 1, ${account}, ${project}, 'identity_proof', ${fileId}, true, 'person', ${exec.id})`;
       await tx`insert into identity_documents (id, entity_id, account_id, document_id, kind, last4,
                                                masked_file_id, created_by)
         values (${newId()}, 1, ${account}, ${id}, 'aadhaar', ${last4}, ${fileId}, ${exec.id})`;
@@ -283,6 +286,61 @@ const setOrder = (id: string, state: 'cancelled' | 'dispatched') =>
       : m`update sales_orders set state = 'dispatched', updated_by = ${exec.id} where id = ${id}`,
   );
 
+/** A place typed for the customer in a step of its own. */
+async function siteOf(account: string, address: string): Promise<string> {
+  const id = newId();
+  await asMigrator(
+    (m) => m`insert into customer_sites (id, account_id, type, address, created_by)
+      values (${id}, ${account}, 'borewell', ${address}, ${exec.id})`,
+  );
+  return id;
+}
+
+/** A name signed for a project's step. */
+async function sign(project: string, signer: string): Promise<void> {
+  const image = await file('signature', 'signature.png');
+  const step = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into project_milestones (id, entity_id, project_id, position, key, state)
+        select ${step}, 1, ${project}, count(*) + 1, 'step_' || (count(*) + 1), 'open'
+          from project_milestones where project_id = ${project}`;
+      await tx`insert into project_signatures (id, entity_id, project_id, milestone_id, file_id, signer_name, recorded_by)
+        values (${newId()}, 1, ${project}, ${step}, ${image}, ${signer}, ${exec.id})`;
+    }),
+  );
+}
+
+/** The project of an order, signed for by someone. */
+async function signedProject(account: string, orderId: string, signer: string): Promise<string> {
+  const id = newId();
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme, flow, created_by)
+      values (${id}, 1, ${`SEP/${id}`}, '2098-99', ${orderId}, ${account}, 'farmer_pumps', 'none', 'standard', ${exec.id})`,
+  );
+  await sign(id, signer);
+  return id;
+}
+
+/** What the person's own copy holds. */
+async function copyOf(subject: { kind: string; id: string }) {
+  const requestId = await inHand('access', subject);
+  const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
+    entityId: 1,
+    requestId,
+  });
+  const records = await asPrincipal(workers, ({ tx }) =>
+    privacyExportRecords({ tx }, 1, requestId, asked.fileId),
+  );
+  return records ?? {};
+}
+
+/** The case's page as the Executive reads it. */
+const caseOf = (requestId: string) =>
+  asPrincipal(exec, (ctx) => getPrivacyRequest(ctx, { entityId: 1, requestId }));
+
 /** Which of these files are gone, with their bytes due for the worker. */
 async function gone(ids: readonly string[]): Promise<string[]> {
   return (
@@ -306,47 +364,47 @@ const contact = (id: string) => ({ kind: 'contact', id });
 const lines = (items: readonly PrivacyItemDto[]) =>
   items.map((i) => `${i.kind}:${i.recordId}`).sort();
 
-describe('two people typed on one customer', () => {
-  /** A customer first typed for one person, with another added later, and records of both. */
-  async function family() {
-    const first = await customer();
-    const asks = await someone(first);
-    const stays = await addPerson(first.account);
-    const theirLead = await lead(first.account);
-    const mark = testTag(10);
-    const words = `Gate is on the left ${testTag(10)}`;
-    return {
-      words,
-      first,
-      asks,
-      stays,
-      theirLead,
-      mark,
-      // Shown to be the asker's: on their number, or on the enquiry made with them.
-      own: {
-        chat: await chat(first.account, asks, `My roof ${mark}`),
-        call: await call(first.lead, asks.phoneId, `Wants a pump ${mark}`),
-        note: await note(first.account, `Asked for a loan ${mark}`, first.lead),
-        task: await task(first.account, `Call back ${mark}`, first.lead),
-        assistant: await assistantOn(first.lead, `Lead words ${mark}`),
-      },
-      // Shown to be the other person's: on their number.
-      other: {
-        chat: await chat(first.account, stays, `Her message ${testTag(10)}`),
-        call: await call(theirLead, stays.phoneId, 'Her call'),
-        assistant: await assistantOn(theirLead, 'Her lead'),
-      },
-      // Nothing shows whose.
-      free: {
-        note: await note(first.account, words),
-        task: await task(first.account, 'Send the brochure', theirLead),
-        paper: await paper(first.account, 'bill.pdf', '4321'),
-        upload: await file('customer_document', 'scan.pdf', first.account),
-        call: await call(theirLead, null, 'Someone asked the price'),
-      },
-    };
-  }
+/** A customer first typed for one person, with another added later, and records of both. */
+async function family() {
+  const first = await customer();
+  const asks = await someone(first);
+  const stays = await addPerson(first.account);
+  const theirLead = await lead(first.account);
+  const mark = testTag(10);
+  const words = `Gate is on the left ${testTag(10)}`;
+  return {
+    words,
+    first,
+    asks,
+    stays,
+    theirLead,
+    mark,
+    // Shown to be the asker's: on their number, or on the enquiry made with them.
+    own: {
+      chat: await chat(first.account, asks, `My roof ${mark}`),
+      call: await call(first.lead, asks.phoneId, `Wants a pump ${mark}`),
+      note: await note(first.account, `Asked for a loan ${mark}`, first.lead),
+      task: await task(first.account, `Call back ${mark}`, first.lead),
+      assistant: await assistantOn(first.lead, `Lead words ${mark}`),
+    },
+    // Shown to be the other person's: on their number.
+    other: {
+      chat: await chat(first.account, stays, `Her message ${testTag(10)}`),
+      call: await call(theirLead, stays.phoneId, 'Her call'),
+      assistant: await assistantOn(theirLead, 'Her lead'),
+    },
+    // Nothing shows whose.
+    free: {
+      note: await note(first.account, words),
+      task: await task(first.account, 'Send the brochure', theirLead),
+      paper: await paper(first.account, 'bill.pdf', '4321'),
+      upload: await file('customer_document', 'scan.pdf', first.account),
+      call: await call(theirLead, null, 'Someone asked the price'),
+    },
+  };
+}
 
+describe('two people typed on one customer', () => {
   const theirs = async (f: Awaited<ReturnType<typeof family>>) => [
     await rowsOf('contacts', 'id', f.stays.person),
     await rowsOf('contact_phones', 'contact_id', f.stays.person),
@@ -516,6 +574,73 @@ describe('two people typed on one customer', () => {
     await erase(contact(first.person), 'keep');
     expect(await rowsOf('audit_logs', 'id', row)).toEqual(before);
     expect(await rowsOf('contacts', 'id', stays.person)).toMatchObject([{ row: { name: same } }]);
+  });
+});
+
+describe('an erasure asked for by lead', () => {
+  const lead1 = (id: string) => ({ kind: 'lead', id });
+
+  it('is refused on a customer with several people, when it is logged and when it is run', async () => {
+    const first = await customer();
+    // Logged while the customer had one person; another was added since.
+    const requestId = await inHand('erasure', lead1(first.lead));
+    expect((await caseOf(requestId)).leadOfSeveral).toBe(false);
+    const added = await addPerson(first.account);
+    const before = [
+      await rowsOf('accounts', 'id', first.account),
+      await rowsOf('contacts', 'id', first.person),
+      await rowsOf('contacts', 'id', added.person),
+      await rowsOf('opportunities', 'id', first.lead),
+    ];
+    expect((await caseOf(requestId)).leadOfSeveral).toBe(true);
+    expect(await reasonOf(eraseNow(requestId))).toBe('privacy_lead_several_people');
+    expect(await reasonOf(inHand('erasure', lead1(first.lead)))).toBe(
+      'privacy_lead_several_people',
+    );
+    expect([
+      await rowsOf('accounts', 'id', first.account),
+      await rowsOf('contacts', 'id', first.person),
+      await rowsOf('contacts', 'id', added.person),
+      await rowsOf('opportunities', 'id', first.lead),
+    ]).toEqual(before);
+    // Their copy, a correction or a grievance may still be about the lead.
+    expect(await inHand('access', lead1(first.lead))).toBeDefined();
+  });
+
+  it('is refused on a customer whose other person came by a join', async () => {
+    const [top, joined] = [await customer(), await customer()];
+    await join(top.account, joined.account);
+    for (const c of [top, joined]) {
+      expect(await reasonOf(inHand('erasure', lead1(c.lead)))).toBe('privacy_lead_several_people');
+    }
+  });
+
+  it('is done for one person typed in twice, and for the one left when the other is erased', async () => {
+    const twice = await customer();
+    await addPerson(twice.account, { name: twice.personName.toUpperCase(), phone: twice.phone });
+    await erase(lead1(twice.lead));
+    expect(await placesOf(valuesOf(twice))).toEqual([]);
+
+    const first = await customer();
+    const other = await addPerson(first.account);
+    await erase(contact(other.person));
+    await erase(lead1(first.lead));
+    expect(await placesOf([...valuesOf(first), ...theirValues(other)])).toEqual([]);
+  });
+
+  it('is told to no one who may not erase, nor about a lead of another company', async () => {
+    const first = await customer();
+    await addPerson(first.account);
+    const several = (who: Principal, entityId = 1) =>
+      asPrincipal(who, (ctx) => leadHasSeveralPeople(ctx.tx, entityId, first.lead));
+    expect(await several(exec)).toBe(true);
+    expect(await several(exec, 2)).toBe(false);
+    for (const who of [
+      await createTestPrincipal('general_manager', [1]),
+      { ...exec, entityIds: [2] },
+    ]) {
+      await expect(several(who)).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
   });
 });
 
@@ -941,19 +1066,143 @@ describe('the choice', () => {
   });
 });
 
-describe('another person’s copy', () => {
-  async function copyOf(subject: { kind: string; id: string }) {
-    const requestId = await inHand('access', subject);
-    const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
-      entityId: 1,
-      requestId,
-    });
-    const records = await asPrincipal(workers, ({ tx }) =>
-      privacyExportRecords({ tx }, 1, requestId, asked.fileId),
-    );
-    return records ?? {};
-  }
+describe('the asker’s own copy on a customer others share', () => {
+  it('holds what is shown to be theirs, and nothing that only may be', async () => {
+    const f = await family();
+    const site = await siteOf(f.first.account, `Shared well ${testTag(10)}`);
+    const claim = await claimOf(f.first.account);
+    const copy = await copyOf(contact(f.asks.person));
+    const text = JSON.stringify(copy);
+    // The chat, the call, the note and the task that are theirs, with the lead made with them.
+    expect(copy.leads).toHaveLength(1);
+    expect(copy.sites).toHaveLength(1);
+    expect((copy.timeline ?? []).map((t) => t.note)).toEqual([`Asked for a loan ${f.mark}`]);
+    expect((copy.tasks ?? []).map((t) => t.title)).toEqual([`Call back ${f.mark}`]);
+    expect((copy.messages ?? []).map((m) => m.text)).toEqual([`My roof ${f.mark}`]);
+    // What nothing shows to be anyone's: the note, the task, the bill, the claim and the later place.
+    for (const words of [f.words, 'Send the brochure', '4321', 'Shared well', 'No water flow']) {
+      expect(text, words).not.toContain(words);
+    }
+    expect(copy.documents ?? []).toEqual([]);
+    expect(copy.warranty_claims ?? []).toEqual([]);
+    // The customer itself is the family's, and the other person's name, number and words are theirs.
+    expect(copy.customers).toEqual([]);
+    for (const value of [...theirValues(f.stays), 'Her message', f.first.gstin]) {
+      expect(text, value).not.toContain(value);
+    }
+    expect([site, claim]).toHaveLength(2);
+  });
 
+  it('holds what came from the customer that was theirs alone, by the join', async () => {
+    const [top, own] = [await customer(), await customer()];
+    const mark = testTag(10);
+    await note(own.account, `Came by train ${mark}`);
+    await paper(own.account, `${mark}.pdf`, '8765');
+    await claimOf(own.account);
+    await note(top.account, 'Has two fields');
+    await paper(top.account, 'land.pdf', '1111');
+    await claimOf(top.account);
+    await join(top.account, own.account);
+    await note(top.account, 'Wants a visit on Monday');
+    const copy = await copyOf(contact(own.person));
+    expect((copy.timeline ?? []).flatMap((t) => (t.note === null ? [] : [t.note]))).toEqual([
+      `Came by train ${mark}`,
+    ]);
+    expect((copy.documents ?? []).flatMap((d) => ('lastFour' in d ? [d.lastFour] : []))).toEqual([
+      '8765',
+    ]);
+    expect(copy.warranty_claims).toHaveLength(1);
+    expect(copy.leads).toHaveLength(1);
+    expect(copy.sites).toHaveLength(1);
+    const text = JSON.stringify(copy);
+    for (const words of ['Has two fields', 'Monday', '1111', top.personName, top.gstin, top.name]) {
+      expect(text, words).not.toContain(words);
+    }
+  });
+
+  it('holds no chat or call on a number the family shares, whoever it was typed for', async () => {
+    const first = await customer();
+    const asks = await someone(first);
+    const stays = await addPerson(first.account, { phone: asks.phone });
+    const words = testTag(10);
+    await chat(first.account, asks, `Family words ${words}`);
+    await call(first.lead, asks.phoneId, `Family call ${words}`);
+    for (const who of [asks, stays]) {
+      const copy = await copyOf(contact(who.person));
+      expect(JSON.stringify(copy)).not.toContain(words);
+      expect(copy.messages ?? []).toEqual([]);
+      expect(copy.calls ?? []).toEqual([]);
+    }
+    expect((await copyOf(contact(asks.person))).leads).toHaveLength(1);
+    expect((await copyOf(contact(stays.person))).leads).toEqual([]);
+  });
+
+  it('gives a chat on a number they share with somebody of another customer to neither', async () => {
+    const [mine, hers] = [await customer(), await customer()];
+    const asks = await someone(mine);
+    const other = await addPerson(hers.account, { phone: asks.phone });
+    const words = testTag(10);
+    // On a customer the asker is not a person of: only the number could say whose it is.
+    await chat(hers.account, asks, `Not on theirs ${words}`);
+    for (const who of [asks, other]) {
+      expect(JSON.stringify(await copyOf(contact(who.person)))).not.toContain(words);
+    }
+    // Alone on the number, it is theirs.
+    const alone = await customer();
+    await chat(hers.account, await someone(alone), `Alone ${words}`);
+    expect(JSON.stringify(await copyOf(contact(alone.person)))).toContain(`Alone ${words}`);
+  });
+
+  it('holds nothing told apart by a name two people of the customer both have', async () => {
+    const name = `Ram Lal ${testTag(10)}`;
+    const first = await customer({ personName: name });
+    const second = await addPerson(first.account, { name });
+    const words = testTag(10);
+    await note(first.account, `${name} rang ${words}`);
+    const so = await order(first.account, first.lead, first.site);
+    await signedProject(first.account, so.id, name);
+    for (const who of [first.person, second.person]) {
+      const copy = await copyOf(contact(who));
+      expect(JSON.stringify(copy)).not.toContain(words);
+      expect(copy.signatures ?? []).toEqual([]);
+    }
+    expect((await copyOf(contact(first.person))).orders).toHaveLength(1);
+    expect((await copyOf(contact(second.person))).orders).toEqual([]);
+  });
+
+  it('holds the signature that bears their name, and no identity paper of their project', async () => {
+    const first = await customer();
+    const other = await addPerson(first.account);
+    const so = await order(first.account, first.lead, first.site);
+    const project = await signedProject(first.account, so.id, first.personName);
+    await sign(project, other.name);
+    await paper(first.account, 'connection.pdf', '2468', project);
+    const copy = await copyOf(contact(first.person));
+    expect((copy.signatures ?? []).map((s) => s.signer)).toEqual([first.personName]);
+    expect(copy.projects).toHaveLength(1);
+    expect(JSON.stringify(copy)).not.toContain('2468');
+    expect(JSON.stringify(copy)).not.toContain(other.name);
+  });
+
+  it('holds nothing of a company the case is not of', async () => {
+    const first = await customer();
+    await addPerson(first.account);
+    const there = await customer({ entityId: 2, personName: first.personName, phone: first.phone });
+    await addPerson(there.account);
+    // The one person, on a shared customer of each company.
+    await asMigrator(
+      (m) => m`insert into account_contacts (account_id, contact_id, role, created_by, created_at)
+        select ${there.account}, ${first.person}, 'family', ${exec.id}, created_at
+          from accounts where id = ${there.account}`,
+    );
+    const copy = await copyOf(contact(first.person));
+    expect(copy.leads).toHaveLength(1);
+    expect(copy.sites).toHaveLength(1);
+    expect(JSON.stringify(copy)).not.toContain(there.name);
+  });
+});
+
+describe('another person’s copy', () => {
   it('holds no chat, call or enquiry on a number of somebody else', async () => {
     const own = await customer();
     const elsewhere = await customer();

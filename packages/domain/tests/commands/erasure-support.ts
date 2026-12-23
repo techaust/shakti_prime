@@ -174,6 +174,23 @@ export async function customer(
   return c;
 }
 
+/**
+ * These people made one person typed in again and again: the first one's name and number on each.
+ * A lead's customer with one person is erased by its lead, whichever joins brought its records.
+ */
+export async function onePerson(first: string, ...again: string[]): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`update contacts set name = (select name from contacts where id = ${first})
+                where id = any (${again}::uuid[])`;
+      await tx`update contact_phones set e164 = (select e164 from contact_phones
+                                                  where contact_id = ${first}
+                                                  order by is_primary desc, created_at limit 1)
+                where contact_id = any (${again}::uuid[])`;
+    }),
+  );
+}
+
 /** A warranty claim: a record the law keeps, in the customer's own name. */
 export async function claimOf(accountId: string): Promise<string> {
   const id = newId();

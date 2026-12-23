@@ -901,6 +901,7 @@
     "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
     "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
     "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
+    "privacy_lead_several_people": "This lead's customer has more than one person. Log the erasure for the person who asked, not for the lead.",
     "privacy_erasure_choices_missing": "Choose Erase or Keep for each record on this case, then erase the person's records.",
     "privacy_item_missing": "This case no longer asks about this record. Refresh the page to see what is left to choose.",
     "privacy_item_hidden": "You can't open this record, so you can't choose what happens to it. Ask someone who can open it.",

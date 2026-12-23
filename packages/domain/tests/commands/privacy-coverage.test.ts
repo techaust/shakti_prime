@@ -37,6 +37,7 @@ import {
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { PRIVACY_EXPORT_COLUMNS } from '../../src/privacy/export';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { onePerson } from './erasure-support';
 
 afterAll(closeDb);
 
@@ -734,6 +735,8 @@ describe('a customer two others were joined into, one through the other', () => 
     const two = await seedCustomerPair();
     const join = (kept: string, merged: string) =>
       run(exec, mergeCustomers, { entityId: 1, keptAccountId: kept, mergedAccountId: merged });
+    // One person, typed in three times.
+    await onePerson(two.kept.contactId, one.kept.contactId, one.merged.contactId);
     // The first into the second, then the second into the customer who asks.
     await join(one.kept.accountId, one.merged.accountId);
     await join(two.kept.accountId, one.kept.accountId);

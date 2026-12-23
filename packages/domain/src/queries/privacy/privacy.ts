@@ -142,6 +142,18 @@ export async function listPrivacyRequests(
   });
 }
 
+/** Whether an erasure about this lead must name the person: its customer has several people. */
+export async function leadHasSeveralPeople(
+  tx: Ctx['tx'],
+  entityId: number,
+  leadId: string,
+): Promise<boolean> {
+  const rows = (await tx.execute(
+    sql`select app.privacy_lead_has_several(${entityId}::smallint, ${leadId}::uuid) as several`,
+  )) as unknown as { several: boolean }[];
+  return rows[0]?.several === true;
+}
+
 interface RequestRecord extends RowRecord {
   details: string;
   stateChangedAt: string | Date;
@@ -196,6 +208,10 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
         select app.privacy_erasure_joined(${input.entityId}::smallint, ${input.requestId}::uuid)
           as "joinedCustomers"`)) as unknown as { joinedCustomers: unknown }[])
     : [];
+  const leadOfSeveral =
+    erasable &&
+    r.subjectKind === 'lead' &&
+    (await leadHasSeveralPeople(ctx.tx, input.entityId, r.subjectId));
   return PrivacyRequestDto.parse({
     ...row(r),
     details: r.details,
@@ -218,6 +234,7 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
     erasedAt: iso(r.erasedAt),
     erasure: r.erasureJson ?? null,
     joinedCustomers: joined?.joinedCustomers ?? null,
+    leadOfSeveral,
   });
 }
 
