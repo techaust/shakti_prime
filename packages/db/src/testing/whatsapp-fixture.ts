@@ -8,6 +8,7 @@ import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import { PIPELINE_SEED, stageId } from '../../seeds/pipelines';
 import { asMigrator, createTestPrincipal } from './index';
 import { testPhone } from './phone';
+import { testTag } from './tag';
 
 /** The company's active WhatsApp number and how Meta names it (`provider_ref`). */
 export interface WhatsAppChannelFixture {
@@ -69,7 +70,7 @@ export async function whatsappCustomer(
   const teamId = newId();
   await asMigrator(
     (m) =>
-      m`insert into teams (id, entity_id, name) values (${teamId}, ${entityId}, 'whatsapp team')`,
+      m`insert into teams (id, entity_id, name) values (${teamId}, ${entityId}, ${`whatsapp team ${testTag(8)}`})`,
   );
   const owner = await createTestPrincipal(options.role ?? 'tele_caller_cc', [entityId], { teamId });
   const accountId = newId();

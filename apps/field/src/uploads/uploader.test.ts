@@ -53,6 +53,7 @@ function phone(): Phone {
   const office = fakeOffice();
   const transport = office.transport(PERSON);
   const engine = createSyncEngine(memoryDatabase(`uploader-${String(n)}`), transport, {
+    owner: PERSON,
     now: office.now,
   });
   const dropped: string[] = [];
@@ -70,7 +71,7 @@ function phone(): Phone {
     dropped,
     files,
     uploader: (photos = transport.photos, more = {}) =>
-      createUploader(engine.database, photos, { owner: '', now: office.now, files, ...more }),
+      createUploader(engine.database, photos, { owner: PERSON, now: office.now, files, ...more }),
   };
 }
 

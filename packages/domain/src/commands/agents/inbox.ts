@@ -13,6 +13,7 @@ import { actionTypeOf, applyEdits, wasEdited } from '../../ai/action-types';
 import { loadAgentConfig, lockAgentSettings } from '../../ai/config';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { decidable } from '../../queries/agents/inbox-rights';
 import { transition } from '../../state-machines/define-machine';
 import { agentActionMachine } from '../../state-machines/machines/agent-action';
 import { inboxItemMachine } from '../../state-machines/machines/inbox-item';
@@ -23,7 +24,9 @@ type ActionRow = typeof schema.agentActions.$inferSelect;
 
 /**
  * The suggestion, locked, and its action; one the caller cannot read is not found. Every decision
- * locks the item first, so two decisions on one suggestion take turns and the second is refused.
+ * locks the item before it reads it, so two decisions on one suggestion take turns and the second is
+ * refused. The lead it is about is locked before the item: a lead that changes team takes its open
+ * items along (`app.lead_takes_its_work()`), so everybody holds the lead first.
  */
 async function lockSuggestion(
   ctx: CommandContext,
@@ -31,6 +34,15 @@ async function lockSuggestion(
 ): Promise<{ item: ItemRow; action: ActionRow }> {
   requireEntity(ctx, input.entityId);
   const i = schema.inboxItems;
+  const o = schema.opportunities;
+  const [subject] = await ctx.tx
+    .select({ type: i.subjectType, id: i.subjectId })
+    .from(i)
+    .where(and(eq(i.id, input.itemId), eq(i.entityId, input.entityId)))
+    .limit(1);
+  if (subject?.type === 'opportunity') {
+    await ctx.tx.select({ id: o.id }).from(o).where(eq(o.id, subject.id)).for('update');
+  }
   const [item] = await ctx.tx
     .select()
     .from(i)
@@ -97,6 +109,26 @@ function decide(
     event,
     { actor, now: ctx.now, params: {} },
   );
+}
+
+/**
+ * Refuses a decision that runs nothing (reject, dismiss) from someone the suggestion is not offered
+ * to: whoever may not do its work may not decide it either, unless nobody in the company could and
+ * the caller is an Executive (`decidable()`, the inbox's own rule). An approval needs no such ask:
+ * the command it runs has its own guard.
+ */
+async function assertDecidable(ctx: CommandContext, item: ItemRow): Promise<void> {
+  const i = schema.inboxItems;
+  const a = schema.agentActions;
+  const [row] = await ctx.tx
+    .select({ id: i.id })
+    .from(i)
+    .innerJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
+    .where(and(eq(i.id, item.id), decidable(ctx)))
+    .limit(1);
+  if (row === undefined) {
+    throw new DomainError('forbidden', `the work of inbox item ${item.id} is not the caller's`);
+  }
 }
 
 /** Records the decision on the action and closes its inbox item. */
@@ -225,6 +257,7 @@ export const rejectInboxItem = defineCommand({
   async handler(ctx, input) {
     const { item, action } = await lockSuggestion(ctx, input);
     decide(ctx, item, action, 'reject');
+    await assertDecidable(ctx, item);
     return record(ctx, item, action, { state: 'rejected', edited: false });
   },
 });
@@ -244,6 +277,7 @@ export const dismissInboxItem = defineCommand({
   async handler(ctx, input) {
     const { item, action } = await lockSuggestion(ctx, input);
     decide(ctx, item, action, 'dismiss');
+    await assertDecidable(ctx, item);
     return record(ctx, item, action, { state: 'dismissed', edited: false });
   },
 });

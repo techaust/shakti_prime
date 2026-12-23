@@ -759,6 +759,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.ingest_source(text,text)',
       // F3: the deliveries of the caller's own jobs, with what was issued on each.
       'app.job_dispatches(uuid[])',
+      // Where a published vault file of the whole group is kept, signed as its page opens it.
+      'app.knowledge_group_upload(uuid)',
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
@@ -833,6 +835,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.schedule_site_points(uuid[])',
       // Integration Health and the hourly check read each scheduled job's last run (audit 2026-10).
       'app.scheduled_jobs()',
+      // Why nobody reviewed a sizing outside its limits, for the lead's readers.
+      'app.sizing_review_gap(uuid)',
       // The retention job's dry run counts a company's stale leads on the reader pool, as the
       // worker (lead-anonymise.test.ts); the anonymisation itself is app_user's alone.
       'app.stale_leads(smallint,integer,timestamp with time zone,uuid,integer)',

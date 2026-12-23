@@ -51,6 +51,7 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    'teams',
     'users',
   ],
   '/ask': ['ask'],
@@ -191,7 +192,7 @@ export const CLIENT_SCOPES = {
     'taxSettings',
     'whatsappTemplates',
   ],
-  '/targets': ['targets'],
+  '/targets': ['common', 'targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;

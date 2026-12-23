@@ -33,7 +33,10 @@ function twoJobs() {
   n += 1;
   const transport = office.transport(PERSON);
   const engine = withUploads(
-    createSyncEngine(memoryDatabase(`survey-ids-${String(n)}`), transport, { now: office.now }),
+    createSyncEngine(memoryDatabase(`survey-ids-${String(n)}`), transport, {
+      owner: PERSON,
+      now: office.now,
+    }),
     transport.photos,
     { now: office.now },
   );

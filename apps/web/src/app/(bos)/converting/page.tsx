@@ -9,6 +9,7 @@ import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { isInTeam } from '../../../screens/in-team';
 import { boardInput, converterHref } from '../../../screens/converting';
 import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
@@ -56,6 +57,7 @@ export default async function ConvertingPage({
   const { principal, access, can } = await screenAccess(navRequires('converting'));
   const query = await searchParams;
   const t = await getTranslations('converting');
+  const common = await getTranslations('common');
   const canTeam = can('calls.log', 'team');
   const team = canTeam && query.view === 'team';
   const ownerParam = typeof query.owner === 'string' ? query.owner : undefined;
@@ -73,7 +75,11 @@ export default async function ConvertingPage({
       <Page title={t('title')} description={t('teamIntro')} actions={actions}>
         {rows.ok ? (
           rows.data.length === 0 ? (
-            <p className="text-text-muted">{t('teamEmpty')}</p>
+            <p className="text-text-muted">
+              {can('calls.log', 'entity') || isInTeam(principal, principal.entityIds)
+                ? t('teamEmpty')
+                : common('notInTeam')}
+            </p>
           ) : (
             <ul aria-label={t('teamCaption')} className="flex max-w-xl flex-col gap-2">
               {rows.data.map((row) => (

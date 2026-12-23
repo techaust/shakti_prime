@@ -50,6 +50,7 @@ import {
 import { InventoryHome } from '../../../components/inventory/home';
 import { HomeTabs } from '../../../components/inventory/home-tabs';
 import { homeCompanies, homeView } from '../../../screens/inventory-home';
+import { isInTeam } from '../../../screens/in-team';
 import { visibleNav } from '../../../screens/menu-access';
 import { firstFailure } from '../../../screens/result';
 
@@ -62,10 +63,17 @@ export async function generateMetadata(): Promise<Metadata> {
 type Companies = Record<number, string>;
 
 /** The caller's queue and targets; a failed read shows its sentence in the section's place. */
-async function CallerPart({ companies }: { companies: Companies }) {
+async function CallerPart({ companies, inTeam }: { companies: Companies; inTeam: boolean }) {
   const [queue, progress] = await Promise.all([homeCaller(), myProgress()]);
   if (!queue.ok || !progress.ok) return <FailureMessage failure={firstFailure(queue, progress)} />;
-  return <CallerSection queue={queue.data} progress={progress.data} companies={companies} />;
+  return (
+    <CallerSection
+      queue={queue.data}
+      progress={progress.data}
+      companies={companies}
+      inTeam={inTeam}
+    />
+  );
 }
 
 /**
@@ -263,7 +271,7 @@ export default async function HomePage({
     if (item !== undefined) links[check] = item.href;
   }
   const part: Record<HomeSection, React.ReactNode> = {
-    caller: <CallerPart companies={companies} />,
+    caller: <CallerPart companies={companies} inTeam={isInTeam(principal, principal.entityIds)} />,
     lead: (
       <LeadPart
         companies={companies}

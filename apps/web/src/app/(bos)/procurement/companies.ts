@@ -74,3 +74,37 @@ export function orderCompanies(
       .map((e) => [e.entityId, e.entityName]),
   );
 }
+
+/**
+ * The companies of the request a new purchase order may be written for, and whether the person
+ * enters supplier rates in each.
+ */
+export function orderWriterCompanies(
+  principal: Pick<Principal, 'entityIds'>,
+  entities: readonly CompanyAccess[],
+): { id: number; name: string; canRate: boolean }[] {
+  return entities
+    .filter(
+      (e) =>
+        principal.entityIds.includes(e.entityId) &&
+        hasGrant(e.grants, 'procurement.po.write', 'entity'),
+    )
+    .map((e) => ({
+      id: e.entityId,
+      name: e.entityName,
+      canRate: hasGrant(e.grants, 'procurement.rate.read', 'entity'),
+    }));
+}
+
+/**
+ * The company a new order starts with: the one asked for with `?company=`, or the only one there
+ * is; undefined while the person has still to choose, and null when it is not one they write for.
+ */
+export function startCompany(
+  writable: readonly { id: number }[],
+  asked: number | undefined,
+): number | undefined | null {
+  if (writable.length === 0) return null;
+  if (asked !== undefined) return writable.some((c) => c.id === asked) ? asked : null;
+  return writable.length === 1 ? writable[0]?.id : undefined;
+}

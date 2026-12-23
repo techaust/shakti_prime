@@ -9,6 +9,7 @@ import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { isInTeam } from '../../../screens/in-team';
 import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
 
@@ -74,6 +75,7 @@ export default async function CallingPage({
             rows={rows.data}
             companies={companyNames(access)}
             showCompany={principal.entityIds.length > 1}
+            inTeam={can('calls.log', 'entity') || isInTeam(principal, principal.entityIds)}
           />
         ) : (
           <FailureMessage failure={firstFailure(rows)} />

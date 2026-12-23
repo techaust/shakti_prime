@@ -1,6 +1,14 @@
 'use client';
 
-import { useId, useRef, useState, type RefObject, type SubmitEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+  type SubmitEvent,
+} from 'react';
 import { Button } from './button';
 import {
   Dialog,
@@ -16,7 +24,13 @@ import { Textarea } from './input';
 import { roomForButtons } from './join';
 import type { QuestionProps } from './question';
 
-/** What is asked: its words, its reason and its two buttons. It is made anew at each opening. */
+const hasWords = (words: ReactNode) =>
+  words !== undefined && words !== null && words !== false && words !== '';
+
+/** The caller's own control, by the id its `Field` gives it. */
+const focusField = (id: string) => document.getElementById(id)?.focus();
+
+/** What is asked: its words, its field, its reason and its two buttons. It is made anew at each opening. */
 function Asked({
   onOpenChange,
   title,
@@ -27,13 +41,32 @@ function Asked({
   pending = false,
   error,
   onConfirm,
+  field,
   reason,
   keep,
-}: QuestionProps & { keep: RefObject<HTMLButtonElement | null> }) {
+  fieldId,
+}: QuestionProps & { keep: RefObject<HTMLButtonElement | null>; fieldId: string }) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
+  const [tries, setTries] = useState(0);
+  const wrong = hasWords(field?.problem);
+
+  // The server may find something wrong with it later, while the question waits.
+  const fieldBox = useRef<HTMLDivElement>(null);
+  const said = tries > 0 && wrong;
+  useEffect(() => {
+    if (said && fieldBox.current?.contains(document.activeElement) !== true) focusField(fieldId);
+  }, [said, fieldId]);
+
+  // After a try the focus may already be in the box that is wrong, and nothing would be read out:
+  // the sentence says itself, anew at each try.
+  const aloud = (words: ReactNode) => (
+    <span key={tries} role="alert">
+      {words}
+    </span>
+  );
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -41,11 +74,13 @@ function Asked({
     event.stopPropagation();
     if (pending) return;
     const given = text.trim();
-    if (reason?.required === true && given === '') {
-      setMissing(true);
-      box.current?.focus();
-      return;
-    }
+    const unsaid = reason?.required === true && given === '';
+    setTries((n) => n + 1);
+    setMissing(unsaid);
+    // Both say what is wrong at once, and the focus goes to the first.
+    if (wrong) focusField(fieldId);
+    else if (unsaid) box.current?.focus();
+    if (wrong || unsaid) return;
     onConfirm(given);
   };
   return (
@@ -54,12 +89,24 @@ function Asked({
         <DialogTitle className="break-words">{title}</DialogTitle>
         <DialogDescription className="break-words">{detail}</DialogDescription>
       </DialogHeader>
+      {field === undefined ? null : (
+        <div ref={fieldBox}>
+          <Field
+            id={fieldId}
+            label={field.label}
+            helper={field.helper}
+            error={said ? aloud(field.problem) : undefined}
+          >
+            {field.control}
+          </Field>
+        </div>
+      )}
       {reason === undefined ? null : (
         <Field
           id={id}
           label={reason.label}
           helper={reason.helper}
-          error={missing ? reason.missingText : undefined}
+          error={missing ? aloud(reason.missingText) : undefined}
         >
           <Textarea
             ref={box}
@@ -101,7 +148,8 @@ function Asked({
 }
 
 export function QuestionDialog(props: QuestionProps) {
-  const { open, onOpenChange, pending = false, returnFocusTo } = props;
+  const { open, onOpenChange, pending = false, serious = false, field, returnFocusTo } = props;
+  const fieldId = `${useId()}-field`;
   const keep = useRef<HTMLButtonElement>(null);
   // Radix gives the focus back to a dialog's own trigger, and a question has none.
   const opener = useRef<Element | null>(null);
@@ -121,7 +169,9 @@ export function QuestionDialog(props: QuestionProps) {
         onOpenAutoFocus={(event) => {
           opener.current = document.activeElement;
           event.preventDefault();
-          keep.current?.focus();
+          // A serious act keeps the way out first: a hurried Enter in a box would run it.
+          if (field === undefined || serious) keep.current?.focus();
+          else focusField(fieldId);
         }}
         returnFocusTo={() => [
           opener.current instanceof HTMLElement ? opener.current : null,
@@ -130,7 +180,7 @@ export function QuestionDialog(props: QuestionProps) {
         // A press beside it is no answer, and would lose a reason half written.
         onInteractOutside={stay}
       >
-        <Asked {...props} keep={keep} />
+        <Asked {...props} keep={keep} fieldId={fieldId} />
       </DialogContent>
     </Dialog>
   );

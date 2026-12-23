@@ -1,6 +1,14 @@
 import { UNSOURCED } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
-import { answerFigures, answerParts, citationNumbers, sourceHref, UNSOURCED_MARK } from './ask';
+import {
+  askedConversation,
+  askHref,
+  answerFigures,
+  answerParts,
+  citationNumbers,
+  sourceHref,
+  UNSOURCED_MARK,
+} from './ask';
 
 const A = '01990000-0000-7000-8000-00000000a001';
 const B = '01990000-0000-7000-8000-00000000a002';
@@ -69,5 +77,22 @@ describe('an answer on screen', () => {
       { value: '₹1,20,000', sourceId: A },
       { value: '80%', sourceId: undefined },
     ]);
+  });
+});
+
+describe('the open conversation in the address of Ask', () => {
+  const id = '01990000-0000-7000-8000-00000000d001';
+
+  it('is read back as it was written', () => {
+    expect(askHref()).toBe('/ask');
+    expect(askHref(id)).toBe(`/ask?conversation=${id}`);
+    const url = new URL(askHref(id), 'https://example.test');
+    expect(askedConversation(Object.fromEntries(url.searchParams))).toBe(id);
+  });
+
+  it('is ignored when it is missing, repeated or not an id', () => {
+    for (const conversation of [undefined, [id, id], '', '1', `${id}'--`, '../admin']) {
+      expect(askedConversation({ conversation })).toBeUndefined();
+    }
   });
 });
