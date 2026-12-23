@@ -609,7 +609,7 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     table: 'visit_offers',
     shownBy: ['chat'],
     unclear: { follows: 'whatsapp_threads' },
-    links: ['thread_id', 'project_id', 'slot_id', 'action_id'],
+    links: ['thread_id', 'project_id', 'slot_id', 'action_id', 'thanks_action_id'],
     holds: [],
   },
   {
