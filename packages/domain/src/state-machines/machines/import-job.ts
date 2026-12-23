@@ -25,7 +25,7 @@ const KIND_RIGHTS =
  * `uploaded` → `mapped` → `previewed` → `committing` → `committed` or `failed` → `rolled_back`, and
  * `discarded` from any state before the first row is added. `imports.job.discard` fires its event
  * here; the other commands check the same moves in `imports/job-state.ts`, and
- * `import-job.test.ts` fails when the two differ.
+ * `imports/job-state.test.ts` fails when the two differ.
  */
 export const importJobMachine = defineMachine<
   ImportJobState,

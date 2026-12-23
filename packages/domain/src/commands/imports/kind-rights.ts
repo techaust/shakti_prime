@@ -11,7 +11,7 @@ import {
 /**
  * What a kind of import asks of the person beside `imports.write`, in one place for the command
  * that throws an import away and for the read of the kinds a person may bring in. The rights are
- * those `imports.job.create` checks; `import-kinds-read.test.ts` holds the two to each other.
+ * those `imports.job.create` checks; `import-discard.test.ts` holds the two to each other.
  */
 export async function assertImportKindRights(
   ctx: { tx: RequestTx; principal: Principal },

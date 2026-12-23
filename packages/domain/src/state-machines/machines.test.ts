@@ -9,6 +9,7 @@ import { documentFilingMachine } from './machines/document-filing';
 import { expenseClaimMachine } from './machines/expense-claim';
 import { agentActionMachine } from './machines/agent-action';
 import { fileUploadMachine } from './machines/file-upload';
+import { importJobMachine } from './machines/import-job';
 import { inboxItemMachine } from './machines/inbox-item';
 import { incentiveAccrualMachine } from './machines/incentive-accrual';
 import { knowledgeFileMachine } from './machines/knowledge-file';
@@ -72,6 +73,8 @@ const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
+  // vs-buying: an import, from the uploaded file to its end or its throwing away.
+  { machine: importJobMachine, record: {}, params: {} },
   // DP1: an access request with its export built (and erased, for an erasure); a step says why.
   {
     machine: privacyRequestMachine,

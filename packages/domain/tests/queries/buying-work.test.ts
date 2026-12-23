@@ -130,6 +130,19 @@ async function order(name: string, spec: Spec): Promise<void> {
   po[name] = { id, poNo };
 }
 
+/** Puts orders in a state from outside the app, past the guard of their moves. */
+async function put(state: string, ...ids: (string | undefined)[]): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update purchase_orders set state = ${state},
+                      cancel_reason = ${state === 'cancelled' ? 'Test' : null},
+                      close_reason = ${state === 'closed' ? 'Test' : null}
+                where id = any(${ids.filter((id) => id !== undefined)}::uuid[])`;
+    }),
+  );
+}
+
 beforeAll(async () => {
   manager = await createTestPrincipal('inventory_manager');
   checker = await createTestPrincipal('inventory_manager');
@@ -292,7 +305,11 @@ describe('Purchase orders: the three views (B1)', () => {
       lastReceipt: null,
     });
     expect(row('approveNew')).toMatchObject({ hubId: hubTwo, moreItems: 0 });
-    expect(row('lateLong')).toMatchObject({ expectedAt: dayFrom(-19), overdue: true, daysLate: 19 });
+    expect(row('lateLong')).toMatchObject({
+      expectedAt: dayFrom(-19),
+      overdue: true,
+      daysLate: 19,
+    });
     expect(row('lateShort')).toMatchObject({ personName: null, daysLate: 9 });
   });
 
@@ -389,15 +406,10 @@ describe('the pages of a view', () => {
       await order('pagedLate', { state: 'sent', due: -20 });
       await order('pagedNew', { state: 'draft', age: 0 });
       // One already shown is gone: what follows it does not move up a place.
-      await asMigrator(
-        (m) => m`update purchase_orders set state = 'received' where id = ${po.lateLong?.id ?? ''}`,
-      );
+      await put('received', po.lateLong?.id);
     });
-    await asMigrator(async (m) => {
-      await m`update purchase_orders set state = 'sent' where id = ${po.lateLong?.id ?? ''}`;
-      await m`update purchase_orders set state = 'cancelled', cancel_reason = 'Test'
-               where id in (${po.pagedLate?.id ?? ''}, ${po.pagedNew?.id ?? ''})`;
-    });
+    await put('sent', po.lateLong?.id);
+    await put('cancelled', po.pagedLate?.id, po.pagedNew?.id);
     expect(new Set(seen).size).toBe(seen.length);
     expect(seen.filter((name) => name !== 'pagedNew')).toEqual(before);
     expect(seen).toContain('pagedNew');
@@ -788,10 +800,7 @@ describe('what came in on an order (B3) and a vendor’s open orders (B5)', () =
       code: 'not_found',
       details: { reason: 'purchase_order_missing' },
     });
-    await asMigrator(
-      (m) =>
-        m`update purchase_orders set state = 'closed', close_reason = 'Test' where id = ${drafted.id}`,
-    );
+    await put('closed', drafted.id);
   });
 
   it('lists a vendor’s open orders of the companies of the request, by their day', async () => {
