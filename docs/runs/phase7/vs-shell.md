@@ -478,4 +478,10 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | The dispatch journeys the seat asked about | pass on a fresh seed, on desktop light and the phone |
 | `pnpm test:security`, the web part again, on `744b4c0aa` (the database the phone's journeys had used) | 832 passed, 3 skipped. The db and domain parts were not run again: nothing under `packages/db`, `packages/domain` or `packages/contracts` changed after their run |
 
+### 24-12-2026, the lead: GitHub's run on `1a6af3410` or the tip then
+
+Run [51442941327](https://github.com/techaust/shakti_prime/actions/runs/51442941327): lint, types, unit tests, the three suites, the build, the weights and Lighthouse pass. In the journeys about 450 pictures differ, as they must with a new frame: the preparation makes them. What is no picture:
+- **On the phone, nine cases of `leave-guard.spec.ts`** run out of time (Back pressed again and again; Back after Escape; two quick Backs; a role put back; no Navigation API; no signal; a link in the phone's menu; Call outcomes; Lead score). If `bc7849e0a` mends them, say so with the run of that file in the three projects; else mend them first: it is how unsaved work is kept.
+- Twice on a second try, so by order or time: `stock-counts.spec.ts:52` (started for a hub) in all three, `visits.spec.ts:32` (books a visit) on the desktop. Look whether the first try failed for its picture alone.
+
 ## Review
