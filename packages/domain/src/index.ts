@@ -197,8 +197,10 @@ export {
 export {
   homeCallbacks,
   homeChatsWaiting,
+  homeLateCallbacks,
   homeLateFirstCalls,
   homeLeadsWithoutOwner,
+  homeNewLeads,
   homeTeamCallbacks,
 } from './queries/home/calls';
 export {
@@ -211,8 +213,11 @@ export {
   homeDispatches,
   homeDispatchesToCollect,
   homeDispatchesWithoutEway,
+  homePurchaseOrdersLate,
   homePurchaseOrdersToApprove,
 } from './queries/home/goods';
+export { homeClaimsToCheck, homeLeaveToDecide } from './queries/home/answers';
+export { HOME_WAITING_READS } from './queries/home/kinds';
 export { homeHeldOrders, homeOrdersByDay, homeUnpricedLists } from './queries/home/orders';
 export { homePastDue } from './queries/home/past-due';
 export { homePeople } from './queries/home/people';

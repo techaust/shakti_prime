@@ -10,7 +10,11 @@ import { sql, type SQL } from 'drizzle-orm';
 import { toPaise } from '../../money/paise';
 import { approvalHolds } from '../../procurement/approval-holds';
 import { purchaseOrderTotals, type TotalsLine } from '../../procurement/po-totals';
-import { awaitingApproval, readsOrders } from '../procurement/order-queries';
+import {
+  awaitingApproval,
+  purchaseOrderOverdueSql,
+  readsOrders,
+} from '../procurement/order-queries';
 import { readsRates } from '../procurement/vendor-read';
 import { lane, MARK, readLane, type LaneRow } from './lanes';
 import {
@@ -194,6 +198,15 @@ export async function homeDispatchesToCollect(
   return waiting('dispatches_to_collect', entityId, set, words);
 }
 
+function requireOrders(principal: Principal): void {
+  if (!readsOrders(principal)) {
+    throw new DomainError('forbidden', `${principal.roleKey} reads no purchase order`, {
+      permission: 'inventory.stock.read',
+      scope: 'entity',
+    });
+  }
+}
+
 /** The purchase orders waiting for a person's approval (`awaitingApproval`), the oldest first. */
 const toApproveSql = (entityId: number): SQL => sql`
   select p.id, p.created_at as at from purchase_orders p
@@ -229,12 +242,7 @@ export async function homePurchaseOrdersToApprove(
   const page = waitingPage(rawInput, 'home.purchase_orders_to_approve');
   const entityId = oneCompany(ctx);
   const { principal } = ctx;
-  if (!readsOrders(principal)) {
-    throw new DomainError('forbidden', `${principal.roleKey} reads no purchase order`, {
-      permission: 'inventory.stock.read',
-      scope: 'entity',
-    });
-  }
+  requireOrders(principal);
   const set = await readSet(ctx, toApproveSql(entityId), page);
   const ids = set.rows.map((r) => r.id);
   const orders = await byId<OrderWords>(
@@ -287,4 +295,41 @@ export async function homePurchaseOrdersToApprove(
       ? { mayDecide: false }
       : { number: o.number, name: o.name, ...decide(o) };
   });
+}
+
+/**
+ * The purchase orders past the date they were expected by the workshop's days, as the stock report
+ * calls them overdue (`purchaseOrderOverdueSql`), the longest first: the vendor and the days since
+ * that date, and no amount.
+ */
+export async function homePurchaseOrdersLate(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
+  now: Date = new Date(),
+): Promise<HomeWaitingDto> {
+  const page = waitingPage(rawInput, 'home.purchase_orders_late');
+  const entityId = oneCompany(ctx);
+  requireOrders(ctx.principal);
+  const set = await readSet<{ id: string; at: Date | string; days: number }>(
+    ctx,
+    sql`
+      select p.id, (p.expected_at + 1)::timestamp at time zone 'Asia/Kolkata' as at,
+             ${homeToday(now).day}::date - p.expected_at as days
+        from purchase_orders p
+       where p.entity_id = ${entityId} and ${purchaseOrderOverdueSql(now)}`,
+    page,
+  );
+  const orders = await byId<{ id: string; number: string; name: string | null }>(
+    ctx,
+    set.rows.map((r) => r.id),
+    (list) => sql`
+      select p.id, p.po_no as number, v.name
+        from purchase_orders p left join vendors v on v.id = p.vendor_id
+       where p.id = any(${list})`,
+  );
+  return waiting('purchase_orders_late', entityId, set, (r) => ({
+    number: orders.get(r.id)?.number ?? null,
+    name: orders.get(r.id)?.name ?? null,
+    days: r.days,
+  }));
 }

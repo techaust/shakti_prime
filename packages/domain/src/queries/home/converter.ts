@@ -47,7 +47,11 @@ export async function homeLeadsHandedOver(
     'leads_handed_over',
     entityId,
     set,
-    (r) => ({ name: words.get(r.id)?.name ?? null, place: words.get(r.id)?.place ?? null }),
+    (r) => ({
+      name: words.get(r.id)?.name ?? null,
+      place: words.get(r.id)?.place ?? null,
+      accountId: words.get(r.id)?.account_id ?? null,
+    }),
     { time: 'until' },
   );
 }

@@ -197,13 +197,19 @@ export function readList<Row extends { id: string; at: Date }>(
   };
 }
 
+interface LineOptions {
+  time?: 'since' | 'until';
+  limitSet?: boolean;
+  late?: number;
+}
+
 /** The parts of a waiting line, its rows named by `row`. */
 export function waitingParts<Row extends SetRow>(
   kind: HomeWaitingKind,
   entityId: number,
   set: WaitingSet<Row, unknown>,
   row: (r: Row) => Omit<Partial<HomeWaitingRowDto>, 'id' | 'at'>,
-  options: { time?: 'since' | 'until'; limitSet?: boolean } = {},
+  options: LineOptions = {},
 ) {
   return {
     kind,
@@ -212,6 +218,7 @@ export function waitingParts<Row extends SetRow>(
     at: set.at,
     time: options.time ?? ('since' as const),
     limitSet: options.limitSet ?? null,
+    late: options.late ?? null,
     rows: set.rows.map((r) => ({ id: r.id, at: isoOf(r.at), ...row(r) })),
     next: set.next,
   };
@@ -223,7 +230,7 @@ export function waiting<Row extends SetRow>(
   entityId: number,
   set: WaitingSet<Row, unknown>,
   row: (r: Row) => Omit<Partial<HomeWaitingRowDto>, 'id' | 'at'>,
-  options: { time?: 'since' | 'until'; limitSet?: boolean } = {},
+  options: LineOptions = {},
 ): HomeWaitingDto {
   return HomeWaitingDto.parse(waitingParts(kind, entityId, set, row, options));
 }

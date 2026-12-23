@@ -22,6 +22,7 @@ export const HOME_WAITING_PAGE_MAX = 50;
 export const HOME_WAITING_KINDS = [
   'callbacks_late',
   'chats_waiting',
+  'leads_new',
   'first_calls_late',
   'leads_without_owner',
   'leads_handed_over',
@@ -34,8 +35,11 @@ export const HOME_WAITING_KINDS = [
   'dispatches_without_eway',
   'dispatches_to_collect',
   'purchase_orders_to_approve',
+  'purchase_orders_late',
   'price_lists_unpriced',
   'people_not_in',
+  'leave_to_decide',
+  'claims_to_check',
 ] as const;
 export const HomeWaitingKindSchema = z.enum(HOME_WAITING_KINDS);
 export type HomeWaitingKind = z.infer<typeof HomeWaitingKindSchema>;
@@ -63,8 +67,8 @@ export type HomeStepDto = z.infer<typeof HomeStepDto>;
 /**
  * One record of a waiting line and the words that name it. `id` is the record the row opens: a
  * lead (callbacks, first calls, leads), a chat, a quote, an order, a customer, a project, a
- * dispatch, a purchase order, a price list or an employee, as the kind says. A field a kind does
- * not have, or the reader may not see, is null.
+ * dispatch, a purchase order, a price list, an employee, a leave or a claim, as the kind says. A
+ * field a kind does not have, or the reader may not see, is null.
  */
 export const HomeWaitingRowDto = z
   .object({
@@ -91,6 +95,11 @@ export const HomeWaitingRowDto = z
     /** How many items and kits of a price list have no price. */
     missing: count.nullable().default(null),
     step: HomeStepDto.nullable().default(null),
+    /** The customer of a lead, whose page opens it. */
+    accountId: IdSchema.nullable().default(null),
+    /** The first and the last day a leave asks for. */
+    from: CalendarDateSchema.nullable().default(null),
+    to: CalendarDateSchema.nullable().default(null),
   })
   .strict();
 export type HomeWaitingRowDto = z.infer<typeof HomeWaitingRowDto>;
@@ -108,6 +117,8 @@ export const HomeWaitingDto = z
     time: z.enum(['since', 'until']),
     /** Whether the limit the kind is judged by is set; null for a kind that has none. */
     limitSet: z.boolean().nullable().default(null),
+    /** How many of them are past that limit, for a kind that also holds those that are not. */
+    late: count.nullable().default(null),
     rows: z.array(HomeWaitingRowDto).max(HOME_WAITING_PAGE_MAX),
     next: z.string().nullable(),
   })
@@ -168,6 +179,8 @@ export const HomeMarkDto = z
     /** Who makes the visit: the engineer or the crew. */
     who: z.string().nullable().default(null),
     step: HomeStepDto.nullable().default(null),
+    /** The customer of a callback's lead. */
+    accountId: IdSchema.nullable().default(null),
   })
   .strict();
 export type HomeMarkDto = z.infer<typeof HomeMarkDto>;

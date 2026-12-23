@@ -20,6 +20,7 @@ import { readAgeing } from '../../src/queries/finance/ageing';
 import {
   homeCallbacks,
   homeChatsWaiting,
+  homeLateCallbacks,
   homeLateFirstCalls,
   homeLeadsWithoutOwner,
   homeNewLeads,
@@ -140,6 +141,17 @@ const READS: Record<
 > = {
   homeCallbacks: {
     run: (c) => homeCallbacks(c, NOW),
+    roles: [
+      'executive',
+      'general_manager',
+      'sales_team_lead',
+      'tele_caller_cc',
+      'tele_caller_lc',
+      'store_manager',
+    ],
+  },
+  homeLateCallbacks: {
+    run: (c) => homeLateCallbacks(c, {}, NOW),
     roles: [
       'executive',
       'general_manager',
@@ -295,7 +307,7 @@ const READS: Record<
   },
   homeLeaveToDecide: {
     run: (c) => homeLeaveToDecide(c),
-    roles: ['executive', 'general_manager', 'sales_team_lead', 'project_manager', 'hr_admin'],
+    roles: ['executive', 'general_manager', 'sales_team_lead', 'hr_admin'],
   },
   homeClaimsToCheck: {
     run: (c) => homeClaimsToCheck(c),
@@ -887,11 +899,11 @@ describe('homePeople', () => {
       noShift: more('noShift'),
       notIn: now.notIn.count - was.notIn.count,
     }).toEqual({
-      total: 8,
+      total: 9,
       atWork: 1,
       goneHome: 1,
       onLeave: 1,
-      dayOff: 1,
+      dayOff: 2,
       startsLater: 1,
       noShift: 1,
       notIn: 2,
@@ -982,7 +994,7 @@ describe('homePurchaseOrdersLate', () => {
     // No amount: who may read a supplier's rates sees it on the order.
     expect(row?.amount).toBeNull();
     const report = await read(d.people.general_manager, (c) =>
-      readPurchaseOrderReport(c, { entityId: E, view: 'overdue', limit: 200 }, NOW),
+      readPurchaseOrderReport(c, { entityId: E, view: 'overdue' }, NOW),
     );
     expect(JSON.stringify(report)).toContain(d.purchaseOrders.overdue);
   });

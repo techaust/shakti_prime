@@ -33,6 +33,7 @@ interface LeadWords {
   name: string | null;
   place: string | null;
   owner_id: string | null;
+  account_id: string | null;
 }
 
 export function leadWords(ctx: HomeCtx, ids: readonly string[]): Promise<Map<string, LeadWords>> {
@@ -40,7 +41,7 @@ export function leadWords(ctx: HomeCtx, ids: readonly string[]): Promise<Map<str
     ctx,
     ids,
     (list) => sql`
-      select o.id, a.name, cs.village as place, o.owner_id
+      select o.id, a.name, cs.village as place, o.owner_id, o.account_id
         from opportunities o
         left join accounts a on a.id = o.account_id
         left join customer_sites cs on cs.id = o.site_id
@@ -64,6 +65,7 @@ async function leadRows(ctx: HomeCtx, rows: readonly { id: string }[]) {
       name: w?.name ?? null,
       place: w?.place ?? null,
       person: people.get(w?.owner_id ?? '') ?? null,
+      accountId: w?.account_id ?? null,
     };
   };
 }
@@ -125,7 +127,7 @@ export async function homeCallbacks(
       'callbacks',
       entityId,
       day.rows.map((r) => {
-        const { name, place } = words({ id: r.opportunity_id });
+        const { name, place, accountId } = words({ id: r.opportunity_id });
         return {
           ...MARK,
           id: r.id,
@@ -134,12 +136,67 @@ export async function homeCallbacks(
           tone: callbackTone(r, now),
           name,
           place,
+          accountId,
         };
       }),
       day.total,
     ),
     late: waitingParts('callbacks_late', entityId, late, words),
     next: next === undefined ? null : { id: next.id, at: isoOf(next.at), ...words(next) },
+  });
+}
+
+/** The person's late callbacks alone, a page at a time: the same set `homeCallbacks` counts. */
+export async function homeLateCallbacks(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
+  now: Date = new Date(),
+): Promise<HomeWaitingDto> {
+  const page = waitingPage(rawInput, 'home.callbacks_late');
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'calls.log', 'own');
+  const set = await readSet(ctx, lateCallbacksSql(entityId, ctx.principal.id, now), page);
+  return waiting('callbacks_late', entityId, set, await leadRows(ctx, set.rows));
+}
+
+/**
+ * The person's own open leads nobody has called and no call is set for, as their queue lists them
+ * (`rankedQueue`), by when each came in; `late` counts those past the first-contact limit.
+ */
+const newLeadsSql = (entityId: number, personId: string, now: Date): SQL => sql`
+  select o.id, o.created_at as at,
+         coalesce(o.created_at + make_interval(mins => pl.first_contact_sla_minutes) <= ${at(now)},
+                  false) as past
+    from opportunities o
+    join pipelines pl on pl.id = o.pipeline_id
+    join pipeline_stages ps on ps.id = o.stage_id and ps.kind = 'open'
+    left join pipeline_stages f
+      on f.pipeline_id = o.pipeline_id and f.key = 'qualified' and f.archived_at is null
+   where o.entity_id = ${entityId} and o.owner_id = ${personId}::uuid and o.state = 'open'
+     and o.archived_at is null and ps.position < coalesce(f.position, 2147483647)
+     and not exists (select 1 from calls c where c.opportunity_id = o.id)
+     and not exists (select 1 from tasks t
+                      where t.opportunity_id = o.id and t.entity_id = o.entity_id
+                        and t.account_id = o.account_id and t.assignee_id = o.owner_id
+                        and t.state = 'open' and t.kind = 'callback' and t.due_at is not null)`;
+
+export async function homeNewLeads(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
+  now: Date = new Date(),
+): Promise<HomeWaitingDto> {
+  const page = waitingPage(rawInput, 'home.leads_new');
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'calls.log', 'own');
+  const set = await readSet<{ id: string; at: Date | string }, number>(
+    ctx,
+    newLeadsSql(entityId, ctx.principal.id, now),
+    page,
+    sql`select (count(*) filter (where s.past))::int from s`,
+  );
+  return waiting('leads_new', entityId, set, await leadRows(ctx, set.rows), {
+    limitSet: await firstCallLimitSet(ctx, entityId),
+    late: set.also,
   });
 }
 
@@ -196,6 +253,7 @@ export async function homeTeamCallbacks(
           tone: callbackTone(r, now),
           name: words.get(r.opportunity_id)?.name ?? null,
           place: words.get(r.opportunity_id)?.place ?? null,
+          accountId: words.get(r.opportunity_id)?.account_id ?? null,
         })),
         own[0]?.lane_total ?? 0,
         { id, name: own[0]?.caller_name ?? '' },

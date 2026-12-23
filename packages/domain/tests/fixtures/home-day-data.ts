@@ -164,6 +164,7 @@ export async function seedHomeDay(
     vendor: newId(),
     item: newId(),
     claims: named('team', 'others', 'checked', 'own', 'draft'),
+    leaveType: newId(),
     leaves: named('asked', 'own', 'approved'),
     purchaseOrders: named('overdue', 'expected', 'small', 'large', 'reorder', 'approved'),
     priceLists: named('draft', 'archived'),
@@ -600,10 +601,12 @@ async function insertAll(
   await check(m.atWork, 'office_in', -100 * MINUTE);
   await check(m.goneHome, 'office_in', -100 * MINUTE);
   await check(m.goneHome, 'office_out', -10 * MINUTE);
+  await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
+    values (${d.leaveType}, ${E}, ${`Home leave ${d.tag}`}, 12, false, true, ${by})`;
   const leave = async (request: string, id: string, state: string) => {
     await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days, state,
                                          note, requested_by, decided_by, decided_at)
-      values (${request}, ${E}, ${id}, ${newId()}, ${day(-1)}, ${day(1)}, 3, ${state},
+      values (${request}, ${E}, ${id}, ${d.leaveType}, ${day(-1)}, ${day(1)}, 3, ${state},
               'A private reason', ${by}, ${state === 'requested' ? null : by},
               ${state === 'requested' ? null : t(-DAY)})`;
   };
@@ -637,6 +640,7 @@ export async function removeHomeDay(d: HomeDayData): Promise<void> {
       const people = of(d.employees);
       await tx`delete from expense_claims where id = any(${of(d.claims)}::uuid[])`;
       await tx`delete from leave_requests where employee_id = any(${people}::uuid[])`;
+      await tx`delete from leave_types where id = ${d.leaveType}`;
       await tx`delete from attendance_events where employee_id = any(${people}::uuid[])`;
       await tx`delete from employees where id = any(${people}::uuid[])`;
       await tx`delete from shifts where id = any(${of(d.shifts)}::uuid[])`;

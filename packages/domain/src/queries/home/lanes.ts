@@ -61,4 +61,5 @@ export const MARK: Omit<HomeMarkDto, 'id' | 'opens' | 'startsAt' | 'tone'> = {
   place: null,
   who: null,
   step: null,
+  accountId: null,
 };

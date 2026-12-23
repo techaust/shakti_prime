@@ -384,6 +384,7 @@ import {
   homeSalesBySegment,
   homeSlas,
 } from '../../src/queries/home/home';
+import * as homeAnswers from '../../src/queries/home/answers';
 import * as homeCalls from '../../src/queries/home/calls';
 import * as homeConverter from '../../src/queries/home/converter';
 import * as homeGoods from '../../src/queries/home/goods';
@@ -1088,6 +1089,12 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
   // Home's day: each read answers one company, so the request's first is asked.
   homeCallbacks: (ctx) => homeCalls.homeCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeLateCallbacks: (ctx) => homeCalls.homeLateCallbacks(firstCompany(ctx), {}, new Date(NOW)),
+  homeNewLeads: (ctx) => homeCalls.homeNewLeads(firstCompany(ctx), {}, new Date(NOW)),
+  homePurchaseOrdersLate: (ctx) =>
+    homeGoods.homePurchaseOrdersLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeaveToDecide: (ctx) => homeAnswers.homeLeaveToDecide(firstCompany(ctx)),
+  homeClaimsToCheck: (ctx) => homeAnswers.homeClaimsToCheck(firstCompany(ctx)),
   homeTeamCallbacks: (ctx) => homeCalls.homeTeamCallbacks(firstCompany(ctx), new Date(NOW)),
   homeChatsWaiting: (ctx) => homeCalls.homeChatsWaiting(firstCompany(ctx)),
   homeLateFirstCalls: (ctx) => homeCalls.homeLateFirstCalls(firstCompany(ctx), {}, new Date(NOW)),
