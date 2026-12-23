@@ -11,6 +11,7 @@ import {
   type DcrProblemDto,
   type DispatchPaymentGate,
   type PermissionGrant,
+  type Principal,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -136,13 +137,16 @@ function readsLoanGate(grants: readonly PermissionGrant[]): boolean {
 
 /**
  * Whether `app.order_dispatch_payment_gate()` answers the caller, as its own check reads the
- * grants: the dispatcher, who learns that a payment is due and never how much, or a reader of the
- * order's payments (the definer then checks the order).
+ * grants: the dispatcher, a reader of the order's payments, or a person who reads orders, each of
+ * whom learns that a payment is due and never how much (the definer then checks the order).
  */
-function readsPaymentGate(grants: readonly PermissionGrant[]): boolean {
+function readsPaymentGate({ kind, permissions }: Principal): boolean {
   return (
-    hasGrant(grants, 'inventory.dispatch.write', 'entity') ||
-    hasGrant(grants, 'finance.read', 'own')
+    hasGrant(permissions, 'inventory.dispatch.write', 'entity') ||
+    hasGrant(permissions, 'finance.read', 'own') ||
+    (kind === 'user' &&
+      (hasGrant(permissions, 'crm.lead.read', 'own') ||
+        hasGrant(permissions, 'crm.account.read', 'own')))
   );
 }
 
@@ -171,7 +175,7 @@ async function loanAnswer(ctx: Ctx, orderId: string) {
 }
 
 async function paymentAnswer(ctx: Ctx, orderId: string): Promise<DispatchPaymentGate | null> {
-  return readsPaymentGate(ctx.principal.permissions) ? dispatchPaymentGate(ctx.tx, orderId) : null;
+  return readsPaymentGate(ctx.principal) ? dispatchPaymentGate(ctx.tx, orderId) : null;
 }
 
 interface GatedDispatch {

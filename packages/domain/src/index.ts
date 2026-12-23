@@ -683,8 +683,13 @@ export {
   listQuotesAcross,
   searchQuotes,
 } from './queries/sales/list-quotes';
-export { readOrderHistory, readOrderPaid, readOrderPapers } from './queries/sales/order-record';
-export { listOrderView } from './queries/sales/order-views';
+export {
+  readOrderHistory,
+  readOrderHistoryWithoutPrices,
+  readOrderPaid,
+  readOrderPapers,
+} from './queries/sales/order-record';
+export { listOrderView, listOrderViewWithoutPrices } from './queries/sales/order-views';
 export { listQuoteLeads } from './queries/sales/quote-leads';
 export { listQuoteView } from './queries/sales/quote-views';
 export {

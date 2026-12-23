@@ -1,8 +1,9 @@
 import {
-  hasGrant,
+  IdSchema,
   ListOrderViewInput,
   ORDER_VIEWS,
   OrderViewPageDto,
+  OrderViewPageWithoutPricesDto,
   OrderViewRowDto,
   type OrderView,
   type OrderViewCountsDto,
@@ -11,8 +12,9 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { CursorTimeSchema, cursorTime, microsecondText } from '../cursor-time';
 import { HELD_FOR_CREDIT } from '../home/home';
 import {
   afterCursor,
@@ -23,9 +25,9 @@ import {
   sortText,
   type SortKeys,
 } from '../keyset-sort';
-import { parseQueryInput } from '../parse-input';
-import { SALES_SEARCH_CAP } from './customer-matches';
-import { checkOrderReader } from './order-readers';
+import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { customerMatches, SALES_SEARCH_CAP, uuidList } from './customer-matches';
+import { checkDispatcher, checkOrderReader } from './order-readers';
 import {
   addCounts,
   matchesCapped,
@@ -46,7 +48,10 @@ const SORT_KEYS: SortKeys<'created'> = {
 const newestFirst = () =>
   keysetOrder(SORT_KEYS, so.id, undefined, { column: 'created', direction: 'desc' });
 
-/** The order's payment before dispatch or its loan stops it, as the dispatch gate asks them. */
+/**
+ * The order's payment before dispatch stops it, as the dispatch gate asks it: whoever reads the order
+ * is told yes or no, never how much.
+ */
 const PAYMENT_WAITS = sql`app.order_dispatch_payment_gate(so.id) = 'open'`;
 /**
  * The loan's gate is asked only of an order with a loan, which few have: the caller reads the loans
@@ -61,30 +66,17 @@ const READY_WAITS = sql`exists (select 1 from dispatches d
 /** The states with goods still to send. */
 const SENDING = sql`so.state in ('confirmed', 'partially_dispatched')`;
 
-/**
- * Whether `app.order_dispatch_payment_gate()` answers the caller: it refuses whoever neither sends
- * goods nor reads payments, and their view says nothing of payments.
- */
-function paymentsKnown(principal: Principal): boolean {
-  return (
-    hasGrant(principal.permissions, 'finance.read', 'own') ||
-    hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity')
-  );
-}
-
 /** An order a person must move on; the look-ups by key go before the gates, which cost the most. */
-function needsAttention(payments: boolean): SQL {
-  const stops = [STOCK_WAITS, READY_WAITS, ...(payments ? [PAYMENT_WAITS] : []), LOAN_WAITS];
-  return sql`(so.state = 'draft' or (${SENDING} and (${sql.join(stops, sql` or `)})))`;
-}
+const NEEDS_ATTENTION = sql`(so.state = 'draft' or (${SENDING}
+  and (${STOCK_WAITS} or ${READY_WAITS} or ${PAYMENT_WAITS} or ${LOAN_WAITS})))`;
 
 /** What each view holds, over the alias `so`; the list and the counts read the same lines. */
-function viewWhere(view: OrderView, payments: boolean): SQL {
+function viewWhere(view: OrderView): SQL {
   switch (view) {
     case 'attention':
-      return needsAttention(payments);
+      return NEEDS_ATTENTION;
     case 'on_the_way':
-      return sql`(${SENDING} and not ${needsAttention(payments)})`;
+      return sql`(${SENDING} and not ${NEEDS_ATTENTION})`;
     case 'delivered':
       return sql`so.state in ('dispatched', 'invoiced', 'closed')`;
     case 'all':
@@ -107,7 +99,6 @@ function filtersWhere(ctx: Pick<Ctx, 'entityIds'>, input: Filter, matches: Sales
  * page alone, after the limit.
  */
 export function orderViewQuery(ctx: Ctx, input: Filter, matches: SalesMatches | null) {
-  const payments = paymentsKnown(ctx.principal);
   const order = newestFirst();
   return ctx.tx
     .select({
@@ -120,7 +111,7 @@ export function orderViewQuery(ctx: Ctx, input: Filter, matches: SalesMatches | 
         when so.state = 'draft' then
           case when so.credit_held_at is not null then 'credit' else 'confirmation' end
         when ${SENDING} then case
-          ${payments ? sql`when ${PAYMENT_WAITS} then 'payment'` : sql``}
+          when ${PAYMENT_WAITS} then 'payment'
           when ${LOAN_WAITS} then 'loan'
           when ${STOCK_WAITS} then 'stock'
           when ${READY_WAITS} then 'ready' end
@@ -141,7 +132,7 @@ export function orderViewQuery(ctx: Ctx, input: Filter, matches: SalesMatches | 
     .where(
       and(
         filtersWhere(ctx, input, matches),
-        viewWhere(input.view, payments),
+        viewWhere(input.view),
         afterCursor(order, input.cursor),
       ),
     )
@@ -151,7 +142,7 @@ export function orderViewQuery(ctx: Ctx, input: Filter, matches: SalesMatches | 
 
 /** The counts of the four views under the same filters, in one pass over the caller's orders. */
 export function orderViewCountsQuery(
-  ctx: Pick<Ctx, 'entityIds' | 'principal'>,
+  ctx: Pick<Ctx, 'entityIds'>,
   input: Filter,
   matches: SalesMatches | null,
 ): SQL {
@@ -161,8 +152,8 @@ export function orderViewCountsQuery(
            count(*) filter (where x.sending and not x.attention)::int as on_the_way,
            count(*) filter (where x.delivered)::int as delivered,
            count(*)::int as "all"
-      from (select ${SENDING} as sending, ${viewWhere('delivered', false)} as delivered,
-                   ${needsAttention(paymentsKnown(ctx.principal))} as attention
+      from (select ${SENDING} as sending, ${viewWhere('delivered')} as delivered,
+                   ${NEEDS_ATTENTION} as attention
               from sales_orders so
              where ${filtersWhere(ctx, input, matches)}
             offset 0) x`;
@@ -261,6 +252,89 @@ export async function listOrderView(
             parts.map((p) => p.counts),
           )
         : null,
-    paymentsKnown: paymentsKnown(principal),
+  });
+}
+
+type RowWithoutPrices = {
+  id: string;
+  entityId: number;
+  soNo: string;
+  state: string;
+  customerName: string;
+  wait: string | null;
+  since: Date | string | null;
+  createdAt: Date | string;
+  sortValue: string;
+};
+
+/** The filters of the two definers below, in their order after the view. */
+const filtersWithoutPrices = (input: Filter, accounts: readonly string[] | null) => sql`
+  ${input.entityId ?? null}::smallint, ${input.state ?? null}::text,
+  ${input.heldForCredit === true}::boolean, ${accounts === null ? sql`null` : uuidList(accounts)},
+  ${input.q ?? null}::text`;
+
+/** One page of a view for a dispatcher, unexecuted, so its plan can be read (`spike:orders`). */
+export function orderViewWithoutPricesQuery(
+  input: Filter,
+  accounts: readonly string[] | null,
+): SQL {
+  const after =
+    input.cursor === undefined
+      ? undefined
+      : decodeCursor(z.object({ at: CursorTimeSchema, id: IdSchema }).strict(), input.cursor);
+  return sql`
+    select v.order_id as id, v.entity_id as "entityId", v.so_no as "soNo", v.state,
+           v.customer_name as "customerName", v.wait, v.since, v.created_at as "createdAt",
+           ${microsecondText(sql`v.created_at`)} as "sortValue"
+      from app.order_view_without_prices(
+             ${input.view}::text, ${filtersWithoutPrices(input, accounts)},
+             ${after === undefined ? sql`null` : cursorTime(after.at)}, ${after?.id ?? null}::uuid,
+             ${input.limit + 1}::integer) v
+     order by v.created_at desc, v.order_id desc`;
+}
+
+/** The counts of the views for a dispatcher, unexecuted. */
+export const orderViewCountsWithoutPricesQuery = (
+  input: Filter,
+  accounts: readonly string[] | null,
+): SQL => sql`
+  select c.attention, c.on_the_way, c.delivered, c.all_orders as "all"
+    from app.order_view_counts_without_prices(${filtersWithoutPrices(input, accounts)}) c`;
+
+/**
+ * The same views for whoever sends the goods and does not read every order in full
+ * (`seesOrdersWithoutPrices()`): every order of their companies, by the same waits, with no total and
+ * nothing one could be worked out from. The rows and the counts come from definers beside
+ * `app.orders_without_prices()`. The search takes a customer they may read, or part of a number.
+ */
+export async function listOrderViewWithoutPrices(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<OrderViewPageWithoutPricesDto> {
+  const query = 'sales.order.views_without_prices';
+  const input = parseQueryInput(ListOrderViewInput.omit({ madeBy: true }), rawInput, query);
+  checkDispatcher(ctx, query, input.entityId);
+  const accounts = input.q === undefined ? null : await customerMatches(ctx, input.q);
+  const rows = (await ctx.tx.execute(
+    orderViewWithoutPricesQuery(input, accounts),
+  )) as unknown as RowWithoutPrices[];
+  const [counts] =
+    input.cursor === undefined
+      ? await ctx.tx.execute(orderViewCountsWithoutPricesQuery(input, accounts))
+      : [];
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return OrderViewPageWithoutPricesDto.parse({
+    items: page.map(({ sortValue: _place, since, createdAt, ...row }) => ({
+      ...row,
+      since: since === null ? null : new Date(since).toISOString(),
+      createdAt: new Date(createdAt).toISOString(),
+    })),
+    nextCursor:
+      rows.length > input.limit && last !== undefined
+        ? encodeCursor({ at: last.sortValue, id: last.id })
+        : null,
+    searchCapped: accounts !== null && accounts.length >= SALES_SEARCH_CAP,
+    counts: counts ?? null,
   });
 }

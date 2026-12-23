@@ -29,7 +29,12 @@ import {
   orderPaidQuery,
   orderPapersQuery,
 } from '../../src/queries/sales/order-record';
-import { orderViewCountsQuery, orderViewQuery } from '../../src/queries/sales/order-views';
+import {
+  orderViewCountsQuery,
+  orderViewCountsWithoutPricesQuery,
+  orderViewQuery,
+  orderViewWithoutPricesQuery,
+} from '../../src/queries/sales/order-views';
 import { orderPageQuery } from '../../src/queries/sales/orders-without-prices';
 
 const ENTITY = 2;
@@ -191,6 +196,8 @@ async function main(): Promise<void> {
   await cleanUp();
   const team = await createTestTeam(ENTITY, 'explain orders team');
   const lc = await createTestPrincipal('tele_caller_lc', [ENTITY], { teamId: team });
+  // A Store Manager reads no payments: the gate asks whether they read the order.
+  const store = await createTestPrincipal('store_manager', [ENTITY], { teamId: team });
   const other = await createTestPrincipal('tele_caller_lc', [ENTITY], { teamId: team });
   const exec = await createTestPrincipal('executive');
   const gm = await createTestPrincipal('general_manager', [ENTITY]);
@@ -402,6 +409,7 @@ async function main(): Promise<void> {
     ['Executive', exec, [1, 2, 3, 4]],
     ['Sales Team Lead', lead, [ENTITY]],
     ['Lead Converter', lc, [ENTITY]],
+    ['Store Manager', store, [ENTITY]],
   ] as const) {
     const scoped = (ctx: RequestContext) => ({ ...ctx, entityIds: [...entityIds] });
     for (const view of ORDER_VIEWS) {
@@ -426,6 +434,15 @@ async function main(): Promise<void> {
       orderViewCountsQuery(scoped(ctx), ListOrderViewInput.parse({}), null),
     );
   }
+  // The same views for whoever sends the goods, from their definers.
+  for (const view of ORDER_VIEWS) {
+    await explainSql(`/orders?view=${view} without prices, Inventory Manager`, im, () =>
+      orderViewWithoutPricesQuery(ListOrderViewInput.parse({ view }), null),
+    );
+  }
+  await explainSql('the counts of the four views without prices, Inventory Manager', im, () =>
+    orderViewCountsWithoutPricesQuery(ListOrderViewInput.parse({}), null),
+  );
   // One order opened: its History, what is paid and its Papers.
   const [sent] = await asMigrator(
     (m) => m<{ id: string }[]>`

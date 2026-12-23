@@ -20,6 +20,26 @@ export function checkOrderReader(principal: Principal, query: string): void {
   }
 }
 
+/**
+ * The check of the definers of an order without its prices, asked first so that a caller without it
+ * is refused as `forbidden`: a person who dispatches for the company, and a company of the request.
+ */
+export function checkDispatcher(
+  ctx: Pick<Ctx, 'principal' | 'entityIds'>,
+  query: string,
+  entityId?: number,
+): void {
+  checkPerson(ctx.principal, query);
+  checkPermission(ctx.principal, 'inventory.dispatch.write', 'entity');
+  if (entityId !== undefined && !ctx.entityIds.includes(entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
+  }
+}
+
+/** An order that is not there, or that the caller may not know is. */
+export const orderMissing = (orderId: string): DomainError =>
+  new DomainError('not_found', `order ${orderId} is not visible`, { reason: 'order_missing' });
+
 /** The order is of a company of the request and the caller reads it (row security), else refused. */
 export async function requireOrder(
   ctx: Ctx,
@@ -34,8 +54,6 @@ export async function requireOrder(
     select 1 from sales_orders
      where id = ${input.orderId} and entity_id = ${input.entityId}`)) as unknown as unknown[];
   if (rows.length === 0) {
-    throw new DomainError('not_found', `order ${input.orderId} is not visible`, {
-      reason: 'order_missing',
-    });
+    throw orderMissing(input.orderId);
   }
 }

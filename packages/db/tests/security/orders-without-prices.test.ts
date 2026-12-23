@@ -41,6 +41,9 @@ const CALLS: Record<string, SQL> = {
   lines: sql`select * from app.order_lines_without_prices(${newId()}::uuid)`,
   page: sql`select * from app.order_page_without_prices(null, null, false, null, null, null, 5)`,
   search: sql`select * from app.order_search_without_prices('SO/', 5)`,
+  view: sql`select * from app.order_view_without_prices('all', null, null, false, null, null, null, null, 5)`,
+  counts: sql`select * from app.order_view_counts_without_prices(null, null, false, null, null)`,
+  history: sql`select * from app.order_history_without_prices(${newId()}::uuid)`,
   account: sql`select * from app.account_orders_without_prices(${E}::smallint, ${newId()}::uuid, 5)`,
 };
 
@@ -108,6 +111,7 @@ describe('the definers of an order without its price', () => {
     }
     const nowhere = await createTestPrincipal('inventory_manager', []);
     for (const [name, statement] of Object.entries(CALLS)) {
+      if (name === 'counts') continue; // One row, each count 0.
       const rows = await asPrincipalOn(nowhere, 'app_user', ({ tx }) => tx.execute(statement));
       expect({ name, rows: [...(rows as unknown as unknown[])] }).toEqual({ name, rows: [] });
     }
@@ -140,6 +144,7 @@ describe('the definers of an order without its price', () => {
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.columns]))).toEqual({
       account_orders_without_prices: [],
+      order_history_without_prices: ['what', 'happened_at', 'by_id', 'number'],
       order_lines_without_prices: [
         'line_id',
         'line_position',
@@ -152,6 +157,17 @@ describe('the definers of an order without its price', () => {
       ],
       order_page_without_prices: ['order_id', 'created_at'],
       order_search_without_prices: [],
+      order_view_counts_without_prices: ['attention', 'on_the_way', 'delivered', 'all_orders'],
+      order_view_without_prices: [
+        'order_id',
+        'entity_id',
+        'so_no',
+        'state',
+        'customer_name',
+        'wait',
+        'since',
+        'created_at',
+      ],
       orders_without_prices: [
         'order_id',
         'entity_id',
@@ -181,7 +197,7 @@ describe('the definers of an order without its price', () => {
           from pg_proc p
           cross join pg_roles r
          where p.pronamespace = 'app'::regnamespace
-           and (p.proname like '%\\_without\\_prices' or p.proname = 'order_dispatcher_entities')
+           and (p.proname like '%\\_without\\_prices' or p.proname in ('order_dispatcher_entities', 'order_wait', 'order_person_reads'))
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'app_outbox')
            and has_function_privilege(r.oid, p.oid, 'EXECUTE')
          order by 1, 2`,
@@ -192,9 +208,12 @@ describe('the definers of an order without its price', () => {
     ];
     expect([...rows]).toEqual([
       ...both('account_orders_without_prices'),
+      ...both('order_history_without_prices'),
       ...both('order_lines_without_prices'),
       ...both('order_page_without_prices'),
       ...both('order_search_without_prices'),
+      ...both('order_view_counts_without_prices'),
+      ...both('order_view_without_prices'),
       ...both('orders_without_prices'),
     ]);
   });

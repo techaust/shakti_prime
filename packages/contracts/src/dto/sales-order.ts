@@ -182,8 +182,7 @@ export const OrderViewRowDto = z
      */
     since: z.iso.datetime().nullable(),
     madeByName: z.string().nullable(),
-    /** Null for a reader who sees orders without their prices. */
-    grandTotal: MoneySchema.nullable(),
+    grandTotal: MoneySchema,
     createdAt: z.iso.datetime(),
   })
   .strict();
@@ -201,11 +200,6 @@ export const OrderViewPageDto = z
     searchCapped: z.boolean(),
     /** The counts of every view beside the first page; null on the pages after it. */
     counts: OrderViewCountsDto.nullable(),
-    /**
-     * Whether the payment due before dispatch was looked at: it is not for a reader the payment gate
-     * does not answer, whose view then says nothing of payments.
-     */
-    paymentsKnown: z.boolean(),
   })
   .strict();
 export type OrderViewPageDto = z.infer<typeof OrderViewPageDto>;

@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   readOrderHistory,
+  readOrderHistoryWithoutPrices,
   readOrderPaid,
   readOrderPapers,
 } from '../../src/queries/sales/order-record';
@@ -245,6 +246,33 @@ describe('an order’s history', () => {
     expect((await kinds(exec)).includes('returned')).toBe(true);
     // Every dispatch shows to a reader of the order.
     expect((await kinds(lc)).filter((k) => k === 'sent')).toHaveLength(2);
+  });
+});
+
+describe('an order’s history for whoever sends its goods', () => {
+  it('is the same, told without a reason anybody typed', async () => {
+    const manager = await createTestPrincipal('inventory_manager', [E]);
+    for (const orderId of [undefined, held, cancelled]) {
+      const full = await ask(exec, readOrderHistory, orderId);
+      const mine = await ask(manager, readOrderHistoryWithoutPrices, orderId);
+      expect(mine.events).toEqual(full.events.map((e) => ({ ...e, reason: null })));
+      expect(mine.events.length).toBeGreaterThan(1);
+    }
+  });
+
+  it('is refused to whoever sends no goods, and of another company’s order', async () => {
+    for (const role of ['store_manager', 'accounts'] as const) {
+      await expect(
+        ask(await createTestPrincipal(role, [E]), readOrderHistoryWithoutPrices),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    const elsewhere = await createTestPrincipal('inventory_manager', [2]);
+    await expect(ask(elsewhere, readOrderHistoryWithoutPrices)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(ask(elsewhere, readOrderHistoryWithoutPrices, held, 2)).rejects.toMatchObject({
+      code: 'not_found',
+    });
   });
 });
 

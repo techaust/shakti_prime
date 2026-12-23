@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ItemUnitSchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { SalesOrderStateSchema } from './sales-order';
+import { OrderViewPageDto, OrderViewRowDto, SalesOrderStateSchema } from './sales-order';
 
 /**
  * An order as whoever dispatches it reads it (`inventory.dispatch.write`): what to pack, for whom
@@ -69,3 +69,15 @@ export const OrderWithoutPricesDto = OrderWithoutPricesRowDto.extend({
   lines: z.array(OrderLineWithoutPricesDto),
 }).strict();
 export type OrderWithoutPricesDto = z.infer<typeof OrderWithoutPricesDto>;
+
+/** One row of a view of `/orders` for a dispatcher: what `OrderViewRowDto` says, without the total. */
+export const OrderViewRowWithoutPricesDto = OrderViewRowDto.omit({
+  grandTotal: true,
+  madeByName: true,
+});
+export type OrderViewRowWithoutPricesDto = z.infer<typeof OrderViewRowWithoutPricesDto>;
+
+export const OrderViewPageWithoutPricesDto = OrderViewPageDto.extend({
+  items: z.array(OrderViewRowWithoutPricesDto),
+});
+export type OrderViewPageWithoutPricesDto = z.infer<typeof OrderViewPageWithoutPricesDto>;

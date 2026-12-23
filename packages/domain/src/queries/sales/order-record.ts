@@ -9,7 +9,7 @@ import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
-import { checkOrderReader, requireOrder } from './order-readers';
+import { checkDispatcher, checkOrderReader, orderMissing, requireOrder } from './order-readers';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type OrderRef = SalesOrderRefInput;
@@ -31,6 +31,44 @@ const LIFE: readonly OrderHappening[] = [
   'returned',
   'cancelled',
 ];
+
+interface Happened {
+  what: OrderHappening;
+  at: Date | string;
+  by: string | null;
+  no: number | null;
+  reason: string | null;
+}
+
+/** The happenings in their order, each with the name of its person where the row keeps one. */
+async function historyOf(ctx: Ctx, rows: readonly Happened[]): Promise<OrderHistoryDto> {
+  const people = [...new Set(rows.flatMap((r) => (r.by === null ? [] : [r.by])))];
+  const names = new Map(
+    (
+      (await ctx.tx.execute(sql`
+        select id, display_name as name from principals
+         where id = any(${`{${people.join(',')}}`}::uuid[])`)) as unknown as {
+        id: string;
+        name: string;
+      }[]
+    ).map((p) => [p.id, p.name]),
+  );
+  const events = rows
+    .map((r) => ({
+      what: r.what,
+      at: new Date(r.at).toISOString(),
+      byName: r.by === null ? null : (names.get(r.by) ?? null),
+      no: r.no,
+      reason: r.reason,
+    }))
+    .sort(
+      (a, b) =>
+        Date.parse(a.at) - Date.parse(b.at) ||
+        LIFE.indexOf(a.what) - LIFE.indexOf(b.what) ||
+        (a.no ?? 0) - (b.no ?? 0),
+    );
+  return OrderHistoryDto.parse({ events });
+}
 
 /** What happened to one order, in no order. Exported for its plan. */
 export const orderHistoryQuery = (input: OrderRef): SQL => sql`
@@ -99,39 +137,28 @@ export async function readOrderHistory(ctx: Ctx, rawInput: unknown): Promise<Ord
   const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
   checkOrderReader(ctx.principal, query);
   await requireOrder(ctx, input);
-  const rows = (await ctx.tx.execute(orderHistoryQuery(input))) as unknown as {
-    what: OrderHappening;
-    at: Date | string;
-    by: string | null;
-    no: number | null;
-    reason: string | null;
-  }[];
-  const people = [...new Set(rows.flatMap((r) => (r.by === null ? [] : [r.by])))];
-  const names = new Map(
-    (
-      (await ctx.tx.execute(sql`
-        select id, display_name as name from principals
-         where id = any(${`{${people.join(',')}}`}::uuid[])`)) as unknown as {
-        id: string;
-        name: string;
-      }[]
-    ).map((p) => [p.id, p.name]),
-  );
-  const events = rows
-    .map((r) => ({
-      what: r.what,
-      at: new Date(r.at).toISOString(),
-      byName: r.by === null ? null : (names.get(r.by) ?? null),
-      no: r.no,
-      reason: r.reason,
-    }))
-    .sort(
-      (a, b) =>
-        Date.parse(a.at) - Date.parse(b.at) ||
-        LIFE.indexOf(a.what) - LIFE.indexOf(b.what) ||
-        (a.no ?? 0) - (b.no ?? 0),
-    );
-  return OrderHistoryDto.parse({ events });
+  return historyOf(ctx, (await ctx.tx.execute(orderHistoryQuery(input))) as unknown as Happened[]);
+}
+
+/**
+ * The same history for whoever sends the goods and reads no order in full, from
+ * `app.order_history_without_prices()`: without the reasons people typed, which could name a sum.
+ */
+export async function readOrderHistoryWithoutPrices(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<OrderHistoryDto> {
+  const query = 'sales.order.history_without_prices';
+  const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
+  checkDispatcher(ctx, query, input.entityId);
+  const rows = (await ctx.tx.execute(sql`
+    select h.what, h.happened_at as at, h.by_id as by, h.number as no, null as reason
+      from app.orders_without_prices(array[${input.orderId}]::uuid[]) o
+      cross join lateral app.order_history_without_prices(o.order_id) h
+     where o.entity_id = ${input.entityId}`)) as unknown as Happened[];
+  // Every order was made, so one that is there has a first line.
+  if (rows.length === 0) throw orderMissing(input.orderId);
+  return historyOf(ctx, rows);
 }
 
 /**

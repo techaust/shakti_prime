@@ -292,10 +292,11 @@ import {
 } from '../../src/queries/sales/list-orders';
 import {
   readOrderHistory,
+  readOrderHistoryWithoutPrices,
   readOrderPaid,
   readOrderPapers,
 } from '../../src/queries/sales/order-record';
-import { listOrderView } from '../../src/queries/sales/order-views';
+import { listOrderView, listOrderViewWithoutPrices } from '../../src/queries/sales/order-views';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { listQuoteView } from '../../src/queries/sales/quote-views';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
@@ -882,6 +883,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // The same orders without a price, for whoever dispatches them.
   listOrdersWithoutPrices: (ctx) => listOrdersWithoutPrices(ctx, { limit: 20 }),
   searchOrdersWithoutPrices: (ctx) => searchOrdersWithoutPrices(ctx, { q: 'SO/2026', limit: 8 }),
+  listOrderViewWithoutPrices: (ctx) =>
+    listOrderViewWithoutPrices(ctx, { view: 'all', q: 'pari', limit: 20 }),
+  readOrderHistoryWithoutPrices: (ctx) =>
+    readOrderHistoryWithoutPrices(ctx, { entityId: 1, orderId: newId() }),
   getOrderWithoutPrices: (ctx) => getOrderWithoutPrices(ctx, { entityId: 1, orderId: newId() }),
   loadSalesOrderBuilder: (ctx) =>
     loadSalesOrderBuilder(ctx, { entityId: 1, accountId: newId() }, QUOTES_AT),
