@@ -636,8 +636,9 @@ begin
     raise exception 'a person holding crm.lead.merge is required' using errcode = '42501';
   end if;
   select * into m from public.customer_merges cm where cm.id = p_merge for update;
+  -- A merge of a company the caller is not acting in is answered as one that does not exist.
   if not found or not (m.entity_id = any (v_entities)) then
-    return jsonb_build_object('status', 'missing');
+    return null;
   end if;
   if m.undone_at is not null then
     return jsonb_build_object('status', 'undone_already');
@@ -1829,7 +1830,7 @@ $$;
 --> statement-breakpoint
 
 -- 8. A person's own copy, as it stood (DP1b), by the same rule of who one person is, with the
---    customers joined into theirs.
+--    joined customers that were that person's alone.
 create or replace function app.privacy_export_records(p_entity smallint, p_request uuid, p_file uuid)
   returns jsonb
   language plpgsql stable security definer set search_path = '' as $$
@@ -1837,7 +1838,7 @@ declare
   r public.privacy_requests%rowtype;
   v_accounts uuid[];
   v_people uuid[];
-  -- The customers whose own record the copy lists: v_accounts with those joined into them.
+  -- The customers whose own record the copy lists: v_accounts with the joined ones that were theirs.
   v_records uuid[];
   v_contacts uuid[];
   v_phones uuid[];
@@ -1934,8 +1935,7 @@ begin
                        where ac.account_id = any (v_accounts) order by 1);
     v_contacts := case when v_people <@ app.same_person(v_people[1], p_entity)
                        then v_people else '{}'::uuid[] end;
-    v_records := v_accounts || case when pg_catalog.cardinality(v_contacts) > 0
-                                    then app.joined_customers(v_accounts) else '{}'::uuid[] end;
+    v_records := v_accounts || app.joined_customers_of_person(v_accounts, v_contacts);
     v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v_contacts));
     v_sites := array(select o.site_id from public.opportunities o
                       where o.id = r.opportunity_id and o.site_id is not null);
@@ -1955,12 +1955,12 @@ begin
                            and not exists (select 1 from public.account_contacts x
                                             where x.account_id = ac.account_id
                                               and not (x.contact_id = any (v_contacts))));
-    -- With them the customers joined into them, and those that were the person's own before they
-    -- were joined into a customer with other people.
+    -- With them the customers that were the person's own before they were joined, into one of these
+    -- or into a customer with other people; never one that was someone else's, kept for tax with
+    -- its name when that person was erased.
     v_people := array(select distinct ac.account_id from public.account_contacts ac
                        where ac.contact_id = any (v_contacts));
-    v_records := v_accounts || app.joined_customers(v_accounts)
-                 || app.joined_customers_of_person(v_people, v_contacts);
+    v_records := v_accounts || app.joined_customers_of_person(v_people, v_contacts);
     v_leads := array(select o.id from public.opportunities o
                       where o.entity_id = p_entity and o.account_id = any (v_accounts));
     v_sites := array(select s.id from public.customer_sites s where s.account_id = any (v_accounts));

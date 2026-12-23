@@ -1684,7 +1684,7 @@ declare
   r public.privacy_requests%rowtype;
   v_accounts uuid[];
   v_people uuid[];
-  -- The customers whose own record the copy lists: v_accounts with those joined into them.
+  -- The customers whose own record the copy lists: v_accounts with the joined ones that were theirs.
   v_records uuid[];
   v_contacts uuid[];
   v_phones uuid[];
@@ -1803,8 +1803,9 @@ begin
                            and not exists (select 1 from public.account_contacts x
                                             where x.account_id = ac.account_id
                                               and not (x.contact_id = any (v_contacts))));
-    -- With them the customers joined into them, and those that were the person's own before they
-    -- were joined into a customer with other people.
+    -- With them the customers that were the person's own before they were joined, into one of these
+    -- or into a customer with other people; never one that was someone else's, kept for tax with
+    -- its name when that person was erased.
     v_people := array(select distinct ac.account_id from public.account_contacts ac
                        where ac.contact_id = any (v_contacts));
     v_records := v_accounts || app.joined_customers_of_person(v_people, v_contacts);

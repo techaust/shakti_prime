@@ -69,10 +69,10 @@ export const CustomerMergeMovedDto = MergeKinds.extend({
 export type CustomerMergeMovedDto = z.infer<typeof CustomerMergeMovedDto>;
 
 /**
- * What a customer merge would move, for the merge question, as far as the reader sees it. `leads`
- * counts the leads the cards count (`DuplicateSideDto.holds`); the archived ones, which move too,
- * are named apart. A reader without the permission for a kind reads none of it, though it moves
- * all the same, and the question says so.
+ * What a customer merge would move, for the merge question, as far as the reader sees it. A
+ * reader without the permission for a kind reads none of it, though it moves all the same, and
+ * the question says so. `leads` counts the leads the cards count (`DuplicateSideDto.holds`); the
+ * archived ones, which move too, are named apart.
  */
 export const CustomerMergePreviewDto = MergeKinds.extend({
   archivedLeads: Count,

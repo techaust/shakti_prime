@@ -128,6 +128,7 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'proforma_lines.item_id': null,
   'proforma_lines.kit_id': null,
   'proforma_lines.tax_rate_id': null,
+  'provider_calls.summary_claim_id': null,
   'qc_inspections.photo_file_ids': null,
   'reconciliation_links.ref_id': null,
   'stock_counts.scope_bin_ids': null,
@@ -949,6 +950,16 @@ describe('work added between a merge and its undoing goes with its own customer'
       // By its site, the only thing that says whose it is.
       claimWithNoProduct: 'merged',
     });
+  });
+
+  it('says the same of a merge made in another company as of one that never was', async () => {
+    const mergeId = await merge(await seedCustomerPair());
+    const missing = { details: { reason: 'account_missing' } };
+    const undoInTwo = (id: string) =>
+      run(exec, unmergeCustomers, { entityId: 2, mergeId: id }, [2]);
+    await expect(undoInTwo(mergeId)).rejects.toMatchObject(missing);
+    await expect(undoInTwo(newId())).rejects.toMatchObject(missing);
+    await undo(mergeId);
   });
 
   it('leaves no company behind that only the undone merges brought', async () => {

@@ -13882,7 +13882,7 @@
       "attendance": "Attendance records",
       "expenses": "Expense claims",
       "incentives": "Incentive records",
-      "shared_customer": "The customer this person was on, with its sites and leads",
+      "shared_customer": "The customer this person was on, with the sites, leads, papers and notes of its other people",
       "leads": "Enquiries",
       "notes": "Notes",
       "tasks": "Tasks",

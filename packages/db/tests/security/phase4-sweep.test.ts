@@ -776,6 +776,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'D1, the customer merge, which moves projects and papers too',
     people: true,
     control: { by: 'owner:executive' },
+    // The sweep's customer, with its orders, projects and payments, into the fixture's.
+    args: () => ({
+      1: uuid(matrixId(1, 0x02)),
+      2: uuid(SWEEP_RECORDS.account),
+      4: sql`null::uuid`,
+    }),
   },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
@@ -978,6 +984,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'D1, the undoing of a customer merge',
     people: true,
     control: { by: 'owner:executive' },
+    // The fixture's own merge of company 1.
+    args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',

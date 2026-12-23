@@ -267,6 +267,56 @@ describe('a joined customer whose only person asks, on a customer with others', 
     });
   });
 
+  it('names the customer that stays, and a paper of it nothing shows to be theirs, joined or not', async () => {
+    const [stays, asks, shared] = [await customer(), await customer(), await customer()];
+    const second = newId();
+    const notes: string[] = [];
+    const papers: string[] = [];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // A customer of two people that was never joined.
+        await tx`insert into contacts (id, name, created_by) values (${second}, 'Second person', ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${shared.account}, ${second}, 'family', ${exec.id})`;
+        for (const c of [asks, shared]) {
+          const note = newId();
+          notes.push(note);
+          await tx`insert into activities (id, entity_id, opportunity_id, account_id, type, body,
+                                           actor_principal_id)
+            values (${note}, 1, ${c.lead}, ${c.account}, 'note',
+                    'Asked for a later visit', ${exec.id})`;
+        }
+      }),
+    );
+    for (const c of [asks, shared]) {
+      papers.push(await paper(c.account, { name: 'Light bill.jpg', filed: true }));
+    }
+    await join(stays.account, asks.account);
+    for (const [i, c] of [asks, shared].entries()) {
+      const answer = await erase({ kind: 'contact', id: c.person }, 'keep');
+      // The note hangs on their own lead, and goes with it (fu-erase-own). So does the paper of the
+      // customer that was theirs alone; one of a customer of two people is asked about, and kept.
+      expect(await rowsOf('activities', 'id', notes[i] ?? '')).toEqual([]);
+      const joined = c === asks;
+      expect(await fileRows([papers[i] ?? ''])).toEqual([
+        joined
+          ? { name: 'Erased file', deleted: true, pending: true }
+          : { name: 'Light bill.jpg', deleted: false, pending: false },
+      ]);
+      expect(answer.asked.map((item) => item.kind)).toEqual(joined ? [] : ['document']);
+      const kept = { record: 'documents', count: 1, reason: 'may_be_others' };
+      if (joined) expect(answer.kept).not.toContainEqual(kept);
+      else expect(answer.kept).toContainEqual(kept);
+      // The line of the answer that stands for what is the others'; its words are the catalogue's
+      // (`privacy.kept.shared_customer`, apps/web's erasure-answer.test.tsx).
+      expect(answer.kept).toContainEqual({
+        record: 'shared_customer',
+        count: 1,
+        reason: 'other_people',
+      });
+    }
+  });
+
   it('keeps them for a tax record of its own', async () => {
     const [stays, asks] = [await customer(), await customer()];
     await claimOf(asks.account);
@@ -560,6 +610,27 @@ describe('a joined person’s own copy', () => {
     const ofLead = await copyOf({ kind: 'lead', id: wife.lead });
     expect(names(ofLead.people)).toEqual([]);
     expect(names(ofLead.customers)).toEqual([wife.name]);
+  });
+
+  it('never lists a joined customer that was someone else’s, kept for tax when they were erased', async () => {
+    const mark = testTag(10);
+    const hers = await customer({ personName: `Sita Devi ${mark}` });
+    const again = await customer({ personName: `SITA DEVI ${mark}`, phone: hers.phone });
+    const his = await customer({ personName: `Ram Lal ${mark}` });
+    await claimOf(his.account);
+    await join(hers.account, his.account);
+    await join(hers.account, again.account);
+    await erase({ kind: 'contact', id: his.person });
+    // His name and GSTIN stay for the claim, and she is now the customer's only person.
+    expect(await accounts(his.account)).toMatchObject([named(his)]);
+    for (const subject of [
+      { kind: 'contact', id: hers.person },
+      { kind: 'lead', id: hers.lead },
+    ]) {
+      const copy = await copyOf(subject);
+      expect(names(copy.customers), subject.kind).toEqual([hers.name, again.name].sort());
+      expect(JSON.stringify(copy), subject.kind).not.toContain(his.gstin);
+    }
   });
 
   it('names no customer another company alone dealt with', async () => {

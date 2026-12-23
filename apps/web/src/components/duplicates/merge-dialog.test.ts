@@ -95,6 +95,7 @@ describe('countsShown', () => {
 
   it('names archived leads beside the leads, only where there are any', () => {
     expect(countsShown(none)).not.toContain('archivedLeads');
+    expect(countsShown(none)).toHaveLength(8);
     expect(countsShown({ ...none, archivedLeads: 1 }).slice(0, 2)).toEqual([
       'leads',
       'archivedLeads',

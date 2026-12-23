@@ -49,7 +49,10 @@ const COUNT_KEYS = [
   'claims',
 ] as const satisfies readonly (keyof CustomerMergePreviewDto)[];
 
-/** Counted only where the reader sees any: with none, they may just not be theirs to open. */
+/**
+ * Counted only where the reader sees any: archived leads are rare, and with none of the others
+ * they may just not be theirs to open.
+ */
 const WHERE_ANY = new Set<(typeof COUNT_KEYS)[number]>([
   'archivedLeads',
   'quotes',

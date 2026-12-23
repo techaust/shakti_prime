@@ -290,7 +290,7 @@ export const PRIVACY_KEPT_RECORDS = [
   'attendance',
   'expenses',
   'incentives',
-  // The customer the person leaves to its other people, with their sites and leads.
+  // The customer the person leaves to its other people, with its sites, leads, papers and notes.
   'shared_customer',
   // fu-erase-own: what may be another person's of a shared customer, kept by whoever handled the
   // request (`PRIVACY_ITEM_KINDS`), told by kind.
