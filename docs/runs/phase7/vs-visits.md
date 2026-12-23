@@ -204,6 +204,6 @@ All "Yes": 2 and 5 (Tier A), 4 (two parts), 12 (one company at a time on the boa
 #### For the screens' lane
 - `PaperToCheckDto` names no file: the page signs the copy through `documents.intake.view`, which records the opening once.
 - *Book it* "if they may be messaged" may reuse the check `fu-visit-cancelled` builds, once it is in.
-- `check-doc-links.py` finds one bad link, `docs/runs/phase7/fu-label-files.md` to `docs/status-23-12`, which came with `main`.
+- `check-doc-links.py` finds one bad path, in the run file of `fu-label-files`, which came with `main`.
 
 ## Review
