@@ -174,7 +174,7 @@ After the whole typecheck, one line of `theme-frame.tsx` changed; the build, `js
 **Not run:** the whole-repository lint; the security suite (no schema, command or query changed); the other areas' journeys; pictures were not made or compared; a real screen reader, phone, Safari or Firefox.
 
 ### Integration prep, 23-12-2026, seat 5 (lane 675), in the cloud
-Under way: every part of integrate.sh passes; desktop-light's part 1 is made, part 2 is next or running
+Under way: every part of integrate.sh passes; desktop-light is done in both parts; desktop-dark runs
 
 ## Review
 
