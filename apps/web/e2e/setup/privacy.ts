@@ -3,7 +3,8 @@
 // Executive logs; and a customer whose person the Executive erases, made again once a run has
 // erased them (an erased person's name is empty, so the new one is the only one found). Every
 // name and number is a test value. DP1b: that customer has a rooftop project under PM Surya Ghar
-// with its subsidy application, which the erasure keeps and names with its reason.
+// with its subsidy application, which the erasure keeps and names with its reason. A third customer
+// has another merged into it, which its person's erasure says it takes along.
 import { newId } from '@shakti/contracts';
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf } from '../support/users';
@@ -40,13 +41,25 @@ async function addSubsidyProject(m: Sql, account: string, by: string): Promise<v
   });
 }
 
+/** A customer with nothing of its own left, merged into this one, as `crm.customer.merge` leaves it. */
+async function addMergedCustomer(m: Sql, kept: string, name: string, by: string): Promise<void> {
+  const merged = newId();
+  await m.begin(async (tx) => {
+    await tx`insert into accounts (id, type, name, archived_at, created_by)
+      values (${merged}, 'farm', ${name}, now(), ${by})`;
+    await tx`insert into customer_merges (id, entity_id, kept_account_id, merged_account_id, moved_json,
+                                          created_by)
+      values (${newId()}, ${ENTITY}, ${kept}, ${merged}, ${tx.json({ contacts: [], leads: [] })}, ${by})`;
+  });
+}
+
 async function ensurePerson(
   m: Sql,
   farm: string,
   person: string,
   phone: string,
   by: string,
-  withSubsidy = false,
+  extra?: 'subsidy' | 'merged',
 ): Promise<void> {
   const [found] = await m<{ account: string; projects: number }[]>`
     select ac.account_id as account,
@@ -55,7 +68,7 @@ async function ensurePerson(
      where c.name = ${person} limit 1`;
   if (found) {
     // A person made before DP1b's journey had a project is given one.
-    if (withSubsidy && found.projects === 0) await addSubsidyProject(m, found.account, by);
+    if (extra === 'subsidy' && found.projects === 0) await addSubsidyProject(m, found.account, by);
     return;
   }
   const account = newId();
@@ -70,7 +83,8 @@ async function ensurePerson(
   await m`delete from contact_phones where e164 = ${phone}`;
   await m`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
           values (${newId()}, ${contact}, ${phone}, true, ${by})`;
-  if (withSubsidy) await addSubsidyProject(m, account, by);
+  if (extra === 'subsidy') await addSubsidyProject(m, account, by);
+  if (extra === 'merged') await addMergedCustomer(m, account, `${farm} before`, by);
 }
 
 /** Makes the privacy fixtures. */
@@ -85,7 +99,15 @@ export async function ensurePrivacyJourneys(executiveId: string): Promise<void> 
         j.erasePerson,
         `+9198700001${String(i)}1`,
         executiveId,
-        true,
+        'subsidy',
+      );
+      await ensurePerson(
+        m,
+        j.joinedFarm,
+        j.joinedPerson,
+        `+9198700001${String(i)}2`,
+        executiveId,
+        'merged',
       );
     }
     // RCREF's officer, always the same, and none for Shakti Motor Pumps.

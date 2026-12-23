@@ -1240,7 +1240,8 @@ export const SCHEDULE_JOURNEY = {
 /**
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
- * logs, and a second whose records the Executive erases, made again once a run has erased them;
+ * logs, a second whose records the Executive erases, and a third the Executive erases with the
+ * customer merged into it, both made again once a run has erased them;
  * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
  * the seed before any journey and saved again unchanged by the journey, so the landing page's
  * picture, which lists every company's officer, holds the same line whichever journey runs first;
@@ -1263,7 +1264,7 @@ export const PRIVACY_JOURNEY = {
   },
 } as const;
 
-/** The two people of one project's privacy journey. */
+/** The three people of one project's privacy journey. */
 export function privacyJourneyOf(project: ProjectName) {
   const { tag } = PRIVACY_JOURNEY.projects[project];
   return {
@@ -1271,6 +1272,8 @@ export function privacyJourneyOf(project: ProjectName) {
     person: `Journey privacy person ${tag}`,
     eraseFarm: `Journey erase farm ${tag}`,
     erasePerson: `Journey erase person ${tag}`,
+    joinedFarm: `Journey joined farm ${tag}`,
+    joinedPerson: `Journey joined person ${tag}`,
   };
 }
 
