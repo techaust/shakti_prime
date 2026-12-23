@@ -36,11 +36,7 @@ let version = 0;
 function Staff({ children }: { children: ReactNode }) {
   return (
     <ErrorWordsFile href={`/error-words/${String(version)}.json`}>
-      <NextIntlClientProvider
-        locale="en"
-        messages={{ ...en, errors: errors as (typeof en)['errors'] }}
-        timeZone="Asia/Kolkata"
-      >
+      <NextIntlClientProvider locale="en" messages={{ ...en, errors }} timeZone="Asia/Kolkata">
         {children}
       </NextIntlClientProvider>
     </ErrorWordsFile>

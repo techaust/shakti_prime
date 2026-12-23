@@ -61,6 +61,6 @@ export async function PageErrorSentences({
 }) {
   const shown = [...new Set(keys)].filter((key) => key !== null);
   if (shown.length === 0) return children;
-  const errors = sentences((await getMessages()) as AbstractIntlMessages, shown);
+  const errors = sentences(await getMessages(), shown);
   return <AddMessages messages={{ errors }}>{children}</AddMessages>;
 }
