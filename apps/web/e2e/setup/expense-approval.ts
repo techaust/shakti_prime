@@ -4,13 +4,14 @@
 // - a claim of the person waiting for her manager, with a job line over the seed's own test limit
 //   (the limit kept on the line, as `submit` keeps one) and an office line;
 // - a second claim of hers, which Accounts reject;
-// - a third, already turned down, whose second receipt of three the file checks refused;
+// - a third, turned down through its command, whose second receipt of three the file checks refused;
 // - a claim of the team lead himself, which he cannot approve.
 // For desktop-light, which pays it: an approved claim of last month, the month made payable again
 // on every seed (a run of it, and its claims' payment, are taken back); and, for the downloads of
 // every project, a month paid before it. Every figure is a test value for these journeys alone.
 import { newId } from '@shakti/contracts';
-import { asMigrator, tierId } from '@shakti/db/testing';
+import { asMigrator, principalFor, tierId } from '@shakti/db/testing';
+import { executeCommand, rejectExpenseClaim } from '@shakti/domain';
 import { EXPENSE_APPROVAL_JOURNEY as J } from '../support/expense-approval';
 import { PROJECTS } from '../support/users';
 
@@ -140,7 +141,7 @@ async function ensureClaim(
   return id;
 }
 
-/** A claim of the person's turned down as the commands do it, its receipts let go. */
+/** A claim of the person's that `by` turns down through the command, which lets its receipts go. */
 async function ensureTurnedDown(
   m: Sql,
   spec: Omit<Parameters<typeof ensureClaim>[1], 'state'> & { by: string },
@@ -151,10 +152,12 @@ async function ensureTurnedDown(
        and state = 'rejected'`;
   if (found) return;
   const id = await ensureClaim(m, { ...spec, state: 'submitted' });
-  await m`update expense_claims
-             set state = 'rejected', rejected_by = ${spec.by}, rejected_at = ${spec.at}::timestamptz,
-                 rejection_reason = ${J.rejectReason}, updated_by = ${spec.by}
-           where id = ${id}`;
+  await executeCommand(
+    principalFor('executive', [COMPANY], { id: spec.by }),
+    { entityIds: [COMPANY] },
+    rejectExpenseClaim,
+    { id, entityId: COMPANY, reason: J.rejectReason },
+  );
 }
 
 export async function ensureExpenseApprovalJourneys(ids: {
