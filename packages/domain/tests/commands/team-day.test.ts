@@ -13,6 +13,8 @@ import {
   type TeamChange,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ASK_TOOLS } from '../../src/ai/ask/tools';
+import type { AiProvider } from '../../src/ai/provider';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
@@ -467,6 +469,32 @@ describe('a team’s figures count the work done while a person was in it', () =
     const manager = await createTestPrincipal('general_manager', [E], { teamId: t.a });
     const seen = await progress(manager, 'month', at(16, '12:00:00'));
     expect(seen.rows['Day Left']).toMatchObject({ calls: 2, target: null });
+  });
+
+  it('Ask tells the callers of now, and the work of everybody', async () => {
+    const t = await twoTeams();
+    await caller('Day Ask Here', [{ teamId: t.a, from: LONG_AGO }]);
+    const left = await caller('Day Ask Left', [
+      { teamId: t.a, from: LONG_AGO },
+      { teamId: t.b, from: at(14, '12:00:00') },
+    ]);
+    await did.call(left, at(13, '10:00:00'));
+    const lookup = ASK_TOOLS.find((tool) => tool.name === 'targets_progress');
+    const answer = await lookup?.run(
+      {
+        principal: t.leadA,
+        entityIds: [E],
+        requestId: newId(),
+        provider: {} as AiProvider,
+        now: at(16, '12:00:00'),
+        companies: new Map(),
+      },
+      {},
+    );
+    // The caller and the team lead, who logs calls too; the one who left is not a caller of theirs.
+    const teams = (answer?.data.teams ?? []) as { callers: number; metrics: object[] }[];
+    expect(teams.map((x) => x.callers)).toEqual([2]);
+    expect(teams[0]?.metrics[0]).toMatchObject({ metric: 'calls', actual: 1 });
   });
 
   it('a person’s own figure and target are the same before and after a move', async () => {
