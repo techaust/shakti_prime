@@ -16,12 +16,14 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { insertBatches } from '../../command/insert-batches';
 import { readHub } from '../../queries/inventory/hubs';
+import { assertHubGroupScope } from './group-scope';
 
 /**
  * Hubs and bins (H1, docs/03-roadmap-appendix/phase3.md §5): shared by the group (question 1 (a)),
  * so they are written with `inventory.stock.adjust` for every company, which only the Executive
- * holds. Every godown and factory gets its receiving and dispatch bins when made; the transit hub
- * has one bin per pair of the other hubs, made as either side appears.
+ * holds, in a request for every active company (`assertHubGroupScope()`, ADR 0016). Every godown
+ * and factory gets its receiving and dispatch bins when made; the transit hub has one bin per pair
+ * of the other hubs, made as either side appears.
  */
 
 const HUB_AUDIT_FIELDS = [
@@ -190,6 +192,7 @@ export const createHub = defineCommand({
   auditFields: [...HUB_AUDIT_FIELDS, 'binCode', 'binKind'],
   constraintReasons: HUB_CONSTRAINTS,
   async handler(ctx, input) {
+    await assertHubGroupScope(ctx);
     const [hub] = await ctx.tx
       .insert(schema.warehouses)
       .values({
@@ -258,6 +261,7 @@ export const updateHub = defineCommand({
   auditFields: HUB_AUDIT_FIELDS,
   constraintReasons: HUB_CONSTRAINTS,
   async handler(ctx, input) {
+    await assertHubGroupScope(ctx);
     const before = await lockHub(ctx, input.hubId);
     if (before.archivedAt !== null) {
       throw new DomainError('conflict', 'hub archived', { reason: 'hub_archived' });
@@ -298,6 +302,7 @@ export const archiveHub = defineCommand({
   auditFields: ['archivedAt'],
   constraintReasons: HUB_CONSTRAINTS,
   async handler(ctx, input) {
+    await assertHubGroupScope(ctx);
     const before = await lockHub(ctx, input.hubId);
     if (before.archivedAt !== null) return readHub(ctx.tx, before.id);
     // The hub's guard refuses it while any bin holds stock of any company.
@@ -362,6 +367,7 @@ export const createBin = defineCommand({
   auditFields: BIN_AUDIT_FIELDS,
   constraintReasons: BIN_CONSTRAINTS,
   async handler(ctx, input) {
+    await assertHubGroupScope(ctx);
     const hub = await liveSiteHub(ctx.tx, input.hubId);
     const [bin] = await ctx.tx
       .insert(schema.bins)
@@ -396,6 +402,7 @@ export const updateBin = defineCommand({
   auditFields: BIN_AUDIT_FIELDS,
   constraintReasons: BIN_CONSTRAINTS,
   async handler(ctx, input) {
+    await assertHubGroupScope(ctx);
     const before = await lockBin(ctx, input.binId);
     if (before.archivedAt !== null) {
       throw new DomainError('conflict', 'bin archived', { reason: 'bin_archived' });
@@ -431,6 +438,7 @@ export const archiveBin = defineCommand({
   auditFields: ['archivedAt'],
   constraintReasons: BIN_CONSTRAINTS,
   async handler(ctx, input) {
+    await assertHubGroupScope(ctx);
     const before = await lockBin(ctx, input.binId);
     if (before.archivedAt !== null) return toBinDto(before);
     if (before.kind === 'receiving' || before.kind === 'dispatch' || before.kind === 'transit') {

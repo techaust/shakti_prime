@@ -57,7 +57,8 @@ const insertItem = defineCommand({
 
 describe('database errors inside a command', () => {
   it('a unique violation answers conflict with the constraint named, never the SQL', async () => {
-    const exec = await createTestPrincipal('executive', [1]);
+    // A price tier is the whole group's, so the request acts for every company.
+    const exec = await createTestPrincipal('executive');
     const error = await asPrincipal(exec, (context) =>
       runCommand(insertTier, { context, audit, outbox }, { code: 'retail' }),
     ).catch((e: unknown) => e);
@@ -85,7 +86,7 @@ describe('database errors inside a command', () => {
   });
 
   it('a row-level security refusal answers forbidden', async () => {
-    const cc = await createTestPrincipal('tele_caller_cc', [1], {
+    const cc = await createTestPrincipal('tele_caller_cc', undefined, {
       permissions: [{ key: 'pricing.write', scope: 'own' }],
     });
     // Holds pricing.write at own scope only: the runner allows the call, the policy refuses it.

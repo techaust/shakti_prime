@@ -6,6 +6,7 @@ import {
   openPhoneMenu,
   projectName,
   rowOf,
+  showCompany,
   signedInAs,
   snap,
   test,
@@ -182,5 +183,43 @@ test.describe('as an Executive, the stock screens', () => {
     await expect(page.getByRole('button', { name: 'Add hub' })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'stock-hubs');
+  });
+
+  test('changes hubs and bins only while acting for every company', async ({ page }) => {
+    const { hub } = STOCK_JOURNEY;
+    const note = page.getByRole('note').filter({ hasText: /^Hubs and bins are shared by every/ });
+    const changes = page.getByRole('button', { name: /^(Add hub$|Edit |Add bin to |Archive )/ });
+
+    await page.goto('/inventory/hubs');
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(note).toBeVisible();
+    // The hubs are read, and their labels printed, as from every company.
+    await expect(
+      page.getByRole('button', { name: `Print labels for ${hub.name}`, exact: true }),
+    ).toBeVisible();
+    await expect(changes).toHaveCount(0);
+    // A bin's menu prints its label and offers no change either.
+    const menuOf = page.getByRole('region', { name: `${hub.name} (${hub.code})` });
+    const actions = menuOf.getByRole('button', { name: /^Actions for / }).filter({ visible: true });
+    await (await hydrated(actions.first())).click();
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([
+      'Print the label',
+      'Print the label again',
+    ]);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+
+    await showCompany(page, 'All companies');
+    await expect(note).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add hub' })).toBeVisible();
+
+    // Saved as it stands, so no other journey meets a changed hub.
+    await (
+      await hydrated(page.getByRole('button', { name: `Edit ${hub.name}`, exact: true }))
+    ).click();
+    const dialog = page.getByRole('dialog', { name: `Edit ${hub.name}` });
+    await dialog.getByRole('button', { name: 'Save hub' }).click();
+    await expect(page.getByText('Hub saved.')).toBeVisible();
+    await expect(dialog).toBeHidden();
   });
 });
