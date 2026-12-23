@@ -13,6 +13,7 @@ import { stepKeyFrom } from '../../screens/projects';
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';
+import { BUTTONS_UNDER_NAME_ON_PHONE } from './name-row';
 import { useStepName } from './use-step-name';
 
 /** The most steps a checklist holds (`PROJECT_STEPS_MAX`). */
@@ -209,6 +210,7 @@ function StepsEditor({
           <li key={row.id}>
             <Field
               id={`step-${segment}-${String(row.id)}`}
+              className={BUTTONS_UNDER_NAME_ON_PHONE}
               label={t('stepName', { number: index + 1 })}
               actions={
                 <>

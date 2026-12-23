@@ -440,7 +440,10 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
     await expect(company).toHaveValue('group');
     await expect(rules).toHaveCount(count);
     // The rule taken out again leaves nothing to save, so nothing is asked.
-    await rules.last().getByRole('button', { name: /^Remove / }).click();
+    await rules
+      .last()
+      .getByRole('button', { name: /^Remove / })
+      .click();
     await company.selectOption({ label: 'RCREF' });
     await expect(company).toHaveValue('4');
     await expect(question).toHaveCount(0);
@@ -527,7 +530,7 @@ test.describe("a role's page by keyboard, for the Executive", () => {
           const box = at.getBoundingClientRect();
           const under = box.bottom > bar.getBoundingClientRect().top;
           const over = top !== null && box.top < top.getBoundingClientRect().bottom;
-          return under || over ? (at.id || at.tagName) : undefined;
+          return under || over ? at.id || at.tagName : undefined;
         });
         if (covered !== undefined) hidden.push(`${key} ${covered}`);
         await page.keyboard.press(key);
@@ -573,7 +576,9 @@ test.describe('the company on the page, for the Executive', () => {
       'true',
     );
     await expect(page).toHaveURL(/company=4/);
-    await expect(page.getByText('Each time an agent worked for RCREF', { exact: false })).toBeVisible();
+    await expect(
+      page.getByText('Each time an agent worked for RCREF', { exact: false }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

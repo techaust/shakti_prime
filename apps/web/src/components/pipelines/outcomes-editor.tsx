@@ -3,7 +3,8 @@
 import type { DispositionDto, DispositionNextAction } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import dynamic from 'next/dynamic';
+import type { SyntheticEvent } from 'react';
 import { listDispositions, setDispositions } from '../../actions/crm-settings';
 import { DISPOSITION_NEXT_ACTIONS } from '../../screens/contract-values';
 import {
@@ -16,16 +17,22 @@ import {
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';
-import { useScopedList } from '../screens/use-scoped-list';
-import { EVERY_SCOPE, ScopePicker, type ScopeValue } from './scope-picker';
 import type { CompanyChoice } from './pipeline-settings-screen';
+import { ScopePicker } from './scope-picker';
+import { useEditedScope } from './use-edited-scope';
+
+/** The question before unsaved rows are left, fetched when it is first asked. */
+const LeaveQuestion = dynamic(() =>
+  import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
+);
 
 const KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 /**
  * The call outcomes of one scope, edited as a list and saved as a set (`crm.disposition.set`):
  * each with its number key, its name and what the queue does next. While a scope's list is read,
- * and when it does not load, nothing is shown or saved.
+ * and when it does not load, nothing is shown or saved. Choosing another scope with changes not
+ * saved asks first.
  */
 export function OutcomesEditor({
   companies,
@@ -35,18 +42,16 @@ export function OutcomesEditor({
   initial: DispositionDto[];
 }) {
   const t = useTranslations('pipelineSettings');
-  const [first] = useState(() => outcomeDrafts(initial));
-  const list = useScopedList<ScopeValue, OutcomeDraft[]>(EVERY_SCOPE, first, async (next) => {
-    const read = await listDispositions(scopeOf(next.company, next.segment));
-    return read.ok ? { ok: true, data: outcomeDrafts(read.data.dispositions) } : read;
-  });
-  const { scope, data: drafts } = list;
+  const list = useEditedScope<OutcomeDraft>(
+    () => outcomeDrafts(initial),
+    async (next) => {
+      const read = await listDispositions(scopeOf(next.company, next.segment));
+      return read.ok ? { ok: true, data: outcomeDrafts(read.data.dispositions) } : read;
+    },
+  );
+  const { scope, rows: drafts, edit: setDrafts } = list;
   const save = useCommand(setDispositions, `${scope.company}/${scope.segment}`);
   const free = nextFreeKey(drafts ?? []);
-
-  function setDrafts(change: (all: OutcomeDraft[]) => OutcomeDraft[]) {
-    list.update(scope, change);
-  }
 
   function change(rowId: string, patch: Partial<OutcomeDraft>) {
     setDrafts((all) => all.map((d) => (d.rowId === rowId ? { ...d, ...patch } : d)));
@@ -56,7 +61,7 @@ export function OutcomesEditor({
     e.preventDefault();
     if (save.pending || drafts === undefined) return;
     save.run(dispositionsInput(scopeOf(scope.company, scope.segment), drafts), (saved) => {
-      setDrafts(() => outcomeDrafts(saved.dispositions));
+      list.saved(outcomeDrafts(saved.dispositions));
       toast.success(t('outcomesSaved'));
     });
   }
@@ -69,12 +74,7 @@ export function OutcomesEditor({
     >
       <ScopePicker idPrefix="outcomes" companies={companies} value={scope} onChange={list.choose} />
       {drafts === undefined ? (
-        <ListWait
-          failure={list.failure}
-          onRetry={() => {
-            list.choose(scope);
-          }}
-        />
+        <ListWait failure={list.failure} onRetry={list.retry} />
       ) : drafts.length === 0 ? (
         <EmptyState message={t('outcomesEmpty')} />
       ) : (
@@ -181,6 +181,7 @@ export function OutcomesEditor({
           {t('saveOutcomes')}
         </Button>
       </div>
+      {list.asking ? <LeaveQuestion onStay={list.stay} onLeave={list.leave} /> : null}
     </form>
   );
 }

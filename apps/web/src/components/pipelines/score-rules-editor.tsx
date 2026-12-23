@@ -9,7 +9,8 @@ import type {
 } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import dynamic from 'next/dynamic';
+import type { SyntheticEvent } from 'react';
 import { listScoreRules, setScoreRules } from '../../actions/crm-settings';
 import {
   SCORE_FACTORS,
@@ -27,16 +28,22 @@ import {
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';
-import { useScopedList } from '../screens/use-scoped-list';
 import type { CompanyChoice } from './pipeline-settings-screen';
-import { EVERY_SCOPE, ScopePicker, type ScopeValue } from './scope-picker';
+import { ScopePicker } from './scope-picker';
+import { useEditedScope } from './use-edited-scope';
+
+/** The question before unsaved rows are left, fetched when it is first asked. */
+const LeaveQuestion = dynamic(() =>
+  import('../screens/confirm-dialog').then((m) => m.LeaveQuestion),
+);
 
 const checkbox = 'accent-accent size-4 shrink-0 cursor-pointer';
 
 /**
  * The lead score rules of one scope, edited as a list and saved as a set (`crm.score_rule.set`),
  * which scores the scope's open leads again in the same change. While a scope's rules are read,
- * and when they do not load, nothing is shown or saved.
+ * and when they do not load, nothing is shown or saved. Choosing another scope with changes not
+ * saved asks first.
  */
 export function ScoreRulesEditor({
   companies,
@@ -48,17 +55,15 @@ export function ScoreRulesEditor({
   initial: ScoreRuleDto[];
 }) {
   const t = useTranslations('pipelineSettings');
-  const [first] = useState(() => initial.map(ruleDraft));
-  const list = useScopedList<ScopeValue, RuleDraft[]>(EVERY_SCOPE, first, async (next) => {
-    const read = await listScoreRules(scopeOf(next.company, next.segment));
-    return read.ok ? { ok: true, data: read.data.map(ruleDraft) } : read;
-  });
-  const { scope, data: drafts } = list;
+  const list = useEditedScope<RuleDraft>(
+    () => initial.map(ruleDraft),
+    async (next) => {
+      const read = await listScoreRules(scopeOf(next.company, next.segment));
+      return read.ok ? { ok: true, data: read.data.map(ruleDraft) } : read;
+    },
+  );
+  const { scope, rows: drafts, edit: setDrafts } = list;
   const save = useCommand(setScoreRules, `${scope.company}/${scope.segment}`);
-
-  function setDrafts(change: (all: RuleDraft[]) => RuleDraft[]) {
-    list.update(scope, change);
-  }
 
   function change(rowId: string, patch: Partial<RuleDraft>) {
     setDrafts((all) => all.map((d) => (d.rowId === rowId ? { ...d, ...patch } : d)));
@@ -68,7 +73,7 @@ export function ScoreRulesEditor({
     e.preventDefault();
     if (save.pending || drafts === undefined) return;
     save.run(scoreRulesInput(scopeOf(scope.company, scope.segment), drafts), (saved) => {
-      setDrafts(() => saved.rules.map(ruleDraft));
+      list.saved(saved.rules.map(ruleDraft));
       toast.success(t('rulesSaved', { count: saved.rescored }));
     });
   }
@@ -81,12 +86,7 @@ export function ScoreRulesEditor({
     >
       <ScopePicker idPrefix="rules" companies={companies} value={scope} onChange={list.choose} />
       {drafts === undefined ? (
-        <ListWait
-          failure={list.failure}
-          onRetry={() => {
-            list.choose(scope);
-          }}
-        />
+        <ListWait failure={list.failure} onRetry={list.retry} />
       ) : drafts.length === 0 ? (
         <EmptyState message={t('rulesEmpty')} />
       ) : (
@@ -137,6 +137,7 @@ export function ScoreRulesEditor({
           {t('saveRules')}
         </Button>
       </div>
+      {list.asking ? <LeaveQuestion onStay={list.stay} onLeave={list.leave} /> : null}
     </form>
   );
 }

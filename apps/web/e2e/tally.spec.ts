@@ -49,15 +49,38 @@ test.describe('the Tally connector as an Executive', () => {
       page.getByRole('status').filter({ hasText: `A new key for ${name}` }),
     ).toBeVisible();
     await expect(card.getByText(/New key ends with/)).toBeVisible();
-    await card.getByRole('button', { name: 'Turn old key off' }).click();
+    // What stops says so and asks first; saying no changes nothing.
+    const question = page.getByRole('dialog');
+    const retire = card.getByRole('button', { name: 'Turn old key off' });
+    await retire.click();
+    await expect(question.getByRole('heading', { name: 'Turn the old key off?' })).toBeVisible();
+    await expect(question).toContainText('cannot be turned on again');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(retire).toBeFocused();
+    await expect(card.getByText(/New key ends with/)).toBeVisible();
+    await retire.click();
+    await question.getByRole('button', { name: 'Turn old key off' }).click();
     await expect(page.getByText('The old key is turned off.')).toBeVisible();
     await expect(card.getByText(/New key ends with/)).toHaveCount(0);
 
     await card.getByRole('button', { name: `Unlink ${tallyCompany} from RCREF` }).click();
+    await expect(question).toContainText('Its records stop coming in to RCREF.');
+    await question.getByRole('button', { name: 'Unlink' }).click();
     await expect(page.getByText('The Tally company is unlinked.')).toBeVisible();
+    await expect(card.getByText(`${tallyCompany}, records go to RCREF`)).toHaveCount(0);
     await card.getByRole('button', { name: `Turn off ${name}` }).click();
-    await expect(page.getByText(`${name} is turned off.`)).toBeVisible();
+    await expect(question).toContainText('It cannot be turned on again');
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(card.getByText('Turned off', { exact: true })).toHaveCount(0);
+    await card.getByRole('button', { name: `Turn off ${name}` }).click();
+    // Two presses in a row act once, and nothing is refused.
+    await question.getByRole('button', { name: 'Turn off' }).dblclick();
+    await expect(page.getByText(`${name} is turned off.`)).toHaveCount(1);
     await expect(card.getByText('Turned off', { exact: true })).toBeVisible();
+    await expect(card.getByRole('heading', { name })).toBeFocused();
+    await expect(page.getByRole('alert').filter({ hasText: /./ })).toHaveCount(0);
   });
 
   test('shows a new key once, and the connector, in every layout', async ({ page }, testInfo) => {
@@ -84,6 +107,7 @@ test.describe('the Tally connector as an Executive', () => {
       mask: [card.getByRole('heading', { name }), card.getByText(/Key ends with/)],
     });
     await card.getByRole('button', { name: `Turn off ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
     await expect(page.getByText(`${name} is turned off.`)).toBeVisible();
   });
 

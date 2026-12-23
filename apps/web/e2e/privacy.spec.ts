@@ -142,11 +142,11 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByRole('heading', { name: 'Privacy incident', level: 1 })).toBeVisible();
     await expect(page.getByText(nature)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Board told' }).click();
+    await page.getByRole('button', { name: 'Mark the Board as told' }).click();
     const told = page.getByRole('dialog', { name: 'When was the Board told?' });
     await told.getByLabel('Told at').fill('2026-11-03T09:00');
     await told.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: 'Board told' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mark the Board as told' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Add step' }).click();
     const step = page.getByRole('dialog', { name: 'Add a step' });

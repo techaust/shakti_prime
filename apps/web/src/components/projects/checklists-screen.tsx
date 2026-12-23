@@ -19,6 +19,7 @@ import { stepKeyFrom } from '../../screens/projects';
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';
+import { BUTTONS_UNDER_NAME_ON_PHONE } from './name-row';
 import { useStepName } from './use-step-name';
 
 /** An item as the editor holds it: its key once it has one (an item of the version shown). */
@@ -243,6 +244,7 @@ function ChecklistEditor({
           <li key={row.id} className="border-border flex flex-col gap-3 rounded-md border p-3">
             <Field
               id={`${idPrefix}-${String(row.id)}`}
+              className={BUTTONS_UNDER_NAME_ON_PHONE}
               label={t('itemLabel', { number: index + 1 })}
               actions={
                 <>
