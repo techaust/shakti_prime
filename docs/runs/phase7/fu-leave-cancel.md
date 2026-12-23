@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
 | Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026; the screens on seat 19 (lane 733), Opus 5.6 at high, 23-12-2026 |
-| State | screens and the lead's points built on `main` `809114a64`; the full suite and the journeys on fresh databases still to run, 23-12-2026 |
+| State | screens and the lead's points built on `main` `809114a64`; the full suite running on a fresh database on `861ed658a`, the journeys on another still to run, 23-12-2026 |
 | Next step | the full security suite, then the whole journeys, each on a fresh database |
 
 ## Brief
@@ -307,5 +307,18 @@ This file held part of the Brief twice in `ce33e6a64` and `99c0bfd9a`, by anothe
 4. Whoever typed a request may still turn it down.
 5. The months with a sheet are null, not empty, for a caller without `hr.export`.
 6. The reason HR gives for a cancellation goes to the person too: in the read of their own leave, and in the copy of their data.
+
+### Screens, 23-12-2026, seat 19 (lane 733)
+
+#### The pictures that differed on this VM
+On a used database and outside the Linux image, desktop-light, three pictures differed: `hr-people` (869 pixels), `hr-shifts` (18,754, then 20,263 on the retry) and `salary-sheet-check-person` (446). The hand-back of `861ed658a` called the last two "leave types" and "salary-sheet months": `hr-leave-types` was never compared, since its test stopped at `hr-shifts`, and `salary-sheet-months` matched.
+
+| Cause looked for | Found |
+|---|---|
+| This slice's change | None found. It changes no component of `/hr/people`, `/hr/shifts`, `/hr/leave-types` or `/hr/salary-sheets`; the helpers those screens share (`hr-text.ts`, `iso-day.ts`) only gained functions for leave. The seed's new `use` movements appear on none of the pictures. `main`'s pictures passed in CI on `009aca3c9` (#470) |
+| Fonts | The cause for `hr-people`, and the likely one for `salary-sheet-check-person`. The VM's `/etc/fonts/conf.d/12-unhinted-grayscale.conf` turns off the coloured edge smoothing of letters that the image has. The browser build is the same (156.0.8078.4). The words of `hr-people` drawn alone here: the names in the table equal the picture, the line under the heading differs in 1,676 pixels, and with the smoothing turned on for that one run in 0 |
+| Rows on the used database | The likely cause for most of `hr-shifts`, beside the fonts: HR's list shows every company's shifts, and a try that stops at the picture leaves its own shift unarchived, which fits the larger second number. The rows are gone with that database, so this is not proved |
+
+The verdict is the Linux image's, on a fresh database.
 
 ## Review
