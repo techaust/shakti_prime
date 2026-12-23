@@ -5,9 +5,9 @@
 | Branch | `fix/fu-shell-search` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each role can find, across companies |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 2, Opus 5.6 at high, 22 and 23-12-2026 |
+| State | early check reported: point 1's queries, tests and plans |
+| Next step | the lead reads the early check, then a lane with the note `continue` for points 2 to 8 and the box's use of the new search |
 
 ## Brief
 Search opens the wrong thing, cannot find a customer, and one failed download replaces the whole app. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`. **Needs:** nothing unmerged.
@@ -48,5 +48,60 @@ Search opens the wrong thing, cannot find a customer, and one failed download re
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 2: early check (cloud worktree)
+Point 1's queries with their tests and plans. **The box does not use them yet:** `src/actions/search.ts` and the screen are unchanged, and points 2 to 8 are not started. No skill was loaded; the brief names none.
+
+**Checked first:** F11 was still open: the box searched leads, quotes, orders, serials and team members only, so a dealer or any customer without a lead was not found.
+
+**Built**
+- `searchRecords()` (`packages/domain/src/queries/search/records.ts`): one statement for customers, quotes, orders, projects, dispatches, purchase orders, vendors and serials, with the team-member search beside it. A kind the caller may not read is not queried and comes back empty. For people only.
+- Each new kind's query: `queries/crm/search-customers.ts`, `queries/projects/search-projects.ts`, `queries/inventory/search-dispatches.ts`, `queries/procurement/search-procurement.ts` (purchase orders, vendors). `serial-search.ts` now shares its query, and `reversedDigits()` replaces two private copies.
+- Two migrations: trigram indexes on the project, purchase order and challan numbers, and four definers, `app.customer_search_ranked()`, `app.project_search_ids()`, `app.dispatch_search_ids()` and `app.purchase_order_search_ids()`. They return ids only, refuse agents, voice sessions and the system, and follow the read policies; the rows are then read under row security.
+- The hits' contracts in `packages/contracts/src/dto/search.ts`: no phone, price, rate or value.
+- Documents: DATABASE §4.1, §4.2 and the index list, SECURITY (search candidates), TESTING, PRD RPT-03, `lists.md` "Records at volume", and `docs/data`.
+
+**What each role finds** (tested for every staff role in every company, for the person who owns the rows and for one who owns none)
+
+| Role | Their own | A stranger's |
+|---|---|---|
+| Executive, General Manager, Project Manager, Accounts | customers, orders, projects, dispatches, purchase orders, vendors | the same |
+| Inventory Manager | customers, orders, dispatches, purchase orders, vendors | the same |
+| Store Manager | customers, orders, dispatches, purchase orders, vendors | dispatches, purchase orders, vendors |
+| Sales Team Lead (their team's), Cold Calling Tele-Caller | customers, orders | nothing |
+| Lead Converter | customers, orders, projects | nothing |
+| Field Engineer | customers, orders, projects, vendors | vendors |
+| HR Admin | nothing | nothing |
+
+Quotes and serials keep the rules of their own searches, which the suite compares them with.
+
+**Tests added**
+- `packages/db/tests/security/record-search-candidates.test.ts`, 22: grants, refusals, and for every role in every company exactly what the policies let the same person read.
+- `packages/domain/tests/queries/search-records.test.ts`, 32: the matrix above, how each kind is found and ordered, a customer of several companies, the number of reads, and the lookups against a plain query over the policies.
+- `search-text.test.ts`, 3 more; entries in `reader-parity.test.ts` and in the two completeness lists that require them, `grants.test.ts` and `phase4-sweep.test.ts`.
+- The queries did not exist before, so these tests cannot run on the old code. A test of the box itself that fails before the fix comes with the screen.
+
+**Checks**, on `870c996a8` unless said otherwise; this commit adds only documents and a comment in the spike
+- `pnpm test:security` in full, once, on a fresh database: db 111 files, 3,576 passed; domain 181 files, 2,774 passed; web 70 files, 750 passed and 3 skipped; `Tasks: 4 successful, 4 total`.
+- `pnpm typecheck`: `Tasks: 12 successful, 12 total`.
+- Unit tests: contracts 377, db 208, domain 4,255, web 1,747 passed and 1 skipped.
+- `pnpm exec eslint --max-warnings 0 packages/contracts packages/db packages/domain`: no problem.
+- `pnpm format:check`: "All matched files use Prettier code style!"
+- `python3 tools/integration/check-doc-links.py`: **fails**, `bad 1`: this run file is linked from no document. It has been so since the brief; the link belongs in the lead's list of run files, so I left it.
+- Not run: `pnpm build`, `js-budget`, `copy-lint` and journeys, since nothing in `apps/web` or the copy changed.
+
+**Failures on the way.** Before the fresh database, the slot's own had taken several full runs, and some rows were deleted from it by hand, so only the run above counts as proof.
+- Caused by this slice and fixed: the two completeness lists; `fail-closed` (a test of mine left agent principals); two `inventory-home` tests (my suite left dispatches behind).
+- Failed on the aged database and passed on the fresh one: `reader-parity` and `inventory` (`listHubs` read about 275,000 bins and passed once unused ones were deleted), and `projects`, one more `inventory-home` test, `sync` and `orchestrator-scan`, whose causes I did not trace.
+- **For the lead:** `visits.test.ts` "takes one of two picks of different places made at once" failed once, with `visit_project_missing` in place of `visit_offer_taken`, and passed in every other run. It races two transactions; I did not find the cause or run it on the merge base. This slice changes nothing it calls that I know of.
+
+**Plans:** `docs/04-architecture-appendix/lists.md`, "Records at volume". Every 95th percentile is under 300 ms. The slowest is an Executive typing "Ra": 254 ms at the median, 274 ms at the 95th percentile, and one call of 40 at 306 ms. An Inventory Manager's search goes from 13 to 138 ms at the 95th percentile, since it now also finds customers, dispatches, purchase orders and vendors. The times exclude the server action, network and rendering.
+
+**Assumptions, for the lead to confirm**
+- **A lead is found as its customer.** The record search has no lead kind: a customer is one hit, opened in the company whose lead of theirs changed last. A role customised to read leads but not customers would find no customer. `searchLeads()` stays for its other callers.
+- **"No more than the queries the box makes today"** is counted in statements sent: an Executive goes from 7 to 3, a caller from 4 to 1, an Inventory Manager from 2 to 1, and a Field Engineer stays at 1. No role sends more than today. Each statement does more work, as the times show.
+- A phone is matched from its last four digits, as on the customers list, and part of a document number from three characters. Vendors are active ones only, by name or GSTIN.
+- A dispatch is found only by whoever opens its page (`inventory.stock.read` for the company); others find its order. A Field Engineer finds vendors because they read the vendor master today.
+- The volume seed is this spike's own, not `tools/load/seed`, which makes no projects, dispatches or purchase orders.
 
 ## Review

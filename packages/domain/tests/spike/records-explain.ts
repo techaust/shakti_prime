@@ -2,7 +2,7 @@
 // volume"): `pnpm --filter @shakti/domain exec tsx tests/spike/records-explain.ts`.
 // Fills the local database with 70,000 made-up customers over the four companies, held by ten
 // callers each (one in fifty a dealer with no lead, one in twenty dealing with two companies),
-// 65,000 leads of them, 35,000 orders with a project each, 60,000 dispatches with a delivery
+// some 64,000 leads of them, 35,000 orders with a project each, 60,000 dispatches with a delivery
 // challan, 60,000 purchase orders and 2,000 vendors, written as the table owner; prints
 // `EXPLAIN (ANALYZE, BUFFERS)` of each new kind's query and of the whole statement, under the
 // policies; then times the whole search (`searchRecords` through `executeQuery`) for each caller,
