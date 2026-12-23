@@ -165,13 +165,10 @@ interface MessageRow extends Record<string, unknown> {
   direction: string;
   kind: string;
   template_name: string | null;
-  template_label: string | null;
+  template: { label: string; category: string } | null;
   template_params: unknown;
   body_masked: string | null;
   file_id: string | null;
-  file_type: string | null;
-  file_sticker: boolean | null;
-  template_category: string | null;
   media_summary: unknown;
   status: string | null;
   refusal: string | null;
@@ -206,17 +203,11 @@ export function threadMessagesSql(
       : sql`(m.created_at, m.id) < (${after.t}::text::timestamptz, ${after.id}::uuid)`;
   return sql`
     select m.id, m.thread_id, m.direction, m.kind, m.template_name,
-           (select wt.label from whatsapp_templates wt
+           (select jsonb_build_object('label', wt.label, 'category', wt.category)
+              from whatsapp_templates wt
              where wt.entity_id = m.entity_id and wt.name = m.template_name
-               and wt.language = 'en') as template_label,
-           (select wt.category from whatsapp_templates wt
-             where wt.entity_id = m.entity_id and wt.name = m.template_name
-               and wt.language = 'en') as template_category,
-           m.template_params, m.body_masked, m.file_id,
-           (select f.content_type from files f where f.id = m.file_id) as file_type,
-           (select (f.scan_result ->> 'sticker')::boolean from files f
-             where f.id = m.file_id) as file_sticker,
-           m.media_summary,
+               and wt.language = 'en') as template,
+           m.template_params, m.body_masked, m.file_id, m.media_summary,
            case when m.status = 'queued'
                  and m.send_attempted_at < now() - ${SEND_ANSWER_SECONDS} * interval '1 second'
                 then 'failed' else m.status end as status,
@@ -250,16 +241,33 @@ export function readMediaSummary(value: unknown): WhatsAppMediaSummaryDto | null
   return WhatsAppMediaSummaryDto.parse(summary);
 }
 
-/** What a file of a chat is, from its checked type and how it came; null for none the reader sees. */
-function fileKind(type: string | null, sticker: boolean | null): WhatsAppFileKind | null {
-  if (type === null) return null;
+/** What a file of a chat is, from its checked type and how it came. */
+function fileKind(type: string, sticker: boolean | null): WhatsAppFileKind {
   if (sticker === true) return 'sticker';
   if (type.startsWith('audio/')) return 'sound';
   if (type.startsWith('video/')) return 'video';
   return type.startsWith('image/') ? 'photo' : 'pdf';
 }
 
-function toMessage(row: MessageRow): WhatsAppMessageDto {
+/**
+ * What each file on a page of messages is, for the files the reader sees. A query of its own, and
+ * none for a page without files: planning the row rules of `files` costs more than the chat's read.
+ */
+async function fileKinds(ctx: Ctx, rows: MessageRow[]): Promise<Map<string, WhatsAppFileKind>> {
+  const ids = rows.flatMap((row) => row.file_id ?? []);
+  if (ids.length === 0) return new Map();
+  const files = (await ctx.tx.execute(sql`
+    select f.id, f.content_type, (f.scan_result ->> 'sticker')::boolean as sticker
+      from files f
+     where f.id = any(${`{${ids.join(',')}}`}::uuid[])`)) as unknown as {
+    id: string;
+    content_type: string;
+    sticker: boolean | null;
+  }[];
+  return new Map(files.map((f) => [f.id, fileKind(f.content_type, f.sticker)]));
+}
+
+function toMessage(row: MessageRow, files: Map<string, WhatsAppFileKind>): WhatsAppMessageDto {
   const params = Array.isArray(row.template_params)
     ? row.template_params.filter((p): p is string => typeof p === 'string')
     : null;
@@ -269,12 +277,12 @@ function toMessage(row: MessageRow): WhatsAppMessageDto {
     direction: row.direction,
     kind: row.kind,
     templateName: row.template_name,
-    templateLabel: row.template_label,
+    templateLabel: row.template?.label ?? null,
     templateParams: params,
-    isOffer: row.template_category === 'marketing',
+    isOffer: row.template?.category === 'marketing',
     body: row.body_masked,
     fileId: row.file_id,
-    fileKind: fileKind(row.file_type, row.file_sticker),
+    fileKind: row.file_id === null ? null : (files.get(row.file_id) ?? null),
     mediaSummary: readMediaSummary(row.media_summary),
     status: row.status,
     refusal: row.refusal as MessagingRefusal | null,
@@ -311,6 +319,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
     threadMessagesSql(row.id, row.entity_id, input.limit + 1, cursorOf(input.cursor)),
   )) as unknown as MessageRow[];
   const page = rows.slice(0, input.limit);
+  const files = await fileKinds(ctx, page);
   const last = page.at(-1);
   const holders =
     row.account_id === null && row.wa_id !== null
@@ -348,7 +357,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
   const holds = ctx.principal.permissions.some((g) => g.key === 'messaging.send');
   return ThreadViewDto.parse({
     thread: toThread(row),
-    messages: page.map(toMessage),
+    messages: page.map((m) => toMessage(m, files)),
     nextCursor:
       rows.length > input.limit && last !== undefined
         ? encodeCursor({ t: last.created_text, id: last.id })
