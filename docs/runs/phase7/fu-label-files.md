@@ -5,9 +5,9 @@
 | Branch | `fix/fu-label-files` on GitHub, from `main` once `fu-files-guides` and `fu-papers` have merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes personal data, by a worker and its definers |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high |
-| State | briefed; every choice and question confirmed as advised by the lead, 23-12-2026 |
-| Next step | the build lane, once fu-files-guides and fu-papers are on `main`: take `main` in first |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check built on seat 17 (lane 676), Opus 5.6 at high |
+| State | early check done (points 1 to 6), waiting for the lead's read |
+| Next step | the lead reads the early check, then the second lane: points 7 to 10 |
 
 ## Brief
 `fu-papers` lets a person print the labels of a dispatch's packages. Each print stores a PDF that names the customer and the place, and nothing ever deletes it (its report: "Label sheets are never deleted"). This slice deletes that PDF 30 days after it was printed, in the hourly files sweep `fu-files-guides` built.
@@ -170,5 +170,66 @@ All exist on `main` or on one of the two branches, unless marked new.
 No queued branch redefines `app.file_purpose_grant()` or `files_purpose_check` (searched on every branch, 23-12-2026). Search again when you start.
 
 ## Report
+
+### 23-12-2026, seat 17 (lane 676): early check, points 1 to 6
+
+Built on `origin/fix/fu-papers` at `615b70ae6`, which holds `main` at `04af8a9dd`, the sweep of `fu-files-guides` and the package labels of `fu-papers`. `fu-papers` is not on `main` yet. No hosted environment exists (question 6). No branch on GitHub redefines `app.file_purpose_grant()` or `files_purpose_check` beyond `main` (searched again today).
+
+**What was built**
+
+| Point | What | Where |
+|---|---|---|
+| 1 | The purpose `package_label_sheet`, with the rights of `label_sheet`. `LABEL_PURPOSES` is a `Record<LabelKind, RenderedFilePurpose>`, so a new kind of label does not compile until someone chooses | `contracts` `api/files.ts`, `print.ts`; `domain` `purposes.ts`, `limits.ts`; `render-job.ts`; migration `fu_label_files_rls` |
+| 2 | The check `files_package_label_key_check` ties such a row to its own key | `packages/db/src/schema/files.ts`, migration `fu_label_files` |
+| 3 | `WORKSHOP_DEFAULTS.retention.packageLabelDays: 30`, from `files.created_at`; both definers also hold 30 days by the database's clock | `workshop-defaults.ts`, `fu_label_files_rls` |
+| 4 | `app.package_labels_due()`, `app.package_labels_gone()` and the index `files_package_label_kept_idx` | the two migrations (0429 and 0430 for now) |
+| 5 | `files.package_label.expire`, one audit row a file with `deletedAt` only, and the two labels in `en.json` | `packages/domain/src/commands/files/expire-package-labels.ts` |
+| 6 | One sweep over two sources; the route's answer has `packageLabels` beside `retired` | `sweep-retired.ts`, the sweep's `route.ts` |
+
+Brought forward from point 10, because the security suite fails without them: the register's two rows and its rule `package_label_sweep`, with the fixtures. `docs/data` and the state machines' readme were generated again.
+
+**Tests added (20):** 5 in `packages/db/tests/security/files.test.ts`; 5 in `packages/domain/tests/commands/package-label-files.test.ts` (new); 8 in `apps/web/tests/files-sweep.test.ts`; 2 in `label-render.test.ts`.
+
+**The early check's seven lines**
+1. A 31-day file of every purpose in two companies, and a retired proof page: the first definer answers the one sheet of the request's company, the second marks it alone when given every id. The challan, the arrival photo, the serial and bin labels' sheet and the quote are named.
+2. `app.retired_files_due()` answers the retired proof page alone.
+3. The worker is refused an update of the purpose, `created_at` or `deleted_at`, and a challan's key, another company's or another file's id, on insert and on update.
+4. 29 days 23 hours is kept and 30 days 1 minute is due, at both definers, with a cut-off of now and of ten years ahead. With no cut-off nothing is due.
+5. Refused: an Executive, an Inventory Manager, an agent, another company's worker, a request with no context.
+6. Each kind goes from the command through the render worker to its own purpose.
+7. A refusal then success; a record that fails after the bytes went (500, then recorded the next hour); refusals counted apart by kind and company; the order when the time runs out; two companies.
+
+**Each guard broken once, seen to fail, and restored**
+- In both definers: the purpose, the floor, the cut-off, the company and the permission. In the first also the bucket and `deleted_at`; in the second also the request's company. 13 breaks, each failed 1 to 4 tests.
+- The key's constraint dropped: 1 test failed.
+- In the code: the kind's purpose, a refused file recorded, the labels' share of the time, the limit of three refusals, the file noted before its bytes went: 1 to 3 tests failed each.
+
+**`EXPLAIN (ANALYZE)`** of the first definer's select, as the table owner in a transaction rolled back, with 200,000 more files (5,000 of them package labels):
+
+| | Fresh statistics | Before the table is analysed |
+|---|---|---|
+| Nothing due | 0.09 ms | 8.0 ms |
+| 100 due | 0.21 ms | 0.25 ms |
+
+All read `files_package_label_kept_idx`. The definer itself, called with 100 due: 0.6 to 1.2 ms.
+
+**How many deletions fit:** the database's part of a whole sweep of four companies is 32 ms with nothing due and 125 ms with 100 due, so about 1 ms a file. The rest is the store: two S3 calls a file, one file after another. No S3 exists here, so its speed is not measured. At an assumed 50 ms a file, about 95 files fit in the 5 seconds when no replaced file waits, and 40 in the 2 seconds kept for the labels. One company gives at most 100 an hour.
+
+**Checks**
+- `pnpm test:security` in full, on `fb8c98d16`: db 3,599 passed; domain 2,816 passed; web 809 passed, 3 skipped (none this slice's). Only generated and run documents changed after it.
+- `pnpm typecheck` 12 of 12. ESLint with no warning on `packages/contracts`, `packages/db`, `packages/domain` and the folders of `apps/web` touched, `apps/web/tests` included; one run over everything at once ran out of memory at 4.6 GB.
+- Unit tests: contracts 381, db 208, domain 4,292 (one failed on the stale readme, passes since it was generated again), web 2,003 passed and 1 skipped.
+- `pnpm build`, `js-budget` (137 pages within budget, `/inventory/surplus` 200.7 of 210 KB), `format:check` and `copy-lint` pass.
+- `check-doc-links.py` reports one thing: this run file is linked from nowhere. That link is the lead's.
+
+**Assumptions for the lead to read**
+1. **The labels keep 2 of the sweep's 5 seconds** (`PACKAGE_LABELS_SHARE`). The brief says "in the time left", and its checklist says one source's refusals never cost another's turn for good. With the plain reading, proof pages a store refuses slowly would use the 5 seconds every hour. So the replaced files stop starting deletions at 3 seconds, and the labels have the rest, 2 seconds at least from when they start. Before, one slow call could run past the 5 seconds; now a replaced file's and then a label's can.
+2. The key's constraint is validated at once, not `NOT VALID`: no older row has the purpose, and a rule that guards a deletion should hold for every row.
+3. No cut-off means nothing is due, where the brief's "the earlier of the two" would have used the floor alone. It is the narrower rule.
+4. The replaced files' counts stay where they were in `sweepRetiredFiles()`'s answer, with `packageLabels` beside them, so the callers of `fu-files-guides` are unchanged. One of its tests gained that key.
+
+**Left for the second lane:** points 7 to 10. Until then SECURITY, DATABASE, API and phase 3's design still describe a sheet that is never deleted.
+
+**Skills loaded:** `add-command`.
 
 ## Review
