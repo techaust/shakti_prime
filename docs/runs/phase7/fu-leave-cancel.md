@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
 | Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026; the screens on seat 19 (lane 733), Opus 5.6 at high, 23-12-2026 |
-| State | screens and the lead's points built on `main` `809114a64`; the full suite running on a fresh database on `861ed658a`, the journeys on another still to run, 23-12-2026 |
-| Next step | the full security suite, then the whole journeys, each on a fresh database |
+| State | screens and the lead's points built on `main` `809114a64`; the `domain` and `web` security suites passed; the `db` one after its test fix and the journeys still to run, each on a fresh database, 23-12-2026 |
+| Next step | the `db` security suite, then the journeys and the Linux pictures, each on a fresh database |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.
@@ -320,5 +320,22 @@ On a used database and outside the Linux image, desktop-light, three pictures di
 | Rows on the used database | The likely cause for most of `hr-shifts`, beside the fonts: HR's list shows every company's shifts, and a try that stops at the picture leaves its own shift unarchived, which fits the larger second number. The rows are gone with that database, so this is not proved |
 
 The verdict is the Linux image's, on a fresh database.
+
+#### The full security suite, and what it found
+| Package | Commit | Database | Result |
+|---|---|---|---|
+| `@shakti/domain` | `861ed658a` | fresh | 190 files, 3,038 passed |
+| `web` | `861ed658a` | the same, after the two before it | 74 files, 825 passed, 3 skipped (the two skips in the code need a real OCR engine) |
+| `@shakti/db` | `861ed658a` | fresh | **1 failed**, 3,809 passed: `right-deciders.test.ts` did not know `app.leave_sole_approver()` |
+| `@shakti/db` | `b93ab1318` | the same, after `domain` and `web` | **2 files failed**, 115 passed: see below |
+| `hr`, `fail-closed` and `right-deciders` of `@shakti/db` | `65fd02672` | the same | 415 passed |
+
+No migration and no product code changed after `36f0c7ac3`: the fixes are in `hr.test.ts` and `right-deciders.test.ts`. The whole `@shakti/db` suite has not passed on one commit yet; it is owed on a fresh database.
+
+- **`right-deciders.test.ts`**: the function refuses a leave it cannot place, so it joins that test's list, and `hr.test.ts` now asks it on real leaves. Refused (42501): no context, a person without the right, HR or an Executive of another company, an agent, an id that names nothing, and a request that lacks its person, its companies or its permissions. False: every approver who is no Executive in that company by the database's own roles, an agent given the right by hand, and an Executive while someone else may. It never answers null. Only a wrong `true` (or a null) would let someone approve what they typed; after a refusal or a false the approval itself changed nothing in every case. Its `true` is proved in `leave-withdrawal.test.ts`.
+- **`fail-closed.test.ts`** counts the agents, and the first form of the new test added two on each run. It now acts as the seed's own agent. The six rows it had left were deleted from the slot's database before the last run in the table.
+- **`lead-anonymise.test.ts`** is not this slice's: it deletes its price list first, and the `domain` suite had put quotes on that list. So `@shakti/db` cannot be run a second time on a database where `domain` has run.
+
+`pnpm build` and `js-budget` on `65fd02672`: both 0; `/hr/people/[id]` 201.8 of 210 kB, `/hr/leave` 200.7 of 210 kB.
 
 ## Review
