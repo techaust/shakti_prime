@@ -182,4 +182,8 @@ Tests to commit first, in `packages/domain/tests/commands/assistants-erasure.tes
 
 ## Report
 
+### 24-12-2026, the lead's answers
+
+Every mark (lead to confirm) stands as recommended, the two sentences on the page with them. O1 to O5 hold nothing: O1 and O3 go to the lawyer's list, O2 to the opening of the accounts, O4 and O5 to the owner with the workshop's periods; until then the build does what the table says. Tier A, two reviews. The build opens when `fix/fu-erase-own` and `fix/fu-joined-retention` have reported their preparation.
+
 ## Review
