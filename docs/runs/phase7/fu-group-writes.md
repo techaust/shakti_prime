@@ -191,3 +191,10 @@ No `EXPLAIN`: no list or search was added or changed.
 **Standing for this slice, no question needed:** the seat session recreates its slot's database whenever a step wants a fresh one (`fresh-db.sh`, no other agent on it). Now: a fresh database, the seed, the five journey files without the suite before them, then `report: fu-group-writes done`.
 
 ## Review
+
+### Second review, 23-12-2026, seat 3 (lane 637, cloud, Opus 5.6 at high): in progress
+
+Reviewed at `ce0fd54b9`. The first results; the full table follows.
+
+- 14 of 31 deliberate breaks of a new table, policy, definer or command pass both lists unnoticed. None of the shapes that slip through exists in the database or the source today.
+- The policies as they stand are sound: with the company checks taken as false, no policy of 263 lets a write through but the caller's own rows, a new customer and the feature flags, which fu-test-suites closes.
