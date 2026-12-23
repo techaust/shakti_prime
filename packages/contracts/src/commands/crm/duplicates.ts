@@ -41,8 +41,8 @@ export const UnmergeCustomersInput = z
   .strict();
 export type UnmergeCustomersInput = z.infer<typeof UnmergeCustomersInput>;
 
-/** How many of each kind of row a customer merge moved. */
-export const CustomerMergeMovedDto = z
+/** The kinds the merge question counts and the merge records alike. */
+const MergeKinds = z
   .object({
     contacts: Count,
     sites: Count,
@@ -54,6 +54,18 @@ export const CustomerMergeMovedDto = z
     activities: Count,
   })
   .strict();
+
+/** How many of each kind of row a customer merge moved. */
+export const CustomerMergeMovedDto = MergeKinds.extend({
+  orders: Count,
+  payments: Count,
+  loans: Count,
+  projects: Count,
+  documents: Count,
+  identityDocuments: Count,
+  products: Count,
+  claims: Count,
+}).strict();
 export type CustomerMergeMovedDto = z.infer<typeof CustomerMergeMovedDto>;
 
 /**
@@ -61,7 +73,7 @@ export type CustomerMergeMovedDto = z.infer<typeof CustomerMergeMovedDto>;
  * reader without the permission for a kind reads none of it, though it moves all the same, and
  * the question says so.
  */
-export const CustomerMergePreviewDto = CustomerMergeMovedDto.extend({
+export const CustomerMergePreviewDto = MergeKinds.extend({
   quotes: Count,
   orders: Count,
   projects: Count,
@@ -225,6 +237,8 @@ export const CustomerMergeSummaryDto = z
     mergedAccountId: IdSchema,
     // The merged customer's name while the caller still sees it (it keeps a relationship).
     mergedAccountName: z.string().nullable(),
+    /** False once an erasure reached either customer: the merge is then never undone. */
+    undoable: z.boolean(),
     moved: CustomerMergeMovedDto,
     mergedAt: z.iso.datetime(),
   })

@@ -3,6 +3,7 @@
 import type {
   PrivacyContactDto,
   PrivacyIncidentParty,
+  PrivacyJoinedCustomers,
   PrivacyRequestKind,
   PrivacySubjectKind,
   PrivacySubjectMatchDto,
@@ -368,17 +369,24 @@ export function RefuseDialog(props: DialogProps & { entityId: number; requestId:
 }
 
 /**
- * The erasure's confirmation: what is erased, what a law keeps, and that it cannot be undone;
- * the Executive ticks that they understand before the button erases.
+ * The erasure's confirmation: what is erased, how many customers merged into the person's go with
+ * it, what a law keeps, and that it cannot be undone, nor a merge it reached; the Executive ticks that they understand before the button erases.
  */
 export function EraseDialog({
   entityId,
   requestId,
   person,
+  joined,
   returnFocusTo,
   onClose,
   onSaved,
-}: DialogProps & { entityId: number; requestId: string; person: string }) {
+}: DialogProps & {
+  entityId: number;
+  requestId: string;
+  person: string;
+  /** The customers merged into the person's: how many are erased too, how many merges it reaches. */
+  joined: PrivacyJoinedCustomers | null;
+}) {
   const t = useTranslations('privacy.dialogs');
   const { run, pending, failure } = useCommand(erasePrivacyRequest);
   const [understood, setUnderstood] = useState(false);
@@ -407,6 +415,10 @@ export function EraseDialog({
         </DialogHeader>
         <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
           <li>{t('eraseRemoves')}</li>
+          {joined !== null && joined.erased > 0 ? (
+            <li>{t('eraseJoined', { count: joined.erased })}</li>
+          ) : null}
+          {joined !== null && joined.reached > 0 ? <li>{t('eraseJoinedFirst')}</li> : null}
           <li>{t('eraseKeeps')}</li>
           <li>{t('eraseFinal')}</li>
         </ul>

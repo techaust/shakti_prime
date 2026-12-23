@@ -376,7 +376,8 @@
     "merge_customers_first": "These leads belong to two different customers. Merge the customers first, then the leads.",
     "merge_other_company": "One of these customers is also with a company of the group you aren't working in now. Switch to all companies, or ask someone who works for both.",
     "merge_undo_later_first": "Someone has since merged this customer into another one. Undo that later merge first.",
-    "merge_undo_erased": "This merge can't be undone, because the customer's details have been erased.",
+    "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
+    "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
     "merge_leads_other_segment": "These leads are for different kinds of work, so you can't merge them.",
     "merge_leads_two_partners": "Each lead came from a different referral partner, so you can't merge them. Close the lead that shouldn't count instead.",
     "merge_leads_keep_open": "Keep the open lead, and merge the lead set to follow up later into it.",
@@ -3240,6 +3241,14 @@
       "movedTags": "Tags moved",
       "movedConsents": "Consents moved",
       "movedActivities": "History entries moved",
+      "movedOrders": "Orders moved",
+      "movedPayments": "Payments moved",
+      "movedLoans": "Loans moved",
+      "movedProjects": "Projects moved",
+      "movedDocuments": "Papers moved",
+      "movedIdentityDocuments": "Identity papers moved",
+      "movedProducts": "Products moved",
+      "movedClaims": "Warranty claims moved",
       "quoteNo": "Quote number",
       "lineCount": "Items on the quote",
       "grandTotal": "Total",
@@ -13199,7 +13208,8 @@
       "privacy_requests": "Other privacy cases about the person",
       "attendance": "Attendance records",
       "expenses": "Expense claims",
-      "incentives": "Incentive records"
+      "incentives": "Incentive records",
+      "shared_customer": "The customer this person was on, with its sites and leads"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
@@ -13213,7 +13223,8 @@
       "pay_records": "records of what we paid",
       "job_costs": "needed to show what the work cost",
       "reconciliation": "needed to match payments with the accounts",
-      "handover_proof": "proof that the work was handed over"
+      "handover_proof": "proof that the work was handed over",
+      "other_people": "other people are on the same customer, so it stays for them"
     },
     "parts": {
       "people": "People",
@@ -13350,6 +13361,8 @@
       "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
       "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
+      "eraseJoined": "{count, plural, one {Another customer was merged into this person's customer. That customer's details are erased too.} other {# other customers were merged into this person's customer. Their details are erased too.}}",
+      "eraseJoinedFirst": "If a customer was merged by mistake, undo that merge on the customer's page first. It can't be undone after this.",
       "eraseConfirmLabel": "Confirm",
       "eraseConfirm": "I understand the records can't be brought back.",
       "eraseConfirmMissing": "Tick the box to confirm.",

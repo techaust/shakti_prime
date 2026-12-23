@@ -13,6 +13,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -261,6 +262,7 @@ export async function listAccountDuplicates(
   )`;
   const m = schema.customerMerges;
   const merged = schema.accounts;
+  const keptSide = alias(schema.accounts, 'kept_side');
   const [candidates, merges] = await Promise.all([
     ctx.tx
       .select()
@@ -280,12 +282,16 @@ export async function listAccountDuplicates(
         id: m.id,
         entityId: m.entityId,
         mergedAccountId: m.mergedAccountId,
-        mergedAccountName: merged.name,
+        // The name an erasure removed is empty: the card then names no one.
+        mergedAccountName: sql<string | null>`nullif(${merged.name}, '')`,
+        erased: sql<boolean>`coalesce(${merged.erasureReachedAt}, ${merged.anonymisedAt},
+          ${keptSide.erasureReachedAt}, ${keptSide.anonymisedAt}) is not null`,
         moved: m.movedJson,
         mergedAt: m.createdAt,
       })
       .from(m)
       .leftJoin(merged, eq(merged.id, m.mergedAccountId))
+      .leftJoin(keptSide, eq(keptSide.id, m.keptAccountId))
       .where(and(eq(m.keptAccountId, input.accountId), isNull(m.undoneAt)))
       .orderBy(desc(m.createdAt))
       .limit(20),
@@ -297,6 +303,7 @@ export async function listAccountDuplicates(
       entityId: x.entityId,
       mergedAccountId: x.mergedAccountId,
       mergedAccountName: x.mergedAccountName,
+      undoable: !x.erased,
       moved: countsOf(x.moved),
       mergedAt: x.mergedAt.toISOString(),
     })),
@@ -322,6 +329,14 @@ function countsOf(value: unknown): CustomerMergeMovedDto {
     tags: count('tags'),
     consents: count('consents'),
     activities: count('activities'),
+    orders: count('allOrders'),
+    payments: count('payments'),
+    loans: count('loans'),
+    projects: count('projects'),
+    documents: count('documents'),
+    identityDocuments: count('identityDocuments'),
+    products: count('serials'),
+    claims: count('warrantyClaims'),
   });
 }
 

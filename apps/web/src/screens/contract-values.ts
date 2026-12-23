@@ -1706,6 +1706,7 @@ export const PRIVACY_KEPT_RECORDS = [
   'attendance',
   'expenses',
   'incentives',
+  'shared_customer',
 ] as const satisfies readonly PrivacyKeptRecord[];
 export const PRIVACY_KEPT_REASONS = [
   'tax_records',
@@ -1720,6 +1721,7 @@ export const PRIVACY_KEPT_REASONS = [
   'job_costs',
   'reconciliation',
   'handover_proof',
+  'other_people',
 ] as const satisfies readonly PrivacyKeptReason[];
 /** The parts of an access case's copy. */
 export const PRIVACY_EXPORT_SECTIONS = [

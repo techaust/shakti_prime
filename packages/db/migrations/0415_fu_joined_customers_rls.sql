@@ -1781,7 +1781,7 @@ begin
     case when pg_catalog.cardinality(v_kept_accounts) > 0 then pg_catalog.jsonb_build_object(
       'record', 'customer', 'count', pg_catalog.cardinality(v_kept_accounts), 'reason', 'tax_records') end,
     -- A customer with other people stays theirs, and so does one joined into it that had them.
-    (select pg_catalog.jsonb_build_object('record', 'customer', 'count', pg_catalog.count(*), 'reason', 'other_people')
+    (select pg_catalog.jsonb_build_object('record', 'shared_customer', 'count', pg_catalog.count(*), 'reason', 'other_people')
        from pg_catalog.unnest(v_person_only) a where not (a = any (v_own)) having pg_catalog.count(*) > 0),
     case when pg_catalog.cardinality(v_kept_sites) > 0 then pg_catalog.jsonb_build_object(
       'record', 'sites', 'count', pg_catalog.cardinality(v_kept_sites), 'reason', 'tax_records') end,
