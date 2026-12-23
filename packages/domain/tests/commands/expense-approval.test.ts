@@ -976,16 +976,12 @@ describe('the approvers’ screens', () => {
         cursor = page.nextCursor;
       }
     };
-    const limits = (limit: string | null, over: boolean) =>
+    const limit = (each: string) =>
       asMigrator((m) =>
         m.begin(async (tx) => {
           await tx`set local session_replication_role = replica`;
-          await tx`update expense_lines set policy_limit = ${limit}, over_limit = false
+          await tx`update expense_lines set policy_limit = ${each}, over_limit = amount > ${each}
                     where claim_id = ${claim.id}`;
-          if (over) {
-            await tx`update expense_lines set over_limit = true
-                      where claim_id = ${claim.id} and amount = 900`;
-          }
         }),
       );
     // No limit is set today: nothing is over, and nothing is within one.
@@ -994,9 +990,9 @@ describe('the approvers’ screens', () => {
       overLimitLines: 0,
       withinLimits: false,
     });
-    await limits('1000.00', false);
+    await limit('1000.00');
     expect(await row()).toMatchObject({ overLimitLines: 0, withinLimits: true });
-    await limits('500.00', true);
+    await limit('500.00');
     expect(await row()).toMatchObject({ overLimitLines: 1, withinLimits: false });
   });
 

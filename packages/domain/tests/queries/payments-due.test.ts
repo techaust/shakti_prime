@@ -75,7 +75,7 @@ async function customer(
 ): Promise<Customer> {
   const [accountId, contactId] = [newId(), newId()];
   const name = options.name ?? `Due ${RUN} ${accountId.slice(-6)}`;
-  const e164 = testPhone();
+  const e164 = `+91${testPhone()}`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into accounts (id, type, name, created_by)
@@ -109,21 +109,21 @@ const owes = (
 /** An order of the customer that came from a lead of `owner`, with one payment due. */
 async function owesOnLead(c: Customer, owner: Principal, amount: string): Promise<string> {
   const [orderId, leadId] = [newId(), newId()];
-  const pipeline = PIPELINE_SEED.find((p) => p.key === 'farmer_pumps');
-  if (pipeline === undefined) throw new Error('no farmer pumps pipeline');
+  const [pipeline] = PIPELINE_SEED;
+  if (pipeline === undefined) throw new Error('no pipeline');
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // The quote itself is not what is read here, so the order names one that does not exist.
       await tx`set local session_replication_role = replica`;
       await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id,
                  team_id, created_by)
-        values (${leadId}, ${E}, ${c.accountId}, ${pipeline.id}, ${stageId(pipeline.key, 1)},
+        values (${leadId}, ${E}, ${c.accountId}, ${pipeline.id}, ${stageId(1, 1)},
                 ${owner.id}, ${owner.teamId ?? null}, ${owner.id})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
-                 tier_id, place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by,
+                 account_type, tier_id, place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by,
                  subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
         values (${orderId}, ${E}, ${`PD/${orderId.slice(-8)}`}, '2098-99', ${newId()}, ${leadId},
-                ${c.accountId}, ${tierId('retail')}, '08', 'intra', 'confirmed', now(), ${owner.id},
+                ${c.accountId}, 'farm', ${tierId('retail')}, '08', 'intra', 'confirmed', now(), ${owner.id},
                 ${amount}, 0, 0, 0, 0, 0, ${amount}, ${owner.id})`;
       await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
                  due_rule, state, due_on, created_by)
@@ -131,7 +131,20 @@ async function owesOnLead(c: Customer, owner: Principal, amount: string): Promis
                 'due', ${daysAgo(5)}, ${owner.id})`;
     }),
   );
+  leadOrders.push(orderId);
   return orderId;
+}
+
+/** The orders made above name no quote that exists, so none is left behind. */
+const leadOrders: string[] = [];
+async function removeLeadOrders(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from payment_milestones where sales_order_id = any (${leadOrders})`;
+      await tx`delete from sales_orders where id = any (${leadOrders})`;
+    }),
+  );
 }
 
 const list = (who: Principal, input: Partial<ListPaymentsDueInput> = {}) =>
@@ -212,7 +225,10 @@ beforeAll(async () => {
     tied.push(c);
   }
 }, 60_000);
-afterAll(closeDb);
+afterAll(async () => {
+  await removeLeadOrders();
+  await closeDb();
+});
 
 describe('listPaymentsDue', () => {
   it('lists who owes, how late their oldest payment is, and the order when it is one', async () => {
@@ -483,7 +499,7 @@ describe('readCustomerReach', () => {
         for (const [i, id] of chats.entries()) {
           await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
                      last_inbound_at, created_by)
-            values (${id}, ${E}, ${channelId}, ${`${testPhone().slice(1)}`}, ${oldest.accountId},
+            values (${id}, ${E}, ${channelId}, ${`91${testPhone()}`}, ${oldest.accountId},
                     now() - make_interval(days => ${2 - i}::int), ${converter.id})`;
         }
       }),
