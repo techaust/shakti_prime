@@ -79,3 +79,38 @@ What people could meet: in the first two, no visit was lost or doubled, and the 
 **The VM:** the first `pnpm typecheck` stopped with "Exec format error" (pnpm's unfinished self-install); the repository's own `repair_pnpm_self_install` fixed it. Skills loaded: none, the brief names none.
 
 ## Review
+
+### 23-12-2026, seat 19 (lane 527), of `2ce188d50`
+**Verdict: ready to merge.** No critical or high finding. The cause is the real one, and the fix closes it for every order of two picks. Two medium points, both older than this slice and in files it does not own, go to follow-ups.
+
+| # | Severity | Where | What is wrong | How it fails | Fix | Mark |
+|---|---|---|---|---|---|---|
+| 1 | Medium (follow-up) | `packages/domain/src/ai/concierge/run-concierge.ts:245`, `:293` (`toPeople()` after a refused pick) | The customer whose pick is refused is not told so. The run hands the chat to people but keeps the model's reply, the fixed form `visit_pick`, as a draft ready to send. | Two runs at once on one chat, picks 1 and 2: one visit, and the refused run's draft on the chat reads "Thank you for choosing a time. Our team will get back to you shortly." If a person sends it, the customer believes the second time was taken. The chat does show which time was picked, and no reply goes out without a person. Any refused pick does this (lapsed, a clash), before this slice too. | Leave the reply out when a pick is refused (`reply: null` for `ask.kind === 'pick'`), with a test on the draft. The brief keeps this slice off the assistant's tools, so a slice of its own. | Confirmed: 3 rounds of 3 |
+| 2 | Medium (follow-up) | `packages/domain/src/commands/projects/schedule-slots.ts:88` (`proposeSlot`); `packages/domain/src/ai/orchestrator/candidates.ts:189` | A step can still get two proposed visits, from a pick and an Orchestrator suggestion. The Orchestrator looks for a live visit only when it makes its suggestion; `projects.slot.propose` does not look again. | The Orchestrator suggests a visit, the customer then picks a time on WhatsApp, and a person approves the older suggestion: two proposed visits, with different engineers, for one step. No race is needed. Neither is booked until a person confirms it. | For an agent's proposal, hold `lockVisitPicks()` and refuse a step that has a live visit. A person may keep adding a second visit. | Command confirmed (both visits stood); the approval path read only |
+
+**Is the cause the real one?** Yes. With only the new lock statement left out, the stepped order gives `visit_project_missing`; with it, `visit_offer_taken`. The builder's account of the two reads and of the lock coming too late matches the code.
+
+**Can a customer still meet it by another order?** Not with two picks:
+
+| Order tried | Result |
+|---|---|
+| 7 to 9 picks at once over two offers of one project, in both orders, 12 rounds | Always one visit and one winner. Every other pick of the winning offer: `visit_offer_taken` (48). Every pick of the other offer: `visit_project_missing` (48), which is true by then. No deadlock. |
+| The first pick rolls back while the second waits | The second stands: one visit, none lost |
+| Two whole Concierge runs at once on one chat | One visit; the refused run hands the chat to people (finding 1) |
+| A pick commits while a new offer is being made | The offer is refused (`forbidden`, the insert policy) and no stale offer is left |
+| A person's proposal beside a pick, at once or after it | Both stand. A person may add a visit to a step that has one, so this equals the allowed order. The builder's assumption is right. |
+
+**Checked and sound**
+- The lock: per project, so it covers two offers and two chats of one customer; held to the end of the transaction; READ COMMITTED, so each later statement sees the winner's commit. It is always taken first and nothing else takes it, so it adds no lock cycle. The offer's fields read before it do not change on a pick. A wait over 10 s ends at `lock_timeout`, as the row lock's did.
+- Rights are unchanged: the lock comes after the bound chat and the offer's own chat are checked, so another chat cannot hold a project's picks. No table, policy, definer, permission, event or copy changed.
+- The three new tests prove the fix: with `lockVisitPicks()` mocked out, all three fail, for `visit_project_missing`, `schedule_conflict` and a second visit. They wait on `pg_stat_activity`, not on a timer. The test that used to fail is unchanged, and nothing is skipped or loosened.
+- Phase 4 §8.2 and SECURITY match the code; the test count (26) is right. The branch merges with `main` without a conflict.
+
+**Run here** (slot database 54331, migrated and seeded first)
+- `visits.test.ts`: 26 of 26. The probes above and the mocked copy were throwaway files, now deleted.
+- The security suites once: db 3,554 passed; domain 2,745 passed; web 750 passed, 3 skipped. `pnpm test:security` itself stopped at once with pnpm's "Exec format error", so each package's own `test:security` was run, in the same order.
+- `@shakti/domain` typecheck, eslint and Prettier on the changed code: clean. `check-doc-links.py`: only this run file, linked from nowhere yet.
+
+**Read only:** `app.visit_offer_choose()`, `app.visit_projects()`, `app.visit_project_open()`, the offer and bind commands, the board's commands, the Orchestrator's candidates, and `e2e/visits.spec.ts`.
+
+**Not checked:** the journeys, `visits.spec.ts` among them (no sign-in here; it books from the board and reads a seeded pick, and never makes one, so it does not cover this race). Two chats of one customer were not run, only read. The builder's 30 runs under load were not repeated. Build, JS budget, whole-repository lint and the unit suites were not run; no screen or list changed.
