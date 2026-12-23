@@ -29,8 +29,12 @@ async function openPalette(page: Page) {
   return palette;
 }
 
-/** Fails every script the page asks for from now on, until the returned function is called. */
+/**
+ * Fails every script the page asks for from now on, until the returned function is called. The
+ * region the messages show in arrives once the page is idle, and is waited for first.
+ */
 async function loseScripts(page: Page): Promise<() => Promise<void>> {
+  await page.getByRole('region', { name: /^Notifications/ }).waitFor({ state: 'attached' });
   const scripts = '**/_next/static/chunks/**';
   await page.route(scripts, (route) => route.abort());
   return () => page.unroute(scripts);
@@ -242,14 +246,14 @@ test.describe('a part of the shell that does not load', () => {
       await hydrated(open(page));
       const found = await loseScripts(page);
       await open(page).click();
-      const alert = page.getByRole('alert').filter({ hasText: says });
-      await expect(alert).toBeVisible();
+      const message = page.getByRole('listitem').filter({ hasText: says });
+      await expect(message).toBeVisible();
       await expect(name).toHaveValue('Half a form');
       await expectNoAxeViolations(page);
       await found();
-      await alert.getByRole('button', { name: 'Try again' }).click();
+      await message.getByRole('button', { name: 'Try again' }).click();
       await expect(shows(page)).toBeVisible();
-      await expect(alert).toHaveCount(0);
+      await expect(message).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(name).toHaveValue('Half a form');
     });
@@ -261,9 +265,9 @@ test.describe('a part of the shell that does not load', () => {
     await hydrated(search);
     const found = await loseScripts(page);
     await search.click();
-    const alert = page.getByRole('alert').filter({ hasText: "Search didn't open." });
-    await alert.getByRole('button', { name: 'Close' }).click();
-    await expect(alert).toHaveCount(0);
+    const message = page.getByRole('listitem').filter({ hasText: "Search didn't open." });
+    await message.getByRole('button', { name: 'Close' }).click();
+    await expect(message).toHaveCount(0);
     await found();
     await search.click();
     await expect(page.getByRole('dialog', { name: 'Search or go to a page' })).toBeVisible();

@@ -5,8 +5,8 @@ import { CircleHelp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useEffect, useEffectEvent } from 'react';
-import { helpScreenOf } from '../../help/registry';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
+import { activeNavId, type ShellNavEntry } from '../shell/nav-entry';
 import { preload, useShellPart } from '../shell/shell-part';
 import { OPEN_HELP_EVENT } from './open-help';
 
@@ -21,14 +21,15 @@ const preloadPanel = preload(loadPanel);
  * (`SCREENS_WITH_OWN_HELP_KEY`: Converting's list of keys); the button works everywhere. Below the
  * `md` breakpoint the button is hidden, since the top bar would no longer fit a phone's width, and
  * the account menu's "Help for this screen" opens the panel (`openHelp`); the key works on every
- * width.
+ * width. The screen comes from the menu the shell was given, never from `nav.ts`, which would put
+ * every screen's entry in every page's first load.
  */
-export function HelpButton() {
+export function HelpButton({ nav }: { nav: readonly ShellNavEntry[] }) {
   const t = useTranslations('help');
   const { open, setOpen, show, draw } = useShellPart('help', loadPanel);
   const pathname = usePathname();
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (!isHelpShortcut(event, otherDialogOpen(), helpScreenOf(pathname))) return;
+    if (!isHelpShortcut(event, otherDialogOpen(), activeNavId(pathname, nav))) return;
     event.preventDefault();
     if (open) setOpen(false);
     else show();

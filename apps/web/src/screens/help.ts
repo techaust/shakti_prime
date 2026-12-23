@@ -24,11 +24,11 @@ export function isHelpShortcut(
     target: EventTarget | null;
   },
   otherDialogOpen: boolean,
-  /** The help screen the person is on (`helpScreenOf` their path). */
-  screen: string,
+  /** The menu screen the person is on; undefined for one outside their menu. */
+  screen: string | undefined,
 ): boolean {
   if (event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey) return false;
-  if (SCREENS_WITH_OWN_HELP_KEY.includes(screen)) return false;
+  if (screen !== undefined && SCREENS_WITH_OWN_HELP_KEY.includes(screen)) return false;
   if (event.defaultPrevented || otherDialogOpen) return false;
   return !isTypingTarget(event.target);
 }
