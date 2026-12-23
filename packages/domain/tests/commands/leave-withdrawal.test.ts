@@ -921,7 +921,7 @@ describe('the time away follows the leave', () => {
       () => follow(leave.id),
       () => followEmployee(employee.id),
     ]);
-    expect(results.map((r) => (r.status === 'fulfilled' ? r.value : r.reason))).toEqual([
+    expect(results.map((r) => (r.status === 'fulfilled' ? r.value : (r.reason as unknown)))).toEqual([
       { recorded: 1, removed: 1 },
       { recorded: 0, removed: 0 },
     ]);
