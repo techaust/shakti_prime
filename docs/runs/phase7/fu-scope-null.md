@@ -342,6 +342,7 @@ The last is plain and shows nothing technical, it is not this slice's, and no sc
 |---|---|---|
 | `lint format generated typecheck` | `54167f0b3` | `=== INTEGRATION PARTIAL (lint format generated typecheck)`, each rc=0; typecheck 12 of 12 |
 | `unit` | `54167f0b3` | `=== INTEGRATION PARTIAL (unit)`: domain 4,272, web 1,925 with 1 skipped, contracts 378, db 208, tally-connector 148 with 1 skipped, tokens 146, ui 122, voice-agent 62, voice 51, copy lint 20 |
+| `security dbverify` | `74a53303d` (code of `54167f0b3`) | `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0; 4 tasks of 4: db 3,609 (113 files), domain 2,779 (180), web 794 with 3 skipped (71) |
 
 Before the second review's mends:
 - `install lint format copylint generated typecheck` on `f188e8065`: `=== INTEGRATION PARTIAL`, the six rc=0. Its `install` and `copylint` stand: no package and no copy changed after it.
