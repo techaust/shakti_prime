@@ -32,7 +32,7 @@ Found by fu-projects-truth's second review and by fu-visits-race's reviews. Line
    - **A person may still book a second visit for a step,** as today: some work takes two days (the lead confirms it).
    - Check as whom an approved suggestion runs, and place the rule so that it holds there.
 
-**Not here:** WhatsApp offers no visit times for PM Surya Ghar projects (`app.visit_projects()` and `visit_offers` work on steps). It is a new function, not a fault; see [left over](#left-over-no-slice).
+**Not here:** WhatsApp offers no visit times for PM Surya Ghar projects (`app.visit_projects()` and `visit_offers` work on steps). It is a new function, not a fault; it is left over, with no slice.
 
 **Early check:** points 1, 3 and 4 with their migration and tests, before any sentence or screen. Then `report: fu-visits-end early check`, and stop.
 

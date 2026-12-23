@@ -105,7 +105,7 @@ async function trial(who: Principal, statements: SQL[]): Promise<Outcome> {
     return await withRequestContext(who, {}, async ({ tx }) => {
       let rows: Record<string, unknown>[] = [];
       for (const statement of statements) {
-        rows = (await tx.execute(statement)) as unknown as Record<string, unknown>[];
+        rows = await tx.execute(statement);
       }
       throw new RolledBack([...rows]);
     });

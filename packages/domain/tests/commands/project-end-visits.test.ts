@@ -595,7 +595,7 @@ describe('a visit saved at the same moment as the project ends is never left beh
     const held = await heldCommand<ScheduleSlotDto>(manager, save[0], save[1]);
     const met = await meets(held, () => run(...end));
     expect(met).toMatchObject({ waited: true, refused: undefined });
-    expect(['cancelled']).toContain(await projectState(project));
+    expect(await projectState(project)).toBe('cancelled');
     expect(await liveVisits(project)).toEqual([]);
     expect(await slotNow(met.held.id)).toMatchObject({
       state: 'cancelled',
