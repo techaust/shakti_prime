@@ -144,7 +144,7 @@ function DeliveryRow({
       state={
         arrived
           ? stateOf(t('material.delivered'), 'success', 'done')
-          : stateOf(t('material.inTransit'), 'info', 'waits')
+          : stateOf(t('material.inTransit'), 'info', 'dispatch')
       }
       onPress={onPress}
     />

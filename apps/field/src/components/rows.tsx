@@ -31,6 +31,7 @@ export function OpenRow({
   hint?: string;
   onPress: () => void;
 }) {
+  const { lines } = useTextSize();
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,7 +44,7 @@ export function OpenRow({
       <View className="flex-1 gap-1">
         <Text className="text-body-phone font-medium text-text">{title}</Text>
         {detail === undefined ? null : (
-          <Text className="text-body-phone text-text-muted">{detail}</Text>
+          <Text className="text-body-phone text-text-muted">{lines(detail)}</Text>
         )}
         {state?.label}
       </View>
