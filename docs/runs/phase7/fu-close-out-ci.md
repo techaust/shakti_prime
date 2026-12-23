@@ -39,7 +39,7 @@ Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package fro
 ## Report
 
 ### 23-12-2026, seat 12 (lane 632): fixes, both reviews
-Built in the cloud VM of seat 12, on `main` at `fcae5097c` taken in by a merge commit without a conflict; none of its 22 commits brought a file that decides a check. Skills loaded: none. The workflow and tests are at COMMIT.
+Built in the cloud VM of seat 12, on `main` at `fcae5097c` taken in by a merge commit without a conflict; none of its 22 commits brought a file that decides a check. Skills loaded: none. The workflow is at `46d3090d5`; the tests gained two cases after it.
 
 **Seat 4's findings.** Every name is in `CHECKS_PATH`, in any folder and any capitals unless a path is given.
 
@@ -69,8 +69,8 @@ Left out as it says: `copy-lint.config.json`, `seed.ts` with the rest of its fol
 - Each of the six keys added, changed and removed (18); a dependency moved to `workspace:`, `file:`, `link:`, `npm:` and an address, and added, changed, moved back and taken out as one (9), and in the other three kinds (3).
 - With no label a version, a bumped, added or removed plain dependency and a Dependabot group still merge (5).
 - What a plain range is, the judging key by key after the label, dependencies that are no list, and the list itself (5).
-- **Faults:** 45, one at a time: every new line, half and key out, every dependency plain, none plain, the small letters out. All were seen to fail but one, the pattern's start loosened to the start of any line. I added a case (`link:../x`, a line break, `1.0.0`), and that fault now fails too.
-- With 2 looks for each new file in place of the 9 of lane 613, since added, deleted and renamed do not depend on the name. The unit tests took 4.4 minutes on GitHub at 10:22 UTC, of the job's 15; this file takes about 65 seconds here, against 48 before.
+- **Faults:** 42, one at a time: every new line, half and key out, every dependency plain, none plain, the small letters out, the range's two ends loosened. 41 were seen to fail, the loosened end only once I had added a case for it (a version followed by a line break). The other, `^` in place of `\A` at the start, changes nothing in jq 1.7, where the two mean the same; `\A` stays, since the runner's jq may be another version.
+- Each new file has 2 looks and not the 9 of lane 613, since what happens to a file added, deleted or renamed does not depend on its name. The unit tests took 4.4 minutes on GitHub at 10:22 UTC, of the job's 15; this file takes about 65 seconds here, against 48 before.
 
 **Ordinary pull requests, two months.** This clone reaches back only to 03-12-2026 for merges, so I read all 217 pull requests merged since 23-10-2026 (the first on 26-10) from GitHub, by GET: their files, and each `package.json` before and after.
 
