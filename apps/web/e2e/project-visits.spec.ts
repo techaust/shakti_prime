@@ -5,23 +5,25 @@ import {
   hydrated,
   projectName,
   signedInAs,
+  snap,
   test,
 } from './support/fixtures';
-import { PROJECT_VISIT_JOURNEY, SCHEDULE_JOURNEY } from './support/users';
+import { PROJECT_VISIT_JOURNEY, SCHEDULE_JOURNEY, storageStatePath } from './support/users';
 
 // A project's visits (docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04). A PM Surya Ghar project
 // has stages in place of steps: the seed gives each journey project one at its survey with no
 // visit, and a crew of its own (`e2e/setup/project-visits.ts`). The Project Manager takes its visit
 // from the queue to done, then books a second one from the project's page, where a stage already
-// visited can still be booked. The scheduling journeys' booked project (`e2e/setup/schedule.ts`),
+// visited can still be booked, and cancels it: its question names the visits it cancels, the board
+// shows them no more and the engineer is told. The scheduling journeys' booked project (`e2e/setup/schedule.ts`),
 // which no journey changes, shows what a project's page and a visit's details say. No name or
 // number here is client data.
 
 const MINUTE_MS = 60_000;
 
-/** The day and time in India now, as the visit form takes them. */
-function indiaNow(): { iso: string; day: string; time: string } {
-  const at = new Date(Date.now() + 330 * MINUTE_MS).toISOString();
+/** The day and time in India now, or so many days from now, as the visit form takes them. */
+function indiaNow(days = 0): { iso: string; day: string; time: string } {
+  const at = new Date(Date.now() + (330 + days * 1440) * MINUTE_MS).toISOString();
   const iso = at.slice(0, 10);
   return { iso, day: iso.split('-').reverse().join('-'), time: at.slice(11, 16) };
 }
@@ -35,15 +37,40 @@ async function earlyInTheMinute(page: Page): Promise<void> {
   if (into > MINUTE_MS / 2) await page.waitForTimeout(MINUTE_MS - into);
 }
 
-function schedule(company: number, day: string, tab: 'board' | 'queue'): string {
-  return `/projects/schedule?company=${String(company)}&tab=${tab}&day=${day}&range=day&view=crew`;
+function schedule(
+  company: number,
+  day: string,
+  tab: 'board' | 'queue',
+  view: 'crew' | 'engineer' = 'crew',
+): string {
+  return `/projects/schedule?company=${String(company)}&tab=${tab}&day=${day}&range=day&view=${view}`;
+}
+
+/** Books a visit of the project from its page, which opens the form with the project chosen. */
+async function bookFromPage(
+  page: Page,
+  projectNo: string,
+  who: string,
+  day: string,
+  time: string,
+): Promise<void> {
+  await page.getByRole('link', { name: `Book a visit for ${projectNo}` }).click();
+  const form = page.getByRole('dialog', { name: 'Book a visit' });
+  await expect(form.getByText(`${projectNo} · Survey`)).toBeVisible();
+  await expect(form.getByLabel('Engineer or crew')).toHaveValue('');
+  await form.getByLabel('Engineer or crew').selectOption({ label: who });
+  await form.getByLabel('Day').fill(day);
+  await form.getByLabel('Starts at').fill(time);
+  await form.getByRole('button', { name: 'Book visit' }).click();
+  await expect(page.getByText('Visit booked.')).toBeVisible();
 }
 
 test.describe('as the Project Manager', () => {
   test.use(signedInAs('projectManager'));
 
-  test('takes a PM Surya Ghar project’s visit from the queue to done, then books another from its page', async ({
+  test('takes a PM Surya Ghar project’s visit from the queue to done, then books another from its page, and cancels it', async ({
     page,
+    browser,
   }) => {
     test.setTimeout(120_000);
     const project = projectName();
@@ -108,33 +135,76 @@ test.describe('as the Project Manager', () => {
     await expect(
       page.getByText(`Survey: the last visit was on ${start.day}, ${start.time} to `),
     ).toContainText(`with ${crew}.`);
-    await page.getByRole('link', { name: `Book a visit for ${projectNo}` }).click();
-    await expect(form.getByText(`${projectNo} · Survey`)).toBeVisible();
-    await expect(form.getByLabel('Engineer or crew')).toHaveValue('');
-    const again = PROJECT_VISIT_JOURNEY.againDay[project];
-    await form.getByLabel('Engineer or crew').selectOption({ label: crew });
-    await form.getByLabel('Day').fill(again);
-    await form.getByLabel('Starts at').fill('11:00');
-    await form.getByRole('button', { name: 'Book visit' }).click();
-    await expect(page.getByText('Visit booked.')).toBeVisible();
+    // Tomorrow, with the Field Engineer.
+    const tomorrow = indiaNow(1);
+    const hour = PROJECT_VISIT_JOURNEY.tomorrowHour[project];
+    const engineer = 'Ravi Meena';
+    await bookFromPage(page, projectNo, engineer, tomorrow.day, `${String(hour)}:00`);
+    await page.goto(schedule(company, tomorrow.iso, 'board', 'engineer'));
+    const booked = page
+      .getByRole('region', { name: 'Visit board' })
+      .or(page.getByRole('list', { name: 'Visit board' }))
+      .getByRole('button', { name: new RegExp(projectNo) });
+    await expect(booked).toHaveCount(1);
 
-    // The project is cancelled; its page still names the visit left on the schedule.
+    // The project is cancelled. Its question names the visit still to come and who is told.
     await page.goto(`${projectPage}?tab=subsidy`);
     await (await hydrated(page.getByRole('button', { name: 'Cancel project' }))).click();
     const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
-    await cancel.getByLabel('Reason').fill('The customer moved away');
-    await cancel.getByRole('button', { name: 'Cancel project' }).click();
-    await expect(page.getByText('Project cancelled.')).toBeVisible();
     await expect(
-      page.getByText(
-        'This project has ended, but its visits stay until they are cancelled on the visit schedule.',
+      cancel.getByText(
+        'The one visit still to come is cancelled, and its engineer or crew is told.',
       ),
     ).toBeVisible();
+
+    // One more is booked meanwhile, so the answer is refused and the question says what is so.
+    const other = await page.context().newPage();
+    await other.goto(projectPage);
+    const again = PROJECT_VISIT_JOURNEY.againDay[project];
+    await bookFromPage(other, projectNo, crew, again, '11:00');
+    await other.close();
+    await cancel.getByLabel('Reason').fill('The customer moved away');
+    await cancel.getByRole('button', { name: 'Cancel project' }).click();
     await expect(
-      page.getByText(`Survey: a visit is booked for ${again}, 11:00 to 12:00, with ${crew}.`),
+      cancel.getByText('The visits of this project changed while the question was open'),
     ).toBeVisible();
+    await expect(
+      cancel.getByText(
+        'The 2 visits still to come are cancelled, and their engineers and crews are told.',
+      ),
+    ).toBeVisible();
+    await expect(cancel.getByLabel('Reason')).toHaveValue('The customer moved away');
+    await expectNoAxeViolations(page);
+    await snap(page, 'project-cancel-visits-dialog', { element: cancel, screenHeight: 1400 });
+    await cancel.getByRole('button', { name: 'Cancel project' }).click();
+    await expect(page.getByText('Project cancelled.')).toBeVisible();
+
+    // Nothing is left on its page, nor on the board of the day.
+    await expect(page.getByText('a visit is booked for')).toHaveCount(0);
+    await expect(page.getByText('This project has ended')).toHaveCount(0);
     await expect(page.getByRole('link', { name: `Book a visit for ${projectNo}` })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await page.goto(schedule(company, tomorrow.iso, 'board', 'engineer'));
+    await expect(page.getByRole('heading', { name: 'Visit schedule', level: 1 })).toBeVisible();
+    await expect(booked).toHaveCount(0);
+
+    // The engineer is told.
+    const signedIn = await browser.newContext({ storageState: storageStatePath('fieldEngineer') });
+    const told = await signedIn.newPage();
+    await told.goto('/home');
+    const centre = told.getByRole('dialog', { name: 'Notifications' });
+    const notice = centre.locator(
+      `a[href="/projects/${String(company)}/${PROJECT_VISIT_JOURNEY.projectIds[project]}"]`,
+      { hasText: 'A visit of yours was cancelled' },
+    );
+    await expect(async () => {
+      await told.reload();
+      await (
+        await hydrated(told.getByRole('button', { name: /^Notifications, / }))
+      ).click({ timeout: 2_000 });
+      await expect(notice).toHaveCount(1, { timeout: 2_000 });
+    }).toPass({ timeout: 45_000 });
+    await signedIn.close();
   });
 
   test('a project’s page says which visit is booked, and Book a visit opens with the project chosen', async ({
