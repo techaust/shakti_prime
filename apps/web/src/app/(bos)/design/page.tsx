@@ -1,11 +1,11 @@
 import {
-  aliases,
   chartColors,
   colorsFor,
   contrastRatio,
   resolve,
   scale,
   shadows,
+  type AliasToken,
   type Contrast,
   type Theme,
 } from '@shakti/tokens';
@@ -56,7 +56,7 @@ const STAGES = [
   'stage-quoted',
   'stage-won',
   'stage-lost',
-] as const satisfies readonly (keyof typeof aliases)[];
+] as const satisfies readonly AliasToken[];
 /** The status scales of docs/08-design-system.md §2.4 other than the lead stages, each with its meaning. */
 const ALIAS_GROUPS = [
   { group: 'sla', names: ['sla-ok', 'sla-warn', 'sla-breach'] },
