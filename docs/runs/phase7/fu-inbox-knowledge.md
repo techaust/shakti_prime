@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who decides an agent's suggestion, and reading a knowledge file |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 16, reviewed and fixed by seat 15, all Opus 5.6 at high |
-| State | fixes: all ten findings of the review fixed |
-| Next step | the lead's prep and merge |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migration is 0446 there) |
+| Next step | none |
 
 ## Brief
 The inbox offers work a role may not do, and a knowledge file cannot be read. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-public-knowledge:docs/14-reviews/2026-12-ux-audit/public-knowledge.md`, `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -296,3 +296,87 @@ The database showed both causes. This slice changes neither the scan nor that te
 - **The pictures:** no new ones exist to look at. The builder's list of the ones to make again stands; finding 1's fix may change the question, which has no picture.
 
 **At the merge:** `main` (`fcae5097c`) already has 0414 to 0416, so this migration, its snapshot, its journal line, the number in `docs/05-database.md` and the two generated documents clash. `/inbox` has 0.5 kB left of its script budget, which finding 1's fix must fit in.
+
+## Integration prep
+
+### Seat 14, 23-12-2026, cloud, Opus 5.6 at high (lane 642)
+
+**Ready for the pull request, with one thing for the lead: the migration is 0437, not 0439.** Every part of `integrate.sh` ends as it should and no journey failed or was retried. **No comparing run of the pictures was made here: it is CI's, on the pull request.** The fix round left no finding of the review open.
+
+**Merged, by two merge commits**
+
+| Taken in | Commit | Merge |
+|---|---|---|
+| `origin/fix/fu-money-confirm` (the queue: papers, imports, messaging, leave, money) | `16adcd644705a04c8977a6aeebbf527eb3b4b899` | `fa16406c2` |
+| `origin/main` (#465, the visual kit; #458 is in it, as `9c6bf2371`) | `a5540043cdc07d90dc54e5e30c5a0a80146cc757` | `0e249082d` |
+
+**The migration: `0414_fu_knowledge_group_upload` is now `0437_fu_knowledge_group_upload`**, its SQL byte for byte the same, its journal time after 0436's; `docs/05-database.md` cites 0437.
+- **It could not be 0439.** The repository refuses a gap: `journalProblems()` (`packages/db/src/journal.ts`), which `journal.test.ts` and `pnpm db:verify` both run, answered `0439_fu_knowledge_group_upload: idx 439 should be 437` for a scratch copy of the folder with the file moved. So 0437 and 0438 are not left free: once `fu-rehearsal-flake` and `fu-scope-null` are on `main`, `renumber-migrations.mjs` moves this one to 0439.
+- After the second merge the script stops with `origin/main` as its base, since `main` ends at 0428 and does not have the queue's 0429 to 0436. The number comes from its run with `origin/fix/fu-money-confirm` as the base; the visual kit brings no migration.
+- `pnpm db:generate`: no changes. `pnpm db:docs` was run after the first merge and again after the second.
+
+**Redefinitions checked**
+- The migration makes one new function, `app.knowledge_group_upload(uuid)`, with its revoke and grant. It redefines no function, check, foreign key or policy, and nothing in 0414 to 0436 makes a function of that name or changes the policies on `files` or `knowledge_files`, or `app.has_perm()`, `app.entity_ids()` and `app.request_is_person()`, which it calls.
+- The queue's sweep of replaced files takes only files recorded as replaced (proof pages and role guides), never a vault upload.
+- No key twice in `en.json`, the command registry or the reader's list in `grants.test.ts`. The audit names and `command-inputs.ts` typecheck, which refuses a key twice in one object.
+
+**What the merge clashed on, and how it stands**
+- **`actions/files.ts`** (conflict): `openFile` now refuses all three, a customer document, a vault file and a customer's voice note.
+- **`use-open-file.ts`** (conflict): it takes both the slice's own signing action and `save`, and the queue's `onFailed`.
+- **The same file, a clash with no marker:** three tests of the queue's `my-expenses.test.tsx` failed in the first unit part, because the slice's default argument read `openFile` while the page was drawn. It is now read at the press (`95241f4d9`); no test was changed.
+- **The style rules** (conflicts in `class-rules.ts`, its test, `source-rules.test.ts`, `style-rules.test.ts` and DESIGN-SYSTEM §10): both sides' rules are kept, the slice's unknown class names and the kit's text sizes and sun. **One exemption is new:** `source-rules.test.ts` leaves `cn-classes.ts` out of the slice's rule, since that file of the queue lists tailwind-merge's kinds of class (`outline-style`, `ring-w`), which are not classes. `style-rules.test.ts` already leaves `contrast-pairs.ts` out in the same way.
+- Read and right as git merged them: `en.json`, `order-payments-panel.tsx`, `audit.ts`, `registry.ts`, `index.ts`, `command-inputs.ts`, `grants.test.ts`, `uploader.tsx`, and the numbered documents and DEPLOY.
+
+**The parts of `integrate.sh`**
+
+| Part | Last line | Steps |
+|---|---|---|
+| 1 | `INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | all rc=0 |
+| 2, first run | `INTEGRATION FAILED` | unit rc=1: the three expense tests above |
+| 2, after the fix | `INTEGRATION PARTIAL (unit)` | rc=0 |
+| 3 | `INTEGRATION PARTIAL (security dbverify)` | both rc=0 |
+| 4 | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | all rc=0 |
+
+Part 1 ran before the fix of `use-open-file.ts`; the folder's lint, that file's format and `web`'s typecheck were run again after it and passed. Parts 2 (second run), 3 and 4 and every journey ran on the fixed code.
+
+- **Unit:** 12 of 12 tasks, none from the cache: web 2,367 passed and 1 skipped (272 files), domain 4,299, contracts 382, ui 217, db 209, tokens 209, tally-connector 148 and 1 skipped, voice-agent 62, voice 51, copy-lint 20.
+- **Security:** db 3,649 (111 files), domain 2,895 (185 files), web 823 and 3 skipped (74 files), in one run on its own database. The known random clash of `promotion-path` and `agent-autonomy` did not happen.
+- **Budgets:** 137 pages within them, none raised. `/inbox` 184.1 of 193 kB, `/knowledge/playbook` 182.2 of 191, `/ask` 181.2 of 190, `/knowledge/files/[knowledgeFileId]` 180.0 of 189. The queue has already split `contract-values.ts`, so the fix round's note on the size of `/inbox` is settled.
+- **Secret scan:** 40 commits, no leaks.
+- **Document links:** `bad 1`, the run file `vs-kit.md`, linked from no document: it came with `main`, not from this slice.
+
+**Journeys:** every one, `e2e:snap` in the Linux image with `--update-snapshots=changed`, one project and one part (`E2E_PART`) at a time, each on a fresh database.
+
+| Project | Part 1 | Part 2 | Pictures written |
+|---|---|---|---|
+| desktop-light | 251 passed, 2 skipped | 244 passed | 1 |
+| desktop-dark | 243 passed, 10 skipped | 223 passed, 21 skipped | 1 |
+| phone | 243 passed, 10 skipped | 223 passed, 21 skipped | 1 |
+
+**A second pass for the pictures under the allowance.** A picture that changes by less than the allowance is not written by `changed`, so three intended changes would have stayed unrecorded ([slice-integration §10](../../runbooks/slice-integration.md#10-lessons)). In each project, on a fresh database, `ask`, `finance`, `integrations`, `playbook` and `voice` ran once more with `--update-snapshots=all` (38 passed each time), and only the listed pictures were kept. This wrote pictures; it compared none.
+
+**The fix round's list, picture by picture** (all twelve new ones opened, each measured against its old one)
+
+| Picture | Changed? | What |
+|---|---|---|
+| `agent-inbox` | yes, 3 projects | the key line's new words only; 20 px taller on the phone |
+| `ask` | yes, 3 projects | the question and the figure card have their shading |
+| `playbook` | yes, 3 projects | "A asks you first." at the end of the key line only |
+| `voice-live` | yes, 3 projects | the person's own words have their shading. On the desktops, Make drafts also loses a grey that was only the pointer resting on it in the old picture |
+| `finance-order-payments-accounts`, `finance-order-payments-converter`, `integration-health` | no, the same bytes | the class without a token did nothing, and the headings look as they did |
+
+`finance-payment-terms` was written again by the second pass with no visible difference in the two desktops, and was put back. No other picture changed, and no menu entry is new.
+
+**What an approver sees that is new**
+- **Agent Inbox:** only the suggestions they may decide themselves, and a count in the top bar that says the same. A suggestion nobody in the company could decide goes to an Executive.
+- **A, R and D ask first.** The question shows the card's own facts, and Cancel has the focus; only its button decides. The buttons on the card still decide at once.
+- **A drafted WhatsApp reply** shows the customer's message it answers, with its time, on the card, in the question and in Edit; the reply is edited in a text box.
+- **Playbook:** A asks before a rule is approved.
+- **Knowledge:** a file's page has Open file or Download file, and each opening is on the Activity log. A search can say that nothing matches.
+- **Ask the Business:** Back and a refresh return to the open conversation.
+- The new question and a card with a customer's message are in no picture; the journeys and component tests open them.
+
+**For the lead**
+- At the next merge of `main`, the number (above).
+- Seen on the way, not this slice's and not changed: in the phone's `voice-live`, old and new, the arrows of the company switcher at All companies lie under the search icon.
+- Before `VOYAGE_API_KEY` is set anywhere, `KNOWLEDGE_FARTHEST_MATCH` is measured again (DEPLOY §1), as the builder said.

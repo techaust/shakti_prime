@@ -108,8 +108,18 @@ export const UpdatePurchaseOrderInput = z
   .strict();
 export type UpdatePurchaseOrderInput = z.input<typeof UpdatePurchaseOrderInput>;
 
-/** `procurement.po.approve`. */
-export const ApprovePurchaseOrderInput = z.object({ purchaseOrderId: IdSchema }).strict();
+/**
+ * `procurement.po.approve`: the order as the approver was shown it, its total with GST (null while
+ * a line has no rate or GST rate) and when it was last written. An order that has changed since is
+ * not approved (`concurrent_change`).
+ */
+export const ApprovePurchaseOrderInput = z
+  .object({
+    purchaseOrderId: IdSchema,
+    seenTotal: MoneySchema.nullable(),
+    seenUpdatedAt: z.iso.datetime(),
+  })
+  .strict();
 export type ApprovePurchaseOrderInput = z.infer<typeof ApprovePurchaseOrderInput>;
 
 /**
@@ -353,6 +363,8 @@ const orderFields = {
   placeOfSupplyStateCode: z.string(),
   notes: z.string().nullable(),
   createdAt: z.string(),
+  /** When it was last written, which an approval names; null in the copy the PDF is printed from. */
+  updatedAt: z.string().nullable(),
 };
 
 /** A purchase order as every reader sees it (the General Manager, the Store Manager): no values. */
@@ -375,6 +387,19 @@ export const PurchaseOrderTotalsDto = z
   .strict();
 export type PurchaseOrderTotalsDto = z.infer<typeof PurchaseOrderTotalsDto>;
 
+/**
+ * What may keep the reader from approving a draft, in the order the approval asks: a line without its
+ * rate or GST rate (or no line), their own draft, a total at or above their limit. Each is the
+ * reason the approval itself refuses with.
+ */
+export const PURCHASE_ORDER_APPROVAL_HOLDS = [
+  'po_lines_incomplete',
+  'po_self_approval',
+  'po_approval_limit',
+] as const;
+export const PurchaseOrderApprovalHoldSchema = z.enum(PURCHASE_ORDER_APPROVAL_HOLDS);
+export type PurchaseOrderApprovalHold = z.infer<typeof PurchaseOrderApprovalHoldSchema>;
+
 /** A purchase order with its rates and totals: only for a reader holding `procurement.rate.read`. */
 export const PurchaseOrderWithRatesDto = z
   .object({
@@ -382,6 +407,8 @@ export const PurchaseOrderWithRatesDto = z
     lines: z.array(PurchaseOrderLineWithRateDto),
     /** Null until every line has its rate and GST rate. */
     totals: PurchaseOrderTotalsDto.nullable(),
+    /** What keeps the reader from approving this draft; empty in any other state. */
+    approvalHolds: z.array(PurchaseOrderApprovalHoldSchema),
   })
   .strict();
 export type PurchaseOrderWithRatesDto = z.infer<typeof PurchaseOrderWithRatesDto>;

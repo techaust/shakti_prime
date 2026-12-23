@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { KeysHelp } from './keys-help';
 import { NextActions, StageBoard } from './lead-board';
-import { afterSave } from './use-call-logging';
+import { afterSave } from '../calling/use-call-logging';
 
 vi.mock('../../actions/calling', () => ({ dialNumber: vi.fn(), logCall: vi.fn() }));
 
