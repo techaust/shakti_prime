@@ -7,6 +7,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { SERVER_LOG } from '../support/mail';
 import { JOURNEY_SERVER_ENV } from './server-env';
 
 const IMAGE =
@@ -31,7 +32,8 @@ if (!(await answering())) {
   // One command line through the shell, so Windows finds `next`'s launcher on the script's PATH.
   // Elsewhere the server leads its own process group, so the stop below reaches the shell's child.
   // The same settings as playwright.config.ts's own server (server-env.ts), so the journeys match.
-  app = spawn(`next start -p ${port}`, {
+  // Its output is kept, as CI keeps it, since a journey reads its own mail there (mail.ts).
+  app = spawn(`next start -p ${port} > ${SERVER_LOG} 2>&1`, {
     cwd: webDir,
     env: { ...process.env, ...JOURNEY_SERVER_ENV },
     stdio: 'ignore',

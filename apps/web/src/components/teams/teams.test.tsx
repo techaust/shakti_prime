@@ -49,7 +49,7 @@ describe('Admin › Teams', () => {
   it('says what a team does when there is none yet', () => {
     const html = screen({});
     expect(html).toContain('A team lets its team lead see the team');
-    expect(html).not.toContain('with no team');
+    expect(html).not.toContain('need a team');
   });
 
   it('names who has no team, by what it costs them, each a link to their row', () => {
@@ -71,7 +71,7 @@ describe('Admin › Teams', () => {
         },
       ],
     });
-    expect(html).toContain('2 roles with no team');
+    expect(html).toContain('2 people need a team');
     expect(html).toContain(`href="/admin/users?person=${id(1)}"`);
     expect(html.indexOf('see only their own work')).toBeLessThan(html.indexOf('Lead without'));
     expect(html.indexOf('No target can be set')).toBeLessThan(html.indexOf('Caller without'));

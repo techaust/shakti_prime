@@ -264,7 +264,7 @@ function WithoutTeam({
       className="border-warning/40 bg-warning-soft flex flex-col gap-3 rounded-lg border p-4"
     >
       <h2 id="people-without-team" className="text-h3">
-        {t('heading', { count: people.length })}
+        {t('heading', { count: new Set(people.map((p) => p.userId)).size })}
       </h2>
       {GAPS.map((gap) => {
         const rows = people.filter((p) => p.gap === gap);

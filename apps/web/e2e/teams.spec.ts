@@ -1,0 +1,226 @@
+import type { Browser, Page } from '@playwright/test';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  projectName,
+  rowOf,
+  showCompany,
+  signedInAs,
+  signedOut,
+  snap,
+  tableOrCards,
+  test,
+} from './support/fixtures';
+import { setPasswordLinkFor } from './support/mail';
+import { runLetters } from './support/run-letters';
+import { signInThroughScreens } from './support/sign-in';
+import { standInForTurnstile } from './support/turnstile';
+import { E2E_PASSWORD, SNAPSHOT_COMPANY, SNAPSHOT_TEAM } from './support/users';
+
+// Admin › Teams and the first set-up of a company (docs/03-roadmap-appendix/phase1.md §6.1). The
+// team, its people and their leads are made through the screens alone, as on the first day of a
+// real company: the seed writes nothing of them, and each person opens the link their invitation
+// mailed. They work in RCREF, where no journey counts leads or team leads.
+
+const COMPANY = 'RCREF';
+
+/** The team and the people of one run, named by the first journey for the second. */
+interface Run {
+  team: string;
+  lead: string;
+  caller: string;
+  later: string;
+}
+let run: Run;
+
+const emailOf = (name: string) => `${name.toLowerCase().replaceAll(' ', '-')}@shakti.test`;
+
+/** A mobile number no earlier run used. */
+const freshMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+
+/** Team members, narrowed to the company; the switcher keeps it for the pages after. */
+async function openAdmin(page: Page, path: '/admin/teams' | '/admin/users'): Promise<void> {
+  await page.goto(path);
+  const showing = page.getByRole('button', { name: `Showing ${COMPANY}. Choose a company` });
+  if (!(await showing.isVisible())) await showCompany(page, COMPANY);
+}
+
+/** Invites a person with a role, and with a team when one is named. */
+async function invite(page: Page, name: string, role: string, team?: string): Promise<void> {
+  await openAdmin(page, '/admin/users');
+  await page.getByRole('button', { name: 'Invite a person' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Invite a person' });
+  await dialog.getByLabel('Full name').fill(name);
+  await dialog.getByLabel('Work email').fill(emailOf(name));
+  await dialog.getByLabel(COMPANY, { exact: true }).selectOption({ label: role });
+  const choice = dialog.getByLabel(`Team in ${COMPANY}`);
+  await expect(choice).toHaveValue('');
+  if (role === 'Sales Team Lead') {
+    await expect(
+      dialog.getByText('Without a team, this person sees only their own work.'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+  }
+  if (team !== undefined) await choice.selectOption({ label: team });
+  await dialog.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** A new person's first sign-in: the password from the mailed link, then the sign-in screen. */
+async function firstSignIn(browser: Browser, name: string): Promise<Page> {
+  const context = await browser.newContext(signedOut);
+  await standInForTurnstile(context);
+  const page = await context.newPage();
+  await page.goto(await setPasswordLinkFor(emailOf(name)));
+  await page.getByLabel('New password').fill(E2E_PASSWORD);
+  await page.getByLabel('Type it again').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByText('Your password is saved. You can sign in now.')).toBeVisible();
+  await signInThroughScreens(page, emailOf(name));
+  return page;
+}
+
+async function addLead(page: Page, name: string): Promise<void> {
+  await page.goto('/leads/new');
+  await page.getByLabel('Customer name').fill(name);
+  await page.getByLabel('Mobile number').fill(freshMobile());
+  await page.getByLabel('Line of business').selectOption({ index: 1 });
+  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
+  await page.getByRole('button', { name: 'Save lead' }).click();
+  await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible();
+}
+
+test.describe('a company’s first team, made through the screens alone', () => {
+  // The second journey goes on with the first one's team; a mailed link works once.
+  test.describe.configure({ mode: 'serial', retries: 0 });
+  test.use(signedInAs('executive'));
+
+  test('a team lead sees the lead of a caller in their team, and sets them a target', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const tag = runLetters(String(Date.now()).slice(-7));
+    const mine = (what: string) => `${what} ${projectName().replace('-', ' ')} ${tag}`;
+    run = { team: mine('Team'), lead: mine('Lead'), caller: mine('Caller'), later: mine('Later') };
+
+    // The team, from the keyboard.
+    await openAdmin(page, '/admin/teams');
+    await expect(page.getByRole('heading', { name: 'Teams', level: 1 })).toBeVisible();
+    const add = page.getByRole('button', { name: 'Add a team' }).first();
+    await add.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Add a team' });
+    await expect(dialog).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await dialog.getByRole('button', { name: 'Add team' }).press('Enter');
+    await expect(dialog.getByText('Enter a name for the team.')).toBeVisible();
+    await dialog.getByLabel('Team name').fill(run.team);
+    await dialog.getByLabel('Team name').press('Enter');
+    await expect(page.getByText(`${run.team} is added.`)).toBeVisible();
+    await expect(add).toBeFocused();
+    const teams = dataGrid(page, 'Teams');
+    await expect(rowOf(teams, run.team)).toContainText('No team lead');
+
+    // Its people, by invitation.
+    await invite(page, run.lead, 'Sales Team Lead', run.team);
+    await invite(page, run.caller, 'Tele-Caller (Cold Calling)', run.team);
+    await openAdmin(page, '/admin/teams');
+    await expect(rowOf(teams, run.team)).toContainText(run.lead);
+    await rowOf(teams, run.team)
+      .getByRole('button', { name: /2 people in/ })
+      .click();
+    const people = page.getByRole('dialog', { name: `People in ${run.team}` });
+    await expect(people.getByRole('link', { name: run.caller })).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    // A person's name opens their row in Team members, ready to be changed.
+    await people.getByRole('link', { name: run.caller }).press('Enter');
+    await page.waitForURL('**/admin/users?person=*');
+    await expect(page.getByRole('button', { name: `Actions for ${run.caller}` })).toBeFocused();
+    await expect(rowOf(dataGrid(page, 'Team members'), run.caller)).toContainText(run.team);
+
+    // A team with people in it is not archived, and the refusal says how many.
+    await openAdmin(page, '/admin/teams');
+    await page.getByRole('button', { name: `Actions for ${run.team}` }).click();
+    await page.getByRole('menuitem', { name: 'Archive' }).click();
+    const archive = page.getByRole('dialog', { name: `Archive ${run.team}` });
+    await archive.getByRole('button', { name: 'Archive team' }).click();
+    await expect(archive.getByText('2 people are still in this team.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: `Actions for ${run.team}` })).toBeFocused();
+
+    // The caller adds a lead; the team lead sees it and sets the caller's target.
+    const customer = mine('Kheti');
+    const caller = await firstSignIn(browser, run.caller);
+    await addLead(caller, customer);
+    await caller.context().close();
+    const lead = await firstSignIn(browser, run.lead);
+    await lead.goto('/leads');
+    await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
+    await lead.goto('/targets');
+    const form = lead.getByRole('region', { name: 'Set a target' });
+    await form.getByLabel('For', { exact: true }).selectOption({ label: run.caller });
+    await form.getByLabel('What to count').selectOption({ label: 'Calls' });
+    await form.getByLabel('Every', { exact: true }).selectOption({ label: 'Day' });
+    await form.getByLabel('Target', { exact: true }).fill('10');
+    await form.getByRole('button', { name: 'Save target' }).click();
+    await expect(lead.getByText('The target is saved.')).toBeVisible();
+    await expect(rowOf(tableOrCards(lead, 'Targets in force today'), run.caller)).toBeVisible();
+    await lead.context().close();
+  });
+
+  test('a lead added before the caller had a team is seen once they are in it', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    await invite(page, run.later, 'Tele-Caller (Cold Calling)');
+    const customer = `Early ${run.later}`;
+    const caller = await firstSignIn(browser, run.later);
+    await addLead(caller, customer);
+    await caller.context().close();
+
+    // Out of the team lead's sight, and the Executive is told why a target cannot be set.
+    const context = await browser.newContext(signedOut);
+    await standInForTurnstile(context);
+    const lead = await context.newPage();
+    await signInThroughScreens(lead, emailOf(run.lead));
+    await lead.goto('/leads');
+    await expect(dataGrid(lead, 'Leads')).toBeVisible();
+    await expect(lead.getByText(customer)).toHaveCount(0);
+    await openAdmin(page, '/admin/teams');
+    const without = page.getByRole('region', { name: /needs? a team/ });
+    await expect(without.getByText('No target can be set for them')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await without.getByRole('link', { name: run.later }).click();
+
+    // Change roles: the role stays, the team is chosen, and the form says what goes along.
+    await page.getByRole('button', { name: `Actions for ${run.later}` }).click();
+    await page.getByRole('menuitem', { name: 'Change roles' }).click();
+    const dialog = page.getByRole('dialog', { name: `Change roles for ${run.later}` });
+    await dialog.getByLabel(`Team in ${COMPANY}`).selectOption({ label: run.team });
+    await expect(dialog.getByText('Their 1 open lead goes along')).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await dialog.getByRole('button', { name: 'Save roles' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(rowOf(dataGrid(page, 'Team members'), run.later)).toContainText(run.team);
+
+    await lead.goto('/leads');
+    await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
+    await context.close();
+  });
+});
+
+test.describe('the Teams page of the snapshot company', () => {
+  test.use(signedInAs('executive'));
+
+  // Only the seed writes to this company (users.ts), so the picture shows its own rows.
+  test('lists its team and who has none', async ({ page }) => {
+    await page.goto('/admin/teams');
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(dataGrid(page, 'Teams').getByText(SNAPSHOT_TEAM.name)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Geeta Kumari' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'teams');
+  });
+});

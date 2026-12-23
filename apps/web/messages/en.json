@@ -2318,7 +2318,7 @@
       "actions": "Actions"
     },
     "without": {
-      "heading": "{count, plural, one {1 role with no team} other {# roles with no team}}",
+      "heading": "{count, plural, one {1 person needs a team} other {# people need a team}}",
       "sees_own_work": "Without a team, these people see only their own work:",
       "no_target": "These people take calls. No target can be set for them until they are in a team:",
       "roleIn": "{role}, {company}"
