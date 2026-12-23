@@ -4,9 +4,9 @@
 |---|---|
 | Branch | `fix/fu-visits-end` on GitHub, from `main` once fu-projects-truth is on it |
 | Tier | A: a definer the workers call, and two AI agents' visits |
-| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; early check built by seat 16 (lane 635), Opus 5.6 at high, 23-12-2026 |
-| State | early check: points 1, 3 and 4 built, point 2 to come |
-| Next step | the lead reads the early check, then point 2 and the journeys |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; early check built by seat 16 (lane 635) and the rest by the same seat (lane 661), Opus 5.6 at high, 23-12-2026 |
+| State | built: all four points and the journeys |
+| Next step | its review |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -148,5 +148,68 @@ The slot's own database (54331) had recorded the migration while its file was st
 #### Not done
 - Point 2 and the journeys. Until then the Cancel project questions still say that booked visits stay, which is no longer true, so this branch must not merge before that stage. The journeys that read those words or a visit after a project's end may need changing then.
 - Skills: none loaded with the Skill tool (the brief names none); `.claude/skills/add-command/SKILL.md` was read as a file.
+
+### 23-12-2026, seat 16 (lane 661): done
+Point 2 and the journeys are built, so all four points are. Built by Opus 5.6 at high, in the cloud. `origin/fix/fu-imports-truth` (`a75669fcd`) is taken in by a merge commit; the migration moved from 0422 to 0425, after its last one (0424), and `pnpm db:generate` reports no changes.
+
+**The two redefined functions against the queue's newest versions:** `app.schedule_slots_guard()` was last defined in 0418 and `app.visit_offer_choose()` in 0330; no migration of the queue redefines either after that. Compared by script: no line removed in either, 22 added in the first and 5 in the second, all of this slice. Nothing of the queue is dropped.
+
+#### What is built
+**The number in the questions is the one that will really be cancelled.**
+- `visitsToCome()` (`packages/domain/src/queries/projects/project-visits.ts`) counts the visits still to come and how many of them are confirmed, with the same rule as `app.cancel_visits_of_ended_project()`. It is for a person who reads every project of the company (`projects.read` for the company), since row security would hide visits from anyone else and make the number wrong.
+- The questions read it **when they open**, never from the page (`apps/web/src/components/projects/visits-to-come.tsx`): Cancel project and Complete project of a standard project, and Cancel project and Record the subsidy of a PM Surya Ghar one. Until it is read, the line says "Checking which visits are still to come." and the button waits.
+- The number goes back with the command (`seenVisits`), and `cancelVisitsToCome()` compares it with what it has just cancelled, in the same transaction and with the project held. When either number differs, the end is refused with `project_visits_changed` and nothing is saved.
+- **What the person sees when it changes before they press:** "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again." The question stays open, keeps the reason typed, and shows the new number, read again. A second press ends the project.
+- If the number cannot be read, the reason is shown, the line says what happens without a number, and the project can still be ended.
+
+**The words** (`projects.endVisits` in `en.json`): none, one or several visits, and who is told: all, some or none of them, since only the people of a confirmed visit are told. For example: "The 3 visits still to come are cancelled. One is confirmed, and its engineer or crew is told." The hold question says "The project keeps its visits while it is on hold."
+
+**The page of an ended project** still names each visit left booked. Its last sentence now speaks of one or several: "This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going."
+
+**A visit's cancel reason is printed on no screen,** so there is nowhere to show "The project was cancelled": I searched `apps/web` and `apps/field`, and the only match for a visit is the label of the field a person types a reason into (`slot-dialog.tsx:238`). A cancelled visit is on no board and in no list. No sentence was added to the catalogue that nothing would show.
+
+#### Tests, and what they did without the change
+| Tests | Without the change |
+|---|---|
+| `packages/domain/tests/commands/project-end-visits.test.ts`, 11 new (46 in all): for each of the five ways a person ends a project, the question with none and with every kind of visit, then ended with that number; the end refused when a visit was confirmed or added meanwhile, with nothing saved, then going through on the new number; who may read the number | With the comparison switched off, the 5 refusals failed. With the count not looking at the start time, the 5 counts failed. Who may read it has no old code |
+| `apps/web/src/components/projects/visits-to-come.test.tsx`, 10: each sentence, no number while it is read, and the sentence when it cannot be read | With the old `en.json`, all 10 failed |
+| `schedule.test.tsx`, the ended project's page, with one and two visits | Failed with the old `en.json` |
+| Journeys `project-visits`, `projects`, `subsidy` and `project-handover` | They look for the new sentences, which the old build does not have; not run against it |
+
+**The journey of the brief** (`project-visits.spec.ts`): a visit booked with a crew for tomorrow; the question names it; a second visit is booked in another tab, so the answer is refused and the question says two; the project is cancelled; its page and tomorrow's board no longer show the visit; the crew's member signs in and finds two notices, "A visit of yours was cancelled". It uses the crew and not the Field Engineer, because booking someone puts them on the project, and that added a row to the picture of the engineer's project list. An engineer's own notice is covered on real Postgres.
+
+#### Journeys, on 54331 before any suite, in the Linux image
+Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visits`, `project-handover` and `field-notices`, one project and one part at a time.
+| Project | Result |
+|---|---|
+| desktop-dark | part 1: 20 passed; part 2: 42 passed |
+| phone | part 1: 20 passed; part 2: 42 passed |
+| desktop-light | part 1: 20 passed. Part 2, last run: 40 passed, 1 flaky, **1 failed** (`visits.spec.ts`) |
+
+- **The failure on desktop-light comes from running again on one database:** that journey asks for exactly one confirmation in the customer's chat, and the chat keeps those of earlier runs (three after three runs, one from each, read in the table). It passed in the first run. The same goes for `orchestrator.spec.ts` "finds the late step's notice", which passed in the first run on dark and phone and failed when I ran it again to check the pictures, on finding the earlier run's notice too. Neither can be shown green a second time without emptying 54331, which I did not ask for.
+- **Pictures:** `project-hold-dialog` is made again for the new sentence and `project-cancel-visits-dialog` is new, for the three projects. I looked at each, and each matched in a run that writes none.
+- The whole set of journeys was not run, only these eight specs.
+
+#### Checks
+| Check | Result |
+|---|---|
+| Full security suite on its own database (54340) | running; its result follows in the last report |
+| Unit tests | domain 4,300, contracts 378, db 208, web 2,014 passed and 1 skipped, tally-connector 148 and 1 skipped, ui 122, tokens 146, voice 51, voice-agent 62, copy-lint 20 |
+| `pnpm typecheck`, `pnpm lint` (whole repository), `format:check`, `copy-lint`, the document links | passed |
+| `db:generate`, `db:docs`, `machines:docs` | no changes; nothing left to commit |
+| `pnpm build`, `pnpm --filter web js-budget` | passed; every page within its budget (137) |
+
+#### Plan
+`visitsToCome()` as a Project Manager under the policies, on the project with the most visits (90; 38,120 visits in the table, `schedule-explain.ts`): `projects_pkey`, then a bitmap scan on `schedule_slots_project_idx`, 95 buffers, 0.15 ms.
+
+#### Assumptions, for the lead
+- **The end is refused when the number changed,** rather than ended with a corrected message after it: the person agrees to what really happens. A visit that starts while the question is open also changes the number.
+- **Record the subsidy has the line too.** The brief names three questions, but this one completes the project and cancels its visits.
+- **`seenVisits` may be left out,** and then nothing is compared, as for a caller who was shown no number.
+- **Outside the owned list:** `apps/web/e2e/project-handover.spec.ts` (one line, the Complete question), the seed (the crews' people of this journey get a password), the ended project's sentence in `schedule.test.tsx`, and one line of `docs/03-roadmap-appendix/phase4.md` §7.2.
+
+#### Not done
+- Cancelling an order also cancels its project's visits, through the worker. The order's own question says nothing of the project or its visits, today as before; the brief does not name it.
+- Skills: none loaded with the Skill tool (the brief names none).
 
 ## Review
