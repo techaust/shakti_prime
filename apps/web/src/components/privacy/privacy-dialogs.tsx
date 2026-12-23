@@ -46,7 +46,8 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import type { Chosen } from './erasure-choices';
-import { useAnswerDraft, usePrivacyText } from './use-privacy-text';
+import { useAnswerDraft } from './use-answer-draft';
+import { usePrivacyText } from './use-privacy-text';
 
 /** A dialog of Admin › Privacy, opened from a button and closed back to it. */
 function Frame({

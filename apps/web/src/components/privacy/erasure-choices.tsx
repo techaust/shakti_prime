@@ -17,7 +17,7 @@ import { PlayRecording } from '../calling/play-recording';
 import { useOpenDocument } from '../documents/use-open-document';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
-import { usePrivacyText } from './use-privacy-text';
+import { useItemText } from './use-item-text';
 
 /** Longer words are cut here, with the whole of them behind one press. */
 const SHOWN_WORDS = 240;
@@ -63,7 +63,7 @@ function Row({
   onChoose: (choice: PrivacyItemChoice) => void;
 }) {
   const t = useTranslations('privacy.choices');
-  const words = usePrivacyText();
+  const words = useItemText();
   const paper = useOpenDocument();
   const key = privacyItemKey(item);
   const company = item.entityId === null ? undefined : companies[item.entityId];
@@ -71,7 +71,7 @@ function Row({
   const day = formatDate(item.at);
   // What a screen reader hears before Keep and Erase: enough to tell this record from the next.
   const what = [t(`one.${item.kind}`), detail, day, item.text?.slice(0, 80)]
-    .filter((x) => x !== undefined && x !== null && x !== '')
+    .filter((x) => x !== undefined && x !== '')
     .join(', ');
   return (
     <li

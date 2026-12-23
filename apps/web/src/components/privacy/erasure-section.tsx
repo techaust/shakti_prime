@@ -67,6 +67,9 @@ export function ErasureSection({
                 }}
               />
             )}
+            {canWrite && inHand ? (
+              <p className="text-text-muted text-sm">{t('erasure.answerAfter')}</p>
+            ) : null}
           </>
         )}
       </Frame>

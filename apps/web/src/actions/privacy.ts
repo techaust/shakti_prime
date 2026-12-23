@@ -181,13 +181,13 @@ export async function choosePrivacyItem(
     const principal = await signedIn();
     const input = parseInput(ChoosePrivacyItemInput, rawInput);
     const meta = await requestMeta();
-    return (await executeCommand(
+    return executeCommand(
       principal,
       { entityIds: principal.entityIds, requestId: meta.requestId },
       chooseCommand,
       input,
       commandOptions(meta, idempotencyKey),
-    )) as PrivacyItemChosenDto;
+    );
   });
 }
 
