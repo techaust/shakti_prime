@@ -1,4 +1,8 @@
-import { DomainError, IMPLEMENTED_IMPORT_KINDS, type ImplementedImportKind } from '@shakti/contracts';
+import {
+  DomainError,
+  IMPLEMENTED_IMPORT_KINDS,
+  type ImplementedImportKind,
+} from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { checkPermission } from '../../command/run-command';
 import { assertImportKindRights } from '../../commands/imports/kind-rights';

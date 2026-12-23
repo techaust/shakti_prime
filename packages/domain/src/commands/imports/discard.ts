@@ -4,13 +4,7 @@ import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
 import { importJobMachine } from '../../state-machines/machines/import-job';
 import { assertImportKindRights } from './kind-rights';
-import {
-  assertEntityInScope,
-  implementedKind,
-  jobState,
-  loadJob,
-  toImportJobDto,
-} from './shared';
+import { assertEntityInScope, implementedKind, jobState, loadJob, toImportJobDto } from './shared';
 
 /**
  * `imports.job.discard` (vs-buying, audit P32): an import nothing was added from yet is thrown

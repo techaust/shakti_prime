@@ -301,12 +301,9 @@ export async function getImportReadyFile(
     const principal = await signedIn();
     const { kind } = parseInput(ImportReadyFileInput, rawInput);
     const { requestId } = await requestMeta();
-    const kinds = await executeQuery(
-      principal,
-      { requestId },
-      (ctx) => listImportKindsQuery(ctx),
-      { name: 'getImportReadyFile' },
-    );
+    const kinds = await executeQuery(principal, { requestId }, (ctx) => listImportKindsQuery(ctx), {
+      name: 'getImportReadyFile',
+    });
     if (!kinds.includes(kind)) {
       throw new DomainError('forbidden', `no import of ${kind} for this person`, { kind });
     }

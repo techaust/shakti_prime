@@ -172,9 +172,9 @@ describe('who may throw an import away', () => {
     const theirs = await createTestPrincipal('general_manager', [2]);
     const job = await uploaded(theirs, 'leads', 2);
     await expect(run(gm, discardImportJob, ref(job))).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(
-      run(gm, discardImportJob, { entityId: 1, jobId: job.id }),
-    ).rejects.toMatchObject({ code: 'not_found' });
+    await expect(run(gm, discardImportJob, { entityId: 1, jobId: job.id })).rejects.toMatchObject({
+      code: 'not_found',
+    });
     await expect(
       asPrincipal(gm, ({ tx }) =>
         tx.execute(sql`select app.discard_import_job(2::smallint, ${job.id}::uuid)`),
@@ -195,7 +195,13 @@ describe('who may throw an import away', () => {
 
   it('asks the rights of the kind: opening stock, vendors and items by an Executive, not a General Manager', async () => {
     const everywhere: Principal = { ...executive, entityIds: [...ALL_ENTITY_IDS] };
-    for (const kind of ['opening_stock', 'vendors', 'items', 'installed_base', 'pin_codes'] as const) {
+    for (const kind of [
+      'opening_stock',
+      'vendors',
+      'items',
+      'installed_base',
+      'pin_codes',
+    ] as const) {
       const job = await uploaded(everywhere, kind);
       await expect(run(gm, discardImportJob, ref(job)), kind).rejects.toMatchObject({
         code: 'forbidden',
@@ -225,39 +231,42 @@ describe('what throwing an import away does', () => {
     ['uploaded', () => uploaded()],
     ['mapped', () => mapped()],
     ['previewed', () => previewed()],
-  ] as const)('clears the rows of one that is %s at once, and keeps its counts', async (state, make) => {
-    const job = await make();
-    expect(job.state).toBe(state);
-    expect(await kept(job.id)).toMatchObject({ rows: 3, said: 3 });
-    const before = await asPrincipal(gm, (ctx) => getImportReconciliation(ctx, ref(job)));
+  ] as const)(
+    'clears the rows of one that is %s at once, and keeps its counts',
+    async (state, make) => {
+      const job = await make();
+      expect(job.state).toBe(state);
+      expect(await kept(job.id)).toMatchObject({ rows: 3, said: 3 });
+      const before = await asPrincipal(gm, (ctx) => getImportReconciliation(ctx, ref(job)));
 
-    const gone = await run(gm, discardImportJob, ref(job));
-    expect(gone).toMatchObject({
-      state: 'discarded',
-      totalRows: 3,
-      validRows: job.validRows,
-      invalidRows: job.invalidRows,
-      committedRows: 0,
-    });
-    expect(gone.purgedAt).not.toBeNull();
-    expect(await kept(job.id)).toEqual({ rows: 3, said: 0, job: 'discarded', purged: true });
+      const gone = await run(gm, discardImportJob, ref(job));
+      expect(gone).toMatchObject({
+        state: 'discarded',
+        totalRows: 3,
+        validRows: job.validRows,
+        invalidRows: job.invalidRows,
+        committedRows: 0,
+      });
+      expect(gone.purgedAt).not.toBeNull();
+      expect(await kept(job.id)).toEqual({ rows: 3, said: 0, job: 'discarded', purged: true });
 
-    // Every reader finds the same: no cell of the file is left for anyone.
-    for (const reader of [gm, colleague, { ...executive, entityIds: [1] }]) {
-      const page = await asPrincipal(reader, (ctx) =>
-        listImportRows(ctx, { ...ref(job), limit: 50 }),
-      );
-      expect(page.rows.map((r) => r.raw)).toEqual([{}, {}, {}]);
-      expect(page.customers).toEqual({});
-      expect((await asPrincipal(reader, (ctx) => getImportJob(ctx, ref(job)))).state).toBe(
-        'discarded',
-      );
-    }
-    const after = await asPrincipal(gm, (ctx) => getImportReconciliation(ctx, ref(job)));
-    expect({ ...after, state: before.state }).toEqual(before);
-    const list = await asPrincipal(gm, (ctx) => listImportJobs(ctx, { entityId: 1, limit: 25 }));
-    expect(list.items.find((j) => j.id === job.id)?.state).toBe('discarded');
-  });
+      // Every reader finds the same: no cell of the file is left for anyone.
+      for (const reader of [gm, colleague, { ...executive, entityIds: [1] }]) {
+        const page = await asPrincipal(reader, (ctx) =>
+          listImportRows(ctx, { ...ref(job), limit: 50 }),
+        );
+        expect(page.rows.map((r) => r.raw)).toEqual([{}, {}, {}]);
+        expect(page.customers).toEqual({});
+        expect((await asPrincipal(reader, (ctx) => getImportJob(ctx, ref(job)))).state).toBe(
+          'discarded',
+        );
+      }
+      const after = await asPrincipal(gm, (ctx) => getImportReconciliation(ctx, ref(job)));
+      expect({ ...after, state: before.state }).toEqual(before);
+      const list = await asPrincipal(gm, (ctx) => listImportJobs(ctx, { entityId: 1, limit: 25 }));
+      expect(list.items.find((j) => j.id === job.id)?.state).toBe('discarded');
+    },
+  );
 
   it('leaves one audit row and one event, with counts and no cell of the file', async () => {
     const job = await previewed();
@@ -300,9 +309,9 @@ describe('what throwing an import away does', () => {
   it('ends the import: it is not matched, checked, added or undone after', async () => {
     const job = await previewed();
     await run(gm, discardImportJob, ref(job));
-    await expect(
-      run(gm, mapImportJob, { ...ref(job), mapping: LEADS }),
-    ).rejects.toMatchObject(refused('import_job_state'));
+    await expect(run(gm, mapImportJob, { ...ref(job), mapping: LEADS })).rejects.toMatchObject(
+      refused('import_job_state'),
+    );
     for (const command of [previewImportJob, commitImportJob, rollbackImportJob]) {
       await expect(run(gm, command, ref(job)), command.name).rejects.toMatchObject(
         refused('import_job_state'),

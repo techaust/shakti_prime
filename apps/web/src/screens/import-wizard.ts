@@ -286,13 +286,7 @@ const HEADINGS: Record<ImportField, readonly string[]> = {
     'creditdays',
     'credit',
   ],
-  leadTimeDays: [
-    'leadtime',
-    'leadtimedays',
-    'deliverydays',
-    'deliverytime',
-    'deliverytimeindays',
-  ],
+  leadTimeDays: ['leadtime', 'leadtimedays', 'deliverydays', 'deliverytime', 'deliverytimeindays'],
   personName: ['contactperson', 'person', 'personname', 'contactname', 'personsname'],
   personRole: ['designation', 'role', 'personrole', 'personsrole'],
   personPhone: [

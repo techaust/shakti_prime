@@ -20,30 +20,39 @@ async function readBack(kind: ImplementedImportKind) {
 }
 
 describe('the ready-made file of each kind', () => {
-  it.each(IMPLEMENTED_IMPORT_KINDS)('holds one line of headings for %s and nothing else', (kind) => {
-    const text = file(kind);
-    expect(text.startsWith('\uFEFF')).toBe(true);
-    expect(text.endsWith('\r\n')).toBe(true);
-    expect(text.slice(1).trimEnd().split('\r\n')).toHaveLength(1);
-    // Every field of the kind, once: a field added to the contract is in the file too.
-    expect([...IMPORT_FIELDS_BY_KIND[kind]].sort()).toEqual([...IMPORT_FIELDS[kind]].sort());
-  });
+  it.each(IMPLEMENTED_IMPORT_KINDS)(
+    'holds one line of headings for %s and nothing else',
+    (kind) => {
+      const text = file(kind);
+      expect(text.startsWith('\uFEFF')).toBe(true);
+      expect(text.endsWith('\r\n')).toBe(true);
+      expect(text.slice(1).trimEnd().split('\r\n')).toHaveLength(1);
+      // Every field of the kind, once: a field added to the contract is in the file too.
+      expect([...IMPORT_FIELDS_BY_KIND[kind]].sort()).toEqual([...IMPORT_FIELDS[kind]].sort());
+    },
+  );
 
-  it.each(IMPLEMENTED_IMPORT_KINDS)('is read back whole for %s, no column left out', async (kind) => {
-    const parsed = await readBack(kind);
-    expect(parsed.columns).toEqual(IMPORT_FIELDS_BY_KIND[kind].map(heading));
-    expect(parsed.leftOutColumns).toEqual([]);
-    expect(parsed.rows).toHaveLength(1);
-  });
+  it.each(IMPLEMENTED_IMPORT_KINDS)(
+    'is read back whole for %s, no column left out',
+    async (kind) => {
+      const parsed = await readBack(kind);
+      expect(parsed.columns).toEqual(IMPORT_FIELDS_BY_KIND[kind].map(heading));
+      expect(parsed.leftOutColumns).toEqual([]);
+      expect(parsed.rows).toHaveLength(1);
+    },
+  );
 
-  it.each(IMPLEMENTED_IMPORT_KINDS)('is matched by itself for %s, each column to its field', async (kind) => {
-    const { columns } = await readBack(kind);
-    const guessed = guessColumns(columns, kind);
-    expect(guessed).toEqual(
-      Object.fromEntries(IMPORT_FIELDS_BY_KIND[kind].map((field) => [field, heading(field)])),
-    );
-    expect(mappingProblems({ columns: guessed, defaults: {} }, kind)).toEqual({});
-  });
+  it.each(IMPLEMENTED_IMPORT_KINDS)(
+    'is matched by itself for %s, each column to its field',
+    async (kind) => {
+      const { columns } = await readBack(kind);
+      const guessed = guessColumns(columns, kind);
+      expect(guessed).toEqual(
+        Object.fromEntries(IMPORT_FIELDS_BY_KIND[kind].map((field) => [field, heading(field)])),
+      );
+      expect(mappingProblems({ columns: guessed, defaults: {} }, kind)).toEqual({});
+    },
+  );
 
   it('writes no heading a spreadsheet reads as a formula', () => {
     for (const kind of IMPLEMENTED_IMPORT_KINDS) {

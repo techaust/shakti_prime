@@ -336,7 +336,7 @@ export function OutcomePanel({
         ? t('done.rolledBackTitle')
         : job.state === 'discarded'
           ? t('done.discardedTitle')
-        : t('done.title', { kind });
+          : t('done.title', { kind });
   const intro =
     job.state === 'failed' ? (
       <>
