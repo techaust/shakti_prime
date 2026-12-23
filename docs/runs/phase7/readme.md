@@ -5,7 +5,7 @@ One file per slice, `docs/runs/phase7/<slug>.md`, kept as [the Phase 3 run files
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
 - [The push from 23-12-2026](push-plan.md): its slices, the order of the merges and the follow-ups sorted; [the visual audit](ux-audit.md) and the `fu-*` slices are named there; [the visual build](visual-build.md): its rules, its slices and the 10/10 checklist.
-- The push's slices merged or in the merge queue: [fu-dev-scripts](fu-dev-scripts.md) (the integration, drill, watcher, renumbering and load scripts, and the client's progress page).
+- The push's slices merged or in the merge queue: [fu-dev-scripts](fu-dev-scripts.md) (the integration, drill, watcher, renumbering and load scripts, and the client's progress page), [fu-visits-race](fu-visits-race.md) (two picks of a visit at once).
 - [sr1-sessions-lockout](sr1-sessions-lockout.md) (SR1 part three: 12-hour sessions and the account-wide sign-in cap) and `g7-go-live` (the go-live pack, once every other slice has merged); STATUS has each one's state.
 
 ## Merged

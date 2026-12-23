@@ -39,9 +39,14 @@ async function checkIn(
     time: string;
     review: boolean;
     type?: 'office_in' | 'office_out';
+    /** Sent by a phone whose location was off. */
+    unplaced?: boolean;
   },
 ): Promise<void> {
   const [event, selfie] = [newId(), newId()];
+  const [lat, lng, accuracy, distance] = spec.unplaced
+    ? [null, null, null, null]
+    : [28.0229, 73.3119, 12, spec.review ? 850 : 20];
   await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                              status, created_by)
           values (${selfie}, ${J.entityId}, 'attendance_selfie', 'journeys',
@@ -51,8 +56,8 @@ async function checkIn(
                                          accuracy_m, distance_m, within_geofence, needs_review,
                                          selfie_file_id, created_by)
           values (${event}, ${J.entityId}, ${spec.employee}, ${spec.type ?? 'office_in'},
-                  ${`${spec.day}T${spec.time}:00+05:30`}, 28.0229, 73.3119, 12,
-                  ${spec.review ? 850 : 20}, ${!spec.review}, ${spec.review}, ${selfie},
+                  ${`${spec.day}T${spec.time}:00+05:30`}, ${lat}, ${lng}, ${accuracy},
+                  ${distance}, ${!spec.review}, ${spec.review}, ${selfie},
                   ${spec.userId})`;
 }
 
@@ -139,13 +144,15 @@ export async function ensureAttendanceJourneys(ids: {
           time: J.waitingAt,
           review: true,
         });
-        // The lead's own check-in waiting on the same day: he sees it and may not decide it.
+        // The lead's own check-in waiting on the same day, sent with no place: he sees it and may
+        // not decide it.
         await checkIn(tx, {
           employee: lead,
           userId: ids.teamLead,
           day: d.waiting,
           time: J.waitingAt,
           review: true,
+          unplaced: true,
         });
       }
     }),

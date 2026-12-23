@@ -13,6 +13,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { loadProjectDocumentAsks } from '../../../../../actions/document-collection';
 import { getProject } from '../../../../../actions/projects';
+import { projectVisits } from '../../../../../actions/schedule';
 import { ProjectDocuments } from '../../../../../components/documents/project-documents';
 import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
 import { getProjectHandover } from '../../../../../actions/project-handover';
@@ -31,6 +32,7 @@ import { JobCostsTabSummary } from '../../../../../components/finance/job-costs-
 import { QcPanel } from '../../../../../components/projects/qc-panel';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
+import { ProjectVisits } from '../../../../../components/projects/project-visits';
 // J4 PM Surya Ghar
 import { SubsidyTab } from '../../../../../components/projects/subsidy-tab';
 import { FailureMessage } from '../../../../../components/screens/failure';
@@ -47,6 +49,7 @@ import {
   type ProjectTab,
 } from '../../../../../screens/projects';
 import { firstFailure } from '../../../../../screens/result';
+import { bookVisitHref } from '../../../../../screens/schedule';
 
 export const dynamic = 'force-dynamic';
 
@@ -338,7 +341,10 @@ export default async function ProjectPage({
     notFound();
   }
   if (!principal.entityIds.includes(entityId)) notFound();
-  const result = await getProject({ entityId, projectId });
+  const [result, visits] = await Promise.all([
+    getProject({ entityId, projectId }),
+    projectVisits({ entityId, projectId }),
+  ]);
   if (!result.ok && ['project_missing', 'forbidden'].includes(result.error)) notFound();
   const t = await getTranslations('projects');
   if (!result.ok) {
@@ -473,12 +479,22 @@ export default async function ProjectPage({
       {project.flow === 'surya_ghar' ? (
         <p className="text-text-muted">{t('page.suryaGhar')}</p>
       ) : null}
-      {/* J9: its visits are booked on the visit schedule, from the steps waiting for a visit. */}
-      {project.state === 'active' &&
+      {/* J5: which visit is booked, with whom and when; an ended project names any left booked. */}
+      {visits.ok ? (
+        <ProjectVisits
+          visits={visits.data}
+          ended={project.state === 'completed' || project.state === 'cancelled'}
+        />
+      ) : (
+        <FailureMessage failure={firstFailure(visits)} />
+      )}
+      {/* J9: its visits are booked on the visit schedule, whose form opens with it chosen. */}
+      {visits.ok &&
+      visits.data.next !== null &&
       hasGrant(principal.permissions, 'projects.schedule.write', 'entity') ? (
         <p>
           <Link
-            href={`/projects/schedule?company=${String(entityId)}&tab=queue` as Route}
+            href={bookVisitHref(entityId, project.id)}
             className="text-accent-text hover:underline"
           >
             {t('page.visitScheduleLink', { projectNo: project.projectNo })}
