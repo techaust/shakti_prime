@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write. It becomes A if the lead keeps a read across companies (point 21) (lead to confirm). The marks (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money` |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 10 (lane 546), Opus 5.6; built by seat 17 (lane 706), Opus 5.6 at high |
-| State | early check being built |
+| State | early check reported; no screen built |
 | Next step | the lead reads the early check; the screens wait for vs-shell |
 
 ## Brief
@@ -163,5 +163,71 @@ Each journey does the screen's main work, with axe, and takes its pictures in li
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 17 (lane 706), in the cloud: early check
+The ten reads of part 1, with their contracts, tests and figures. **No screen, no command, no policy, no migration and no index.** Part 2 moved whole to [vs-people](vs-people.md). `feat/vs-shared` and `main` (1d9eade01) are merged in.
+
+**For the lead first**
+1. **"Over budget" (read 10) is a meaning I had to fix in code.** A job is over when it has a budget with every item costed and its material cost is more than that budget. A job with no budget, or with an item not costed, is never over. It is what this brief and vs-insight's both say, and it is one rule, `overBudget()` in `packages/domain/src/finance/job-cost.ts`, for vs-insight to use too.
+2. **A month's stock value (read 8) will miss 300 ms on a large ledger.** It took 183 ms at p95 at 100,000 movements; the same valuation took 2,169 ms at two million ([stock](../../04-architecture-appendix/stock.md)). It is asked once, before a person records a month. I left it as the command works it out.
+3. **A claim shows "within its limits" only when every spend has a limit.** No limit is set today, so the field is false for every claim until the client sets them.
+
+**The reads** (`packages/domain/src/queries`, contracts in `packages/contracts/src/finance`)
+
+| # | Read | Where | p95 at volume, worst of the pools and roles measured |
+|---|---|---|---|
+| 1 | `listPaymentsDue` | `finance/payments-due.ts` | 104 ms; a name searched 224 ms; a phone 168 ms |
+| 2 | `readCustomerDues` | the same | 23 ms |
+| 3 | `readCustomerReach` | the same | 16 ms for 50 customers |
+| 4 | `countExpenseClaims`; `listExpenseClaims` with `others`, `categories`, `withinLimits` | `finance/expense-approval.ts` | 17 ms; 16 ms |
+| 5 | `readTallyWorkCounts` | `finance/tally-work.ts` | 9 ms |
+| 6 | `readReconVoucher`; `searchReconOrders` | `finance/reconciliation.ts` | 83 ms; 172 ms |
+| 7 | `readTallyLastRead` | `finance/tally-work.ts` | 3 ms |
+| 8 | `readMonthStockValue` | `finance/stock-valuation.ts` | 183 ms at 100,000 movements |
+| 9 | `listHeldTallyVouchers`, each record with its order | `tally/connector.ts` | 65 ms |
+| 10 | `listJobsOverBudget` | `finance/job-costs.ts` | 81 ms for a month; 157 ms for a year of 30,000 jobs |
+
+The method, the data and the full table are in [finance](../../04-architecture-appendix/finance.md#the-money-screens-reads-vs-money). Two reads were slower at first and were changed: Tally work's counts (243 ms) and the search by digits (295 ms). **The figures are of the code before `main` was last merged in**, and were not taken again after it. The volume rows were made and removed by a script outside the repository, and a count found none of them left.
+
+What counts as owed is now one rule, `OPEN_PAYMENT` (`finance/open-payments.ts`), used by the ageing view too; its answers are unchanged.
+
+**Tests added:** `tests/queries/payments-due.test.ts` (16), `tests/queries/jobs-over-budget.test.ts` (5); in `tests/commands`: expense-approval 4, reconciliation 6, stock-valuation 5; unit tests of `overBudget()` 3. Each read has its denied and wrong-company case and its entry in the reader parity and the Phase 5 DTO sweep. Reads 1 to 4 have a narrower-scope case; reads 5 to 10 ask permissions held only for a whole company, so there is none narrower to test. The held records' order is asserted in the tests that were there.
+
+**Checks**
+
+| Check | Commit | Result |
+|---|---|---|
+| Typecheck of contracts, db, domain, web | a048917e5; domain again on ca1536cae | passed |
+| Unit tests | a048917e5 (its code) | contracts 382, db 209, domain 4,390, copy lint 20, web 2,452 passed and 1 skipped |
+| `pnpm lint`, whole repository | a048917e5; the one file changed since again on ca1536cae | passed |
+| `pnpm copy-lint`, `pnpm format:check` | a048917e5 (its code) | passed |
+| `pnpm test:security`, first full run | a048917e5 | db 3,652 and domain 2,971 passed; web 813 passed, **2 failed**, 3 skipped |
+| The two failing files after the fix | ca1536cae's change | reconciliation 36, jobs-check 12 passed |
+| `pnpm test:security`, second full run | ca1536cae | **stopped in db:** 3,630 passed, 22 not run, 1 file failed |
+| Domain and web suites, run by hand after it | ca1536cae | domain 2,969 passed, **2 failed**; web 813 passed, **2 failed**, 3 skipped |
+| `check-doc-links.py` | the report's commit | one orphan, `vs-kit.md`, there before this slice |
+
+**The whole security suite has not passed in one run on the final code (ca1536cae). It needs one run on a fresh database, in the lead's hands or CI's.**
+- **The first run's two failures were this slice's fault, and are fixed.** The new last-read test left its Tally book marked as gone back, so the hourly check in the web suite raised one alert more. The test now puts the book back as it found it. That test file is the only change between the two commits. The two rows my earlier runs had left were set back by hand in this slot's database.
+- **The later failures come from the database's age, not from the code.** Each of these files passed in the first run, and I deleted no rows to make them pass:
+  - `lead-anonymise` (db) could not delete its price list: `duplicates.test.ts` and `dcr-loan-gates.test.ts` take any price list (`limit 1`), and had put quotes on it.
+  - `collections` (domain), 2 tests: the reminder list stops at 200, and four runs of the reconciliation tests had filled it. This slice's tests add about a dozen orders to that company in each run.
+  - `orchestrator-scan` (web) stopped at its own project of the run before.
+  - `sync` (web) gives up after 300 records; the active items had grown from 219 to 402.
+- For a later slice: those tests cannot run twice on one database. I left them, as they are not this slice's.
+- The volume rows were in the database before the first run and were taken out before it; no failure traced to them.
+- `main` has moved by 88 commits and `feat/vs-shared` by 8 since they were merged in here.
+
+**Assumptions**
+- **Payments due:** the tabs go by a customer's oldest payment: more than 30 days, 1 to 30, all. A payment due today is not late. The totals by age ignore the search and the filters. The search looks only among customers who owe; digits are looked for in phones and order numbers, not in names. The last reminder is of payments still owed.
+- **One customer:** "sold by" is who confirmed the order. A customer who has paid everything stays readable, owing nothing; one none of whose payments the viewer reads is not found.
+- **Call and message:** the owner contact's main number, and none when they asked not to be called. The chat needs `messaging.send`, which Accounts do not hold, so they get no Message. Agents are refused.
+- **With others:** every undecided claim the caller may read and cannot decide now, their own included.
+- **Tally work:** all four counts need `finance.recon.write`; the months need `finance.cost.read` too. The months still to record are the closed ones missing since the first recorded, or the last closed month when none was ever recorded.
+- **Orders near a sum:** the five nearest, with no tolerance, by the order's sum due now or one of its due payments; only orders a record may be linked to. None is offered for a purchase or a record gone from Tally.
+- **Last read:** the later of the connector's last healthy report and its last records received, over the company's books.
+- **A month's value:** it asks for `inventory.stock.read`, as the command does. The check that the month is over is written again in the query, since commands are outside this slice.
+
+**Not done:** the screens, journeys and pictures (they wait for vs-shell); `pnpm build` and the page-weight check, since `apps/web` changed only in one test's data. No skill was loaded: the brief names none for the reads.
 
 ## Review
