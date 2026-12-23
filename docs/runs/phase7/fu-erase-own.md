@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by a definer |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026 |
-| State | early check: built, waiting for the whole security run on a fresh database (seat 1); production waits for it |
-| Next step | the build lane, from `fix/fu-joined-customers` |
+| State | early check made (seat 1, 23-12-2026): the definers, commands and their tests, no screen; production waits for it |
+| Next step | the lead reads the early check and answers its five questions; then `fix/fu-joined-customers` is taken in again once it is prepped, and point 4's screen is built |
 
 ## Brief
 A person asks for their data to be erased. When theirs is the only person on the customer, everything goes. When others are on it, `app.erase_privacy_subject()` erases the person's own record and number and leaves the customer. What was only theirs then stays: a note with their name and number, a bill in their name, an upload never filed, and with a full record their identity papers. The next person's copy of their data lists them, the last four digits of an Aadhaar number among them. Seat 7 tried it on 23-12-2026 (`fu-joined-customers.md`, lane 718, finding N2, with N3). It is so on `main` too, for two people typed into one customer, with no join.
@@ -59,16 +59,24 @@ Each with what the code does until it is answered.
 - *What is open now, beyond `main`:* a row named by its own id may be blanked by exactly `app.audit_blank()`, and a note named by its own id, or a Co-pilot note named by its call, removed, **only while the scope names a person** (`app.erasing_a_person()`). No request role can write the scope; `app.erase_privacy_subject()` alone names a row that way.
 - *What stays refused:* a row named by its own id with no person beside it, any other change, any row not named, any removal from the audit trail. `privacy-items.test.ts` holds each.
 
-**What a join does to an item** (`KEYLESS_IDS`): it stays, since no join changes a record's id and the erasure reads again what each record is. `shared-erasure.test.ts` has three cases, "a join while a request is open": a choice stays with its record and what is new is asked; a choice about a record an undoing took away does nothing. The third found a fault, now fixed: a customer chosen to lose its name and then joined away could be called by someone of another customer the asker was on. It is called by its own people, and the erasure stops when there is none.
+**What a join does to an item** (`KEYLESS_IDS`): it stays, since no join changes a record's id and the erasure reads again what each record is. `shared-erasure.test.ts` has three cases, "a join while a request is open": a choice stays with its record and what is new is asked; a choice about a record an undoing took away does nothing; and a customer joined away keeps a name of its own people. That last one was a fault, found by reading and now fixed: a customer chosen to lose its name and then joined away could be called by someone of another customer the asker was on. The erasure stops when there is no one to call it by.
 
 **The base** is now `fix/fu-joined-customers` at `f5d7ff248`, with `fu-group-writes` and `fu-shell-search`; this slice's migrations are 0448 and 0449. In `shared-writes.ts`, `erase_privacy_left` stands under `customer`, as the erasure does. `privacy_request_items`, `app.choose_privacy_item()` and its command write one company's row with that company in the request, which the lists do not ask for.
 
-**Not run:** the three new or changed suites on Postgres since this merge. The slot's database has the old numbering applied and refuses the migrations.
+### 23-12-2026, seat 1: the checks
+On `3df098126`, by the lead on fresh databases; only this document has changed since.
+- Single files: `lead-anonymise`, `privacy-items`, `privacy-coverage`, `shared-writes`, `phase4-sweep` and `grants` of db, and `joined-erasure`, `shared-erasure`, `customer-merge-coverage`, `shared-writes` and `privacy` of domain: 813 passed in the two runs (159 and 654), none failed.
+- The whole `pnpm test:security`, on another fresh database, 30 min 25 s: db 3,843 passed, domain 3,075 passed, web 823 passed and 3 skipped, none failed. The shared-writes lists ask for no entry for the new table, `app.choose_privacy_item()` or its command.
+- The first whole run, on `305732697`: db 3,692 passed and 1 failed, domain 2,973 passed and 1 failed, web 816 passed and 3 skipped. The two failures and their causes are above.
 
-### 23-12-2026, seat 1 (cloud worktree): the early check, before its whole security run
-**State:** the list, the definers, the commands and their tests are written and pushed, with no screen. The whole `pnpm test:security` has **not** run on the final code: taking the joins in rewrote a migration this slot's database already had, so it needs a fresh one. Until that run is green this is not the `early check` report.
+By seat 1, on `db7c83ae4`, the code of `3df098126`: `pnpm typecheck`, lint of the files touched, `pnpm format:check`, `pnpm copy-lint`, `pnpm db:generate` with no change, `db:docs` and `machines:docs`; unit tests: contracts 382, db 240, domain 4,303, web 2,548 passed with 1 skipped. `check-doc-links.py` names one orphan, the run file of the slice vs-kit, which came with `main`.
 
-**Base:** `fix/fu-joined-customers` at `167189a58`, by merge commits. `main` past it (`fu-group-writes`, `fu-shell-search`, migrations 0442 to 0445) is not in; those redefine none of the functions of this slice, by name. This slice's migrations are 0444 and 0445: the journal check wants each number to be its place, so "after 0450" was not possible.
+**Not run:** `pnpm build`, `pnpm --filter web js-budget` and the journeys; this slice has no screen yet. The cases added after the first whole run (the guard's, the refused try's and the three of a join) were not seen to fail on the code before them; the guard's fault was seen in `lead-anonymise.test.ts`.
+
+**Still to come:** `fix/fu-joined-customers` stood at `f5d7ff248` with no "prepped" report, so it has to be taken in again once it has one. `main` has moved on, to `e5d2ea37d`, with a migration numbered 0446 of its own; the joins' and this slice's migrations move after it then.
+
+### 23-12-2026, seat 1 (cloud worktree): the early check, what is built and proven
+**Migrations:** 0448 and 0449, the next two places after the base's. The journal check wants each number to be its place, so "after 0450" was not possible.
 
 **Skills loaded:** `add-table`, `add-command`.
 
@@ -77,10 +85,10 @@ Each with what the code does until it is answered.
 - Points 2, 3, 5, 6 and 4's command: the table `privacy_request_items`; `app.privacy_shared_records()` with its helpers, `app.privacy_erasure_items()`, `app.choose_privacy_item()`, `app.erase_privacy_left()`; the changed `app.erase_privacy_subject()`, `app.erase_privacy_projects()`, `app.erase_privacy_finance()`, `app.privacy_export_records()` and the request's guard; the command `privacy.request.item.choose` and the query `privacy.request.items`; a second run of `privacy.request.erase` settles what waited.
 - The register had no way to keep a remainder: the request stays in hand with what is left and the order it waits for.
 
-**Proven** (each case reads every text, list and JSON column of the database back)
-- `shared-erasure.test.ts`, 21 cases: two people typed on one customer, joined, in a chain; a family on one phone; the same name twice; an order cancelled, kept for tax, and followed by another; a tax record; two requests at once; a request during a join; the choice; the other person's copy.
-- `privacy-items.test.ts`, 5 cases: who may run each definer, no writing around them, and no closing while something waits.
-- Seen to fail first: with the old functions put back in the database (their answer given an empty `waiting`, so that no case failed on its shape alone), 17 of the 21 and 2 updated cases of `joined-erasure.test.ts` failed on what was erased or told. Four passed on them: two test only the new query and command (words that name somebody else, and who may choose), and two ask what the old erasure did as well (a shared chat erased when chosen, and two requests at once).
+**Proven** by data: what was erased is searched for in every text, list and JSON column of the database, and the other person's rows are compared whole
+- `shared-erasure.test.ts`, 25 cases: two people typed on one customer, joined, in a chain; a family on one phone; the same name twice; an order cancelled, kept for tax, and followed by another; a tax record; two requests at once; a request during a join; a join and an undoing while a request is open; the choice; the other person's copy.
+- `privacy-items.test.ts`, 7 cases: who may run each definer, no writing around them, no closing while something waits, and what a row named by its own id opens.
+- Seen to fail first: with the old functions put back in the database (their answer given an empty `waiting`, so that no case failed on its shape alone), 17 of the 21 cases there were then, and 2 updated cases of `joined-erasure.test.ts` failed on what was erased or told. Four passed on them: two test only the new query and command (words that name somebody else, and who may choose), and two ask what the old erasure did as well (a shared chat erased when chosen, and two requests at once).
 - Found by the tests and fixed: a copy listed an enquiry of a person erased before, on a customer joined into the reader's.
 - Expectations changed by intent, none dropped: `joined-erasure.test.ts` (5, one of them the case seat 7 added today for what stays on a shared customer), `privacy.test.ts` (1), `privacy-coverage.test.ts` (1), and the register's `coverage.test.ts` (1).
 
