@@ -113,4 +113,104 @@ The three labels at 203 dpi with their read-back, and the invitation in both for
 
 ## Report
 
+### 23-12-2026, seat 5 (lane 700): early check, the three labels and the invitation
+
+**No paper was scanned.** Every reading below is `jsqr` on a picture drawn at 203 dpi and turned into black dots and nothing. The trial on the client's printer and stock stays row Q1 of the exit gate's actions. No email was sent: only the in-memory mailers ran.
+
+**What was built**
+
+| Point | What | Where |
+|---|---|---|
+| 11 | The three labels set by what their reader looks for: the serial number, the end of a bin's code, "2 of 5". Each kind has its own type and steps | `apps/web/src/print/label-fit.ts`, `label-template.ts` |
+| 11 | The rule for a bin's large part, `binCodeParts()`: the last pieces, cut after the dashes, of up to five letters or figures; a piece is never cut | `label-fit.ts` |
+| 11 | The code on the small labels at 18.5 mm: a module reads as 4.00 dots | `label-template.ts` |
+| 12 | A letter written once and sent in two forms, `letterForms()`; `MailMessage.html`; SES sends both; the log mailers are unchanged | `apps/web/src/mail/letter.ts`, `ses-mailer.ts`, `packages/domain/src/ports/mailer.ts` |
+| 12 | The greeting by first name, `firstName()` | `letter.ts` |
+| 13 | The invitation, and the same letter without an inviter when the person asks again: who, companies, role, until when, signing in later, a link that stopped, an email not expected | `apps/web/src/auth/mail-copy.ts`, `create-auth.ts`, `mail.*` in `en.json` |
+| 13 | The role in each company, one join more | `packages/domain/src/queries/admin/invitation.ts` |
+
+Points 1 to 10 were taken out of this file in the first commit. Kept from them, because points 11 to 14 lean on it: the opening, the marks, the one read, three rows of "Beside the drawing", two open questions.
+
+**The labels at 203 dpi**
+
+| | Code read back | Dots to a module | Black dots in the outer half millimetre |
+|---|---|---|---|
+| Item: ordinary, longest, widest | yes, all | 4.00 | 0 |
+| Bin: ordinary, longest, widest | yes, all | 4.00 | 0 |
+| Package: ordinary, longest, widest | yes, all | 9.93 | 0 |
+
+@@LABELS@@
+
+**The pictures.** `labels.spec.ts` attaches each label's picture at 203 dpi to its run. To make them again, with no seed and no server, from `apps/web`: `E2E_EXTERNAL_APP=1 pnpm exec playwright test --project desktop-light --no-deps --ignore-snapshots labels.spec.ts -g "reads back"`; they are in the HTML report. `mail.spec.ts` opens the letter at 640, 400 and 320 px. No baseline was made or accepted.
+
+**Pictures that change or are new** (for the prep, in the Linux image):
+- Changed: `print-label-serial`, `print-label-bin`, `print-label-package`, and the pictures of `/design` that show the printed label.
+- New: `mail-invitation-640`, `mail-invitation-400`, `mail-invitation-four-companies-640`, `mail-invitation-four-companies-400`.
+
+**The invitation, as text**
+
+```
+Subject: Vikram Shekhawat invited you to Shakti Prime
+
+Shakti Prime
+
+Neha, your sign-in is ready
+
+Vikram Shekhawat invited you to Shakti Prime, the system used for the daily work of Shakti Supreme.
+
+Your role is Tele-Caller (Lead Calling).
+
+Choose your password:
+https://shaktiprime.com/api/auth/reset-password/<the link>?callbackURL=%2Fset-password
+This works once, for one day: until 24-12-2026 11:20 (India time).
+
+When you sign in later
+Open shaktiprime.com, press "Staff sign in", and use this email address and the password you chose.
+
+If the link has stopped working
+Open shaktiprime.com, press "Staff sign in", then "Forgot your password?", and type this email address. A new link comes to you.
+
+If you did not expect this email
+Ask Vikram Shekhawat. If you don't know them, you can ignore it.
+
+Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.
+```
+
+The letter says the same words in the same order, with the address behind one button of 48 px. It is about 4 KB and loads nothing. Looked at in light, in a dark mail program (it stays light), at 320 px with letters twice the size, and with a name of 47 letters and four companies with three roles: nothing passes the edge.
+
+**Tests added or changed**
+- `labels.test.ts`: the bin rule (10 codes), the order of the words, the largest part larger than the rest in every step, one long word on one line; the longest and widest cases kept.
+- `mail/letter.test.ts` (new), `mail-copy.test.ts`, `ses-mailer.test.ts`: the same words and the same one address in both forms, an address elsewhere refused, markup kept as text, the tokens' light colours alone, both forms sent.
+- `packages/domain/src/ports/mailer.test.ts` (new): no log prints the letter. `packages/domain/tests/queries/invitation.test.ts` (new): the role in each company, and refused without `admin.users.write`.
+- Journeys: `labels.spec.ts` reads 12 labels back where it read 6; `print.spec.ts` also measures the ordinary labels and the code's side; `mail.spec.ts` (new).
+- Changed because the words changed: the captions "Item code" and "Package" (now gone) in `labels.test.ts`, and the invitation's sentence in `apps/web/tests/actions.test.ts`.
+
+**Checks**
+@@CHECKS@@
+
+**Where this meets `fu-label-files`:** no file it owns was touched. It owns `apps/web/tests/label-render.test.ts`, which reads the page this template writes; it passes unchanged. Three files are changed by both, in lines apart: `en.json` (its two labels are not under `print.label` or `mail`), `packages/domain/src/index.ts` is not changed here, and section 7.4 of phase 3's design (this slice changed the line "The label template").
+
+**Beside the drawing**
+- An ordinary item label keeps the caption "Serial number" and may take a third line for the item's name when there is room, so that "7.5 HP" is not cut. A longer label drops the caption first and then holds the name to two lines.
+- The hub's code stays on a bin's label ("Hub JPR"), and "Deliver to" on a package's while there is room.
+- A long serial prints whole, where the drawing shows its end (the brief's own rule).
+- Every word on a label is in the text's colour. A thermal printer has no grey, so the grey words of today would print as loose dots.
+- The letter keeps a line at its head and foot, and no picture of the mark.
+
+**Decisions taken, for the lead to read**
+1. "The same one address" is read as: one link in the letter, the same one in the text. The site's own name is written as words ("Open shaktiprime.com"), as drawn.
+2. The drawn heading greets by name ("Neha, your sign-in is ready"), so there is no "Hello" line in a colleague's letter.
+3. The text form says "the link", not "the button", in both forms, because the words are the same.
+4. "Nobody reads replies to this address" is the drawing's. It is true only while `SES_FROM` is an address nobody reads: a line for the new deployment's checklist.
+5. The two keys `print.label.item` and `print.label.package` are removed, since nothing prints them.
+
+**For the next lane**
+- The emails are eleven, not ten: `authenticatorCodeReused` came with SR1. I take it with the other notices.
+- The wrong password's button cannot land on the box as the brief says: `safeReturnPath()` (`apps/web/src/session-gate.ts:121`) drops everything after `#` at the sign-in, so the person arrives at `/settings/profile`. The file is not this slice's. Either the lead gives that one line to a slice, or the letter says "open Change password on the page that opens".
+- The widest package in `spike-documents.ts` (part A's) has names in ordinary letters, so "widest" equals "longest" for a package. @@CAPS@@
+
+**Unfinished:** the nine other emails, their pictures, and point 14, which waits for `vs-public`.
+
+**Skills loaded:** none; the brief names none.
+
 ## Review
