@@ -124,7 +124,7 @@ The box and points 2 to 8 are built. No skill was loaded; the brief names none. 
 **Tests added**
 - Web unit: `palette.test.ts` 172 in all (rewritten, with a case per word and role), `company-switch` 7, `record-place` 6, `found-words` 3, `shell-part` 4, `session-gate` 2 more, the error screens' reference, and the menu's imports.
 - On Postgres: `search-records` 6 more, `admin-lists` 1 more, `queries/record-place` 19, web `record-place` 6, the box's three tests in `actions.test.ts`, and entries in `reader-parity`. ui: palette 2, toast 1.
-- Journeys: `e2e/shell.spec.ts`, 25 tests at three widths.
+- Journeys: `e2e/shell.spec.ts`, 19 tests at three widths.
 - **Fails before the fix:** I ran only the menu's import test against the old code, and it failed. The others were written with the new code and not run on the old.
 
 **Checks**
