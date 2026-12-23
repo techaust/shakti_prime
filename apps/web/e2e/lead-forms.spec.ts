@@ -1,0 +1,99 @@
+import type { Locator, Page } from '@playwright/test';
+import { browserHistory } from './support/browser-history';
+import {
+  accountButton,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  signedInAs,
+  test,
+} from './support/fixtures';
+import { openLead, addLead } from './support/lead-work';
+
+// The forms of the leads area ask before what was typed is lost (docs/runs/phase7/vs-leads.md, the
+// lead's note of 24-12-2026): by a link, Back, another company and Sign out, and by another part
+// of the same lead. Nobody leaves here but once, so the sign-ins of the other journeys stand.
+
+const question = (page: Page) => page.getByRole('dialog', { name: 'Leave without saving?' });
+
+async function keep(page: Page, box: Locator, words: string): Promise<void> {
+  await expect(question(page)).toBeVisible();
+  await question(page).getByRole('button', { name: 'Keep editing' }).click();
+  await expect(question(page)).toHaveCount(0);
+  await expect(box).toHaveValue(words);
+}
+
+for (const form of [
+  { path: '/leads/new', title: 'Add a lead' },
+  { path: '/leads/walk-in', title: 'Walk-in customer' },
+]) {
+  test.describe(`${form.title}, half filled`, () => {
+    // An Executive of the four companies, who has the choice of company in the top bar.
+    test.use(signedInAs('executive'));
+
+    test('is asked about before a link, Back, another company or Sign out leaves it', async ({
+      page,
+    }) => {
+      test.slow();
+      await page.goto('/leads');
+      await (
+        await hydrated(page.getByRole('main').locator(`a[href="${form.path}"]`).first())
+      ).click();
+      await expect(page.getByRole('heading', { name: form.title, level: 1 })).toBeVisible();
+      const name = await hydrated(page.getByLabel('Customer name'));
+      const words = 'Kamla Devi Meena';
+
+      // Typed and taken out again, nothing is lost and nothing is asked.
+      await name.fill(words);
+      await name.fill('');
+      await browserHistory(page).then((history) => history.back());
+      await expect(page).toHaveURL(/\/leads$/);
+      await page.goForward();
+      await (await hydrated(name)).fill(words);
+
+      const link = page.getByRole('link', { name: 'Leads', exact: true }).filter({ visible: true });
+      await link.first().click();
+      await expect(question(page)).toBeVisible();
+      await expectNoAxeViolations(page);
+      await keep(page, name, words);
+
+      await browserHistory(page).then((history) => history.back());
+      await keep(page, name, words);
+
+      await page.getByRole('button', { name: /Choose a company$/ }).click();
+      await page.getByRole('menuitemradio', { name: 'RCREF' }).click();
+      await keep(page, name, words);
+
+      await (await accountButton(page)).click();
+      await page.getByRole('menuitem', { name: 'Sign out' }).click();
+      await keep(page, name, words);
+
+      await link.first().click();
+      await question(page).getByRole('button', { name: 'Leave', exact: true }).click();
+      await expect(page).toHaveURL(/\/leads$/);
+    });
+  });
+}
+
+test.describe('the size of a lead, half filled', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('is asked about before another part of the lead takes its place', async ({ page }) => {
+    const name = await addLead(page, `Gopal Lal ${projectName().slice(0, 1).toUpperCase()}`);
+    await page.goto('/calling');
+    await openLead(page, name);
+    const address = await page.getByRole('link', { name: 'Message' }).getAttribute('href');
+    await page.goto((address ?? '').replace('tab=messages', 'tab=size'));
+    const box = await hydrated(page.getByLabel(/^Water level at rest/));
+    await box.fill('32');
+    const calls = page
+      .getByRole('navigation', { name: 'Parts of this lead' })
+      .getByRole('link', { name: /^Calls/ });
+    await calls.click();
+    await keep(page, box, '32');
+    await calls.click();
+    await question(page).getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'How did the call go?' })).toBeVisible();
+  });
+});
