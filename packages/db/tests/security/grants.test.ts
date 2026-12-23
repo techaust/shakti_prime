@@ -764,6 +764,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
+      // HR1: whether an Executive who typed a request for leave is the only one who may approve it.
+      'app.leave_sole_approver(uuid)',
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',

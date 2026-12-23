@@ -1038,13 +1038,37 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     with: { p_employee: 'managedEmployee' },
   },
   'app.leave_requests_guard()': { slice: 'HR1', kind: 'trigger', public: TRIGGER_ONLY },
-  // An approved leave as time away on J5's schedule, written by the workers principal alone.
+  // Whether an Executive who typed a request is the only one who may approve it.
+  'app.leave_sole_approver(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.leave.approve', 'team'),
+    with: { p_request: 'approvedLeave' },
+  },
+  'app.leave_balances_return_guard()': { slice: 'HR1', kind: 'trigger' },
+  'app.leave_stretches(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
+  'app.sync_leave_unavailability(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
+  // Approved leave as time away on J5's schedule, written by the workers principal alone.
   'app.record_leave_unavailability(smallint,uuid)': {
     slice: 'HR1',
     kind: 'definer',
     pools: APP,
     callers: grant('projects.unavailability.process', 'all'),
     with: { p_request: 'approvedLeave' },
+  },
+  'app.record_person_leave_unavailability(smallint,uuid,uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.unavailability.process', 'all'),
+    with: { p_employee: 'managedEmployee' },
+  },
+  'app.settle_leave_unavailability(smallint)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.unavailability.process', 'all'),
   },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
@@ -1353,6 +1377,8 @@ export const tallyCompanyOf = (e: number): string => `MX Tally ${e.toString()}`;
  */
 export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?: string[] }>> = {
   'hr.leave.approved': { slice: 'HR1' },
+  'hr.leave.changed': { slice: 'HR1' },
+  'hr.employee.sign_in_changed': { slice: 'HR1' },
   'finance.proforma.issued': { slice: 'FN1' },
   'finance.proforma.cancelled': { slice: 'FN1' },
   'finance.milestones.planned': { slice: 'FN1' },
@@ -1788,17 +1814,22 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   EmployeeSheetDto: {
     slice: 'HR1',
-    fields: words(`active archived balances createdAt days decidedAt decisionNote employee
-      employeeId employeeName endTime entityId fromDate graceMinutes id joinedOn kind leaveRequestId
-      leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes managerId managerName movements name
-      note office phone phoneShown reason requests shift shiftId startTime state toDate userId
-      weeklyOffDays`),
+    fields: words(`active approvedToDate archived balances canCancel canTakeBack createdAt days
+      decidedAt decisionNote employee employeeId employeeName endTime entityId fromDate graceMinutes
+      id joinedOn kind leaveRequestId leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes
+      managerId managerName movements name note office phone phoneShown reason requests shift shiftId
+      startTime state toDate userId weeklyOffDays withdrawReason withdrawnAt`),
   },
   HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
   LeaveScreenDto: {
     slice: 'HR1',
-    fields: words(`balance balances days decidedAt decisionNote employeeId employeeName entityId
-      fromDate id leaveTypeId leaveTypeName leaveTypes name note own requests state toDate toDecide`),
+    fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack days decidedAt
+      decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName leaveTypes
+      name note own requests state toDate toDecide withdrawReason withdrawnAt`),
+  },
+  LeaveWithdrawalDto: {
+    slice: 'HR1',
+    fields: words('balanceAfter daysKept daysReturned sheetMonths'),
   },
   ShiftListDto: {
     slice: 'HR1',

@@ -413,6 +413,7 @@ const ACTIONS = {
   'hr.leave.approve': 'leaveApprove',
   'hr.leave.reject': 'leaveReject',
   'hr.leave.cancel': 'leaveCancel',
+  'hr.leave.withdraw': 'leaveWithdraw',
   'hr.leave.adjust': 'leaveAdjust',
   // HR2 attendance review and regularisation.
   'hr.regularisation.request': 'regularisationRequest',
@@ -464,6 +465,8 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.record_leave': 'unavailabilityRecordLeave',
+  'projects.unavailability.record_person_leave': 'unavailabilityRecordLeave',
+  'projects.unavailability.settle_leave': 'unavailabilityRecordLeave',
   'projects.unavailability.remove': 'unavailabilityRemove',
   // F3 field jobs in the app
   'projects.survey.save': 'surveySave',
@@ -603,6 +606,9 @@ const EVENT_NAMES = {
   'inventory.stock.moved': 'stockMoved',
   // HR1 people and leave
   'hr.leave.approved': 'leaveApproved',
+  'hr.leave.changed': 'leaveChanged',
+  'hr.employee.sign_in_changed': 'staffSignInChanged',
+  'projects.visit_people.changed': 'visitPeopleChanged',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
   'catalogue.kit.created': 'kitCreated',
@@ -1534,6 +1540,7 @@ const FIELD_KINDS = [
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
+  ['onlyApprover', 'yesNo'],
   // F4 attendance and expense capture (never a position, never a line's amount)
   ['siteKind', 'attendanceSiteKind'],
   ['radiusMetres', 'number'],

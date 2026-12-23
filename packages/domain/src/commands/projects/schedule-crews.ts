@@ -11,6 +11,7 @@ import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import type { CommandContext } from '../../command/context';
 import { assessVisit, lockPeople, overrideFor, peopleOfCompany } from './schedule-shared';
+import { emitVisitPeopleChanged } from '../../projects/visit-people';
 
 /** The most visits still to come of one crew that a change of its people is checked against. */
 const CREW_VISITS_CHECKED = 200;
@@ -179,6 +180,14 @@ export const saveCrew = defineCommand({
         ...(conflicts.length === 0 ? {} : { overrideReason, conflicts }),
       },
     });
+    // Whoever joined or left the crew, or was in it when it left or came back to the board, may
+    // have started or stopped going on visits: the schedule holds the leave only of people who do.
+    const boardChanged = (before?.crewArchived ?? false) !== (crew.archivedAt !== null);
+    emitVisitPeopleChanged(ctx, crew.entityId, [
+      ...joining,
+      ...leaving,
+      ...(boardChanged ? input.memberIds : []),
+    ]);
     return CrewDto.parse({
       id: crew.id,
       entityId: crew.entityId,

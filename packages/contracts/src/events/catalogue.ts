@@ -363,6 +363,37 @@ const eventCatalogue = {
       })
       .strict(),
   },
+  // HR cancelled approved leave, whole or after a last day kept: the schedule follows it.
+  'hr.leave.changed': {
+    meaning:
+      'HR cancelled approved leave, all of it or its last days: the request and the person on the staff.',
+    emittedBy: ['hr.leave.withdraw'],
+    subscribed: true,
+    payload: z.object({ leaveRequestId: IdSchema, employeeId: IdSchema }).strict(),
+  },
+  // A sign-in linked late, corrected or taken away: the person's leave moves on the schedule.
+  'hr.employee.sign_in_changed': {
+    meaning: "The sign-in on a person's staff record was linked, changed or taken away.",
+    emittedBy: ['hr.employee.update'],
+    subscribed: true,
+    payload: z.object({ employeeId: IdSchema }).strict(),
+  },
+  // The schedule holds the leave only of people who go on visits.
+  'projects.visit_people.changed': {
+    meaning:
+      "A person's role in a company, a crew they are in, or the visits given to them changed, so they may have started or stopped going on visits there.",
+    emittedBy: [
+      'admin.user.role.set',
+      'projects.crew.save',
+      'projects.slot.propose',
+      'projects.slot.move',
+      'projects.slot.cancel',
+      'projects.slot.done',
+      'projects.visit.book',
+    ],
+    subscribed: true,
+    payload: z.object({ personId: IdSchema }).strict(),
+  },
   // H2 reservations and availability
   'inventory.reservation.filled': {
     meaning:

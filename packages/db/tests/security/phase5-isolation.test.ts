@@ -1002,6 +1002,8 @@ function recordFor(fn: string, param: string): string | null {
     p_exclude: null,
     p_after: null,
     p_after_id: null,
+    // Named by the staff record instead.
+    p_person: null,
   };
   return param in byName ? (byName[param] ?? null) : newId();
 }
@@ -1327,6 +1329,8 @@ const isPastGuard = (fn: string, outcome: SweepOutcome): boolean =>
  * definer's control is answered a row or writes one; the control's case holds the list to that.
  */
 const NO_ANSWER: Readonly<Record<string, string>> = {
+  'app.leave_sole_approver(uuid)':
+    'answers false while anybody else in the company may approve, as the fixture’s people may; its yes is proved in packages/domain (leave-withdrawal.test.ts)',
   'app.tally_require_admin()':
     'returns void: the check the connector’s and releases’ definers make before their own work',
   'app.tally_require_connector(smallint,text)':
