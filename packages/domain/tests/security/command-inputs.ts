@@ -388,6 +388,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
   'privacy.request.export': { entityId: 1, requestId: newId() },
   'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
+  'privacy.request.item.choose': {
+    entityId: 1,
+    requestId: newId(),
+    kind: 'note',
+    recordId: newId(),
+    choice: 'keep',
+  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -1107,6 +1114,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.refuse',
       'privacy.request.export',
       'privacy.request.erase',
+      'privacy.request.item.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',

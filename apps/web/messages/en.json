@@ -904,6 +904,11 @@
     "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
     "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
     "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
+    "privacy_erasure_choices_missing": "Choose Erase or Keep for each record on this case, then erase the person's records.",
+    "privacy_item_missing": "This case no longer asks about this record. Refresh the page to see what is left to choose.",
+    "privacy_item_hidden": "You can't open this record, so you can't choose what happens to it. Ask someone who can open it.",
+    "privacy_orders_under_way": "The order these records are needed for is still open. Try again once it is cancelled, dispatched, invoiced or paid.",
+    "privacy_erasure_waiting": "Some of this person's records are needed for an open order. Erase what is left once the order is closed, then close this case.",
     "regularisation_for_someone_else": "You can ask to correct only your own days. HR can ask for someone else.",
     "regularisation_future_day": "This day has not come yet, so there is nothing to correct.",
     "regularisation_outside_staff_days": "This person was not on the staff that day. Choose a day after they joined.",
@@ -3220,6 +3225,7 @@
       "privacyIncidentClose": "Privacy incident closed",
       "privacyContactSet": "Grievance contact changed",
       "privacyRequestErase": "Person's records erased",
+      "privacyItemChoose": "Choice made about one of the person's records",
       "privacyExportExpire": "Expired copy of records removed",
       "privacyFilesPurge": "Erased person's file removed from storage",
       "regularisationRequest": "Correction of a day asked for",
@@ -3984,6 +3990,9 @@
       "contactName": "Grievance officer",
       "erasedRows": "Records erased",
       "keptRecords": "Kinds of record kept",
+      "waitingRecords": "Kinds of record waiting for an order",
+      "itemKind": "Record",
+      "itemChoice": "Choice",
       "stepsRecorded": "Steps recorded",
       "bytesPending": "Still to be removed from storage",
       "onDate": "Day",
@@ -4481,6 +4490,22 @@
         "in_progress": "In progress",
         "answered": "Answered",
         "refused": "Refused"
+      },
+      "privacyItemKind": {
+        "customer": "Customer's name",
+        "lead": "Enquiry",
+        "site": "Site address",
+        "note": "Note",
+        "task": "Task",
+        "document": "Paper",
+        "upload": "Uploaded file",
+        "chat": "WhatsApp chat",
+        "call": "Call recording",
+        "enquiry_note": "Note on a passed enquiry"
+      },
+      "privacyItemChoice": {
+        "erase": "Erase",
+        "keep": "Keep"
       },
       "regularisationState": {
         "requested": "Waiting for a decision",
@@ -13857,7 +13882,14 @@
       "attendance": "Attendance records",
       "expenses": "Expense claims",
       "incentives": "Incentive records",
-      "shared_customer": "The customer this person was on, with its sites and leads"
+      "shared_customer": "The customer this person was on, with its sites and leads",
+      "leads": "Enquiries",
+      "notes": "Notes",
+      "tasks": "Tasks",
+      "uploads": "Files uploaded for the customer",
+      "chats": "WhatsApp chats",
+      "calls": "Call recordings",
+      "enquiry_notes": "Notes on enquiries passed to a colleague"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
@@ -13872,7 +13904,8 @@
       "job_costs": "needed to show what the work cost",
       "reconciliation": "needed to match payments with the accounts",
       "handover_proof": "proof that the work was handed over",
-      "other_people": "other people are on the same customer, so it stays for them"
+      "other_people": "other people are on the same customer, so it stays for them",
+      "may_be_others": "we could not tell whether they are this person's or belong to someone else on the same customer"
     },
     "parts": {
       "people": "People",

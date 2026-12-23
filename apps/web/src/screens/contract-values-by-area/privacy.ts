@@ -72,6 +72,13 @@ export const PRIVACY_KEPT_RECORDS = [
   'expenses',
   'incentives',
   'shared_customer',
+  'leads',
+  'notes',
+  'tasks',
+  'uploads',
+  'chats',
+  'calls',
+  'enquiry_notes',
 ] as const satisfies readonly PrivacyKeptRecord[];
 
 export const PRIVACY_KEPT_REASONS = [
@@ -88,6 +95,7 @@ export const PRIVACY_KEPT_REASONS = [
   'reconciliation',
   'handover_proof',
   'other_people',
+  'may_be_others',
 ] as const satisfies readonly PrivacyKeptReason[];
 
 /** The parts of an access case's copy. */

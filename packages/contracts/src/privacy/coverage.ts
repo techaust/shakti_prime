@@ -674,6 +674,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     }),
     staff: kept('privacy_requests', 'audit_trail', out('work_record')),
   },
+  {
+    // fu-erase-own: what an erasure request asked about or waits for, by id.
+    table: 'privacy_request_items',
+    holds: 'the choices made on an erasure request and what waits for an order: ids and codes only',
+  },
   { table: 'proforma_lines', holds: 'the items and prices of a proforma' },
   { table: 'proformas', customer: kept('proformas', 'tax_records', out('no_personal_value')) },
   { table: 'project_assignments', staff: staffRecord(out('work_record')) },

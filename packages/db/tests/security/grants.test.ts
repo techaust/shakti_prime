@@ -233,6 +233,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     privacy_requests: { i: true, u: false },
     privacy_incidents: { i: true, u: false },
     privacy_contacts: { i: true, u: false },
+    // fu-erase-own: written only by the erasure's definers (privacy-items.test.ts).
+    privacy_request_items: { i: false, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
@@ -787,6 +789,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // DP1: a person's records for their export, the worker principal's only.
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
+      // What an erasure asks about, by kind, id, company and day.
+      'app.privacy_erasure_items(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
