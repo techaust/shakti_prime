@@ -1,6 +1,6 @@
 seat: 11
 max_agents: 2
-updated: 23-12-2026 12:48 UTC
+updated: 23-12-2026 12:53 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 658
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-settings-safety.md
 wait_for: report: fu-settings-safety fixes
 done_when: report: fu-settings-safety prepped
 note: Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
+
+lane: 663
+role: fix
+branch: fix/fu-stock-truth
+run_file: docs/runs/phase7/fu-stock-truth.md
+wait_for: none
+done_when: report: fu-stock-truth fixes
+note: Every finding of the review, high and medium first, each with its test seen to fail; a low one that is more than a few lines is reported instead. The one leave guard is fu-settings-safety's (use-leave-guard.ts, leaving.ts), which you are mending: this slice's own goes when that one is on main; say in the report what the prep has to change.

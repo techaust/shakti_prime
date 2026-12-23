@@ -1,15 +1,7 @@
 seat: 16
 max_agents: 2
-updated: 23-12-2026 12:52 UTC
+updated: 23-12-2026 12:53 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 649
-role: review
-branch: fix/fu-stock-truth
-run_file: docs/runs/phase7/fu-stock-truth.md
-wait_for: none
-done_when: review: fu-stock-truth done
-note: Tier B, one review. Stock and money first: a dispatch, a count posted and cancelled, goods received short and over, a transfer, each pressed twice and refused half-way, with the ledger added up by hand; what the lists hid before and show now, by role and company; the questions name the right thing at the moment they are pressed. Then the store's day on a phone. The purchase order's approval with its three holds. Your build lane comes first when both want the machine.
 
 lane: 661
 role: build
