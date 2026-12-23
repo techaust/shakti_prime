@@ -104,10 +104,10 @@ The first round showed no case for the owner's customer, so one was added (`3cc9
 | Check | State |
 |---|---|
 | `channels.spec.ts` | Mended on `main` (`2e2c834dc`): the group runs in order, `channels.spec.ts:49` |
-| `turn-timing.test.ts` | Open: `:22` to `:27` still hold the median of the totals to the sum of three medians. No branch changes the file |
+| `turn-timing.test.ts` | Open: `:19` to `:25` still hold the median of the totals to the sum of three medians. No branch changes the file |
 | `first-load.test.ts:168` | Open: no time limit of its own. `feat/vs-shell` (`50cdb0998`) and `feat/vs-public` (`ec3f338bf`) both change the file, not this case, so by the brief it is left |
 | `precompile.test.ts:155` | Open: no time limit of its own. No branch changes the file. Alone today the two cases took 0.6 and 0.8 s |
-| `nudgeOutbox()` | Open: one pass (`workers/outbox.ts:267` to `:274`), which ends at the first claim not full (`publisher.ts:185` to `:192`). No branch changes it. `feat/vs-shell` works round it in `handover.spec.ts:82` with a save of the journey's own, which could go once this is mended |
+| `nudgeOutbox()` | Open: one pass (`workers/outbox.ts:267` to `:274`), which ends at the first claim not full (`publisher.ts:185` to `:192`). No branch changes it. `feat/vs-shell` works round it in `handover.spec.ts:85` with a save of the journey's own, which could go once this is mended |
 
 `fix/fu-aged-suites` (`afe7dd498`) holds none of these; its change to `phase4-sweep.test.ts` is in other entries.
 
