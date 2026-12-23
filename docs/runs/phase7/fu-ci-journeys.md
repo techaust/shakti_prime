@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the checks every slice merges on |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 6, Opus 5.6 at high |
-| State | both reviews' findings fixed (seat 6, 23-12-2026); `main` `ae5d8a047` is in |
-| Next step | the prep, on a fresh database, remakes 38 pictures in the Linux image, one project and one part (`E2E_PART`) at a time |
+| State | prepped (seat 6, 23-12-2026): `main` `abe37e9fa` is in, every check and the 37 remade pictures are in the prep entry |
+| Next step | the lead takes `main` in once more (one conflict, in `docs/09-testing.md`) and opens the pull request, which needs the owner's `checks-ok` |
 
 ## Brief
 The journeys are the push's slowest check and fail a run on one flake. Read [TESTING §5 and §6](../../09-testing.md#5-end-to-end-and-later-layers) and [slice-integration §10](../../runbooks/slice-integration.md#10-lessons) first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -215,6 +215,30 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 | unit | `INTEGRATION PARTIAL (unit)` | `web` 1,772 passed, 1 skipped; domain 4,266; contracts 378; db 208; field 185; tally-connector 148, 1 skipped; tokens 146; ui 110; voice-agent 62; voice 51; copy-lint 20 |
 | security, dbverify | `INTEGRATION PARTIAL (security dbverify)` | db 110 files, 3,555 passed; domain 180 files, 2,746 passed; web 70 files, 779 passed, 3 skipped (the OCR model) |
 | audit, build, jsbudget, gitleaks | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | 137 pages within budget; 20 commits scanned, no leaks |
+
+**The journeys and the Linux baselines.** Each project's one run was made as its two parts (`E2E_PART=1`, then `2`), each after its own `fresh-db.sh` on 54332, with `--update-snapshots=changed`, as CI will run them: every spec ran once, and no picture can hold a row the other part made. The comparing run is CI's, so none was made here. The four baselines that change too little to fail (`labels-reprint-dialog` and `quote-send-dialog`, both desktops) were deleted first.
+
+| Project | Part 1 | Part 2 | Pictures updated |
+|---|---|---|---|
+| desktop-light | 211 passed, 2 skipped | 225 passed | 11 (5 and 6) |
+| desktop-dark | 204 passed, 9 skipped | 211 passed, 14 skipped | 11 (5 and 6) |
+| phone | 205 passed, 8 skipped | 211 passed, 14 skipped | 15 (7 and 8) |
+
+- **No journey failed and none needed its retry.** This is the first proof of part 1 alone, and of part 2 on desktop-dark and phone. The passes count the 19 sign-ins of each part. The skips are the specs' own conditions: light only (prints, connector versions and others), phone only (the top bar), and the masking upload, which needs the OCR model (`OCR_LANG_PATH`).
+- **37 pictures changed, none is new, and none changed size.** I opened every one beside its old form. None shows a row of the other part, and no menu entry changed.
+  - Desktop-light and desktop-dark, 11 each: `copilot-panel`, `help-panel`, `hr-shifts`, `hr-leave-types`, `labels-reprint-dialog`; `project-hold-dialog`, `reconciliation-find-order`, `schedule-visit-clash`, `subsidy-return-dialog`, `visit-book-from-free-times`, `quote-send-dialog`.
+  - Phone, 15: `help-panel`, `hr-shifts`, `hr-leave-types`, `incentive-rule-publish`, `stock-adjust-dialog`, `stock-move-dialog`, `stock-reverse-dialog`; `project-start-dialog`, `reconciliation-find-order`, `reservations-extend-dialog`, `schedule-time-away`, `schedule-visit-clash`, `subsidy-return-dialog`, `visit-book-from-free-times`, `quote-send-dialog`.
+  - **Why:** in `hr-shifts` and `hr-leave-types` the "saved" notice is gone (point 6). In all the others the mask blocks of the page behind the dialog or panel are gone (point 5), and the dialog's own words show in their place. On the desktops `copilot-panel` also shows the lower edge of the top bar's search box a few pixels to the left, in the strip above the panel.
+- **Against the builder's 38,** three differences:
+  - `incentive-rule-publish`, phone, is not on the list. Its change is point 5's too: the block over the first line of the dialog was the mask of the top bar's button behind it.
+  - `schedule-time-away`, desktop-dark, and `order-loan-paid-out`, phone, are on the list and did not change. I opened both committed baselines: neither holds a block from behind, so there was nothing to take off.
+- The financial year in `reconciliation-find-order`, now uncovered, is the seed's fixed text (`SS/SO/2026-27/912n`), so it does not turn with the year.
+
+**For the lead**
+- **`main` moved during the prep** to `fcae5097c` (#447 fu-merge-guard, #449 fu-field-jobs, #450 fu-finance-speed), and I kept to the `main` I started from. Taking it now conflicts in `docs/09-testing.md` alone. It changes `automerge.yml` and `checks-ok-lapse.yml`, `attendance.spec.ts` with its seed (part 1) and the team attendance screen, and adds migrations 0415 and 0416; not `ci.yml`, `turbo.json` or the Playwright config.
+- `check-doc-links.py` gives one line: this run file is not linked from the phase 7 index, which the lead's merge-queue line does for each slice.
+- Not proved here: the CI jobs themselves, the *Load harness* job with real k6 above all, whose first pull-request run is its proof.
+- No finding of either review was left open.
 
 ## Review
 
