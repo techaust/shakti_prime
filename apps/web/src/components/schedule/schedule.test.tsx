@@ -160,6 +160,35 @@ describe('the board grid', () => {
     expect(plain).not.toContain('Proposed by the Project Orchestrator');
   });
 
+  it('marks the days of an approved leave, and not the day whose midnight ends it', () => {
+    const html = render(
+      <BoardGrid
+        board={{
+          ...board,
+          firstDay: '2036-04-07',
+          slots: [],
+          away: [
+            {
+              id: OTHER_SLOT,
+              personId: ENGINEER,
+              // 07-04-2036 to 08-04-2036: midnight to midnight in India.
+              startsAt: '2036-04-06T18:30:00.000Z',
+              endsAt: '2036-04-08T18:30:00.000Z',
+              kind: 'leave',
+              ownCompany: true,
+            },
+          ],
+        }}
+        columns={['2036-04-07', '2036-04-08', '2036-04-09', '2036-04-10']}
+        columnLabel={(c) => c}
+        range="week"
+        onOpen={() => undefined}
+        onDrop={() => undefined}
+      />,
+    );
+    expect(html.match(/>Away</g)).toHaveLength(2);
+  });
+
   it('says so when the company has no engineers', () => {
     const html = render(
       <BoardGrid
