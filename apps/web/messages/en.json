@@ -7358,6 +7358,9 @@
       "bodyHelper": "The customer gets these words on WhatsApp. Up to {max} characters.",
       "answers": "Customer wrote",
       "answersFile": "A picture or file",
+      "wroteAgain": "The customer has written again since, <time>{when}</time>. Read the chat before you send this.",
+      "openChat": "Open the chat",
+      "newTab": " (opens in a new tab)",
       "ask": {
         "approveTitle": "Approve this suggestion?",
         "approveIntro": "{suggestion}. It is carried out as soon as you approve.",

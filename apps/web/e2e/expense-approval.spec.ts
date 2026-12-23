@@ -230,6 +230,43 @@ test.describe('the person', () => {
   });
 });
 
+test.describe('the copy of a claim with a receipt that cannot be used', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('names the spend whose photo to add again, and that one alone', async ({ page }) => {
+    await page.goto('/expenses');
+    const turnedDown = rowOf(
+      dataGrid(page, 'Your expense claims, newest first'),
+      shownRupees(J.unread(projectName()).total),
+    ).first();
+    await (await hydrated(turnedDown.getByRole('button', { name: /^Open the claim/ }))).click();
+    await page.getByRole('button', { name: 'Copy to a new claim' }).click();
+    const spend = (n: number) => page.getByRole('group', { name: `Spend ${String(n)}` });
+    const saved = 'A receipt is already saved for this spend. Upload another to replace it.';
+    await expect(page.getByText(saved)).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Save for later' }).click();
+    const sentence = "We couldn't find this receipt photo. Add the photo again.";
+    await expect(spend(2).getByRole('alert')).toHaveText(sentence);
+    await expect(spend(2).getByRole('button', { name: /^Receipt/ })).toBeFocused();
+    await expect(page.getByText(sentence)).toHaveCount(1);
+    await expect(page.getByText(saved)).toHaveCount(2);
+    await expect(spend(2).getByText(saved)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    // The first spend taken off, the sentence stays with its own, now the first of two.
+    await spend(1).getByRole('button', { name: 'Remove spend 1' }).click();
+    await expect(spend(1).getByRole('alert')).toHaveText(sentence);
+    await expect(spend(1).getByLabel('What you bought or paid for')).toHaveValue(
+      'Lunch at the dealer',
+    );
+    await expect(spend(2).getByText(saved)).toBeVisible();
+    // Taken off too, nothing is left to say. The copy is not saved, so the claim can be copied again.
+    await spend(1).getByRole('button', { name: 'Remove spend 1' }).click();
+    await expect(page.getByText(sentence)).toHaveCount(0);
+  });
+});
+
 test.describe('the monthly payment', () => {
   test.use(signedInAs('accounts'));
 

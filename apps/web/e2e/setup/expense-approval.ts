@@ -4,6 +4,7 @@
 // - a claim of the person waiting for her manager, with a job line over the seed's own test limit
 //   (the limit kept on the line, as `submit` keeps one) and an office line;
 // - a second claim of hers, which Accounts reject;
+// - a third, already turned down, whose second receipt of three the file checks refused;
 // - a claim of the team lead himself, which he cannot approve.
 // For desktop-light, which pays it: an approved claim of last month, the month made payable again
 // on every seed (a run of it, and its claims' payment, are taken back); and, for the downloads of
@@ -61,6 +62,8 @@ interface Line {
   description: string;
   projectId: string | null;
   limit: string | null;
+  /** Whether the file checks refused the receipt. */
+  refused?: boolean;
 }
 
 /** The month before `month` (`YYYY-MM`). */
@@ -124,7 +127,8 @@ async function ensureClaim(
     await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                                status, created_by)
             values (${receipt}, ${COMPANY}, 'expense_receipt', 'journeys', ${`journeys/${receipt}`},
-                    'bill.png', 'image/png', 1, ${SHA}, 'ready', ${spec.userId})`;
+                    'bill.png', 'image/png', 1, ${SHA},
+                    ${line.refused === true ? 'rejected' : 'ready'}, ${spec.userId})`;
     const over = line.limit !== null && Number(line.amount) > Number(line.limit);
     await m`insert into expense_lines (id, entity_id, claim_id, category, spent_on, amount,
                                        description, receipt_file_id, project_id, policy_limit,
@@ -134,6 +138,23 @@ async function ensureClaim(
                     ${line.limit}, ${over}, ${spec.userId})`;
   }
   return id;
+}
+
+/** A claim of the person's turned down as the commands do it, its receipts let go. */
+async function ensureTurnedDown(
+  m: Sql,
+  spec: Omit<Parameters<typeof ensureClaim>[1], 'state'> & { by: string },
+): Promise<void> {
+  const [found] = await m`
+    select 1 from expense_claims
+     where entity_id = ${COMPANY} and employee_id = ${spec.employeeId} and total = ${spec.total}
+       and state = 'rejected'`;
+  if (found) return;
+  const id = await ensureClaim(m, { ...spec, state: 'submitted' });
+  await m`update expense_claims
+             set state = 'rejected', rejected_by = ${spec.by}, rejected_at = ${spec.at}::timestamptz,
+                 rejection_reason = ${J.rejectReason}, updated_by = ${spec.by}
+           where id = ${id}`;
 }
 
 export async function ensureExpenseApprovalJourneys(ids: {
@@ -189,6 +210,24 @@ export async function ensureExpenseApprovalJourneys(ids: {
             limit: null,
           },
         ],
+      });
+      const unread = J.unread(project);
+      await ensureTurnedDown(m, {
+        employeeId: person,
+        userId: ids.teleCaller,
+        by: ids.executive,
+        total: unread.total,
+        at: `${day}T00:00:04+05:30`,
+        lines: ['Bus to the dealer', 'Lunch at the dealer', 'Bus back to the office'].map(
+          (description, i) => ({
+            category: 'travel',
+            amount: unread.lines[i] ?? '',
+            description,
+            projectId: null,
+            limit: null,
+            refused: i === 1,
+          }),
+        ),
       });
       await ensureClaim(m, {
         employeeId: lead,

@@ -221,7 +221,7 @@ export function answeredMessagesSql(
   drafts: readonly { item: string; entity: number; thread: string }[],
 ): SQL {
   return sql`
-    select w.item, asked.body_masked as body, asked.created_at as sent_at,
+    select w.item, t.id as thread, asked.body_masked as body, asked.created_at as sent_at,
            since.created_at as wrote_again_at
       from jsonb_to_recordset(${JSON.stringify(drafts)}::jsonb)
              as w(item uuid, entity smallint, thread uuid)
@@ -256,6 +256,7 @@ async function answeredMessages(
   if (wanted.length === 0) return new Map();
   const rows = (await ctx.tx.execute(answeredMessagesSql(wanted))) as unknown as {
     item: string;
+    thread: string;
     body: string | null;
     sent_at: Date | string;
     wrote_again_at: Date | string | null;
@@ -265,6 +266,7 @@ async function answeredMessages(
     rows.map((r) => [
       r.item,
       {
+        threadId: r.thread,
         body: r.body,
         sentAt: time(r.sent_at),
         wroteAgainAt: r.wrote_again_at === null ? null : time(r.wrote_again_at),

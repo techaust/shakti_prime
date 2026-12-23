@@ -50,6 +50,7 @@ import { DateTime, momentValues } from '../date-time';
 import type { DecisionQuestion } from '../screens/decision-dialog';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useWroteAgain, WroteAgain } from './wrote-again';
 
 /** The edit dialog loads when first opened, so the list itself stays light. */
 const EditSuggestionDialog = dynamic(() =>
@@ -185,8 +186,19 @@ export function InboxScreen({
     setList((now) => (now.active === id ? now : { ...now, active: id }));
   }
 
-  /** Whether an item is still listed: a question or an edit closes when its card has gone. */
-  const listed = (item: InboxItemDto) => items.some((i) => i.id === item.id);
+  /**
+   * The item a question or an edit is about, as the list has it now: either closes when its card
+   * has gone.
+   */
+  const listed = (item: InboxItemDto | undefined) => items.find((i) => i.id === item?.id);
+  const asked = listed(asking?.item);
+  const edited = listed(editing);
+  useWroteAgain(items, asked?.id ?? edited?.id, (change) => {
+    setList((now) => {
+      const next = change(now.items);
+      return next === now.items ? now : { ...now, items: next };
+    });
+  });
 
   /** The decided item leaves the list as it is now, which may have changed since it was sent. */
   function leave(item: InboxItemDto, message: string) {
@@ -325,30 +337,29 @@ export function InboxScreen({
         </Button>
       )}
       <FailureMessage failure={more.failure} />
-      {asking === undefined || !listed(asking.item) ? null : (
+      {asking === undefined || asked === undefined ? null : (
         <DecisionDialog
-          question={questionOf(asking.item, asking.decision)}
-          returnFocusTo={() => [cards.get(asking.item.id), place()]}
+          question={questionOf(asked, asking.decision)}
+          returnFocusTo={() => [cards.get(asked.id), place()]}
           onConfirm={() => {
             setAsking(undefined);
-            decisions.current.get(asking.item.id)?.(asking.decision);
+            decisions.current.get(asked.id)?.(asking.decision);
           }}
           onClose={() => {
             setAsking(undefined);
           }}
         >
-          <Facts item={asking.item} company={companyOf(asking.item)} />
+          <Facts item={asked} company={companyOf(asked)} live />
         </DecisionDialog>
       )}
-      {editing === undefined || !listed(editing) ? null : (
+      {edited === undefined ? null : (
         <EditSuggestionDialog
-          item={editing}
+          item={edited}
           closeLabel={common('close')}
-          returnFocusTo={() => [editButtons.get(editing.id), cards.get(editing.id), place()]}
+          returnFocusTo={() => [editButtons.get(edited.id), cards.get(edited.id), place()]}
           onDecided={(decision) => {
-            const item = editing;
             setEditing(undefined);
-            leave(item, t(`inbox.${decision.state}`));
+            leave(edited, t(`inbox.${decision.state}`));
           }}
           onClose={() => {
             setEditing(undefined);
@@ -553,6 +564,8 @@ interface FactsProps {
   item: InboxItemDto;
   /** The company's name, when the inbox lists several companies. */
   company: string | undefined;
+  /** Whether what comes while the facts are open is read out, as in the question. */
+  live?: boolean;
 }
 
 /** An item's facts, so a question tells it apart from another of its kind for the same customer. */
@@ -563,7 +576,7 @@ const Facts = (props: FactsProps) =>
  * What a suggestion would do: who it is for, its kind, the message it answers and the fields a
  * person may change, then when it came. A suggested quote's own figures are in its panel instead.
  */
-function SuggestionFacts({ item, company }: FactsProps) {
+function SuggestionFacts({ item, company, live = false }: FactsProps) {
   const t = useTranslations('agents');
   const customers = useTranslations('customers');
   const documents = useTranslations('documents');
@@ -629,6 +642,7 @@ function SuggestionFacts({ item, company }: FactsProps) {
           );
         })}
       </dl>
+      <WroteAgain item={item} live={live} />
       <p className="text-text-muted text-sm">
         {t.rich('inbox.received', momentValues(item.createdAt))}
         {company === undefined ? null : ` · ${t('inbox.companyLine', { company })}`}

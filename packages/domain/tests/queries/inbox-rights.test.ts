@@ -444,12 +444,14 @@ describe('a customer who writes again while a drafted reply waits', () => {
     await message(chat, 'customer', -10);
     const item = await draft(chat);
     expect(await answers(item)).toEqual({
+      threadId: chat,
       body: 'customer -10',
       sentAt: at(-10).toISOString(),
       wroteAgainAt: null,
     });
     await message(chat, 'customer', 0);
     expect(await answers(item)).toEqual({
+      threadId: chat,
       body: 'customer 0',
       sentAt: at(0).toISOString(),
       wroteAgainAt: null,
@@ -460,6 +462,7 @@ describe('a customer who writes again while a drafted reply waits', () => {
     const item = await draft(chat);
     await message(chat, 'customer', 5);
     expect(await answers(item)).toEqual({
+      threadId: chat,
       body: 'customer -30',
       sentAt: at(-30).toISOString(),
       wroteAgainAt: at(5).toISOString(),
@@ -500,7 +503,9 @@ describe('a customer who writes again while a drafted reply waits', () => {
     await write((tx) => tx`delete from account_entities where entity_id = ${COMPANY}`);
     expect(await answers(item, gm)).toBeNull();
     const shown = JSON.stringify(await page(gm));
-    for (const hidden of [at(-30), at(5)]) expect(shown).not.toContain(hidden.toISOString());
+    for (const hidden of [at(-30).toISOString(), at(5).toISOString(), chat]) {
+      expect(shown).not.toContain(hidden);
+    }
   });
 });
 
