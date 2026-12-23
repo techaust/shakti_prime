@@ -3,7 +3,44 @@ import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { API_CONTENT_SECURITY_POLICY } from './src/csp';
 
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+/**
+ * The message catalogue is compiled in the build: every `messages/en.json` import gets each sentence
+ * with its values already found, so the browser is sent a small formatter instead of the parser of
+ * sentence patterns (9 kB off every page). next-intl still marks `precompile` experimental;
+ * `src/i18n/precompile.test.ts` formats every message both ways and fails when an update changes or
+ * drops it. To turn it off, take `experimental` out: nothing else depends on it, and the pages gain
+ * the parser back. While it is on, a sentence with a value in it is not a string, so code formats
+ * it with a translator, never with `replace` (the same test checks). The small formatter is
+ * stricter than the parser about the values it is given; `readEveryValue` below makes up for it.
+ */
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: './src/i18n/request.ts',
+  experimental: {
+    messages: { path: './messages', format: 'json', locales: ['en'], precompile: true },
+  },
+});
+
+/**
+ * Puts `src/i18n/format-message.ts` where next-intl set its small formatter, so a count given as text
+ * and an empty value read as they do with parsed messages. Without `precompile` there is no small
+ * formatter, and nothing changes.
+ */
+function readEveryValue(next: NextConfig): NextConfig {
+  const aliases = next.turbopack?.resolveAlias;
+  const small = aliases?.['use-intl/format-message'];
+  if (small === undefined) return next;
+  return {
+    ...next,
+    turbopack: {
+      ...next.turbopack,
+      resolveAlias: {
+        ...aliases,
+        'next-intl-compiled-format': small,
+        'use-intl/format-message': './src/i18n/format-message.ts',
+      },
+    },
+  };
+}
 
 /**
  * Response headers for every route (docs/07-security.md §2). A page's Content-Security-Policy carries
@@ -25,6 +62,9 @@ const SECURITY_HEADERS = [
  * without it (locally, in CI) inlines nothing.
  */
 const BUILD_COMMIT = process.env.BOS_COMMIT_SHA;
+
+/** The folder of pnpm's store that holds tesseract.js with the packages it loads beside it. */
+const TESSERACT = '../../node_modules/.pnpm/tesseract.js@*/node_modules';
 
 const config: NextConfig = {
   typedRoutes: true,
@@ -50,20 +90,31 @@ const config: NextConfig = {
     '@hyzyla/pdfium',
     'tesseract.js',
   ],
-  // The serverless Chromium (`bin/*.br`, unpacked on a cold start) and the print fonts go only with
-  // the render route, the one function that prints on a hosted runtime (docs/runbooks/deploy.md).
+  // The serverless Chromium (`bin/*.br`, unpacked on a cold start) goes only with the render route,
+  // the one function that prints on a hosted runtime (docs/runbooks/deploy.md).
   // The package finds `bin` beside its own real path in pnpm's store, so that path is the one
   // traced: the link under the app's node_modules would not be followed if the function's files
   // were copied as plain files.
+  // The packages the masking worker loads are named through the folder beside tesseract.js, which is
+  // where its own `require()` looks for them (e2e/ocr-trace.spec.ts runs them from the trace).
   outputFileTracingIncludes: {
     '/api/v1/workers/pdf/render': [
       '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
       './src/print/fonts/**',
-      // HP1: the render worker prints a role's one-page guide from its Markdown.
-      './help/guides/*.md',
     ],
-    // HP1: the help panel reads the help of the screen it opens on, from any staff screen.
-    '/**': ['./help/*.md'],
+    // The file checks mask a customer's document in the one route the queue delivers events to. The
+    // OCR step starts a worker thread from a script no import reaches, and that script loads one of
+    // the WebAssembly builds by what the processor supports.
+    '/api/v1/workers/outbox/\\[type\\]': [
+      `${TESSERACT}/tesseract.js/src/**`,
+      `${TESSERACT}/bmp-js/{index.js,package.json,lib/**}`,
+      `${TESSERACT}/wasm-feature-detect/{package.json,dist/**}`,
+      `${TESSERACT}/tesseract.js-core/package.json`,
+      `${TESSERACT}/tesseract.js-core/tesseract-core{,-simd,-relaxedsimd}{,-lstm}.{js,wasm}`,
+    ],
+    // HP1: the help panel reads the help of the screen it opens on, from any staff screen, and asks
+    // for the role's guide by a hash of its words, its template and the fonts it embeds.
+    '/**': ['./help/*.md', './help/guides/*.md', './src/print/fonts/*.woff2'],
   },
   // No body limit is raised: every file, an import file included, goes straight to the file store
   // on a pre-signed address (docs/06-api.md §3.2), so server actions keep Next.js's default.
@@ -114,4 +165,4 @@ function withSentry(next: NextConfig): NextConfig {
   });
 }
 
-export default withSentry(withNextIntl(config));
+export default withSentry(readEveryValue(withNextIntl(config)));

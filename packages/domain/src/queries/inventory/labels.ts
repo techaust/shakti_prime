@@ -1,5 +1,4 @@
 import {
-  DomainError,
   LabelsForPrintDto,
   ResolveScannedCodeInput,
   ScannedCodeDto,
@@ -24,8 +23,8 @@ const UNKNOWN: ScannedCodeDto = { outcome: 'unknown' };
  * What a code read by a scanner or the camera names (the scan field's `resolve(code)`): the
  * serial or bin of a BOS label when the caller may read it, through the `serials` and `bins`
  * policies (`inventory.stock.read`; a serial only of the request's companies); `unknown` for a
- * label of ours that names nothing the caller can see, an archived bin, or a package until
- * dispatch (D2) adds them; `not_ours` for any other code. Nothing is opened for either.
+ * label of ours that names nothing the caller can see, an archived bin, or a package, whose
+ * label opens no record; `not_ours` for any other code. Nothing is opened for either.
  */
 export async function resolveScannedCode(ctx: Ctx, rawInput: unknown): Promise<ScannedCodeDto> {
   const input = parseQueryInput(ResolveScannedCodeInput, rawInput, 'inventory.label.resolve');
@@ -69,19 +68,13 @@ export async function resolveScannedCode(ctx: Ctx, rawInput: unknown): Promise<S
 
 /**
  * What a sheet of labels prints, read by the render worker (`system:workers` of the sheet's
- * company, `files.process`) through `app.labels_for_print()`, in the order asked. A package sheet
- * waits for dispatch (D2), which adds its packages and their loader.
+ * company, `files.process`) through `app.labels_for_print()`, in the order asked.
  */
 export async function loadLabelsForPrint(
   ctx: Pick<RequestContext, 'tx'>,
   labelKind: LabelKind,
   ids: readonly string[],
 ): Promise<LabelsForPrintDto> {
-  if (labelKind === 'package') {
-    throw new DomainError('not_found', 'package labels are printed once dispatch adds packages', {
-      reason: 'document_type_unknown',
-    });
-  }
   const rows = (await ctx.tx.execute(
     sql`select app.labels_for_print(${labelKind}, ${`{${ids.join(',')}}`}::uuid[]) as sheet`,
   )) as unknown as { sheet: unknown }[];

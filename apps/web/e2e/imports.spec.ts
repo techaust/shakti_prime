@@ -203,6 +203,107 @@ test.describe('as an Executive', () => {
       ),
     ).toBeVisible();
   });
+
+  test('adds a vendor list: namesakes shown, rows to correct downloaded, and the way on to the vendors', async ({
+    page,
+  }) => {
+    // The upload and its checks, matching, checking, adding and undoing: one step after another.
+    test.slow();
+    const run = freshMobile().slice(-6);
+    const twice = `Journey twin ${run}`;
+    const known = `Journey known ${run}`;
+    await page.goto('/procurement/vendors');
+    await (await hydrated(page.getByRole('button', { name: 'Add vendor' }))).click();
+    const form = page.getByRole('dialog', { name: 'Add a vendor' });
+    await form.getByLabel('Vendor name').fill(known);
+    await form.getByLabel('Town or city').fill('Bikaner');
+    await form.getByRole('button', { name: 'Save vendor' }).click();
+    await expect(page.getByRole('dialog', { name: known })).toBeVisible();
+
+    await page.goto('/imports/new');
+    await page.getByLabel('Company', { exact: true }).selectOption({ label: 'Shakti Supreme' });
+    await page.getByLabel('What the file holds').selectOption({ label: 'Vendors' });
+    await uploadImport(page, 'vendors.csv', [
+      'Vendor,GSTIN,Town,Remarks',
+      `${twice},,Ajmer,"=2+2"`,
+      // The vendor added above, written in capitals.
+      `${known.toUpperCase()},,Bikaner,`,
+      `${twice.toUpperCase()},,Beawar,`,
+      `,,Kota,"=1+1, run ${run}"`,
+    ]);
+    await expect(page.getByText('The vendor name must come from the file.')).toBeVisible();
+    await expect(page.getByText(/post office/i)).toHaveCount(0);
+    const read = page.getByText(/^We read 4 rows from vendors\.csv\.$/);
+    await page.getByRole('button', { name: 'Check the rows' }).click();
+
+    // The check claims nothing before it happened, and names no choice it does not offer.
+    await expect(page.getByRole('button', { name: 'Add 3 vendors' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByRole('region', { name: 'What happened to each row' })).toHaveCount(0);
+    await expect(
+      page
+        .getByText('Vendor name: This is missing. Add it in your file.')
+        .filter({ visible: true }),
+    ).toBeVisible();
+    await expect(read).toBeHidden({ timeout: 15_000 });
+    await expectNoAxeViolations(page);
+
+    // The row to correct, in the file's own columns, with no cell a spreadsheet would work out.
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download rows to correct' }).click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe('vendors rows to correct.csv');
+    const chunks: Buffer[] = [];
+    for await (const chunk of await saved.createReadStream()) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString('utf8').split('\r\n')).toEqual([
+      '\uFEFFVendor,GSTIN,Town,Remarks,What to correct',
+      `,,Kota,"'=1+1, run ${run}",Vendor name: This is missing. Add it in your file.`,
+      '',
+    ]);
+
+    // Three ready rows may already be on the list, and the person decides.
+    await expect(
+      page.getByText('3 rows ready to add may already be on your list.', { exact: false }),
+    ).toBeVisible();
+    await page
+      .getByLabel('Show', { exact: true })
+      .selectOption({ label: 'Rows that may already be on your list' });
+    const found = (text: string) =>
+      page.getByText(text, { exact: false }).filter({ visible: true });
+    await expect(found(`Same name as a vendor on your list: ${known}, Bikaner.`)).toBeVisible();
+    await expect(found('Same name as row 3, and no GSTIN here.')).toBeVisible();
+    await expect(found('Same name as row 1, and no GSTIN here.')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Add 3 vendors' }).click();
+    await expect(page.getByRole('heading', { name: 'Vendors added or updated' })).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(page.getByText('3 vendors were added or updated from this file.')).toBeVisible();
+    const counts = page.getByRole('region', { name: 'What happened to each row' });
+    await expect(counts.getByRole('row', { name: /^Added as new records/ })).toContainText('3');
+    await expectNoAxeViolations(page);
+    await expect(page.getByRole('link', { name: 'See the vendors' })).toHaveAttribute(
+      'href',
+      '/procurement/vendors',
+    );
+
+    // The undo says what it takes back, and takes the file's vendors off the list again.
+    await page.getByRole('button', { name: 'Undo this import' }).click();
+    const undo = page.getByRole('dialog', { name: 'Undo this import?' });
+    await expect(
+      undo.getByText('This takes the vendors this file added off the list.', { exact: false }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await undo.getByRole('button', { name: 'Undo import' }).click();
+    await expect(page.getByRole('heading', { name: 'Import undone' })).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(
+      page.getByText('The vendors this file added were taken off the list.', { exact: false }),
+    ).toBeVisible();
+  });
 });
 
 // The screenshot of the imports list: the snapshot company's one import, made by the seed.

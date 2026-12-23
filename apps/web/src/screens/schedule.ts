@@ -7,6 +7,7 @@ import type {
   ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
+  SubsidyVisitStage,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
@@ -58,11 +59,33 @@ export function scheduleHref(state: BoardState): Route {
   return `/projects/schedule?${q.toString()}` as Route;
 }
 
+/** The queue of a project's company with Book a visit open for the project, from its page. */
+export function bookVisitHref(entityId: number, projectId: string): Route {
+  const q = new URLSearchParams({ company: String(entityId), tab: 'queue', project: projectId });
+  return `/projects/schedule?${q.toString()}` as Route;
+}
+
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
 export function isDay(value: string | undefined): value is string {
   if (value === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const at = Date.parse(`${value}T00:00:00Z`);
   return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
+}
+
+const DAY_IN_WORDS = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** A day in words with its date, "Monday, 2 June 2098", put together here so every browser reads alike. */
+export function dayInWords(day: string): string {
+  const parts = DAY_IN_WORDS.formatToParts(new Date(`${day}T00:00:00Z`));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('weekday')}, ${part('day')} ${part('month')} ${part('year')}`;
 }
 
 /** The day `count` days after `day`. */
@@ -91,6 +114,14 @@ export function istInstant(day: string, time: string): Date {
 /** The time of day in IST of an instant, `HH:MM`. */
 export function istTime(at: Date | string): string {
   return new Date(new Date(at).getTime() + IST_OFFSET_MS).toISOString().slice(11, 16);
+}
+
+/**
+ * The last minute of a time away, for people to read: one that ends at midnight in India, as an
+ * approved leave does, ended at 23:59 the day before.
+ */
+export function lastMinuteAway(endsAt: string): string {
+  return istTime(endsAt) === '00:00' ? new Date(Date.parse(endsAt) - 60_000).toISOString() : endsAt;
 }
 
 /** The hour in IST an instant falls in. */
@@ -289,13 +320,14 @@ export function visitStep(
   return reason === '' ? 'askReason' : 'saveWithReason';
 }
 
-/** What the visit form books: a step of a project (a new visit), or a visit to move. */
+/** What the visit form books: a step or subsidy stage of a project (a new visit), or a visit to move. */
 export type VisitTarget =
   | {
       mode: 'propose';
       entityId: number;
       projectId: string;
-      milestoneId: string;
+      milestoneId: string | null;
+      subsidyStage: SubsidyVisitStage | null;
       /** The project and step, as the dialog's title names them. */
       label: string;
     }
@@ -345,6 +377,7 @@ export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason
         entityId: target.entityId,
         projectId: target.projectId,
         milestoneId: target.milestoneId,
+        subsidyStage: target.subsidyStage,
         ...visit,
         overrideReason,
       }

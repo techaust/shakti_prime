@@ -101,6 +101,7 @@ export const CLIENT_SCOPES = {
     'holds',
     'leads',
     'messaging',
+    'paperGaps',
     'qualification',
     'quotes',
     'sizing',
@@ -127,7 +128,7 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'leads'],
+  '/design': ['common', 'design', 'leads'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
@@ -137,7 +138,17 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
-  '/orders': ['common', 'dispatch', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
+  '/orders': [
+    'common',
+    'dispatch',
+    'finance',
+    'holds',
+    'loans',
+    'orders',
+    'paperGaps',
+    'projects',
+    'quotes',
+  ],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
@@ -151,12 +162,13 @@ export const CLIENT_SCOPES = {
     'documents',
     'fieldPhotos',
     'files',
+    'paperGaps',
     'projects',
     'schedule',
     'sizing',
     'subsidy',
   ],
-  '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
+  '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
