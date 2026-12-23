@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
-| State | all four points built; the whole security suite and the journeys on the final code wait for a fresh slot database |
-| Next step | the seat session recreates the slot database; the builder then runs the whole security suite, the seed and the journeys, and reports done |
+| State | all four points built; the whole security suite is green on the final code; the hubs journeys wait for a database the suite has not used |
+| Next step | the seat session recreates the slot database; the builder seeds it and runs the five journey files, without the suite before them, and reports done |
 
 ## Brief
 fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
@@ -43,6 +43,20 @@ fu-test-suites found that a request for one company could change the group's Tal
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Final code, 23-12-2026, seat 1 (cloud, Opus 5.6 at high): suite green, six journeys still to pass
+
+On the slot database recreated empty, on commit `24b26c8e6` (no code has changed since):
+- **`pnpm test:security`: green, whole, in one run**, 27 min 6 s: db 3672, domain 2768, web 750 with 3 skipped. `queries/reader-parity.test.ts` took 21.9 s for 8 cases and `queries/inventory.test.ts` 2.5 s.
+- `pnpm build` and `js-budget` again after the help lines: passed, 137 pages.
+- **The five journey files** (inventory, integrations, field phones, labels, help), after the suite and the seed on the same database, in the three projects, pictures not compared (`--ignore-snapshots`) and none written: 65 passed, 8 skipped, **18 failed: the same six cases in each project.**
+  - Passed in all three projects: integrations, with Process again tried from one company and from all; field phones, from another company and from the person's own; and help.
+  - `inventory.spec.ts`, the valuation: finds two Cable rows in the snapshot company, its own and one of a hub the suite made there.
+  - The other five open `/inventory/hubs`: three in `inventory.spec.ts`, the new one of this slice among them, and two in `labels.spec.ts`. The suite had left 187 godowns, 27 factories and 54,617 transit bins, all on that page. Four run out of time in the accessibility check, the new one while the company is being switched.
+  - The new hubs journey, tried once more alone with a longer limit for the test, stopped at the same switch, whose own limit is 30 seconds. **It has never passed, so the hubs screen is not yet proven in a browser.**
+- **What is needed:** the slot database recreated once more, then the seed and the journeys without the suite before them, as TESTING §5 asks for pictures. The suite does not have to run again unless a fix changes the code.
+
+**Pictures for the prep to remake:** `integrations.spec.ts/integration-health.png` in `desktop-light`, `desktop-dark` and `phone`: it is taken from one company, where the failed messages now carry a note and no Process again. I expect no other change: `stock-hubs` is taken from All companies, `labels-hub-dialog` as the Inventory Manager, who gets no note, and `team-member-phones` shows a screen this slice did not change. No picture was compared here, so this is read from the code.
 
 ### Screens, 23-12-2026, seat 1 (cloud, Opus 5.6 at high): waiting for a fresh database
 
