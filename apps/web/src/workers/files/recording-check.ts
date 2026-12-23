@@ -280,31 +280,27 @@ function isoMedia(b: Uint8Array, fits: (media: IsoMedia) => boolean): Uint8Array
 
   const tracks = new Set<string>();
   const blanked: Box[] = [];
-  let whole = true;
-  /** Goes through the boxes given and those they hold; a track must say what kind it is. */
-  const read = (boxes: Box[], inside: string): void => {
-    for (const box of boxes) {
+  /**
+   * Whether the boxes given and those they hold are as their containers say, stopping at the first
+   * that is not; a track must say what kind it is.
+   */
+  const read = (boxes: Box[], inside: string): boolean =>
+    boxes.every((box) => {
       if (BLANKED.has(box.type)) blanked.push(box);
       if (box.type === 'hdlr' && inside === 'mdia') {
         // Its version and flags, then a reserved word, then the track's kind.
-        if (box.end - box.body < 12) whole = false;
-        else tracks.add(ascii(b, box.body + 8, 4));
+        if (box.end - box.body < 12) return false;
+        tracks.add(ascii(b, box.body + 8, 4));
       }
-      if (!HOLDERS.has(box.type)) continue;
-      if (box.type === 'trak' && inside !== 'moov') whole = false;
+      if (!HOLDERS.has(box.type)) return true;
+      if (box.type === 'trak' && inside !== 'moov') return false;
       const held = boxesOf(box.body, box.end);
-      if (held === undefined) {
-        whole = false;
-        return;
-      }
+      if (held === undefined) return false;
       const needs = box.type === 'trak' ? 'mdia' : box.type === 'mdia' ? 'hdlr' : undefined;
-      if (needs !== undefined && !held.some((part) => part.type === needs)) whole = false;
-      read(held, box.type);
-      if (!whole) return;
-    }
-  };
-  read(top, '');
-  if (!whole || [...tracks].some((kind) => !KINDS.has(kind)) || !fits({ brands, tracks })) {
+      if (needs !== undefined && !held.some((part) => part.type === needs)) return false;
+      return read(held, box.type);
+    });
+  if (!read(top, '') || [...tracks].some((kind) => !KINDS.has(kind)) || !fits({ brands, tracks })) {
     return undefined;
   }
   const clean = b.slice();

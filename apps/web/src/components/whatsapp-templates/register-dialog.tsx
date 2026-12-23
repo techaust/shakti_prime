@@ -33,12 +33,12 @@ import { useCommand } from '../screens/use-command';
 /** WhatsApp's own limit on a template's buttons. */
 const MAX_BUTTONS = 10;
 
-/** The company's template already registered under a name, as the server matches it. */
+/** The company's template already registered under a name; every template is in English. */
 export function registeredAs(
   registered: readonly WhatsAppTemplateDto[],
   name: string,
 ): WhatsAppTemplateDto | undefined {
-  return registered.find((tpl) => tpl.name === name.trim() && tpl.language === 'en');
+  return registered.find((tpl) => tpl.name === name.trim());
 }
 
 /**

@@ -18,9 +18,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 // through its own audited action, never as any file is, and removed by the calls' hourly sweep. The
 // request, the signed-in caller and the store are stand-ins; the commands and database are real.
 
-const request = vi.hoisted(() => ({
-  principal: undefined as Principal | undefined,
-  store: undefined as unknown,
+const request = vi.hoisted((): { principal: Principal | undefined; store: unknown } => ({
+  principal: undefined,
+  store: undefined,
 }));
 
 vi.mock('next/headers', () => ({
