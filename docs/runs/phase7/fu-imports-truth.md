@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, Opus 5.6 at high |
-| State | early check reported: points 2 and 3 below the screens, for the lead's reading |
-| Next step | the lead's answer, then a build lane for points 1, 4, 5, 6 and point 3's screens |
+| State | every point built with its tests and journeys; the whole security suite still to run on a fresh database |
+| Next step | a fresh database for `pnpm test:security`, then the done report |
 
 ## Brief
 Seven kinds of file go through screens written for three, and the counts of four are wrong. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -46,6 +46,23 @@ Seven kinds of file go through screens written for three, and the counts of four
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Done, 23-12-2026 (IST), seat 9
+All six points are built. No migration and no schema change; nothing below the screens changed since the early check.
+
+**What was built**
+- **Point 1.** Every message that names the kind has a case for each of the seven, and its `other` words suit any kind. The pages for every kind no longer speak only of leads or customers. An installed base row reads by its serial number and mobile number; its file has no customer name. Three row sentences that served opening stock only (`sku_unknown`, `serial_taken`, `company_mismatch`) now fit the installed base too.
+- **Point 3, the screens.** The check step names each vendor a row may already be (name, town, GSTIN), or says the person can't see it, and names the other row of the file. A sentence gives how many ready rows may already be on the list, for leads and customers too, and **Show** gains "Rows that may already be on your list" when there are some. Every ready row is still added, or none. Once a row is added or taken back, who it may be is said no more. The Add a vendor form, with no GSTIN, looks the name up and shows the vendors found; the button then reads "Add anyway". Another name or a GSTIN clears the warning.
+- **Point 4.** "Download rows to correct", in the check step and beside "Download as CSV" at the end: the file's own columns in their order, then "What to correct" in the grid's own sentences, written by `csvText`. It reads the stored rows, which never hold a left-out column.
+- **Point 5.** "What happened to each row" shows only once adding has ended. "Choose a value for every row" is said only of a field the matching step offers one for; anywhere else the person is told to correct the file.
+- **Point 6.** `screens/import-added.ts` gives each kind its screen, by the menu's own grants: leads, customers, vendors, stock (of the import's company), the catalogue, and customers for the installed base.
+- New files in `apps/web/src`: `screens/import-added.ts`, `import-corrections.ts`, `vendor-namesakes.ts`; `components/imports/row-sentences.ts`, `download-corrections.tsx`. Documents: `phase1.md`, `phase3.md`, `apps/web/help/imports.md`.
+
+**Tests**
+- `imports-copy.test.ts` (12) finds the messages in the catalogue rather than listing them, and walks every kind through each. `job-screen.test.tsx` (7). With the words and screens of the early check put back, 13 of the tests in these files fail.
+- `import-corrections.test.ts` (4), `import-added.test.ts` (2), `vendor-namesakes.test.ts` (1), five more in `import-wizard.test.ts`.
+- `apps/web/tests/imports.test.ts`: one more, on Postgres: a file with an Aadhaar column and one in a note, whose download holds neither.
+- Journeys: a vendor list from upload to undo (`imports.spec.ts`), and the form's warning (`procurement.spec.ts`).
 
 ### Early check, 23-12-2026 (IST), seat 9
 Points 2 and 3 below the screens: contracts, preview command, queries, the web action and their tests. No migration, no schema change, no words and no screen yet.
