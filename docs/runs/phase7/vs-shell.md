@@ -325,12 +325,14 @@ Index Scan using `caller_profiles_user_entity_unique`, on the user and the compa
 | Branch | Commits merged | Note |
 |---|---|---|
 | `fix/fu-shell-search` | `b39541f9f`, `761ed06ab`, `c78192a67`, `b2e64fe29` | the last is its report *fixes* |
-| `fix/fu-imports-truth` | `a75669fcd`, `526bbfeed` | |
-| `feat/vs-kit` | `45d5ad000`, `3522e367a`, `ee4fbac09` | |
+| `fix/fu-imports-truth` | `a75669fcd`, `526bbfeed`, `b17099fb1` | the last is its report *pictures*; it brings fu-papers |
+| `feat/vs-kit` | `45d5ad000`, `3522e367a`, `ee4fbac09` | no report since; its prep runs |
 | `feat/vs-kit-looks` | `718991e7c` | has not moved since |
 | `main` | `04af8a9dd` | with #454 |
 
-**Not taken in, since none is a new report:** `fix/fu-shell-search` after its report (`57a5ca7bc`, a prep lane that took in fu-papers), `fix/fu-imports-truth` (`de20136b0`, the same) and `feat/vs-kit` (`829f3db57`, `47a3ad548`, its prep under way). **The next merge will conflict over migration numbers.** Here the vendors' undo is 0424 and the record search 0425 and 0426; there fu-papers holds 0424 to 0428, and both the vendors' undo and the record search start at 0429. Mine only moved files, with the SQL unchanged, so take their numbers and put one of the two after the other. The slot's database then needs making afresh.
+**Not taken in, none being a new report:** `fix/fu-shell-search` after its report (`57a5ca7bc`, its prep, which took in fu-papers), `feat/vs-kit` (`65e92a101`), and `main` `dbef41625` (#463, fu-papers), whose content is here already.
+
+**Migration numbers.** fu-papers holds 0424 to 0428, the vendors' undo 0429, and the record search is 0430 and 0431 here, its SQL the same byte for byte. On its own branch the record search is 0429 and 0430, so whichever of the two reaches `main` second moves. This slice still adds none.
 
 Two breaks the merges did not show as conflicts, both mended here: the search words of `design` outlived its menu entry (`palette-words.ts`), and `cn-classes.ts` did not know vs-kit-looks' `text-question`. Whoever brings vs-kit-looks and fu-shell-search together on another branch meets both.
 
@@ -356,24 +358,25 @@ Two breaks the merges did not show as conflicts, both mended here: the search wo
 - `e2e/support/fixtures.ts`, `snap.ts`, the brief's specs with the four above, and the baselines. `Page` is used by 134 files, and 32 pages pass `actions`.
 
 **8. Tests and checks**
+`7c37eab29` is the tree with every branch above; `f298a5c94` and `6c4769579` are before the last merge.
+
 | Check | Run on | Result |
 |---|---|---|
-| `pnpm lint`, whole | `6c4769579` | clean |
-| `pnpm typecheck`, whole | `7b4eb7ed0`, then one line taken out of a word list | 12 of 12 |
-| Unit tests, web | `6c4769579` | 2,257 passed, 1 skipped |
-| Unit tests, the other eleven suites | `e979c5840` | all passed (domain 4,295, contracts 378, ui 216, tokens 210, db 208) |
+| `pnpm typecheck`, whole | `7c37eab29` | 12 of 12 |
+| `pnpm test` | `7c37eab29` | 12 of 12: web 2,291 (1 skipped), domain 4,297, contracts 381, ui 216, tokens 210, db 208, the rest passed |
+| `pnpm build`, `js-budget` | `7c37eab29` | built; every page within its limit (138 pages) |
+| `pnpm format:check`, copy lint, `db:generate` | `7c37eab29` | clean, clean, no change |
+| `pnpm lint`, whole | `7c37eab29` | clean |
 | `pnpm test:security`, whole | `f298a5c94` | db 3,616, domain 2,879, web 817 passed, 3 skipped (none of them mine) |
-| `pnpm build`, `js-budget` | `6c4769579` | built; every page within its limit (138 pages) |
 | Journeys, "the list of the settings", in the three projects | `6c4769579` | 34 passed: 15 of them this list's, the rest signing in |
-| `pnpm format:check`, copy lint, `db:generate` | | clean, clean, no change |
 
-After the security suite's commit came the journey, two lines of classes on `/settings`, the word list's line, the weight limit and documents; no query, command or migration changed.
+**The security suite has not run on the final tree.** The slot's database holds the undo and the record search under their old numbers with later times than fu-papers' migrations, so the migrator would pass over fu-papers'. **It needs a fresh database on 54331 before the next lane.** Nothing of mine changed between the suite's run and the last merge but classes on `/settings`, a word list, a weight limit, a journey and documents.
 
 **Tests added:** `menu.test.ts`; `settings/page.test.tsx`; `apps/web/tests/settings-page.test.ts` (8); `apps/web/tests/own-presences.test.ts` (2); `packages/domain/tests/queries/own-presences.test.ts` (5) and a line in `reader-parity`; five journeys in `shell.spec.ts`, run in three projects; `menu.ts` kept out of the browser in `first-load.test.ts` and `nav-entries.test.ts`.
 
 **Found by the checks and mended:** a corner class on `/settings` that the short table does not know; the search words of `design`; a lint error of fu-shell-search's, mended by its own `c78192a67`.
 
-**Not run:** the other journeys and the pictures. The slot's database had been through the security suite, so it is not the fresh one they need, and the shell on screen has not changed. The two merges' own journeys (the dispatch gates among them) were therefore not run on this branch either. `/settings` was seen by the journeys and axe, not by eye.
+**Not run:** the other journeys and the pictures, which need a fresh database too; the shell on screen has not changed. So the merged branches' own journeys (the dispatch gates among them) were not run on this branch. `/settings` was seen by the journeys and axe, not by eye.
 
 **9. Decided here, for the lead to confirm**
 - The settings' names and their one-line descriptions are a message group of their own, `settingsList`, that never reaches the browser.
