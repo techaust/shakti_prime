@@ -121,9 +121,9 @@ The app's half is built, on the lead's decision for point 3. No package was need
 **Files:** `apps/field/src/auth/session.ts`, `api.ts`, `token-store.ts`, `signed-out-work.ts` (new), `src/sync/engine.ts` (`forgetRecords`), `src/sync/loop.ts` (its outcome type), `src/push/alerts.ts` and `alerts-context.tsx`, `app/_layout.tsx`. The rule is in SECURITY §2 (Mobile), INCIDENTS §19 and §20, phase 4's design §7.4 and the ASVS row 8.2.3.
 
 **Tests added: 24 in the app**
-- `src/auth/owed-sign-out.test.ts` (12): no signal and then a signal; the app closed at every write of a sign-out, each with the signal there, gone and the answer lost; which answers settle it; the token's end; the next person's sign-in, with a slow office too; the three ways.
-- `src/auth/signed-out-work.test.tsx` (11): what leaves and what stays for each of the three ways, with someone else signing in between; no signal; the app closed; the retries; a sync on its way; the Firebase token four ways.
-- `src/auth/session.test.ts` (1 new, 3 changed): an answer after the sign-in ended is dropped. The changed cases follow the new order: two on what is sent, and one that holds a sign-out open.
+- `src/auth/owed-sign-out.test.ts` (11): no signal and then a signal; the app closed at every write of a sign-out, each with the signal there, gone and the answer lost; which answers settle it; the token's end; the next person's sign-in, with a slow office too; the three ways.
+- `src/auth/signed-out-work.test.tsx` (12): what leaves and what stays for each of the three ways, with someone else signing in between; no signal; the app closed; the retries; a sync on its way; the Firebase token four ways.
+- `src/auth/session.test.ts` (1 new, 4 changed): an answer after the sign-in ended is dropped. The changed cases follow the new order: two on what is sent, two on what crosses a sign-out.
 - `src/screens/screens.test.tsx` (1 changed): the sign-out is held at the store, since it no longer waits for a refresh.
 - **The random run** now closes the app at any moment, starts it again and signs out by the refresh token, with three new promises: the office hears of every sign-out, it never ends a sign-in the phone still holds, and no token is left on a phone signed out.
 
@@ -137,9 +137,9 @@ After the fixes, seeds 1 to 70,000 pass.
 
 | Fault put back | Seeds that found it | The direct test, seen to fail on it |
 |---|---|---|
-| A code due opens the code screen on a locked phone | 6 and many more | its case in `session.test.ts` is SR1's; not run against the fault here |
+| A code due opens the code screen on a locked phone | 6 and many more | SR1's "stays locked when the code is found due after five minutes away" |
 | An access token that ran out on its way signs the phone out | 5 in 70,000 (10675, 45042, 46433, 48111, 62945) | "refreshes again, signing nobody out", both orders |
-| The unlock screen shown after the sign-in ended | 22441, 29599 | its case in `session.test.ts` is SR1's; not run against the fault here |
+| The unlock screen shown after the sign-in ended | 22441, 29599 | SR1's "shows the sign-in screen, never the unlock" |
 | A refresh allowed while the phone signs out | 516 and many more | "lets no call use the token while the store is being emptied" |
 | The app may open while the phone signs out | none in 70,000 on the days as now played; 14561 on the days before their last change | "is not undone by a fingerprint read as the last wrong PIN signs the phone out" |
 | The token owed only after the store is emptied | none | "goes on after the app was closed at any step of it" |
@@ -164,7 +164,7 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 
 **Checks, on the seat, all through the lock**
 - Field app: 29 suites, 209 passed; typecheck clean.
-- @@LINT@@
+- Whole-repository `pnpm lint` and `pnpm format:check`: clean. `check-doc-links.py`: "bad 1", this run file alone, which no document links to yet, as at the early check.
 - The security suite, `pnpm build` and `js-budget` were not run again: nothing outside `apps/field` and `docs` changed since the early check, where all three passed.
 
 **Not verified:** the app on a real phone, and the token dropped at a real Firebase project (none exists yet; the tests use a stand-in). No journey was run: no web screen changed. No skill was loaded: the brief names none.
