@@ -135,7 +135,7 @@ export function CountsScreen({
       id: 'open',
       header: t('columns.open'),
       cell: (r) => (
-        <span className="flex flex-wrap gap-3">
+        <span className="flex flex-wrap items-center gap-3">
           {canCount && live(r) ? (
             <Link
               className="text-accent-text underline-offset-4 hover:underline"
