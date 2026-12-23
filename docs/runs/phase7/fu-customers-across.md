@@ -379,3 +379,69 @@ Lead merges from All companies were all refused on these rows (closed lead, or t
 | `domain.executeQuery` through `import * as` | no, but lint refuses that import |
 
 **Not checked:** no journey was run; `team-lead-across.spec.ts` and its seed were read only, and the seed's new people and 60 customers may move another journey's picture, which only a full run on a fresh database shows. No screenshot changed in the slice, so none was looked at. The costs in `account360.md` were not measured again. Whole-repository lint, typecheck, build and the full security suite were not run. The slot's database holds my made-up rows and needs making fresh before a journey.
+
+### 23-12-2026, seat 8 (lane 755): the second review, done
+
+Tier A, the second of two, Opus 5.6 at high, on `review/fu-customers-across-2`. The code read is `7dac74902`'s (only this file changed after it); the database on 54331 was migrated and seeded new.
+
+**Verdict: nothing blocks the merge.** No critical or high finding. Finding 1 is worth its small fix before the merge, because this slice is what puts those rows in front of a team lead; findings 2 and 4 are a line or two each.
+
+| # | Severity | Where | What is wrong, and how it goes wrong | Fix |
+|---|---|---|---|---|
+| 1 | medium, confirmed (browser, computer and phone) | `components/calling/calling-parts.tsx:213-224`, `calling-screen.tsx:400` | The search while calling now finds the teams' leads of every company, but a hit shows only the name and the village, and the lead that opens does not name its company either. A customer with four companies is four rows with the same words ("Kamla Devi walk" four times, opening companies 2, 3, 4 and 1). The team lead picks one blind, and the call's number, its consent and its outcome go to that company's lead. Before this slice they found only their own leads; a General Manager has always had this. | The hit already carries `entityId`: hand `CallingScreen` the company names, as the team's table has them, and show the company on the hit and on the open lead when the request covers several. |
+| 2 | low, confirmed (measured) | `app/(bos)/calling/page.tsx:92`, `converting/page.tsx:112` | Opening one member's queue reads every member of every company and counts all their queues (five reads for this reader) only to learn the member's name for the heading. | `listTeamQueues({ entityId })` when the address names the company: one read. |
+| 3 | low, confirmed (browser) | `app/(bos)/calling/page.tsx:62-70`, `:105` | (a) The heading of a member's queue does not name the company: a caller of two companies has two rows in the team's table, and both open "Walk Caller Both's queue". (b) The lead's own row says "Shakti Supreme, 2 leads to call" and its Open queue shows 8, the leads of all four companies, because the page drops the company of the address for one's own id. The rows held 0 before, so this shows only now. | Name the company in the heading when several are viewed; keep the address's company for one's own queue too. |
+| 4 | low, confirmed (browser) | `domain/tests/security/several-company-reads.ts:136-137` | The guard calls `listCallQueue` and `loadConvertingBoard` the person's own rows, but both also read a member's. With the company taken out of the address, a caller with 83 leads waiting shows "No leads to call", the wrong sentence this slice is about. No link leaves it out today, so it needs an old or hand-made address; but a later screen that leaves it out passes the guard. | Put both under "Always with a company", and have the two actions refuse another person's queue with no company when `readsTeamsApart()` holds. |
+| 5 | low; the reads are measured, the connections counted from the code | `docs/04-architecture-appendix/account360.md:63` | "A page holds up to four of the reader pool's connections" leaves out the page's frame: the inbox count is four more when its 10-second cache is empty, and the notice count one, so up to nine of the pool's ten; a member's queue can reach all ten. On Amplify each running instance has a pool of its own, so many such people at once ask the pooler for about twice what a General Manager's do. | Correct the line now. Size the pooler with it when the deployment is set up; if it is tight, one statement can count the inbox of all companies in turn. |
+| 6 | low, confirmed (measured) | `queries/crm/customers.ts`, through `app.customer_search_ids()` | With 25,000 customers in each company the team lead's search of four takes 285 / 325 ms, over the 300 ms of BLUEPRINT §6.4 (one company 132 / 160, a General Manager 104 / 142). The time is the lookup function, 116 ms for each company, not the joining. | A follow-up when the client's customers are imported; nothing to change here. |
+| 7 | low, confirmed (action test and code) | `actions/duplicates.ts:96` | With one company chosen, a pair with a shared customer still offers Merge and answers "Switch to all companies…"; there the card says to ask a manager. The circle of point 3.4 is now two steps, not gone. | Let the sentence of `merge_other_company` end with the manager for a team lead in one company too. |
+| 8 | low, confirmed (picture) | `components/duplicates/duplicate-card.tsx:176` | "Ask a General Manager or an Executive to do this" stands under "Not the same", the only button there, and reads as if that needs a manager. The builder's own point 1. | The builder's wording, as a key of its own: "… to merge them." |
+| 9 | low, plausible, not this slice's | `calling-screen.tsx:348` | Load more adds the page without dropping a lead already shown. A lead whose place changes between two pages (a callback falls due) can stand twice. The bell and the chats drop repeats. | The same filter by id. |
+
+**The walk.** A made-up team lead of four companies with a team in each, a caller in each, one caller of two companies, 96 customers with the same names in every company, one customer with four companies and one with two, at 1280 and at 400 px, under All companies. Pictures were opened for customers, duplicates, messages, the inbox (phone), the team's queues, a member's queue, the search while calling, the bell, leads and a merged customer's page; the rest was read as text.
+
+- Customers: 100 rows for 100 relationships, in the database's order, each with its company. On the larger data seven pages gave 350 rows, all different.
+- Duplicates: five cards, each naming its companies; the shared customer's has no Merge. A merge, its undo from the customer's page, and "Not the same" all work, and the dialog's counts were right.
+- Inbox 12, its badge 12, and 11 after Done; chats 12, newest first over the companies. Both name the company on each row.
+- The team's queues and Converting's list name the company. The bell shows the order's and the quote's number; a notice about a customer alone does not name a company, as before.
+- **One company failing** (a policy that errors for company 2 alone, removed after): customers, inbox, chats and duplicates each say "Something went wrong on our side" with a reference, and never a short list as if it were all. **One company slow:** the whole page waits for it, up to the 30-second limit, then says the same.
+- On the phone the company switcher runs under the search icon, as the builder reported (the shell's).
+
+**Plans and times at volume.** 110,427 relationships, 25,000 customers in each company and a tenth shared, 20 teams in each, 100,332 leads, 20,042 chats, 12,922 inbox items, 10,042 pairs; 25 runs each on 4 processors; p50 / p95 ms on `app_reader`. On `app_user` the 50th percentiles are within about 16 % of these, but for the General Manager's and one company's customer search, 30 % and 18 % slower there; the 95th vary more.
+
+| Read | General Manager, one read | Team lead, one company | Team lead, four | Reads, connections at once |
+|---|---|---|---|---|
+| Customers, 50 | 103 / 114 | 61 / 71 | 87 / 109 | 5, 4 |
+| Customers, "sharma" | 104 / 142 | 132 / 160 | 285 / 325 | 5, 4 |
+| Duplicates, 50 | 215 / 240 | 62 / 79 | 160 / 206 | 9, 4 |
+| A customer's duplicates | 54 / 79 | 57 / 72 | 74 / 95 | 6, 4 |
+| Inbox, 20 | 108 / 124 | 14 / 18 | 25 / 39 | 4, 4 |
+| Inbox count | 6 / 10 | 5 / 8 | 9 / 24 | 4, 4 |
+| Chats waiting | 308 / 319 | 21 / 27 | 33 / 46 | 4, 4 |
+| Team queues | 115 / 123 | 14 / 16 | 30 / 42 | 5, 4 |
+| Search while calling | 161 / 187 | 82 / 90 | 118 / 131 | 4, 4 |
+| Notices, 20 | 8 / 10 | 9 / 12 | 15 / 22 | 4, 4 |
+| Open a file | 25 / 47 | 22 / 23 | 39 / 45 | 4, 4 |
+
+- `EXPLAIN (ANALYZE)` of one company's part: the customers' page reads names off `accounts_name_id_idx` (52 kept, 4,717 passed over, 38 ms); chats use `whatsapp_threads_waiting_idx` with `whatsapp_threads_account_idx`; queues use `opportunities_queue_idx`; no sequential scan of a large table in those plans.
+- A lead whose teams hold nothing, 10 or 200 customers each: the list takes 117 to 157 ms at the 50th percentile; the search while calling took 361 / 504 for the teams of 10.
+- Ask's six lookups for four companies: 12 to 41 ms.
+- **A hundred such people at nine,** each opening six pages with no pause, one process with a pool of ten: 600 pages in 51 s (11.7 a second), against 14 s for team leads of one company and 37 s for General Managers. A page costs 10.3 reads and 788 ms of connection time, against 3 and 210, and 3 and 603. At a steady four pages a second a page takes 97 / 338 ms (one company 51 / 147). That is dearer than a General Manager by a third, and bearable.
+
+**Read and found sound**
+- One helper does the splitting (`readAcrossCompanies()`), and each part is a request narrowed by `withRequestContext()`, with the company's own team; no team is passed by hand, no grant widened, no policy or migration touched. Everyone but the affected reader makes one read, held by a test over every seeded role.
+- `mergeParts()`: names are ordered by the database, ids and times compare as Postgres does, and a row in two parts is one row.
+- Duplicate writes: the scope is worked out before the change and the definer decides again under its locks, so a stale scope can only be refused. Undo of a merge whose kept customer is now shared answers in words (`app.unmerge_customers()` read).
+- What a later slice can still get wrong: the guard sees reads and not the scope of a command, and cannot see whether a reason is true (finding 4 is one that is not). A new list is `readAcrossCompanies()` with `mergeParts()`; a record is `companyScope()`; a pair is `customerPairScope()`. DATABASE §4.1 says so.
+- The gap the builder names in the dispatch gates and back orders (a role edited to hold both grants) is real by the code and rightly left to their own slice.
+
+**Ran**
+
+| What | Result |
+|---|---|
+| `pnpm build` | passed |
+| `team-lead-across` with its sign-ins, desktop light, desktop dark and phone, outside the Linux image | 28 passed (9 journeys, 19 sign-ins) |
+| Domain suites: `team-lead-across`, `reader-parity`, `several-company-reads`, `duplicates` | 93 passed |
+| Web suite: `team-lead-across` | 8 passed |
+
+**Not run:** the full security suite, the unit tests, lint, typecheck and `js-budget` (the builder's results are on this same code); every other journey, and the picture baselines; dark mode beyond the journey; a file opened in the browser (the action's test covers it); real calls, and any hosted pooler. Ask was asked one question in the browser, with the stand-in model. The slot's database on 54331 now holds the volume data: make it new before any journey.
