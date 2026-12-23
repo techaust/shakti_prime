@@ -316,4 +316,17 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 3. **A team lead of every company cannot take a group tag off the list from a customer's page.** #470 offers it only when the page was read for all companies (`canArchiveGroupTags`), while main reads that page in one company for such a person (`customerScope()`). The command itself would allow it. It is safe, only not offered. Both halves are on main; read in the code, not tried.
 4. `check-doc-links.py` reports one orphan, `docs/runs/phase7/vs-kit.md`, which is on main and not this slice's.
 
+**Checks on the merged code** (`7dac74902`, whose later commits change this file alone)
+
+| Check | Result |
+|---|---|
+| Unit tests, every workspace, not from the cache | contracts 382, db 240, domain 4,308, ui 216, web 2,548 and 1 skipped, tokens 209, copy-lint 20, voice 51, voice-agent 71, tally-connector 148 and 1 skipped; none failed |
+| `pnpm lint`, the whole repository | clean |
+| `pnpm format:check`, after the last edit of code | clean |
+| `pnpm copy-lint` | clean |
+| `pnpm build`; `js-budget` | passed; 137 pages within budget |
+| `team-lead-across` on desktop light and the phone, after the last merge | 6 of 6 |
+| `db:generate`; `db:docs` | no change |
+| `check-doc-links.py` | 1, the orphan of point 4 |
+
 ## Review
