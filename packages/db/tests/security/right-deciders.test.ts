@@ -17,6 +17,9 @@ import {
 // answers yes or no, those that write included, must answer true or false, or refuse outright, for
 // a request that lacks its team, its person, its company or its role. A null is safe in a policy,
 // which denies it, and lets the caller through a definer that asks `if not app.scope_ok(...)`.
+// Its limit: the ids it passes name no row, so it does not see a null that needs one (a function
+// that reads a lead first and then answers `v_team = app.team_id()`). Such a function needs a test
+// of its own on a real row, as `scope-without-team.test.ts` has for the customers and the leads.
 
 afterAll(closeDb);
 
@@ -120,7 +123,13 @@ const dialect = new PgDialect();
 
 /** `select app.x(...)` with its arguments written in, as the probe runs it. */
 function callOf(shape: SweepDefinerShape): string {
-  const args = ARGUMENTS[shape.fn] ?? shape.params.map((p) => argumentFor(p, {}));
+  // A text that names a permission names one the caller holds, so the function gets past its first
+  // question; any other word would answer false every time.
+  const args =
+    ARGUMENTS[shape.fn] ??
+    shape.params.map((p) =>
+      p.type === 'text' && p.name.includes('perm') ? sql`'crm.lead.write'` : argumentFor(p, {}),
+    );
   const query = dialect.sqlToQuery(
     sql`select ${sql.raw(shape.name)}(${sql.join([...args], sql`, `)})`,
   );
@@ -165,11 +174,13 @@ interface Answer {
   answer: string;
 }
 
-async function probeAll(): Promise<Answer[]> {
-  const calls = shapes.map((s) => ({ fn: s.fn, q: callOf(s) }));
+/** Asks each function in every kind of request; `planted` makes a function of the test's own first. */
+async function probeAll(asked: readonly SweepDefinerShape[], planted = ''): Promise<Answer[]> {
+  const calls = asked.map((s) => ({ fn: s.fn, q: callOf(s) }));
   return asMigrator((m) =>
     m.begin(async (tx) => {
       await makeProbe(tx);
+      if (planted !== '') await tx.unsafe(planted);
       const out: Answer[] = [];
       for (const lacking of LACKING) {
         for (const [held, scopes] of Object.entries(HELD)) {
@@ -189,7 +200,7 @@ describe('every yes-or-no function of app', () => {
   let answers: Answer[];
 
   beforeAll(async () => {
-    answers = await probeAll();
+    answers = await probeAll(shapes);
   });
 
   it('answers true or false, or refuses, whatever the request lacks', () => {
@@ -215,6 +226,36 @@ describe('every yes-or-no function of app', () => {
       .filter((a) => a.answer !== REFUSES_A_STRANGER[a.fn])
       .map((a) => `${a.fn}: ${a.answer}`);
     expect([...new Set(errors)]).toEqual([]);
+  });
+
+  it('would see a new function that takes the name of a permission and answers null', async () => {
+    // The old text of `app.scope_ok()`, under a name nobody has listed above.
+    const later: SweepDefinerShape = {
+      fn: 'pg_temp.later_right(text,uuid,uuid)',
+      name: 'pg_temp.later_right',
+      params: [
+        { name: 'p_permission', type: 'text' },
+        { name: 'p_owner', type: 'uuid' },
+        { name: 'p_team', type: 'uuid' },
+      ],
+      set: false,
+      volatile: false,
+      reader: false,
+    };
+    const asked = await probeAll(
+      [later],
+      `create function pg_temp.later_right(p_permission text, p_owner uuid, p_team uuid)
+         returns boolean language sql stable as $$
+         select app.has_perm(p_permission || ':entity')
+             or (app.has_perm(p_permission || ':team') and p_team = app.team_id())
+             or (app.has_perm(p_permission || ':own') and p_owner = app.user_id()) $$`,
+    );
+    expect(asked).toContainEqual({
+      fn: later.fn,
+      lacking: 'team',
+      held: 'at team scope',
+      answer: 'null',
+    });
   });
 
   it('names above only functions that are there', () => {

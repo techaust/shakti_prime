@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the function every right on a row goes through |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 581), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed once, its findings mended; the prep on the merged queue is under way |
-| Next step | the second review (seat 13), then the lead's integration; there is no screen |
+| State | reviewed twice, the findings mended; the prep on the merged queue is under way |
+| Next step | the lead's integration; there is no screen |
 
 ## Brief
 The review of fu-sales-truth found (its finding 6, reproduced) that a team lead who views All companies can merge away a customer whose lead belongs to another team. `app.scope_ok()` answers null, not false, when the caller holds a permission for a team and the request carries no team; a definer that asks `if not app.scope_ok(...)` then refuses nothing. Row policies are not affected: null denies there. Read that finding first (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`), SECURITY §3 and the function's latest text. **Needs:** nothing unmerged.
@@ -124,7 +124,7 @@ No band of the new form, in these or in the seven cases left out (orders written
 - `pnpm test:security` first stopped with "Exec format error"; `repair_pnpm_self_install` of `lib.sh` (hybrid, §2) mended it, and nothing was installed.
 
 **Open questions, for the lead.**
-1. **A team lead who works in several companies can no longer merge their own team's customers under All companies.** `actions/duplicates.ts` runs a merge, its undo and a lead merge with every company the caller **views**, so such a person carries no team while they view All companies; with a company picked they carry the team they have in it, and the merge goes through as before. They were let through under All companies only by this fault; now a row of a team member is refused there with "A colleague already looks after this customer". Their own rows still merge. A team lead of one company is touched only when nobody gave them a team there: the fault let them through too, and no longer does. (Corrected at the prep, findings 1 and 2 of seat 3's review.) They mostly do not see such a card either, because the read policies already hide their team's rows under All companies. If they should merge them, the request must carry the caller's team in each company; that is a change to the request's context and to the merge definers, which fu-joined-customers holds.
+1. **A team lead who works in several companies can no longer merge their own team's customers under All companies.** `actions/duplicates.ts` runs a merge, its undo and a lead merge with every company the caller **views**, so such a person carries no team while they view All companies; with a company picked they carry the team they have in it, and the merge goes through as before. They were let through under All companies only by this fault; now a team member's customer merged into their own, and the undo of a merge, are refused there with "A colleague already looks after this customer". Their own rows still merge. A team lead of one company is touched only when nobody gave them a team there: the fault let them through too, and no longer does. (Corrected at the prep, by seat 3's findings 1 and 2 and seat 13's note on this question.) They mostly do not see such a card either, because the read policies already hide their team's rows under All companies. If they should merge them, the request must carry the caller's team in each company; that is a change to the request's context and to the merge definers, which fu-joined-customers holds.
 2. The chance failure of `search.test.ts` belongs to fu-test-suites: a misspelling that always changes the letters would end it.
 
 ### 23-12-2026, the lead's answer
@@ -220,6 +220,94 @@ It needs rows that have a team, and nothing in the product makes a team yet, onl
 - The report's timings on 50,000 leads were not repeated; I checked the inlining, the estimate and the function's own time only.
 - Typecheck, lint and the unit tests, which the report gives: no code changed since.
 
+### 23-12-2026, seat 13: the second review (lane 652)
+
+Opus 5.6 at high. Reviewed `bf206cc55` (the code; only this file changed after it) with nothing of the first review read. Seat 12's raw notes were leads only: everything below was run again here, and the notes are replaced by this section.
+
+**Verdict: no critical and no high finding. The mend is right and nothing in it blocks the merge.** `app.scope_ok()` never answers null, all seven definers refuse, and the plans of the four reads are untouched. The weak part is the catalogue's test: it does not hold a new function of the very kind that caused the fault. That is one line to mend, and worth doing before the merge.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | Medium, confirmed | **A copy of the old `scope_ok()` under a new name passes the catalogue's test.** `right-deciders.test.ts:95` fills a text parameter through `argumentFor()`, which gives `'survey'` (`sweep.ts:360`), so a new function that takes the permission's name asks `has_perm('survey:team')`, holds nothing and answers false every time. Run: `app.s13_scope_two(perm, row_owner, row_team)` with the old body, 3 of 3 passed; with `'crm.lead.write'` the same call answers null. The five functions of today that take a permission's name are asked properly only because `ARGUMENTS` lists them by hand, and nothing tells the next author to add theirs. The comment at line 16 says a later function "is held to it too". | One line in `callOf()`: a text parameter whose name holds `perm` gets `'crm.lead.write'` (the value was tried, not the edit). |
+| 2 | Medium, confirmed | **The test asks only about rows that do not exist, so a null that needs a row passes.** In a repeat of its calls, 41 of the 54 functions never once answer true. Two planted faults passed it and answer null on a real row: `stock_count_hides()` without its `coalesce` (an open count, no company) and `project_is_mine()` that reads its row first (a real project, no person). The likely next case is a definer that reads a lead first and returns `v_team = app.team_id()`, which is this slice's fault again. The limit is written in the report above, not in the test. | Now: one sentence in the test's header. Follow-up: ask each function about one real row too. A fixture of about 30 rows made 28 of the 33 I asked answer true. |
+| 3 | Low, confirmed | **A yes-or-no function with no volatility named is not listed** (`provolatile <> 'v'`, line 85): Postgres makes it volatile. Tried in SQL and in plpgsql, neither is seen. | Follow-up: a case that every volatile boolean of `app` writes or locks. All 24 of today do, so it needs no exception. |
+| 4 | Low, confirmed | **SECURITY §4 (line 492) says more than is so:** "Every function of `app` that answers whether a caller may do something answers true or false there, never null". On real rows `voice_command_session_ok()` answers null for a person's ordinary request while their voice session is live, and `dispatch_needs_eway()` answers null by design. `order_dispatch_payment_gate()`, a text answer, is null with no person or no company. None lets anybody through. | One line: name the exceptions, or say "every one that is negated". |
+| 5 | Low, confirmed | **The mend is not free inside a definer that negates it.** For a caller who holds the right for the company, the old text let Postgres settle `not scope_ok(...)` once and never run the query (`One-Time Filter`, "never executed"); with `is true` it runs. This is seat 12's jump, and it is a change of plan, not noise: `lead_phone_status()` as an Executive, 14.0 ms to 25.7 ms for 500 numbers, about 0.02 ms a number. The migration's comment (line 5) says it "changes nothing else". | No change of form is needed. Correct the comment. If it ever matters, testing `app.team_id() is not null` and `app.user_id() is not null` inside the function keeps the shortcut (tried: same one-time filter). |
+| 6 | Low, confirmed | **A team lead is told to ask their team lead.** Under All companies a refused merge, undo, lead merge or new lead reads "A colleague already looks after this customer. Ask your team lead to pass this lead to them." The reader is the team lead, and for their own team's customer the way out is to choose the company at the top. Rarely met: the duplicates page does not show them such a pair there. | Follow-up, in fu-customers-across, which narrows the merge to the pair's company. |
+
+**Open question 1 above is narrower than it says** (it informed the lead's answer, so it is corrected here). A team lead of several companies does carry a team in these actions once they choose one company at the top: `signedIn()` then resolves that company alone (`resolve-principal.ts:188`), and merges, undo and lead merges on a team member's rows go through, run at the command. Under All companies, a merge of two customers both held by a team member, and of a team member's two leads, was already refused before this slice ("You don't have access to this. Ask your manager if you need it."): the definer merged them and the command's next write was refused, so all of it was undone. What is newly refused there is the undo, and a team member's customer merged into the lead's own. The lead's answer stands either way.
+
+**The three faults seat 12 saw the test miss.** Each can answer null, none for the request the test makes:
+
+| Fault | For the test's request | When it is null | A miss of the test? |
+|---|---|---|---|
+| `stock_count_hides`, no `coalesce` | false: there is no open count | an open count with stock, and no company | yes, finding 2 |
+| `project_is_mine`, plpgsql, row read first | false: there is no project | a real project, and no person | yes, finding 2 |
+| `is_agent_request`, no `coalesce` | false: the setting is empty, not missing | only in a session where `app.role` was never set | no: `withRequestContext()` sets it on every request, and an empty setting is what a request lacking it carries |
+
+**Faults planted by me,** one each in a throwaway database, the test run after each. It failed and named the function every time: the old `scope_ok` (20 answers), `attendance_covers` without its `coalesce` (8), `caller_profile_manages` comparing the team with no null test (8), `request_covers_group` by array containment (20), `file_is_sensitive` reading the column in place of `exists` (64), `account_unclaimed` comparing the person (32). On an unchanged database it passes, 3 of 3.
+
+**Ways of writing a new function:**
+
+| Way | Seen? | Could it be written here? |
+|---|---|---|
+| SQL or plpgsql marked `stable`, `setof boolean`, an `out` parameter, SQL reading its row with no `exists` | yes | |
+| Taking the permission's name | **no** | yes, the likeliest: five do today (finding 1) |
+| Reading its row first, false when there is none | **no** | yes, the usual plpgsql shape here (finding 2) |
+| No volatility named | **no** | yes, by a slip (finding 3) |
+| Answering text | no | yes: `lead_phone_status`, `contact_phone_status`, `incentive_caller`, `recon_caller`, `order_dispatch_payment_gate`. The comment says "yes or no", so it is honest here. I read these five and their callers: none lets somebody through |
+| `returns table(ok, why)`, a json answer | no | less likely; outside the comment's words |
+| A `void` definer that negates inline | no | every definer is one; only its own test can hold it, as `scope-without-team.test.ts` does |
+| An operator in `app` | its function is listed like any other (mine took a permission's name and fell under finding 1) | no: `app` has none |
+
+**Rows of the table, checked by data.** Real rows were made for each and every function was asked 160 ways: the 16 choices of missing team, person, company and role, five levels of holding, with and without stock adjusting. Each answered true at least once unless noted.
+
+| Row | true / false / null | Holds? |
+|---|---|---|
+| 1 `scope_ok`, a team member's row | 80 / 80 / 0 | yes |
+| 2 `voice_command_session_ok`, a live session | 0 / 120 / 40 | yes, null as the table says; also with nothing missing but the voice session |
+| 3 `dispatch_needs_eway`, a ready dispatch | 16 / 0 / 144 | yes, null on purpose |
+| 4 `has_perm`; `role_may_hold` | 96 / 64 / 0; 160 / 0 / 0 | yes; `has_perm(null)` and a null role give null |
+| 5 `request_is_person`; `is_agent_request`; `request_covers_group` | 80 / 80 / 0; 0 / 160 / 0; 0 / 160 / 0 | yes; the last two answer true for an agent and for all four companies, asked apart |
+| 6 `account_in_scope`; `contact_in_scope` | 52 / 108 / 0 each | yes |
+| 7 `may_confirm_order`; `order_finance_readable` | 32 / 128 / 0 each | yes |
+| 8 `whatsapp_send_scope_ok` | 104 / 56 / 0 | yes |
+| 9 `customer_held_by`, another team's customer | 24 / 136 / 0 | yes |
+| 10 `project_is_mine` | 40 / 120 / 0 | yes |
+| 11 `caller_profile_manages` | 80 / 80 / 0 | yes |
+| 12 `order_dispatch_payment_gate` | 48 clear, 32 refused, 80 null | yes; null also with no person, which the table does not say. `dispatch_gate()` compares it with `open`, and the loan gate after it refuses a null |
+
+The other rows held the same way (`hr_manages`, `expense_manages`, `attendance_manages`, `attendance_covers`, both `target_caller_*`, both `stock_count_*`, both `file_is_*`, `vault_upload_readable`, `agent_run_of_caller`, `expense_draft_is_mine`, `notice_recipient_ok`): no null. So did three of the four functions the test only sees refuse; the fourth, `whatsapp_thread_opted_out`, was asked in the next step. Then all 54 functions were asked 400 times each about random rows the full suite had left: `dispatch_needs_eway()` alone answered null.
+
+**The plans at volume.** 100,000 leads and customers, 33,333 orders, 61 owners in 6 teams, two companies; the real queries of the four screens, old and new text in one database.
+- 64 of 64 statements have the same plan, costs and buffers (`EXPLAIN (ANALYZE, BUFFERS)`; tele-caller, team lead in one company and under All, Executive). The read policies never call the function, so this slice cannot move them.
+- **The slower orders of the team lead are noise.** The mixed run showed it again (p95 39.5 ms old, 56.5 new, one company; 104 runs a form). Alone, with 600 runs a form: 40.6 and 42.2 ms in one company (95 % band of the difference -1.1 to 4.2), 47.8 and 48.8 under All (-1.9 to 5.4); the medians are equal (25.3 and 25.3, 30.7 and 30.7).
+- In the mixed run no median moved by more than 3.3 ms of about 90 except finding 5's. Four forms in turn (old, new, old, new), the lock held, load 1.1 to 1.8 on four processors.
+
+**What a person reads for each of the seven,** run at the command as a team lead of two companies under All companies, before and after:
+
+| Definer | Before | Now |
+|---|---|---|
+| `merge_customers`, own customers, a lead of another team's | merged | "A colleague already looks after this customer. Ask your team lead to pass this lead to them." |
+| `unmerge_customers` | undone | the same sentence |
+| `merge_leads` | "You don't have access to this. Ask your manager if you need it." | the same sentence as the first |
+| `lead_phone_status`, a new lead with a colleague's number | a second customer was made | the same sentence; the lead form files it for the colleague instead |
+| `enquiry_holder` and `customer_held_by`, passing the enquiry on | "We couldn't find who looks after this customer now. Ask your team lead to pass the enquiry on." | passed on to the colleague |
+| `hand_over_customer`, handing on one's own lead | "You don't have access to this. Ask your manager if you need it." (42501 from the lead's write policy) | the same |
+
+The last is plain and shows nothing technical, it is not this slice's, and no screen reaches it: the web narrows that action, and a new lead, to the lead's company (`crm.ts:242`, `crm.ts:107`).
+
+**Checks run**
+- `pnpm test:security` in full, one run, exit 0: db 3,573 of 3,573 (112 files), domain 2,744 of 2,744 (180), web 779 passed and 3 skipped (70). Before any data was loaded or function changed.
+- With the old text put back: 12 of 15 cases of `scope-without-team.test.ts` fail, the new case of `duplicates.test.ts` fails, and the catalogue's test fails.
+- `pnpm typecheck` 12 of 12 (9 from the cache); lint of `packages/db/tests` and `duplicates.test.ts` clean; the three test files formatted; db unit tests 208 of 208; `pnpm db:docs` changes nothing.
+- Read and found sound: only nine places negate `scope_ok()`, all in the seven definers, and every other caller asks it as it stands; no check constraint calls a function of `app` and no trigger condition does; the comparisons with who is asking test for null first; the journal and snapshot chain; DATABASE's text of the function matches the code.
+- Every fault and all volume data went into databases of my own on the slot, now dropped. The slot's own database was never changed: its functions have the same fingerprint as a freshly migrated one.
+
+**For the prep:** `main` now holds a 0415 and a 0416, so this migration moves after them. Neither redefines `scope_ok()`, and nor does fu-joined-customers, which redefines two of the seven definers and keeps to this slice's border.
+
+**Not run:** the journeys and the build (no screen, copy or `apps/web` file changed, and there is no journey for this slice), the domain unit tests, the whole-repository lint, and `machines:docs`. The sentences were read from the command's answer and the message catalogue, not in a browser.
+
 ## Integration prep
 
 ### 23-12-2026, seat 12 (lane 654): the findings, then the prep
@@ -227,6 +315,26 @@ It needs rows that have a team, and nothing in the product makes a team yet, onl
 **The merge.** `origin/fix/fu-ci-journeys` at `40371372c` (pull request 454, which holds `main` at `fcae5097c`) taken in as `383efa225`. The migration moves from 0415 to **0422** (`0422_fu_scope_never_null.sql`, its SQL byte for byte the same); `pnpm db:generate` reports no changes and `pnpm db:docs` changed the migration's name alone. One conflict by hand, `docs/07-security.md` §4: the queue's own line kept, this slice's added after it.
 
 **Redefinitions.** The migration redefines `app.scope_ok()` and nothing else, no check and no foreign key. The queue's text of it is still the one of migration 0003, the text this slice started from. No key is used twice: the slice adds none to a shared list.
+
+**The findings of seat 3 (first review).**
+
+| # | What was done |
+|---|---|
+| 1 | Mended. SECURITY §4 names both ways of having no team, and `scope-without-team.test.ts` has two more cases: a team lead with no team, in company 1 alone, is refused by all seven definers on another team's rows, and still merges and undoes their own. With the old text of the function the first fails: every one of the seven lets them through. |
+| 2 | Mended: open question 1 of the report is corrected in place (with seat 13's note on it). |
+| 3 | Not built: the sentence is fu-customers-across's, points 3.3 and 3.4. |
+| 4 | Mended. `right-deciders.test.ts` asks all 78 yes-or-no functions, the 24 that write among them; each call is undone before the next. Five are given arguments of their closed lists, and nine more only refuse a record they do not know, each named with its refusal. Seen to fail: `app.hold_quote_lead()` made to answer null with no team passed the test as it was (3 of 3) and fails the new one, which names it. None of the 24 answers null today. |
+
+**The findings of seat 13 (second review).**
+
+| # | What was done |
+|---|---|
+| 1 | Mended. A text parameter whose name holds `perm` is given `crm.lead.write`. A new case plants the old text of `scope_ok()` under a name no list holds and expects its null; without the mend it fails. |
+| 2 | The sentence is in the test's header, and in SECURITY §4. **Follow-up, not built:** ask each function about one real row too (about 30 rows made 28 of 33 answer true). |
+| 3 | Closed by seat 3's finding 4: the list no longer looks at the volatility, so one with none named is asked like any other. |
+| 4 | Mended: SECURITY §4 names the three that may answer null, with why each lets nobody through. |
+| 5 | Mended: the migration's comment says what the form costs. The form itself stays, as the review advises. |
+| 6 | Not built: fu-customers-across, with seat 3's finding 3. |
 
 **The checks**, `integrate.sh` in parts on the merged tree, each on a fresh database on 54340:
 - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: the six steps rc=0 (typecheck 12 of 12).
