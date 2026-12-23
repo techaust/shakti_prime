@@ -1,15 +1,7 @@
 seat: 7
 max_agents: 2
-updated: 23-12-2026 21:26 UTC
+updated: 23-12-2026 22:22 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 775
-role: prep
-branch: fix/fu-orders-without-prices
-run_file: docs/runs/phase7/fu-orders-without-prices.md
-wait_for: none
-done_when: report: fu-orders-without-prices pictures
-note: First in line and short: GitHub cannot make a new picture. On the branch as the lead pushed it (a7b950f7c), with e2e:snap in the Linux image, on a fresh database, only orders-without-prices.spec.ts, dispatch-gates.spec.ts and dispatch.spec.ts in the three projects, --update-snapshots=changed. Open each; commit; report. Nothing else changes there.
 
 lane: 774
 role: build
