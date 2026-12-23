@@ -70,6 +70,8 @@ test.describe('Settings › Document requirements, for the Executive', () => {
     await expect(edits.first()).toBeVisible();
     await expect(notLoaded(page)).toHaveCount(0);
     await expect(company).toHaveValue('2');
+    // Try again goes with the failure, so the keyboard's place is the company it is about.
+    await expect(company).toBeFocused();
   });
 
   test('an answer for a company left meanwhile is dropped', async ({ page }) => {
@@ -115,6 +117,7 @@ test.describe('Settings › Pipelines, for the Executive', () => {
     await outcomes.getByRole('button', { name: 'Try again' }).click();
     await expect(outcomes.getByText(NOT_LOADED)).toHaveCount(0);
     await expect(outcomes.getByRole('button', { name: 'Save outcomes' })).toBeEnabled();
+    await expect(company).toBeFocused();
   });
 
   test('score rules of a company that do not load cannot be saved over it', async ({ page }) => {
@@ -324,6 +327,16 @@ test.describe('who can change what every company shares', () => {
   test.describe('as an Executive of one company', () => {
     test.use(signedInAs('snapshotExecutive'));
 
+    test('Tax rates sends them to an Executive of every company, not to themselves', async ({
+      page,
+    }) => {
+      await page.goto('/settings/tax');
+      await expect(page.getByRole('note')).toContainText(
+        'Someone in Accounts or an Executive can change them, if they work in every company.',
+      );
+      await expect(page.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
+    });
+
     test('Tally connector says who looks after it, and offers no change to it', async ({
       page,
     }) => {
@@ -369,6 +382,51 @@ test.describe('Save always answers, for the Executive', () => {
     const farmer = page.getByRole('article', { name: 'Farmer Pumps' });
     await (await hydrated(farmer.getByRole('button', { name: 'Save pipeline' }))).click();
     await expect(page.getByText('Nothing has changed, so there is nothing to save.')).toBeVisible();
+  });
+
+  test('points typed while the rules are being saved are kept, and still to be saved', async ({
+    page,
+  }) => {
+    // Each project saves the rules of a business line of its own, and takes them out again.
+    const line = {
+      'desktop-light': 'Farmer pumps',
+      'desktop-dark': 'Home rooftop solar',
+      phone: 'C&I rooftop',
+    }[projectName()];
+    const reads = await screenReads(page);
+    await page.goto('/settings/pipelines');
+    const scores = page.getByRole('region', { name: 'Lead score' });
+    await (
+      await hydrated(scores.getByLabel('Company', { exact: true }))
+    ).selectOption({ label: 'RCREF' });
+    await scores.getByLabel('Business line', { exact: true }).selectOption({ label: line });
+    const save = scores.getByRole('button', { name: 'Save rules' });
+    await expect(save).toBeEnabled();
+    await scores.getByRole('button', { name: 'Add rule' }).click();
+    const rule = scores.getByRole('group', { name: /^Rule \d+$/ }).last();
+    await rule
+      .getByLabel('Looks at', { exact: true })
+      .selectOption({ label: 'Days since the lead was added' });
+    await rule.getByLabel('From day', { exact: true }).fill('3');
+    const points = rule.getByLabel('Points', { exact: true });
+    await points.fill('11');
+    const answer = reads.hold();
+    await save.click();
+    await points.fill('12');
+    answer();
+    const said = page.getByText(/^The rules are saved\./);
+    await expect(said).toBeVisible();
+    await expect(points).toHaveValue('12');
+    // What was typed since is not saved yet, so it is asked about.
+    await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'Agro Solar Hub' });
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    reads.pass();
+    await rule.getByRole('button', { name: /^Remove / }).click();
+    await save.click();
+    await expect(scores.getByRole('group', { name: /^Rule \d+$/ })).toHaveCount(0);
+    await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'Agro Solar Hub' });
+    await expect(question).toHaveCount(0);
   });
 
   test('a WhatsApp update with no template says it is not sent', async ({ page }) => {
