@@ -1,0 +1,111 @@
+'use client';
+
+import { useEffect, useState, useSyncExternalStore, type HTMLAttributes } from 'react';
+import {
+  createHold,
+  type HeldAction,
+  type HoldClock,
+  type HoldOptions,
+  type HoldPage,
+  type HoldView,
+} from './held-action';
+
+export { HOLD_MS, type HeldAction, type HoldOptions } from './held-action';
+
+/** What the page holds and what it can do about it. */
+export interface Hold<I> extends HoldView<I> {
+  /** `again`: a refused press, whose key an unchanged input keeps. */
+  hold: (input: I, again?: HeldAction<I>) => void;
+  /** The press back, never sent; null once its sending has begun. */
+  undo: () => HeldAction<I> | null;
+  /** For the notice: its clock stands still while the pointer or the keyboard is on it. */
+  pauseProps: Pick<
+    HTMLAttributes<HTMLElement>,
+    'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur'
+  >;
+}
+
+const browserClock: HoldClock = {
+  now: () => Date.now(),
+  after: (ms, then) => {
+    const timer = setTimeout(then, ms);
+    return () => {
+      clearTimeout(timer);
+    };
+  },
+};
+
+/** The page of the browser. `pagehide` stands beside the change of tab: a phone may send it alone. */
+export const browserPage: HoldPage = {
+  hidden: () => document.visibilityState === 'hidden',
+  watch: ({ hidden, closing }) => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hidden();
+    };
+    const onClosing = (event: BeforeUnloadEvent) => {
+      if (closing()) event.preventDefault();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', hidden);
+    window.addEventListener('beforeunload', onClosing);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', hidden);
+      window.removeEventListener('beforeunload', onClosing);
+    };
+  },
+  pathname: () => window.location.pathname,
+  goTo: (address) => {
+    window.location.assign(address);
+  },
+};
+
+/** The notice's handlers: a move of the focus inside the notice does not leave it. */
+export function pausePropsOf(hold: {
+  pause: (by: 'pointer' | 'keyboard') => void;
+  resume: (by: 'pointer' | 'keyboard') => void;
+}): Hold<unknown>['pauseProps'] {
+  return {
+    onPointerEnter: () => {
+      hold.pause('pointer');
+    },
+    onPointerLeave: () => {
+      hold.resume('pointer');
+    },
+    onFocus: () => {
+      hold.pause('keyboard');
+    },
+    onBlur: (event) => {
+      if (event.currentTarget.contains(event.relatedTarget)) return;
+      hold.resume('keyboard');
+    },
+  };
+}
+
+/**
+ * Holds a person's press for ten seconds with an Undo, then sends it once (`createHold` holds the
+ * rules). It draws nothing, and the page draws again only when something changes, not each second:
+ * the notice counts to `endsAt` by itself.
+ *
+ * Two presses of one button are two presses, each with its own key, so a screen takes the button
+ * away while its press is held or `sending`. Words for the person say "goes in 10 seconds", and
+ * "sent" only from `onSent`: a closing page may lose the call without an answer.
+ */
+export function useHeld<I, T>(options: HoldOptions<I, T>): Hold<I> {
+  const [{ logic, pauseProps }] = useState(() => {
+    const made = createHold(options, browserClock, browserPage, () => crypto.randomUUID());
+    return { logic: made, pauseProps: pausePropsOf(made) };
+  });
+  const view = useSyncExternalStore(logic.subscribe, logic.view, logic.view);
+
+  // Every render, as the screen's callbacks close over what it shows now.
+  useEffect(() => {
+    logic.follow(options);
+  });
+  useEffect(() => {
+    logic.enter();
+    return logic.leave;
+  }, [logic]);
+
+  return { ...view, hold: logic.hold, undo: logic.undo, pauseProps };
+}

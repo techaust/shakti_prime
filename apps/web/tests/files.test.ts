@@ -245,6 +245,8 @@ describe('an upload from a screen, end to end on the development store', () => {
     expect(await fileStatus(slot.fileId)).toMatchObject({ ok: true, data: { status: 'ready' } });
     const opened = await openFile(slot.fileId);
     expect(opened.ok && opened.data.url.startsWith(`${ORIGIN}/api/v1/files/local/`)).toBe(true);
+    // The file's kind comes with its address, so a page knows whether it can draw it.
+    expect(opened.ok && opened.data.contentType).toBe('image/png');
     const branding = await listCompanyBranding();
     expect(branding.ok && branding.data.some((f) => f.id === slot.fileId)).toBe(true);
   });
