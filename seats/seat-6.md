@@ -1,15 +1,7 @@
 seat: 6
 max_agents: 2
-updated: 23-12-2026 22:29 UTC
+updated: 23-12-2026 22:34 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 773
-role: review
-branch: fix/fu-orders-without-prices
-run_file: docs/runs/phase7/fu-orders-without-prices.md
-wait_for: none
-done_when: review: fu-orders-without-prices check
-note: Short, first in line: the check of the fixes of both reviews and of the price list's going. As the Inventory Manager: an amount in no chat (each template, the chat's search, the draft beside it), no loan's, no line's on a dispatch, no dealer's credit by any policy, no price list by any page, search, Ask or address, and everything they work with still opens; the delivery's total and the challan's values stay. Every other role reads exactly what it read. The branch holds main (#474) and the visits' end; its migrations are 0453 and 0454; GitHub runs the suites, so look and probe by data. Verdict: may it merge.
 
 lane: 799
 role: fix
