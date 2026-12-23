@@ -142,7 +142,7 @@ Planned order on the empty database: the full suites, then `e2e:seed` and the jo
 - eslint: clean on `packages/contracts`, `packages/ui`, `packages/db`, `packages/domain/src` and `tests`, `apps/web/src`, `tests` and `e2e`.
 - `pnpm test`: 12 of 12 tasks (domain 4,252, web 1,758 and 1 skipped, db 208, contracts 377, ui 114).
 - `check-doc-links.py`: `bad 1`, this run file, linked from no document (the lead's to add).
-- Suites one by one on the journeys' database: web 758 passed, 3 skipped. Db 3,601 of 3,602, with the journeys' quote series set aside by hand; `alert-counts` inserts an `agent_configs` row the journeys' seed had written. Domain 2,752 passed, 12 skipped, 3 failed and `tax.test.ts` not loaded: two in `attendance-review` (a holiday on the day it reads, which a journey leaves, by the early check) and my own search test, whose random words could match another file. That one is fixed, and its file passes with `knowledge-audio` and `inbox-rights`, 61 of 61.
+- Suites one by one on the journeys' database: web 758 passed, 3 skipped. Db 3,601 of 3,602, with the journeys' quote series set aside by hand; `alert-counts` inserts an `agent_configs` row the journeys' seed had written. Domain 2,752 passed, 12 skipped, 3 failed and `tax.test.ts` not loaded: two in `attendance-review` (the journeys' seed sets a holiday on the day it reads) and my own search test, whose random words could match another file. That one is fixed, and its file passes with `knowledge-audio` and `inbox-rights`, 61 of 61.
 
 **Journeys**
 - **`handover.spec.ts`:** passes in all three projects on the freshly made database (early check's build), and on this code in both runs without pictures.
