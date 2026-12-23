@@ -3,18 +3,16 @@
 import { Button } from '@shakti/ui';
 import { Bell } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/notices';
+import { ShellPart } from '../shell/shell-part';
 
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */
-const NotificationPanel = dynamic(() =>
-  import('./notification-panel').then((m) => m.NotificationPanel),
-);
+const loadPanel = () => import('./notification-panel').then((m) => m.NotificationPanel);
 
 function preloadPanel(): void {
-  void import('./notification-panel');
+  loadPanel().catch(() => undefined);
 }
 
 /**
@@ -96,12 +94,16 @@ export function NotificationBell({
         )}
       </Button>
       {wanted ? (
-        <NotificationPanel
-          open={open}
-          pushKey={pushKey}
-          onOpenChange={setOpen}
-          onUnreadChange={(change) => {
-            setCount((current) => (current === null ? current : change(current)));
+        <ShellPart
+          name="notices"
+          load={loadPanel}
+          props={{
+            open,
+            pushKey,
+            onOpenChange: setOpen,
+            onUnreadChange: (change: (count: number) => number) => {
+              setCount((current) => (current === null ? current : change(current)));
+            },
           }}
         />
       ) : null}

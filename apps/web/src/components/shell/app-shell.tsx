@@ -8,7 +8,14 @@ import { useTheme } from 'next-themes';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
+import type { NotificationBell as NotificationBellType } from '../notifications/notification-bell';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
 import { HelpButton } from '../help/help-button';
 import type { ScreenPopSettings } from '../calls/screen-pop';
@@ -16,8 +23,11 @@ import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
 import type { SearchReach } from '../../screens/palette';
 import type { ShellNavEntry } from './nav-entry';
+import { PartBoundary, ShellPart } from './shell-part';
 import { rememberSidebar } from './sidebar-state';
 import { SidebarNav } from './sidebar-nav';
+
+type BellProps = Parameters<typeof NotificationBellType>[0];
 
 const noSubscribe = () => () => undefined;
 
@@ -26,26 +36,23 @@ const noSubscribe = () => () => undefined;
  * fetched when first opened, and a pointer over the search button or focus on it starts the
  * download a moment earlier. The shortcut itself is always listening.
  */
-const ShellPalette = dynamic(() => import('./shell-palette').then((m) => m.ShellPalette));
+const loadPalette = () => import('./shell-palette').then((m) => m.ShellPalette);
 
 function preloadPalette(): void {
-  void import('./shell-palette');
+  loadPalette().catch(() => undefined);
 }
 
 /** The phone menu's sheet, likewise fetched when the menu is first opened. */
-const PhoneMenu = dynamic(() => import('./phone-menu').then((m) => m.PhoneMenu));
+const loadPhoneMenu = () => import('./phone-menu').then((m) => m.PhoneMenu);
 
 /**
  * The bell and its count are drawn by the server with the page, and their code (the polling of
  * the count, the link of each notice) loads beside the page rather than in its first load. Until
  * it has loaded on a page drawn in the browser, a box of the bell's size keeps the top bar still.
  */
-const NotificationBell = dynamic(
-  () => import('../notifications/notification-bell').then((m) => m.NotificationBell),
-  {
-    loading: () => <span aria-hidden className="size-control max-md:size-control-phone shrink-0" />,
-  },
-);
+const loadBell = () => import('../notifications/notification-bell').then((m) => m.NotificationBell);
+const bellBox = <span aria-hidden className="size-control max-md:size-control-phone shrink-0" />;
+const NotificationBell = dynamic(loadBell, { loading: () => bellBox });
 
 /** ⌘K on a Mac, Ctrl K elsewhere; the server draws Ctrl K and the browser corrects it. */
 function useIsMac(): boolean {
@@ -163,6 +170,8 @@ export function AppShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   // Mounted from the first opening on, so the palette keeps its state like any dialog.
   const [paletteWanted, setPaletteWanted] = useState(false);
+  // `dynamic()` remembers a failed fetch, so trying again puts the fetched bell in its place.
+  const [Bell, setBell] = useState<ComponentType<BellProps>>(() => NotificationBell);
 
   // A followed link closes the phone menu, including the browser's back and forward buttons.
   if (menuPath !== pathname) {
@@ -234,21 +243,28 @@ export function AppShell({
             <Menu aria-hidden />
           </Button>
           {menuWanted ? (
-            <PhoneMenu
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              title={t('mainMenu')}
-              closeLabel={t('closeMenu')}
-            >
-              <Brand collapsed={false} />
-              <SidebarNav
-                items={nav}
-                iconSprite={iconSprite}
-                onNavigate={() => {
-                  setMenuOpen(false);
-                }}
-              />
-            </PhoneMenu>
+            <ShellPart
+              name="menu"
+              load={loadPhoneMenu}
+              props={{
+                open: menuOpen,
+                onOpenChange: setMenuOpen,
+                title: t('mainMenu'),
+                closeLabel: t('closeMenu'),
+                children: (
+                  <>
+                    <Brand collapsed={false} />
+                    <SidebarNav
+                      items={nav}
+                      iconSprite={iconSprite}
+                      onNavigate={() => {
+                        setMenuOpen(false);
+                      }}
+                    />
+                  </>
+                ),
+              }}
+            />
           ) : null}
 
           <DeferredCompanySwitcher companies={companies} active={activeCompany} />
@@ -277,7 +293,17 @@ export function AppShell({
 
           {/* HP1: the help of this screen, its feedback form and the role's guide. */}
           <HelpButton />
-          <NotificationBell initial={noticeCount} pushKey={pushKey} />
+          <PartBoundary
+            name="notices"
+            inPlace={bellBox}
+            retry={() =>
+              loadBell().then((loaded) => {
+                setBell(() => loaded);
+              })
+            }
+          >
+            <Bell initial={noticeCount} pushKey={pushKey} />
+          </PartBoundary>
           {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
           <DeferredProfileMenu name={user.name} role={user.role} theme={theme} />
         </header>
@@ -292,13 +318,17 @@ export function AppShell({
       </div>
 
       {paletteWanted ? (
-        <ShellPalette
-          open={paletteOpen}
-          onOpenChange={setPaletteOpen}
-          nav={nav}
-          iconSprite={iconSprite}
-          actionIds={actionIds}
-          reach={reach}
+        <ShellPart
+          name="search"
+          load={loadPalette}
+          props={{
+            open: paletteOpen,
+            onOpenChange: setPaletteOpen,
+            nav,
+            iconSprite,
+            actionIds,
+            reach,
+          }}
         />
       ) : null}
       {/* The screen-pop of a person who places calls (T4), loaded once the page has come to life. */}

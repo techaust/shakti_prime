@@ -1226,7 +1226,10 @@
     "paletteDispatchFor": "{known, select, both {{challan} for {name}} challan {{challan} between hubs} name {For {name}} other {Between hubs}}",
     "palettePurchaseOrder": "Purchase order to {name}",
     "paletteVendor": "Vendor",
-    "paletteVendorIn": "Vendor in {city}"
+    "paletteVendorIn": "Vendor in {city}",
+    "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
+    "partRetry": "Try again",
+    "partClose": "Close"
   },
   "home": {
     "greeting": "Welcome, {name}",

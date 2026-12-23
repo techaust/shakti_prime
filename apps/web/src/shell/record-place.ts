@@ -5,7 +5,7 @@
 import { hasGrant, IdSchema, type PermissionGrant, type RecordKind } from '@shakti/contracts';
 import type { Route } from 'next';
 import { NAV_ITEMS, navAnyOf, navRequires, type NavLabelKey } from '../nav';
-import { AGENT_TRACES_REQUIRE } from './agent-runs';
+import { AGENT_TRACES_REQUIRE } from '../screens/agent-runs';
 
 interface RecordPage {
   /** The address up to the record, whose id is the next part; `:company` stands for a number. */

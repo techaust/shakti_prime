@@ -6,7 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import { currentSession } from '../auth/current-principal';
 import { visibleNav } from '../screens/menu-access';
-import { askedRecord, opensRecord, recordAddress } from '../screens/record-place';
+import { askedRecord, opensRecord, recordAddress } from '../shell/record-place';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedIn } from './support';
 

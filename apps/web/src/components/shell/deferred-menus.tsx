@@ -10,6 +10,7 @@ import {
   type CompanyOption,
 } from './menu-triggers';
 import type { ProfileMenu as ProfileMenuType } from './profile-menu';
+import { PartBoundary, PartFailed, type ShellPartName } from './shell-part';
 
 /**
  * The company switcher and the profile menu are Radix dropdown menus, about a sixth of every staff
@@ -26,20 +27,41 @@ function opensMenu(event: KeyboardEvent): boolean {
   return event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ';
 }
 
-/** The loaded menu once asked for; `open` fetches it (again from the cache) and shows it. */
-function useDeferredMenu<P>(load: () => Promise<ComponentType<P>>) {
+/**
+ * The loaded menu once asked for; `open` fetches it (again from the cache) and shows it. When it
+ * cannot be fetched the button stays and `failure` says so, with another try.
+ */
+function useDeferredMenu<P>(name: ShellPartName, load: () => Promise<ComponentType<P>>) {
   const [Menu, setMenu] = useState<ComponentType<P> | undefined>(undefined);
   // Opened from the keyboard: the menu then starts on its first item, as Radix's own trigger does.
   const [fromKeyboard, setFromKeyboard] = useState(false);
+  const [failed, setFailed] = useState(false);
   const preload = () => {
-    void load();
+    load().catch(() => undefined);
   };
   const open = (viaKeyboard: boolean) => {
-    void load().then((component) => {
-      setFromKeyboard(viaKeyboard);
-      setMenu(() => component);
-    });
+    setFromKeyboard(viaKeyboard);
+    load().then(
+      (component) => {
+        setFailed(false);
+        setMenu(() => component);
+      },
+      () => {
+        setFailed(true);
+      },
+    );
   };
+  const failure = failed ? (
+    <PartFailed
+      name={name}
+      onRetry={() => {
+        open(fromKeyboard);
+      }}
+      onClose={() => {
+        setFailed(false);
+      }}
+    />
+  ) : null;
   const handlers = {
     'aria-haspopup': 'menu' as const,
     'aria-expanded': false,
@@ -54,7 +76,7 @@ function useDeferredMenu<P>(load: () => Promise<ComponentType<P>>) {
       open(true);
     },
   };
-  return { Menu, fromKeyboard, handlers };
+  return { Menu, fromKeyboard, handlers, failure };
 }
 
 export function DeferredCompanySwitcher({
@@ -64,8 +86,9 @@ export function DeferredCompanySwitcher({
   companies: readonly CompanyOption[];
   active: number | undefined;
 }) {
-  const { Menu, fromKeyboard, handlers } =
-    useDeferredMenu<Parameters<typeof CompanySwitcherType>[0]>(loadCompanySwitcher);
+  const { Menu, fromKeyboard, handlers, failure } = useDeferredMenu<
+    Parameters<typeof CompanySwitcherType>[0]
+  >('companies', loadCompanySwitcher);
   const only = companies.length === 1 ? companies[0] : undefined;
   if (only !== undefined) {
     return (
@@ -75,11 +98,21 @@ export function DeferredCompanySwitcher({
       </span>
     );
   }
+  const button = (
+    <CompanyTriggerButton current={companies.find((c) => c.entityId === active)} {...handlers} />
+  );
   if (Menu !== undefined) {
-    return <Menu companies={companies} active={active} defaultOpen focusFirstItem={fromKeyboard} />;
+    return (
+      <PartBoundary name="companies" inPlace={button}>
+        <Menu companies={companies} active={active} defaultOpen focusFirstItem={fromKeyboard} />
+      </PartBoundary>
+    );
   }
   return (
-    <CompanyTriggerButton current={companies.find((c) => c.entityId === active)} {...handlers} />
+    <>
+      {button}
+      {failure}
+    </>
   );
 }
 
@@ -92,10 +125,21 @@ export function DeferredProfileMenu({
   role: string;
   theme: Theme;
 }) {
-  const { Menu, fromKeyboard, handlers } =
-    useDeferredMenu<Parameters<typeof ProfileMenuType>[0]>(loadProfileMenu);
+  const { Menu, fromKeyboard, handlers, failure } = useDeferredMenu<
+    Parameters<typeof ProfileMenuType>[0]
+  >('account', loadProfileMenu);
+  const button = <ProfileTriggerButton {...handlers} />;
   if (Menu !== undefined) {
-    return <Menu name={name} role={role} theme={theme} defaultOpen focusFirstItem={fromKeyboard} />;
+    return (
+      <PartBoundary name="account" inPlace={button}>
+        <Menu name={name} role={role} theme={theme} defaultOpen focusFirstItem={fromKeyboard} />
+      </PartBoundary>
+    );
   }
-  return <ProfileTriggerButton {...handlers} />;
+  return (
+    <>
+      {button}
+      {failure}
+    </>
+  );
 }

@@ -3,18 +3,18 @@
 import { Button } from '@shakti/ui';
 import { CircleHelp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { helpScreenOf } from '../../help/registry';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
+import { ShellPart } from '../shell/shell-part';
 import { OPEN_HELP_EVENT } from './open-help';
 
 /** The panel is not part of a page's first load: it is fetched when Help is first opened. */
-const HelpPanel = dynamic(() => import('./help-panel').then((m) => m.HelpPanel));
+const loadPanel = () => import('./help-panel').then((m) => m.HelpPanel);
 
 function preloadPanel(): void {
-  void import('./help-panel');
+  loadPanel().catch(() => undefined);
 }
 
 /**
@@ -77,7 +77,9 @@ export function HelpButton() {
       >
         <CircleHelp aria-hidden />
       </Button>
-      {wanted ? <HelpPanel open={open} onOpenChange={setOpen} /> : null}
+      {wanted ? (
+        <ShellPart name="help" load={loadPanel} props={{ open, onOpenChange: setOpen }} />
+      ) : null}
     </>
   );
 }
