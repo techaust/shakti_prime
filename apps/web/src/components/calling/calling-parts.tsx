@@ -296,7 +296,8 @@ export function Search({
                   variant="ghost"
                   className={cn(
                     'w-full justify-start',
-                    companies !== undefined && 'h-auto min-w-0 py-2 text-left whitespace-normal',
+                    companies !== undefined &&
+                      'h-auto min-w-0 py-2 text-left whitespace-normal max-md:h-auto',
                   )}
                   onClick={() => {
                     setHits(undefined);
