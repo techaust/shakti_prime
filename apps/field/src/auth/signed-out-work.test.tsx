@@ -84,7 +84,7 @@ async function workingPhone(api = fakeApi()) {
 
 async function keepWork(engine: SyncEngine, job: { projectId: string; stepId: string }) {
   const photo = await engine.addPhoto({
-    purpose: 'site_photo' as Parameters<SyncEngine['addPhoto']>[0]['purpose'],
+    purpose: 'signature',
     entityId: ENTITY,
     uri: 'file:///documents/photos/site.jpg',
     name: 'site.jpg',

@@ -17,9 +17,11 @@ import { me, no, tokenPair } from './fake-api';
  * answers as its routes do (docs/06-api.md §3.1: the rotation and its 120 seconds, the 12 hours of
  * a code, a phone signed out, a reused token). Answers come late or not at all, and the phone's
  * secure store takes its time, so calls end in every order. The person does only what the screens
- * let them: a button waits while its own call runs, and a locked phone shows only its unlock.
+ * let them: a button waits while its own call runs, and a locked phone shows only its unlock. The
+ * app is closed at any moment and started again from what the store holds, and while the sign-in
+ * screen shows it tells the office of a sign-out it owes, as `signed-out-work.ts` does.
  *
- * Not played: the 30 days of a refresh token, the update gate and the app closed and started again.
+ * Not played: the 30 days of a refresh token and the update gate.
  */
 
 const SECOND = 1000;
@@ -35,6 +37,9 @@ export type Problem =
   | 'signed out though nobody asked and the office has it signed in'
   | 'no longer signed out though nobody signed in'
   | 'open again after Sign out ended'
+  | 'the office ended a sign-in the phone still holds'
+  | 'the office never heard of a sign-out'
+  | 'a token is left on a phone signed out'
   | 'a call ended in an error'
   | 'a call never ended'
   | 'nothing the person does opens the app';
@@ -86,6 +91,9 @@ function phoneClock() {
   };
 }
 
+/** The number of the sign-in a refresh token belongs to. */
+const signInOf = (token: string) => Number(token.split('-')[1]);
+
 /** The phone's row at the office since its latest sign-in. */
 interface SignedIn {
   number: number;
@@ -96,12 +104,21 @@ interface SignedIn {
   ended: boolean;
 }
 
-/** The office's side of the mobile routes, for a person with an authenticator app. */
-function createOffice(now: () => number, note: (event: string) => void) {
+/**
+ * The office's side of the mobile routes, for a person with an authenticator app. `onSignOut` hears
+ * the number of each sign-in that a sign-out ends.
+ */
+function createOffice(
+  now: () => number,
+  note: (event: string) => void,
+  onSignOut: (signIn: number) => void,
+) {
   let row: SignedIn | undefined;
   let made = 0;
   const access = new Map<string, { signIn: number; until: number }>();
   const usedCodes = new Set<string>();
+  /** The sign-ins whose sign-out came with a token replaced over 120 seconds before. */
+  const tooLate = new Set<number>();
 
   const pairOf = (held: SignedIn): ApiResult<MobileTokenResponse> => {
     const accessToken = `access-${String((made += 1))}`;
@@ -166,12 +183,19 @@ function createOffice(now: () => number, note: (event: string) => void) {
       return rotate(held);
     },
     me: (token: string): ApiResult<MeResponse> => refusedBearer(token) ?? { ok: true, data: me() },
+    /** The phone's own refresh token ends its sign-in; any other gets the refresh's answer only. */
     revoke(token: string): ApiResult<unknown> {
-      const refused = refusedBearer(token);
-      if (refused !== undefined) return refused;
-      if (row !== undefined) row.ended = true;
+      if (row === undefined || row.ended) return { ok: false, reason: 'device_revoked' };
+      const retried = token === row.previous && now() - row.rotatedAt <= RETRY_WINDOW;
+      if (token !== row.live && !retried) {
+        if (signInOf(token) === row.number) tooLate.add(row.number);
+        return { ok: false, reason: 'refresh_reused' };
+      }
+      row.ended = true;
+      onSignOut(row.number);
       return { ok: true, data: {} };
     },
+    signedOutTooLate: (number: number) => tooLate.has(number),
   };
 }
 
@@ -179,7 +203,7 @@ function createOffice(now: () => number, note: (event: string) => void) {
 const ACTIONS = [
   ...['signIn', 'signIn', 'pin', 'pin', 'pin', 'pin', 'wrongPin', 'fingerprint', 'signOut'],
   ...['rightCode', 'rightCode', 'wrongCode', 'sync', 'sync', 'sync', 'sync'],
-  ...['leave', 'comeBack', 'comeBack', 'officeEnds', 'signal'],
+  ...['leave', 'comeBack', 'comeBack', 'officeEnds', 'signal', 'restart'],
 ] as const;
 type Action = (typeof ACTIONS)[number];
 
@@ -210,12 +234,23 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   // The phone's secure store: each step takes a few milliseconds, in the order asked or not.
   const inOrder = random() < 0.6;
   const kept = new Map<string, string>();
+  /** Counts the app's starts: nothing a closed app had under way ever happens. */
+  let life = 0;
+  const never = () => new Promise<never>(() => undefined);
+  /** The sign-ins whose sign-out the phone wrote down for the office. */
+  const owed = new Set<number>();
   let last: Promise<unknown> = Promise.resolve();
   const stored = <T>(run: () => T): Promise<T> => {
     const took = upTo(4);
-    const step = (inOrder ? last : Promise.resolve()).then(() => clock.wait(took)).then(run);
+    const mine = life;
+    const alive = <V>(value: V) => (life === mine ? value : never());
+    const step = (inOrder ? last : Promise.resolve())
+      .then(() => clock.wait(took))
+      .then(alive)
+      .then(run);
     last = step;
-    return inOrder ? step : step.then((value) => clock.wait(upTo(3)).then(() => value));
+    const done = inOrder ? step : step.then((value) => clock.wait(upTo(3)).then(() => value));
+    return done.then(alive);
   };
   const native = SecureStore as unknown as Record<
     'getItemAsync' | 'setItemAsync' | 'deleteItemAsync',
@@ -224,11 +259,20 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   jest.clearAllMocks();
   native.getItemAsync.mockImplementation((key: string) => stored(() => kept.get(key) ?? null));
   native.setItemAsync.mockImplementation((key: string, value: string) =>
-    stored(() => void kept.set(key, value)),
+    stored(() => {
+      kept.set(key, value);
+      if (key !== 'shakti.owed_sign_out') return;
+      owed.add(signInOf((JSON.parse(value) as { refreshToken: string }).refreshToken));
+    }),
   );
   native.deleteItemAsync.mockImplementation((key: string) => stored(() => void kept.delete(key)));
 
-  const office = createOffice(clock.now, note);
+  const office = createOffice(clock.now, note, (number) => {
+    const held = kept.get('shakti.refresh_token');
+    if (held !== undefined && signInOf(held) === number) {
+      broken('the office ended a sign-in the phone still holds');
+    }
+  });
   let signal = true;
   /** Cleared for the last part of a run, where every call goes through at once. */
   let trouble = true;
@@ -240,6 +284,11 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   };
   const lost = () => trouble && random() < 0.08;
   async function call<T>(name: string, answer: () => ApiResult<T>): Promise<ApiResult<T>> {
+    const mine = life;
+    const heard = await callOffice(name, answer);
+    return life === mine ? heard : never();
+  }
+  async function callOffice<T>(name: string, answer: () => ApiResult<T>): Promise<ApiResult<T>> {
     note(`${name}: sent`);
     await oneWay();
     if (!signal || lost()) {
@@ -262,7 +311,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   const api = {
     signIn: async () => {
       const answer = await call('sign in', () => office.signIn());
-      if (answer.ok) holds = Number(answer.data.refreshToken.split('-')[1]);
+      if (answer.ok) holds = signInOf(answer.data.refreshToken);
       return answer;
     },
     refresh: (token: string) => call(`refresh ${token}`, () => office.refresh(token)),
@@ -271,7 +320,9 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     me: (token: string) => call(`me ${token}`, () => office.me(token)),
     revoke: (token: string) => call(`sign out ${token}`, () => office.revoke(token)),
   };
-  const session = createSession(api as unknown as Api, tokenStore, { now: clock.now });
+  const startApp = () =>
+    createSession(api as unknown as Api, tokenStore, { now: clock.now, pause: clock.wait });
+  let session = startApp();
   const status = () => session.getState().status;
 
   let taps = 0;
@@ -295,7 +346,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   let screens = 0;
 
   let before = status();
-  session.subscribe(() => {
+  const watch = () => {
     const after = status();
     note(`the app is ${after}, was ${before}`);
     if (after === 'signedOut') {
@@ -319,16 +370,20 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       busy.clear();
     }
     before = after;
-  });
+    if (after === 'signedOut') track(session.sendOwedSignOut());
+  };
+  session.subscribe(watch);
 
   let running = 0;
   const track = (work: Promise<unknown>, done: () => void = () => undefined) => {
+    const mine = life;
     running += 1;
     void work
       .catch((error: unknown) => {
         broken('a call ended in an error', String(error));
       })
       .then(() => {
+        if (life !== mine) return;
         running -= 1;
         done();
       });
@@ -410,6 +465,11 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
           press('signOut', () => session.signOut().then(() => left.add(ending)));
         });
       case 'sync':
+        if (state.status === 'signedOut') {
+          return start(() => {
+            track(session.sendOwedSignOut());
+          });
+        }
         if (state.status !== 'ready' && state.status !== 'codeDue') return false;
         return start(() => {
           track(
@@ -431,6 +491,21 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
         });
       case 'officeEnds':
         return random() < 0.3 && start(office.endPhone);
+      case 'restart':
+        return start(() => {
+          life += 1;
+          last = Promise.resolve();
+          running = 0;
+          busy.clear();
+          screens += 1;
+          away = false;
+          closedAt = taps;
+          session = startApp();
+          before = 'loading';
+          screen = screenOf(session.getState());
+          session.subscribe(watch);
+          track(session.start());
+        });
       case 'signal':
         return start(() => {
           signal = !signal;
@@ -463,6 +538,16 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   note('from here every call goes through');
   act('comeBack');
   await clock.pass();
+  if (status() === 'signedOut') {
+    act('sync');
+    await clock.pass();
+    const live = office.signedIn();
+    if (live !== undefined && owed.has(live) && !office.signedOutTooLate(live)) {
+      broken('the office never heard of a sign-out', String(live));
+    }
+    const left = [...kept].filter(([key]) => /refresh_token$|owed_sign_out/.test(key));
+    if (left.length > 0) broken('a token is left on a phone signed out', String(left));
+  }
   const next = { signedOut: 'signIn', locked: 'pin', codeDue: 'rightCode', ready: 'sync' } as const;
   for (let step = 0; step < 8; step += 1) {
     const now = status();
