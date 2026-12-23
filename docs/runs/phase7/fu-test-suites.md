@@ -5,9 +5,9 @@
 | Branch | `fix/fu-test-suites` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A from the lead's answer of 23-12-2026, with two reviews ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the security suites' own truth, and the group rule in five definers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026; the fix round (lane 599) by seat 20, Opus 5.6 at high, 23-12-2026 |
-| State | fixed: every finding of the two reviews the lead marked (Report, lane 599) |
-| Next step | the integration, with the three Tally journeys, close to `fu-group-writes` (Report, lane 599) |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026; the fix round (lane 599) and the prep (lane 600) by seat 20, Opus 5.6 at high, 23-12-2026 |
+| State | prep blocked: one of the slice's own unit tests fails in the whole unit run (Integration prep, lane 600) |
+| Next step | a fix of that one test, then the prep goes on from its unit part (Integration prep, lane 600); merge close to `fu-group-writes` |
 
 ## Brief
 Some suites pass for the wrong reason, and some fail for one. Read TESTING first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -454,3 +454,63 @@ Reviewed at `56eb032b1`. **Two high findings, so it does not merge yet:** the do
 **Journeys not run:** `tally.spec.ts`, `tally-releases.spec.ts` and `tally-read-again.spec.ts` use the changed commands. By reading, their Executive holds all four companies and picks none, so acts for the whole group.
 
 **Not done:** a wide search for the same gap elsewhere, the `listHubs` timings, and typecheck, lint and build, which the Report gives. Every break was undone: the database's functions, policies, grants, triggers and roles compare equal to the slice's, and only this file changed.
+
+## Integration prep
+
+### 23-12-2026, seat 20 (lane 600), in the cloud: blocked at the unit tests
+
+**`main` is in, but one of this slice's own unit tests fails when the whole unit suite runs.** It failed both times I ran the suite. The merge did not cause it, so I stopped there and changed no test.
+
+**Decision needed from the lead:** may a fix lane change how `model-text.test.ts` measures time? A way that held in a trial is below.
+
+#### The failure
+`packages/contracts/src/masking/model-text.test.ts`, "takes no more than ten times as long over ten times the text, of a mix of everything it looks for" (point 6 of the brief):
+
+| Run | Result |
+|---|---|
+| `integrate.sh`'s unit step | `AssertionError: expected 12.46836327659315 to be less than 10` |
+| The same command with `--continue`, to see the other packages | `AssertionError: expected 17.31458321903766 to be less than 10` |
+| Seven of the packages without `web` and `domain`, 3 runs | passes |
+| The contracts suite alone, 5 runs | passes |
+| The file alone, 10 runs; beside 8 busy processes, 15 runs; beside 4 that fill memory, 10 runs | passes |
+| The file beside 16 busy processes, 8 runs | 6 fail, at 11.1 to 14.4 |
+| The file beside 32 busy processes, 8 runs | 7 fail, at 24.0 to 36.0 |
+
+- **Not the merge:** `packages/contracts/src/masking` is the same before and after it, and `main` has not touched that folder since the slice's base.
+- **Not a slow pattern:** on a quiet machine the masking takes 1.6 ms for 5,000 characters and 7.2 ms for 20,000, which is 4.4 times.
+- **The likely cause is the measurement.** With many processes waiting for four processors, the short text can finish within one turn on the processor and the long one cannot, so the long one's time holds waiting too. Reading on for three seconds does not help while the load lasts.
+- **CI would probably meet it:** its unit job runs the same `pnpm test` over every package. I have not seen it there.
+
+**A way that held in a trial** (a script outside the repository, nothing committed): time four readings of the 5,000 characters against one of the 20,000, so that both wait alike. Beside 32 busy processes the ratio was 0.1 to 1.3 in 20 readings; with a step added that costs the square of the length it was 2.2 to 7.7. A limit between the two, about 1.8, would tell them apart. Timing by the thread's processor time does not work: its clock is too coarse for a text this short.
+
+#### The merge
+- `main` at `fcae5097c`, taken in by `c0e985ccb`. `origin/main` was still there when I stopped.
+- Conflicts only in generated files: `docs/data/data-dictionary.md`, `docs/data/erd.md`, the journal and the 0414 snapshot. Each took `main`'s and was written again.
+- **The migration moves from 0414 to 0417** (`0417_fu_tally_writers_cover_group`), its SQL unchanged. Its snapshot equals 0416's and follows it. `pnpm db:generate` reports no changes, and `pnpm db:docs` ran. No document cites the old number.
+
+| Redefined | `main`'s latest | Result |
+|---|---|---|
+| `app.tally_connector_register()`, `_rotate()`, `_retire_key()`, `_revoke()` | 0284 | Each equals it plus the group check, compared by script |
+| `app.tally_release_publish()` | 0398 | The same |
+| Policies `feature_flags_insert`, `feature_flags_update` | 0248 | Equal but for the group rule on the group's row |
+| Check constraints, foreign keys | none redefined | Nothing to compare |
+
+- `main`'s 0414 to 0416 touch none of these. They redefine `app.incentive_orders_paid()`, `app.incentive_close_record()` and four finance read policies, and add the view `app.finance_readable_orders`. They add no definer, so the sweeps owe no new control. That is by reading: the sweeps have not run on the merged tree.
+- No key is used twice in `en.json`, and the typecheck finds no name declared twice in the testing lists.
+
+#### The parts of `integrate.sh`
+| Part | Verdict line |
+|---|---|
+| install, lint, format, copylint, generated, typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`; every step `rc=0`, typecheck 12 of 12 |
+| unit | `=== INTEGRATION FAILED` |
+| security, dbverify | not run |
+| audit, build, jsbudget, gitleaks | not run |
+
+**Unit tests**, from the run with `--continue`: contracts 377 passed and 1 failed; db 208; domain 4,268; web 1,874 and 1 skipped; connector 148 and 1 skipped; tokens 146; ui 110; voice-agent 62; voice 51; copy-lint 20; the field app 249.
+
+**Journeys and Linux pictures:** not run, on any project. No picture was changed.
+
+#### For the lead
+1. The decision above.
+2. **Merge order:** the ADR 0016 line about hubs, bins and the other records of the whole group is true of the code only once `fix/fu-group-writes` merges, and that branch is not on `main`. I did not change the line or take that branch in.
+3. After the fix, the prep goes on from the unit part. If `main` has moved, it is taken in again first.
