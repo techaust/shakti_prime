@@ -6,9 +6,9 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
-| Built by | seat 12 (lane 699; the fix round, lane 743), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason |
-| Next step | the prep lane: `main` again (it has moved since this round took it), 10 baselines to remake and 5 to add |
+| Built by | seat 12 (lane 699; the fix round, lane 743; the pictures, lane 800), Opus 5.6 at high, 23-12-2026 |
+| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason; `main` taken in by the lead (`3e5a33a7c`); the 45 pictures made, opened and verified |
+| Next step | the lead: seat 20's check of the fixes, the journey "on paper the privacy notice is light" that now and then reads the theme too early (the report of the pictures), GitHub's run and the pull request |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
@@ -332,6 +332,40 @@ A first run of the new journeys failed twice on one of them, "a form pressed aga
 - The baselines to remake and to add are the ones named above; no other picture changes.
 
 **For the lead:** the push alert's `sitePath()` and S5 are the two follow-ups; the state on the phone's day line is one for the kit.
+
+### The pictures, 23-12-2026, seat 12 (lane 800)
+
+Made on the production build of `59ae09587` (the tip with `main` in it, `3e5a33a7c`), in the Linux image by `e2e:snap`, `public.spec.ts`, `privacy.spec.ts` and `session.spec.ts` alone, one project at a time, each run on a database made fresh for it (54331) and through the heavy-command lock. No page, spec, mask or threshold was changed.
+
+| Project | `--update-snapshots=changed` | Then without it, on a fresh database |
+|---|---|---|
+| desktop light | 47 passed | 47 passed, no picture changed |
+| desktop dark | 46 passed, 1 flaky: it failed once and passed on its retry (below) | 47 passed, no picture changed |
+| phone | 47 passed | 47 passed, no picture changed |
+
+The 47 are 28 journeys and the 19 of the set-up.
+
+**The pictures,** the same in each project, under `apps/web/e2e/__screenshots__`:
+- **Changed, 10 in each, 30 in all:** `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`.
+- **New, 5 in each, 15 in all:** `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`.
+- **As they were:** `privacy-case-copy-ready`, `privacy-erase-dialog`.
+- **Removed: none.** The files of the three specs are the names the specs ask for, 17 in each project (`session.spec.ts` takes no picture). No picture of another spec changed.
+
+**What I saw,** all 45 opened, beside the drawing; the light, dark and phone pictures differ only in theme and width, and no phone picture is wider than its 400 px.
+
+| Page | Seen |
+|---|---|
+| Landing | One button beside the headline, under it on a phone; the day with plain hours and the sun clear of them, down the hours on a phone; the four companies, RCREF with the seed's invented officer; the credit's year masked |
+| Sign in | Both boxes empty, no ring, no room kept for the robot check. Refused: the band above the boxes, the seed's invented email kept, the ring on the empty password box, as the Brief asks |
+| Forgotten password | One box and Send link. Sent: the invented address whole, two steps, Back to sign in and Send it again side by side (under each other on a phone), Use a different email below |
+| New password | Two empty boxes. They differ: dots only, the sentence and the ring on the second box. Saved and the dead link: buttons at their own width, full width on a phone |
+| The code | One large empty box, no ring; the backup page the same with its own heading; both ways back on one line |
+| The set-up | Step 1, 2 and 3 with one, two and three bars. The square, the key and the ten codes are wholly masked; Open authenticator app stands first on a phone; Back and Sign out on step 3 |
+| Privacy notice | The parts beside the text, folded on a phone; the periods as pairs; no date; the seed's invented officer |
+
+**Mended:** nothing; no picture showed a fault of a page.
+
+**For the lead: one journey can fail GitHub's run,** which counts a flaky journey as a failure. "on paper the privacy notice is light, whatever the theme" (`public.spec.ts:53`) failed once in the dark update run, at line 68. Run alone, 40 times in each desktop project with no retry, it failed once in each: in light the colours after the switch to dark were still the light ones, and in dark the first reading, after the switch to light, was still the dark one. The journey reads the colours at once after `emulateMedia()`, while the app's theme script (`next-themes`, `app/providers.tsx`) sets `data-theme` on the page a moment later. That is the journey's haste and not the page's: paper takes its colours from CSS alone, and line 69, which reads them, never failed. I left it, as the lane asks for a report here. What I would do, not tried: wait in `looks()`, before the colours are read, for `html` to have `data-theme` equal to `colorScheme`; no assertion gets looser.
 
 ## Review
 
