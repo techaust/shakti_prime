@@ -52,7 +52,7 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 | 1 | An erasure marks every customer it reached: `accounts.erasure_reached_at`. Joining and undoing both refuse a marked customer (`0415:385`, and `app.unmerge_customers()`), and only an erasure can set the mark (`app.guard_account_erasure()`, `0415:235`) | `joined-erasure.test.ts:237` to `:318`: both kept for tax, one person left, a General Manager's undo, the mark forged or cleared | Failed on the old functions |
 | 2 | `app.same_person()` (`0415:1107`), `app.joined_customers_of_person()` (`:1135`), `app.privacy_erasure_reach()` (`:1172`). A customer that stays for others is in the answer (`shared_customer`, `other_people`) | `joined-erasure.test.ts`, "one person typed in twice" and "a joined customer whose only person asks" | Failed on the old, but for "never takes two people of two customers for one", which guards against erasing too much |
 | 3 | `app.customer_of_record()` (`0415:1023`) and `app.tax_record_customers()` (`:1061`) | `joined-erasure.test.ts:470`, `:505` | Failed on the old |
-| 4 | `app.erase_privacy_projects()` (`0415:1255`) | `joined-erasure.test.ts:576`, `:599`; `apps/web/tests/privacy-export.test.ts:358` (the bytes leave the store) | The first two failed on the old. The third failed too, but its run stops at the file's name, so it does not show the bytes staying |
+| 4 | `app.erase_privacy_projects()` (`0415:1255`) | `joined-erasure.test.ts:576`, `:599`; `apps/web/tests/privacy-export.test.ts:358` (the bytes leave the store) | **Not shown yet.** The three tests failed, but the script that put the old functions back left out this one, so they ran with the new `erase_privacy_projects`. To be run again after the full suite |
 | 5 | `app.privacy_erasure_joined()` (`0415:1222`), `packages/domain/src/queries/privacy/privacy.ts:196`, `ErasePoints` in `privacy-dialogs.tsx:375` | `joined-erasure.test.ts:634` on; `erase-points.test.tsx` | Failed on the old; the second failed with the two lines taken out |
 | 6 | An erased file is named "Erased file" (`0415:1565`) | `joined-erasure.test.ts:620`; `privacy-export.test.ts:358` | Failed on the old |
 | 7 | `app.privacy_export_records()` (`0415:1833`), by the same rule as 2 | `joined-erasure.test.ts:699` to `:739` | Failed on the old |
@@ -90,7 +90,7 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 - At `8b2907aa3`, before the journey and its seed were added: the unit tests, contracts 377, db 208, domain 4,252, web 1,753 (1 skipped).
 - At `56a268e66`: the focused domain suites, 8 files, 204 passed. The db suite, 3,580 of 3,581: `handover-cmc.test.ts` "the daily run" fails here, alone too. Its run reads the first 200 contracts of company 1, and this lane's repeated fixtures have left 323. Not confirmed on a fresh database yet.
 - `check-doc-links.py`: this run file is an orphan, as before.
-- Not run yet: the whole security suite, and the journeys `duplicates`, `privacy` (one new) and `customers`. The build and the JavaScript budget are running.
+- The whole security suite is queued behind the lock at `4b4187fc6`, on the fresh database made at 12:32 UTC. Not run yet: the journeys `duplicates`, `privacy` (one new) and `customers`. The build and the JavaScript budget are running.
 
 Skill loaded: `add-command`, but only after the code was written, to check it against the list. No screenshot was made or looked at. `EXPLAIN` was not run: no list or search was added; the merge card's list gained one join by primary key.
 
