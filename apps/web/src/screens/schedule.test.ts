@@ -4,8 +4,10 @@ import {
   boardColumns,
   boardDays,
   bookVisitHref,
+  dayColumn,
   dayInWords,
   dayPoints,
+  hoursShown,
   isDay,
   istInstant,
   istTime,
@@ -13,7 +15,9 @@ import {
   lastMinuteAway,
   lengthMinutes,
   mapTileUrlFrom,
+  minutesInDay,
   moveToCell,
+  moveToMinute,
   offeredMapTiles,
   planProblem,
   saveInputOf,
@@ -27,6 +31,7 @@ import {
   scheduleTab,
   slotColumn,
   slotInRow,
+  weekDaysShown,
   weekStart,
 } from './schedule';
 
@@ -286,5 +291,148 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
     expect(
       saveInputOf({ ...propose, milestoneId: null, subsidyStage: 'installation' }, visit, null),
     ).toMatchObject({ milestoneId: null, subsidyStage: 'installation' });
+  });
+});
+
+// docs/runs/phase7/vs-visits.md, points 4 to 7: the day by the hour. 30 November 2026 is a Monday.
+describe('the day by the hour', () => {
+  const DAY = '2026-12-06';
+  const ASHA = { id: 'asha', kind: 'engineer' } as const;
+  const RAVI = { id: 'ravi', kind: 'engineer' } as const;
+  let n = 0;
+  const visit = (from: string, to: string, who: { engineerId?: string; crewId?: string } = {}) => ({
+    id: `v${String((n += 1)).padStart(3, '0')}`,
+    engineerId: who.crewId === undefined ? (who.engineerId ?? ASHA.id) : null,
+    crewId: who.crewId ?? null,
+    startsAt: at(from.includes('T') ? from : `${DAY}T${from}`),
+    endsAt: at(to.includes('T') ? to : `${DAY}T${to}`),
+  });
+
+  it('a drop goes to the nearest quarter of an hour and keeps the length', () => {
+    const slot = visit('09:30', '11:00');
+    const start = (minute: number) => istTime(moveToMinute(slot, RAVI, DAY, minute).startsAt);
+    expect(start(607)).toBe('10:00');
+    expect(start(608)).toBe('10:15');
+    expect(start(613)).toBe('10:15');
+    expect(moveToMinute(slot, RAVI, '2026-12-07', 840)).toEqual({
+      engineerId: 'ravi',
+      crewId: null,
+      startsAt: at('2026-12-07T14:00'),
+      endsAt: at('2026-12-07T15:30'),
+    });
+    expect(moveToMinute(slot, { id: 'crew', kind: 'crew' }, DAY, 570)).toMatchObject({
+      engineerId: null,
+      crewId: 'crew',
+    });
+  });
+
+  it('a drop past either end of the day stays in that day in India', () => {
+    const slot = visit('09:30', '10:30');
+    expect(moveToMinute(slot, ASHA, DAY, -40).startsAt).toBe(at(`${DAY}T00:00`));
+    expect(moveToMinute(slot, ASHA, DAY, 1439)).toMatchObject({
+      startsAt: at(`${DAY}T23:45`),
+      endsAt: at('2026-12-07T00:45'),
+    });
+    // The day before in UTC, the day itself in India.
+    expect(moveToMinute(slot, ASHA, DAY, 0).startsAt).toBe('2026-12-05T18:30:00.000Z');
+  });
+
+  it('shows 08:00 to 18:00, and whole hours further for a visit outside them', () => {
+    expect(hoursShown([], DAY)).toEqual({ first: 8, last: 18 });
+    expect(hoursShown([visit('09:30', '18:00')], DAY)).toEqual({ first: 8, last: 18 });
+    expect(hoursShown([visit('07:45', '09:00'), visit('17:30', '18:15')], DAY)).toEqual({
+      first: 7,
+      last: 19,
+    });
+    expect(hoursShown([visit('23:30', '2026-12-07T01:00')], DAY)).toEqual({ first: 8, last: 24 });
+    // The same visit on the day it ends in; another day's visit widens nothing.
+    const over = visit('2026-12-05T23:30', '01:00');
+    expect(hoursShown([over], DAY)).toEqual({ first: 0, last: 18 });
+    expect(hoursShown([visit('2026-12-05T06:00', '2026-12-05T07:00')], DAY)).toEqual({
+      first: 8,
+      last: 18,
+    });
+  });
+
+  it('takes the part of a visit that lies in the day, from midnight to midnight in India', () => {
+    expect(minutesInDay(visit('23:30', '2026-12-07T01:00'), DAY)).toEqual({ from: 1410, to: 1440 });
+    expect(minutesInDay(visit('2026-12-05T23:30', '01:00'), DAY)).toEqual({ from: 0, to: 60 });
+    // Ending at midnight, it is not of the next day.
+    expect(minutesInDay(visit('2026-12-05T23:00', '00:00'), DAY)).toBeUndefined();
+    expect(minutesInDay(visit('2026-12-07T00:00', '2026-12-07T01:00'), DAY)).toBeUndefined();
+  });
+
+  const lanes = (visits: ReturnType<typeof visit>[]) =>
+    dayColumn(visits, ASHA, DAY).map((p) => [istTime(p.visit.startsAt), p.lane, p.lanes]);
+
+  it('two visits at once stand side by side, and one after the other take the whole width', () => {
+    expect(lanes([visit('10:30', '11:30'), visit('10:00', '11:00')])).toEqual([
+      ['10:00', 0, 2],
+      ['10:30', 1, 2],
+    ]);
+    expect(lanes([visit('10:00', '11:00'), visit('11:00', '12:00')])).toEqual([
+      ['10:00', 0, 1],
+      ['11:00', 0, 1],
+    ]);
+  });
+
+  it('visits that run into one another share the width, a free lane used again', () => {
+    expect(
+      lanes([
+        visit('09:00', '12:00'),
+        visit('09:30', '10:00'),
+        visit('10:00', '11:00'),
+        visit('10:30', '11:30'),
+        visit('13:00', '14:00'),
+      ]),
+    ).toEqual([
+      ['09:00', 0, 3],
+      ['09:30', 1, 3],
+      ['10:00', 1, 3],
+      ['10:30', 2, 3],
+      ['13:00', 0, 1],
+    ]);
+    // Never two in one lane at once, whatever their order.
+    const many = Array.from({ length: 40 }, (_, i) =>
+      visit(`${String(8 + ((i * 7) % 10)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`, '18:30'),
+    );
+    const placed = dayColumn(many, ASHA, DAY);
+    expect(placed).toHaveLength(40);
+    for (const a of placed) {
+      expect(a.lane).toBeLessThan(a.lanes);
+      for (const b of placed) {
+        if (a === b || a.lane !== b.lane) continue;
+        expect(a.to <= b.from || b.to <= a.from).toBe(true);
+      }
+    }
+  });
+
+  it('a crew’s visit stands in the column of each of its people, moved only in the crew’s own', () => {
+    const crewMembers = new Map([['pumps', [ASHA.id, RAVI.id]]]);
+    const ofCrew = visit('10:00', '12:00', { crewId: 'pumps' });
+    const visits = [ofCrew, visit('11:00', '12:00')];
+    const column = (row: { id: string; kind: 'engineer' | 'crew' }) =>
+      dayColumn(visits, row, DAY, crewMembers).map((p) => [p.visit.id, p.how, p.lane, p.lanes]);
+    expect(column(ASHA)).toEqual([
+      [ofCrew.id, 'member', 0, 2],
+      [visits[1]?.id, 'own', 1, 2],
+    ]);
+    expect(column(RAVI)).toEqual([[ofCrew.id, 'member', 0, 1]]);
+    expect(column({ id: 'pumps', kind: 'crew' })).toEqual([[ofCrew.id, 'own', 0, 1]]);
+    expect(column({ id: 'meena', kind: 'engineer' })).toEqual([]);
+  });
+
+  it('the week is Monday to Saturday, and Sunday only with a visit on it in India', () => {
+    const week = [
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-05',
+    ];
+    expect(weekDaysShown(DAY, [])).toEqual(week);
+    expect(weekDaysShown(DAY, [visit('2026-12-05T22:00', '2026-12-05T23:59')])).toEqual(week);
+    expect(weekDaysShown('2026-12-02', [visit('00:15', '01:00')])).toEqual([...week, DAY]);
   });
 });

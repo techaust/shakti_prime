@@ -203,6 +203,119 @@ export function moveToCell(
   };
 }
 
+/*
+ * The day drawn by the hour (docs/runs/phase7/vs-visits.md, points 4 to 7): a column per engineer or
+ * crew, minutes downward. A moment is said here in minutes from midnight in India of the day shown.
+ */
+
+const DAY_MIN = 1440;
+/** The steps a visit is dragged in, in minutes. */
+export const DROP_STEP_MIN = 15;
+/** The hours a day always shows, `last` the hour it ends at. */
+export const DAY_SHOWN = { first: 8, last: 18 } as const;
+
+type Times = Pick<BoardSlotDto, 'startsAt' | 'endsAt'>;
+
+/** The part of a time that lies in the day, in minutes from its midnight; undefined when none does. */
+export function minutesInDay(time: Times, day: string): { from: number; to: number } | undefined {
+  const midnight = istInstant(day, '00:00').getTime();
+  const minute = (at: string) =>
+    Math.min(Math.max((Date.parse(at) - midnight) / MINUTE_MS, 0), DAY_MIN);
+  const [from, to] = [minute(time.startsAt), minute(time.endsAt)];
+  return to > from ? { from, to } : undefined;
+}
+
+/** The whole hours a day shows: `DAY_SHOWN`, wider when a visit lies outside it. */
+export function hoursShown(visits: readonly Times[], day: string): { first: number; last: number } {
+  let { first, last }: { first: number; last: number } = DAY_SHOWN;
+  for (const visit of visits) {
+    const at = minutesInDay(visit, day);
+    if (at === undefined) continue;
+    first = Math.min(first, Math.floor(at.from / 60));
+    last = Math.max(last, Math.ceil(at.to / 60));
+  }
+  return { first, last };
+}
+
+/** A visit in a column of the day: where it stands, and beside how many others. */
+export interface PlacedVisit<T> {
+  visit: T;
+  /** `member` is a crew's visit in the column of one of its people, where it is not moved. */
+  how: 'own' | 'member';
+  from: number;
+  to: number;
+  /** Which of the `lanes` side by side, from 0. */
+  lane: number;
+  lanes: number;
+}
+
+/**
+ * The visits of one column of the day, in order. Visits at the same time stand side by side: those
+ * that run into one another share the width, each in the first lane that is free. One that ends when
+ * the next starts takes the whole width.
+ */
+export function dayColumn<T extends Times & Pick<BoardSlotDto, 'id' | 'engineerId' | 'crewId'>>(
+  visits: readonly T[],
+  row: { id: string; kind: ScheduleView },
+  day: string,
+  crewMembers: ReadonlyMap<string, readonly string[]> = new Map(),
+): PlacedVisit<T>[] {
+  const placed: PlacedVisit<T>[] = [];
+  for (const visit of visits) {
+    const how = slotInRow(visit, row, crewMembers);
+    const at = minutesInDay(visit, day);
+    if (how !== undefined && at !== undefined)
+      placed.push({ visit, how, ...at, lane: 0, lanes: 1 });
+  }
+  placed.sort((a, b) => a.from - b.from || b.to - a.to || (a.visit.id < b.visit.id ? -1 : 1));
+  let together: PlacedVisit<T>[] = [];
+  /** When each lane of the visits together is free again. */
+  let free: number[] = [];
+  const close = () => {
+    for (const one of together) one.lanes = free.length;
+    together = [];
+    free = [];
+  };
+  for (const one of placed) {
+    if (free.every((until) => until <= one.from)) close();
+    const open = free.findIndex((until) => until <= one.from);
+    one.lane = open === -1 ? free.length : open;
+    free[one.lane] = one.to;
+    together.push(one);
+  }
+  close();
+  return placed;
+}
+
+/**
+ * Where a visit dropped in a column of the day goes: its top edge at `minute`, taken to the nearest
+ * quarter of an hour of that day, with its length kept.
+ */
+export function moveToMinute(
+  slot: Times,
+  row: { id: string; kind: ScheduleView },
+  day: string,
+  minute: number,
+): SlotMove {
+  const quarter = Math.round(minute / DROP_STEP_MIN) * DROP_STEP_MIN;
+  const start =
+    istInstant(day, '00:00').getTime() +
+    Math.min(Math.max(quarter, 0), DAY_MIN - DROP_STEP_MIN) * MINUTE_MS;
+  return {
+    engineerId: row.kind === 'engineer' ? row.id : null,
+    crewId: row.kind === 'crew' ? row.id : null,
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(start + Date.parse(slot.endsAt) - Date.parse(slot.startsAt)).toISOString(),
+  };
+}
+
+/** The days the week shows: Monday to Saturday, and Sunday only when it holds a visit. */
+export function weekDaysShown(day: string, visits: readonly Times[]): string[] {
+  return boardDays(day, 'week').filter(
+    (one, i) => i < 6 || visits.some((v) => minutesInDay(v, one) !== undefined),
+  );
+}
+
 /** Whether a move changes nothing: the board then saves nothing. */
 export function sameMove(
   slot: Pick<BoardSlotDto, 'engineerId' | 'crewId' | 'startsAt' | 'endsAt'>,
