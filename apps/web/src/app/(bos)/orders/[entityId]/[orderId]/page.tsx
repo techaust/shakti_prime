@@ -1,4 +1,5 @@
 import { hasGrant, type ExtendAuthority, type Principal } from '@shakti/contracts';
+import { seesOrdersWithoutPrices } from '@shakti/domain';
 import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -11,7 +12,7 @@ import { listOrderDispatches } from '../../../../../actions/dispatch';
 import { readOrderDispatchGates } from '../../../../../actions/dispatch-gates';
 import { listHubs } from '../../../../../actions/inventory';
 import { getOrderLoans } from '../../../../../actions/loans';
-import { getOrder } from '../../../../../actions/orders';
+import { getOrder, getOrderWithoutPrices } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
 import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
@@ -21,6 +22,7 @@ import { OrderPaymentsPanel } from '../../../../../components/finance/order-paym
 import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
+import { OrderWithoutPricesScreen } from '../../../../../components/orders/order-without-prices-screen';
 import { StartProject } from '../../../../../components/projects/start-project';
 import { orderProject } from '../../../../../actions/projects';
 import { projectHref } from '../../../../../screens/projects';
@@ -53,7 +55,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * One order (docs/03-roadmap-appendix/phase1.md §8.3): its lines and totals, and confirming, releasing or
  * cancelling it; below them its Loan tab (docs/03-roadmap-appendix/phase4.md §6.2) and its Payments
- * tab (docs/03-roadmap-appendix/phase5.md §6.1). An order the caller may not read, or an address
+ * tab (docs/03-roadmap-appendix/phase5.md §6.1). Whoever sends the goods and may not read the order
+ * in full gets it without its prices: its items, what it waits for, its holds, dispatches and
+ * returns. An order the caller may not read, or an address
  * that names none, shows the not-found screen.
  */
 export default async function OrderPage({ params }: { params: Promise<Params> }) {
@@ -71,34 +75,48 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   // shown in its place.
   // D2: the order's Dispatch tab, for whoever reads its stock or dispatches it.
   const canDispatch = hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
-  const [order, loans, availability, reservations, hubs, payments, reminders, dispatches, gates] =
-    await Promise.all([
-      getOrder({ entityId, orderId }),
-      getOrderLoans({ entityId, orderId }),
-      // H2: each line's availability, and the holds for a reader of stock.
-      getLineAvailability({ entityId, kind: 'order', id: orderId }),
-      readsStock ? listReservations({ entityId, orderId }) : undefined,
-      canAdjust ? listHubs({}) : undefined,
-      getOrderPayments({ entityId, orderId }),
-      // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
-      getOrderReminders({ entityId, orderId }),
-      readsStock || canDispatch
-        ? listOrderDispatches({ entityId, salesOrderId: orderId })
-        : undefined,
-      // S4: what the next dispatch waits for, for whoever sends the goods.
-      canDispatch ? readOrderDispatchGates({ entityId, orderId }) : undefined,
-    ]);
-  if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
+  const [
+    order,
+    withoutPrices,
+    loans,
+    availability,
+    reservations,
+    hubs,
+    payments,
+    reminders,
+    dispatches,
+    gates,
+  ] = await Promise.all([
+    getOrder({ entityId, orderId }),
+    seesOrdersWithoutPrices(principal) ? getOrderWithoutPrices({ entityId, orderId }) : undefined,
+    getOrderLoans({ entityId, orderId }),
+    // H2: each line's availability, and the holds for a reader of stock.
+    getLineAvailability({ entityId, kind: 'order', id: orderId }),
+    readsStock ? listReservations({ entityId, orderId }) : undefined,
+    canAdjust ? listHubs({}) : undefined,
+    getOrderPayments({ entityId, orderId }),
+    // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
+    getOrderReminders({ entityId, orderId }),
+    readsStock || canDispatch
+      ? listOrderDispatches({ entityId, salesOrderId: orderId })
+      : undefined,
+    // S4: what the next dispatch waits for, for whoever sends the goods.
+    canDispatch ? readOrderDispatchGates({ entityId, orderId }) : undefined,
+  ]);
+  const hidden = !order.ok && ['order_missing', 'forbidden'].includes(order.error);
+  // The order as the caller may read it: in full, else without its prices.
+  const shown = hidden && withoutPrices !== undefined ? withoutPrices : order;
+  if (!shown.ok && ['order_missing', 'forbidden'].includes(shown.error)) notFound();
   // R2: the leftover stock of the order's items, for a reader of stock on an order past its draft.
-  const orderItems: [string, string][] = order.ok
-    ? order.data.lines.flatMap((l): [string, string][] =>
-        l.itemId === null ? [] : [[l.itemId, l.description]],
-      )
+  const orderItems: [string, string][] = shown.ok
+    ? shown.data.lines
+        .filter((l) => l.itemId !== null)
+        .map((l): [string, string] => [l.itemId ?? '', l.description])
     : [];
   const leftovers =
     readsStock &&
-    order.ok &&
-    !['draft', 'cancelled'].includes(order.data.state) &&
+    shown.ok &&
+    !['draft', 'cancelled'].includes(shown.data.state) &&
     orderItems.length > 0
       ? await listSurplusSuggestions({
           entityId,
@@ -128,23 +146,58 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       projectPart = <StartProject entityId={entityId} orderId={orderId} soNo={order.data.soNo} />;
     }
   }
+  const company = companyNames(access)[entityId] ?? '';
+  // A cancelled order asks for no stock, and its lines' answer names none: the column goes.
+  const lineStock =
+    availability.ok && shown.ok && shown.data.state !== 'cancelled' ? availability.data : undefined;
+  const stock =
+    reservations?.ok === true
+      ? {
+          reservations: reservations.data,
+          hubs: hubs?.ok === true ? hubs.data.hubs : [],
+          extendAuthority: extendAuthorityOf(principal),
+          canAdjust,
+        }
+      : undefined;
+  const movement =
+    dispatches?.ok === true && shown.ok && shown.data.state !== 'draft' ? (
+      <>
+        <OrderDispatches
+          entityId={entityId}
+          salesOrderId={orderId}
+          data={dispatches.data}
+          canDispatch={canDispatch}
+        />
+        <OrderReturns
+          entityId={entityId}
+          dispatches={dispatches.data.dispatches}
+          canReturn={canAdjust}
+          suggestions={leftovers?.ok === true ? leftovers.data : undefined}
+          itemNames={Object.fromEntries(orderItems)}
+        />
+      </>
+    ) : null;
+  if (hidden && withoutPrices?.ok === true) {
+    return (
+      <OrderWithoutPricesScreen
+        key={`${orderId}:${withoutPrices.data.state}`}
+        order={withoutPrices.data}
+        company={company}
+        availability={lineStock}
+        stock={stock}
+      >
+        {movement}
+      </OrderWithoutPricesScreen>
+    );
+  }
   return order.ok ? (
     <OrderScreen
       // A fresh screen when the order moves on, so its stock reads again with it.
       key={`${order.data.id}:${order.data.state}`}
       initial={order.data}
-      company={companyNames(access)[order.data.entityId] ?? ''}
-      availability={availability.ok ? availability.data : undefined}
-      stock={
-        reservations?.ok === true
-          ? {
-              reservations: reservations.data,
-              hubs: hubs?.ok === true ? hubs.data.hubs : [],
-              extendAuthority: extendAuthorityOf(principal),
-              canAdjust,
-            }
-          : undefined
-      }
+      company={company}
+      availability={lineStock}
+      stock={stock}
       project={projectPart}
     >
       {gates === undefined ? null : gates.ok ? (
@@ -156,23 +209,7 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       ) : (
         <FailureMessage failure={firstFailure(gates)} />
       )}
-      {dispatches?.ok === true && order.data.state !== 'draft' ? (
-        <OrderDispatches
-          entityId={entityId}
-          salesOrderId={orderId}
-          data={dispatches.data}
-          canDispatch={canDispatch}
-        />
-      ) : null}
-      {dispatches?.ok === true && order.data.state !== 'draft' ? (
-        <OrderReturns
-          entityId={entityId}
-          dispatches={dispatches.data.dispatches}
-          canReturn={canAdjust}
-          suggestions={leftovers?.ok === true ? leftovers.data : undefined}
-          itemNames={Object.fromEntries(orderItems)}
-        />
-      ) : null}
+      {movement}
       {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
       {payments.ok ? (
         <OrderPaymentsPanel initial={payments.data} />
@@ -196,7 +233,7 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
         </Button>
       }
     >
-      <FailureMessage failure={firstFailure(order)} />
+      <FailureMessage failure={firstFailure(shown)} />
     </Page>
   );
 }

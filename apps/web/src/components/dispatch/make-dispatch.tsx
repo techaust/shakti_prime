@@ -30,7 +30,7 @@ export function MakeDispatch({
       <ul className="flex flex-col gap-2">
         {hubs.map((hub) => (
           <li key={hub.hubId} className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-full sm:basis-0">
               {t('hub', { hub: hub.hubName, lines: hub.lines })}
             </span>
             {(['delivery', 'collect'] as const).map((kind) => (
