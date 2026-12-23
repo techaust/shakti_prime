@@ -312,7 +312,7 @@ The last is plain and shows nothing technical, it is not this slice's, and no sc
 
 ### 23-12-2026, seat 12 (lane 654): the findings, then the prep
 
-**The merge.** `origin/fix/fu-ci-journeys` at `40371372c` (pull request 454, which holds `main` at `fcae5097c`) taken in as `383efa225`. The migration moves from 0415 to **0422** (`0422_fu_scope_never_null.sql`, its SQL byte for byte the same at the move; its comment alone changed after, for seat 13's finding 5); `pnpm db:generate` reports no changes and `pnpm db:docs` changed the migration's name alone. One conflict by hand, `docs/07-security.md` §4: the queue's own line kept, this slice's added after it.
+**The merge.** `origin/fix/fu-ci-journeys` at `40371372c` (pull request 454, which holds `main` at `fcae5097c`) taken in as `383efa225`; `main` has held it since (`04af8a9dd`, the same tree as the queue's head) and is taken in as `d764b9e11`, which changes no file. The migration moves from 0415 to **0422** (`0422_fu_scope_never_null.sql`, its SQL byte for byte the same at the move; its comment alone changed after, for seat 13's finding 5); `pnpm db:generate` reports no changes and `pnpm db:docs` changed the migration's name alone. One conflict by hand, `docs/07-security.md` §4: the queue's own line kept, this slice's added after it.
 
 **Redefinitions.** The migration redefines `app.scope_ok()` and nothing else, no check and no foreign key. The queue's text of it is still the one of migration 0003, the text this slice started from. The queue's 0415 to 0421 redefine `app.incentive_orders_paid()`, `app.incentive_close_record()` and `app.schedule_slots_guard()` and add `app.retired_files_due()` and `app.retired_files_gone()`: none calls `scope_ok()`, none is one of the seven definers or a new yes-or-no function, and all 78 of those pass the catalogue's test on the merged tree. The slice redefines none of the 24 that write. No key is used twice: the slice adds none to a shared list.
 
@@ -343,6 +343,7 @@ The last is plain and shows nothing technical, it is not this slice's, and no sc
 | `lint format generated typecheck` | `54167f0b3` | `=== INTEGRATION PARTIAL (lint format generated typecheck)`, each rc=0; typecheck 12 of 12 |
 | `unit` | `54167f0b3` | `=== INTEGRATION PARTIAL (unit)`: domain 4,272, web 1,925 with 1 skipped, contracts 378, db 208, tally-connector 148 with 1 skipped, tokens 146, ui 122, voice-agent 62, voice 51, copy lint 20 |
 | `security dbverify` | `74a53303d` (code of `54167f0b3`) | `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0; 4 tasks of 4: db 3,609 (113 files), domain 2,779 (180), web 794 with 3 skipped (71) |
+| `audit build jsbudget gitleaks` | `bce5fd824` (code of `54167f0b3`) | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, each rc=0; 137 pages within the budget; no leaks in 112 commits |
 
 Before the second review's mends:
 - `install lint format copylint generated typecheck` on `f188e8065`: `=== INTEGRATION PARTIAL`, the six rc=0. Its `install` and `copylint` stand: no package and no copy changed after it.
