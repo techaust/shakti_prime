@@ -5,9 +5,9 @@
 | Branch | `fix/fu-test-suites` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A from the lead's answer of 23-12-2026, with two reviews ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the security suites' own truth, and the group rule in five definers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026 |
-| State | built: the leak closed, points 1 to 6 done (Report, lane 498) |
-| Next step | the two reviews, and the lead's word on the same gap found elsewhere (Report) |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026; the fix round (lane 599) by seat 20, Opus 5.6 at high, 23-12-2026 |
+| State | fixed: every finding of the two reviews the lead marked (Report, lane 599) |
+| Next step | the integration, with the three Tally journeys, close to `fu-group-writes` (Report, lane 599) |
 
 ## Brief
 Some suites pass for the wrong reason, and some fail for one. Read TESTING first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -280,6 +280,91 @@ The three security suites ran as `pnpm test:security` runs them, each in a turn 
 - `check-doc-links.py` names this run file as an orphan: no document links to it yet, as for a new run file.
 
 Skills loaded: `add-command` (its checklist, read from the file).
+
+### 23-12-2026, seat 20 (lane 599), in the cloud: the fix round, done
+
+Every finding the lead marked is fixed. Seat 1's 2 and 3 are left to `fu-group-writes`. No migration, policy, definer, command or screen changed: only test files, their helpers and documents.
+
+| Finding | What was done |
+|---|---|
+| Both reviews' 1 | `run()` in `inventory.test.ts` no longer names `createHub`: a small helper beside it, `removeIfHub()`, takes the hub out. The reviewed list is as it was, and `refusal-coverage.test.ts` passes, 4 of 4. The Checks table of lane 498 was wrong to say that the unit tests stood from `21614f3a0` |
+| Seat 17's 2 and 3 | Every definer of both sweeps now has a control that is answered a row or writes one, but for the few named below |
+| Seat 17's 4 | The workers ask in company 2 as well, in the Phase 5 sweep |
+| Seat 17's 5 | `sync.test.ts` has a 10-second limit. Its 22 cases passed in 3.9 seconds together, on a quiet machine |
+| Seat 1's 4 | ADR 0016 names hubs, bins and the other records of the whole group, in `fu-group-writes`' own first sentence. **Correction:** lane 498's Report says the documents state the group rule for hubs. They did not: phase3.md §2 question 1 (a) only says that hubs are shared, and §5 gives the permission |
+| Seat 1's 5 | `docs/runbooks/incidents.md` §38, the connector's README (publishing and installing), phase5.md and the `app.request_covers_group()` row say that All companies must be chosen, and the row names `feature_flags` |
+
+#### The sweeps' controls
+- **The records.** `packages/db/src/testing/sweep-records.ts` (new) writes company 1's records in the states the definers take: a payment overdue, a cancelled order whose project still runs, a visit tomorrow, an approved claim, a phone signed in, a chat, and so on. Both sweeps add it to the fixture, whose clean-up removes it, also after a run that stopped half-way.
+- **Before:** 29 of 100 definers in Phase 5 and 40 of 74 in Phase 4 answered their control nothing (the review counted 38). Six in Phase 4, and one in Phase 5, were refused with `42501` past their check, which looks the same as the check itself.
+- **Now:** all but two are answered or are refused past their check with another code. The two are in a list the test holds, `NO_ANSWER`: `app.tally_require_admin()` and `app.tally_require_connector()` return void, so they have no answer to give, and only `42501` counts as their refusal. The control's case fails for a definer in neither place, and for a listed one that is answered.
+- **A new case in both sweeps:** the control's own principal, stripped of every permission, makes the same call and must be refused or answered nothing. Only the grant differs, so an answer means that the check is gone.
+- **A second new case in Phase 4:** the control's own principal acting only in company 2. The old case asks as a Project Manager, whom the permission already stops for the platform's definers.
+- **The written exceptions,** each with its reason in the test, and each failing when it is no longer true:
+
+| Sweep | Definer | Why |
+|---|---|---|
+| 5 | `app.hr_own_manager_name()` | Asks for no permission: the caller's own manager |
+| 5 | `app.finance_alert_counts()`, `app.tally_connector_alerts()`, `app.tally_connector_alerted()` | The hourly check watches the whole group (`platform.jobs.check:all`), so it answers the workers in company 2 |
+| 5 | `app.attendance_selfies_due()` | Takes no company: each row it gives the workers must be company 2's |
+| 4 | `app.agent_note_reversal()`, `app.project_is_mine()` | Ask for no permission: what a person undid, and whether a project is the caller's own |
+| 4 | `app.agent_note_reversal()`, `app.documents_missing()` | Answer a Field Engineer on a project that is not theirs, as DATABASE §4.1 gives the second |
+| 4 | `app.field_alert_counts()` | The hourly check, as above |
+
+#### Breaking proofs
+Each function was replaced in this slot's database, both files were run, and the function was put back by the same script. Its text was read before and after each run, so the break was in force throughout. After each, all 629 functions of the `app` schema compared equal to the slice's (`f3004b0e7951ef96893170deb2cfe04f`).
+
+| Break | What fails |
+|---|---|
+| `app.has_perm()` always true | 97 of 100 definers in Phase 5 and 69 of 74 in Phase 4 are named in a failing case. All 29 silent ones of Phase 5 are in the new case, and every silent one of Phase 4 but two |
+| `app.agent_note_reversal()` and `app.project_is_mine()` without their own check (the two that ask for no permission) | Both are named: 5 cases fail |
+| `app.entity_ids()` always every company | The company 2 case names 38 definers for the workers. 24 of them are named for nobody else. Phase 4's new case names 57 |
+
+The eight that do not fail with `app.has_perm()` always true ask for no permission: `tally_company_synced`, `dealer_outstanding_from_tally` and `next_document_no` (open to the company, with their reasons), `file_is_filed` and `file_is_sensitive` (a policy's helpers), `hr_own_manager_name`, `agent_note_reversal` and `project_is_mine`.
+
+#### Counts
+| | Before this round | Now |
+|---|---|---|
+| Phase 5 sweep | 139 | 140 |
+| Phase 4 sweep | 69 | 71 |
+| db suite | 3,564 | 3,567 |
+| domain suite | 2,747 | 2,747 |
+| web suite | 750 and 3 skipped | the same |
+
+No case was dropped or skipped.
+
+#### Checks
+Each heavy one through `heavy.sh`, on this slot's Postgres. After the suites only a comment in `phase4-sweep.test.ts` and this report changed; typecheck, lint and format ran again after it.
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` | db 110 files, 3,567 passed; domain 181 files, 2,747 passed; web 70 files, 750 passed, 3 skipped |
+| Unit tests | db 208, contracts 377, domain 4,252, connector 148 (1 skipped) |
+| `pnpm typecheck` | 12 of 12 tasks |
+| `pnpm lint`, the whole repository | clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| `pnpm build` | built |
+| `check-doc-links.py` | one line: this run file is linked from no document yet, as before |
+
+The web unit tests were not run again: nothing in `apps/web` changed.
+
+**The three Tally journeys** (`tally`, `tally-releases`, `tally-read-again`), on this VM's own Chromium and on the database the suites had used:
+- As they are: 28 passed, **9 failed**, 3 did not run after a failure, 6 are skipped by the specs outside desktop light. All nine are screenshot differences, three pictures in three layouts, 345 to 1,363 pixels each. I opened two of the differences: only the edges of letters, as TESTING §7 says of a browser outside the Playwright image. This branch changes no screen.
+- With `--ignore-snapshots`: 40 passed, 6 skipped. So publishing, setting up, rotating and turning off work for an Executive of all four companies.
+- **The pictures themselves are not proven here.** CI or the integration compares them in the pinned image.
+
+#### For the lead
+1. **ADR 0016 states what `fu-group-writes` builds.** Its new line is true of the code only once that slice merges, so merge the two close together. The ADR's second sentence there, about `assertHubGroupScope()`, was left out, since the function is not on this branch.
+2. **`app.documents_missing()` answers which papers a customer lacks to anyone with `projects.read`, for any project id, their own or not.** The project need not be the customer's, nor exist. It gives the kinds of paper only, never a file or a number, and DATABASE §4.1 describes it so. Low: a narrower check would need a migration.
+3. A new definer of either phase needs a control that is answered. Its record goes into `sweep-records.ts`.
+
+#### Assumptions
+- The entry `caller` of `app.tally_require_admin()` in `phase5.ts` is new: it names no company, so the company 2 case leaves it out, and the role cases hold it.
+- `reach`, a field of the same list, is gone. Its one definer, `app.expense_claim_cost_entries()`, is now answered.
+- `entity-matrix-fixture.ts` now removes phones, milestone sends, and agent runs and actions with the fixture's own ids. For the last two it sets the append-only trigger aside in its own transaction, as it does for the other ledgers.
+- `docs/09-testing.md` says what the controls hold, in one phrase.
+
+Skills loaded: none; the brief names none for this round.
 
 ## Review
 
