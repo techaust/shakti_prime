@@ -40,9 +40,7 @@ const ADD =
 
 const listed = SHARED_WRITE_COMMANDS.flatMap((g) => g.commands);
 const inGroup = (rule: string) =>
-  SHARED_WRITE_COMMANDS.filter((g) => g.rule === rule && g.closedBy === undefined).flatMap(
-    (g) => g.commands,
-  );
+  SHARED_WRITE_COMMANDS.filter((g) => g.rule === rule).flatMap((g) => g.commands);
 
 describe('the commands that write a record several companies use', () => {
   const scan = scanCommandWrites();

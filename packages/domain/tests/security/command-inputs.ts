@@ -510,6 +510,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'admin.team.archive': RESTRICTED_INPUTS['admin.team.archive'],
   'admin.team.create': RESTRICTED_INPUTS['admin.team.create'],
   'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
+  'admin.user.invite': RESTRICTED_INPUTS['admin.user.invite'],
+  'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
