@@ -121,7 +121,7 @@ In the cloud (lane 674), by an agent that did not write the review. I checked ea
 
 **For the lead first:**
 - **`feat/vs-kit` is in, at `3522e367a`.** The conflict in `(bos)/design/page.tsx` was mechanical. Two clashes showed no marker, and both are mended:
-  - **The view `?view=more` did not open at all after the merge.** The queue compiles the catalogue, so a sentence with a value in it is no longer text, and the preview's `copy.goes.replace(...)` failed ("a.goes.replace is not a function"). The preview's client half now reads its words with `useTranslations`. The typecheck and the build did not see it, only the browser: any slice that fills in a sentence of `getMessages()` by hand breaks the same way.
+  - **The view `?view=more` did not open at all after the merge.** The queue compiles the catalogue, so a sentence with a value in it is no longer text, and the preview's `copy.goes.replace(...)` failed ("a.goes.replace is not a function"). The preview's client half now reads its words with `useTranslations`. The typecheck and the build do not see it; the queue's guard in `precompile.test.ts` is there for it, and passes now.
   - **`cn-classes.test.ts` failed:** `cn()`'s new short table lacked four kinds these parts use. I added them, as the test asks. **It costs every page up to 0.1 kB** (rounded: 55 of 137 pages read 0.1 kB more), all within their limits.
 - **`/design` is at 232.0 of 243 kB,** the same as before the fixes. The queue had lowered both the page and its limit.
 - **`vs-shared` has to keep the contract below** when it builds `useHeld`.

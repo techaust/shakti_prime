@@ -16,7 +16,7 @@ export const panelOf = (theme: Theme, contrast: Contrast) =>
 
 /** The panel's heading, by its name in the catalogue (`design`). */
 export const headingOf = (theme: Theme, contrast: Contrast) =>
-  contrast === 'high' ? (`${theme}High` as const) : theme;
+  contrast === 'standard' ? theme : theme === 'light' ? 'lightHigh' : 'darkHigh';
 
 /** One theme's panel on the pages of the design preview, whatever theme the viewer uses. */
 export async function ThemeFrame({
