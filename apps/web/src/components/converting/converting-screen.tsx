@@ -145,14 +145,17 @@ export function ConvertingScreen({
 
   const openLead = useCallback(
     (ref: { entityId: number; opportunityId: string }, to: LeadPageTab = 'size') => {
-      askFirst(() => {
+      const go = () => {
         open(ref, () => {
           setTab(to);
           setQuoting(false);
         });
-      });
+      };
+      // The part that is open stays as it stands, with what is typed in it.
+      if (ref.opportunityId === lead?.opportunityId && to === tab && !quoting) go();
+      else askFirst(go);
     },
-    [open],
+    [open, lead?.opportunityId, tab, quoting],
   );
 
   // A call saved, a size saved or a quote made: the lead and the board are read again.
