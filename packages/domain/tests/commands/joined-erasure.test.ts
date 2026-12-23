@@ -132,7 +132,7 @@ async function customer(
       await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
         values (${newId()}, ${c.person}, ${c.phone}, true, ${exec.id})`;
       await tx`insert into customer_sites (id, account_id, type, address, village, created_by)
-        values (${c.site}, ${c.account}, 'field', ${`${c.name} road`}, ${`Village ${mark}`}, ${exec.id})`;
+        values (${c.site}, ${c.account}, 'borewell', ${`${c.name} road`}, ${`Village ${mark}`}, ${exec.id})`;
       await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, created_by)
         values (${c.lead}, ${entityId}, ${c.account}, ${c.site}, ${PIPELINE_SEED[0]?.id ?? ''},
                 ${stageId(1, 1)}, ${exec.id})`;
@@ -498,7 +498,7 @@ describe('a name is kept for the customer’s own tax record, whichever merge br
       (
         m,
       ) => m`insert into activities (id, entity_id, opportunity_id, account_id, type, actor_principal_id)
-        values (${newId()}, 1, ${last.leadId}, ${top.account}, 'stage_changed', ${exec.id})`,
+        values (${newId()}, 1, ${last.leadId}, ${top.account}, 'stage_moved', ${exec.id})`,
     );
   });
 
@@ -506,11 +506,16 @@ describe('a name is kept for the customer’s own tax record, whichever merge br
     const { merged: last } = await seedCustomerPair();
     const top = await customer();
     await join(top.account, last.accountId);
-    await asMigrator(
-      (m) => m`insert into proformas select (jsonb_populate_record(null::proformas,
-                 to_jsonb(p) || jsonb_build_object('id', ${newId()}::text,
-                   'proforma_no', p.proforma_no || '/2', 'created_at', now() + interval '1 second'))).*
-                 from proformas p where p.sales_order_id = ${last.orderId} limit 1`,
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update proformas set state = 'cancelled', cancel_reason = 'Name changed',
+                   cancelled_at = now(), cancelled_by = ${exec.id} where sales_order_id = ${last.orderId}`;
+        await tx`insert into proformas select (jsonb_populate_record(p,
+                   jsonb_build_object('id', ${newId()}::text, 'proforma_no', p.proforma_no || '/2',
+                     'state', 'issued', 'cancel_reason', null, 'cancelled_at', null, 'cancelled_by', null,
+                     'created_at', now()))).*
+                   from proformas p where p.sales_order_id = ${last.orderId}`;
+      }),
     );
     await erase({ kind: 'lead', id: top.lead });
     expect(await accounts(top.account, last.accountId)).toMatchObject([
