@@ -243,7 +243,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 
 ### Review, 23-12-2026, seat 20 (lane 708), Opus 5.6 at high
 
-Read at `dc4e4c657`, against its base `a5540043c` and today's `main` `809114a64`. **State of this section:** the security part is complete; the pages follow.
+Read at `dc4e4c657`, against its base `a5540043c` and today's `main` `809114a64`. **State of this section:** complete. One finding blocks the merge (S1).
 
 **How it was run.** The production build of this branch (`next start`) on this VM, on the slot's own database, migrated and seeded with the review's own people. Two outside services were answered inside the VM by a stand-in, so nothing left it: Cloudflare's check of an answer (accepts what the page's stand-in gives, refuses any other, or fails to answer) and the list of leaked passwords (always clean). The real widget and Cloudflare's real answer are therefore not proven here.
 
@@ -280,3 +280,102 @@ Read at `dc4e4c657`, against its base `a5540043c` and today's `main` `809114a64`
 | Forgotten password | 5.6 (5.3 to 6.1), 160 | 5.7 (5.2 to 6.2), 160, p 0.25 | 5.6 (5.1 to 6.2), 160, p 0.82 | 5.8 (5.4 to 6.4), 48, p 0.08 |
 
 **For the prep lane.** `main` has moved by 423 commits since this branch's base. Taking it conflicts in `apps/web/src/i18n/client-namespaces.test.ts` and `tools/copy-lint/copy-lint.config.json` (tried with `git merge-tree`, nothing written); `actions/auth.ts` merges by itself, with `main`'s `safeReturnAddress()`.
+
+#### The pages: how they were looked at
+
+The seven pages in 22 states (each form fresh, refused, waiting, with no signal, saved, dead) on the production build, at 1280, 820 and 390 px in light and dark, then at 320 px and at twice the text size on a phone and a computer, each beside the drawing where it has that state. The landing page and the notice a second time with three invented officers, one with a very long email, and one company without. Every picture was opened. The drawing is on `origin/docs/design-proposal`, as `visual-build.md` says; `docs/design-approved` is merged and gone, and never held it, so the line "Read first" of the Brief names a branch that is no longer there.
+
+#### The pages: findings
+
+None of these blocks the merge. P1 to P5 are a line or two each and can go in with S1.
+
+| # | Severity | Where | What is wrong, and what happens | How confirmed | The fix |
+|---|---|---|---|---|---|
+| P1 | Medium | `components/auth/forgot-password-form.tsx:176` | At twice the text size on a phone, "Check your email" runs past the screen after Send it again: the page is 448 px wide on a screen of 390, as the address in the new sentence does not break. The same address in the sentence under the heading does. | Running, measured and seen | `wrap-anywhere` on that sentence |
+| P2 | Low | `components/auth/set-password-form.tsx:85` | With no signal, Save password empties both boxes and leaves the cursor in the second, "Type it again". The person types there first and is then sent back to the empty first box. | Running | Give `useFormFeedback` a box to go to: `#password`, unless the answer's field is `confirm` |
+| P3 | Low | `(public)/page.tsx`, `components/public/day-picture.tsx`, `en.json` `landing.day.hour` | On a tablet the glow of the sun covers the first figure of "12:00". The drawing has plain "9" to "19", which leave it room. The first and last hours also stand closer to their neighbours than the rest. | Running, light and dark | `"hour": "{hour}"` |
+| P4 | Low | `components/auth/forgot-password-form.tsx:166` | After Send it again there are 8 px between the sentence, or the red band, and Back to sign in, where the page has 16 elsewhere; and Send it again and Use a different email stand further apart than the other links. The robot check's `-my-2` takes the space. | Running, every size | `gap-4`, and Use a different email in the same group |
+| P5 | Low | `(public)/layout.tsx:21` | "Skip to the page" is drawn with no space inside its box: the words touch the edge, and it lies over the logo. `focus:not-sr-only` sets the padding back to 0 after `px-3 py-2`. The app's own (`shell/app-shell.tsx:188`) has the same fault on `main`. | Running: padding 0, 117 by 22 px | `focus:px-3 focus:py-2`, in both |
+| P6 | Low | `components/public/privacy-notice.tsx:111` | On a tablet the officers stand two in a row in a narrow column, and an ordinary email breaks before its last letter ("privacy@shaktisupreme.exampl", "e"). The drawing has one in a row there. | Running, 820 px | `lg:grid-cols-2` |
+| P7 | Low | `components/auth/enrol-form.tsx:284`, `components/public/privacy-notice.tsx` | On paper from the dark theme. **The codes:** with the browser's "Background graphics" on, they print dark on black and cannot be read (it is off by default, and then they are dark on white, as the report says). **The notice:** with it off, the text prints in pale grey, 2.5 to 1 on white; `main`'s has the same tokens. | Running, four PDFs | In print, let the whole page take the light theme's text and ground, not the codes' block alone |
+| P8 | Low | `(public)/page.tsx:127` | On a phone the credit's second line stands further off than a line of text should, as its link is 44 px high inside the sentence. | Running | Let the link be plain text height there; a link inside a sentence is excepted from the target size |
+| P9 | Low, plausible | `components/auth/forgot-password-form.tsx:175-178` | "A newer link is on its way" comes to the page together with its `role="status"`. Some screen readers speak only what changes inside a region that was already there, so the answer to Send it again may go unheard, with the focus still on the button. | Reading, and the page's tree | Keep an empty status region on the page and put the sentence in it, as the robot check does |
+| P10 | Low, `main`'s | `components/public/privacy-notice.tsx:105` | When some companies have an officer and one has not, the notice says "the grievance officer of the company you deal with, named below", and the last company is not there. The landing page shows its name alone. The words wait for the client's adviser. | Running | For the client's list: name all four officers together, or give the adviser the case |
+
+**Differences from the drawing that the report does not name,** for the lead to accept or not; I would accept all four:
+- On a tablet and a computer the drawing sets the buttons of "Check your email", "Your password is saved" and "This link no longer works" side by side at their own width; the app stacks them at full width, like the other forms.
+- On a tablet the drawing's headline has the way in beside it; the app has it below, and beside only from 1024 px.
+- The day on a phone is a list down the hours, as the Brief says, about 700 px longer than the drawn picture.
+- A refusal has the kit's triangle, where the drawing has a circle.
+
+#### The checklist, page by page
+
+y: met. A number names the finding that costs the point.
+
+| Point | Landing | Sign in | Forgotten password | New password | The code | The set-up | Privacy notice |
+|---|---|---|---|---|---|---|---|
+| 1 Tokens and shared parts | y | y | y | y | y | y, three small bars drawn in the page | y |
+| 2 The layout of its kind | P3, P8 | y | P4 | y | y | y | P6 |
+| 3 One place for actions, one main one | y | y | y, no main one after sending, as drawn | y | y | y | y |
+| 4 The way in and back | y | **S1**, S2, S3 | S2 | y | **S1**, S3 | S4 | y |
+| 5 Plain words; empty, waiting and failed states | y | y | y | P2 | y | y | P10 |
+| 6 axe, WCAG 2.2 AA, targets, focus | y | y | P1, P9 | y | y | y | y; paper: P7 |
+| 7 Inside its weight; Lighthouse | 153.7 of 160 kB; Lighthouse not run | 161.3 of 170; Lighthouse not run | 160.7 of 167 | 159.5 of 168 | 161.8 of 169 | 161.8 of 169 | 153.7 of 160 |
+| 8 Journeys in three looks, pictures opened | the baselines wait for the prep lane | the same | the same | the same | the same | the same | the same |
+| 9 Beside the drawing, differences named | two not named | the triangle | buttons not named | buttons not named | y | y | y |
+| 10 Design critique | 8 | 9, once S1 and S2 are closed | 7 | 9 | 9, once S1 is closed | 9 | 9 |
+| What keeps it from 10 | The sun over the hour; the long list on a phone; three companies with no officer yet | The robot check's real look is not proven | The crowded and overrunning state after Send it again; a long first step | The cursor in the wrong box with no signal | A lost phone with lost codes needs an Executive | Three things on step 3, the price of never losing the codes | The day and the wording wait for the adviser; officers on a tablet |
+
+P5 costs every page the same small thing and is not repeated in the table.
+
+#### The notice, old and new
+
+The old text is the same on this branch's base and on today's `main`. **No sentence changes its meaning.** The headings, parts and officers' lines not listed here are the same to the letter.
+
+| Part | Old | New |
+|---|---|---|
+| Title and first paragraph | "This notice explains how the companies of the Shakti group (…) use the personal details of …" | The same |
+| What we collect | "Your name, phone numbers and email address;" | "Your name, phone numbers and email address" |
+| | "your address, village and the details of your site;" | "Your address, village and the details of your site" |
+| | "what you ask us about and what we quote, sell, deliver and install for you;" | "What you ask us about and what we quote, sell, deliver and install for you" |
+| | "our calls and WhatsApp messages with you;" | "Our calls and WhatsApp messages with you" |
+| | "your payments;" | "Your payments" |
+| | "when you agreed to be contacted;" | "When you agreed to be contacted" |
+| | "photos of your site and of the work, with where and when each was taken;" | "Photos of your site and of the work, with where and when each was taken" |
+| | "and your signature when the work is handed over." | "Your signature when the work is handed over" |
+| | "For our staff, we also keep each attendance check-in with the place it was made." | The same |
+| | "We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it." | The same, its first five words in bold |
+| Why we use it; Who sees it | Two and four sentences | The same |
+| How long we keep it | "Bills, orders that were dispatched or invoiced, proformas and payments: 8 years." | The same words above "8 years" |
+| | "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents: for the life of the project and 8 years after it." | The same words above "For the life of the project and 8 years after it" |
+| | "Recordings of calls: 12 months. The written transcript and summary of a call stay after its recording is removed." | "Recordings of calls" above "12 months", then the second sentence whole |
+| | "Photos and documents you send on WhatsApp: 3 years. The text of the messages stays." | The same words above "3 years", then the second sentence whole |
+| | "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you." | The same words above "Your details are removed 24 months after we last heard from you" |
+| | "The record of who changed what, and when: 8 years." | The same words above "8 years" |
+| Your rights | Three sentences | The same |
+| How to use your rights | Heading "How to use them" | Heading "How to use your rights" |
+| | "Write to or call the grievance officer of the company you deal with, named below. …" and, with none named, "Tell any of our staff, who will pass it on to the right person. …" | The same |
+| | One line: "company: name, email, phone" | The company, the name, an email link and a phone link |
+| If you are not satisfied; If your details are put at risk | One sentence each | The same |
+| New | | "Parts of this notice", the list of parts; "In force since (day)", shown only once the client has set the day, and not shown now |
+
+#### What was checked and found sound
+
+- **axe,** with the rules of WCAG 2.2 AA and good practice: nothing in any state, size or theme; a box without a label put on the page on purpose was caught, so the check does run. Every target is 44 px high on a phone and 24 elsewhere; the tick's row is 44.
+- **By keyboard:** the way past the top works, the order is the order read, every stop has a visible ring and none is covered. Each new heading takes the focus; a refusal puts it in the box to correct; the folds, the tick and every button answer to the keys. The tick left out is said in our own words and nothing is sent.
+- **A screen reader's tree:** one heading of the first level for each state, the parts named, the day read as one picture with its sentence, refusals as alerts and wrong values tied to their boxes.
+- **Scripts off:** the landing page and the notice read the same in light and dark, the fold opens, its links lead to their parts and Staff sign in leads on.
+- **No signal:** the seven forms tried (all but the backup code's) say "We couldn't reach Shakti Prime" and work again when it returns; the email, the tick and the codes stay.
+- **The system's own colours** (high contrast, light and dark): every button and box has an edge, and the square keeps its white ground.
+- **Checks run again here:** `pnpm build`; `js-budget`, 137 pages inside their budgets; copy lint; and the unit tests of the slice's folders, the messages, the style rules, the first load and `session-gate`, 120 passed in 14 files.
+- **The tests:** the new ones assert what they name, and no test is skipped or weakened. One promises more than it proves: "never to another site" in `tests/auth-actions.test.ts` tries two plain spellings, and S1 passes it.
+- **The documents:** SECURITY §2, the design system §6, DEPLOY step 7 and the generated list of defaults match the code, but for one sentence that S2 makes untrue in the widget's own comment.
+
+#### What was not checked
+
+- The journeys were not run here. `public` and the changes to `privacy` and `session` were read; `sign-ins`, `profile`, `copilot`, `converting` and `screen-pop`, which the slice does not change, were not opened. The builder's report says all pass.
+- `pnpm test:security`, the whole-repository lint and typecheck were not run again, and no picture was made or changed for the baselines.
+- The real robot check, the real list of leaked passwords, Lighthouse, a real phone, a real authenticator app opening from the link, and a real screen reader.
+- The slot's database (54332) now holds the review's own people and three invented officers. The journeys need a fresh one.
+
+**The verdict: S1 blocks the merge.** With S1 fixed and tested the slice can go on; S2 is worth its fix in the same round, since it touches how every person signs in, and P1 to P5 cost little beside it. The rest are follow-ups.
