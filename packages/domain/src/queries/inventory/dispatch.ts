@@ -59,15 +59,19 @@ interface RowFacts {
   deliveredAt: Date | string | null;
 }
 
-interface OrderFacts {
-  dispatch_id: string;
-  so_no: string;
-  customer_name: string;
+/** Where an order goes, as `app.dispatch_order_facts()` and `app.orders_without_prices()` name it. */
+export interface SiteFacts {
   address: string | null;
   village: string | null;
   tehsil: string | null;
   district: string | null;
   pin: string | null;
+}
+
+interface OrderFacts extends SiteFacts {
+  dispatch_id: string;
+  so_no: string;
+  customer_name: string;
 }
 
 /** The columns every dispatch read selects, over `d` (dispatches). */
@@ -105,10 +109,21 @@ function readsDispatches(ctx: Ctx): boolean {
   );
 }
 
-function place(f: OrderFacts | undefined): string | null {
+/** The site's village and district, for a row. */
+export function placeOf(f: SiteFacts | undefined): string | null {
   if (f === undefined) return null;
   const parts = [f.village, f.district].filter((p): p is string => p !== null && p !== '');
   return parts.length === 0 ? null : parts.join(', ');
+}
+
+/** The site's address, a line each, for a sheet. */
+export function addressLinesOf(f: SiteFacts | undefined): string[] {
+  if (f === undefined) return [];
+  return [
+    f.address,
+    [f.village, f.tehsil].filter(Boolean).join(', '),
+    [f.district, f.pin].filter(Boolean).join(' '),
+  ].filter((line): line is string => line !== null && line !== '');
 }
 
 function rowOf(r: RowFacts, f: OrderFacts | undefined): DispatchRowDto {
@@ -121,7 +136,7 @@ function rowOf(r: RowFacts, f: OrderFacts | undefined): DispatchRowDto {
     salesOrderId: r.salesOrderId,
     soNo: f?.so_no ?? null,
     customerName: f?.customer_name ?? null,
-    place: place(f),
+    place: placeOf(f),
     fromHubName: r.fromHubName,
     toHubName: r.toHubName,
     challanNo: r.challanNo,
@@ -316,14 +331,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
     vehicleNo: row.vehicleNo,
     driverName: row.driverName,
     driverPhone: row.driverPhone,
-    addressLines:
-      facts === undefined
-        ? []
-        : [
-            facts.address,
-            [facts.village, facts.tehsil].filter(Boolean).join(', '),
-            [facts.district, facts.pin].filter(Boolean).join(' '),
-          ].filter((line): line is string => line !== null && line !== ''),
+    addressLines: addressLinesOf(facts),
     consignmentValue: value,
     needsEwayBill: row.needsEwayBill,
     cancelReason: row.cancelReason,

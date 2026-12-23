@@ -651,6 +651,13 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
+// An order without its prices, for whoever dispatches it.
+export {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  orderPageQuery,
+  searchOrdersWithoutPrices,
+} from './queries/sales/orders-without-prices';
 export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
 export {
   dealerCreditHistory,

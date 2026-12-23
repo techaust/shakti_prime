@@ -1,11 +1,13 @@
 import {
   DcrProblemsDto,
   DispatchGatesDto,
+  DispatchPaymentGateSchema,
   DomainError,
   hasGrant,
   OrderLoanGateDto,
   ReadDispatchGatesInput,
   type DcrProblemDto,
+  type DispatchPaymentGate,
   type PermissionGrant,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -47,11 +49,28 @@ const NO_GATES: DispatchGateFacts = {
 };
 
 /** The order's loan gate, or null when `app.order_loan_gate()` gives no answer to the caller. */
-async function loanGateOf(ctx: TxContext, orderId: string): Promise<OrderLoanGateDto | null> {
+export async function loanGateOf(
+  ctx: TxContext,
+  orderId: string,
+): Promise<OrderLoanGateDto | null> {
   const [row] = (await ctx.tx.execute(
     sql`select app.order_loan_gate(${orderId}::uuid) as gate`,
   )) as unknown as { gate: unknown }[];
   return row?.gate === null || row?.gate === undefined ? null : OrderLoanGateDto.parse(row.gate);
+}
+
+/**
+ * FN1's payment gate of an order (`app.order_dispatch_payment_gate()`): `open` while a payment due
+ * before dispatch is not in; null for an order the caller may not have it for.
+ */
+export async function dispatchPaymentGate(
+  tx: RequestContext['tx'],
+  orderId: string,
+): Promise<DispatchPaymentGate | null> {
+  const [row] = (await tx.execute(
+    sql`select app.order_dispatch_payment_gate(${orderId}::uuid) as gate`,
+  )) as unknown as { gate: string | null }[];
+  return DispatchPaymentGateSchema.nullable().parse(row?.gate ?? null);
 }
 
 /** The dispatch's DCR check, or null for a dispatch the caller does not see. */
