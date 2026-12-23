@@ -365,3 +365,68 @@ No new index is needed. One run each on this VM; the command was timed with the 
 **Skills loaded:** `add-command`, `add-table`, `web-design-guidelines` (its list is on a site outside the registries, so the design guide was used instead), `vercel-react-best-practices`. One run of mine ended on its time limit and left its server; I stopped it by its process ids. None is running.
 
 ## Review
+
+### 23-12-2026, seat 20 (lane 696), Opus 5.6 at high: the first of two, by data
+
+Reviewed: the slice at `e52f18034`, the code this branch started from. **One high finding blocks the merge:** a change of team strands open tasks and inbox items that are about somebody else's lead, an out-of-limits sizing review among them. Three medium and five low follow. Every case ran as the role itself through the app's request context, row security on, on a database made new for this lane; `app_reader` was compared with `app_user` for each reader of the matrix and never differed.
+
+**Findings**
+
+| # | Severity | Where | What is wrong | What happens | Fix |
+|---|---|---|---|---|---|
+| 1 | **High**, confirmed by running | `0427_fu_teams_rls.sql`, `app.move_work_to_team()`: the updates of `tasks` and `inbox_items` | They take every open task and item **assigned to the person**, whoever owns the lead, and leave behind those on the person's leads that **somebody else** holds. A task is read only with its lead (`tasks_read`), so once the two carry different teams no team lead reads it | See the four cases under this table. The review of an out-of-limits sizing, which point 10 promises somebody always does, is read by neither team lead, not even by the one it is assigned to; the task stays open and nothing says so | Let an open task or item about a lead carry **the lead's** team: move those whose lead the person owns, whoever holds them, and leave the rest. Tests: the reviewer moves, the caller moves with a review open, and Move all leads before the change |
+| 2 | Medium, confirmed by running | `apps/web/src/screens/audit.ts:1868`; `set-user-roles.ts` and `shared.ts` (`EntityRoleRow`) | The Activity log reads `roleKey`, while the command records `roleId` and `teamId` | A change of team shows "Roles: No access" before and after, and the counts. Nobody can learn from it which team a person left or joined, though the row holds both ids. The role half is on `main` too; the team half is new. `audit.test.ts:129` feeds a `roleKey` the command never writes, so it proves nothing | Record the role's key and the team's name beside the ids and show them; make the test's row the command's own |
+| 3 | Medium, confirmed by running | `teams.ts`, `archiveTeam` | A team is archived while live leads are still on it, when their owner lost the role in that company (or, by reading, has left). The brief's reason, "point 4 took it along", does not hold for these | Two open leads stayed on an archived team: only the company's managers read them, and no screen says so | Count the open leads on the team too, and refuse or name the number before the archive. The lead decides which |
+| 4 | Medium, confirmed by running | `en.json`, `users.rolesField.note` (`joins`, `moves`, `leaves`, at 0) | With no open lead the form says "They have no open leads to take along", or "No team lead will see their new work". Customers, won leads with their running orders, open tasks and chats go all the same | A caller with only won leads was put in No team: the team lead went from 15 pieces of work to none, the running order included, after a sentence that speaks of new work only | Say at 0 that customers, orders and tasks go along, or leave the team |
+| 5 | Low, confirmed by running | `screens/user-roles.ts`, `teamNote()` | Somebody given a role again in a company they left still owns leads there, on their old team. With No team, which the form starts on, it says "Choose a team if this person works in one", since '' equals ''. The save then clears the team | The team lead read 15 pieces of work and then none, with no warning | Use the `leaves` note when they have open leads there and no team is chosen |
+| 6 | Low, confirmed by running | `create-lead.ts:166`; by reading, `app.ingest_lead_write()` and `app.record_missed_call()` | They read the person's team without `holdPersonsTeam()` | A lead saved in a request begun before the change lands on the old team: the old team lead reads it, the new one does not. The builder says so (decision 1); saving the roles again mends it, but nothing shows that it is needed | Follow-up: take the shared lock and read the team again in these three |
+| 7 | Low, confirmed by running | `queries/admin/teams.ts`, `teamsScreen` (`status in ('invited', 'active')`) | Somebody who never answered their invitation is named as the team's lead. The report says it is whoever "can sign in" | DEPLOY's check, "each team with its team lead", passes on a team nobody leads yet | Count active people only, or mark the name as invited |
+| 8 | Low, confirmed by running | `set-user-roles.ts`, `invite-user.ts` | Neither is `peopleOnly`. Given the right by hand, an agent and an Executive's voice session put a person in a team by the invitation; Change roles is refused only by the definer, with no plain sentence. No agent holds the right, and I found no voice task that calls the invitation. On `main` too | None today | `peopleOnly: true` in both |
+| 9 | Low, a question for the owner | `queries/sales/targets.ts`, `teamProgress()` | A team's figure is the sum of the people in it now | A call made in A counted for B the moment the caller moved, and A's figure for the day fell from 1 to 0, while A's target stayed. The rule is older than this slice, which makes it reachable | Say it in the help, or count by the day's team |
+
+**Finding 1, the four cases** (the item of the last one was written by SQL, everything else by the commands):
+
+| Case | Old team's lead | New team's lead | The person | Who else |
+|---|---|---|---|---|
+| The reviewer moves from A to B; the sizing's lead stays in A. The review | A's other team lead: not read, but read before | not read | not read, and gone from their own list | only whoever reads the whole company, such as the General Manager |
+| The caller moves from A to B with a review open at A's team lead. The review | not read, nor is the lead any more | reads the lead, not the review | not read, as before | the same |
+| Move all leads to a colleague in A, then the caller moves to B, as the form advises. The caller's open follow-up on such a lead | read before, not after | not read | not read, as before; none of the three can finish it (`task_missing`) | the same |
+| An inbox item with A's team lead about a caller's lead; the team lead moves to B. The item | A's other team lead, who reads the lead: not read, but read before | read, with no customer's name on it and no lead behind it | read, without the lead | the same |
+
+A new sizing of the lead does open a second review, for the right team lead; the first stays open.
+
+**Every case of the lane note**
+
+| Case | Result |
+|---|---|
+| Who may make, rename, archive, put in, take out, invite into a team | Holds. The Executive in all companies or in the team's own; the Executive of another company, ten other staff roles, and the right at company scope only are refused, by command and by SQL. The four reads of the Teams page: the same. An agent and a voice session given the right by hand may read them; they are refused the three team commands and Change roles; the invitation is finding 8 |
+| By SQL | Holds. No role deletes a team; a team of the whole group only in a request for every company; `app.move_work_to_team()` refuses without the right, outside the request, and to an agent or a voice session |
+| From one company and from all | Holds. An Executive of company 2 makes and changes only its teams (`team_outside_scope`, `team_gone`) |
+| A person of several companies | Holds. An Executive narrowed to one company is refused (`user_roles_outside_scope`). A change in one leaves the other's work alone; a change in both moves each to its own team; the audit row adds the two companies' counts together. A team lead of both reads each company's team, and both in the list of leads under All companies; that view's plain reads give own rows only (L1, not this slice) |
+| Another company's team named by its id | Holds: `team_missing` to put in or invite, `team_gone` to rename, archive or open its people from outside, and a refusal by the database |
+| Two Executives at once | Holds. Twelve rounds on one person with two teams and two roles: the last save wins, and role and work always agree. A form opened earlier that changes the role only keeps the other's team. Ten rounds of archive, join, rename and invite on one team: never an archived team with a person in it |
+| Under load | Holds. 65 s in two runs of changes of team, assigns, Move all leads, tasks, nurture, inbox and archives on two callers and their 28 leads: no deadlock (one Move all leads met a task closed under it and was refused), and no lead, customer or task off its person's team |
+| The last leader taken out | Allowed without a word in the form. The Teams page then says "No team lead" and lists the person as needing one; they read their own work alone, the caller loses nothing, the General Manager reads all; put back, they read it all again. A suspended leader is not named, and still counts as in the team |
+| A caller joins with old leads | Holds: from the next request the team lead reads open, nurture, won and lost leads, customer, number, call, chat, quote, order, timeline, open tasks and inbox item, in tables, lists, search, queues and targets. The finished task stays unread, as designed |
+| One leaves with open leads | Holds: the old team lead reads none of it, the new one all of it |
+| Move all leads before the change | The open leads stay in A; lost and won leads and the order go to B, and the follow-up is lost to both: finding 1 |
+| Move all leads after the change | The old team lead moves none (0), the new one may not give them to A's caller, the General Manager moves them back; won and lost leads stay in B |
+| What each role reads | Eleven staff roles, each in A, in B and in no team, and a team lead and a General Manager of another company, at four moments: only the team leads' reading changed, and just as their team did. The caller reads the same throughout |
+| Quotes and calls | With their lead, before and after |
+| Targets | The caller's own target passes from A's team lead to B's; the team's stays with A. With no team none can be set (`target_caller_no_team`), by anybody. An archived team is not offered, and its past targets show its last name. Progress: finding 9 |
+| The Inbox | Moves when the lead is the person's own; otherwise finding 1 |
+| A lead of no owner | Stays with its team |
+| A customer with leads of two callers of one team | Holds: when one moves, each team lead reads the customer through the lead that is theirs |
+| An invitation never answered | Holds the team back from being archived until the person is taken out, also when suspended. Invited again into B they stay in A, as the form says. A lead cannot be given to them. Shown as the team's lead: finding 7 |
+| `updated_at` and `updated_by` | Unchanged on all four tables after three moves |
+| The audit trail | One row for each change, with ids and counts, on the person; a team's own rows name it before and after. The Executive reads both; the company's General Manager only the team's rows; a team lead and another company neither. The event holds the role's id and no name. What the screen makes of it: finding 2 |
+| A session open during the change | Holds: the person's sessions and phones are ended with `role_changed`. Somebody signed in throughout, not changed themselves, reads the new work at their next request. A request already begun keeps the old rights until it ends: finding 6 |
+
+**Read and found sound:** the migration's grants, `search_path` and refusals; the lock order; the forms send a team only when it was changed; the page's guard and menu entry; the copy but for findings 4 and 5; the lines the slice adds to DATABASE, SECURITY, DEPLOY, the cutover and the acceptance tests, against the code.
+
+**For the lead at the merge:** `main` has migrations 0426 to 0428 of its own now (`fu_papers`), so this slice's three move after them. They redefine no function or trigger of 0427.
+
+**Not run and not checked**
+- The journeys: I cannot sign in to them here, and read `teams.spec.ts` in full. It makes the team and its people through the screens alone, and nothing in it is stubbed but Turnstile. It never changes the team of a person already in one, nor renames or archives an empty team. I read the changes to `admin.spec.ts`, `field-phones.spec.ts` and `uat.spec.ts` too. No journey opens Targets, Calling, Converting or Lead converters as somebody in no team, so the sentences of point 8 are held by the component tests alone.
+- No screenshot was looked at: the Teams page has no baseline yet, and Team members' are to be made again.
+- `pnpm build`, the page budget, lint, typecheck, the whole security suite, `EXPLAIN` and the time of 5,000 leads: the builder's figures stand unchecked.
