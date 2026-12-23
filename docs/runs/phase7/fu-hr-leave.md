@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456) and screen (lane 496) built on Opus 5.6 at high, seat 19 |
-| State | built; one clean full security-suite run waits for a fresh database |
-| Next step | the lead replaces the slot's database; then `pnpm test:security` in full, and `done` |
+| State | done reported |
+| Next step | review; then the prep lane, which settles the six pictures and makes the new one's baselines |
 
 ## Brief
 HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -94,8 +94,8 @@ Opus 5.6 at high. Skill loaded: `add-command`. Stopped at the early check: point
 - The guard still refuses every removal by the platform. The slice that cancels approved leave has to widen it.
 - At the merge: 0414 and 0415 are renumbered here and in DATABASE, and `app.platform_only_permissions()` and `app.unavailability_guard()` are checked against `main`'s latest.
 
-### Screen built, 22-12-2026 (VM clock), seat 19, lane 496
-Opus 5.6 at high. No skill loaded in this lane. Not `done` yet: no full security-suite run on an empty database is green so far (the runs are listed below). One clean run on a fresh database is left.
+### Done, 23-12-2026 (VM clock), seat 19, lane 496
+Opus 5.6 at high. No skill loaded in this lane. Points 1 and 2 are built and point 3 is proved; point 4 is not in this slice. The last full security-suite run, on an empty database, passed whole; the three before it each had failures, listed below with their causes.
 
 **Built (point 1):**
 - **Ask for leave** on a person's page (`apps/web/src/components/hr/person-screen.tsx`), for a person still on the staff. It shows by `hr.employee.write` for every company, the permission `hr.leave.request` checks for someone else's leave.
@@ -124,13 +124,14 @@ Opus 5.6 at high. No skill loaded in this lane. Not `done` yet: no full security
 | 1 | seeded by the journeys | 3557 passed, 1 failed | 2751 passed, 2 failed | 752 passed, 3 skipped |
 | 2 | empty | 3558 passed | 2752 passed, 1 failed | not run: turbo stopped at domain |
 | 3 | as run 2 left it | 3558 passed | 2753 passed | 751 passed, 1 failed, 3 skipped |
+| 4 | empty | 3558 passed (110 files) | 2753 passed (181 files) | 752 passed, 3 skipped (71 files) |
 
-  - **Run 1** (turbo stopped at db; domain and web ran by themselves): `alert-counts.test.ts` met the journeys' Co-pilot row for company 3, and two cases of `attendance-review.test.ts` met their holiday of 06-10-2026 in company 2. All three passed in runs 2 and 3, which had no journey rows.
+  - **Run 1** (turbo stopped at db; domain and web ran by themselves): `alert-counts.test.ts` met the journeys' Co-pilot row for company 3, and two cases of `attendance-review.test.ts` met their holiday of 06-10-2026 in company 2. All three passed in runs 2, 3 and 4, which had no journey rows.
   - **Run 2: an older race, not this slice's.** `visits.test.ts`, "takes one of two picks of different places made at once": the losing pick was refused with `visit_project_missing`, where the case expects `visit_offer_taken`.
     - `proposeVisit` (`visit-propose.ts`) reads whether a time was picked, then reads the project in a second statement (`requireVisitProject`). If the other pick commits between the two, the project already has its visit, so the second read refuses first.
     - Proved in a throwaway copy of the file that commits the first pick exactly between the two reads: the same failure, and one visit booked. The data stays right; only the reason is the wrong one of two.
     - The slice does not touch that path: no change to `visit-propose.ts`, `visit-shared.ts`, the `visit_*` definers or the test, and the pick writes no time away, so the changed guard does not run.
-    - How often: 1 failure in the 3 full runs; 0 in 13 runs of the file by itself. Nothing was changed.
+    - How often: 1 failure in the 4 full runs; 0 in 13 runs of the file by itself. Nothing was changed, so it can come back, in CI too.
   - **Run 3: the database's age.** `sync.test.ts`, "pages a round and carries on from each page": `pullAll` stops after 99 pages, 297 records at 3 a page.
     - It fails every time on this database (3 of 3 tries). In a throwaway copy without the cap it passes, with 146 pages for 436 records, 415 of them reference data.
     - The reference data holds every active stocked item, and the suites leave theirs behind: 215 from run 2 and 199 from run 3. One run comes to about 80 pages, two pass the cap.
