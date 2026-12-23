@@ -703,6 +703,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dial_facts(uuid,uuid)',
       // J10: a pack for the electricity company, the render worker's print loader.
       'app.discom_pack_for_print(uuid)',
+      // What a pack would lack, before it is made, for a person who could open it (phase4.md §8.3).
+      'app.discom_pack_preview(uuid)',
       // J8: a dispatch's DCR serial check for its sheet, for its stock readers and dispatchers.
       'app.dispatch_dcr_problems(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
@@ -739,6 +741,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // HR1: whether an employee's manager is the caller, for the employees policy.
       // J11: the handover kit's print loader of the render worker.
       'app.handover_kit_for_print(uuid)',
+      // What the kit would lack, asked by a person who could open it (phase4.md §9.1).
+      'app.handover_kit_gaps(uuid)',
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
@@ -817,6 +821,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.recon_candidates(smallint,text,text)',
       // The catalogue and GST rates screens ask it before they offer a change (0072).
       'app.request_covers_group()',
+      // A company's replaced proof pages and guides the hourly files sweep deletes again, the
+      // worker's only.
+      'app.retired_files_due(text,timestamp with time zone,integer)',
       // HR4: a month's people, attendance facts and money for the sheet for the CA, a version's
       // claims and where the months begin, each with hr.export for the company, checked inside.
       'app.salary_sheet_attendance(smallint,date)',
@@ -871,6 +878,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.vault_upload_readable(uuid)',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
+      // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
+      'app.voice_spend(timestamp with time zone,timestamp with time zone)',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the

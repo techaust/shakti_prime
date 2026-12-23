@@ -1,5 +1,5 @@
 {
-  "id": "5b54e9d3-e707-49cc-8910-61fb3851a042",
+  "id": "10cd3547-ffe6-4480-a7ad-ada7138e3821",
   "prevId": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "version": "7",
   "dialect": "postgresql",
@@ -2534,19 +2534,19 @@
           "name": "lat",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "lng": {
           "name": "lng",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "accuracy_m": {
           "name": "accuracy_m",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "attendance_site_id": {
           "name": "attendance_site_id",
@@ -2850,6 +2850,10 @@
         "attendance_events_accuracy_check": {
           "name": "attendance_events_accuracy_check",
           "value": "\"attendance_events\".\"accuracy_m\" between 0 and 10000"
+        },
+        "attendance_events_geo_check": {
+          "name": "attendance_events_geo_check",
+          "value": "(\"attendance_events\".\"lat\" is not null and \"attendance_events\".\"lng\" is not null and \"attendance_events\".\"accuracy_m\" is not null)\n          or (\"attendance_events\".\"lat\" is null and \"attendance_events\".\"lng\" is null and \"attendance_events\".\"accuracy_m\" is null\n              and \"attendance_events\".\"distance_m\" is null and \"attendance_events\".\"attendance_site_id\" is null)"
         },
         "attendance_events_distance_check": {
           "name": "attendance_events_distance_check",

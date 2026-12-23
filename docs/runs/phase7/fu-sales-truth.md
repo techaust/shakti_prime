@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | fix round done: findings 1, 2 and 4 fixed; 3 and 5 are the lead's follow-ups, 6 is `fu-scope-null` |
-| Next step | the prep: `main` taken in and the Linux pictures checked |
+| State | built, reviewed, corrected and prepared; on the queue: the lead's merge of `fix/fu-sales-assistants` (`f7545fe7d`) is checked and passes |
+| Next step | the pull request, after 454 and `fix/fu-sales-assistants`, which this branch holds; what a team lead of several companies still misses is fu-customers-across |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -261,3 +261,54 @@ Skills loaded: none; the brief names none, and no command or table was added.
 **Run here, on the empty slot database, in this order:** `pnpm test:security` in full, exit 0 (db 3,554, domain 2,758, web 753 and 3 skipped); then my probes; `pnpm typecheck` 12 of 12; web unit tests 1,778 (1 skipped); domain unit tests of `src/queries`, `src/state-machines` and `src/sales` 2,238; `copy-lint`; Prettier on the changed code files. The probes left test customers behind, so the slot needs a fresh database before journeys.
 
 **Not run:** every journey, since this session cannot sign in to them. Read only: the changed steps of `catalogue`, `customers`, `dispatch-gates`, `duplicates`, `leads`, `messages`, `orders`, `price-master` and `uat`. No journey signs in as a team lead of two companies, which is why finding 1 passed them. Also not run: the build, the JavaScript budget, the plans (the builder's figures are taken as given), and the pictures: the branch changes none, and the builder expects none to change; the prep must confirm it in the Playwright image, the ready dispatch sheets (`dispatch-gates-loan`, `dispatch-gates-panels`) first, since they now name an e-way bill that is missing. The layout of the duplicate card's two new lines, the merge question's long line on a phone, and the order page's new section was not looked at.
+
+## Integration prep
+
+### 23-12-2026 (UTC), seat 1, lane 651: on the queue
+The tree checked is the lead's merge of `fix/fu-sales-assistants` (`c6f7d39b3`) into this branch, `f7545fe7d`. Nothing failed and no code was changed. The entry below is the earlier prep, on `main` alone; where the two differ, this one stands.
+
+- **The two clashes, read against both sides:** right. `CardMenu` opens the late menu and offers what `cardActions(lead, can)` answers; `list-dialogs.tsx` takes `istToday` from `screens/ist`. The slice's code changes are the same lines before and after the merge, and no message key is used twice.
+- **Static imports:** the slice brings none of `screens/audit` and none of a menu that is loaded later.
+- **Checks:** typecheck 12 of 12; unit tests domain 4,290, web 1,969 (1 skipped); ESLint on `apps/web/src`; build; `js-budget`, 137 pages within the queue's lower limits, none raised.
+- **Journeys**, `desktop-light` in the Playwright image, each part on a fresh database, pictures compared and none written: part 1 (`catalogue`, `customers`, `duplicates`, `leads`) 52 passed; part 2 (`messages`, `orders`, `quotes`, and `purchase-orders` and `whatsapp-quotes`, which those names also match) 41 passed; none failed, retried or skipped. `price-master`, added because it alone opens the approve question joined by hand, 22 passed (sign-ins included) on part 2's database. None of the pictures these journeys take has to be remade; the other journeys and the other two projects were not run on this tree.
+- **Not in the branch:** the queue's `40371372c` (pull request 454, "the address check needs no URL, which k6 does not have"), left out as told. The security suite and `integrate.sh` were not run on this tree either.
+
+### 23-12-2026 (UTC), seat 1, lane 580
+**`main` taken in:** `7760a9115` (pull requests 441 to 448), by the merge commit `90e2b00dc`, with no conflict. `main` has moved since: pull requests 449 and 450 (`fcae5097c`, with migrations 0415 and 0416) are not taken in; `git merge-tree` finds no conflict with them, and no code file but `en.json` is changed on both sides.
+
+**Before the merge:** findings 1, 2 and 4 were read in the code and are fixed as the fix round says. Nothing marked to fix is open.
+
+**Migrations:** none of this slice's, so none moved. `renumber-migrations.mjs` answered "no branch-only migrations", `pnpm db:generate` "No schema changes", and `pnpm db:docs` changed no file. `main`'s last one is 0414.
+
+**Redefinitions checked**
+
+| What | Result |
+|---|---|
+| Functions, check constraints, foreign keys, policies | the slice redefines none: it changes nothing under `packages/db` |
+| The slice's own code changes, against `05b5fee86` before the merge and against `main` after it | the same lines, so the merge dropped nothing of either side |
+| Shared lists: `en.json`, `packages/domain/src/index.ts`, the `reader-parity` and `phase3-isolation` sweeps, `quiet-reads.test.ts` | no key used twice |
+
+**`integrate.sh`**, in four parts on an empty database (54340), `pnpm typecheck` having passed before them (12 of 12)
+
+| Part | Verdict | Counts |
+|---|---|---|
+| install, lint, format, copylint, generated, typecheck | `INTEGRATION PARTIAL`, each rc=0 | typecheck 12 of 12; no Prettier finding |
+| unit | `INTEGRATION PARTIAL`, rc=0 | copy-lint 20, tokens 146, ui 110, voice 51, voice-agent 62, field 185, contracts 378, db 208, tally-connector 148 (1 skipped), domain 4,273, web 1,906 (1 skipped) |
+| security, dbverify | `INTEGRATION PARTIAL`, each rc=0 | db 3,555, domain 2,763, web 783 (3 skipped); every migration applied as on disk |
+| audit, build, jsbudget, gitleaks | `INTEGRATION PARTIAL`, each rc=0 | 137 pages within budget; 23 commits scanned, no leak; 7 reviewed audit findings ignored |
+
+`check-doc-links.py`: one finding, as before: no page links to this run file.
+
+**Journeys and Linux pictures.** One run a project of every journey, in the Playwright image, on a fresh database each time, with `--update-snapshots=changed`. The comparing run is CI's on the pull request, as the lead asked, and was not made here.
+
+| Project | Journeys | Pictures rewritten |
+|---|---|---|
+| `desktop-light` | 418 passed, 2 skipped, none failed or retried | 0 |
+| `desktop-dark` | 397 passed, 23 skipped, none failed or retried | 0 |
+| `phone` | 398 passed, 22 skipped, none failed or retried | 0 |
+
+- No picture changed and none is new, so there is no pictures commit. A difference within the 300 pixels a picture is allowed is not reported by such a run.
+- The skips are the journeys' own rules (light only, one project only, no OCR model on this machine); this slice adds none.
+- The dispatch sheets the reviewer named first, `dispatch-gates-loan` and `dispatch-gates-panels`, match on all three. The loan's was opened: its dispatch needs no e-way bill, so no new line shows.
+- `/leads` stays within its document weight on `phone`, in the full run.
+- **Not seen by eye, since no picture shows them:** the merge question's longer line on a phone, the archived leads line, the duplicate card's new lines (the `duplicates` picture is of a company with no pair) and the order page's "What the next dispatch waits for". The `duplicates` and `dispatch-gates` journeys check the words of all but the archived leads line, and accessibility, on each project; `merge-dialog.test.ts` holds when that line shows.

@@ -75,6 +75,7 @@ Every kit prints well inside the render route's 60 s. The kit's upload limit of 
 | The same templates drive print views and labels (BLUEPRINT §5) | Partly: the templates are plain HTML strings, which the render worker prints as the quotation and the company proof page; no screen shows them as HTML |
 | Snapshot tests of quotes and labels (BLUEPRINT §17) | Structure tests in the default run (`templates.test.ts`); page counts, fonts and QR checks in the spike. Pixel snapshots of the quotation, the proof page and both labels in `apps/web/e2e/print.spec.ts` (light only, in the Linux image) |
 | A spike result with latency numbers (ROADMAP §2 exit gate) | Met, above |
+| A screen reader can read a paper (DESIGN §9) | Met: every PDF is tagged (`tagged` in `renderer.ts`), with the local and the hosted Chromium; it adds about 25 ms and 33 KB to a one-page quote, and about 200 ms and 670 KB to 500 labels |
 
 ## What deployment needs (settled by ADR 0009 on 29-09-2026: option 1)
 The renderer needs a Chromium binary next to it. The two ways weighed:
@@ -85,7 +86,7 @@ The renderer needs a Chromium binary next to it. The two ways weighed:
 Also to decide:
 - **Font files.** Variable Inter is drawn as Type 3 fonts in the PDF (searchable, prints correctly); static Inter files embed as TrueType and cut about 60 KB and 0.2 s per document, so P4 prints with the static Regular, Medium and SemiBold files of Inter 4.1. The Inter licence (SIL Open Font License 1.1) sits next to the font files in `apps/web/src/print/fonts/OFL.txt`.
 - **Label printers.** The client's thermal printer model, its driver (does it take PDF, or does it need ZPL or TSPL), and the label stock sizes. The spike assumes PDF at the stock size.
-- **Long item names** on the 50 × 25 mm label are cut after two lines with an ellipsis.
+- **Long texts** on a label set smaller by steps until they fit (`label-fit.ts`): a code, a serial number or a bin code is never cut, and a name too long for the smallest step ends in an ellipsis.
 
 ## Not verified
 - Rendering on Linux or on Amplify's compute; everything above ran on Windows.

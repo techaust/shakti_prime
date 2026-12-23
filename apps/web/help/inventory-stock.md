@@ -7,7 +7,7 @@ What each hub and bin holds for the company you choose.
 - Open an item to see its stock in each bin and every movement.
 - **Adjust** stock that was counted differently, giving a reason.
 - **Move** stock from one bin to another.
-- Print QR labels for serials, bins and packages.
+- Print QR labels for serials and bins. A package's label is printed from its [dispatch](/inventory/dispatch).
 
 ## Good to know
 

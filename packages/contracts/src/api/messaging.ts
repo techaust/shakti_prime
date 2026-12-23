@@ -46,9 +46,9 @@ export type MessagingRefusal = z.infer<typeof MessagingRefusalSchema>;
 /**
  * Why the messaging worker sent nothing yet, without refusing: a thread over its rate limit
  * (`rate_limited`) answers a retryable 5xx, so the queue delivers the message again later; a
- * marketing template over the hold share of the portfolio budget (`marketing_held`) stays
- * `queued` and goes with the next window's budget.
+ * marketing template over the hold share of the portfolio budget (`marketing_held`), or of a
+ * company whose number Meta rates Low (`quality_held`), stays `queued`.
  */
-export const MESSAGING_RETRYABLE = ['rate_limited', 'marketing_held'] as const;
+export const MESSAGING_RETRYABLE = ['rate_limited', 'marketing_held', 'quality_held'] as const;
 export const MessagingRetryableSchema = z.enum(MESSAGING_RETRYABLE);
 export type MessagingRetryable = z.infer<typeof MessagingRetryableSchema>;

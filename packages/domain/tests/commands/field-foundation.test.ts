@@ -65,6 +65,34 @@ describe('admin.flag.set', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('refuses the group’s row in a request for one company, and leaves it as it was', async () => {
+    const everywhere = await createTestPrincipal('executive');
+    const key = flagKey();
+    const group = await asPrincipal(everywhere, (context) =>
+      runCommand(
+        setFeatureFlag,
+        { context, audit, outbox },
+        { key, entityId: null, enabled: false },
+      ),
+    );
+    const exec = await createTestPrincipal('executive', [1]);
+    for (const k of [key, flagKey()]) {
+      await expect(
+        asPrincipal(exec, (context) =>
+          runCommand(
+            setFeatureFlag,
+            { context, audit, outbox },
+            { key: k, entityId: null, enabled: true },
+          ),
+        ),
+      ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'config_group_scope' } });
+    }
+    const [row] = await asMigrator(
+      (m) => m<{ enabled: boolean }[]>`select enabled from feature_flags where id = ${group.id}`,
+    );
+    expect(row).toEqual({ enabled: false });
+  });
+
   it('switches a flag for the group and for one company, the company winning there', async () => {
     const exec = await createTestPrincipal('executive');
     const key = flagKey();

@@ -7,7 +7,7 @@ import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
-import { istToday } from '../../../../screens/audit';
+import { istToday } from '../../../../screens/ist';
 import { firstFailure } from '../../../../screens/result';
 import { settingCompanies } from '../companies';
 

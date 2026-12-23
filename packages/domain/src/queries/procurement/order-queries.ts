@@ -469,6 +469,8 @@ export interface PurchaseOrderPrintData {
     gstin: string | null;
   };
   vendor: { name: string; gstin: string | null; addressLines: string[] };
+  /** Where the hub the goods go to is, when its record says. */
+  hub: { addressLines: string[] };
 }
 
 interface CompanyRow {
@@ -478,6 +480,10 @@ interface CompanyRow {
   line1: string | null;
   line2: string | null;
   city: string | null;
+  pin: string | null;
+}
+interface HubRow {
+  address: string | null;
   pin: string | null;
 }
 interface VendorRow {
@@ -491,6 +497,7 @@ function printDataOf(
   order: PurchaseOrderDto | PurchaseOrderWithRatesDto,
   company: CompanyRow,
   vendor: VendorRow,
+  hub: HubRow | null,
 ): PurchaseOrderPrintData {
   const lines = (...parts: (string | null | undefined)[]) =>
     parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '');
@@ -515,6 +522,7 @@ function printDataOf(
         lines(vendor.address.city, vendor.address.pin).join(' ') || null,
       ),
     },
+    hub: { addressLines: lines(hub?.address, hub?.pin) },
   };
 }
 
@@ -605,6 +613,7 @@ export async function purchaseOrderForPrint(
       rates: RateRow[];
       company: CompanyRow | null;
       vendor: VendorRow | null;
+      hub: HubRow | null;
     } | null;
   }[];
   const print = row?.print;
@@ -616,7 +625,7 @@ export async function purchaseOrderForPrint(
   // J8: the print loader does not read the DCR flag, which the PDF never prints.
   const lines = print.lines.map((l) => ({ ...l, isDcr: Boolean(l.isDcr as unknown) }));
   const order = withRates(orderDtoOf(print.order, lines, now), lines, print.rates);
-  return { ...printDataOf(order, company, vendor), order };
+  return { ...printDataOf(order, company, vendor, print.hub), order };
 }
 
 /** Whom the mailer sends an order to, and the address replies go to; no rate. */
@@ -626,6 +635,8 @@ export interface PurchaseOrderMailTo {
   companyName: string;
   /** The vendor's person named on sending, while they still have an email address. */
   to: { name: string; email: string } | null;
+  /** The sender's name, which signs the mail. */
+  senderName: string | null;
   /** The sender's own address. */
   replyTo: string | null;
 }
@@ -634,7 +645,7 @@ export interface PurchaseOrderMailTo {
  * The purchase order mailer's read (U2, review finding 4), as the render worker after it stored
  * the PDF: through `app.purchase_order_mail_to()` only, for one order of the worker's company that
  * a person sent by email and that is still sent, received or closed, its number, the company's
- * name, the vendor's person and the sender's address. Undefined for an order that is not that (sent
+ * name, the vendor's person and the sender's name and address. Undefined for an order that is not that (sent
  * by hand, cancelled since), so nothing is mailed. On `app_user`, as `purchaseOrderForPrint`.
  */
 export async function purchaseOrderMailTo(
@@ -650,6 +661,7 @@ export async function purchaseOrderMailTo(
       poNo: string;
       companyName: string | null;
       contact: { name: string; email: string } | null;
+      senderName: string | null;
       replyTo: string | null;
     } | null;
   }[];
@@ -659,6 +671,7 @@ export async function purchaseOrderMailTo(
     poNo: mail.poNo,
     companyName: mail.companyName,
     to: mail.contact,
+    senderName: mail.senderName,
     replyTo: mail.replyTo,
   };
 }

@@ -3,6 +3,7 @@ import type {
   TalkPromptName,
   VoiceDispatchMetadata,
   VoiceDraft,
+  VoiceFault,
   VoicePageMessage,
   VoiceState,
   VoiceTurnStats,
@@ -17,6 +18,7 @@ import {
   type SttStream,
   type TtsStream,
 } from '@shakti/voice';
+import { BosError } from './bos-client';
 import { said } from './prompts';
 import { AUDIO_IN_SAMPLE_RATE, type RoomPort } from './room';
 import { SpendMeter } from './spend';
@@ -27,9 +29,13 @@ import type { WavRecorder } from './wav-recorder';
  * person's speech streams to speech-to-text; each settled transcript is a turn, answered sentence
  * by sentence, each sentence spoken as soon as it ends; the person speaking over Shakti stops it
  * at once (barge-in); captions and the listening light go to the page. When the speech service
- * fails the session falls back to push-to-talk and typed questions. Every turn is timed by step,
- * and the session ends itself at its longest length, at the day's spend, or when the BOS stops
- * refreshing its token (the token's refusal past `notAfter` is the BOS's own backstop).
+ * fails, or the person's connection stays weak, the session falls back to push-to-talk and typed
+ * words, and says which of the two it is, aloud and to the page (`VoiceFault`). Typed words are a
+ * turn like spoken ones, through the same `Responder`: in a Command talk they are a request, filed
+ * under the same checks, limits and refusals, and nothing runs before the person confirms its card.
+ * Every turn is timed by step, and the session ends itself at its longest length, at the day's
+ * spend, or when the BOS stops refreshing its token (the token's refusal past `notAfter` is the
+ * BOS's own backstop).
  */
 
 /** What answers a turn: Ask through the BOS, Teach through the model, Command through both. */
@@ -78,6 +84,24 @@ export interface SessionDeps {
   log?: (event: string, fields: Record<string, unknown>) => void;
 }
 
+/**
+ * The BOS's answers that refuse a question (a limit reached, a permission taken away), which are
+ * not the service failing.
+ */
+const REFUSALS: readonly (string | undefined)[] = [
+  'validation_failed',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'conflict',
+  'rate_limited',
+];
+
+/** Whether a turn failed because what answers is down, not because the BOS refused the question. */
+function serviceFailed(error: unknown): boolean {
+  return !(error instanceof BosError && REFUSALS.includes(error.code));
+}
+
 export type EndReason = 'time_up' | 'day_limit' | 'ended' | 'failed';
 
 /** The session ends this long before the BOS stops its token, to file what it holds. */
@@ -115,8 +139,13 @@ export class VoiceSession {
   /** The wait for the person to join, while it runs. */
   private joinWait: unknown;
   private stt: SttStream | undefined;
-  /** True once speech-to-text has failed: push-to-talk and typed questions from then on. */
+  /**
+   * True once speech-to-text has failed or the connection stayed weak: push-to-talk and typed
+   * questions from then on.
+   */
   private fallback = false;
+  /** What is wrong now, as the page was last told. */
+  private readonly faults = new Set<VoiceFault>();
   private held = false;
   private ttsStream: TtsStream | undefined;
   private ttsDown = false;
@@ -178,6 +207,7 @@ export class VoiceSession {
     }
     void this.pumpAudio();
     await this.setState('listening');
+    if (this.deps.tts === undefined) await this.setFault('voice', true);
     await this.sendMinutes();
     this.say(
       metadata.mode === 'teach'
@@ -186,7 +216,7 @@ export class VoiceSession {
           ? 'voice_greeting_command'
           : 'voice_greeting_ask',
     );
-    if (this.deps.stt === undefined) await this.fallBack();
+    if (this.deps.stt === undefined) await this.fallBack('speech');
     else void this.listen();
     await this.finished;
   }
@@ -222,6 +252,14 @@ export class VoiceSession {
     if (this.ended || this.state === state) return;
     this.state = state;
     await this.deps.room.send({ type: 'state', state });
+  }
+
+  /** Notes that something is wrong, or right again, and tells the page when that changed. */
+  private async setFault(fault: VoiceFault, wrong: boolean): Promise<void> {
+    if (this.ended || this.faults.has(fault) === wrong) return;
+    if (wrong) this.faults.add(fault);
+    else this.faults.delete(fault);
+    await this.deps.room.send({ type: 'faults', faults: [...this.faults] });
   }
 
   private elapsed(): number {
@@ -261,19 +299,20 @@ export class VoiceSession {
     while (!this.ended && !this.fallback) {
       const stream = await this.openStt();
       if (stream === undefined) {
-        await this.fallBack();
+        await this.fallBack('speech');
         return;
       }
       this.stt = stream;
+      let failed = false;
       try {
         await this.readEvents(stream);
       } catch (error) {
         this.deps.log?.('voice.stt_failed', { error: String(error) });
-        this.stt = undefined;
-        await this.fallBack();
-        return;
+        failed = true;
       }
-      this.stt = undefined;
+      if (this.stt === stream) this.stt = undefined;
+      // A stream let go of for a weak connection may fail as it closes: that is no new fault.
+      if (failed && !this.fellBack()) await this.fallBack('speech');
     }
   }
 
@@ -289,17 +328,29 @@ export class VoiceSession {
         times.speechEndAt = event.atMs;
       } else if (event.type === 'final') {
         const text = event.text.trim();
+        // Words came through, so the speech service works again.
+        void this.setFault('speech', false);
         if (text !== '') void this.handleTurn(text, { ...times, finalAt: event.atMs });
         times = {};
       }
     }
   }
 
-  private async fallBack(): Promise<void> {
-    if (this.fallback || this.ended) return;
+  /**
+   * Push-to-talk and typed words from now on, which Shakti says aloud once, with the line of what is
+   * wrong: the person's connection, or the speech service on our side.
+   */
+  private async fallBack(cause: 'speech' | 'network'): Promise<void> {
+    if (this.ended) return;
+    await this.setFault(cause, true);
+    if (this.fallback) return;
     this.fallback = true;
+    // What was said so far is settled; the next words come with the button held.
+    const open = this.stt;
+    this.stt = undefined;
+    open?.end();
     await this.setState('push_to_talk');
-    this.say('voice_network_weak');
+    this.say(cause === 'network' ? 'voice_network_weak' : 'voice_speech_failed');
   }
 
   private async onPage(message: VoicePageMessage): Promise<void> {
@@ -312,17 +363,25 @@ export class VoiceSession {
       await this.makeDrafts();
       return;
     }
+    if (message.type === 'weak_connection') {
+      await this.fallBack('network');
+      return;
+    }
     // Push-to-talk: a stream while the button is held, settled when it is let go.
     if (message.held && !this.held) {
       this.held = true;
       if (this.speaking || this.turn !== undefined) this.bargeIn();
       if (this.stt === undefined) {
         const stream = await this.openStt();
-        if (stream === undefined) return;
+        if (stream === undefined) {
+          await this.setFault('speech', true);
+          return;
+        }
         this.stt = stream;
         void this.readEvents(stream)
-          .catch((error: unknown) => {
+          .catch(async (error: unknown) => {
             this.deps.log?.('voice.ptt_failed', { error: String(error) });
+            await this.setFault('speech', true);
           })
           .finally(() => {
             if (this.stt === stream) this.stt = undefined;
@@ -352,8 +411,14 @@ export class VoiceSession {
     } catch (error) {
       this.deps.log?.('voice.tts_open_failed', { error: String(error) });
       this.ttsDown = true;
+      await this.setFault('voice', true);
     }
     return this.ttsStream;
+  }
+
+  /** Whether the talk went over to the button and typing, read afresh after a wait. */
+  private fellBack(): boolean {
+    return this.fallback;
   }
 
   /** Whether a turn was stopped or the session ended, read afresh after every wait. */
@@ -383,6 +448,7 @@ export class VoiceSession {
       this.ttsDown = true;
       this.ttsStream?.close();
       this.ttsStream = undefined;
+      await this.setFault('voice', true);
     }
   }
 
@@ -426,6 +492,7 @@ export class VoiceSession {
         },
       });
       if (answer.usage !== undefined) this.spend.addReply(answer.usage);
+      await this.setFault('reply', false);
       if (answer.cards !== undefined && answer.cards.length > 0 && !signal.aborted) {
         await this.deps.room.send({ type: 'cards', cards: answer.cards });
       }
@@ -437,6 +504,7 @@ export class VoiceSession {
     } catch (error) {
       if (signal.aborted) return;
       this.deps.log?.('voice.turn_failed', { error: String(error) });
+      await this.setFault('reply', serviceFailed(error));
       this.say('voice_answer_failed');
       await this.speech;
     }
@@ -462,11 +530,13 @@ export class VoiceSession {
     try {
       const { drafts, usage } = await make(controller.signal);
       if (usage !== undefined) this.spend.addReply(usage);
+      await this.setFault('reply', false);
       for (const draft of drafts) await this.deps.room.send({ type: 'draft', draft });
       this.say(drafts.length > 0 ? 'voice_drafts_ready' : 'voice_drafts_failed');
     } catch (error) {
       if (controller.signal.aborted) return;
       this.deps.log?.('voice.drafts_failed', { error: String(error) });
+      await this.setFault('reply', serviceFailed(error));
       this.say('voice_drafts_failed');
     }
     await this.speech;

@@ -48,12 +48,13 @@ import { wordDocument } from '../support/docx';
 import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
-import { ensureCopilotJourneys } from './copilot';
+import { ensureCopilotJourneys, ensureTranscriptJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
 import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+import { ensureTallyCheckJourneys } from './tally-checks';
 // HR3 incentives
 import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
@@ -116,6 +117,8 @@ import { ensureScheduleJourneys } from './schedule';
 // F5 a visit's notice to its engineer
 import { ensureFieldNoticeJourneys } from './field-notices';
 import { ensureVisitJourneys } from './visits';
+// The visits of a PM Surya Ghar project, from the queue to done
+import { ensureProjectVisitJourneys } from './project-visits';
 // AG2 the Project Orchestrator.
 import { ensureOrchestratorJourneys } from './orchestrator';
 // VC1 Voice Command mode
@@ -388,6 +391,28 @@ async function seedCalls(
       );
     }
   }
+}
+
+/**
+ * The agents' runs the seed made in the snapshot company, dated to the start of tomorrow in India,
+ * in the order they were made. The Executive's home adds up "AI spending today" from the start of
+ * the Indian day and "this month" from the start of its month, neither with an end, so runs dated
+ * tomorrow count in both whether the page opens before or after the midnight (18:30 UTC) that
+ * follows the seed. Written as the table owner with the append-only trigger set aside for the one
+ * transaction; no journey runs an agent in this company.
+ */
+async function datePicturedAgentRuns(): Promise<void> {
+  const tomorrow = new Date(istDayStart(1)).toISOString();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update agent_runs r
+                  set created_at = ${tomorrow}::timestamptz + n.place * interval '1 millisecond'
+                 from (select id, row_number() over (order by created_at, id) as place
+                         from agent_runs where entity_id = ${SNAPSHOT_COMPANY.entityId}) n
+                where r.id = n.id`;
+    }),
+  );
 }
 
 /**
@@ -1002,6 +1027,9 @@ const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?
 // TC3: the reconciliation journeys' receipts waiting in the review queue.
 progress('the reconciliation journeys');
 const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
+// TC2: a held Tally check per project for the Executive, on those journeys' connector.
+progress('the Tally checks journeys');
+await ensureTallyCheckJourneys();
 // FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
 progress('the collections journeys');
 const collections = await ensureCollectionsJourneys(
@@ -1180,6 +1208,32 @@ const visits = await ensureVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// A PM Surya Ghar project at its survey per journey project, and a crew of one person for it.
+progress('the project visit journeys');
+await ensureProjectVisitJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  crewLeads: {
+    'desktop-light': await ensureUser(
+      emailFor('rooftopCrewOne'),
+      'Journey crew lead one',
+      'store_manager',
+      [1],
+    ),
+    'desktop-dark': await ensureUser(
+      emailFor('rooftopCrewTwo'),
+      'Journey crew lead two',
+      'store_manager',
+      [1],
+    ),
+    phone: await ensureUser(
+      emailFor('rooftopCrewThree'),
+      'Journey crew lead three',
+      'store_manager',
+      [1],
+    ),
+  },
 });
 // AG2: the Project Orchestrator's suggestions about three projects per journey project.
 progress('the orchestrator journeys');
@@ -1396,6 +1450,7 @@ await suggestFollowUp({
 
 progress('the Caller Co-pilot journey');
 await ensureCopilotJourneys(ids.teleCaller ?? '');
+await ensureTranscriptJourneys(ids.converter ?? '');
 
 progress('the WhatsApp Concierge journey');
 await ensureConciergeJourneys(ids.teleCaller ?? '');
@@ -1430,6 +1485,8 @@ const [waiting] = await asMigrator(
 progress(
   `${String(delivery.delivered)} events delivered in ${String(delivery.runs)} runs, ${String(waiting?.n ?? 0)} waiting`,
 );
+// After the delivery, which can make the agents' last runs.
+await datePicturedAgentRuns();
 
 mkdirSync(AUTH_DIR, { recursive: true });
 const seeded: SeededUsers = {
