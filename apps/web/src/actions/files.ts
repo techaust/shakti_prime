@@ -101,12 +101,13 @@ export async function fileStatus(rawFileId: unknown): Promise<ActionResult<FileD
 
 /**
  * A short-lived address that opens a checked file the caller may read; `download` makes the
- * browser save it instead of showing it (a recording the browser cannot play).
+ * browser save it instead of showing it (a recording the browser cannot play). The file's kind
+ * comes with the address, so a page draws a picture and offers anything else to be opened.
  */
 export async function openFile(
   rawFileId: unknown,
   rawDownload?: unknown,
-): Promise<ActionResult<{ url: string }>> {
+): Promise<ActionResult<{ url: string; contentType: string }>> {
   return toResult('openFile', async () => {
     const principal = await signedIn();
     const fileId = parseInput(IdSchema, rawFileId);
@@ -136,7 +137,7 @@ export async function openFile(
       filename: file.name,
       disposition: download ? 'attachment' : 'inline',
     });
-    return { url: get.url };
+    return { url: get.url, contentType: file.contentType };
   });
 }
 
