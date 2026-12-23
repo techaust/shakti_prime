@@ -8554,7 +8554,8 @@
       "windowClosed": "The customer last wrote more than 24 hours ago. WhatsApp then takes ready messages only.",
       "noReady": "There are no ready messages yet. An Executive adds them in Settings.",
       "writeOwn": "Write your own"
-    }
+    },
+    "loading": "Opening your messages"
   },
   "pushAlerts": {
     "lead_assigned": {

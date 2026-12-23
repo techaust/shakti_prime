@@ -74,10 +74,12 @@ export const ReplyBox = forwardRef<
   const { id: threadId, windowOpenUntil } = view.thread;
   const [body, setBody] = useState('');
   const [taken, setTaken] = useState<Draft>();
-  // The draft goes into an empty box; one that was decided elsewhere leaves its words to the person.
-  if (read !== undefined && read.itemId !== taken?.itemId && body.trim() === '') {
+  // A draft goes into a box nobody has written in, in the place of the one before it, and leaves an
+  // untouched box again when it was decided elsewhere. Words of the person's own stay.
+  const untouched = body.trim() === '' || body === taken?.body;
+  if (untouched && read?.itemId !== taken?.itemId) {
     setTaken(read);
-    setBody(read.body);
+    setBody(read?.body ?? '');
   }
   const draft = read !== undefined && read.itemId === taken?.itemId ? read : undefined;
   const way = replyWay(body, draft);

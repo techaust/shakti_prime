@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import type {
-  CallLeadDto,
   CallQueueItemDto,
   ConvertingBoardDto,
   CopilotPanelDto,
   InboxItemDto,
+  LeadPageDto,
 } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
@@ -12,6 +12,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
+import { leadFixture } from '../leads/lead-fixture';
 
 // The two calling workspaces in a page of their own (jsdom), with the server's answers held and
 // given by hand: what a caller sees and sends when an answer is slow, refused or lost. The reads a
@@ -72,10 +73,13 @@ const { sent, atOnce, action } = vi.hoisted(() => {
 vi.mock('../../actions/calling', () => ({
   dialNumber: action('dialNumber'),
   listCallQueue: action('listCallQueue'),
-  loadCallLead: action('loadCallLead'),
   logCall: action('logCall'),
   planCall: action('planCall'),
   searchCallLeads: action('searchCallLeads'),
+}));
+vi.mock('../../actions/leads-page', () => ({
+  loadLeadPage: action('loadLeadPage'),
+  listLeadPeople: action('listLeadPeople'),
 }));
 vi.mock('../../actions/converting', () => ({ loadConvertingBoard: action('loadBoard') }));
 vi.mock('../../actions/dialling', () => ({
@@ -98,7 +102,7 @@ vi.mock('../sizing/sizing-panel', () => ({ SizingPanel: () => null }));
 
 const { CallingScreen } = await import('./calling-screen');
 const { ConvertingScreen } = await import('../converting/converting-screen');
-const { READY_RETRY_MS } = await import('./call-bar');
+const { READY_RETRY_MS } = await import('./use-dialling');
 
 const NOW = '2030-03-05T10:00:00.000Z';
 const id = (tail: string) => `01990000-0000-7000-8000-00000000${tail}`;
@@ -107,43 +111,12 @@ type Who = keyof typeof NAMES;
 const WHO: readonly Who[] = ['a', 'b', 'c'];
 const leadId = (who: Who) => id(`c00${who}`);
 
-function lead(who: Who): CallLeadDto {
-  return {
+const lead = (who: Who): LeadPageDto =>
+  leadFixture({
     opportunityId: leadId(who),
-    entityId: 1,
     accountId: id(`d00${who}`),
-    state: 'open',
     customerName: NAMES[who],
-    contactName: null,
-    language: 'en',
-    segment: 'residential_rooftop',
-    pipelineName: 'Residential Rooftop',
-    stageName: 'New',
-    score: 40,
-    village: null,
-    district: null,
-    phoneLast4: '0191',
-    consentWithdrawn: false,
-    canLog: true,
-    exitChecks: [],
-    dispositions: [
-      {
-        id: id('e003'),
-        entityId: null,
-        segment: null,
-        key: 3,
-        code: 'not_reachable',
-        label: 'Not reachable',
-        nextAction: 'retry',
-        effect: { kind: 'calls_again', at: NOW },
-      },
-    ],
-    attempts: 0,
-    maxAttempts: 3,
-    nextCall: null,
-    recentActivity: [],
-  };
-}
+  });
 
 // Named apart, since `errors-catalogue.test.ts` takes a `reason` written out for an error's.
 const TO_CALL = 'to_call';
@@ -259,6 +232,8 @@ const READY = {
   dialPhoneSet: true,
   notice: { hinglish: 'Yeh call record ho sakti hai.', en: 'This call may be recorded.' },
 };
+/** A company with no line of its own: Call shows the number. */
+const NO_LINE = { ...READY, available: false };
 const PLAN = {
   purpose: 'service',
   purposeReason: 'service_enquiry',
@@ -276,8 +251,12 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   sent.clear();
   atOnce.clear();
+  window.localStorage.clear();
   atOnce.set('planCall', () => PLAN);
   atOnce.set('listCallQueue', () => queue);
+  atOnce.set('loadLeadPage', ({ opportunityId }) =>
+    lead(WHO.find((who) => leadId(who) === opportunityId) ?? 'a'),
+  );
   atOnce.set('loadBoard', () => board);
   atOnce.set('dialReadiness', () => READY);
   atOnce.set('loadCopilotPanel', ({ opportunityId }) => ({
@@ -343,59 +322,92 @@ async function press(key: string): Promise<void> {
   });
 }
 
-const heading = () => host.querySelector('#calling-lead, #converting-lead')?.textContent;
-/** Asks for a lead from the queue or the board, without its answer. */
-const ask = (who: Who) => click(button(NAMES[who]));
+const heading = () => host.querySelector('h1')?.textContent;
+/** The rows of the list that name a customer; the last is the one of the list, not of a group above. */
+const row = (who: Who) =>
+  buttons()
+    .filter((b) => b.closest('li') !== null && b.textContent.includes(NAMES[who]))
+    .at(-1) ?? host;
+/** Asks for a lead from the list, without its answer where the test holds it. */
+const ask = (who: Who) => click(row(who));
 /** Answers the last lead asked for. */
-const arrive = (who: Who) => last('loadCallLead').ok(lead(who));
+const arrive = (who: Who) => last('loadLeadPage').ok(lead(who));
+/** The answers of `loadLeadPage` are given by hand from here on. */
+const holdLeads = () => atOnce.delete('loadLeadPage');
 async function open(who: Who): Promise<void> {
-  // The board's card, not the list of what to do next, which names the lead too.
-  await click(
-    buttons()
-      .filter((b) => b.textContent.includes(NAMES[who]))
-      .at(-1) ?? host,
-  );
-  await arrive(who);
-  expect(heading()).toBe(NAMES[who]);
+  await ask(who);
+  expect(heading()).toContain(NAMES[who]);
 }
+/** The ten seconds of the last outcome end at once, as when the person leaves the page. */
+async function sendNow(): Promise<void> {
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    await settled();
+  });
+}
+/** The Call button of the open lead. */
+const callButton = () => button(en.calling.bar.dial);
+
+const companies = { 1: 'Shakti Supreme' };
+const calling = () => (
+  <CallingScreen initialQueue={queue} initialLead={lead('a')} companies={companies} />
+);
+const converting = () => (
+  <ConvertingScreen initialBoard={board} initialLead={lead('a')} companies={companies} />
+);
 
 const screens = [
   {
     name: 'Calling',
-    start: () => mount(<CallingScreen initialQueue={queue} initialLead={lead('a')} />),
+    start: () => mount(calling()),
+    /** Where an outcome is picked: the outcomes always stand on the page. */
+    toOutcomes: () => Promise.resolve(),
   },
   {
     name: 'Converting',
     start: async () => {
-      await mount(<ConvertingScreen initialBoard={board} canWrite />);
-      await open('a');
+      await mount(converting());
+      const all = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')].at(-1);
+      await click(all ?? host);
     },
+    /** `L` opens the calls, where the outcomes are. */
+    toOutcomes: () => press('l'),
   },
 ];
 
-describe.each(screens)('$name, one lead after another', ({ start }) => {
+describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) => {
+  /** Picks the outcome of the open lead's call and lets its ten seconds end. */
+  const save = async () => {
+    await toOutcomes();
+    await press('3');
+    await sendNow();
+  };
+
   it('saves a call with the moment its number was shown', async () => {
+    atOnce.set('dialReadiness', () => NO_LINE);
     await start();
     await press('d');
     await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
     expect(text()).toContain(en.calling.lead.numberLabel);
-    await press('3');
+    await save();
     expect(last('logCall').input).toMatchObject({ opportunityId: leadId('a'), startedAt: NOW });
   });
 
   it('drops the number and its moment once another lead opens', async () => {
+    atOnce.set('dialReadiness', () => NO_LINE);
     await start();
     await press('d');
     await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
     await open('b');
     await open('a');
-    await press('3');
-    expect(last('logCall').input.opportunityId).toBe(leadId('a'));
-    expect(last('logCall').input).not.toHaveProperty('startedAt');
     expect(text()).not.toContain(en.calling.lead.numberLabel);
+    await save();
+    expect(last('logCall').input.opportunityId).toBe(leadId('a'));
+    expect(last('logCall').input.startedAt).not.toBe(NOW);
   });
 
   it('drops a number that comes after another lead opened', async () => {
+    atOnce.set('dialReadiness', () => NO_LINE);
     await start();
     await press('d');
     const late = last('dialNumber');
@@ -405,29 +417,40 @@ describe.each(screens)('$name, one lead after another', ({ start }) => {
     expect(text()).not.toContain(en.calling.lead.numberLabel);
   });
 
+  it('sends nothing while an outcome can be taken back, and nothing after Undo', async () => {
+    await start();
+    await toOutcomes();
+    await press('3');
+    expect(calls('logCall')).toHaveLength(0);
+    expect(text()).toContain(NAMES.a);
+    await click(button(en.calling.lastCall.undo));
+    expect(heading()).toContain(NAMES.a);
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(0);
+  });
+
   it('names the customer whose call was not saved until it is saved', async () => {
     const note = en.calling.unsaved.refused.replace('{name}', NAMES.a);
     await start();
-    await press('3');
-    await ask('b');
-    await last('logCall').refuse('outside_calling_hours');
-    await arrive('b');
+    await save();
+    const refused = last('logCall');
+    await open('b');
+    await refused.refuse('outside_calling_hours');
     expect(text()).toContain(note);
-    // Another lead's saved call, after which that lead is read again, does not take it away.
-    await press('3');
+    // Another lead's saved call does not take it away.
+    await save();
+    expect(last('logCall').input.opportunityId).toBe(leadId('b'));
     await last('logCall').ok(SAVED);
-    await arrive('b');
     await open('c');
     expect(text()).toContain(note);
     // Its button opens the lead, which says why; it goes once the call is saved.
     await click(button(en.calling.unsaved.open));
-    await arrive('a');
+    expect(heading()).toContain(NAMES.a);
     expect(text()).not.toContain(note);
     expect(text()).toContain(en.errors.outside_calling_hours);
-    await press('3');
+    await save();
     expect(last('logCall').input.opportunityId).toBe(leadId('a'));
     await last('logCall').ok(SAVED);
-    await arrive('a');
     expect(text()).not.toContain(en.errors.outside_calling_hours);
     await open('b');
     expect(text()).not.toContain(note);
@@ -436,10 +459,10 @@ describe.each(screens)('$name, one lead after another', ({ start }) => {
   it('asks the caller to check a call whose answer was lost, until the message is closed', async () => {
     const note = en.calling.unsaved.unsure.replace('{name}', NAMES.a);
     await start();
-    await press('3');
-    await ask('b');
-    await last('logCall').lose();
-    await arrive('b');
+    await save();
+    const lost = last('logCall');
+    await open('b');
+    await lost.lose();
     expect(text()).toContain(note);
     await click(button(en.common.close));
     expect(text()).not.toContain(note);
@@ -466,50 +489,51 @@ describe.each(screens)('$name, one lead after another', ({ start }) => {
     await pass(3 * READY_RETRY_MS);
     await open('a');
     expect(calls('dialReadiness')).toHaveLength(already + 2);
-    expect(text()).toContain(en.calling.bar.title);
+    expect(text()).toContain(en.calling.bar.howItWorks);
   });
 
   it('opens a lead on its first answer, however often it was asked for', async () => {
     await start();
-    const already = calls('loadCallLead').length;
+    holdLeads();
+    const already = calls('loadLeadPage').length;
     await ask('b');
     await ask('b');
     await ask('b');
-    expect(calls('loadCallLead')).toHaveLength(already + 1);
+    expect(calls('loadLeadPage')).toHaveLength(already + 1);
     await arrive('b');
-    expect(heading()).toBe(NAMES.b);
+    expect(heading()).toContain(NAMES.b);
     // One that did not load is asked for again.
     await ask('c');
-    await last('loadCallLead').lose();
+    await last('loadLeadPage').lose();
     await ask('c');
-    expect(calls('loadCallLead')).toHaveLength(already + 3);
+    expect(calls('loadLeadPage')).toHaveLength(already + 3);
     await arrive('c');
-    expect(heading()).toBe(NAMES.c);
+    expect(heading()).toContain(NAMES.c);
   });
 
-  it('offers no number on the lead being left', async () => {
+  it('calls nobody on the lead being left', async () => {
     await start();
-    const show = () => button(en.calling.lead.showNumber);
-    expect(show().disabled).toBe(false);
+    holdLeads();
+    expect(callButton().disabled).toBe(false);
     await ask('b');
-    expect(show().disabled).toBe(true);
+    expect(callButton().disabled).toBe(true);
+    await press('d');
+    expect(calls('dialCall')).toHaveLength(0);
     await arrive('b');
-    expect(show().disabled).toBe(false);
+    expect(callButton().disabled).toBe(false);
   });
 
-  it('keeps a refusal of the number, of Call and of an approval with its own lead', async () => {
+  it('keeps a refusal of Call and of an approval with its own lead', async () => {
     atOnce.set('loadCopilotPanel', ({ opportunityId }) => ({
       ...copilotPanel('a', ...(opportunityId === leadId('a') ? [1] : [])),
       opportunityId,
     }));
     await start();
     await press('d');
-    await last('dialNumber').refuse('outside_calling_hours');
-    await click(host.querySelector<HTMLElement>('[data-testid="call-bar"] button') ?? host);
-    await last('dialCall').refuse('internal');
+    await last('dialCall').refuse('outside_calling_hours');
     await press('a');
     await last('approve').refuse('forbidden');
-    const refusals = [en.errors.outside_calling_hours, en.errors.internal, en.errors.forbidden];
+    const refusals = [en.errors.outside_calling_hours, en.errors.forbidden];
     for (const sentence of refusals) expect(text()).toContain(sentence);
     await open('b');
     for (const sentence of refusals) expect(text()).not.toContain(sentence);
@@ -529,17 +553,78 @@ describe.each(screens)('$name, one lead after another', ({ start }) => {
     expect(last('approve').input.itemId).toBe(suggestion('a', 2).id);
     expect(last('approve').key).not.toBe(calls('approve')[0]?.key);
   });
+
+  it('says once that there is no signal, and reads again what it missed by one press', async () => {
+    await start();
+    holdLeads();
+    await ask('b');
+    await last('loadLeadPage').lose();
+    const { title, retry } = en.signal;
+    expect(text()?.split(title)).toHaveLength(2);
+    expect(text()).not.toContain(en.errors.internal);
+    await click(button(retry));
+    await last('loadLeadPage').ok(lead('b'));
+    expect(text()).not.toContain(title);
+  });
+});
+
+describe('Calling, one call after another', () => {
+  it('opens the next lead at once, and leaves the one being saved off the list', async () => {
+    await mount(calling());
+    await press('3');
+    expect(heading()).toContain(NAMES.b);
+    expect(row('a')).toBe(host);
+    // Undo opens it again, in its place.
+    await click(button(en.calling.lastCall.undo));
+    expect(heading()).toContain(NAMES.a);
+    expect(row('a')).not.toBe(host);
+  });
+
+  it('works without the keys once they are turned off, and keeps that in the browser', async () => {
+    await mount(calling());
+    const tick = host.querySelector<HTMLElement>('input[type="checkbox"]');
+    await click(tick ?? host);
+    await press('3');
+    await press('n');
+    await press('d');
+    expect(heading()).toContain(NAMES.a);
+    expect(calls('dialCall')).toHaveLength(0);
+    // The outcome itself still saves.
+    await click(button('Not reachable'));
+    expect(heading()).toContain(NAMES.b);
+    window.localStorage.clear();
+  });
+
+  it('says there is nobody left to call after the last one', async () => {
+    const one = { ...queue, items: [queueItem('a')], counts: { now: 1, later: 0 } };
+    atOnce.set('listCallQueue', () => ({ ...one, items: [], counts: { now: 0, later: 0 } }));
+    await mount(<CallingScreen initialQueue={one} initialLead={lead('a')} companies={companies} />);
+    await press('3');
+    expect(text()).toContain(en.calling.done.title);
+  });
 });
 
 describe('Converting, a lead on its way', () => {
   it('opens on the part last asked for', async () => {
-    await mount(<ConvertingScreen initialBoard={board} canWrite />);
-    await click(button(en.converting.next.rule.callback_due));
-    await click(button(en.converting.next.rule.sizing_missing));
-    expect(calls('loadCallLead')).toHaveLength(1);
-    await arrive('b');
-    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
-      en.converting.panel.sizing,
+    await mount(converting());
+    holdLeads();
+    const [callBack, size] = buttons().filter(
+      (b) => b.closest('li') !== null && b.textContent.includes(NAMES.b),
     );
+    if (callBack === undefined || size === undefined) throw new Error('two rows');
+    await click(callBack);
+    await click(size);
+    expect(calls('loadLeadPage')).toHaveLength(1);
+    await arrive('b');
+    expect(host.querySelector('nav a[aria-current]')?.textContent).toContain(en.leadPage.tab.size);
+  });
+
+  it('keeps the lead open once its call is saved', async () => {
+    await mount(converting());
+    await press('l');
+    await press('3');
+    await sendNow();
+    await last('logCall').ok(SAVED);
+    expect(heading()).toContain(NAMES.a);
   });
 });

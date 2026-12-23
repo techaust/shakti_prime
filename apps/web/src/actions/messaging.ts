@@ -129,12 +129,18 @@ export async function listAccountThreads(
 
 /** One chat with a page of its messages, its holders when unmatched and the templates to send. */
 export async function loadThread(rawInput: unknown): Promise<ActionResult<ThreadViewDto>> {
-  return toResult('loadThread', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ReadThreadInput, rawInput);
-    const { requestId } = await requestMeta();
-    return readThreadView(principal, requestId, input, defaultAuthDeps().keyValue);
-  });
+  return toResult('loadThread', async () => threadView(await signedIn(), rawInput));
+}
+
+/** The open chat read again because its customer wrote, which never extends the session (WEB-8). */
+export async function recheckThread(rawInput: unknown): Promise<ActionResult<ThreadViewDto>> {
+  return toResult('recheckThread', async () => threadView(await signedInQuietly(), rawInput));
+}
+
+async function threadView(principal: Principal, rawInput: unknown): Promise<ThreadViewDto> {
+  const input = parseInput(ReadThreadInput, rawInput);
+  const { requestId } = await requestMeta();
+  return readThreadView(principal, requestId, input, defaultAuthDeps().keyValue);
 }
 
 /** A message on a chat: text in the window, or an approved template with its values. */

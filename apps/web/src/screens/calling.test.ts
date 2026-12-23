@@ -2,9 +2,12 @@ import type { CallQueueItemDto, DispositionDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   defaultCallbackLocal,
+  inShownOrder,
   nextLead,
   outcomeForKey,
   outcomeNeeds,
+  queueGroupOf,
+  queueGroups,
   shortcutFor,
   suggestedLostReason,
 } from './calling';
@@ -94,5 +97,36 @@ describe('defaultCallbackLocal', () => {
     // 23:30 IST on the 5th is still the 5th in India: the 6th at 10:00.
     expect(defaultCallbackLocal(new Date('2026-10-05T18:00:00Z'))).toBe('2026-10-06T10:00');
     expect(defaultCallbackLocal(new Date('2026-10-31T20:00:00+05:30'))).toBe('2026-11-01T10:00');
+  });
+});
+
+describe('the groups of the queue', () => {
+  const item = (opportunityId: string, reason: CallQueueItemDto['reason'], attempts = 0) =>
+    ({ opportunityId, reason, attempts }) as CallQueueItemDto;
+
+  it('tells a call the customer asked for from one that nobody answered', () => {
+    expect(queueGroupOf(item('1', 'call_due'))).toBe('asked');
+    expect(queueGroupOf(item('1', 'call_due', 2))).toBe('again');
+    expect(queueGroupOf(item('1', 'nurture_due', 2))).toBe('followUp');
+    expect(queueGroupOf(item('1', 'first_call_late'))).toBe('new');
+    expect(queueGroupOf(item('1', 'not_called'))).toBe('new');
+    expect(queueGroupOf(item('1', 'to_call'))).toBe('ready');
+  });
+
+  it('puts calls that are due before new leads, and keeps the order of the queue in a group', () => {
+    const items = [
+      item('a', 'to_call'),
+      item('b', 'first_call_late'),
+      item('c', 'call_due'),
+      item('d', 'not_called'),
+      item('e', 'call_due', 1),
+    ];
+    expect(queueGroups(items).map((g) => [g.key, g.items.map((i) => i.opportunityId)])).toEqual([
+      ['asked', ['c']],
+      ['again', ['e']],
+      ['new', ['b', 'd']],
+      ['ready', ['a']],
+    ]);
+    expect(inShownOrder(items).map((i) => i.opportunityId)).toEqual(['c', 'e', 'b', 'd', 'a']);
   });
 });

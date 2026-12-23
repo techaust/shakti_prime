@@ -38,8 +38,7 @@ vi.mock('../src/auth/current-principal', () => ({
   currentSession: () => Promise.resolve(undefined),
 }));
 
-const { listAccountThreads, listWaitingThreads, loadThread } =
-  await import('../src/actions/messaging');
+const { listAccountThreads, listChats, loadThread } = await import('../src/actions/messaging');
 
 const E = 2;
 const MONEY = ['312457.61', '51873.29'] as const;
@@ -188,7 +187,8 @@ describe('a customer’s chat, for whoever reads no order’s amounts', () => {
     request.principal = manager;
     const lists = [
       await listAccountThreads({ entityId: E, accountId: customer.accountId }),
-      await listWaitingThreads({ entityId: E }),
+      await listChats({ view: 'waiting', entityId: E }),
+      await listChats({ view: 'all', entityId: E }),
     ];
     expect(JSON.stringify(lists[0])).toContain(customer.threadId);
     expect(JSON.stringify(lists)).not.toContain('₹');

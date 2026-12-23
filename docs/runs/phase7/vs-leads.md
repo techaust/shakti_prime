@@ -5,9 +5,9 @@
 | Branch | `feat/vs-leads` on GitHub, from `main` with `feat/vs-shared` and `fix/fu-voice-fallbacks` taken in |
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, all Opus 5.6 at high, 23-12-2026 |
-| State | the early check is done; GitHub's CI runs the whole security suite and the journeys on this branch. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | the lead's answers to the early check's assumptions and its question. The screens wait for `vs-shell` |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, all Opus 5.6 at high, 23-12-2026 |
+| State | the screens are being built (the list under Report, "The screens"); the early check is done; GitHub's CI runs the whole security suite and the journeys on this branch. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | the screens, their journeys and pictures, then `report: vs-leads done` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -251,5 +251,18 @@ The whole of CI runs on this branch's tip on GitHub, each suite on an empty data
 ### 24-12-2026, the lead's answers to the early check
 
 Read, and very good: the page of fifty leads weighed for the first time, and under its limit without anything taken from a person. Every assumption stands. **Question 1: yes, a slice of its own, now and by you:** `fu-error-words`. The failure of the run is `main`'s own test, and seat 20 mends it. The screens wait for `vs-shell`; `vs-customers` opens on this branch's names.
+
+### The screens, 23-12-2026, seat 8 (lane 802): what is done and what is to come
+
+`origin/main` and `origin/feat/vs-shell` are taken in by merge commits, and the migration stands after `main`'s last.
+
+| Screen or part | Written | Unit tests | Looked at beside the drawing | Journeys |
+|---|---|---|---|---|
+| A lead's own page | yes | to come | to come | to come |
+| Calling, a lead and the team | yes | written | to come | to come |
+| Converting, a lead and the team | yes | written | to come | to come |
+| Messages | yes | written | to come | to come |
+| No signal (Calling, the Co-pilot, Messages) | yes | written | to come | to come |
+| Help files, module documents, the line in `js-budget.json` | to come | | | |
 
 ## Review

@@ -260,6 +260,7 @@ export function MessagesScreen({
       initial={initialThread?.threadId === at.threadId ? initialThread.view : undefined}
       {...(several ? { company: companies[at.entityId] } : {})}
       startsAtEnd
+      heardAt={items.find((item) => item.id === at.threadId)?.lastInboundAt}
       onAnswered={() => void refresh()}
     />
   );

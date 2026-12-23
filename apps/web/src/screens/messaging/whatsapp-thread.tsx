@@ -81,11 +81,13 @@ export const WhatsAppThread = forwardRef<
     startsAtEnd?: boolean;
     /** The heading's level: 3 under a heading of the page's part. */
     level?: 2 | 3;
+    /** When the list beside it last heard from the customer: a newer message is then read. */
+    heardAt?: string | null | undefined;
     /** Something was sent or decided, so a list of chats beside it is out of date. */
     onAnswered?: () => void;
   }
 >(function WhatsAppThread(
-  { entityId, threadId, initial, company, startsAtEnd = false, level = 2, onAnswered },
+  { entityId, threadId, initial, company, startsAtEnd = false, level = 2, heardAt, onAnswered },
   replyRef,
 ) {
   const t = useTranslations('messaging.thread');
@@ -100,21 +102,36 @@ export const WhatsAppThread = forwardRef<
   const box = useRef<HTMLOListElement>(null);
   const Heading = level === 2 ? 'h2' : 'h3';
 
+  const read = useCallback(
+    (by: typeof loadThread) => {
+      load(
+        () => by({ entityId, threadId }),
+        (data) => {
+          setView(data);
+          setEarlier([]);
+          setCursor(data.nextCursor);
+          setReads((n) => n + 1);
+        },
+      );
+    },
+    [load, entityId, threadId],
+  );
   const reload = useCallback(() => {
-    load(
-      () => loadThread({ entityId, threadId }),
-      (data) => {
-        setView(data);
-        setEarlier([]);
-        setCursor(data.nextCursor);
-        setReads((n) => n + 1);
-      },
-    );
-  }, [load, entityId, threadId]);
+    read(loadThread);
+  }, [read]);
   useEffect(() => {
     if (initial === undefined) reload();
     // Read once for the chat it is given; a new chat mounts afresh (its key).
   }, [initial, reload]);
+
+  // The customer wrote again while the chat stands open; asked for once, whatever comes back.
+  const knownAt = view?.thread.lastInboundAt;
+  const heard = useRef(heardAt);
+  useEffect(() => {
+    if (heardAt == null || knownAt === undefined || heard.current === heardAt) return;
+    heard.current = heardAt;
+    if (knownAt === null || Date.parse(heardAt) > Date.parse(knownAt)) read(recheckThread);
+  }, [heardAt, knownAt, read]);
 
   const mayAnswer = view?.canSend === true && !view.thread.optedOut;
   const draft = useDraft({ entityId, threadId, reads, off: !mayAnswer });
@@ -257,7 +274,6 @@ export const WhatsAppThread = forwardRef<
           <ReplyFrame>
             {thread.windowOpen && !ready ? (
               <ReplyBox
-                key={String(view.messages[0]?.id)}
                 ref={replyRef}
                 entityId={entityId}
                 view={view}
