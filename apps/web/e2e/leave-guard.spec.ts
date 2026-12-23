@@ -24,17 +24,26 @@ function question(page: Page) {
   return page.getByRole('dialog', { name: 'Leave without saving?' });
 }
 
+const onPhone = () => test.info().project.name === 'phone';
+
 /**
  * Goes from one setting to another inside the app: by the list beside it, or on a phone by the way
- * back to all of them.
+ * back to all of them, where each name has its line of explanation after it.
  */
 async function goToSetting(page: Page, name: string) {
   const main = page.getByRole('main');
-  if (test.info().project.name === 'phone') {
+  if (onPhone()) {
     await (await hydrated(main.getByRole('link', { name: 'Settings', exact: true }))).click();
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   }
-  await (await hydrated(main.getByRole('link', { name, exact: true }))).click();
+  const setting = main.getByRole('link', onPhone() ? { name: `${name} ` } : { name, exact: true });
+  await (await hydrated(setting)).click();
+}
+
+/** The page a person came to Roles from: Team members, or on a phone all the settings. */
+function beforeRoles(page: Page) {
+  const name = onPhone() ? 'Settings' : 'Team members';
+  return page.getByRole('heading', { name, level: 1 });
 }
 
 /** Opens a role from the Roles page, reached from Team members, all inside the app. */
@@ -79,7 +88,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await expect(question(page)).toHaveCount(0);
     expect(await history.pages()).toEqual({ ...before, at: before.at - 1 });
     await history.back();
-    await expect(page.getByRole('heading', { name: 'Team members', level: 1 })).toBeVisible();
+    await expect(beforeRoles(page)).toBeVisible();
   });
 
   test('Back after Escape asks again', async ({ page }) => {
@@ -120,7 +129,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await expect(leads).toHaveValue(chosen);
     // Leave goes both pages back, as the person asked.
     await question(page).getByRole('button', { name: 'Leave' }).click();
-    await expect(page.getByRole('heading', { name: 'Team members', level: 1 })).toBeVisible();
+    await expect(beforeRoles(page)).toBeVisible();
   });
 
   test('a role put back as it was is left in one press, and so is one read again', async ({
@@ -298,7 +307,7 @@ test.describe('leaving call outcomes and score rules not saved, for the Executiv
       page.on('request', (request) => {
         if (request.headers()['next-action'] !== undefined) saves.push(request.url());
       });
-      const next = test.info().project.name === 'phone' ? 'Settings' : 'Roles';
+      const next = onPhone() ? 'Settings' : 'Roles';
       await page.getByRole('main').getByRole('link', { name: next, exact: true }).click();
       await expect(question(page)).toHaveCount(1);
       await question(page).getByRole('button', { name: 'Leave' }).click();
