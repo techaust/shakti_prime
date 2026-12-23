@@ -456,6 +456,12 @@ async function insertAll(
               ${held ? t(from - DAY) : null}, ${held ? by : null}, ${state === 'done' ? t(from + hours * HOUR) : null},
               ${state === 'done' ? by : null}, ${state === 'cancelled' ? 'Home day test' : null}, ${by})`;
   };
+  // Confirming a visit puts the people on it on the project, which lets them read its customer.
+  for (const projectId of [w.fresh, w.visitToday, w.stepDone]) {
+    await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by) values
+      (${newId()}, ${E}, ${projectId}, ${p.field_engineer.id}, ${by}),
+      (${newId()}, ${E}, ${projectId}, ${d.otherEngineer.id}, ${by})`;
+  }
   const mine = { engineer: p.field_engineer.id };
   const v = d.visits;
   await visit(v.done, w.fresh, mine, -90 * MINUTE, 1, 'done');
@@ -623,6 +629,7 @@ export async function removeHomeDay(d: HomeDayData): Promise<void> {
       await tx`delete from schedule_slots where id = any(${of(d.visits)}::uuid[])`;
       await tx`delete from crew_members where crew_id = ${d.crew}`;
       await tx`delete from crews where id = ${d.crew}`;
+      await tx`delete from project_assignments where project_id = any(${of(d.projects)}::uuid[])`;
       await tx`delete from project_milestones where project_id = any(${of(d.projects)}::uuid[])`;
       await tx`delete from projects where id = any(${of(d.projects)}::uuid[])`;
       await tx`delete from payment_milestones where sales_order_id = any(${of(d.orders)}::uuid[])`;
