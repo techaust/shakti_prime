@@ -68,3 +68,10 @@
 **The mend, in this lane:** the review works out a serial's place as it already does a quantity's: where it is now, less its movements into the bin since, plus those out. No order is asked for.
 
 ## Review
+
+### 23-12-2026, seat 12: the mend of the count's review (570e4e124), first notes
+
+In progress; the verdict follows in the last commit.
+- Old and new text side by side over 9,000 random serials (144,000 lines, three fixed seeds): every line of the new text is the true one; the old text is wrong on 2,597, exactly those lines where the first movement since the count was of a pair whose movement in has the lower id; no other line and no other column differs, nor the order of the lines.
+- The two test files the commit touches pass (14 and 16).
+- Grants, owner, `security definer`, `stable` and the empty `search_path` are those of the old text.
