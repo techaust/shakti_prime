@@ -34,7 +34,7 @@
    - Suites that insert one file of each purpose must give this one its real key (`packages/db/tests/security/files.test.ts` loops over `FILE_PURPOSES`).
    - **Test:** an insert and an update with a challan's key, another company's key or another file's id are refused.
 3. **The 30 days run from the moment the file was stored,** `files.created_at` (the lead confirms it).
-   - It is written once by the database's clock, and no request role may update it. `updated_at`, which the retired files use, moves with every change to the row, so it would start the days again.
+   - It is written once, by the database's clock when `files.document.record` gives none, and no request role may update it (the worker's insert grant would allow a date; no command gives one). `updated_at`, which the retired files use, moves with every change to the row, so it would start the days again.
    - The dispatch's dates are not read: not when it was made ready, sent, delivered or cancelled. Each file has its own 30 days.
    - The figure is `WORKSHOP_DEFAULTS.retention.packageLabelDays: 30`, with a comment that names the owner's decision.
    - **The database holds the floor too** (the lead confirms it): both definers use the earlier of the caller's cut-off and 30 days before `now()`. A wrong clock or default can then never delete a younger file, as W2's definers refuse a period under three years. A test keeps the two figures equal.

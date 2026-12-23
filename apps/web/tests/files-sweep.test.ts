@@ -658,6 +658,7 @@ describe('the sweep of package labels', () => {
   it('says so too when a company has more than one run lists', async () => {
     // As many sheets as one list answers, and one more.
     const first = await packageLabelsIn(store, 1);
+    const ids = Array.from({ length: PACKAGE_LABELS_SWEEP_LIMIT }, () => newId());
     await asMigrator(
       (
         m,
@@ -665,8 +666,7 @@ describe('the sweep of package labels', () => {
                                   status, created_at, created_by)
                select n.id, 1, 'package_label_sheet', f.bucket, '1/package_label_sheet/' || n.id || '.pdf',
                       f.name, f.content_type, f.size, f.sha256, 'ready', f.created_at, f.created_by
-                 from files f, lateral (select gen_random_uuid() as id
-                                          from generate_series(1, ${PACKAGE_LABELS_SWEEP_LIMIT})) n
+                 from files f, unnest(${ids}::uuid[]) as n(id)
                 where f.id = ${first.id}`,
     );
     const sweep = async () =>
