@@ -301,7 +301,7 @@
     "noSite": "No site on file",
     "point": "Map point {lat}, {lng}",
     "visits": "Visits",
-    "noVisits": "No visits booked.",
+    "noVisits": "You have no visits booked for this job.",
     "visitAt": "{date}, {start} to {end}",
     "visitBooked": "Booked",
     "visitDoneState": "Done",
