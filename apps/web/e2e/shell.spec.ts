@@ -19,7 +19,6 @@ import {
   SNAPSHOT_QUOTE_LEAD,
   SNAPSHOT_VENDORS,
   seededUsers,
-  storageStatePath,
 } from './support/users';
 
 // The shell's menu, bars and header, its search box, a change of company, a part that fails and the
@@ -841,49 +840,47 @@ test.describe('text at twice its size', () => {
 
 test.describe("the person's menu", () => {
   // One person to a project, so that no other project turns the same switch at the same time.
-  const PEOPLE = {
-    'desktop-light': { role: 'teleCaller', several: false },
-    'desktop-dark': { role: 'teamLead', several: true },
-    phone: { role: 'storeManager', several: false },
-  } as const;
+  const PEOPLE = [
+    { project: 'desktop-light', role: 'teleCaller', several: false },
+    { project: 'desktop-dark', role: 'teamLead', several: true },
+    { project: 'phone', role: 'storeManager', several: false },
+  ] as const;
 
-  test.describe("of this project's own person", () => {
-    test.use({
-      storageState: async ({ browserName: _any }, provide) => {
-        await provide(storageStatePath(PEOPLE[projectName()].role));
-      },
-    });
+  for (const { project, role, several } of PEOPLE) {
+    test.describe(`as ${role}`, () => {
+      test.use(signedInAs(role));
 
-    test('turns new leads on and off, and keeps what was chosen', async ({ page }) => {
-      const { several } = PEOPLE[projectName()];
-      await page.goto('/home');
-      const account = await accountButton(page);
-      await account.click();
-      const line = page
-        .getByRole('menuitemcheckbox', {
-          name: several ? /^Shakti Motor Pumps/ : /^Taking new leads/,
-        })
-        .first();
-      const says = (on: boolean) =>
-        on ? 'On. New leads can come to you.' : 'Off. No new leads come to you.';
-      await expect(line).toContainText(/(On|Off)\./);
-      const first = (await line.getAttribute('aria-checked')) === 'true';
-      await expectNoAxeViolations(page, { include: '[role="menu"]' });
-      for (const on of [!first, first]) {
-        const saved = page.waitForResponse((answer) => answer.request().method() === 'POST');
-        await line.click();
-        await expect(line).toHaveAttribute('aria-checked', String(on));
-        await expect(line).toContainText(says(on));
-        await saved;
-        // Read afresh with the next opening.
-        await page.keyboard.press('Escape');
-        await expect(account).toBeFocused();
+      test('turns new leads on and off, and keeps what was chosen', async ({ page }) => {
+        test.skip(projectName() !== project, "this person is another project's own");
+        await page.goto('/home');
+        const account = await accountButton(page);
         await account.click();
-        await expect(line).toContainText(says(on));
-        await expect(line).toHaveAttribute('aria-checked', String(on));
-      }
+        const line = page
+          .getByRole('menuitemcheckbox', {
+            name: several ? /^Shakti Motor Pumps/ : /^Taking new leads/,
+          })
+          .first();
+        const says = (on: boolean) =>
+          on ? 'On. New leads can come to you.' : 'Off. No new leads come to you.';
+        await expect(line).toContainText(/(On|Off)\./);
+        const first = (await line.getAttribute('aria-checked')) === 'true';
+        await expectNoAxeViolations(page, { include: '[role="menu"]' });
+        for (const on of [!first, first]) {
+          const saved = page.waitForResponse((answer) => answer.request().method() === 'POST');
+          await line.click();
+          await expect(line).toHaveAttribute('aria-checked', String(on));
+          await expect(line).toContainText(says(on));
+          await saved;
+          // Read afresh with the next opening.
+          await page.keyboard.press('Escape');
+          await expect(account).toBeFocused();
+          await account.click();
+          await expect(line).toContainText(says(on));
+          await expect(line).toHaveAttribute('aria-checked', String(on));
+        }
+      });
     });
-  });
+  }
 
   test.describe('as a store manager', () => {
     test.use(signedInAs('storeManager'));

@@ -48,7 +48,6 @@ export function PersonTriggerButton({
   return (
     <Button
       variant="ghost"
-      aria-label={t('profileMenu', { name, role })}
       data-name={collapsed ? name : undefined}
       className={cn(
         'h-11.5 w-full justify-start px-2 text-left max-md:h-13 [&>span]:min-w-0 [&>span]:gap-2.5',
@@ -56,9 +55,13 @@ export function PersonTriggerButton({
       )}
       {...props}
     >
-      <Avatar name={name} className="size-7" />
+      <span className="sr-only">{t('profileMenu', { name, role })}</span>
+      {/* For the eye: the line above says it all in one breath. */}
+      <span aria-hidden className="flex">
+        <Avatar name={name} className="size-7" />
+      </span>
       {collapsed ? null : (
-        <span className="flex min-w-0 flex-col">
+        <span aria-hidden className="flex min-w-0 flex-col">
           <span className="truncate">{name}</span>
           <span className="text-text-muted text-caption truncate">{role}</span>
         </span>
