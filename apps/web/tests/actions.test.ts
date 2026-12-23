@@ -365,7 +365,7 @@ describe('server actions (AUDIT M41)', () => {
       const [mail] = send.mock.calls[0] ?? [];
       expect(mail?.to).toBe(target.email);
       expect(mail?.subject).toBe('Your Shakti Prime authenticator app was reset');
-      expect(mail?.text).toMatch(/^Hello Meena,/);
+      expect(mail?.text).toContain('\n\nMeena, your authenticator app was reset\n\n');
 
       // Nothing left to reset: the answer is the same and no second email goes out.
       ok(await resetTwoFactor({ userId: target.id }));

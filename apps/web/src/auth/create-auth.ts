@@ -419,9 +419,9 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
 
   /**
    * A wrong password: the sign-in's place stays counted, which lengthens the lock, and the owner
-   * is told at every tenth failure.
+   * is told at every tenth failure, with a button to `site`, the app's own address.
    */
-  async function recordSignInFailure(email: string): Promise<void> {
+  async function recordSignInFailure(email: string, site: string): Promise<void> {
     const attempt = signInAttempt.getStore();
     const place = attempt?.place;
     if (attempt === undefined || place === undefined) return;
@@ -430,7 +430,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
     if (!notify) return;
     const user = await userByEmail(email);
     if (user === undefined || !ACTIVE_STATUSES.has(user.status)) return;
-    await deps.mailer.send(signInAttemptsMail(user, deps.now()));
+    await deps.mailer.send(signInAttemptsMail(user, deps.now(), site));
   }
 
   /** A sign-in is complete once the second factor is done, where there is one (AUDIT M5). */
@@ -636,8 +636,9 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
             until,
             site: new URL(options.baseURL ?? process.env.BETTER_AUTH_URL ?? url).origin,
           },
-          invited ? 'invited' : 'reset',
-          sentInvitation.getStore(),
+          invited
+            ? { kind: 'invited', facts: sentInvitation.getStore() }
+            : { kind: 'reset', askedAt: new Date() },
         );
         if (resetInBackground.getStore() !== undefined) {
           // "Forgot your password?": the person already has their answer (see
@@ -785,7 +786,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         const user = await userByEmail(email);
         if (user && !ACTIVE_STATUSES.has(user.status)) {
           await spendPasswordVerify(body.password);
-          await recordSignInFailure(email);
+          await recordSignInFailure(email, ctx.context.baseURL);
           await audit({
             event: 'auth.sign_in',
             outcome: 'denied',
@@ -811,7 +812,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
           if (typeof email !== 'string' || email === '') return;
           const user = await userByEmail(email);
           if (failed) {
-            if (errorCode === WRONG_PASSWORD) await recordSignInFailure(email);
+            if (errorCode === WRONG_PASSWORD) await recordSignInFailure(email, ctx.context.baseURL);
             await audit({
               event: 'auth.sign_in',
               outcome,

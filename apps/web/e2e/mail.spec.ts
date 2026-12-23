@@ -8,10 +8,16 @@ import { loadCatalogueAsModule } from './support/quote-pdf';
 
 const SITE = 'https://shaktiprime.com';
 
+const LONG_NAME = 'Lakshminarayanan-Venkatasubramanian Chandrasekharan';
+
 /** The letters looked at, with fixed words: nothing reads the clock. */
 async function letters() {
   loadCatalogueAsModule();
-  const { passwordLinkMail } = await import('../src/auth/mail-copy');
+  const { accountChangeMail, passwordLinkMail, signInAttemptsMail, twoFactorResetMail } =
+    await import('../src/auth/mail-copy');
+  const { purchaseOrderLetter } = await import('../src/mail/purchase-order-letter');
+  const at = new Date('2026-12-23T05:44:00Z');
+  const neha = { email: 'neha@example.com', name: 'Neha Saini' };
   const link = {
     url: `${SITE}/api/auth/reset-password/one-time-link?callbackURL=%2Fset-password`,
     until: new Date('2026-12-24T05:50:00Z'),
@@ -19,11 +25,13 @@ async function letters() {
   };
   return {
     invitation: passwordLinkMail(
-      { ...link, user: { email: 'neha@example.com', name: 'Neha Saini' } },
-      'invited',
+      { ...link, user: neha },
       {
-        invitedBy: 'Vikram Shekhawat',
-        companies: [{ name: 'Shakti Supreme', role: 'tele_caller_lc' }],
+        kind: 'invited',
+        facts: {
+          invitedBy: 'Vikram Shekhawat',
+          companies: [{ name: 'Shakti Supreme', role: 'tele_caller_lc' }],
+        },
       },
     ),
     'invitation-four-companies': passwordLinkMail(
@@ -31,20 +39,52 @@ async function letters() {
         ...link,
         user: {
           email: 'l@example.com',
-          name: 'Lakshminarayanan-Venkatasubramanian Chandrasekharan',
+          name: LONG_NAME,
         },
       },
-      'invited',
       {
-        invitedBy: 'Thiruvenkatanathapuram Padmanabhaswamy Krishnamurthy',
-        companies: [
-          { name: 'Shakti Supreme', role: 'tele_caller_cc' },
-          { name: 'Shakti Motor Pumps', role: 'store_manager' },
-          { name: 'Agro Solar Hub', role: 'tele_caller_cc' },
-          { name: 'RCREF', role: 'project_manager' },
-        ],
+        kind: 'invited',
+        facts: {
+          invitedBy: 'Thiruvenkatanathapuram Padmanabhaswamy Krishnamurthy',
+          companies: [
+            { name: 'Shakti Supreme', role: 'tele_caller_cc' },
+            { name: 'Shakti Motor Pumps', role: 'store_manager' },
+            { name: 'Agro Solar Hub', role: 'tele_caller_cc' },
+            { name: 'RCREF', role: 'project_manager' },
+          ],
+        },
       },
     ),
+    'new-password': passwordLinkMail(
+      { ...link, user: neha },
+      { kind: 'reset', askedAt: new Date('2026-12-24T04:50:00Z') },
+    ),
+    'wrong-password': signInAttemptsMail(neha, at, SITE),
+    'wrong-password-long-name': signInAttemptsMail(
+      { email: 'l@example.com', name: LONG_NAME },
+      at,
+      SITE,
+    ),
+    'authenticator-reset': twoFactorResetMail(neha, at),
+    'password-changed': accountChangeMail('passwordChanged', neha, at),
+    'password-chosen-from-a-link': accountChangeMail('passwordReset', neha, at),
+    'authenticator-set-up': accountChangeMail('authenticatorSetUp', neha, at),
+    'new-backup-codes': accountChangeMail('backupCodesNew', neha, at),
+    'code-used-twice': accountChangeMail('authenticatorCodeReused', neha, at),
+    'purchase-order': purchaseOrderLetter({
+      poNo: 'SS/PO/2026-27/0007',
+      companyName: 'Shakti Supreme Private Limited',
+      to: { name: 'Sales desk' },
+      senderName: 'Gopal Sharma',
+      replyTo: 'gopal@example.com',
+    }),
+    'purchase-order-long-names': purchaseOrderLetter({
+      poNo: 'RCREF/PO/2026-27/12345678',
+      companyName: 'Rajasthan Centre for Renewable Energy and Farmers Private Limited',
+      to: { name: LONG_NAME },
+      senderName: LONG_NAME,
+      replyTo: 'gopal@example.com',
+    }),
   };
 }
 
@@ -63,15 +103,36 @@ test.describe('the emails, as letters', () => {
     test.skip(projectName() !== 'desktop-light', 'emails are light only');
   });
 
-  for (const name of ['invitation', 'invitation-four-companies'] as const) {
+  /** Every letter, with the words of its button where it has one; the first ones are kept as pictures. */
+  const LETTERS = [
+    { name: 'invitation', button: 'Choose your password', kept: true },
+    { name: 'invitation-four-companies', button: 'Choose your password', kept: true },
+    { name: 'wrong-password', button: 'Change my password', kept: true },
+    { name: 'purchase-order', kept: true },
+    { name: 'wrong-password-long-name', button: 'Change my password' },
+    { name: 'purchase-order-long-names' },
+    { name: 'new-password', button: 'Choose a new password' },
+    { name: 'authenticator-reset' },
+    { name: 'password-changed' },
+    { name: 'password-chosen-from-a-link' },
+    { name: 'authenticator-set-up' },
+    { name: 'new-backup-codes' },
+    { name: 'code-used-twice' },
+  ] as const;
+
+  for (const { name, ...about } of LETTERS) {
+    const button = 'button' in about ? about.button : undefined;
     test(`the ${name.replaceAll('-', ' ')}, at 640 and 400 px`, async ({ page }) => {
       const letter = (await letters())[name];
       for (const width of [640, 400]) {
         await open(page, letter, width);
-        await expect(page.getByRole('link')).toHaveCount(1);
-        await expect(page.getByRole('link', { name: 'Choose your password' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+        await expect(page.getByRole('link')).toHaveCount(button === undefined ? 0 : 1);
+        if (button !== undefined) {
+          await expect(page.getByRole('link', { name: button })).toBeVisible();
+        }
         await expectNoAxeViolations(page);
-        await snap(page, `mail-${name}-${String(width)}`);
+        if ('kept' in about) await snap(page, `mail-${name}-${String(width)}`);
       }
     });
 
@@ -81,8 +142,10 @@ test.describe('the emails, as letters', () => {
       const letter = (await letters())[name];
       await open(page, letter, 320);
       expect(await pastTheEdge(page)).toBeLessThanOrEqual(0);
-      const button = await page.getByRole('link').boundingBox();
-      expect(button?.height).toBeGreaterThanOrEqual(44);
+      if (button !== undefined) {
+        const box = await page.getByRole('link').boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
       // As a mail program with its own larger text does: every size twice, the page as wide.
       await page.evaluate(() => {
         for (const part of document.querySelectorAll<HTMLElement>('[style*="font-size"]')) {

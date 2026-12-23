@@ -1,7 +1,7 @@
 import type { InvitationFacts, MailMessage } from '@shakti/domain';
 import { createTranslator } from 'next-intl';
 import en from '../../messages/en.json';
-import { firstName, letterForms, oneLine } from '../mail/letter';
+import { firstName, letterForms, oneLine, type Letter } from '../mail/letter';
 import { formatDateTime } from '../screens/format';
 
 /** Catalogue lookup outside a request, for mail sent by the auth module. Mail is English (ADR 0014). */
@@ -9,14 +9,36 @@ export function mailTranslator() {
   return createTranslator({ locale: 'en', messages: en, namespace: 'mail' });
 }
 
-/** The notice a user gets when an Executive resets their authenticator app. It names no Executive. */
-export function twoFactorResetMail(user: { email: string; name: string }): MailMessage {
+interface Person {
+  email: string;
+  name: string;
+}
+
+/** What each letter to a colleague shares: who writes, the greeting's name and the last line. */
+function staffMail(
+  user: Person,
+  subject: string,
+  letter: Omit<Letter, 'from' | 'foot'>,
+  site?: string,
+): MailMessage {
+  const whole = { ...letter, from: en.app.name, foot: mailTranslator()('foot') };
+  return { to: user.email, subject, ...letterForms(whole, subject, site) };
+}
+
+/**
+ * The notice a person gets when an Executive resets their authenticator app, as it happens. It
+ * names no Executive.
+ */
+export function twoFactorResetMail(user: Person, at = new Date()): MailMessage {
   const t = mailTranslator();
-  return {
-    to: user.email,
-    subject: t('twoFactorReset.subject'),
-    text: t('twoFactorReset.body', { name: user.name }),
-  };
+  return staffMail(user, t('twoFactorReset.subject'), {
+    heading: t('twoFactorReset.heading', { name: firstName(user.name) }),
+    message: [t('twoFactorReset.intro', { when: formatDateTime(at) })],
+    more: [
+      { when: t('twoFactorReset.next'), answer: t('twoFactorReset.nextHow') },
+      { when: t('twoFactorReset.unexpected'), answer: t('twoFactorReset.unexpectedHow') },
+    ],
+  });
 }
 
 /**
@@ -30,27 +52,47 @@ export type AccountChange =
   | 'backupCodesNew'
   | 'authenticatorCodeReused';
 
+/** The two questions of a notice: it was the person themselves, or it was not. */
+function ifYouOrNot(ifNot: string): NonNullable<Letter['more']> {
+  const t = mailTranslator();
+  return [
+    { when: t('ifYou.when'), answer: t('ifYou.how') },
+    { when: t('ifNotYou.when'), answer: ifNot },
+  ];
+}
+
 /**
  * The notice a person gets after their own sign-in details change: what changed, when (in IST),
  * and what to do if it was not them. It carries no link, code or secret, so a copy read by someone
  * else opens nothing.
  */
-export function accountChangeMail(
-  kind: AccountChange,
-  user: { email: string; name: string },
-  at: Date,
-): MailMessage {
+export function accountChangeMail(kind: AccountChange, user: Person, at: Date): MailMessage {
   const t = mailTranslator();
-  return {
-    to: user.email,
-    subject: t(`${kind}.subject`),
-    text: t(`${kind}.body`, { name: user.name, when: formatDateTime(at) }),
+  const forgot = en.auth.signIn.forgot;
+  const nothing = t('ifYou.how');
+  const more: Record<AccountChange, Letter['more']> = {
+    passwordChanged: ifYouOrNot(t('ifNotYou.how', { forgot })),
+    passwordReset: ifYouOrNot(t('ifNotYou.how', { forgot })),
+    authenticatorSetUp: ifYouOrNot(t('authenticatorSetUp.ifNotHow', { forgot })),
+    backupCodesNew: ifYouOrNot(t('ifNotYou.how', { forgot })),
+    authenticatorCodeReused: [
+      { when: t('authenticatorCodeReused.twice'), answer: nothing },
+      {
+        when: t('authenticatorCodeReused.ifNot'),
+        answer: t('authenticatorCodeReused.ifNotHow', { forgot }),
+      },
+    ],
   };
+  return staffMail(user, t(`${kind}.subject`), {
+    heading: t(`${kind}.heading`, { name: firstName(user.name) }),
+    message: [t(`${kind}.intro`, { when: formatDateTime(at) })],
+    more: more[kind],
+  });
 }
 
 /** A set-password link: whom it goes to, the link, until when it works, and the site's own address. */
 interface PasswordLink {
-  user: { email: string; name: string };
+  user: Person;
   url: string;
   until: Date;
   site: string;
@@ -74,6 +116,20 @@ function roleLines(companies: InvitationFacts['companies']): (string | string[])
   ];
 }
 
+/** What to do when a link has stopped working: ask for a new one, by the words the screens show. */
+function stopped(site: string): { when: string; answer: string } {
+  const t = mailTranslator();
+  const { host } = new URL(site);
+  return {
+    when: t('invitation.stopped'),
+    answer: t('invitation.stoppedHow', {
+      site: host,
+      signIn: en.app.staffSignIn,
+      forgot: en.auth.signIn.forgot,
+    }),
+  };
+}
+
 /**
  * The letter with an invited person's set-password link: who invited them, to which companies and
  * as what, until when the link works, how to sign in later and what to do when it has stopped
@@ -83,80 +139,106 @@ function roleLines(companies: InvitationFacts['companies']): (string | string[])
 function invitationMail(link: PasswordLink, facts?: InvitationFacts): MailMessage {
   const t = mailTranslator();
   const site = new URL(link.site).host;
-  const signIn = en.app.staffSignIn;
   const inviter =
     facts?.invitedBy == null || facts.companies.length === 0 ? undefined : oneLine(facts.invitedBy);
   const subject =
     inviter === undefined ? t('setPassword.subject') : t('invitation.subject', { inviter });
-  return {
-    to: link.user.email,
-    subject,
-    ...letterForms(
-      {
-        from: en.app.name,
-        heading: t('invitation.heading', { name: firstName(link.user.name) }),
-        message:
-          inviter === undefined || facts === undefined
-            ? [t('setPassword.intro')]
-            : [
-                t('invitation.intro', {
-                  inviter,
-                  companies: listOf.format(facts.companies.map((c) => oneLine(c.name))),
-                }),
-                ...roleLines(facts.companies),
-              ],
-        action: {
-          text: t('invitation.choose'),
-          url: link.url,
-          note: t('invitation.until', { until: formatDateTime(link.until) }),
-        },
-        more: [
-          { when: t('invitation.later'), answer: t('invitation.laterHow', { site, signIn }) },
-          {
-            when: t('invitation.stopped'),
-            answer: t('invitation.stoppedHow', {
-              site,
-              signIn,
-              forgot: en.auth.signIn.forgot,
+  const letter = {
+    heading: t('invitation.heading', { name: firstName(link.user.name) }),
+    message:
+      inviter === undefined || facts === undefined
+        ? [t('setPassword.intro')]
+        : [
+            t('invitation.intro', {
+              inviter,
+              companies: listOf.format(facts.companies.map((c) => oneLine(c.name))),
             }),
-          },
-          {
-            when: t('invitation.unexpected'),
-            answer:
-              inviter === undefined
-                ? t('setPassword.unexpectedHow')
-                : t('invitation.unexpectedHow', { inviter }),
-          },
-        ],
-        foot: t('foot'),
+            ...roleLines(facts.companies),
+          ],
+    action: {
+      text: t('invitation.choose'),
+      url: link.url,
+      note: t('invitation.until', { until: formatDateTime(link.until) }),
+    },
+    more: [
+      {
+        when: t('invitation.later'),
+        answer: t('invitation.laterHow', { site, signIn: en.app.staffSignIn }),
       },
-      subject,
-      link.site,
-    ),
+      stopped(link.site),
+      {
+        when: t('invitation.unexpected'),
+        answer:
+          inviter === undefined
+            ? t('setPassword.unexpectedHow')
+            : t('invitation.unexpectedHow', { inviter }),
+      },
+    ],
   };
+  return staffMail(link.user, subject, letter, link.site);
+}
+
+/** The letter with the link for a new password: when it was asked for, and until when it works. */
+function resetMail(link: PasswordLink, askedAt: Date): MailMessage {
+  const t = mailTranslator();
+  const letter = {
+    heading: t('resetPassword.heading', { name: firstName(link.user.name) }),
+    message: [t('resetPassword.intro', { when: formatDateTime(askedAt) })],
+    action: {
+      text: t('resetPassword.choose'),
+      url: link.url,
+      note: t('resetPassword.until', { until: formatDateTime(link.until) }),
+    },
+    more: [
+      stopped(link.site),
+      { when: t('resetPassword.unexpected'), answer: t('resetPassword.unexpectedHow') },
+    ],
+  };
+  return staffMail(link.user, t('resetPassword.subject'), letter, link.site);
 }
 
 /** The mail with a set-password link: an invited person's first, or a new password asked for. */
 export function passwordLinkMail(
   link: PasswordLink,
-  kind: 'invited' | 'reset',
-  invitation?: InvitationFacts,
+  about:
+    { kind: 'invited'; facts?: InvitationFacts | undefined } | { kind: 'reset'; askedAt: Date },
 ): MailMessage {
-  if (kind === 'invited') return invitationMail(link, invitation);
-  const t = mailTranslator();
-  return {
-    to: link.user.email,
-    subject: t('resetPassword.subject'),
-    text: t('resetPassword.body', { name: link.user.name, url: link.url }),
-  };
+  return about.kind === 'invited'
+    ? invitationMail(link, about.facts)
+    : resetMail(link, about.askedAt);
 }
 
-/** The notice after several wrong passwords: when the last was, and where to change the password. */
-export function signInAttemptsMail(user: { email: string; name: string }, at: Date): MailMessage {
+/** The box of the person's own page where a password is changed. */
+const CHANGE_PASSWORD_BOX = '/settings/profile#change-password';
+
+/**
+ * The notice after several wrong passwords: when the last was, and a button to the box where the
+ * password is changed. It goes by the sign-in page, which brings the person back to the box (or
+ * passes them on when they are signed in), since a browser never tells the site what follows a #.
+ */
+export function signInAttemptsMail(user: Person, at: Date, site: string): MailMessage {
   const t = mailTranslator();
-  return {
-    to: user.email,
-    subject: t('signInAttempts.subject'),
-    text: t('signInAttempts.body', { name: user.name, when: formatDateTime(at) }),
+  const url = new URL('/sign-in', site);
+  url.searchParams.set('returnTo', CHANGE_PASSWORD_BOX);
+  const letter = {
+    heading: t('signInAttempts.heading', { name: firstName(user.name) }),
+    message: [t('signInAttempts.intro', { when: formatDateTime(at) })],
+    action: {
+      text: t('signInAttempts.changePassword'),
+      url: url.href,
+      note: t('signInAttempts.note'),
+    },
+    more: [
+      ...ifYouOrNot(t('signInAttempts.ifNotHow')),
+      {
+        when: t('signInAttempts.find'),
+        answer: t('signInAttempts.findHow', {
+          site: url.host,
+          signIn: en.app.staffSignIn,
+          change: en.shell.changePassword,
+        }),
+      },
+    ],
   };
+  return staffMail(user, t('signInAttempts.subject'), letter, site);
 }

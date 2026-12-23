@@ -17,6 +17,8 @@ export interface Letter {
   action?: { text: string; url: string; note: string };
   /** What a reader may ask, with its answer. */
   more?: readonly { when: string; answer: string }[];
+  /** Who signs it, a line each: the person, then their company. */
+  signed?: readonly string[];
   /** The last line: who sent this, and whether a reply is read. */
   foot?: string;
 }
@@ -35,13 +37,14 @@ export function firstName(name: string): string {
 }
 
 function textForm(letter: Letter): string {
-  const { from, heading, message, action, more = [], foot } = letter;
+  const { from, heading, message, action, more = [], signed, foot } = letter;
   return [
     from,
     heading,
     ...message.map((part) => (typeof part === 'string' ? part : part.join('\n'))),
     ...(action === undefined ? [] : [`${action.text}:\n${action.url}\n${action.note}`]),
     ...more.map(({ when, answer }) => `${when}\n${answer}`),
+    ...(signed === undefined ? [] : [signed.join('\n')]),
     ...(foot === undefined ? [] : [foot]),
   ].join('\n\n');
 }
@@ -58,7 +61,7 @@ const FACES = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 const PLAIN_TABLE = 'border-collapse:separate;border-spacing:0;';
 
 function htmlForm(letter: Letter, subject: string): string {
-  const { from, heading, message, action, more = [], foot } = letter;
+  const { from, heading, message, action, more = [], signed, foot } = letter;
   const paragraph = (text: string, style = type('h3', 'text')): Html =>
     html`<p style="margin:0 0 16px;${style}">${text}</p>`;
   const list = (lines: readonly string[]): Html =>
@@ -131,6 +134,7 @@ function htmlForm(letter: Letter, subject: string): string {
                     <h1 style="margin:0 0 16px;${type('h1', 'text', 600)}">${heading}</h1>
                     ${message.map((part) => (typeof part === 'string' ? paragraph(part) : list(part)))}
                     ${button} ${questions}
+                    ${signed && html`<p style="margin:0;${type('h3', 'text')}">${signed.map((line, i) => html`${i > 0 && html`<br />`}${line}`)}</p>`}
                     ${foot !== undefined && html`<p style="margin:24px 0 0;padding:16px 0 0;border-top:1px solid ${light('border')};${type('body', 'text-muted')}">${foot}</p>`}
                   </td>
                 </tr>
@@ -144,14 +148,15 @@ function htmlForm(letter: Letter, subject: string): string {
 
 /**
  * A letter in its two forms. Its one address is on `site`, the app's own: a letter that would send
- * a person anywhere else is not written.
+ * a person anywhere else is not written. A letter with no button needs no site.
  */
 export function letterForms(
   letter: Letter,
   subject: string,
-  site: string,
+  site?: string,
 ): { text: string; html: string } {
-  if (letter.action !== undefined && new URL(letter.action.url).origin !== new URL(site).origin) {
+  const { action } = letter;
+  if (action && (site === undefined || new URL(action.url).origin !== new URL(site).origin)) {
     throw new Error('a letter’s button opens the app’s own site only');
   }
   return { text: textForm(letter), html: htmlForm(letter, subject) };

@@ -1,6 +1,7 @@
 import type { InvitationFacts } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
+import { safeReturnPath } from '../session-gate';
 import { expectSameLetter } from '../../tests/support/letter';
 import {
   accountChangeMail,
@@ -10,63 +11,102 @@ import {
   type AccountChange,
 } from './mail-copy';
 
+const FOOT =
+  'Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.';
+const FORGOT = `"${en.auth.signIn.forgot}" on the sign-in page`;
+const meena = { email: 'meena@shakti.test', name: 'Meena Kumari' };
+// 21:40 UTC is 03:10 the next day in India.
+const at = new Date('2026-11-29T21:40:00Z');
+
 describe('twoFactorResetMail', () => {
-  it('greets the user by name, tells them what to do next and names no one else', () => {
-    const mail = twoFactorResetMail({ email: 'meena@shakti.test', name: 'Meena' });
+  it('says what was reset and when, what to do now, and names no one else', () => {
+    const mail = twoFactorResetMail(meena, at);
     expect(mail.to).toBe('meena@shakti.test');
     expect(mail.subject).toBe('Your Shakti Prime authenticator app was reset');
-    expect(mail.text).toMatch(/^Hello Meena,\n\n/);
-    expect(mail.text).toContain('Sign in again with your password');
-    expect(mail.text).toContain("If you didn't ask for this, tell your manager today.");
-    expect(mail.text).not.toMatch(/\{|\}/);
+    expect(mail.text).toBe(`Shakti Prime
+
+Meena, your authenticator app was reset
+
+An Executive reset the authenticator app of your Shakti Prime account on 30-11-2026 03:10 (India time). You have been signed out everywhere, and the earlier codes no longer work.
+
+What to do now
+Sign in again with your password. Set up the authenticator app on your phone when Shakti Prime asks you to.
+
+If you did not ask for this
+Tell your manager today.
+
+${FOOT}`);
+    expectSameLetter(mail);
   });
 });
 
 describe('accountChangeMail (SR1-M2)', () => {
-  const KINDS: readonly AccountChange[] = [
-    'passwordChanged',
-    'passwordReset',
-    'authenticatorSetUp',
-    'backupCodesNew',
-    'authenticatorCodeReused',
-  ];
+  const YOU = 'If it was you\nThere is nothing to do.';
+  const NOT_YOU = `If it was not you\nTell your manager today, and choose a new password with ${FORGOT}.`;
+  const NOTICES: Record<AccountChange, { subject: string; heading: string; says: string[] }> = {
+    passwordChanged: {
+      subject: 'Your Shakti Prime password was changed',
+      heading: 'Meena, your password was changed',
+      says: [
+        'was changed on 30-11-2026 03:10 (India time) by someone who was signed in',
+        YOU,
+        NOT_YOU,
+      ],
+    },
+    passwordReset: {
+      subject: 'A new Shakti Prime password was chosen from a link',
+      heading: 'Meena, a new password was chosen from a link',
+      says: [
+        'on 30-11-2026 03:10 (India time), with a link sent to this email address',
+        YOU,
+        NOT_YOU,
+      ],
+    },
+    authenticatorSetUp: {
+      subject: 'An authenticator app was set up for Shakti Prime',
+      heading: 'Meena, an authenticator app was set up',
+      says: [
+        'on 30-11-2026 03:10 (India time), with new backup codes',
+        YOU,
+        `so an Executive can reset the app. Then choose a new password with ${FORGOT}.`,
+      ],
+    },
+    backupCodesNew: {
+      subject: 'New Shakti Prime backup codes were made',
+      heading: 'Meena, new backup codes were made',
+      says: ['on 30-11-2026 03:10 (India time). The earlier codes no longer work.', YOU, NOT_YOU],
+    },
+    authenticatorCodeReused: {
+      subject: 'A Shakti Prime authenticator code was used twice',
+      heading: 'Meena, an authenticator code was used twice',
+      says: [
+        'used twice within two minutes',
+        'The second time was on 30-11-2026 03:10 (India time), and it was refused.',
+        'If you pressed the button twice\nThere is nothing to do.',
+        `If you did not\nSomeone may know your password. Choose a new one with ${FORGOT}, and tell your manager today.`,
+      ],
+    },
+  };
+  const KINDS = Object.keys(NOTICES) as AccountChange[];
 
-  it('says what changed, when in India time, and what to do if it was not them', () => {
-    // 21:40 UTC is 03:10 the next day in IST.
-    const at = new Date('2026-11-29T21:40:00Z');
-    for (const kind of KINDS) {
-      const mail = accountChangeMail(kind, { email: 'meena@shakti.test', name: 'Meena' }, at);
-      expect(mail.to).toBe('meena@shakti.test');
-      expect(mail.text).toMatch(/^Hello Meena,\n\n/);
-      expect(mail.text).toContain('on 30-11-2026 03:10 (India time)');
-      expect(mail.text).toContain('tell your manager today');
-      expect(mail.text).toContain('"Forgot your password?"');
-      expect(mail.text).not.toMatch(/\{|\}|http/);
-    }
-    expect(
-      KINDS.map(
-        (kind) => accountChangeMail(kind, { email: 'a@shakti.test', name: 'A' }, at).subject,
-      ),
-    ).toEqual([
-      'Your Shakti Prime password was changed',
-      'A new Shakti Prime password was chosen',
-      'An authenticator app was set up for Shakti Prime',
-      'New Shakti Prime backup codes were made',
-      'A Shakti Prime authenticator code was used twice',
-    ]);
+  it.each(KINDS)('says what changed, when in India time, and what to do: %s', (kind) => {
+    const { subject, heading, says } = NOTICES[kind];
+    const mail = accountChangeMail(kind, meena, at);
+    expect(mail.to).toBe('meena@shakti.test');
+    expect(mail.subject).toBe(subject);
+    expect(mail.text.startsWith(`Shakti Prime\n\n${heading}\n\n`)).toBe(true);
+    for (const words of says) expect(mail.text).toContain(words);
+    expect(mail.text).toContain('ell your manager today');
+    expect(mail.text.endsWith(`\n\n${FOOT}`)).toBe(true);
+    // No link, code or secret, and no word left open (ASVS 2.5.5, 2.8.5).
+    expect(mail.text).not.toMatch(/\{|\}|http|\d{6}/);
+    expectSameLetter(mail);
   });
 
-  it('tells a person whose code was used twice what it may mean, with no code in it (ASVS 2.8.5)', () => {
-    const at = new Date('2026-11-29T21:40:00Z');
-    const mail = accountChangeMail(
-      'authenticatorCodeReused',
-      { email: 'm@shakti.test', name: 'M' },
-      at,
-    );
-    expect(mail.text).toContain('used twice within two minutes');
-    expect(mail.text).toContain('If you pressed the button twice, there is nothing to do.');
-    expect(mail.text).toContain('someone may know your password');
-    expect(mail.text).not.toMatch(/\d{6}/);
+  it('tells the five apart by the subject and by the heading', () => {
+    const mails = KINDS.map((kind) => accountChangeMail(kind, meena, at));
+    expect(new Set(mails.map((m) => m.subject)).size).toBe(KINDS.length);
+    expect(new Set(mails.map((m) => m.text.split('\n')[2])).size).toBe(KINDS.length);
   });
 });
 
@@ -87,7 +127,7 @@ describe('passwordLinkMail', () => {
   };
 
   it('says who invited the person, for which companies and as what, how long the link works and what to do after', () => {
-    const mail = passwordLinkMail(link, 'invited', facts);
+    const mail = passwordLinkMail(link, { kind: 'invited', facts });
     expect(mail.subject).toBe('Asha Verma invited you to Shakti Prime');
     expect(mail.text).toBe(`Shakti Prime
 
@@ -114,14 +154,17 @@ Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to th
   });
 
   it('names the role company by company when it is not the same everywhere', () => {
-    const mail = passwordLinkMail(link, 'invited', {
-      invitedBy: 'Asha Verma',
-      companies: [
-        { name: 'Shakti Supreme', role: 'tele_caller_lc' },
-        { name: 'Shakti Motor Pumps', role: 'store_manager' },
-        { name: 'Agro Solar Hub', role: 'tele_caller_lc' },
-        { name: 'RCREF', role: 'hr_admin' },
-      ],
+    const mail = passwordLinkMail(link, {
+      kind: 'invited',
+      facts: {
+        invitedBy: 'Asha Verma',
+        companies: [
+          { name: 'Shakti Supreme', role: 'tele_caller_lc' },
+          { name: 'Shakti Motor Pumps', role: 'store_manager' },
+          { name: 'Agro Solar Hub', role: 'tele_caller_lc' },
+          { name: 'RCREF', role: 'hr_admin' },
+        ],
+      },
     });
     expect(mail.text).toContain(
       'the daily work of Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF.',
@@ -136,12 +179,15 @@ RCREF: HR Admin
     const [one] = facts.companies;
     if (one === undefined) throw new Error('a company');
     expect(
-      passwordLinkMail(link, 'invited', { invitedBy: 'Asha Verma', companies: [one] }).text,
+      passwordLinkMail(link, {
+        kind: 'invited',
+        facts: { invitedBy: 'Asha Verma', companies: [one] },
+      }).text,
     ).toContain('Your role is Accounts.');
   });
 
   it('says the same without an inviter when an invited person asks for the link again', () => {
-    const mail = passwordLinkMail(link, 'invited');
+    const mail = passwordLinkMail(link, { kind: 'invited' });
     expect(mail.subject).toBe('Your Shakti Prime sign-in');
     expect(mail.text).toContain('Meena, your sign-in is ready');
     expect(mail.text).toContain('This works once, for one day: until 24-12-2026 11:20');
@@ -153,37 +199,81 @@ RCREF: HR Admin
     ['an invitation', facts],
     ['an invitation without its inviter', undefined],
   ])('sets %s as a letter too, with the same words and the same one address', (_, given) => {
-    const mail = passwordLinkMail(link, 'invited', given);
+    const mail = passwordLinkMail(link, { kind: 'invited', facts: given });
     expectSameLetter(mail, link.url);
   });
 
   it('keeps a name with markup in it as text', () => {
     const mail = passwordLinkMail(
       { ...link, user: { ...link.user, name: '<b>Meena</b>' } },
-      'invited',
-      { ...facts, invitedBy: '<a href="https://elsewhere.example">Asha</a>' },
+      {
+        kind: 'invited',
+        facts: { ...facts, invitedBy: '<a href="https://elsewhere.example">Asha</a>' },
+      },
     );
     expect(mail.html).toContain('&lt;b&gt;Meena&lt;/b&gt;, your sign-in is ready');
     expect(mail.html?.match(/<a\s/g)).toHaveLength(1);
     expect(mail.html).not.toContain('href="https://elsewhere');
   });
 
-  it('keeps a new password to its own words', () => {
-    const mail = passwordLinkMail(link, 'reset');
+  it('says when a new password was asked for, until when the link works, and what to do if it was not them', () => {
+    const askedAt = new Date('2026-12-24T04:50:00Z');
+    const mail = passwordLinkMail(link, { kind: 'reset', askedAt });
     expect(mail.subject).toBe('Choose a new Shakti Prime password');
-    expect(mail.text).toContain('The link works for one hour');
+    expect(mail.text).toBe(`Shakti Prime
+
+Meena, choose a new password
+
+Someone asked for a new password for your Shakti Prime account on 24-12-2026 10:20 (India time).
+
+Choose a new password:
+${link.url}
+This works once, for one hour: until 24-12-2026 11:20 (India time). Only the newest link works.
+
+If the link has stopped working
+Open bos.shakti.test, press "${en.app.staffSignIn}", then "${en.auth.signIn.forgot}", and type this email address. A new link comes to you.
+
+If you did not ask for this
+You can ignore this email. Your password stays as it is.
+
+${FOOT}`);
+    expectSameLetter(mail, link.url);
   });
 });
 
 describe('signInAttemptsMail', () => {
-  it('gives the time and the screen where a password is changed, by the names the screen shows', () => {
-    const mail = signInAttemptsMail(
-      { email: 'meena@shakti.test', name: 'Meena' },
-      new Date('2026-11-29T21:40:00Z'),
-    );
-    expect(mail.text).toContain('the last on 30-11-2026 03:10 (India time)');
-    expect(mail.text).toContain(`open "${en.shell.profileMenu}" at the top right`);
-    expect(mail.text).toContain(`choose "${en.shell.changePassword}"`);
-    expect(mail.text).not.toContain('home screen');
+  const site = 'https://bos.shakti.test';
+  const button = `${site}/sign-in?returnTo=%2Fsettings%2Fprofile%23change-password`;
+
+  it('gives the time of the last try, a button to the box for a new password, and what to do', () => {
+    const mail = signInAttemptsMail(meena, at, site);
+    expect(mail.subject).toBe('Someone typed a wrong password for your Shakti Prime account');
+    expect(mail.text).toBe(`Shakti Prime
+
+Meena, was this you?
+
+A wrong password was typed several times for your Shakti Prime account. The last time was on 30-11-2026 03:10 (India time).
+
+Change my password:
+${button}
+Sign in first. The box to change it is on the page that opens.
+
+If it was you
+There is nothing to do.
+
+If it was not you
+Change your password now, and tell your manager today.
+
+To find the box yourself
+Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then open the menu of your account and choose "${en.shell.changePassword}".
+
+${FOOT}`);
+    expectSameLetter(mail, button);
+  });
+
+  it('goes to the person’s own page through the sign-in, whatever path the site is given with', () => {
+    const to = new URL(button);
+    expect(safeReturnPath(to.searchParams.get('returnTo') ?? '')).toMatch(/^\/settings\/profile/);
+    expect(signInAttemptsMail(meena, at, `${site}/api/auth`).text).toContain(`\n${button}\n`);
   });
 });
