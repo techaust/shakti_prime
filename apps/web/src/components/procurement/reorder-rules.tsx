@@ -37,10 +37,11 @@ export function ReorderRules({
   const t = useTranslations('inventory.reorderRules');
   const [rules, setRules] = useState(initial);
   const save = useCommand(setReorderRule);
-  const remove = useCommand(removeReorderRule);
   const reload = useQuery<ReorderRuleRowDto[]>();
   const failure = save.failure ?? reload.failure;
   const [removing, setRemoving] = useState<ReorderRuleRowDto | undefined>();
+  // Named by its rule, so one rule's failed removal is neither shown nor sent again for another.
+  const remove = useCommand(removeReorderRule, removing?.id);
   const removeButtons = useFocusTargets<string>();
   const heading = useRef<HTMLHeadingElement>(null);
 

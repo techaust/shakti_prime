@@ -8,9 +8,8 @@ import { Time } from '../dispatch/dispatch-table';
 import { ScrollTable } from '../home/scroll-table';
 
 /**
- * A list of returns (docs/03-roadmap-appendix/phase3.md §9.1): each
- * return's number and kind, what it came from, its hub, how much, its state and when it was made.
- * No value or cost.
+ * A list of returns (docs/03-roadmap-appendix/phase3.md §9.1): each return's number and kind, what
+ * it came from, its hub, how much, its state and when it was made. No value or cost.
  */
 export function ReturnTable({
   rows,

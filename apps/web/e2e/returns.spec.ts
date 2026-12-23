@@ -15,7 +15,8 @@ import { RETURNS_IDS, RETURNS_JOURNEY } from './support/users';
 // passes one serial to storage and writes the other off; logs leftovers from the dispatch; a later
 // dispatch suggests them, takes them and leaves; goods go back to the supplier from a receipt; an
 // order wholly returned is cancelled by the General Manager; and a Store Manager reaches the
-// oldest return and sees returns and leftover stock with no value. The steps run in order, each project on its own fixtures.
+// oldest return and sees returns and leftover stock with no value. The steps run in order, each
+// project on its own fixtures.
 
 test.describe.configure({ mode: 'serial' });
 

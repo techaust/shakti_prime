@@ -362,7 +362,8 @@ function withRates(
 /**
  * The order sheet: the order and its lines for every reader; for a holder of
  * `procurement.rate.read`, each line's rate and amount, the order's tax split and totals by the
- * tax engine, and what keeps them from approving a draft. A reader without the grant gets the shape without values, built without reading them.
+ * tax engine, and what keeps them from approving a draft. A reader without the grant gets the shape
+ * without values, built without reading them.
  */
 export async function getPurchaseOrder(
   ctx: QueryContext,
