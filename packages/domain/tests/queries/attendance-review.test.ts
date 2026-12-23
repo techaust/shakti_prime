@@ -67,8 +67,17 @@ async function person(role: RoleKey, label: string, manager: string | null = nul
   return { principal: await createTestPrincipal(role, [E], { id: user.id }), employeeId, name };
 }
 
-async function checkIn(who: Person, at: string, type = 'office_in', needsReview = false) {
+async function checkIn(
+  who: Person,
+  at: string,
+  type = 'office_in',
+  needsReview = false,
+  unplaced = false,
+) {
   const [event, selfie] = [newId(), newId()];
+  const [lat, lng, accuracy, distance] = unplaced
+    ? [null, null, null, null]
+    : [28.0229, 73.3119, 10, needsReview ? 900 : 5];
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
@@ -78,8 +87,8 @@ async function checkIn(who: Person, at: string, type = 'office_in', needsReview 
       await tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat,
                  lng, accuracy_m, distance_m, within_geofence, needs_review, selfie_file_id,
                  created_by)
-               values (${event}, ${E}, ${who.employeeId}, ${type}, ${`${at}+05:30`}, 28.0229,
-                       73.3119, 10, ${needsReview ? 900 : 5}, ${!needsReview}, ${needsReview},
+               values (${event}, ${E}, ${who.employeeId}, ${type}, ${`${at}+05:30`}, ${lat},
+                       ${lng}, ${accuracy}, ${distance}, ${!needsReview}, ${needsReview},
                        ${selfie}, ${who.principal.id})`;
     }),
   );
@@ -152,7 +161,7 @@ beforeAll(async () => {
   askerWaiting = await checkIn(asker, '2026-10-08 09:30:00', 'office_in', true);
   strangerWaiting = await checkIn(stranger, '2026-10-08 09:30:00', 'office_in', true);
   leadWaiting = await checkIn(lead, '2026-10-08 09:30:00', 'office_in', true);
-  reportWaiting = await checkIn(report, '2026-10-08 09:30:00', 'office_in', true);
+  reportWaiting = await checkIn(report, '2026-10-08 09:30:00', 'office_in', true, true);
   askerFix = await regularisation(asker, '2026-10-07');
   strangerFix = await regularisation(stranger, '2026-10-07');
 });
@@ -174,6 +183,14 @@ describe('readMyAttendanceMonth', () => {
     expect(day('2026-10-08')).toMatchObject({
       status: 'waiting_review',
       marks: ['outside_geofence'],
+    });
+    // The engineer's phone sent no place: the day says that, not that they were away.
+    const unplaced = await read(report.principal, (ctx) =>
+      readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
+    );
+    expect(unplaced.days.find((d) => d.date === '2026-10-08')).toMatchObject({
+      status: 'waiting_review',
+      marks: ['no_place'],
     });
     expect(day('2026-10-11')?.status).toBe('weekly_off');
     expect(month.totals).toMatchObject({ late: 1, waitingReview: 1 });
@@ -271,7 +288,13 @@ describe('listCheckInsToReview', () => {
     const pmRows = await pages(pm.principal, (ctx, cursor) =>
       listCheckInsToReview(ctx, { entityId: E, cursor }),
     );
-    expect(find(pmRows, reportWaiting.event)?.canDecide).toBe(true);
+    // Sent with no place: it waits for the decision like any other, saying neither distance nor fix.
+    expect(find(pmRows, reportWaiting.event)).toMatchObject({
+      canDecide: true,
+      placeName: null,
+      distanceM: null,
+      accuracyM: null,
+    });
   });
 
   it('HR decides for anyone and alone sees the selfie', async () => {

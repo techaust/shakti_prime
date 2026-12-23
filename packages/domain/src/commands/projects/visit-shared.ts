@@ -71,6 +71,18 @@ export async function visitProjects(tx: RequestTx): Promise<VisitProject[]> {
   }));
 }
 
+/**
+ * Holds the project's picks for the rest of the transaction, so of two picks at once, of one offer
+ * or of two, in one chat or in two of the customer's, the second waits and then reads what the
+ * first left. Taken before the pick's first check: every statement sees only what was committed
+ * when it began, so checks made on both sides of the other's commit would contradict each other.
+ */
+export async function lockVisitPicks(tx: RequestTx, projectId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`visit-picks:${projectId}`}, 0))`,
+  );
+}
+
 /** The project the tool may offer a visit to now, or `visit_project_missing`. */
 export async function requireVisitProject(tx: RequestTx, projectId: string): Promise<VisitProject> {
   const found = (await visitProjects(tx)).find((p) => p.projectId === projectId);
