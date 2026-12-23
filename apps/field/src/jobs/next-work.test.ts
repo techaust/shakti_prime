@@ -333,6 +333,63 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
     'waits: visit',
   ],
 
+  // A visit of a day that has passed is not over until it is marked.
+  [
+    'yesterday’s visit not marked done, its step waiting for the sign-off',
+    job({
+      milestones: INSTALL,
+      checklists: [checklist('install')],
+      inspections: [check('install', 'submitted')],
+      slots: [visit('install', -24)],
+    }),
+    'visit done: visit install',
+  ],
+  [
+    'yesterday’s visit not marked done, with its own work still to do',
+    job({
+      milestones: INSTALL,
+      checklists: [checklist('install')],
+      slots: [visit('install', -24)],
+    }),
+    'checklist install',
+  ],
+  [
+    'the visit of a step that is over not marked done, with the next step’s work open',
+    job({
+      milestones: INSTALL,
+      checklists: [checklist('install')],
+      slots: [visit('survey', -24)],
+    }),
+    'visit done: visit survey',
+  ],
+  [
+    'the same, with a visit today: today’s work is first',
+    job({
+      milestones: INSTALL,
+      checklists: [checklist('install')],
+      slots: [visit('survey', -24), visit('install', 2)],
+    }),
+    'checklist install',
+  ],
+  [
+    'two visits left open: the older one first',
+    job({ slots: [visit('b', -24), visit('a', -48)] }),
+    'visit done: visit a',
+  ],
+  [
+    'yesterday’s visit not marked done, and the next one later today',
+    job({ slots: [visit('b', -24), visit('a', 2)] }),
+    'visit done: visit b',
+  ],
+  [
+    'yesterday’s visit marked done on the phone, waiting to be sent',
+    job({
+      slots: [visit('a', -24)],
+      waiting: [waiting('projects.slot.done', 'visit a')],
+    }),
+    'waits: office',
+  ],
+
   // 7. What the job waits for.
   [
     "the material's step before any has left the store",
@@ -375,6 +432,14 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
     'a net meter visit of the scheme next week',
     job({ slots: [visit(null, 7 * 24, { subsidyStage: 'net_metering' })] }),
     'waits: visit',
+  ],
+  [
+    'the scheme’s survey visit of yesterday, never marked, its survey sent',
+    job({
+      slots: [visit(null, -24, { subsidyStage: 'survey' })],
+      surveys: [survey('submitted')],
+    }),
+    'visit done: visit null',
   ],
   ['a job of the scheme with nothing booked', job({}), 'waits: office'],
 ];

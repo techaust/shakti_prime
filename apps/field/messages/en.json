@@ -25,7 +25,7 @@
     "submit": "Continue",
     "pending": "Checking…",
     "sixDigits": "Type the 6 digits of the code from your authenticator app.",
-    "askSignOutWhy": "What is not sent yet stays on this phone and is sent once you sign in here again."
+    "askSignOutWhy": "What is not sent yet stays on this phone and is sent once you sign in here again. A form you have not finished is kept here for 30 days, and nobody else can see it."
   },
   "unlock": {
     "chooseTitle": "Choose a PIN",
@@ -84,10 +84,12 @@
     "noSignal": "No signal",
     "kept": "{count, plural, one {# change is} other {# changes are}} kept on this phone.",
     "nothingKept": "You can go on working. What you do is kept on this phone.",
-    "openKept": "Opens Settings, where what waits is listed",
+    "openKept": "Opens the list of what this phone keeps",
     "directionsTo": "Directions to {place}",
     "openJobOf": "Open the job of {place}",
-    "notReachedTitle": "Nothing from the office yet"
+    "notReachedTitle": "Nothing from the office yet",
+    "visitLeft": "A visit is not marked done",
+    "visitWasOn": "{place}. It was on {day}."
   },
   "settings": {
     "title": "Settings",
@@ -106,6 +108,7 @@
     "lastSent": "Last sent",
     "alerts": "Alerts",
     "allSent": "All sent",
+    "seeKept": "See what waits, one by one",
     "waiting": "{count, plural, one {# waits} other {# wait}} to be sent",
     "neverSent": "Nothing sent yet",
     "alertsOn": "On",
@@ -538,7 +541,9 @@
       "materialWhy": "Nothing has left the store for this job yet.",
       "visit": "Your next visit is booked",
       "office": "Nothing for you to do now",
-      "officeWhy": "The office books the next visit, and it shows on Today."
+      "officeWhy": "The office books the next visit, and it shows on Today.",
+      "visitPassed": "Your visit of {day} is not marked done yet.",
+      "visitOfDone": "Now: mark the visit of {day} done"
     },
     "aJob": "Job",
     "missingWhy": "It may have been given to someone else. Your work that was not sent yet is kept on this phone.",
@@ -921,8 +926,9 @@
   "kept": {
     "title": "Kept on this phone",
     "sub": "{changes} and {photos} for the office.",
-    "changes": "{count, plural, =0 {No changes} one {# change} other {# changes}}",
-    "photos": "{count, plural, =0 {no photos} one {# photo} other {# photos}}",
+    "subOne": "{what} for the office.",
+    "changes": "{count, plural, one {# change} other {# changes}}",
+    "photos": "{count, plural, one {# photo} other {# photos}}",
     "lastSent": "Last sent to the office {when}.",
     "neverSent": "Nothing was sent from this phone yet.",
     "safe": "Nothing is lost",

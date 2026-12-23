@@ -18,6 +18,7 @@ import {
   PERSON,
   projectRecord,
   siteRecord,
+  slotRecord,
   stepRecord,
   type FakeOffice,
 } from '../test/fake-office';
@@ -78,15 +79,44 @@ interface Job {
   no: string;
 }
 
-/** A job with an installation checklist, a delivery on the way and a handover step. */
-function putJob(office: FakeOffice, projectNo: string, customerName: string): Job {
+/** A job at its handover, with a visit for it that has begun or none, and nothing on its way. */
+function putAtHandover(office: FakeOffice, job: Job, visit: boolean): void {
+  for (const [i, key] of ['survey', 'install'].entries()) {
+    office.put('project_milestones', officeId(), {
+      ...stepRecord(job.id, i + 1, key),
+      state: 'done',
+      doneAt: '2026-11-20T04:30:00.000Z',
+    });
+  }
+  const handover = officeId();
+  office.put('project_milestones', handover, stepRecord(job.id, 3, 'handover'));
+  if (!visit) return;
+  const begun = new Date(Date.now() - 60_000).toISOString();
+  office.put('schedule_slots', officeId(), slotRecord(job.id, handover, begun));
+}
+
+/** A job with an installation checklist, a delivery on the way and a handover that is booked. */
+function putJob(
+  office: FakeOffice,
+  projectNo: string,
+  customerName: string,
+  handover?: { visit: boolean },
+): Job {
   const siteId = officeId();
   const id = officeId();
   office.put('customer_sites', siteId, siteRecord(officeId()));
   office.put('projects', id, { ...projectRecord(siteId), projectNo, customerName });
+  if (handover !== undefined) {
+    putAtHandover(office, { id, no: projectNo }, handover.visit);
+    return { id, no: projectNo };
+  }
   office.put('project_milestones', officeId(), stepRecord(id, 1, 'survey'));
   office.put('project_milestones', officeId(), stepRecord(id, 2, 'install'));
-  office.put('project_milestones', officeId(), stepRecord(id, 3, 'handover'));
+  // The office has booked its handover, so the customer can be asked to sign from now on.
+  const handed = officeId();
+  office.put('project_milestones', handed, stepRecord(id, 3, 'handover'));
+  const booked = new Date(Date.now() + 5 * 24 * 60 * 60_000).toISOString();
+  office.put('schedule_slots', officeId(), slotRecord(id, handed, booked));
   office.put('material_issues', officeId(), {
     ...materialRecord(id),
     challanNo: `CH/${projectNo.slice(-4)}`,
@@ -94,11 +124,12 @@ function putJob(office: FakeOffice, projectNo: string, customerName: string): Jo
   return { id, no: projectNo };
 }
 
-async function twoJobs() {
+/** `handover`: both jobs stand at their handover, the first with a visit or without. */
+async function twoJobs(handover?: { visit: boolean }) {
   const office = fakeOffice();
   office.put('reference', '00000000-0000-7000-8000-000000000002', companyRecord());
-  const a = putJob(office, A, 'Bhanwar Lal');
-  const b = putJob(office, B, 'Kamla Devi');
+  const a = putJob(office, A, 'Bhanwar Lal', handover);
+  const b = putJob(office, B, 'Kamla Devi', handover && { visit: false });
   const checklist = checklistRecord(officeId(), 'install');
   const items = checklist.items as Record<string, unknown>[];
   items.push({ key: 'depth', label: 'Pump depth', kind: 'number', min: 1, max: 300 });
@@ -120,6 +151,8 @@ type Opened = Awaited<ReturnType<typeof twoJobs>>;
 const shown = (no: string) => cutAtLastPart(whole(no));
 
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+
+const pressRadio = (name: string) => fireEvent.press(screen.getByRole('radio', { name }));
 
 /** The way back above the title, to the job by its customer, and from the job to Today. */
 const BACK = new RegExp(`^${t('jobs.backTo', { place: '(Bhanwar|Kamla|Today)' })}`);
@@ -353,7 +386,322 @@ describe('two jobs, one phone', () => {
   );
 });
 
+/** The customer signs on the page that is open, and it is kept. */
+async function sign(name: string): Promise<void> {
+  await fireEvent.changeText(await screen.findByLabelText(t('signature.name')), name);
+  await drawLine(screen.getByLabelText(t('signature.pad')));
+  await press(t('signature.accept'));
+  await screen.findByText(t('signature.signedWaits'));
+}
+
+const goTo = (place: '/check-in' | '/expenses' | '/settings') =>
+  act(() => {
+    router.navigate(place);
+  });
+/** A new claim's first spend, with only its amount typed: it stays on the phone. */
+async function openSpend(): Promise<void> {
+  await goTo('/expenses');
+  await fireEvent.press(await screen.findByRole('button', { name: t('expenses.newClaim') }));
+  await fireEvent.changeText(await screen.findByLabelText(t('expenses.amount')), '640');
+}
+
+/**
+ * Every question and sheet of the app but the one that signs out over the authenticator code, where
+ * no job shows: how it is opened on the first job, and its words.
+ */
+const ASKED: Record<
+  string,
+  {
+    handover?: { visit: boolean };
+    open: (a: Job) => Promise<void>;
+    says: string;
+    /** The place of the bar it was opened on, when that is no job's page. */
+    place?: '/check-in' | '/expenses' | '/settings';
+  }
+> = {
+  'the person checked out': {
+    open: async () => {
+      await goTo('/check-in');
+      await fireEvent.press(await screen.findByRole('button', { name: t('checkIn.takePhoto') }));
+      await press('shutter');
+      await waitFor(async () => {
+        expect(await inputs('hr.attendance.check_in')).toHaveLength(1);
+      });
+      await fireEvent.press(await screen.findByRole('button', { name: t('checkIn.checkOut') }));
+    },
+    says: t('checkIn.askOut'),
+    place: '/check-in',
+  },
+  'the sheet of what a spend also offers': {
+    open: async () => {
+      await openSpend();
+      await press(t('expenses.moreForSpend'));
+    },
+    says: t('parts.close'),
+    place: '/expenses',
+  },
+  'a spend removed': {
+    open: async () => {
+      await openSpend();
+      await press(t('expenses.moreForSpend'));
+      await press(t('expenses.removeLine'));
+    },
+    says: t('expenses.askRemove'),
+    place: '/expenses',
+  },
+  'a step marked done': {
+    handover: { visit: false },
+    open: async (a) => {
+      await openJob(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      await press(t('jobs.backToJob'));
+      await fireEvent.press(await screen.findByRole('button', { name: t('jobs.markDone') }));
+    },
+    says: t('jobs.askStep', { step: t('jobs.stepNames.handover') }),
+  },
+  'a visit marked done': {
+    handover: { visit: true },
+    open: (a) => openJob(a, t('jobs.markVisitDone')),
+    says: t('jobs.askVisit'),
+  },
+  'the sheet of what a job also offers': {
+    open: async (a) => {
+      await fireEvent.press(await screen.findByRole('button', { name: new RegExp(a.no) }));
+      await fireEvent.press(await screen.findByRole('button', { name: t('jobs.more') }));
+    },
+    says: t('parts.close'),
+  },
+  'a checklist sent': {
+    open: async (a) => {
+      await openJob(a, WORK.checklist);
+      await fireEvent.changeText(await screen.findByLabelText('Pump depth'), '45');
+      await pressRadio(t('checklist.yes'));
+      await press(TAKE.checklist);
+      await press('shutter');
+      await screen.findByText(t('checklist.photos', { count: 1 }));
+      await press(t('checklist.submit'));
+    },
+    says: t('checklist.askSend'),
+  },
+  'a photo of a checklist taken off': {
+    open: async (a) => {
+      await openJob(a, WORK.checklist);
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
+      await press('shutter');
+      await screen.findByText(t('checklist.photos', { count: 1 }));
+      await press(t('photos.removeNamed', { photo: t('photos.number', { number: 1 }) }));
+    },
+    says: t('photos.askRemoveTitle'),
+  },
+  'a survey submitted': {
+    open: async (a) => {
+      await openJob(a, WORK.survey);
+      for (const field of await screen.findAllByLabelText(/, in |^Water|^Drop|^Outlet|^Pipe/)) {
+        if (field.type === 'TextInput') await fireEvent.changeText(field, '20');
+      }
+      for (const choice of ['pumpType.submersible', 'drive.grid', 'pipeMaterial.hdpe'] as const) {
+        await pressRadio(t(`survey.choices.${choice}`));
+      }
+      await press(t('survey.submit'));
+    },
+    says: t('survey.askSubmit'),
+  },
+  'a photo of a survey taken off': {
+    open: async (a) => {
+      await openJob(a, WORK.survey);
+      const level = t('survey.fields.staticLevelM');
+      await fireEvent.changeText(await screen.findByLabelText(level), '9');
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
+      await press('shutter');
+      const photo = t('photos.number', { number: 1 });
+      await screen.findByText(photo);
+      await press(t('photos.removeNamed', { photo }));
+    },
+    says: t('photos.askRemoveTitle'),
+  },
+  'the photo of a delivery taken off': {
+    open: async (a) => {
+      await openJob(a, WORK.material);
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
+      await press('shutter');
+      await screen.findByText(t('material.photoTaken'));
+      await press(t('photos.removeNamed', { photo: t('material.photoOf') }));
+    },
+    says: t('photos.askRemoveTitle'),
+  },
+  'a signature cleared': {
+    handover: { visit: false },
+    open: async (a) => {
+      await openJob(a, WORK.signature);
+      await drawLine(await screen.findByLabelText(t('signature.pad')));
+      await press(t('signature.clear'));
+    },
+    says: t('signature.askClear'),
+  },
+  'a signature taken again': {
+    handover: { visit: false },
+    open: async (a) => {
+      await openJob(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      await press(t('signature.again'));
+    },
+    says: t('signature.askAgain'),
+  },
+  'the phone signed out': {
+    open: async () => {
+      await act(() => {
+        router.navigate('/settings');
+      });
+      await fireEvent.press(await screen.findByRole('button', { name: t('settings.signOut') }));
+    },
+    says: t('settings.askSignOut'),
+    place: '/settings',
+  },
+};
+
+describe('what is open when an alert opens another job', () => {
+  const asked = (says: string) => screen.queryAllByText(says, { includeHiddenElements: true });
+  for (const [what, { handover, open, says, place }] of Object.entries(ASKED)) {
+    it(
+      `closes, and is asked of neither job: ${what}`,
+      async () => {
+        const { a, b, office, phone } = await twoJobs(handover);
+        office.setOnline(false);
+        await open(a);
+        expect(await screen.findByText(says)).toBeTruthy();
+        // What is typed in a survey is handed over as it is left; nothing that was asked is done.
+        const done = async () =>
+          (await outbox()).map((r) => r.name).filter((name) => name !== 'projects.survey.save');
+        const before = await done();
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        expect(asked(says)).toHaveLength(0);
+        for (const yes of [
+          t('jobs.askYes'),
+          t('photos.removeYes'),
+          t('settings.signOutYes'),
+          t('checkIn.askOutYes'),
+          t('expenses.removeYes'),
+        ]) {
+          expect(screen.queryByRole('button', { name: yes })).toBeNull();
+        }
+        // Nor does it wait on the first job for the person's next look at it.
+        await phone.tapNotice(a.id);
+        await screen.findByRole('header', { name: 'Bhanwar Lal' });
+        expect(asked(says)).toHaveLength(0);
+        if (place !== undefined) {
+          await goTo(place);
+          expect(asked(says)).toHaveLength(0);
+        }
+        expect(await done()).toEqual(before);
+      },
+      TEST_MS,
+    );
+  }
+
+  for (const [work, one, none] of [
+    ['survey', t('photos.number', { number: 1 }), t('survey.saveFirst')],
+    ['checklist', t('checklist.photos', { count: 1 }), t('checklist.noPhoto')],
+  ] as const) {
+    it(
+      `keeps a camera to the job it was opened for: ${work}`,
+      async () => {
+        const { a, b, office, phone } = await twoJobs();
+        office.setOnline(false);
+        await openJob(a, WORK[work]);
+        if (work === 'survey') {
+          const level = t('survey.fields.staticLevelM');
+          await fireEvent.changeText(await screen.findByLabelText(level), '9');
+        }
+        await fireEvent.press(await screen.findByRole('button', { name: TAKE[work] }));
+        const shutter = () => screen.queryByRole('button', { name: 'shutter' });
+        expect(shutter()).toBeTruthy();
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        expect(shutter()).toBeNull();
+        // The first job's camera is still the first job's.
+        await phone.tapNotice(a.id);
+        await screen.findByRole('header', { name: 'Bhanwar Lal' });
+        await openWork(WORK[work]);
+        await press('shutter');
+        expect(await screen.findByText(one)).toBeTruthy();
+        // Opened again there, it is not open on the second job's own page.
+        await press(TAKE[work]);
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        await openWork(WORK[work]);
+        expect(shutter()).toBeNull();
+        expect(await screen.findByText(none)).toBeTruthy();
+      },
+      TEST_MS,
+    );
+  }
+
+  it(
+    "keeps a check-in's camera to its place, and a claim's to its spend",
+    async () => {
+      const { a, b, office, phone } = await twoJobs();
+      office.setOnline(false);
+      const alert = async () => {
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      };
+      const go = (to: '/check-in' | '/expenses') =>
+        act(() => {
+          router.navigate(to);
+        });
+      await go('/check-in');
+      await fireEvent.press(await screen.findByRole('radio', { name: new RegExp(a.no) }));
+      await press(t('checkIn.takePhoto'));
+      await alert();
+      // The camera is closed, and the place still chosen: a photo of now is taken for it.
+      await go('/check-in');
+      expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      await press(t('checkIn.takePhoto'));
+      await press('shutter');
+      await waitFor(async () => {
+        expect(await inputs('hr.attendance.check_in')).toMatchObject([{ projectId: a.id }]);
+      });
+
+      await go('/expenses');
+      await fireEvent.press(await screen.findByRole('button', { name: t('expenses.newClaim') }));
+      const job = () => screen.getByRole('radio', { name: new RegExp(`^Bhanwar Lal.*${a.no}`) });
+      await fireEvent.press(job());
+      await press(t('expenses.photograph'));
+      await alert();
+      await go('/expenses');
+      expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      expect(job().props.accessibilityState).toEqual({ selected: true });
+      await press(t('expenses.photograph'));
+      await press('shutter');
+      expect(await screen.findByText(t('expenses.receiptPhoto'))).toBeTruthy();
+      expect(job().props.accessibilityState).toEqual({ selected: true });
+    },
+    TEST_MS,
+  );
+});
+
 describe("a job's work", () => {
+  it(
+    'shows the signature that is kept when a new one was begun and left',
+    async () => {
+      const { a, office } = await twoJobs({ visit: false });
+      office.setOnline(false);
+      await openJob(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      await press(t('signature.again'));
+      await press(t('signature.againYes'));
+      expect(await screen.findByLabelText(t('signature.pad'))).toBeTruthy();
+      await back();
+      await openWork(WORK.signature);
+      expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();
+      expect(screen.queryByLabelText(t('signature.pad'))).toBeNull();
+      expect(await inputs('projects.handover.sign')).toHaveLength(1);
+    },
+    TEST_MS,
+  );
+
   it(
     'says whose job it is, and Back opens that job, on the button and on the phone',
     async () => {

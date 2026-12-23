@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, AppState, View } from 'react-native';
 import { deviceCapture, type Capture } from '../capture/device';
 import { SURVEY_CHOICES, type SurveyDraft } from '../capture/draft-kinds';
@@ -71,10 +71,28 @@ interface SurveyProps {
  * offline. Each job has a form of its own (the router keeps this screen for every job).
  */
 export function SurveyScreen(props: SurveyProps) {
-  return <JobSurvey key={props.projectId} {...props} />;
+  const { projectId } = props;
+  const handOver = useRef<HandOver>(new Map());
+  const job = useRef(projectId);
+  // Another job's survey takes the place of this one: what was typed goes as if it were left.
+  useEffect(() => {
+    if (job.current === projectId) return;
+    void handOver.current.get(job.current)?.();
+    job.current = projectId;
+  }, [projectId]);
+  return <JobSurvey key={projectId} {...props} handOver={handOver} />;
 }
 
-function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }: SurveyProps) {
+/** How each job's form is handed over to be sent, by the job. */
+type HandOver = Map<string, () => Promise<boolean>>;
+
+function JobSurvey({
+  projectId,
+  onBack,
+  shown = true,
+  capture = deviceCapture,
+  handOver,
+}: SurveyProps & { handOver: RefObject<HandOver> }) {
   const engine = useSyncEngine();
   const [version, setVersion] = useState(0);
   const records = useJobRecords(engine, version);
@@ -153,6 +171,7 @@ function JobSurvey({ projectId, onBack, shown = true, capture = deviceCapture }:
   const latest = useRef(flush);
   useEffect(() => {
     latest.current = flush;
+    handOver.current.set(projectId, flush);
   });
   // Leaving the survey, for the job or another place of the app: the router keeps the screen.
   useEffect(() => {

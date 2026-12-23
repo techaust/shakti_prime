@@ -234,6 +234,24 @@ describe('what a job offers', () => {
     expect(await offered()).toContain(t('jobs.markVisitOfDone', { day: '26-\u206011-\u20602026' }));
   });
 
+  it('says that a visit of another day is not marked done, and offers it first', async () => {
+    const day = '27-\u206011-\u20602026';
+    await showJob(await phoneWith({ visit: -24 }));
+    expect(screen.getByText(t('jobs.band.visitOfDone', { day }))).toBeTruthy();
+    // The same press as a visit of today, named by its day; it asks as that one does.
+    await fireEvent.press(screen.getByRole('button', { name: t('jobs.markVisitOfDone', { day }) }));
+    expect(screen.getByText(t('jobs.askVisit'))).toBeTruthy();
+    expect(screen.queryByText(t('jobs.band.office'))).toBeNull();
+  });
+
+  it('says it beside the work of that visit which is still to do', async () => {
+    const day = '27-\u206011-\u20602026';
+    await showJob(await phoneWith({ visit: -24, checklist: true }));
+    expect(screen.getByRole('button', { name: t('jobs.main.checklist') })).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${t('jobs.band.visitPassed', { day })}$`))).toBeTruthy();
+    expect(await offered()).toContain(t('jobs.markVisitOfDone', { day }));
+  });
+
   it('that it is no longer on the list, with the way out, when the office took it away', async () => {
     const phone = await phoneWith({});
     phone.office.remove(phone.projectId);

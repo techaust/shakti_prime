@@ -176,7 +176,6 @@ function Row({
       </View>
     </>
   );
-  const box = 'min-h-control flex-row items-center gap-3 border-b border-border py-3';
   return isOpen(row.standing) ? (
     <Pressable
       accessibilityRole="button"
@@ -184,12 +183,16 @@ function Row({
       onPress={() => {
         onOpen(row.id);
       }}
-      className={`${box} active:bg-surface-2`}
+      className="min-h-control flex-row items-center gap-3 border-b border-border py-3 active:bg-surface-2"
     >
       {inside}
     </Pressable>
   ) : (
-    <View accessible accessibilityLabel={words} className={box}>
+    <View
+      accessible
+      accessibilityLabel={words}
+      className="min-h-control flex-row items-center gap-3 border-b border-border py-3"
+    >
       {inside}
     </View>
   );

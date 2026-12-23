@@ -1,8 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { Bar } from './bar';
-import { CoveredContext } from './overlay';
+import { ShownContext } from '../navigation/shown';
+import { DayLine, DayStop } from './day-line';
+import { WellPicture } from '../jobs/well-picture';
+import { CoveredContext, Overlay } from './overlay';
 import {
   ActionRow,
   Actions,
@@ -27,12 +31,14 @@ import {
 } from './ui';
 
 let mockScale = 1;
+let mockWidth = 360;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
-  default: () => ({ width: 360, height: 800, scale: 2, fontScale: mockScale }),
+  default: () => ({ width: mockWidth, height: 800, scale: 2, fontScale: mockScale }),
 }));
 beforeEach(() => {
   mockScale = 1;
+  mockWidth = 360;
 });
 const nothing = () => undefined;
 const words = () => {
@@ -191,6 +197,61 @@ describe('rows, facts and states', () => {
   });
 });
 
+describe('a fact with a long name', () => {
+  it('keeps its value on the line: the name gives way, down to two fifths of it', async () => {
+    await render(<Fact label="Depth the pump hangs at, from the top of the casing">60</Fact>);
+    expect(StyleSheet.flatten(screen.getByText('60').props.style)).toMatchObject({
+      maxWidth: '60%',
+    });
+    const [name, value] = [/^Depth/, '60'].map(
+      (text) => screen.getByText(text).props.className as string,
+    );
+    expect(name?.split(' ')).toContain('shrink');
+    expect(value?.split(' ')).toContain('shrink-0');
+  });
+});
+
+describe('the picture of the well', () => {
+  it('has room for its words on a phone 320 wide', async () => {
+    await render(<WellPicture />);
+    /** The picture's inside at 320 px, a depth's line, gaps and number, and its word in Inter. */
+    const [inside, line, longest] = [286, 8 + 4 + 20 + 4, { Outlet: 36, 'While pumping': 84 }];
+    const placeOf = (word: string) => {
+      const words = screen.getByText(word, { includeHiddenElements: true });
+      return StyleSheet.flatten(words.parent?.props.style as StyleProp<ViewStyle>) ?? {};
+    };
+    const right = placeOf(t('survey.pictureOutlet'));
+    const left = placeOf(t('survey.picturePumping'));
+    const from = (place: unknown, margin: unknown) =>
+      (Number.parseFloat(String(place)) / 100) * inside + Number(margin);
+    expect(from(right.left, right.marginLeft) + line + longest.Outlet).toBeLessThan(inside - 4);
+    expect(from(left.right, left.marginRight) + line + longest['While pumping']).toBeLessThan(
+      inside - 4,
+    );
+  });
+});
+
+describe('a visit on the line of the day', () => {
+  it('says its hour once to a screen reader, in its own words', async () => {
+    await render(
+      <DayLine label="Today's visits">
+        <DayStop
+          hour="12:00"
+          state="next"
+          title="Installation, Dudu"
+          lines={[]}
+          words="12:00, Installation, Dudu"
+          hint="Open the job"
+          last
+          onPress={nothing}
+        />
+      </DayLine>,
+    );
+    expect(screen.getByText('12:00').props.importantForAccessibility).toBe('no');
+    expect(screen.getByRole('button', { name: '12:00, Installation, Dudu' })).toBeTruthy();
+  });
+});
+
 describe('a question', () => {
   const question = (props: Partial<Parameters<typeof Question>[0]> = {}) => (
     <Question
@@ -228,6 +289,70 @@ describe('a question', () => {
   });
 });
 
+describe('what lies on top of a screen', () => {
+  type Place = 'middle' | 'foot';
+  const top = (place: Place, shown = true, onClose: () => void = nothing) => (
+    <SafeAreaInsetsContext value={{ top: 24, bottom: 48, left: 0, right: 0 }}>
+      <ShownContext value={shown}>
+        <Overlay open place={place} label="Mark it done?" onClose={onClose}>
+          <Text accessibilityRole="header">Mark it done?</Text>
+        </Overlay>
+      </ShownContext>
+    </SafeAreaInsetsContext>
+  );
+  /** The room kept free at the foot, by the box that keeps it. */
+  const free = () => {
+    const found: unknown[] = [];
+    const read = (node: unknown) => {
+      if (node === null || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        node.forEach(read);
+        return;
+      }
+      const { props, children } = node as {
+        props: { style?: StyleProp<ViewStyle> };
+        children: unknown;
+      };
+      const { paddingBottom } = StyleSheet.flatten(props.style) ?? {};
+      if (paddingBottom !== undefined && paddingBottom !== 0) found.push(paddingBottom);
+      read(children);
+    };
+    read(screen.toJSON());
+    return found;
+  };
+
+  it.each<[Place]>([['middle'], ['foot']])(
+    'keeps clear of the phone’s own buttons at the foot, once: %s',
+    async (place) => {
+      await render(top(place));
+      expect(free()).toEqual([48]);
+    },
+  );
+
+  it('is read from its title: the ground behind it is no button to a screen reader', async () => {
+    const close = jest.fn();
+    await render(top('middle', true, close));
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    const [ground] = screen.container.queryAll(
+      (part) => part.props.importantForAccessibility === 'no',
+    );
+    if (ground === undefined) throw new Error('the ground is read');
+    expect(ground.props.accessible).toBe(false);
+    // A finger beside the question still closes it.
+    await fireEvent.press(ground);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes when its screen is left, so nothing asked waits out of sight', async () => {
+    const close = jest.fn();
+    const app = await render(top('middle', true, close));
+    expect(close).not.toHaveBeenCalled();
+    await app.rerender(top('middle', false, close));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Mark it done?')).toBeNull();
+  });
+});
+
 describe('what else a page can do', () => {
   it('is behind one button, the serious one last, and closes before it acts', async () => {
     const remove = jest.fn();
@@ -262,6 +387,17 @@ describe('what else a page can do', () => {
 });
 
 describe('the bar', () => {
+  it.each([
+    [360, 1.25],
+    [320, 1],
+  ])('on a phone %s wide its words grow %s times at most', async (width, times) => {
+    mockScale = 2;
+    mockWidth = width;
+    const item = { key: 'a', label: 'To check', icon: 'needsYou', selected: false } as const;
+    await render(<Bar below={0} items={[{ ...item, onPress: nothing }]} />);
+    expect(screen.getByText('To check').props.maxFontSizeMultiplier).toBe(times);
+  });
+
   it('marks where the person is, and says how many wait in words', async () => {
     const go = jest.fn();
     await render(
@@ -308,6 +444,16 @@ describe('the phone’s own text size', () => {
   it('at its usual size: the main button at the foot, under the thumb on the right', async () => {
     await render(page());
     expect(order()).toEqual(['The day', 'Open the job', 'Directions']);
+  });
+
+  it('makes the buttons of the foot as high as each other when one takes two lines', async () => {
+    const fills = (name: string) =>
+      (screen.getByRole('button', { name }).props.className as string).split(' ').includes('grow');
+    const app = await render(page());
+    expect([fills('Directions'), fills('Open the job')]).toEqual([true, true]);
+    // Anywhere else a button is as wide as its words ask.
+    await app.rerender(<Button label="Send" onPress={nothing} />);
+    expect(fills('Send')).toBe(false);
   });
 
   it('from 1.3 times: the buttons one above the other at the foot, the main one first', async () => {

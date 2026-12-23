@@ -10,8 +10,9 @@ import type {
   SyncSurveyPhotoRecord,
   SyncSurveyRecord,
 } from '@shakti/contracts';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { dayKey } from '../dates';
+import { ShownContext } from '../navigation/shown';
 import type { SyncEngine } from '../sync/engine';
 import type { SignatureModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
@@ -152,9 +153,11 @@ export async function readJobRecords(engine: SyncEngine): Promise<JobRecords> {
   };
 }
 
-/** The records, read on the screen's first show and again after each sync or local change. */
+/** The records, read each time the screen shows and again after each sync or local change. */
 export function useJobRecords(engine: SyncEngine, version = 0): JobRecords {
   const status = useSyncStatus(engine);
+  // Read again as the screen comes back: another one may have changed what the phone holds.
+  const shown = use(ShownContext);
   const [records, setRecords] = useState<JobRecords>(NO_RECORDS);
   useEffect(() => {
     let live = true;
@@ -164,7 +167,7 @@ export function useJobRecords(engine: SyncEngine, version = 0): JobRecords {
     return () => {
       live = false;
     };
-  }, [engine, status.lastSyncedAt, status.waiting, status.toCheck, version]);
+  }, [engine, status.lastSyncedAt, status.waiting, status.toCheck, version, shown]);
   return records;
 }
 

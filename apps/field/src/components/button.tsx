@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createContext, use, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useColors, type ColorName } from '../theme';
 import { Icon, type IconName } from './icon';
@@ -12,6 +12,9 @@ const INK: Record<ButtonLook, ColorName> = {
   quiet: 'accent-text',
   danger: 'surface',
 };
+
+/** True in a row of buttons at the foot: each is as high as the highest beside it. */
+export const RowContext = createContext(false);
 
 /**
  * A button, 44 px high or more. Pressed before what it needs is there (`missing`), it does nothing
@@ -40,6 +43,7 @@ export function Button({
   variant?: ButtonLook;
 }) {
   const colors = useColors();
+  const inRow = use(RowContext);
   const [asked, setAsked] = useState(false);
   const off = pending || disabled;
   const button = (
@@ -60,7 +64,7 @@ export function Button({
             : variant === 'danger'
               ? 'justify-center bg-danger px-3 active:opacity-80'
               : 'active:bg-surface-2'
-      } ${disabled ? 'opacity-60' : ''}`}
+      } ${disabled ? 'opacity-60' : ''} ${inRow ? 'grow' : ''}`}
     >
       {pending ? (
         <ActivityIndicator color={colors[INK[variant]]} />

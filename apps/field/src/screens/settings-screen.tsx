@@ -16,7 +16,7 @@ import { OfficePanel } from './office-panel';
  * Signing out asks first, and names what is typed and not saved and what is not sent yet: both stay
  * for this person's next sign-in here, the first for 30 days at most.
  */
-export function SettingsScreen() {
+export function SettingsScreen({ onOpenKept }: { onOpenKept?: (() => void) | undefined }) {
   const session = useSession();
   const state = useSessionState();
   const engine = useMaybeSyncEngine();
@@ -46,7 +46,7 @@ export function SettingsScreen() {
   return (
     <Page title={t('settings.title')} sub={person?.name}>
       <LookPanel />
-      <OfficePanel />
+      <OfficePanel onOpenKept={onOpenKept} />
       <Section title={t('settings.phone')}>
         <Facts>
           {person === null || person.email === '' ? null : (

@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Icon, type IconName } from './icon';
 
 export interface BarItem {
@@ -11,12 +11,16 @@ export interface BarItem {
   onPress: () => void;
 }
 
+/** Under this width five words fit side by side at their usual size only. */
+const NARROW = 340;
+
 /**
  * The app's five places at the foot of the screen, each its icon and its word, in the theme's own
- * colours. The words grow with the phone's text only as far as five of them fit side by side; a
- * screen reader has them whole.
+ * colours. The words grow with the phone's text only as far as five of them fit side by side, less
+ * on a narrow phone; a screen reader has them whole.
  */
 export function Bar({ items, below }: { items: readonly BarItem[]; below: number }) {
+  const grows = useWindowDimensions().width < NARROW ? 1 : 1.25;
   return (
     <View
       accessibilityRole="tablist"
@@ -51,7 +55,7 @@ export function Bar({ items, below }: { items: readonly BarItem[]; below: number
           </View>
           <Text
             numberOfLines={1}
-            maxFontSizeMultiplier={1.25}
+            maxFontSizeMultiplier={grows}
             className={`text-caption ${
               selected ? 'font-semibold text-accent-text' : 'font-medium text-text-muted'
             }`}

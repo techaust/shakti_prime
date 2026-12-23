@@ -92,7 +92,10 @@ function PhotoTile({ photoId, name, note, onRemove, now }: TilePhoto & { now: Da
       >
         <Picture photo={photo} label={name} fit="cover" />
       </View>
-      <Text className="text-body-dense font-medium text-text">{name}</Text>
+      {/* The picture above says its name to a screen reader. */}
+      <Text importantForAccessibility="no" className="text-body-dense font-medium text-text">
+        {name}
+      </Text>
       {lines.map((line) => (
         <Text key={line} className="text-body-dense text-text-muted">
           {line}

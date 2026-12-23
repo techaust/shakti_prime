@@ -10,6 +10,7 @@ import {
   type JobRecords,
 } from './job-records';
 import { stepName, visitName, visitWhen } from './names';
+import { visitsLeft } from './next-work';
 
 type Project = JobRecords['projects'][number];
 type Step = ReturnType<typeof stepsOf>[number];
@@ -158,6 +159,24 @@ const onItsWay = (
   delivery: JobRecords['material'][number],
 ): boolean => arrivalState(records, project, delivery).canRecord;
 
+/**
+ * Whether the customer can be asked to sign: the work they accept is there, so the job has come to
+ * its handover, or the office asked for it before, by a visit booked for that step, which is the
+ * only way the phone knows of. One taken already is always there to be read.
+ */
+function canSign(records: JobRecords, project: Project): boolean {
+  const steps = stepsOf(records, project.id);
+  const handover = steps.find((s) => s.key === 'handover');
+  if (handover === undefined) return false;
+  return (
+    handover.state !== 'open' ||
+    handover.id === steps.find((s) => s.state === 'open' && !s.waiting)?.id ||
+    handover.waiting ||
+    visitsLeft(records, project.id).some((s) => s.milestoneId === handover.id) ||
+    records.signatures.some((s) => s.projectId === project.id)
+  );
+}
+
 /** Everything of a job that can be opened, to be filled or to be read, in the order of the work. */
 export function workOfJob(records: JobRecords, project: Project): Work[] {
   const steps = stepsOf(records, project.id);
@@ -169,7 +188,7 @@ export function workOfJob(records: JobRecords, project: Project): Work[] {
     ...(deliveriesOf(records, project.id).length > 0
       ? [{ key: 'material' as const, kind: 'material' as const }]
       : []),
-    ...(steps.some((s) => s.key === 'handover')
+    ...(canSign(records, project)
       ? [{ key: 'signature' as const, kind: 'signature' as const }]
       : []),
   ];

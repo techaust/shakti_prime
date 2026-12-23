@@ -1,4 +1,4 @@
-import type { Tabs } from 'expo-router';
+import { useIsFocused, type Tabs } from 'expo-router';
 import {
   createContext,
   use,
@@ -15,6 +15,7 @@ import type { IconName } from '../components/icon';
 import { BarBelowContext } from '../components/page';
 import { t, type MessageKey } from '../i18n';
 import { useSyncStatus } from '../sync/sync-context';
+import { ShownContext } from './shown';
 
 /** The five places of the bar, in their order; a job and its work belong to Today. */
 const PLACES = [
@@ -25,8 +26,16 @@ const PLACES = [
   { route: 'settings', label: 'tabs.settings', icon: 'settings' },
 ] as const satisfies readonly { route: string; label: MessageKey; icon: IconName }[];
 
-/** The place a route belongs to: a job, opened from Today, keeps Today marked. */
-export const placeOf = (route: string): string => (route.startsWith('job/') ? 'index' : route);
+/** The places that open what the phone keeps, beside Today: its way back leads to the one it came from. */
+export type KeptFrom = 'settings' | 'conflicts';
+export const keptFrom = (params: unknown): KeptFrom | undefined => {
+  const from = (params as { from?: unknown } | undefined)?.from;
+  return from === 'settings' || from === 'conflicts' ? from : undefined;
+};
+
+/** The place a route belongs to: a job is Today's, and what the phone keeps is of where it opened. */
+export const placeOf = (route: string, params?: unknown): string =>
+  route.startsWith('job/') ? 'index' : route === 'kept' ? (keptFrom(params) ?? 'index') : route;
 
 interface Hiding {
   /** The screens that need the whole phone now, by their route's key, each with how many parts ask. */
@@ -46,12 +55,14 @@ export function BarProvider({ children }: { children: ReactNode }) {
   return <HidingContext value={value}>{children}</HidingContext>;
 }
 
-/** Round each screen of the tabs, so that what it hides is hidden for it alone. */
+/** Round each screen of the tabs: what it hides is hidden for it alone, and whether it shows. */
 export function BarSlot({ routeKey, children }: { routeKey: string; children: ReactNode }) {
   const { hidden } = use(HidingContext);
   return (
     <RouteKeyContext value={routeKey}>
-      <BarBelowContext value={(hidden[routeKey] ?? 0) === 0}>{children}</BarBelowContext>
+      <ShownContext value={useIsFocused()}>
+        <BarBelowContext value={(hidden[routeKey] ?? 0) === 0}>{children}</BarBelowContext>
+      </ShownContext>
     </RouteKeyContext>
   );
 }
@@ -96,7 +107,7 @@ export function FieldTabBar({ state, emitter, navigateToTab, insets }: TabBarPro
   }, []);
   const route = state.routes[state.index];
   if (route === undefined || typing || (hidden[route.key] ?? 0) > 0) return null;
-  const here = placeOf(route.name);
+  const here = placeOf(route.name, route.params);
   return (
     <Bar
       below={insets.bottom}

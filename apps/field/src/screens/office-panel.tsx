@@ -1,11 +1,10 @@
-import { useState } from 'react';
-import { useSession } from '../auth/session-context';
-import { Body, Button, Fact, Facts, Notice, Section } from '../components/ui';
+import { Body, Button, Fact, Facts, Notice, OpenRow, Section } from '../components/ui';
 import { whenOf } from '../dates';
 import { t } from '../i18n';
 import { useAlerts } from '../push/alerts-context';
 import { useMaybeSyncEngine, useSyncStatus } from '../sync/sync-context';
-import { useMaybeUploads, useUploadStatus } from '../uploads/upload-context';
+import { useSendNow } from '../sync/use-send-now';
+import { useUploadStatus } from '../uploads/upload-context';
 
 /** How long ago, in plain words: minutes under two hours, then hours under two days, then days. */
 export function ageOf(
@@ -30,32 +29,23 @@ const ALERTS = {
  * something was last sent, and whether this phone gets alerts. One Send now sends the changes and
  * the photos both, at once.
  */
-export function OfficePanel({ now = () => new Date() }: { now?: () => Date }) {
+export function OfficePanel({
+  onOpenKept,
+  now = () => new Date(),
+}: {
+  /** Opens the list of what waits, one by one. */
+  onOpenKept?: (() => void) | undefined;
+  now?: () => Date;
+}) {
   const engine = useMaybeSyncEngine();
-  const uploads = useMaybeUploads();
-  const session = useSession();
   const changes = useSyncStatus(engine);
   const photos = useUploadStatus();
   const alerts = useAlerts();
-  const [asked, setAsked] = useState(false);
-  const sending = asked || changes.running || photos.sending !== null;
+  const { sending, send } = useSendNow(engine);
   const age =
     photos.oldestTakenAt === null ? undefined : ageOf(photos.oldestTakenAt, now().getTime());
   const waiting = (count: number) =>
     count === 0 ? t('settings.allSent') : t('settings.waiting', { count });
-  const send = () => {
-    if (engine === undefined) return;
-    setAsked(true);
-    uploads?.kick(true);
-    void engine
-      .syncOnce()
-      .then((outcome) => {
-        if (outcome.kind === 'refused') void session.refused(outcome.reason);
-      })
-      .finally(() => {
-        setAsked(false);
-      });
-  };
   return (
     <Section title={t('settings.office')}>
       {changes.offline ? <Notice tone="info">{t('sync.offline')}</Notice> : null}
@@ -71,6 +61,9 @@ export function OfficePanel({ now = () => new Date() }: { now?: () => Date }) {
           <Fact label={t('settings.alerts')}>{t(ALERTS[alerts.state.kind])}</Fact>
         )}
       </Facts>
+      {onOpenKept === undefined || changes.waiting + photos.waiting === 0 ? null : (
+        <OpenRow title={t('settings.seeKept')} onPress={onOpenKept} />
+      )}
       {age === undefined ? null : (
         <Body muted>{t(`uploads.oldest.${age.key}`, { count: age.count })}</Body>
       )}

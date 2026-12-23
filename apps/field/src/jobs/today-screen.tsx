@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FormLost } from '../capture/not-kept';
 import {
@@ -19,34 +18,22 @@ import { dayKey, dayOf, hourOf, namedDay } from '../dates';
 import { t } from '../i18n';
 import { hasDirections, openDirections } from '../navigation/maps';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
+import { useNow } from '../use-now';
 import { todaysVisits, useJobRecords, type JobRecords } from './job-records';
 import type { JobSection } from './job-screen';
 import { jobName, visitName } from './names';
-import { nextWork, onTheWay, sentBack } from './next-work';
+import { nextWork, onTheWay, passedVisits, sentBack } from './next-work';
 
 type Project = JobRecords['projects'][number];
 type Visit = ReturnType<typeof todaysVisits>[number];
 
-const MINUTE_MS = 60_000;
-
-/** The hour now, looked at again each minute, so that the sun does not stand still. */
-function useNow(now: () => Date): Date {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      tick((n) => n + 1);
-    }, MINUTE_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now();
-}
-
 /** What a visit's job still asks for, in a line, or nothing when the phone sees nothing to do. */
-function workLine(records: JobRecords, projectId: string, now: Date): string | undefined {
-  const next = nextWork(records, projectId, now);
-  if (next === undefined) return undefined;
+function workLine(records: JobRecords, slot: Visit['slot'], now: Date): string | undefined {
+  const next = nextWork(records, slot.projectId, now);
+  // Another visit to the job, of a day that has passed, has a line of its own.
+  if (next === undefined || (next.kind === 'visitDone' && next.slot.id !== slot.id)) {
+    return undefined;
+  }
   if (next.kind === 'closed') {
     return next.state !== 'on_hold'
       ? t(`nextWork.${next.state}`)
@@ -81,7 +68,7 @@ function nowWords(next: Visit | undefined, now: Date): string {
 /**
  * Today (docs/03-roadmap-appendix/phase4.md §8.4, PRD FLD-01): the day's visits as a line down the
  * screen with the sun at the present hour, the next one in a box and the way to it under the thumb;
- * then what waits for the person, and their other live jobs, which are reached from nowhere else.
+ * then what waits for the person, a visit of a day that has passed too, and their other live jobs, which are reached from nowhere else.
  * It works from what the phone holds; with no signal one strip says how much is kept. It says there
  * is no visit only once the phone has read what it holds and the office has sent it.
  */
@@ -113,14 +100,32 @@ export function TodayScreen({
       project,
       back: sentBack(records, project),
       deliveries: onTheWay(records, project),
+      passed: passedVisits(records, project.id, time),
     }))
-    .filter(({ back, deliveries }) => back.length + deliveries.length > 0);
+    .filter(({ back, deliveries, passed }) => back.length + deliveries.length + passed.length > 0);
   const visited = new Set(visits.map((v) => v.slot.projectId));
   const others = records.projects
     .filter((p) => (p.state === 'active' || p.state === 'on_hold') && !visited.has(p.id))
     .sort((a, b) => a.projectNo.localeCompare(b.projectNo));
   const nothing = visits.length === 0 && waiting.length === 0 && others.length === 0;
   const read = records.read && !(nothing && status.lastSyncedAt === null);
+
+  const waits =
+    waiting.length === 0 ? null : (
+      <Section title={t('today.waitsTitle')}>
+        <Rows label={t('today.waitsTitle')}>
+          {waiting.map((w) => (
+            <WaitsForYou
+              key={w.project.id}
+              {...w}
+              now={time}
+              onOpenJob={onOpenJob}
+              onOpenWork={onOpenWork}
+            />
+          ))}
+        </Rows>
+      </Section>
+    );
 
   return (
     <Page
@@ -142,19 +147,17 @@ export function TodayScreen({
         )
       ) : (
         <>
+          {/* With no visit today, what waits is the next work. */}
           {visits.length === 0 ? (
-            <NoVisits records={records} now={time} onOpenJob={onOpenJob} />
+            <>
+              {waits}
+              <NoVisits records={records} now={time} onOpenJob={onOpenJob} />
+            </>
           ) : (
-            <Day records={records} visits={visits} now={time} onOpenJob={onOpenJob} />
-          )}
-          {waiting.length === 0 ? null : (
-            <Section title={t('today.waitsTitle')}>
-              <Rows label={t('today.waitsTitle')}>
-                {waiting.map((w) => (
-                  <WaitsForYou key={w.project.id} {...w} now={time} onOpenWork={onOpenWork} />
-                ))}
-              </Rows>
-            </Section>
+            <>
+              <Day records={records} visits={visits} now={time} onOpenJob={onOpenJob} />
+              {waits}
+            </>
           )}
           {others.length === 0 ? null : (
             <Section title={t('today.otherJobs')}>
@@ -259,6 +262,12 @@ function NextVisitActions({
   );
 }
 
+/** Parts said one after another; one that is a sentence keeps its own stop. */
+const spoken = (parts: readonly string[]): string =>
+  parts
+    .filter((part) => part !== '')
+    .reduce((said, part) => `${said}${said.endsWith('.') ? ' ' : ', '}${part}`);
+
 /** The day's visits on their line, with the sun between those begun and those to come. */
 function Day({
   records,
@@ -284,7 +293,7 @@ function Day({
       slot.doneAt === null
         ? t('today.doneToday', { who })
         : t('today.doneAt', { who, time: hourOf(slot.doneAt) });
-    const work = visit === next ? workLine(records, slot.projectId, now) : undefined;
+    const work = visit === next ? workLine(records, slot, now) : undefined;
     const lines = done ? [doneAt] : [who, work ?? ''].filter((v) => v !== '');
     const hour = hourOf(slot.startsAt);
     return (
@@ -294,7 +303,7 @@ function Day({
         state={done ? 'done' : visit === next ? 'next' : 'later'}
         title={title}
         lines={lines}
-        words={[hour, title, ...lines, project?.projectNo ?? ''].filter((v) => v !== '').join(', ')}
+        words={spoken([hour, title, ...lines, project?.projectNo ?? ''])}
         hint={t('today.open')}
         last={last}
         onPress={() => {
@@ -347,18 +356,22 @@ function NoVisits({
   );
 }
 
-/** What came back and what is on its way, for one job: each with the way straight to it. */
+/** What came back, what is on its way and a visit left open, for one job: each opened at once. */
 function WaitsForYou({
   project,
   back,
   deliveries,
+  passed,
   now,
+  onOpenJob,
   onOpenWork,
 }: {
   project: Project;
   back: ReturnType<typeof sentBack>;
   deliveries: ReturnType<typeof onTheWay>;
+  passed: ReturnType<typeof passedVisits>;
   now: Date;
+  onOpenJob: (projectId: string) => void;
   onOpenWork: (projectId: string, section: JobSection) => void;
 }) {
   const place = jobName(project);
@@ -401,6 +414,22 @@ function WaitsForYou({
             name: t('today.openDelivery', { place }),
             onPress: () => {
               onOpenWork(project.id, { kind: 'material' });
+            },
+          }}
+        />
+      ))}
+      {passed.map((slot) => (
+        <ActionRow
+          key={slot.id}
+          icon="today"
+          late
+          title={t('today.visitLeft')}
+          detail={t('today.visitWasOn', { place, day: dayOf(slot.startsAt) })}
+          action={{
+            label: t('today.openRow'),
+            name: t('today.openJobOf', { place }),
+            onPress: () => {
+              onOpenJob(project.id);
             },
           }}
         />

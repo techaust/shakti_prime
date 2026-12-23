@@ -79,7 +79,7 @@ describe('what is left of a draft beside the waiting commands', () => {
     const line: DraftLine = {
       id: 'l-1',
       category: 'fuel',
-      spentOn: '2026-11-27',
+      spentOn: '27-11-2026',
       amount: '640.5',
       description: ' Diesel ',
       receiptFileId: null,
@@ -87,7 +87,7 @@ describe('what is left of a draft beside the waiting commands', () => {
     };
     const claim = { id: 'c-1', entityId: 2, known: false, lines: [line] };
     const work: ClaimWork = { claim, saved: { ...claim, lines: [] }, localPhotos: [] };
-    const kept = { ...line, amount: '640.50', description: 'Diesel' };
+    const kept = { ...line, spentOn: '2026-11-27', amount: '640.50', description: 'Diesel' };
     const create = { name: 'finance.expense.claim.create', input: { id: 'c-1', lines: [kept] } };
     const submit = { name: 'finance.expense.claim.submit', input: { id: 'c-1' } };
     const of = (value: ClaimWork, waiting: WaitingCommand[]) =>
@@ -119,5 +119,11 @@ describe('what is left of a draft beside the waiting commands', () => {
     expect(carriedOver({ ...one, value: NO_CLAIM })).toBeUndefined();
     const own = { ...one, kind: 'claim:c-2' };
     expect(carriedOver(own)).toBe(own);
+    // Its days were kept as the office writes them; the form shows them as the person does.
+    const line = { id: 'l-1', category: 'fuel', spentOn: '2026-11-27', amount: '640' };
+    const work = { claim: { ...claim, lines: [line] }, saved: null, localPhotos: [] };
+    expect(carriedOver({ ...one, value: work })?.value).toMatchObject({
+      claim: { lines: [{ spentOn: '27-11-2026', amount: '640' }] },
+    });
   });
 });

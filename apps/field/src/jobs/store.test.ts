@@ -277,8 +277,11 @@ describe('the store’s version 5', () => {
     expect((await engine.toCheck()).map((row) => row.server)).toEqual([{ state: 'skipped' }]);
     const photos = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
     expect(photos.map((p) => p.id)).toEqual([photoId]);
+    // The claim's days, which that version kept as the office writes them, are as they are typed.
+    const lines = claim.lines.map((line) => ({ ...line, spentOn: '27-11-2026' }));
+    const typed = { ...claimWork, claim: { ...claim, lines } };
     expect(await keptDrafts(engine)).toEqual([
-      { kind: `claim:${claim.id}`, projectId: null, value: claimWork },
+      { kind: `claim:${claim.id}`, projectId: null, value: typed },
       { kind: 'survey', projectId: jobId, value: survey },
     ]);
   });

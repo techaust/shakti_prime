@@ -212,6 +212,7 @@ export function ExpensesScreen({
     const { id } = spend;
     return (
       <capture.Camera
+        key={id}
         facing="back"
         onTaken={async (photo, replaces) => {
           const at = capture.now().toISOString();

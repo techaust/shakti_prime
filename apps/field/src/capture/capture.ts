@@ -218,7 +218,8 @@ export const untouched = (line: DraftLine): boolean =>
   line.amount.trim() === '' &&
   line.description.trim() === '' &&
   line.category === null &&
-  line.receiptFileId === null;
+  line.receiptFileId === null &&
+  line.projectId === null;
 
 /** The first problem of a draft to save (`submit` false) or send for approval. */
 export function draftProblem(

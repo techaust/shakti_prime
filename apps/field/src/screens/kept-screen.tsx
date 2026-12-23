@@ -19,6 +19,7 @@ import {
 import { dayKey, hourOf, saidWhen, whenOf } from '../dates';
 import { t, type MessageKey } from '../i18n';
 import { useJobRecords } from '../jobs/job-records';
+import type { KeptFrom } from '../navigation/tab-bar';
 import { changePlace, changeTitle } from '../sync/change-names';
 import { useKept, type KeptChange, type KeptPhoto } from '../sync/kept';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
@@ -37,6 +38,12 @@ const ICONS: readonly (readonly [string, IconName])[] = [
 const iconOf = (name: string): IconName =>
   ICONS.find(([area]) => name.startsWith(area))?.[1] ?? 'done';
 
+const BACK = {
+  index: 'tabs.today',
+  settings: 'tabs.settings',
+  conflicts: 'tabs.conflicts',
+} as const satisfies Record<string, MessageKey>;
+
 type Standing = KeptChange['standing'] | 'sending';
 const STANDINGS: Record<Standing, { key: MessageKey; tone: StateTone; icon: IconName }> = {
   waiting: { key: 'kept.waits', tone: 'neutral', icon: 'waits' },
@@ -51,11 +58,14 @@ const STANDINGS: Record<Standing, { key: MessageKey; tone: StateTone; icon: Icon
  * of it is read from the phone. It goes while the app is open, and Send now starts it at once.
  */
 export function KeptScreen({
+  from = 'index',
   onBack,
   onToCheck,
   shown = true,
   now = () => new Date(),
 }: {
+  /** The place it was opened from, which its way back names. */
+  from?: 'index' | KeptFrom | undefined;
   onBack: () => void;
   onToCheck: () => void;
   /** The router keeps the screen: what was seen to go is off the list the next time. */
@@ -75,7 +85,7 @@ export function KeptScreen({
     status.lastSyncedAt === null
       ? t('kept.neverSent')
       : t('kept.lastSent', { when: saidWhen(status.lastSyncedAt, time) });
-  const back = { label: t('today.title'), onPress: onBack };
+  const back = { label: t(BACK[from]), onPress: onBack };
 
   if (!read || !records.read) {
     return (
@@ -97,14 +107,7 @@ export function KeptScreen({
   return (
     <Page
       title={t('kept.title')}
-      sub={
-        nothing
-          ? lastSent
-          : `${t('kept.sub', {
-              changes: t('kept.changes', { count: waiting.length }),
-              photos: t('kept.photos', { count: photos.length }),
-            })} ${lastSent}`
-      }
+      sub={nothing ? lastSent : `${countWords(waiting.length, photos.length)} ${lastSent}`}
       back={back}
       {...(nothing
         ? {}
@@ -202,6 +205,14 @@ export function KeptScreen({
       ) : null}
     </Page>
   );
+}
+
+/** `2 changes and 1 photo for the office.` */
+function countWords(changes: number, photos: number): string {
+  const some = t('kept.changes', { count: changes });
+  const pictures = t('kept.photos', { count: photos });
+  if (changes > 0 && photos > 0) return t('kept.sub', { changes: some, photos: pictures });
+  return t('kept.subOne', { what: changes > 0 ? some : pictures });
 }
 
 /** What a photo belongs to, and when it was taken. */

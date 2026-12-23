@@ -61,8 +61,34 @@ describe('the line of a job', () => {
     expect(workOfJob(records({ milestones, checklists }), project).map((w) => w.kind)).toEqual([
       'survey',
       'checklist',
-      'signature',
     ]);
+  });
+
+  it('offers the signature once the job is at its handover, or the office booked it before', () => {
+    const list = (of: Partial<JobRecords>) =>
+      workOfJob(records(of), project).some((w) => w.kind === 'signature');
+    const early = [step('install', 1), step('handover', 2)];
+    expect(list({ milestones: early })).toBe(false);
+    expect(list({ milestones: early, slots: [visit('install', 24)] })).toBe(false);
+    // A visit for the handover, booked by the office, asks for it.
+    expect(list({ milestones: early, slots: [visit('handover', 24)] })).toBe(true);
+    // From the last step on, and after it.
+    expect(list({ milestones: [step('install', 1, done), step('handover', 2)] })).toBe(true);
+    expect(list({ milestones: [step('install', 1, done), step('handover', 2, done)] })).toBe(true);
+    // The step before it is marked done on the phone, and not sent yet.
+    const waiting = [
+      {
+        name: 'projects.milestone.complete',
+        recordId: JOB,
+        input: { projectId: JOB, milestoneKey: 'install' },
+        photos: [],
+      },
+    ];
+    expect(list({ milestones: early, waiting })).toBe(true);
+    // One that is taken is there to be read, whatever the office moved since.
+    const signed = [{ projectId: JOB, state: 'sent' }] as unknown as JobRecords['signatures'];
+    expect(list({ milestones: early, signatures: signed })).toBe(true);
+    expect(list({ milestones: [step('install', 1)] })).toBe(false);
   });
 
   it('shows a delivery on its way wherever the job stands, and an arrived one no more', () => {

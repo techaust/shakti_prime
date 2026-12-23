@@ -240,6 +240,8 @@ describe('the authenticator code asked again (SR1-M1)', () => {
     await fireEvent.press(button(t('settings.signOut')));
     // It asks first, and nothing happens until the person says so.
     expect(screen.getByText(t('codeAgain.askSignOutWhy'))).toBeTruthy();
+    // Settings' own promise of a form that is not finished, here without its name.
+    expect(screen.getByText(/A form you have not finished is kept here for 30 days/)).toBeTruthy();
     await fireEvent.press(button(t('settings.stay')));
     expect(session.getState()).toEqual({ status: 'codeDue' });
     await fireEvent.press(button(t('settings.signOut')));

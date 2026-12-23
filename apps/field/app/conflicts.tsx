@@ -10,7 +10,7 @@ export default function ConflictsRoute() {
         router.navigate('/');
       }}
       onKept={() => {
-        router.navigate('/kept');
+        router.navigate({ pathname: '/kept', params: { from: 'conflicts' } });
       }}
       onChecklist={(projectId, stepKey) => {
         openWork(router, projectId, { kind: 'checklist', stepKey });

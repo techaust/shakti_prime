@@ -412,9 +412,15 @@ describe('two phones editing one survey', () => {
       canSendAgain: true,
     });
     expect(view.rows[0]).toEqual({
+      field: 'staticLevelM',
       label: 'conflicts.fields.staticLevelM',
       mine: { text: '29' },
       office: { text: '32' },
+      // The person's to choose, with when each was typed and who the other is.
+      asked: true,
+      mineAt: '2026-11-28T06:00:30.000Z',
+      officeAt: '2026-11-28T06:02:00.000Z',
+      officeBy: 'Sunita Devi',
     });
   });
 });

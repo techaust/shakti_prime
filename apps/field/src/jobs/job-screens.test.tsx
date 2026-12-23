@@ -219,6 +219,10 @@ describe('the Job screen', () => {
     async () => {
       const office = fakeOffice();
       const job = seed(office);
+      // The office has booked the handover, so the customer can already be asked to sign.
+      const booked = new Date(office.now() + 5 * 24 * 60 * 60_000).toISOString();
+      const handover = [...office.records].find(([, r]) => r.record.key === 'handover')?.[0];
+      office.put('schedule_slots', officeId(), slotRecord(job.projectId, handover ?? null, booked));
       const engine = await synced(office);
       const opened: unknown[] = [];
       await render(
@@ -250,7 +254,9 @@ describe('the Job screen', () => {
       ]);
       await more(t('checklist.title', { step: t('jobs.stepNames.install') }));
       expect(opened).toEqual([{ kind: 'checklist', stepKey: 'install' }]);
-      await more(t('signature.title'));
+      await fireEvent.press(
+        screen.getByRole('button', { name: `${t('signature.title')}, ${t('jobs.notSigned')}` }),
+      );
       expect(opened).toEqual([{ kind: 'checklist', stepKey: 'install' }, { kind: 'signature' }]);
     },
     COLD_START_MS,
@@ -307,7 +313,9 @@ describe('the Survey screen', () => {
       await fireEvent.press(screen.getByRole('checkbox', { name: siteTick }));
       await fireEvent.press(await screen.findByRole('button', { name: t('survey.takeName') }));
       await fireEvent.press(screen.getByRole('button', { name: 'shutter' }));
-      expect(await screen.findByText(t('photos.number', { number: 1 }))).toBeTruthy();
+      // Its name is read once: by the picture, and not again by the words under it.
+      const named = await screen.findByText(t('photos.number', { number: 1 }));
+      expect(named.props.importantForAccessibility).toBe('no');
       expect((await photosOf(engine)).map((p) => p.position)).toEqual([HERE]);
       const rows = await outbox(engine);
       expect(rows[1]?.name).toBe('projects.survey.photo.add');
