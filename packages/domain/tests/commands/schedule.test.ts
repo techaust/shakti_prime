@@ -1242,12 +1242,16 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     }
     await setRole(past, 'accounts');
     await setRole(ahead, 'accounts');
+    // Written past the visit's own guard, which lets no visit begin in the past.
     const endsAt = (slot: string | undefined, end: string) =>
-      asMigrator(
-        (m) => m`update schedule_slots
-                    set starts_at = now() + ${end}::interval - interval '12 hours',
-                        ends_at = now() + ${end}::interval
-                  where id = ${slot ?? ''}`,
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update schedule_slots
+                      set starts_at = now() + ${end}::interval - interval '12 hours',
+                          ends_at = now() + ${end}::interval
+                    where id = ${slot ?? ''}`;
+        }),
       );
     // Twelve hours long, the longest a visit may be: one with a minute left, one just over.
     await endsAt(slots[0], '1 minute');

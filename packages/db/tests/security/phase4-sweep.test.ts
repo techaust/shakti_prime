@@ -558,11 +558,15 @@ const CLOSED: Readonly<Record<string, string>> = {
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.goes_on_visits(smallint,uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.handover_certificate_file(uuid,text)':
     'J11: a certificate’s file, for the kit’s printer and its gaps, which check their callers',
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.sync_leave_unavailability(smallint,uuid[])':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
 };
 
 const DEFINERS: Readonly<Record<string, DefinerRule>> = {
@@ -960,7 +964,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: "J5, HR1's approved leave",
     control: { by: 'system:workers' },
     // The staff record or the person, exactly one of the two.
-    args: () => ({ 2: sql`null::uuid` }),
+    args: () => ({ 1: uuid(PHASE5_RECORDS.managedEmployee), 2: sql`null::uuid` }),
   },
   'app.settle_leave_unavailability(smallint)': {
     of: "J5, HR1's approved leave",

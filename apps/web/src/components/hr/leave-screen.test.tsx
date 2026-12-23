@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { LeaveScreen } from './leave-screen';
 
-vi.mock('../../actions/hr', () => ({}));
+vi.mock('../../actions/hr', () => ({
+  approveLeave: vi.fn(),
+  cancelLeave: vi.fn(),
+  getLeaveScreen: vi.fn(),
+  rejectLeave: vi.fn(),
+  requestLeave: vi.fn(),
+}));
 
 // HR › Leave, rendered with the catalogue: whoever asked for a person's leave is told that someone
 // else approves it, in place of the button the command would refuse.
