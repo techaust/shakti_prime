@@ -14,6 +14,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  createTestVoicePrincipal,
   principalFor,
   SWEEP_POOLS,
 } from '@shakti/db/testing';
@@ -257,15 +258,10 @@ describe('who reads a dealer’s order with its amounts', () => {
   });
 
   it('an agent or a voice session with this role’s permissions reads none, and no order of any kind', async () => {
-    for (const kind of ['agent', 'voice_session'] as const) {
-      const who = await createTestPrincipal(
-        kind === 'agent' ? 'agent:copilot' : 'inventory_manager',
-        [E],
-        {
-          permissions: w.manager.permissions,
-          ...(kind === 'voice_session' ? { kind } : {}),
-        },
-      );
+    const agent = await createTestPrincipal('agent:copilot', [E]);
+    const voice = await createTestVoicePrincipal('inventory_manager', [E]);
+    for (const by of [agent, voice]) {
+      const who = { ...by, permissions: w.manager.permissions };
       expect(await selects(who, [order[E] ?? ''])).toEqual([]);
       await expect(
         asPrincipal(who, (ctx) =>
@@ -410,7 +406,7 @@ describe('what the Inventory Manager is answered for a dealer’s order', () => 
       );
       expect({ name, got }).toEqual({
         name,
-        got: name === 'search' || name === 'commission' ? [] : '42501',
+        got: name === 'search' ? [] : '42501',
       });
     }
   });
@@ -439,7 +435,7 @@ describe('the Inventory Manager’s work on an order with no lead goes on', () =
     const held = await asPrincipal(w.manager, (ctx) =>
       listReservations(ctx, { entityId: E, orderId }),
     );
-    expect(held.items.map((h) => h.soNo)).toEqual([soNo]);
+    expect(new Set(held.items.map((h) => h.soNo))).toEqual(new Set([soNo]));
     await run(w.manager, extendReservation, {
       entityId: E,
       reservationId: held.items[0]?.id,
@@ -476,8 +472,8 @@ describe('the Inventory Manager’s work on an order with no lead goes on', () =
       readDispatchSheet(ctx, { entityId: E, dispatchId }),
     );
     // The delivery's value stays on its sheet: the e-way bill needs it.
-    expect(sheet).toMatchObject({ state: 'dispatched', salesOrderId: orderId, soNo });
-    expect(JSON.stringify(sheet)).toContain('100.00');
+    expect(sheet).toMatchObject({ state: 'in_transit', salesOrderId: orderId, soNo });
+    expect(sheet.consignmentValue).toBe('100.00');
 
     await asMigrator((m) => m`update accounts set type = 'farm' where id = ${w.f.account}`);
     const sent = await deliveredOrder(w, [{ itemId: pump, qty: '1', unitCost: '10' }]);

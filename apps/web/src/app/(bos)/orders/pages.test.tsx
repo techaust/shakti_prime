@@ -137,7 +137,7 @@ describe('the order page', () => {
     expect(find(tree, OrderScreen)).toBeUndefined();
   });
 
-  it('opens in full wherever the caller may read it so, a dealer’s own order among them', async () => {
+  it('opens in full wherever the full read gives the order', async () => {
     reads.getOrder.mockResolvedValue({ ok: true, data: full });
     as(DISPATCH);
     const tree = await page();

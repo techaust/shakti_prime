@@ -196,8 +196,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'orders',
     icon: ShoppingCart,
     group: 'work',
-    // An order of a quote is read with its lead, a dealer's own order with the dealer
-    // (listSalesOrders takes either read); confirming, releasing and cancelling follow their own
+    // An order of a quote is read with its lead, a dealer's own order with the dealer and, where
+    // every customer is read, the leads too (listSalesOrders takes either read); confirming, releasing and cancelling follow their own
     // permissions. Every role that reads leads also reads customers at own scope or wider, as does the
     // one that sends the goods, which reads every order of its companies without prices.
     requires: [{ key: 'crm.account.read', scope: 'own' }],

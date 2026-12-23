@@ -5244,6 +5244,7 @@
       "sectionTitle": "Orders",
       "empty": "No orders for this customer in this company yet.",
       "summary": "{total}, made on {date}",
+      "madeOn": "Made on {date}",
       "new": "New dealer order"
     }
   },

@@ -362,8 +362,8 @@ describe('who reads the orders without their prices, and which', () => {
         listSalesOrders(ctx, { q: `R${tag}`, limit: 100 }),
       );
       const readable = full.items.map((i) => i.id).sort();
-      // The Inventory Manager alone gains: before, the dealer's own order only.
-      expect(readable, role).toEqual(role === 'inventory_manager' ? [ids.dealer] : ordersOfE());
+      // The Inventory Manager alone gains: in full, they read none, a dealer's own order included.
+      expect(readable, role).toEqual(role === 'inventory_manager' ? [] : ordersOfE());
     }
   });
 
@@ -419,7 +419,7 @@ describe('who reads the orders without their prices, and which', () => {
 });
 
 describe('nothing else opens with it', () => {
-  it('the Inventory Manager selects no order of a quote, line, quote, lead or payment, on either pool', async () => {
+  it('the Inventory Manager selects no order, line, quote, lead or payment, on either pool', async () => {
     await asMigrator(
       (
         m,
@@ -429,7 +429,7 @@ describe('nothing else opens with it', () => {
                 'on_installation', 'pending', ${owner.id})`,
     );
     const counts: Record<string, SQL> = {
-      sales_orders: sql`select count(*)::int as n from sales_orders where so_no like ${`R${tag}/%`} and id <> ${ids.dealer}`,
+      sales_orders: sql`select count(*)::int as n from sales_orders where so_no like ${`R${tag}/%`}`,
       sales_order_lines: sql`select count(*)::int as n from sales_order_lines where sales_order_id = ${ids.main}`,
       quotes: sql`select count(*)::int as n from quotes where quote_no like ${`R${tag}/%`}`,
       quote_lines: sql`select count(*)::int as n from quote_lines where quote_id = ${ids.quote}`,
@@ -437,7 +437,7 @@ describe('nothing else opens with it', () => {
       payment_milestones: sql`select count(*)::int as n from payment_milestones where sales_order_id = ${ids.main}`,
       proformas: sql`select count(*)::int as n from proformas where sales_order_id = ${ids.main}`,
       payments: sql`select count(*)::int as n from payments where entity_id = ${E}`,
-      // As before: the dealer's own order, read with the dealer.
+      // The dealer's own order, whose dealer they read.
       dealer: sql`select count(*)::int as n from sales_orders where id = ${ids.dealer}`,
     };
     const both = await createTestPrincipal('inventory_manager', [OTHER, E]);
@@ -447,7 +447,7 @@ describe('nothing else opens with it', () => {
           expect({ table, pool, rows: await on(who, pool, statement) }).toEqual({
             table,
             pool,
-            rows: [{ n: table === 'dealer' ? 1 : 0 }],
+            rows: [{ n: 0 }],
           });
         }
       }

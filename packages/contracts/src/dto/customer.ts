@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { QuoteRowDto } from './quote';
+import { OrderWithoutPricesRowDto } from './order-without-prices';
 import { SalesOrderRowDto } from './sales-order';
 import {
   AccountTypeSchema,
@@ -219,6 +220,11 @@ export const Account360Dto = z
     canOrder: z.boolean(),
     /** The customer's newest orders in this company (read with their leads, or with the dealer). */
     orders: z.array(SalesOrderRowDto),
+    /**
+     * The same for whoever dispatches for the company and does not read every order's amounts:
+     * their orders without a price, in place of `orders`, which is then empty; null for anyone else.
+     */
+    ordersWithoutPrices: z.array(OrderWithoutPricesRowDto).nullable(),
     contacts: z.array(CustomerContactDto),
     /**
      * Whether a contact of the customer has withdrawn consent to calls and given none since

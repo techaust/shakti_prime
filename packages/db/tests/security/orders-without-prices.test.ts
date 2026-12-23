@@ -41,6 +41,7 @@ const CALLS: Record<string, SQL> = {
   lines: sql`select * from app.order_lines_without_prices(${newId()}::uuid)`,
   page: sql`select * from app.order_page_without_prices(null, null, false, null, null, null, 5)`,
   search: sql`select * from app.order_search_without_prices('SO/', 5)`,
+  account: sql`select * from app.account_orders_without_prices(${E}::smallint, ${newId()}::uuid, 5)`,
 };
 
 /**
@@ -138,6 +139,7 @@ describe('the definers of an order without its price', () => {
          order by 1`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.columns]))).toEqual({
+      account_orders_without_prices: [],
       order_lines_without_prices: [
         'line_id',
         'line_position',
@@ -189,6 +191,7 @@ describe('the definers of an order without its price', () => {
       { fn, role: 'app_user' },
     ];
     expect([...rows]).toEqual([
+      ...both('account_orders_without_prices'),
       ...both('order_lines_without_prices'),
       ...both('order_page_without_prices'),
       ...both('order_search_without_prices'),

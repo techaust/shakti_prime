@@ -23,11 +23,12 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 /**
  * The orders of the request's companies as a dispatcher reads them: every one, without a price
- * (docs/07-security.md §3.2). Row security reads an order made from a quote with its lead, which
- * the Inventory Manager does not read, so these come from the definers `app.orders_without_prices()`,
- * `app.order_lines_without_prices()`, `app.order_page_without_prices()` and
- * `app.order_search_without_prices()`, which answer a person holding `inventory.dispatch.write` for
- * the company and select no amount. The full read of an order (`getSalesOrder()`) is untouched.
+ * (docs/07-security.md §3.2). Row security reads an order made from a quote with its lead, and a
+ * dealer's own order, where every customer is read, with the leads too. The Inventory Manager reads
+ * no lead, so these come from the definers `app.orders_without_prices()`,
+ * `app.order_lines_without_prices()`, `app.order_page_without_prices()`,
+ * `app.order_search_without_prices()` and `app.account_orders_without_prices()`, which answer a
+ * person holding `inventory.dispatch.write` for the company and select no amount. The full read of an order (`getSalesOrder()`) is untouched.
  */
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -170,6 +171,23 @@ export async function searchOrdersWithoutPrices(
       state: f.state,
     }),
   );
+}
+
+/** A customer's newest orders in one company, for the customer's page of whoever dispatches for it. */
+export async function accountOrdersWithoutPrices(
+  ctx: Ctx,
+  input: { entityId: number; accountId: string; limit: number },
+): Promise<OrderWithoutPricesRowDto[]> {
+  const query = 'sales.order.account_without_prices';
+  checkDispatcher(ctx.principal, query);
+  requireCompany(ctx, input.entityId);
+  const rows = (await ctx.tx.execute(sql`
+    select ${FACT_COLUMNS}
+      from app.orders_without_prices(array(
+             select app.account_orders_without_prices(${input.entityId}::smallint,
+                      ${input.accountId}::uuid, ${input.limit}::integer))) f
+     order by f.created_at desc, f.order_id desc`)) as unknown as OrderFacts[];
+  return rows.map(rowOf);
 }
 
 /**

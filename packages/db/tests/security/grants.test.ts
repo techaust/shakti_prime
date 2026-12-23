@@ -666,6 +666,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
        order by 1
     `);
     expect(rows.map((r) => r.fn)).toEqual([
+      // A customer's orders for whoever dispatches for the company, ids only (beside the four of
+      // `/orders` without prices below).
+      'app.account_orders_without_prices(smallint,uuid,integer)',
       // The thread an agent's run is bound to, which the customer, lead, task and Playbook read
       // policies ask (A3).
       'app.agent_thread_binding()',

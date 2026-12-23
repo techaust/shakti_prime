@@ -35,6 +35,10 @@ import {
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { accountSalesOrders } from '../sales/list-orders';
+import {
+  accountOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from '../sales/orders-without-prices';
 import { accountQuotes } from '../sales/list-quotes';
 import { containsPattern, phoneDigits } from '../search-text';
 
@@ -574,8 +578,13 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
   const quotes = hasGrant(perms, 'crm.lead.read', 'own')
     ? await accountQuotes(ctx, accountId, entityId)
     : [];
-  // Its orders in this company, read with their leads or, for a dealer's own order, with it.
-  const orders = await accountSalesOrders(ctx, accountId, entityId);
+  // Its orders in this company, read with their leads or, for a dealer's own order, with it; for
+  // whoever sends them without reading every one, without a price.
+  const withoutPrices = seesOrdersWithoutPrices(ctx.principal);
+  const orders = withoutPrices ? [] : await accountSalesOrders(ctx, accountId, entityId);
+  const ordersWithoutPrices = withoutPrices
+    ? await accountOrdersWithoutPrices(ctx, { entityId, accountId, limit: 20 })
+    : null;
 
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
@@ -598,6 +607,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     quotes,
     canOrder: here.account.type === 'dealer' && covers('sales.order.create'),
     orders,
+    ordersWithoutPrices,
     contacts: contacts.map((x) => ({
       ...x,
       phones: phones

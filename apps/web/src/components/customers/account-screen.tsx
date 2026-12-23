@@ -6,6 +6,7 @@ import type {
   AccountLoanRowDto,
   CustomerLeadDto,
   CustomerTaskDto,
+  OrderWithoutPricesRowDto,
   TimelinePageDto,
 } from '@shakti/contracts';
 import { Button, EmptyState, StatusBadge, toast, type StatusTone } from '@shakti/ui';
@@ -757,6 +758,9 @@ function Quotes({ view }: { view: Account360Dto }) {
 function Orders({ view }: { view: Account360Dto }) {
   const t = useTranslations('customers');
   const ordersT = useTranslations('orders');
+  // Whoever only sends the goods is given the orders without their totals.
+  const rows: (OrderWithoutPricesRowDto & { grandTotal?: string })[] =
+    view.ordersWithoutPrices ?? view.orders;
   return (
     <Section
       id="account-orders"
@@ -769,11 +773,11 @@ function Orders({ view }: { view: Account360Dto }) {
         ) : undefined
       }
     >
-      {view.orders.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="text-text-muted">{t('orders.empty')}</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {view.orders.map((o) => (
+          {rows.map((o) => (
             <li key={o.id} className="flex min-w-0 flex-col gap-0.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
@@ -787,10 +791,12 @@ function Orders({ view }: { view: Account360Dto }) {
                 </StatusBadge>
               </div>
               <span className="text-text-muted text-sm tabular-nums">
-                {t('orders.summary', {
-                  total: formatRupees(o.grandTotal),
-                  date: formatDate(o.createdAt),
-                })}
+                {o.grandTotal === undefined
+                  ? t('orders.madeOn', { date: formatDate(o.createdAt) })
+                  : t('orders.summary', {
+                      total: formatRupees(o.grandTotal),
+                      date: formatDate(o.createdAt),
+                    })}
               </span>
             </li>
           ))}
