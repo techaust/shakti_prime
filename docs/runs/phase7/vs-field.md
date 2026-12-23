@@ -169,4 +169,8 @@ Not run: the security suite (no server code; the slot's Postgres is stopped) and
 - Until the code runs, the launch window follows the phone's light or dark and not the choice made in the app, so a phone in light with the app set to dark may open with a light moment.
 - The rule that no question stands above the authenticator code is tested on the part, not yet in the whole app: no screen asks a question until point 8.
 
+### 24-12-2026, the lead: do not take `main` in until told
+
+`fu-phone-signout` waits for the owner's label, because it changes `apps/field/src/test/setup.ts`. It was taken out of the merge line by a revert, so a merge of `main` would take its code out of this branch as well. Build on what the branch holds. Take in `origin/fix/fu-phone-signout` when the lead says so, and `main` after it.
+
 ## Review
