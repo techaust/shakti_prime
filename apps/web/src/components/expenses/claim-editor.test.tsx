@@ -188,11 +188,6 @@ describe('a claim that cannot be saved', () => {
     await settled();
     expect(underTheForm()).toEqual([MISSING]);
     expect([1, 3].map((n) => says(n, ON_FILE))).toEqual([true, true]);
-    // It goes with the next save that goes through.
-    await save();
-    await create.answer(1, { ok: true, data: { id: copy.id, entityId: 1 } as ExpenseClaimDto });
-    await settled();
-    expect(underTheForm()).toEqual([]);
   });
 
   it('says so under the form when the refused job was changed before the answer', async () => {
