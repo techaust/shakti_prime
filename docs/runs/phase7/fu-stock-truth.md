@@ -296,6 +296,14 @@ The lane says to stop if the review's fixes left something open. They did, so no
 
 **Ways on:** (a) prep the slice as it is, with 1 and 2 as follow-ups; or (b) a fix lane for 1 first, then the prep. Recommendation: (a), since the approver's own limit is checked on the real total either way, and the second half stands alone. Any commit on this branch with the answer releases the lane.
 
+### 23-12-2026, the lead's answers before the prep
+
+1. **Yes: Approve refuses an order that changed after the person read the question,** and it is built in this lane, before the prep. The command takes the total the person was shown (and the order's version, if it keeps one); when either differs, it answers `concurrent_change`, approves nothing, the page reads the order again and the question can be asked anew with the new total. The approver's own limit stays checked on the real total. The brief's line on the approval command is lifted for this alone. Tests: the drafter changes a quantity, a rate and a tax between the question and the press; two approvers at once; every caller of the command, agents refused as today.
+2. **Finding 5, the same way, if it is as small:** Post count takes the number of lines the question named and refuses when it is no longer so. If it is more than a few lines, it goes to a follow-up, said so.
+3. **Finding 6** stays a follow-up: no gate is passed.
+
+Then the prep, on the line: origin/fix/fu-money-confirm (main with imports, messaging, leave and money; migrations to 0436).
+
 ## Review
 
 ### 23-12-2026, seat 16 (lane 649): the review
