@@ -14,15 +14,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-  type SyntheticEvent,
-} from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import {
   listTallyConnectors,
   mapTallyCompany,
@@ -264,12 +256,9 @@ function ConnectorCard({
   const next = connector.nextKeyHint;
   // Refused, perhaps because a colleague changed the connector first: the card shows it as it is.
   const refusal = rotate.failure ?? map.failure;
-  const readAgain = useEffectEvent(() => {
-    onChanged();
-  });
   useEffect(() => {
-    if (refusal !== undefined) readAgain();
-  }, [refusal]);
+    if (refusal !== undefined) onChanged();
+  }, [refusal, onChanged]);
   const companyName = (entityId: number) =>
     companies.find((c) => c.id === entityId)?.name ?? t('otherCompany');
 

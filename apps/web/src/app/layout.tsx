@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { Inter } from 'next/font/google';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { HISTORY_FIRST_SCRIPT } from '../components/screens/history-first';
 import { ClientMessages } from '../i18n/client-messages';
 import { requestNonce } from '../nonce';
 import { browserSentrySettings } from '../observability/sentry-options';
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // this device's higher-contrast choice.
   const jar = await cookies();
   const saved = ThemeSchema.safeParse(jar.get(THEME_COOKIE)?.value);
+  const nonce = await requestNonce();
   const high = isHighContrast(jar.get(CONTRAST_COOKIE)?.value);
   return (
     <html
@@ -50,9 +52,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       suppressHydrationWarning
     >
       <body>
+        {/* The browser hides a nonce once it has read it, so the server's and its own differ. */}
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: HISTORY_FIRST_SCRIPT }}
+        />
         <Providers
           defaultTheme={saved.success ? saved.data : 'system'}
-          nonce={await requestNonce()}
+          nonce={nonce}
           sentry={browserSentrySettings()}
         >
           {/* Only the root error screen's words here; each part of the app adds its own (WEB-1). */}

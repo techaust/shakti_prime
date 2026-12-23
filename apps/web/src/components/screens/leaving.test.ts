@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { leavesFor, type ClickedLink, type LinkClick } from './leaving';
 
-const PAGE = 'http://localhost:3031/admin/roles/store_manager';
+const PAGE = new URL('http://localhost:3031/admin/roles/store_manager');
 const press: LinkClick = {
   button: 0,
   metaKey: false,
@@ -10,12 +10,10 @@ const press: LinkClick = {
   altKey: false,
   defaultPrevented: false,
 };
-const link = (href: string, more: Partial<ClickedLink> = {}): ClickedLink => ({
-  href: new URL(href, PAGE).href,
-  target: '',
-  download: '',
-  ...more,
-});
+const link = (href: string, more: Partial<ClickedLink> = {}): ClickedLink => {
+  const { origin, pathname, search, hash } = new URL(href, PAGE);
+  return { origin, pathname, search, hash, target: '', download: '', ...more };
+};
 
 describe('leavesFor', () => {
   it('answers the path of another page of the app, with its query and place', () => {

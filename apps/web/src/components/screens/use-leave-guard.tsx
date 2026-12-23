@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import type { LeaveQuestion } from './confirm-dialog';
+import { HISTORY_MOVE } from './history-first';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, holdUnsaved, type UnsavedPart } from './unsaved';
 
@@ -22,10 +23,10 @@ interface BrowserNavigation {
  * the page (another company's list, a Back to list button) it calls `ask` with what to do then,
  * which runs at once when nothing is unsaved.
  *
- * Back is held by undoing it. A page may hold one Back for each press on it, and an entry it adds
- * to the history by itself is passed over by the browser's button, so neither lasts for two in a
- * row. The changes are still here when Back has landed on another page of the app, because the
- * router has not heard of it yet: the guard hears first, keeps it from the router and returns.
+ * Back is held by undoing it: `history-first.ts` tells the guard before the router, so the page
+ * and what was typed stay, and the guard goes back to where they were. Holding the press itself
+ * works once for each press on the page, and an entry of the page's own is passed over by Chrome's
+ * button on the second Back, so either loses the changes to a person who presses Back twice.
  */
 export function useLeaveGuard(unsaved: boolean): {
   ask: (leave: () => void) => void;
@@ -78,52 +79,58 @@ export function useLeaveGuard(unsaved: boolean): {
 
     const { navigation } = window as { navigation?: BrowserNavigation };
     const place = () => navigation?.currentEntry?.index;
-    const address = () => window.location.pathname + window.location.search;
-    const page = address();
+    const { pathname, search } = window.location;
     let home = place();
     let away = false;
+    const listeners = new AbortController();
+    const { signal } = listeners;
 
-    const onPopState = (event: PopStateEvent) => {
-      if (part.givenUp) return;
-      if (address() === page) {
-        // Returned: the router never heard that the page was left. Or a jump within the page.
-        if (away) event.stopImmediatePropagation();
-        else home = place();
-        away = false;
-        return;
-      }
-      event.stopImmediatePropagation();
-      away = true;
-      const here = place();
-      // Without the Navigation API a press on Forward cannot be told from Back, so it is taken for it.
-      const by = home === undefined || here === undefined ? -1 : here - home;
-      window.history.go(-by);
-      askBeforeLeaving(() => {
-        window.history.go(by);
-      });
-    };
-    const onClick = (event: MouseEvent) => {
-      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-      if (part.givenUp || !(link instanceof HTMLAnchorElement)) return;
-      const to = leavesFor(event, link, window.location.href);
-      if (to === undefined) return;
-      // The link still hears the click, so a menu that closes on one closes; it goes nowhere.
-      event.preventDefault();
-      askBeforeLeaving(() => {
-        router.push(to);
-      });
-    };
-    const onUnload = (event: BeforeUnloadEvent) => {
-      if (!part.givenUp) event.preventDefault();
-    };
-    // Before the router and React hear of either.
-    window.addEventListener('popstate', onPopState, true);
-    window.addEventListener('click', onClick, true);
-    window.addEventListener('beforeunload', onUnload);
+    window.addEventListener(
+      HISTORY_MOVE,
+      (event) => {
+        if (part.givenUp || event.defaultPrevented) return;
+        if (window.location.pathname === pathname && window.location.search === search) {
+          // Returned: the router never heard that the page was left. Or a jump within the page.
+          if (away) event.preventDefault();
+          else home = place();
+          away = false;
+          return;
+        }
+        event.preventDefault();
+        away = true;
+        // Without the Navigation API Forward cannot be told from Back, so it is taken for it.
+        const by = (place() ?? 0) - (home ?? 1);
+        window.history.go(-by);
+        askBeforeLeaving(() => {
+          window.history.go(by);
+        });
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'click',
+      (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (part.givenUp || !(link instanceof HTMLAnchorElement)) return;
+        const to = leavesFor(event, link, window.location);
+        if (to === undefined) return;
+        // The link still hears the click, so a menu that closes on one closes; it goes nowhere.
+        event.preventDefault();
+        askBeforeLeaving(() => {
+          router.push(to);
+        });
+      },
+      { capture: true, signal },
+    );
+    window.addEventListener(
+      'beforeunload',
+      (event) => {
+        if (!part.givenUp) event.preventDefault();
+      },
+      { signal },
+    );
     return () => {
-      window.removeEventListener('popstate', onPopState, true);
-      window.removeEventListener('click', onClick, true);
-      window.removeEventListener('beforeunload', onUnload);
+      listeners.abort();
       release();
       held.current = undefined;
       setLeaving(undefined);
