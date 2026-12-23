@@ -424,15 +424,15 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 
 | Differs from the drawing | Why |
 |---|---|
-| The current line has a ring of the strong border | the drawing's own is under 3:1 |
-| Settings and the person stand at the foot, always in sight | with every area open they left the screen |
-| Collapse menu is kept | people have it today, and nothing said to take it away |
-| Taking new leads is a menu item with "On" or "Off" in words, one for each company | a switch inside a menu has no keyboard pattern; a person of two companies has two answers |
+| The current line has a ring of the strong border | the brief asks for 3:1; the drawing's dark one is fainter |
+| Settings and the person stand at the foot, always in sight | the brief's point 2 |
+| Collapse menu is kept | the brief: the wide lists need the room |
+| Taking new leads is a menu item with "On" or "Off" in words, one for each company | a menu may hold only menu items, so the item itself is ticked; the product keeps the answer for each company |
 | No line "the order stays open" in the company list | it would be untrue for a record of another company |
 | The words of the search box are fu-shell-search's | part two's |
 | The phone bar's names are 12 px, at most 3.75 % of the screen's width | with doubled text they stay whole at 320 px |
 | The bar's current place has a line at its top | the colour alone would say it |
-| A count stands at the icon's corner in the top bar | the drawing's place pushed the search box at two digits |
+| A count stands at the icon's corner in the top bar | the brief's F20: beside the icon's edge, not over it |
 | The page keeps its own title beside the settings list | the lead's answer 6, until vs-settings |
 | Hubs and bins, and Who takes leads, are not in the settings | no such screens yet; each line comes with its slice (the lead's answer 2). Teams' line comes with fu-teams |
 | At 320 px with doubled text the company shows as its icon | its name is in the button's words and in the list |
@@ -463,7 +463,7 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 - fu-settings-safety was taken in at `e2886ba98`, its last change of code, because it mends the sign-in page's weight and the focus after leaving a claim. What it pushed later is pictures and its report.
 - `main` was last taken in at `809114a64`. **`main` at `e5d2ea37d` (#472) is left to the prep.** It conflicts in three files: `docs/08-design-system.md`, `packages/ui/src/cn-classes.ts` and `tools/copy-lint/copy-lint.config.json`.
 - Found, not mine: on Offices the company select's arrow stands far from its box (vs-settings).
-- Early in the lane I once stopped servers by name rather than by process id. Only this worktree's app was running then, as far as I know; since then I stop my own by id.
+- Early in the lane I once stopped servers by name rather than by process id. I did not look first whether another app was running in the VM; since then I stop my own by id.
 
 **8. Checks**
 
