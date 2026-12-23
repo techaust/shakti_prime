@@ -10251,17 +10251,10 @@
     },
     "serial": {
       "title": "Serial number",
-      "heading": "Serial number {serial}",
-      "intro": "Where this serial is and every movement it has made.",
-      "card": "Open stock card",
-      "item": "Item",
-      "company": "Company",
-      "state": "Where it stands",
-      "bin": "Bin",
-      "noBin": "Not in any bin",
-      "binIn": "{bin} in {hub}",
-      "warrantyUntil": "Warranty to the customer until",
-      "supplierWarrantyUntil": "Supplier's warranty until",
+      "noBin": "It is not in any bin.",
+      "binIn": "{hub}, bin {bin}",
+      "warrantyUntil": "To the customer until",
+      "supplierWarrantyUntil": "From the supplier until",
       "notSet": "Not set",
       "movements": "Movements",
       "dcrCertificate": "DCR certificate number",
@@ -10271,7 +10264,15 @@
       "dcrNotValidated": "Not sent out on a checked dispatch yet",
       "dcrRecord": "Add certificate number",
       "dcrChange": "Change certificate",
-      "warrantyStartsOn": "Warranty to the customer from"
+      "warrantyStartsOn": "To the customer from",
+      "back": "Stock",
+      "failed": "The serial number did not load",
+      "about": "Serial number {serial}. {sku}, {company}.",
+      "more": "More about {serial}",
+      "deliveredOn": "Delivered on {date}",
+      "warranty": "Warranty",
+      "panelCheck": "Panel check",
+      "noMovements": "No movements yet."
     },
     "labels": {
       "printLabels": "Print labels for {name}",
@@ -10301,7 +10302,9 @@
       "printPackagesTitle": "Package labels for dispatch {number}",
       "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
       "reprintPackagesTitle": "New package labels for dispatch {number}",
-      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log."
+      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log.",
+      "noteAgain": "Why it needs a new label",
+      "noteAgainHelper": "Leave this empty for its first label. For a torn, faded or lost one, say so in 3 to 300 characters."
     },
     "counts": {
       "title": "Stock counts",

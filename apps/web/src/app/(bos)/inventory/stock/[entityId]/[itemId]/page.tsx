@@ -132,7 +132,7 @@ export default async function ItemPage({
   const thing = card.data.item;
   const open = new Set(visibleNav(permissions).map((screen) => screen.id));
   const doors: ItemDoors = {
-    orders: open.has('procurement-orders'),
+    orders: open.has('procurement'),
     order: can('procurement.po.write') && thing.isActive,
     vendors: open.has('procurement'),
   };
