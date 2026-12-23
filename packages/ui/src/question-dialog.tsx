@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { Button } from './button';
 import {
   Dialog,
@@ -35,7 +35,7 @@ function Asked({
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     // The question may stand inside a page's own form, which must not be sent with it.
     event.stopPropagation();

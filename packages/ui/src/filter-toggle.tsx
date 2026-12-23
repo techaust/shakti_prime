@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { DoneIcon, ICON_SIZE } from './icons';
 import { join } from './join';
-import { chipClasses } from './radio-field';
+import { chipClasses, chipLook } from './radio-field';
 
 /**
  * A filter that is on or off (docs/08-design-system.md §6): it applies at once. A tick says that it is
@@ -28,7 +28,7 @@ export function FilterToggle({
       onClick={() => {
         onChange(!on);
       }}
-      className={join(chipClasses, on && 'border-accent bg-accent-soft text-accent-text')}
+      className={join(chipClasses, chipLook(on))}
     >
       {on ? <DoneIcon aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} /> : null}
       <span>{children}</span>

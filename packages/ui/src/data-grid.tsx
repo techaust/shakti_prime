@@ -320,13 +320,13 @@ export function DataGrid<T>({
       {hasToolbar ? (
         <div className="flex flex-wrap items-center gap-2">
           {selectable === undefined ? null : (
-            <label className="inline-flex items-center gap-2 text-sm md:hidden">
+            <label className="inline-flex items-center gap-2 text-body md:hidden">
               {selectAll}
               {selectable.selectAllLabel}
             </label>
           )}
           {selectable === undefined ? null : (
-            <p className="text-text-muted text-sm tabular-nums" aria-live="polite">
+            <p className="text-text-muted text-body tabular-nums" aria-live="polite">
               {tickedCount > 0 ? selectable.summary(tickedCount) : null}
             </p>
           )}
@@ -372,7 +372,7 @@ export function DataGrid<T>({
                     scope="col"
                     aria-sort={ariaSort(sortable, sort, c.id)}
                     className={cn(
-                      'bg-surface-2 text-text-muted border-border sticky top-0 z-10 h-9 border-b px-3 text-xs font-medium whitespace-nowrap',
+                      'bg-surface-2 text-text-muted border-border sticky top-0 z-10 h-9 border-b px-3 text-caption font-medium whitespace-nowrap',
                       alignClass(c.align),
                       c.className,
                     )}
@@ -462,7 +462,13 @@ export function DataGrid<T>({
                 >
                   {primary === undefined && selectable === undefined ? null : (
                     <div className="flex items-start gap-3">
-                      {selectRow(row, key)}
+                      {selectable === undefined ? null : (
+                        // The box keeps its place; the margin of the card around it can be
+                        // pressed too, 44 px each way (docs/08-design-system.md §9).
+                        <label className="-my-3.5 -mr-3 -ml-4 flex cursor-pointer py-3.5 pr-3 pl-4">
+                          {selectRow(row, key)}
+                        </label>
+                      )}
                       {primary === undefined ? null : (
                         <div className="min-w-0 font-medium">{primary.cell(row)}</div>
                       )}
@@ -473,7 +479,7 @@ export function DataGrid<T>({
                       .filter((c) => c !== primary && c.hideOnPhone !== true)
                       .map((c) => (
                         <div key={c.id} className="contents">
-                          <dt className="text-text-muted text-sm">{c.header}</dt>
+                          <dt className="text-text-muted text-body">{c.header}</dt>
                           <dd className={cn('min-w-0 break-words', c.numeric && 'tabular-nums')}>
                             {c.cell(row)}
                           </dd>

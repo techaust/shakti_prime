@@ -82,3 +82,14 @@ const SUN =
 export function sunUses(source: string): string[] {
   return [...(source.match(SUN) ?? [])];
 }
+
+/** Tailwind's own text sizes; docs/08-design-system.md §3 names the roles used in their place. */
+const TAILWIND_SIZE = /(?<=^|[\s"'`:])text-(?:xs|sm|base|lg|xl|[2-9]xl)\b(?!-)/g;
+
+/**
+ * Every Tailwind text size in `source`. A role (`text-body`, `text-caption`) carries its line and
+ * its phone size with it, and Tailwind's sizes do not, so they are not used.
+ */
+export function tailwindSizes(source: string): string[] {
+  return [...(source.match(TAILWIND_SIZE) ?? [])];
+}

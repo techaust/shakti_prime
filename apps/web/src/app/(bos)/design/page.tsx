@@ -165,8 +165,8 @@ async function ThemePanel({
                 style={{ background: `var(--${name})` }}
               />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-medium">{name}</span>
-                <span className="text-text-muted text-xs tabular-nums">
+                <span className="truncate text-body font-medium">{name}</span>
+                <span className="text-text-muted text-caption tabular-nums">
                   {t('ratio', {
                     hex: value[theme],
                     ratio: contrastRatio(value[theme], surface).toFixed(2),
@@ -231,7 +231,7 @@ async function ThemePanel({
             const font = scale.font[role];
             return (
               <li key={role} className="flex flex-col">
-                <span className="text-text-subtle text-xs">
+                <span className="text-text-subtle text-caption">
                   {t('typeRole', { role, size: font.size, line: font.line, weight: font.weight })}
                 </span>
                 <span
@@ -251,7 +251,7 @@ async function ThemePanel({
       </Section>
 
       <Section title={t('measures')}>
-        <h4 className="text-text-subtle text-xs font-medium">{t('spacing')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('spacing')}</h4>
         <ul className="flex flex-col gap-1.5">
           {SPACES.map(([step, px]) => (
             <li key={step} className="flex items-center gap-3">
@@ -260,14 +260,14 @@ async function ThemePanel({
                 className="bg-accent h-3 shrink-0 rounded-sm"
                 style={{ width: `var(--space-${step})` }}
               />
-              <span className="text-text-muted text-xs tabular-nums">
+              <span className="text-text-muted text-caption tabular-nums">
                 {t('pxValue', { name: `space-${step}`, px })}
               </span>
             </li>
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('radius')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('radius')}</h4>
         <ul className="flex flex-wrap gap-4">
           {RADII.map(([name, px]) => (
             <li key={name} className="flex flex-col items-center gap-1.5">
@@ -276,19 +276,19 @@ async function ThemePanel({
                 className="bg-surface-2 border-border-strong size-12 border"
                 style={{ borderRadius: `var(--radius-${name})` }}
               />
-              <span className="text-text-muted text-xs tabular-nums">
+              <span className="text-text-muted text-caption tabular-nums">
                 {t('pxValue', { name: `radius-${name}`, px })}
               </span>
             </li>
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('shadows')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('shadows')}</h4>
         <ul className="flex flex-wrap gap-4">
           {Object.keys(shadows).map((name) => (
             <li
               key={name}
-              className="bg-surface border-border flex h-16 w-32 items-center justify-center rounded-lg border text-xs"
+              className="bg-surface border-border flex h-16 w-32 items-center justify-center rounded-lg border text-caption"
               style={{ boxShadow: `var(--${name})` }}
             >
               {name}
@@ -296,8 +296,8 @@ async function ThemePanel({
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('motion')}</h4>
-        <p className="text-text-muted text-xs">{t('motionHint')}</p>
+        <h4 className="text-text-subtle text-caption font-medium">{t('motion')}</h4>
+        <p className="text-text-muted text-caption">{t('motionHint')}</p>
         <ul className="flex flex-wrap gap-4">
           {MOTIONS.map(([name, ms]) => (
             <li key={name} className="flex flex-col items-start gap-1.5">
@@ -306,20 +306,20 @@ async function ThemePanel({
                 className="bg-surface-2 border-border hover:bg-accent-soft size-12 rounded-md border transition-[translate,background-color] ease-out hover:translate-x-4"
                 style={{ transitionDuration: `var(--motion-${name})` }}
               />
-              <span className="text-text-muted text-xs tabular-nums">
+              <span className="text-text-muted text-caption tabular-nums">
                 {t('msValue', { name: `motion-${name}`, ms })}
               </span>
             </li>
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('focus')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('focus')}</h4>
         <div className="flex items-center gap-4">
           <span
             aria-hidden
             className="bg-surface border-border-strong outline-focus h-9 w-32 rounded-md border outline-2 outline-offset-2"
           />
-          <span className="text-text-muted text-xs">
+          <span className="text-text-muted text-caption">
             {t('focusValue', { width: scale.focusRing.width, offset: scale.focusRing.offset })}
           </span>
         </div>
@@ -341,7 +341,7 @@ async function ThemePanel({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-text-muted text-sm font-semibold">{title}</h3>
+      <h3 className="text-text-muted text-body font-semibold">{title}</h3>
       {children}
     </div>
   );
@@ -350,7 +350,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function AliasList({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h4 className="text-text-subtle text-xs font-medium">{title}</h4>
+      <h4 className="text-text-subtle text-caption font-medium">{title}</h4>
       <ul className="flex flex-wrap gap-x-4 gap-y-1.5">{children}</ul>
     </div>
   );
@@ -358,14 +358,14 @@ function AliasList({ title, children }: { title: string; children: ReactNode }) 
 
 function AliasItem({ name, label, value }: { name: string; label?: string; value: string }) {
   return (
-    <li className="inline-flex items-center gap-1.5 text-sm">
+    <li className="inline-flex items-center gap-1.5 text-body">
       <span
         aria-hidden
         className="size-2.5 rounded-full"
         style={{ background: `var(--${name})` }}
       />
       {label === undefined ? null : <span>{label}</span>}
-      <span className="text-text-subtle text-xs tabular-nums">{value}</span>
+      <span className="text-text-subtle text-caption tabular-nums">{value}</span>
     </li>
   );
 }

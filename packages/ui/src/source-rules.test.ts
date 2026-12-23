@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { sunUses, tokenBypasses } from './class-rules';
+import { sunUses, tailwindSizes, tokenBypasses } from './class-rules';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sources = readdirSync(here)
@@ -85,6 +85,12 @@ describe('component source rules', () => {
         (value) => !EXCEPTIONS.some((e) => e.name === name && e.value === value),
       );
       expect({ name, found }).toEqual({ name, found: [] });
+    }
+  });
+
+  it("names a type role for every size, never one of Tailwind's own (docs/08-design-system.md §3)", () => {
+    for (const { name, text } of sources) {
+      expect({ name, found: tailwindSizes(text) }).toEqual({ name, found: [] });
     }
   });
 

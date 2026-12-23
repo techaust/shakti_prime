@@ -38,7 +38,7 @@ function PrintFrame({
           style={{ width: size.width, height: size.height, transform: `scale(${String(scale)})` }}
         />
       </div>
-      <figcaption className="text-text-muted text-xs">{title}</figcaption>
+      <figcaption className="text-text-muted text-caption">{title}</figcaption>
     </figure>
   );
 }
@@ -66,7 +66,7 @@ export function PrintPreview({
         <h2 id="design-print" className="text-h2 tracking-[-0.01em]">
           {copy.print}
         </h2>
-        <p className="text-text-muted text-sm">{copy.printIntro}</p>
+        <p className="text-text-muted text-body">{copy.printIntro}</p>
       </div>
       <div className="flex flex-wrap items-start gap-6">
         <PrintFrame title={copy.printQuote} srcDoc={quoteHtml} size={A4} scale={0.38} />

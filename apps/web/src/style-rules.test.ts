@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sunUses, tokenBypasses } from '@shakti/ui/class-rules';
+import { sunUses, tailwindSizes, tokenBypasses } from '@shakti/ui/class-rules';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +36,71 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
   },
 ];
 
+/**
+ * The folders and files that still use Tailwind's text sizes in place of the type roles. Each slice of the
+ * visual build takes its own off the list; a new folder is under the rule from its first file.
+ */
+const TYPE_ROLES_TO_COME: readonly string[] = [
+  'app/(bos)',
+  'app/(public)',
+  'components/activity',
+  'components/agents',
+  'components/ask',
+  'components/auth',
+  'components/calling',
+  'components/calls',
+  'components/catalogue',
+  'components/companies',
+  'components/converters',
+  'components/converting',
+  'components/customers',
+  'components/dispatch',
+  'components/documents',
+  'components/duplicates',
+  'components/expenses',
+  'components/files',
+  'components/finance',
+  'components/form.tsx',
+  'components/help',
+  'components/home',
+  'components/hr',
+  'components/imports',
+  'components/integrations',
+  'components/inventory',
+  'components/knowledge',
+  'components/lead-sources',
+  'components/leads',
+  'components/loans',
+  'components/notifications',
+  'components/orders',
+  'components/pipelines',
+  'components/pricing',
+  'components/privacy',
+  'components/procurement',
+  'components/profile',
+  'components/projects',
+  'components/quotes',
+  'components/reports',
+  'components/returns',
+  'components/roles',
+  'components/schedule',
+  'components/screens',
+  'components/shell',
+  'components/sizing',
+  'components/tally',
+  'components/targets',
+  'components/theme.tsx',
+  'components/users',
+  'components/voice',
+  'components/whatsapp-templates',
+  'screens/concierge',
+  'screens/copilot',
+  'screens/messaging',
+  'screens/scan',
+];
+
+const isUnder = (name: string, folder: string) => name === folder || name.startsWith(`${folder}/`);
+
 describe('web source rules', () => {
   it('takes every colour, type size, weight, radius and space from the tokens (docs/08-design-system.md §2–§4)', () => {
     for (const { name, text } of sources) {
@@ -44,6 +109,21 @@ describe('web source rules', () => {
       );
       expect({ name, found }).toEqual({ name, found: [] });
     }
+  });
+
+  it("names a type role for every size, never one of Tailwind's own (docs/08-design-system.md §3)", () => {
+    for (const { name, text } of sources) {
+      if (TYPE_ROLES_TO_COME.some((folder) => isUnder(name, folder))) continue;
+      expect({ name, found: tailwindSizes(text) }).toEqual({ name, found: [] });
+    }
+  });
+
+  it('keeps no folder on the list of sizes to come once it has none left', () => {
+    const done = TYPE_ROLES_TO_COME.filter(
+      (folder) =>
+        !sources.some(({ name, text }) => isUnder(name, folder) && tailwindSizes(text).length > 0),
+    );
+    expect(done).toEqual([]);
   });
 
   it('never uses the sun, which only the day line of packages/ui may (docs/08-design-system.md §2.4)', () => {

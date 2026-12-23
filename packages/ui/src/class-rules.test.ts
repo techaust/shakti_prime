@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sunUses, tokenBypasses } from './class-rules';
+import { sunUses, tailwindSizes, tokenBypasses } from './class-rules';
 
 describe('tokenBypasses', () => {
   it('finds bracketed colours, type sizes, weights, radii and spaces', () => {
@@ -56,5 +56,22 @@ describe('sunUses', () => {
 
   it('leaves weekdays and other words alone', () => {
     expect(sunUses(`const days = ['mon', 'sun']; 'text-sunken' 'sun-first'`)).toEqual([]);
+  });
+});
+
+describe('tailwindSizes', () => {
+  it("finds Tailwind's text sizes, after a variant too", () => {
+    expect(tailwindSizes(`"text-sm md:text-xs" 'text-2xl' \`text-base\``)).toEqual([
+      'text-sm',
+      'text-xs',
+      'text-2xl',
+      'text-base',
+    ]);
+  });
+
+  it('leaves the roles, the colours and the alignments alone', () => {
+    expect(
+      tailwindSizes('"text-body text-caption text-h3 text-text-muted text-left text-balance"'),
+    ).toEqual([]);
   });
 });
