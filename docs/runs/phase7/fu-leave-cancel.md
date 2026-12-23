@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
 | Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice of the draft confirmed by the lead, 23-12-2026; kept whole, and built before vs-people |
-| Next step | the owner answers questions 1 to 4; the build lane starts then, once fu-hr-leave is on `main` |
+| State | briefed; the lead's choices confirmed and the owner's questions answered as recommended, 23-12-2026 |
+| Next step | the build lane, once fu-hr-leave is on `main`: take `main` in first |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.
@@ -117,6 +117,12 @@ Approved leave is final today. A person whose plans change stays "On leave" in a
 
 **Shown by:** linked late; corrected from one person to another (rows leave the first and reach the second, both boards read); taken away; an update of another field emits nothing; approval and link at the same moment, in both orders.
 
+### 6a. Two more decisions of the owner, 23-12-2026
+1. **The visit board shows the leave only of people who go on visits.** Point 4's definer writes rows for a person only when the visit schedule may give them a visit, by the rule the board itself uses to list engineers and crews, and takes them away when that ends; the rows of everybody else are removed by the same definer, in this slice's migration or its first run. A scheduler reads no leave date of an Accounts person, by any read: a test for each role.
+2. **Leave that HR asks for on behalf of someone is approved by a second person.** Whoever typed the request cannot approve it, in the machine, the command and the database; any other person who may approve it can, and the Executive where there is no other. The refusal says who can. An Executive who typed it needs another approver too, unless they are the only person in the company who may approve: then they may, and the audit row says so.
+
+**Shown by:** each role with leave in each company; a Field Engineer who changes role; HR's request approved by the same person, another HR Admin, a Team Lead, the General Manager, the Executive.
+
 ### 7. The screens
 - On the person's page, an approved leave the caller may cancel offers **Cancel leave**; a waiting one, **Take back**. HR sees both only with `hr.employee.write:all`.
 - The dialog asks "All of it" or "The days after" a date, and a reason. Before HR confirms, it says the days given back and the balance after, the months with a salary sheet, and that visits moved for this leave stay where they are. The figures come from a read that uses the command's own function.
@@ -194,6 +200,8 @@ Then `report: fu-leave-cancel early check`. No screen before the lead's answer.
 - The reason a person reads in their copy, and what the audit row keeps of it.
 
 ### Questions for the owner or HR
+**Answered by the owner, 23-12-2026: 1 (a), 2 (b), 3 (a), 4 (a).** 5 and 6 stay as written.
+
 1. **Who may cancel approved leave?** (push plan §4, question 1)
    - (a) HR Admin and the Executive. **Recommended:** the lane's own scope, and one place to ask. Cost: a manager or the person must ask HR.
    - (b) Also the approver (the General Manager, or a Team Lead for their people). Cost: they can take back leave they granted, and cause changes to a salary sheet they cannot see.
