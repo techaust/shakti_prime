@@ -12,7 +12,7 @@
 ## Brief
 **The owner, 23-12-2026:** a team's figures and targets count work for the team a person was in on the day they did it, not for the team they are in now. **Needs:** `fix/fu-teams`, which lets an Executive move people between teams.
 
-**The code read:** `origin/fix/fu-teams` at `0496bb65f`. Every `file:line` below is that tip's, found by reading alone: nothing was run for this draft. `main` has none of the commands that move a person, so start from a `main` that holds `fix/fu-teams` and check each line again. Migrations are named by the number they have there.
+**The code read:** `origin/fix/fu-teams` at `0496bb65f`. Every `file:line` below is that tip's, found by reading alone: nothing was run for this draft. At that tip its fix round for two reviews (lane 704) is still open, so its text may change. `main` has none of the commands that move a person, so start from a `main` that holds `fix/fu-teams` and check each line again. Migrations are named by the number they have there.
 
 **Skills to load:** `add-table`, `writing-guidelines`.
 
@@ -45,7 +45,7 @@ Searched: the queries and commands of `packages/domain`, Ask's tools, the Chief 
 | Scheduled jobs, alerts, prints, `/api/v1` | None uses a team's figure |
 | `targetsScreen()` (`targets.ts:381-470`) | Lists targets and adds up nothing |
 
-**Row-level policies that use a team for sight** (43 of them, on 25 tables, `targets_read` at 0127:65 among them) are a different matter. The owner's decision is about figures. A person's open work still follows them into their team as `fix/fu-teams` built it, and their new team lead still reads it.
+**Row-level policies that use a team for sight** (43 policies on 25 tables name a team or a team-wide permission, `targets_read` at 0127:65 among them) are a different matter. The owner's decision is about figures. A person's open work still follows them into their team as `fix/fu-teams` built it, and their new team lead still reads it.
 
 ### 2. Where a person's team on a day is known: nowhere
 | Work counted | Its row | Whose it is, and when | Its team |
@@ -94,7 +94,7 @@ Searched: the queries and commands of `packages/domain`, Ask's tools, the Chief 
 | A team renamed or archived | Nothing: a team is archived only when empty (0444), and keeps its past |
 | A person of two companies | A row for each company on its own |
 
-**The start (lead to confirm).** The owner's outline says that days before the record began count as today. Built so:
+**The start (lead to confirm).** The outline says that days before the record began count as today. Read so:
 - The migration writes one row for each role that exists, with its team or none, dated `-infinity`.
 - **A person's first row in a company also covers everything before it.** So work done before the record began counts for the team they were in when it began, and stays there when they move later. It does not mean "the team at the time of reading": the past would then move again at each change.
 - The first row of somebody invited later keeps its real moment, so the page can say "Joined on".
@@ -159,7 +159,7 @@ No time below is a promise: each is **to be measured** at the early check.
 - **Measure** by extending `packages/domain/tests/spike/targets-explain.ts` (`pnpm --filter @shakti/domain spike:targets`): its rows, and 40 teams, 700 people and five changes a person in the year. `EXPLAIN (ANALYZE, BUFFERS)` for a day, a week and a month, as a team lead and as an Executive; the whole `teamProgress()` before and after; and the trigger's own time in a role change (`team-move-explain.ts` measures that command). The spike writes past the triggers, so it must write the changes itself. The bar is 300 ms at the 95th percentile (NFR-01).
 
 ### Early check (Tier B)
-Points 1 to 3 with their tests and plans, before any copy or screen. Then stop and report. Commit the tests first and show which fail. New files: **D** is `packages/domain/tests/commands/team-day.test.ts`, **S** is `packages/db/tests/security/team-membership.test.ts`.
+Points 1 to 3 with their tests and plans, before any copy or screen. Then stop and report. Commit the tests first and show which fail: "Today" below is read from the code, not run. New files: **D** is `packages/domain/tests/commands/team-day.test.ts`, **S** is `packages/db/tests/security/team-membership.test.ts`.
 
 | # | Case | File | Today |
 |---|---|---|---|
@@ -173,7 +173,7 @@ Points 1 to 3 with their tests and plans, before any copy or screen. Then stop a
 | 8 | **The sums:** every team and "no team" added up equal `app.target_actuals_figures()` over every person of the company, for a day of a change, a month with several, two companies, an archived team, a lead qualified in both teams, a cancelled order | S | fails (no definer) |
 | 9 | The new team lead reads none of a joiner's earlier work as a figure, by `teamProgress()`, `app.team_actuals()` and `app.target_actuals()`; the old one reads their days in the team and none after | D, S | fails |
 | 10 | A person's own figure is the same before and after a move | D | passes; keep it |
-| 11 | An incentive close gives the same amounts with and without moves | `packages/domain/tests/commands/incentives-close*.test.ts` or its nearest neighbour | passes; keep it |
+| 11 | An incentive close gives the same amounts with and without moves | `packages/domain/tests/commands/incentives.test.ts` | passes; keep it |
 | 12 | The writer: each row of point 2's table of what is written, and nothing for a save that changes nothing | D | fails |
 
 **What the new table needs** ([AGENTS §6](../../../AGENTS.md#6-database-changes)):
@@ -185,8 +185,8 @@ Points 1 to 3 with their tests and plans, before any copy or screen. Then stop a
 
 **Traps found while reading:**
 - **`targets.test.ts:39` takes its `NOW` when the file loads,** before its people are made, and logs their calls at `NOW`. "The first row covers what came before" keeps those tests as they are.
-- **`targets.test.ts:441-444`** expects a mover with no work in the old team to be off the old leaderboard. The rule above keeps it true. Do not loosen it.
-- **The seed of the journeys** makes a person with no team and adds the team in a second transaction (`apps/web/e2e/setup/seed.ts:233-238`, :782, :800, :879), and logs their calls at 10 AM today (:367). The new record would put those calls in no team on a seed that runs later in the day. Give the team when the role is written.
+- **`targets.test.ts:442-444`** expects a mover with no work in the old team to be off the old leaderboard. The rule above keeps it true. Do not loosen it.
+- **The seed of the journeys** makes a person with no team and adds the team in a second transaction (`apps/web/e2e/setup/seed.ts:232`, :782, :800, :879), and logs their calls at 10 AM today (:367). The new record would put those calls in no team on a seed that runs later in the day. Give the team when the role is written.
 - **Fixtures that delete people or teams** meet the new foreign keys: clear the person's changes first, as `entity-matrix-fixture.ts:555` does for `targets` (also `catalogue-fixture.ts:110-113`, `packages/db/tests/fixtures/crm.ts:99`, and any suite that then fails).
 - **A write under `session_replication_role = replica`** records nothing.
 - Tests that need dated changes write them through one new helper in `packages/db/src/testing`, never by changing the clock of the trigger.
@@ -241,7 +241,7 @@ Each with what the draft recommends. 1 to 3 change or may change what people are
 2. **Incentives (for the owner).** Nothing is paid by team. A person in no team can have no target, so earns nothing by one. **Recommend: leave it, and ask.**
 3. **A team's target** belongs to the team and does not change when somebody moves in the middle of a period. **Recommend: yes;** the team lead sets another if they wish.
 4. **The record:** a table of changes, not of stays with an end, and not a team on each piece of work. **Recommend: as drafted.**
-5. **The writer:** one deferred trigger, not the commands. **Recommend: as drafted.** AGENTS §1 asks that writes go through commands; this is the record of one, as the history of a price is.
+5. **The writer:** one deferred trigger, not the commands. **Recommend: as drafted.** Writes go through commands (CLAUDE.md, "One command layer"); this is the record of one, written as the history of a price is.
 6. **Before the record began:** the team at the moment the record begins, fixed from then on; a person's first row covers what came before it. **Recommend: as drafted.** The other reading, the team of the day of reading, moves the past again.
 7. **Who is on the leaderboard:** the callers of now, and those who left with work to show. Somebody who left with none is not listed. **Recommend: as drafted;** listing them too needs a change to `targets.test.ts:444`.
 8. **A joiner's own target** stands whole beside a part of the period. **Recommend: keep it, with "Joined on";** a share of the target would be a number nobody set.
