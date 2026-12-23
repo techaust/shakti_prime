@@ -1,0 +1,1 @@
+CREATE INDEX "inbox_items_done_idx" ON "inbox_items" USING btree ("done_at","id") WHERE "inbox_items"."state" = 'done';
