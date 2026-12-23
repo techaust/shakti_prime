@@ -3,6 +3,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  openPhoneMenu,
   projectName,
   rowOf,
   signedInAs,
@@ -105,7 +106,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible();
     // On a phone the menu is drawn only once it is opened.
     if (projectName() === 'phone') {
-      await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
+      await openPhoneMenu(page);
     }
     await expect(page.getByRole('link', { name: 'Stock valuation' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Hubs and bins' }).first()).toBeAttached();

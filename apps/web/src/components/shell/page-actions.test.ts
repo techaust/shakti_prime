@@ -56,7 +56,7 @@ describe("the buttons of a page's header", () => {
     const found = pages(bos)
       .filter((path) => {
         const text = readFileSync(path, 'utf8');
-        return /\/shell\/page'/.test(text) && /\bactions(?:=|:)/.test(text);
+        return text.includes('/shell/page\'') && /\bactions(?:=|:)/.test(text);
       })
       .map((path) => relative(bos, path).replaceAll('\\', '/'));
     expect(found.sort()).toEqual([...STILL_IN_ONE_LUMP].sort());

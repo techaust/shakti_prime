@@ -27,6 +27,14 @@ export function PhoneMenu({
       <SheetContent
         side="left"
         closeLabel={closeLabel}
+        // A message over the sheet ("Your account menu didn't open. Try again") is answered from
+        // the sheet, which stays as it is.
+        onInteractOutside={(event) => {
+          const { target } = event.detail.originalEvent;
+          if (target instanceof Element && target.closest('[data-sonner-toaster]') !== null) {
+            event.preventDefault();
+          }
+        }}
         className="bg-ground w-full gap-2 border-r-0 px-1.5 pt-4 pb-4"
       >
         <SheetTitle className="px-4.5 pb-2">{title}</SheetTitle>

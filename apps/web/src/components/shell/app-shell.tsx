@@ -10,7 +10,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SearchReach } from '../../screens/palette';
-import { Logo } from '../brand/logo';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
 import type { ScreenPopSettings } from '../calls/screen-pop';
 import { HelpButton } from '../help/help-button';
@@ -18,6 +17,7 @@ import { openHelp } from '../help/open-help';
 import { NotificationBell } from '../notifications/notification-bell';
 import { CountBadge } from './count-badge';
 import { DeferredCompanySwitcher, DeferredProfileMenu, type ShellPerson } from './deferred-menus';
+import { SpriteLogo } from './menu-icon';
 import type { CompanyOption } from './menu-triggers';
 import type { ShellNavEntry } from './nav-entry';
 import { PhoneBar } from './phone-bar';
@@ -52,7 +52,7 @@ function useIsMac(): boolean {
 }
 
 /** The way home: the approved logo, or its mark alone while the menu is folded. */
-function Brand({ collapsed }: { collapsed: boolean }) {
+function Brand({ collapsed, iconSprite }: { collapsed: boolean; iconSprite: string }) {
   const app = useTranslations('app');
   return (
     <Link
@@ -62,7 +62,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
         collapsed && 'justify-center px-0',
       )}
     >
-      <Logo label={app('name')} small={collapsed} className={collapsed ? 'size-6' : 'h-6 w-auto'} />
+      <SpriteLogo sprite={iconSprite} label={app('name')} mark={collapsed} />
     </Link>
   );
 }
@@ -218,7 +218,7 @@ export function AppShell({
           collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
         )}
       >
-        <Brand collapsed={collapsed} />
+        <Brand collapsed={collapsed} iconSprite={iconSprite} />
         <SideMenu
           menu={menu}
           iconSprite={iconSprite}

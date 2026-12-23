@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   toast,
 } from '@shakti/ui';
-import { NotificationsIcon, NotYoursIcon, SignOutIcon, TryAgainIcon } from '@shakti/ui/icons';
+import { NotificationsIcon, NotYoursIcon, SignOutIcon } from '@shakti/ui/icons';
 import { CalendarCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
@@ -55,22 +55,8 @@ function TakingLeads({ companies }: { companies: readonly CompanyOption[] }) {
   const t = useTranslations('shell.person');
   const { rows, failed, read, set } = useOwnPresences();
   const several = companies.length > 1;
-  if (failed) {
-    return (
-      <DropdownMenuItem
-        className="h-auto py-1.5 max-md:h-auto max-md:min-h-control-phone"
-        onSelect={(event) => {
-          event.preventDefault();
-          read();
-        }}
-      >
-        <TryAgainIcon aria-hidden />
-        <span className="min-w-0">{t('leadsFailed')}</span>
-      </DropdownMenuItem>
-    );
-  }
   return (
-    <DropdownMenuGroup aria-busy={rows === undefined || undefined}>
+    <DropdownMenuGroup aria-busy={(rows === undefined && !failed) || undefined}>
       {several ? <DropdownMenuLabel>{t('takingLeads')}</DropdownMenuLabel> : null}
       {companies.map((company) => {
         const taking = rows?.find((row) => row.entityId === company.entityId)?.presence;
@@ -78,15 +64,20 @@ function TakingLeads({ companies }: { companies: readonly CompanyOption[] }) {
           <OnOff
             key={company.entityId}
             label={several ? company.label : t('takingLeads')}
-            detail={
-              taking === undefined
-                ? t('leadsLoading')
-                : t(taking === 'present' ? 'taking' : 'notTaking')
-            }
+            detail={t(
+              failed
+                ? 'leadsFailed'
+                : taking === undefined
+                  ? 'leadsLoading'
+                  : taking === 'present'
+                    ? 'taking'
+                    : 'notTaking',
+            )}
             checked={taking === 'present'}
-            disabled={taking === undefined}
             onCheckedChange={(on) => {
-              set(company.entityId, on ? 'present' : 'away');
+              // Before they are read a press changes nothing; after a failed read it reads again.
+              if (failed) read();
+              else set(company.entityId, on ? 'present' : 'away');
             }}
           />
         );

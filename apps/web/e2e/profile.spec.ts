@@ -1,4 +1,5 @@
 import {
+  accountButton,
   expect,
   expectNoAxeViolations,
   projectName,
@@ -28,7 +29,7 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
     await expect(page.getByRole('radio', { name })).toBeChecked();
   };
 
-  const contrast = page.getByRole('switch', { name: 'Higher contrast' });
+  const contrast = page.getByRole('switch', { name: 'Stronger contrast' });
   // A save waits for the server, which a busy machine may take a while to answer.
   const saved = async () => {
     await expect(contrast).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
@@ -38,7 +39,7 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
     await contrast.click();
     await saved();
   }
-  await choose('Same as device');
+  await choose('As the device');
   await expectNoAxeViolations(page);
   // "Where you are signed in" lists this run's own sign-in: its times are `time` elements, which
   // snap() masks, and its network address changes from run to run.
@@ -58,8 +59,8 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await expect(contrast).toHaveAttribute('aria-checked', 'true');
   await expectNoAxeViolations(page);
 
-  // The account menu draws its items afresh at each opening: it shows the choice made in it before.
-  const account = page.getByRole('button', { name: 'Your account' });
+  // The person's menu draws its items afresh at each opening: it shows the choice made in it before.
+  const account = await accountButton(page);
   await account.click();
   await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect(html).toHaveAttribute('data-theme', /dark/);
@@ -73,5 +74,5 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await contrast.click();
   await expect(contrast).toHaveAttribute('aria-checked', 'false');
   await saved();
-  await choose('Same as device');
+  await choose('As the device');
 });

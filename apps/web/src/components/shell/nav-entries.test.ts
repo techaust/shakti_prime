@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../../nav';
 import { visibleNav } from '../../screens/menu-access';
+import { Logo } from '../brand/logo';
 import { MenuIcon } from './menu-icon';
 import {
   buildMenuSprite,
@@ -100,6 +101,25 @@ describe('the menu icon sprite', () => {
           attribute(lucide.attributes, name),
         );
       }
+    }
+  });
+
+  it('holds the logo and its mark, in the outlines and the colours of the approved one', () => {
+    for (const [id, props] of [
+      ['logo', {}],
+      ['logo-mark', { small: true }],
+    ] as const) {
+      const symbol = new RegExp(`<symbol id="${id}"[^>]*>(.*?)</symbol>`).exec(sprite)?.[1] ?? '';
+      const drawn = renderToStaticMarkup(createElement(Logo, { label: 'x', ...props }));
+      const paths = (svg: string, colour: RegExp) =>
+        [...svg.matchAll(/<path [^>]*>/g)].map(([path]) => [
+          colour.exec(path)?.[1],
+          attribute(path, 'd'),
+        ]);
+      expect(paths(symbol, /fill="var\(--([\w-]+)\)"/)).toEqual(
+        paths(drawn, /class="fill-([\w-]+)"/),
+      );
+      expect(paths(symbol, /fill/).length).toBeGreaterThan(1);
     }
   });
 

@@ -1299,7 +1299,7 @@
       "taking": "On. New leads can come to you.",
       "notTaking": "Off. No new leads come to you.",
       "leadsLoading": "Checking if you take new leads",
-      "leadsFailed": "We couldn't check if you take new leads. Press to try again.",
+      "leadsFailed": "We couldn't check. Press to try again.",
       "password": "Password and devices",
       "contrastHint": "For a phone in the sun."
     },
