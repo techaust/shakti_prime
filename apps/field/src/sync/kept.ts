@@ -77,11 +77,13 @@ export function useKept(engine: SyncEngine, shown: boolean): Kept {
       setKept((before) => ({
         read: true,
         photos,
+        // In their order: what has gone keeps its place among those still here.
         changes: [
-          ...before.changes
-            .filter((c) => !still.has(c.id))
-            .map((c): KeptChange => ({ ...c, standing: held.has(c.id) ? 'toCheck' : 'sent' })),
-          ...changes,
+          ...before.changes.map((c): KeptChange => {
+            if (still.has(c.id)) return c;
+            return { ...c, standing: held.has(c.id) ? 'toCheck' : 'sent' };
+          }),
+          ...changes.filter((c) => !before.changes.some(({ id }) => id === c.id)),
         ],
       }));
     });

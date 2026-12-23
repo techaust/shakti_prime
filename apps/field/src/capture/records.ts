@@ -77,10 +77,21 @@ async function readAll(engine: SyncEngine): Promise<CaptureRecords> {
   };
 }
 
-/** The records, read on the screen's first show and again after each sync or local change. */
+/** The records, read on the screen's first show and again after each sync or change of the outbox. */
 export function useCaptureRecords(engine: SyncEngine): CaptureRecords {
-  const { lastSyncedAt, waiting } = useSyncStatus(engine);
+  const { lastSyncedAt } = useSyncStatus(engine);
   const [records, setRecords] = useState<CaptureRecords>(EMPTY);
+  const [changes, setChanges] = useState(0);
+  // The outbox itself, not the engine's count of it: a check-in whose place was still looked for
+  // when the app was locked is written by the engine of before the lock, which this one never hears.
+  useEffect(() => {
+    const watched = engine.database.withChangesForTables([SYNC_TABLES.outbox]).subscribe(() => {
+      setChanges((n) => n + 1);
+    });
+    return () => {
+      watched.unsubscribe();
+    };
+  }, [engine]);
   useEffect(() => {
     let live = true;
     void readAll(engine).then((read) => {
@@ -89,6 +100,6 @@ export function useCaptureRecords(engine: SyncEngine): CaptureRecords {
     return () => {
       live = false;
     };
-  }, [engine, lastSyncedAt, waiting]);
+  }, [engine, lastSyncedAt, changes]);
   return records;
 }

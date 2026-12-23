@@ -26,7 +26,9 @@ export function fakeCapture(
               sha256: String(shots).padStart(64, 'a'),
             };
             // The person keeps the photo they have just looked at.
-            void onTaken(photo).then(() => page?.onUse());
+            void onTaken(photo).then(() => {
+              page.onUse();
+            });
           }}
         >
           <Text>shutter</Text>

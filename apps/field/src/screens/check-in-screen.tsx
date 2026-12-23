@@ -35,7 +35,10 @@ import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
 import { useNow } from '../use-now';
 
 /** Where a check-in is made: at an office of a company, or at the site of a job. */
-type Where = { entityId: number; projectId?: string };
+interface Where {
+  entityId: number;
+  projectId?: string;
+}
 type Project = JobRecords['projects'][number];
 
 /**

@@ -202,7 +202,8 @@ describe('the Check in screen', () => {
     const names = () =>
       screen.getAllByRole('radio').map((r) => String(r.props.accessibilityLabel).split(',')[1]);
     expect(names()).toEqual([' Bagru', ' Dudu', ' Shakti Motor Pumps']);
-    const chosen = () => screen.getByRole('radio', { selected: true }).props.accessibilityLabel;
+    const chosen = () =>
+      String(screen.getByRole('radio', { selected: true }).props.accessibilityLabel);
     expect(chosen()).toMatch(/Bagru.*10:30/);
     // Many other jobs are one press away, not a long way over the button.
     await press(t('checkIn.moreJobs', { count: 5 }));
