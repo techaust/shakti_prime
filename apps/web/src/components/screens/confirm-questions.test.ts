@@ -92,6 +92,6 @@ describe('how a question reaches the screen', () => {
     // Fetched by the guard in an effect of its own, which waits for nothing to be unsaved or asked.
     const guard = source('screens/use-leave-guard.tsx');
     expect(guard).not.toContain('next/dynamic');
-    expect(guard).toMatch(/useEffect\(\(\) => \{\n {4}import\('\.\/confirm-dialog'\)/);
+    expect(guard).toMatch(/useEffect\(\(\) => \{\n {4}import\('\.\/leave-question'\)/);
   });
 });

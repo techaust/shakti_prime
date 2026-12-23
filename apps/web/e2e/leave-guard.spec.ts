@@ -204,7 +204,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await page.route('**/_next/static/chunks/*.js', async (route) => {
       const answer = await route.fetch();
       // The question's words are read from the catalogue under this name, by its code alone.
-      if (lost && (await answer.text()).includes('common.unsaved')) {
+      if (lost && (await answer.text()).includes('("unsaved")')) {
         stopped += 1;
         return route.abort('connectionfailed');
       }
