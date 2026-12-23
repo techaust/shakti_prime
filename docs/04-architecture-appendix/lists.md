@@ -140,6 +140,15 @@ The server-side times through `executeQuery`, 8 hits a kind, 40 timed runs one a
 
 Every 95th percentile is under 300 ms. The slowest is an Executive's two letters, which begin the first name of one customer in thirteen: too short for spelling, so every match is scored, and one call of 40 took 306 ms.
 
+The box reads through `searchRecordsAcross()`: one read for a person whose reads need no team, and with All companies chosen one read per company for a person who reads by team, joined best first. Measured on the same VM and data in a later run of the same script:
+
+| Caller | Names, villages, digits | "Ra" | A document number |
+|---|---|---|---|
+| Sales Team Lead of two companies, both read | 50.5 / 154.8 / 184.9 | 102.3 / 134.9 / 143.3 | 37.1 / 50.9 / 64.0 |
+| Executive, one read | 86.1 / 136.7 / 150.1 | 274.1 / **306.4** / 355.7 | 85.8 / 111.6 / 122.6 |
+
+An Executive's two letters stand at the target: the 95th percentile was 274 ms in the first run, and 298 ms and 306 ms in this one; names, villages and numbers are well under it.
+
 Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), and the indexes its definer reads:
 
 | Kind | Execution, ms | Indexes |
