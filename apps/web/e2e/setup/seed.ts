@@ -164,6 +164,7 @@ import {
   SNAPSHOT_VAULT,
   type ProjectName,
   type SeededUsers,
+  PROJECT_VISIT_JOURNEY,
 } from '../support/users';
 
 type RoleKey = Parameters<typeof roleId>[0];
@@ -1204,25 +1205,29 @@ await ensureProjectVisitJourneys({
   projectManager: ids.projectManager ?? '',
   crewLeads: {
     'desktop-light': await ensureUser(
-      emailFor('rooftopCrewOne'),
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-light']),
       'Journey crew lead one',
       'store_manager',
       [1],
     ),
     'desktop-dark': await ensureUser(
-      emailFor('rooftopCrewTwo'),
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-dark']),
       'Journey crew lead two',
       'store_manager',
       [1],
     ),
     phone: await ensureUser(
-      emailFor('rooftopCrewThree'),
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads.phone),
       'Journey crew lead three',
       'store_manager',
       [1],
     ),
   },
 });
+// Each crew's one member signs in to read what they were told of a cancelled visit.
+for (const project of PROJECTS) {
+  await setPassword(emailFor(PROJECT_VISIT_JOURNEY.crewLeads[project]));
+}
 // AG2: the Project Orchestrator's suggestions about three projects per journey project.
 progress('the orchestrator journeys');
 await ensureOrchestratorJourneys({

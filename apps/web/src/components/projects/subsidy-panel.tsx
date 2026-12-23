@@ -965,7 +965,7 @@ function CreditDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('keep')}
           </Button>
-          <Button type="submit" pending={pending} disabled={visits.reading}>
+          <Button type="submit" pending={pending || visits.reading}>
             {t('creditSubmit')}
           </Button>
         </DialogFooter>
@@ -1031,7 +1031,7 @@ function CancelDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('keep')}
           </Button>
-          <Button type="submit" pending={pending} disabled={visits.reading}>
+          <Button type="submit" pending={pending || visits.reading}>
             {t('cancelSubmit')}
           </Button>
         </DialogFooter>

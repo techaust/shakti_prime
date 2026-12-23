@@ -296,7 +296,7 @@ function ReasonDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('keep')}
           </Button>
-          <Button type="submit" pending={pending} disabled={waiting}>
+          <Button type="submit" pending={pending || waiting}>
             {submitLabel}
           </Button>
         </DialogFooter>
@@ -324,8 +324,7 @@ function CompleteDialog({ project, onClose, onDone }: DialogProps) {
           {common('cancel')}
         </Button>
         <Button
-          pending={pending}
-          disabled={visits.reading}
+          pending={pending || visits.reading}
           onClick={() => {
             run({ ...ref, seenVisits: visits.seen }, onDone);
           }}

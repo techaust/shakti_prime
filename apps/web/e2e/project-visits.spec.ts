@@ -5,17 +5,20 @@ import {
   hydrated,
   projectName,
   signedInAs,
+  signedOut,
   snap,
   test,
 } from './support/fixtures';
-import { PROJECT_VISIT_JOURNEY, SCHEDULE_JOURNEY, storageStatePath } from './support/users';
+import { signInThroughScreens } from './support/sign-in';
+import { standInForTurnstile } from './support/turnstile';
+import { emailFor, PROJECT_VISIT_JOURNEY, SCHEDULE_JOURNEY } from './support/users';
 
 // A project's visits (docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04). A PM Surya Ghar project
 // has stages in place of steps: the seed gives each journey project one at its survey with no
 // visit, and a crew of its own (`e2e/setup/project-visits.ts`). The Project Manager takes its visit
 // from the queue to done, then books a second one from the project's page, where a stage already
 // visited can still be booked, and cancels it: its question names the visits it cancels, the board
-// shows them no more and the engineer is told. The scheduling journeys' booked project (`e2e/setup/schedule.ts`),
+// shows them no more and the crew is told. The scheduling journeys' booked project (`e2e/setup/schedule.ts`),
 // which no journey changes, shows what a project's page and a visit's details say. No name or
 // number here is client data.
 
@@ -37,13 +40,8 @@ async function earlyInTheMinute(page: Page): Promise<void> {
   if (into > MINUTE_MS / 2) await page.waitForTimeout(MINUTE_MS - into);
 }
 
-function schedule(
-  company: number,
-  day: string,
-  tab: 'board' | 'queue',
-  view: 'crew' | 'engineer' = 'crew',
-): string {
-  return `/projects/schedule?company=${String(company)}&tab=${tab}&day=${day}&range=day&view=${view}`;
+function schedule(company: number, day: string, tab: 'board' | 'queue'): string {
+  return `/projects/schedule?company=${String(company)}&tab=${tab}&day=${day}&range=day&view=crew`;
 }
 
 /** Books a visit of the project from its page, which opens the form with the project chosen. */
@@ -135,12 +133,10 @@ test.describe('as the Project Manager', () => {
     await expect(
       page.getByText(`Survey: the last visit was on ${start.day}, ${start.time} to `),
     ).toContainText(`with ${crew}.`);
-    // Tomorrow, with the Field Engineer.
+    // Tomorrow, with the same crew.
     const tomorrow = indiaNow(1);
-    const hour = PROJECT_VISIT_JOURNEY.tomorrowHour[project];
-    const engineer = 'Ravi Meena';
-    await bookFromPage(page, projectNo, engineer, tomorrow.day, `${String(hour)}:00`);
-    await page.goto(schedule(company, tomorrow.iso, 'board', 'engineer'));
+    await bookFromPage(page, projectNo, crew, tomorrow.day, '20:00');
+    await page.goto(schedule(company, tomorrow.iso, 'board'));
     const booked = page
       .getByRole('region', { name: 'Visit board' })
       .or(page.getByRole('list', { name: 'Visit board' }))
@@ -184,16 +180,17 @@ test.describe('as the Project Manager', () => {
     await expect(page.getByText('This project has ended')).toHaveCount(0);
     await expect(page.getByRole('link', { name: `Book a visit for ${projectNo}` })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.goto(schedule(company, tomorrow.iso, 'board', 'engineer'));
+    await page.goto(schedule(company, tomorrow.iso, 'board'));
     await expect(page.getByRole('heading', { name: 'Visit schedule', level: 1 })).toBeVisible();
     await expect(booked).toHaveCount(0);
 
-    // The engineer is told.
-    const signedIn = await browser.newContext({ storageState: storageStatePath('fieldEngineer') });
-    const told = await signedIn.newPage();
-    await told.goto('/home');
+    // The crew's member is told, once for each of the two visits.
+    const signedOutBrowser = await browser.newContext(signedOut);
+    if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(signedOutBrowser);
+    const told = await signedOutBrowser.newPage();
+    await signInThroughScreens(told, emailFor(PROJECT_VISIT_JOURNEY.crewLeads[project]));
     const centre = told.getByRole('dialog', { name: 'Notifications' });
-    const notice = centre.locator(
+    const notices = centre.locator(
       `a[href="/projects/${String(company)}/${PROJECT_VISIT_JOURNEY.projectIds[project]}"]`,
       { hasText: 'A visit of yours was cancelled' },
     );
@@ -202,9 +199,9 @@ test.describe('as the Project Manager', () => {
       await (
         await hydrated(told.getByRole('button', { name: /^Notifications, / }))
       ).click({ timeout: 2_000 });
-      await expect(notice).toHaveCount(1, { timeout: 2_000 });
+      await expect(notices).toHaveCount(2, { timeout: 2_000 });
     }).toPass({ timeout: 45_000 });
-    await signedIn.close();
+    await signedOutBrowser.close();
   });
 
   test('a project’s page says which visit is booked, and Book a visit opens with the project chosen', async ({
