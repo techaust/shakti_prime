@@ -89,6 +89,24 @@ export function onTheWay(records: JobRecords, project: Project): JobRecords['mat
   return deliveriesOf(records, project).filter((d) => arrivalState(records, project, d).canRecord);
 }
 
+/** A person's visits to a job that are not done yet, nor marked so on the phone, oldest first. */
+export const visitsLeft = (records: JobRecords, projectId: string): Slot[] =>
+  records.slots
+    .filter((s) => s.projectId === projectId && s.state !== 'done')
+    .filter(
+      (s) => waitingFor(records, 'projects.slot.done', (w) => w.recordId === s.id).length === 0,
+    )
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+
+/** Those of a day that has passed: each still asks to be marked done. */
+export const passedVisits = (records: JobRecords, projectId: string, now: Date): Slot[] =>
+  visitsLeft(records, projectId).filter((s) => dayKey(s.startsAt) < dayKey(now));
+
+/** The present visit of a job: today's first one, else the oldest of a day that has passed. */
+export const presentVisit = (records: JobRecords, projectId: string, now: Date): Slot | undefined =>
+  visitsLeft(records, projectId).find((s) => dayKey(s.startsAt) === dayKey(now)) ??
+  passedVisits(records, projectId, now)[0];
+
 const deliveriesOf = (records: JobRecords, project: Project): JobRecords['material'] =>
   records.material
     .filter((m) => m.projectId === project.id)
@@ -101,8 +119,10 @@ const deliveriesOf = (records: JobRecords, project: Project): JobRecords['materi
  * 1. the job is on hold, finished or cancelled: nothing to do, and why;
  * 2. a checklist was sent back: correct it;
  * 3. material is on its way: record its arrival;
- * 4. the open step's own work, then that of today's visit when it is for another step;
- * 5. today's visit has started and its work is sent: mark the visit done;
+ * 4. the open step's own work, then that of the present visit when it is for another step; the
+ *    present visit is today's, else the oldest of a day that has passed and is not marked done;
+ * 5. that visit has started and its work is sent: mark the visit done. One of a day that has
+ *    passed comes before the open step's work, unless there is a visit today;
  * 6. the open step's check is signed off, or it has none: mark the step done;
  * 7. else whom or what the job waits for.
  *
@@ -127,24 +147,23 @@ export function nextWork(records: JobRecords, projectId: string, now: Date): Nex
   const steps = stepsOf(records, projectId);
   const open = steps.find((s) => s.state === 'open' && !s.waiting);
   const own = open === undefined ? undefined : workOf(records, project, open);
-  if (own !== undefined) return own;
-
-  const ahead = records.slots
-    .filter((s) => s.projectId === projectId && s.state !== 'done')
-    .filter(
-      (s) => waitingFor(records, 'projects.slot.done', (w) => w.recordId === s.id).length === 0,
-    )
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const today = dayKey(now);
-  const visit = ahead.find((s) => dayKey(s.startsAt) === today);
-  if (visit !== undefined) {
+  const ahead = visitsLeft(records, projectId);
+  const [passed] = passedVisits(records, projectId, now);
+  const present = presentVisit(records, projectId, now);
+  const workOfVisit = (visit: Slot): SiteWork | undefined => {
     const step = steps.find((s) => s.id === visit.milestoneId);
-    const work =
-      step !== undefined
-        ? workOf(records, project, step)
-        : visit.subsidyStage === 'survey' && surveyIsOpen(records, project)
-          ? ({ kind: 'survey' } as const)
-          : undefined;
+    if (step !== undefined) return workOf(records, project, step);
+    return visit.subsidyStage === 'survey' && surveyIsOpen(records, project)
+      ? { kind: 'survey' }
+      : undefined;
+  };
+  if (passed !== undefined && passed === present && workOfVisit(passed) === undefined) {
+    return { kind: 'visitDone', slot: passed };
+  }
+  if (own !== undefined) return own;
+  for (const visit of [present, passed]) {
+    if (visit === undefined) continue;
+    const work = workOfVisit(visit);
     if (work !== undefined) return work;
     if (Date.parse(visit.startsAt) <= now.getTime()) return { kind: 'visitDone', slot: visit };
   }

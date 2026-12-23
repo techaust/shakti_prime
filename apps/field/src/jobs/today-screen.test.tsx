@@ -277,6 +277,46 @@ describe('what waits for the person', () => {
   });
 });
 
+describe('a visit of a day that has passed', () => {
+  it('waits for the person until it is marked done, and opens its job', async () => {
+    const office = fakeOffice();
+    const left = put(office, 1, 'Pushkar', { startsAt: '2026-11-27T05:30:00.000Z' });
+    put(office, 2, 'Nasirabad', {
+      startsAt: '2026-11-26T05:30:00.000Z',
+      slot: { state: 'done', doneAt: '2026-11-26T07:30:00.000Z' },
+    });
+    put(office, 3, 'Kishangarh', {
+      startsAt: '2026-11-26T05:30:00.000Z',
+      project: { state: 'on_hold', holdReason: 'Rain.' },
+    });
+    const { opened } = await show(office);
+    expect(screen.getByText(t('today.emptyTitle'))).toBeTruthy();
+    expect(screen.getAllByText(t('today.visitLeft'))).toHaveLength(1);
+    const place = 'Bhanwar Lal, Pushkar';
+    const day = dayOf('2026-11-27T05:30:00.000Z');
+    expect(screen.getByText(t('today.visitWasOn', { place, day }))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t('today.openJobOf', { place }) }));
+    expect(opened).toEqual([left.projectId]);
+  });
+
+  it('is never said of the visit of today to the same job', async () => {
+    const office = fakeOffice();
+    const { projectId, stepId } = put(office, 1, 'Pushkar', {
+      startsAt: '2026-11-28T10:00:00.000Z',
+    });
+    office.put(
+      'schedule_slots',
+      officeId(),
+      slotRecord(projectId, stepId, '2026-11-27T05:30:00.000Z'),
+    );
+    await show(office);
+    expect(screen.getByText(t('today.visitLeft'))).toBeTruthy();
+    expect(names().find((name) => name.startsWith('15:30'))).not.toContain(
+      t('nextWork.toDo.visitDone'),
+    );
+  });
+});
+
 describe('a day with no visit', () => {
   it('names the next one the phone holds, and opens its job', async () => {
     const office = fakeOffice();

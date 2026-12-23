@@ -87,7 +87,9 @@
     "openKept": "Opens Settings, where what waits is listed",
     "directionsTo": "Directions to {place}",
     "openJobOf": "Open the job of {place}",
-    "notReachedTitle": "Nothing from the office yet"
+    "notReachedTitle": "Nothing from the office yet",
+    "visitLeft": "A visit is not marked done",
+    "visitWasOn": "{place}. It was on {day}."
   },
   "settings": {
     "title": "Settings",
@@ -462,7 +464,9 @@
       "materialWhy": "Nothing has left the store for this job yet.",
       "visit": "Your next visit is booked",
       "office": "Nothing for you to do now",
-      "officeWhy": "The office books the next visit, and it shows on Today."
+      "officeWhy": "The office books the next visit, and it shows on Today.",
+      "visitPassed": "Your visit of {day} is not marked done yet.",
+      "visitOfDone": "Now: mark the visit of {day} done"
     },
     "aJob": "Job",
     "missingWhy": "It may have been given to someone else. Your work that was not sent yet is kept on this phone.",

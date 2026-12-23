@@ -26,7 +26,7 @@ import { answeredCount, NOTHING_ANSWERED } from './checklist-answers';
 import { markStepDone, markVisitDone } from './job-actions';
 import { localSurvey, type stepsOf, useJobRecords, type JobRecords } from './job-records';
 import { checklistName, deliveryName, jobName, stepName, visitName, visitWhen } from './names';
-import { nextWork, type NextWork } from './next-work';
+import { nextWork, presentVisit, visitsLeft, type NextWork } from './next-work';
 import { lineOf, workOfJob, type LineStep, type Work } from './job-line';
 import { WorkRow } from './work-row';
 import { SURVEY_FIELDS, surveyLeft } from './survey-answers';
@@ -141,7 +141,7 @@ export function JobScreen({
       });
   };
 
-  const main = mainOf(next, { onOpen, onAsk: setAsked });
+  const main = mainOf(next, time, { onOpen, onAsk: setAsked });
   const directions = known ? (
     <Button
       variant={next.kind === 'waits' ? 'primary' : 'secondary'}
@@ -159,10 +159,7 @@ export function JobScreen({
       .map((slot) => ({
         key: slot.id,
         icon: 'done' as const,
-        label:
-          dayKey(slot.startsAt) === dayKey(time)
-            ? t('jobs.markVisitDone')
-            : t('jobs.markVisitOfDone', { day: dayOf(slot.startsAt) }),
+        label: markOf(slot, time),
         onPress: () => {
           setAsked({ kind: 'visit', slot });
         },
@@ -223,7 +220,7 @@ export function JobScreen({
                 }
               : undefined
         }
-        visit={todaysOpenVisit(records, projectId, time)}
+        visit={presentVisit(records, projectId, time)}
         now={time}
       />
       {line.length === 0 ? (
@@ -372,26 +369,14 @@ const isMain = (next: NextWork, slot: Slot): boolean =>
   next.kind === 'visitDone' && next.slot.id === slot.id;
 
 /** The person's visits to a job that have begun and are not done yet, oldest first. */
-function startedVisits(records: JobRecords, projectId: string, now: Date): Slot[] {
-  return records.slots
-    .filter(
-      (s) =>
-        s.projectId === projectId &&
-        s.state !== 'done' &&
-        Date.parse(s.startsAt) <= now.getTime() &&
-        !records.waiting.some((w) => w.name === 'projects.slot.done' && w.recordId === s.id),
-    )
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-}
+const startedVisits = (records: JobRecords, projectId: string, now: Date): Slot[] =>
+  visitsLeft(records, projectId).filter((s) => Date.parse(s.startsAt) <= now.getTime());
 
-const todaysOpenVisit = (records: JobRecords, projectId: string, now: Date): Slot | undefined =>
-  records.slots.find(
-    (s) =>
-      s.projectId === projectId &&
-      s.state !== 'done' &&
-      dayKey(s.startsAt) === dayKey(now) &&
-      !records.waiting.some((w) => w.name === 'projects.slot.done' && w.recordId === s.id),
-  );
+/** What marks a visit done, by its day when that is not today. */
+const markOf = (slot: Slot, now: Date): string =>
+  dayKey(slot.startsAt) === dayKey(now)
+    ? t('jobs.markVisitDone')
+    : t('jobs.markVisitOfDone', { day: dayOf(slot.startsAt) });
 
 function countOf(records: JobRecords, projectId: string, typed: SurveyDraft) {
   const survey = localSurvey(records, projectId);
@@ -402,6 +387,7 @@ function countOf(records: JobRecords, projectId: string, typed: SurveyDraft) {
 /** The one main button: what `nextWork()` says is next, and nothing else. */
 function mainOf(
   next: NextWork,
+  now: Date,
   { onOpen, onAsk }: { onOpen: (section: JobSection) => void; onAsk: (asked: Asked) => void },
 ) {
   switch (next.kind) {
@@ -440,6 +426,7 @@ function mainOf(
         <Button
           icon="done"
           label={t('jobs.markVisitDone')}
+          name={markOf(next.slot, now)}
           onPress={() => {
             onAsk({ kind: 'visit', slot: next.slot });
           }}
@@ -473,10 +460,14 @@ function NextBand({
   visit: Slot | undefined;
   now: Date;
 }) {
+  const passed = (slot: Slot) => dayKey(slot.startsAt) < dayKey(now);
+  /** When the visit of this work is, or that its day has passed and it still asks to be marked. */
   const hours =
     visit === undefined
       ? undefined
-      : t('jobs.band.hours', { start: hourOf(visit.startsAt), end: hourOf(visit.endsAt) });
+      : passed(visit)
+        ? t('jobs.band.visitPassed', { day: dayOf(visit.startsAt) })
+        : t('jobs.band.hours', { start: hourOf(visit.startsAt), end: hourOf(visit.endsAt) });
   const lines = (...parts: (string | undefined)[]) =>
     parts.filter((part) => part !== undefined).join(' ');
   const you = (title: string, detail: string) => <Band tone="you" title={title} detail={detail} />;
@@ -521,7 +512,12 @@ function NextBand({
     case 'signature':
       return you(t('jobs.band.signature'), lines(t('jobs.band.signatureWhy'), hours));
     case 'visitDone':
-      return you(t('jobs.band.visitDone'), lines(t('jobs.band.visitDoneWhy'), hours));
+      return passed(next.slot)
+        ? you(
+            t('jobs.band.visitOfDone', { day: dayOf(next.slot.startsAt) }),
+            t('jobs.band.visitDoneWhy'),
+          )
+        : you(t('jobs.band.visitDone'), lines(t('jobs.band.visitDoneWhy'), hours));
     case 'stepDone':
       return you(
         t('jobs.band.stepDone', { step: stepName(next.step) }),
