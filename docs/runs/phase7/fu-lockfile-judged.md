@@ -32,7 +32,7 @@ Finding 2 of the last check of [fu-close-out-ci](fu-close-out-ci.md#review). The
 8. **Documents:** the one sentence that names the kinds, in `AGENTS.md` §8 (`:225`), `CLAUDE.md` (`:74`), `docs/09-testing.md` §6 (`:203`) and slice-integration §8 (`:61`), gains "an entry of the lockfile that is no plain registry package" and names `LOCK_KEYS`; `docs/07-security.md` §8 gains what this does not guard against (below).
 
 ### What pnpm takes and refuses
-Tried on 23-12-2026 with the installed pnpm 12.10.1 (the version `package.json` names): a throwaway workspace of three made-up packages, `pnpm install --frozen-lockfile --ignore-scripts`, `minimumReleaseAge: 1440` as here, a store of its own. 47 lockfiles, each installed twice: with `--offline`, and as CI does with a registry, which was a stand-in on 127.0.0.1. All of it ran in a network namespace with no network but loopback. "Takes" is exit 0 with only the lockfile changed.
+Tried on 23-12-2026 with the installed pnpm 12.10.1 (the version `package.json` names): a throwaway workspace with four made-up registry packages, `pnpm install --frozen-lockfile --ignore-scripts`, `minimumReleaseAge: 1440` as here, a store of its own. 47 lockfiles, each installed twice: with `--offline`, and as CI does with a registry, which was a stand-in on 127.0.0.1. All of it ran in a network namespace with no network but loopback. "Takes" is exit 0 with only the lockfile changed.
 
 | In place of the runner's entry | pnpm | What then ran |
 |---|---|---|
