@@ -4,10 +4,10 @@
 |---|---|
 | Branch | `fu-late-finds-2` under `docs/` for this draft. The two slices: `fix/fu-told-before` and `fix/fu-missing-papers` on GitHub, from `main` (names: lead to confirm) |
 | Runs on | seats of the push from 23-12-2026 (seats protocol v2.2) |
-| Tier | B and A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), with the reason in each brief (lead to confirm) |
+| Tier | B and A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), with the reason in each brief (the lead confirms it) |
 | Usage | drafted by seat 9 (lane 681), Opus 5.6 at high, 23-12-2026 |
-| State | draft, for the lead to read, edit and commit |
-| Next step | the lead confirms the split and the points marked "(lead to confirm)", and cuts a run file for each slice |
+| State | confirmed by the lead, 23-12-2026 |
+| Next step | the lead confirms the split and the points marked "(the lead confirms it)", and cuts a run file for each slice |
 
 **How it was made.** This follows the first brief (`git show origin/docs/fu-late-finds:docs/runs/phase7/fu-late-finds.md`), which sorted everything up to 16:00 (10:30 UTC). Read: `seats/tools/proposal-questions.txt` on `ops/seats` from its line of 16:00 on; the lanes in `seats/tools/seats.json`, to see which findings were sent to a slice's own fix round; and, on each `fu-*`, `vs-*` and `ai-held` branch, every line its run file gained since the first brief read it. A fault stands in a slice below only after its code was read on the branch named beside it, and after every other run file was searched for it. Nothing was run: each fault is confirmed by reading, or by the review that first ran it. The files read, and what was not, are [listed at the end](#the-run-files-read).
 
@@ -17,10 +17,10 @@
 | 1 | `fu-told-before` | a reply to a customer who has written again; an order cancelled without a word of its visits; a claim refused without saying which spend; a conversation closed that was not deleted; advice a person cannot follow | B | fu-inbox-knowledge, fu-visits-end, fu-money-confirm, fu-teams, fu-voice-fallbacks, fu-settings-safety, fu-group-writes |
 | 2 | `fu-missing-papers` | which papers a customer lacks, told to people who may not read that project; four checks that fail by chance | A | fu-test-suites, fu-messaging-controls, fu-calling-lead |
 
-- **The order is by harm to a person** (lead to confirm): a customer who gets an answer to a question they have moved on from comes first, then what one person can see of another's customer. Slice 2 waits for less, so it may well be built first; nothing in it needs slice 1.
+- **The order is by harm to a person** (the lead confirms it): a customer who gets an answer to a question they have moved on from comes first, then what one person can see of another's customer. Slice 2 waits for less, so it may well be built first; nothing in it needs slice 1.
 - **They share no file.** Only slice 1 adds to `en.json`. Slice 2 alone has a migration.
 - **Paths:** in the briefs, `components/`, `screens/`, `actions/` and `workers/` are under `apps/web/src/`; `commands/` and `queries/` are under `packages/domain/src/`.
-- **Built before the visual slice of its screens:** slice 1 before `vs-insight` part 2 (the inbox and Ask), `vs-money` (claims) and `vs-sales` (the order's page). If one of them starts first, that point goes to it (lead to confirm).
+- **Built before the visual slice of its screens:** slice 1 before `vs-insight` part 2 (the inbox and Ask), `vs-money` (claims) and `vs-sales` (the order's page). If one of them starts first, that point goes to it (the lead confirms it).
 
 ---
 
@@ -29,7 +29,7 @@
 | | |
 |---|---|
 | Branch | `fix/fu-told-before` on GitHub, from `main` once what it waits for is there |
-| Tier | B: one new fact in an assistant's inbox query and one detail on a refusal; no migration, no new right (lead to confirm) |
+| Tier | B: one new fact in an assistant's inbox query and one detail on a refusal; no migration, no new right (the lead confirms it) |
 | State | draft |
 
 ### Brief
@@ -38,12 +38,12 @@ Found by the fix rounds of fu-inbox-knowledge, fu-visits-end, fu-money-confirm a
 1. **A drafted reply says when the customer has written again.** (`fix/fu-inbox-knowledge` at `eefe602f3`.)
    - *Today:* a card in the Agent Inbox shows the message the draft answers, which is the newest one from before the draft was filed (`answeredMessagesSql()`, `queries/agents/inbox.ts:219`, `m.created_at <= i.created_at`). A later message is shown nowhere on the card (`components/agents/inbox-screen.tsx:601`), nor in the Edit dialog (`edit-suggestion-dialog.tsx:101`). `messaging.reply.send` checks the thread, the customer and that the draft is undecided, not whether the customer wrote since (`commands/messaging/reply.ts:29` on). An older draft stays open beside a newer one, since nothing closes it. So a person approves an answer to a question the customer has withdrawn or changed, and the customer gets it.
    - *After:* `InboxAnsweredMessageDto` (`packages/contracts/src/agents.ts:397`) also carries when the customer last wrote after the draft was filed, or null. The card, its question and the Edit dialog then say "The customer has written again since, {when}. Read the chat before you send this.", with a link to the chat.
-   - The time only, not the newer message's words (lead to confirm): the chat is where a person reads on. The same `(thread_id, created_at)` index answers it, and a chat the reader may not read gives nothing, as today.
-   - **Approving is not refused** (lead to confirm). The words may still be right, and the person now knows. In the chat itself the newer message stands right above the draft, so `screens/concierge/draft-line.tsx` stays as it is.
+   - The time only, not the newer message's words (the lead confirms it): the chat is where a person reads on. The same `(thread_id, created_at)` index answers it, and a chat the reader may not read gives nothing, as today.
+   - **Approving is not refused** (the lead confirms it). The words may still be right, and the person now knows. In the chat itself the newer message stands right above the draft, so `screens/concierge/draft-line.tsx` stays as it is.
 2. **Cancelling an order says what happens to its project and its visits.** (`fix/fu-visits-end` at `9f95b9d8c`.)
    - *Today:* the question says that the referral commission is cancelled and the lead stays won (`en.json:7915`, `orders.cancel.intro`, shown by `components/orders/order-screen.tsx`). It says nothing of the project. The worker then cancels a standard project with no step done, with its visits still to come, and tells the engineers; any other project is kept and its Project Manager is told to close it (`commands/projects/cancel-for-order.ts:58` on). A person who cancels an order to make it again learns of the lost visits from an engineer.
    - *After:* the question adds two sentences: a project with no step done is cancelled too, with its visits still to come, and its engineers are told; a project with work recorded, or one with a subsidy, stays open for its Project Manager to close.
-   - One text for every order, with no new read, and no number of visits (lead to confirm). The number would need the order's page to read the project's visits, which a person who cancels orders need not be able to read.
+   - One text for every order, with no new read, and no number of visits (the lead confirms it). The number would need the order's page to read the project's visits, which a person who cancels orders need not be able to read.
 3. **A claim that cannot be saved names the spend.** (`fix/fu-money-confirm` at `ed6eb4ab1`, its review's finding 10.)
    - *Today:* `checkLineRefs()` stops at the first receipt it cannot use and throws `expense_receipt_missing` without saying which line (`commands/finance/expenses.ts:114`). `actionFailure()` passes on a field for input problems only (`actions/result.ts:55`). The form shows "We couldn't find this receipt photo. Add the photo again." under all the spends (`components/expenses/claim-editor.tsx`, its last `FailureMessage`; `en.json:815`). It happens to the copy of a claim turned down whose photo the file checks refused: every spend says "A receipt is already saved for this spend", and none is named. With ten spends the person photographs ten bills, or gives up on the money.
    - *After:* the refusal carries the line it is about, in the shape an input problem has (`lines.2.receiptFileId`). `actionFailure()` passes on a field a domain error names itself, whatever its code. The form shows the sentence at that spend, moves the focus there, and no longer says that this spend has a receipt. `useFieldFailure()` (`components/screens/failure.tsx:50`) already does this for other forms. A spend whose job the person no longer reads (`expense_project_missing`) is named the same way.
@@ -91,7 +91,7 @@ Any prompt, `agent-defaults.ts`, an eval set or script; `commands/messaging/repl
 | | |
 |---|---|
 | Branch | `fix/fu-missing-papers` on GitHub, from `main` once fu-test-suites, fu-messaging-controls and fu-calling-lead are on it (the last two change `channels.spec.ts`) |
-| Tier | A: a definer decides who reads what (lead to confirm). Point 1 is small and may go alone if the lead wants the checks elsewhere |
+| Tier | A: a definer decides who reads what (the lead confirms it). Point 1 is small and may go alone if the lead wants the checks elsewhere |
 | State | draft |
 
 ### Brief
@@ -103,10 +103,10 @@ Point 1 was found by fu-test-suites (`fix/fu-test-suites` at `23084d5c5`, "For t
    - A project that is not the caller's, one of another customer and one that does not exist are refused with the same words, so the refusal tells nothing either.
    - One custom migration, written from the function's latest text on `main`, with the same signature, owner, `search_path` and grants. `packages/db/migrations` on every branch was searched: no open slice writes this function again. Look again at the merge.
 2. **The sweep holds it.** `packages/db/tests/security/phase4-sweep.test.ts:630` on `fix/fu-test-suites` lets this function answer an engineer about a project that is not theirs (its `engineers` line). Take the exception out, so the sweep fails if the rule is ever loosened. `docs/05-database.md:187` gives the wide rule and is corrected.
-3. **Four checks that fail by chance.** Each cost a lane a run on 23-12-2026, and none is held by `fix/fu-aged-suites` (lead to confirm; they may go there instead, but its brief bars `apps/web/e2e`).
+3. **Four checks that fail by chance.** Each cost a lane a run on 23-12-2026, and none is held by `fix/fu-aged-suites` (the lead confirms it).
    - **`channels.spec.ts:48` and `:124`** (`fix/fu-messaging-controls` at `f85e01a8f`) both change RCREF's one sales calls number, and CI runs two workers with `fullyParallel`. fu-calling-lead saw one fail. Give their group `test.describe.configure({ mode: 'default' })`, as `click-to-dial.spec.ts:105` has.
    - **`apps/voice-agent/src/turn-timing.test.ts`** asks that the median of three totals is not less than the sum of three medians. That need not hold, and fu-shell-search's lane 622 saw 96 against 97. Compare each turn with its own steps. If `turnStats` does not give the turns one by one, test the sum with steps timed by a clock the test sets. Do not widen the 3 ms.
-   - **`first-load.test.ts:168` and `i18n/precompile.test.ts:155`** (lines of `fix/fu-hr-leave`) read the whole app and the whole catalogue in one case, and ran past vitest's 5 seconds on a busy VM (5.3 and 6.3 s, against 0.6 to 0.9 s alone). Give these two cases a time limit of their own, 30 seconds. This is a limit on a machine, not on the product, and no assertion changes (lead to confirm, since a slice may raise a limit only when its brief names it). `feat/vs-shell` changes `first-load.test.ts` too: if it is still open, leave that file and say so.
+   - **`first-load.test.ts:168` and `i18n/precompile.test.ts:155`** (lines of `fix/fu-hr-leave`) read the whole app and the whole catalogue in one case, and ran past vitest's 5 seconds on a busy VM (5.3 and 6.3 s, against 0.6 to 0.9 s alone). Give these two cases a time limit of their own, 30 seconds. This is a limit on a machine, not on the product, and no assertion changes (the lead confirms it). `feat/vs-shell` changes `first-load.test.ts` too: if it is still open, leave that file and say so.
    - **An event a worker writes waits for the next save, on a developer's machine and in CI.** `nudgeOutbox()` (`workers/outbox.ts:267`) runs one pass, which ends at the first claim that is not full, so a notice written by that pass is not sent. Hosted, the minute schedule sends it. `handover.spec.ts` needed another journey beside it (fu-inbox-knowledge, fu-settings-safety). With no queue and not hosted, run again while the pass delivered something, within the same `LOCAL_NUDGE_BUDGET_MS`. The hosted way does not change.
 
 **Early check:** points 1 and 2 with the migration and the tests. Then `report: fu-missing-papers early check`, and stop.
@@ -139,7 +139,7 @@ Not held by the brief named, unless said. One line each for the lead to add. The
 
 | Slice | What | Found by |
 |---|---|---|
-| `vs-leads` | In a chat, S sends the assistant's draft and D discards it on one press (`screens/concierge/draft-line.tsx:78`, `keys.ts:16`), and in the Co-pilot A and R decide on one press (`screens/copilot/copilot-panel.tsx`), while the inbox and the Playbook ask first. S reaches the customer. The chat's keys work only while the focus is in the draft; the Co-pilot's work anywhere on the page. `vs-leads` draws one reply box and says nothing of the keys: ask first, as the inbox does (lead to confirm) | fu-inbox-knowledge |
+| `vs-leads` | In a chat, S sends the assistant's draft and D discards it on one press (`screens/concierge/draft-line.tsx:78`, `keys.ts:16`), and in the Co-pilot A and R decide on one press (`screens/copilot/copilot-panel.tsx`), while the inbox and the Playbook ask first. S reaches the customer. The chat's keys work only while the focus is in the draft; the Co-pilot's work anywhere on the page. `vs-leads` draws one reply box and says nothing of the keys: ask first, as the inbox does (the lead confirms it) | fu-inbox-knowledge |
 | `vs-leads` | Converting, with calling turned off for the company, says above the tabs to press **Show number**, which is only in the Calls tab: on the Sizing tab the button is not there (`components/converting/lead-workspace.tsx` on `fix/fu-messaging-controls`) | fu-messaging-controls |
 | `vs-stock`, part of returns and dispatch | While a dispatch is held, its only strongly coloured button is Cancel dispatch. The brief already has the hold said once; it should also say that the first button is the one that clears the hold, with Cancel under More | fu-stock-truth |
 | `vs-sales` | On a phone, the order's Dispatch section squeezes "1 line held for this order" beside its two buttons | fu-orders-without-prices |
@@ -205,7 +205,7 @@ The commit is the branch's head when it was read, on 23-12-2026 between 14:18 an
 - **Branches moved while this was written.** The last look for new Report and Review entries is noted at the end of the assumptions.
 
 ## Assumptions
-- Two slices are the limit, so slice 1 holds faults of five screens. They have one thing in common: a person decides without a fact the server has, or the screen acts on something else than what they pressed (lead to confirm).
+- Two slices are the limit, so slice 1 holds faults of five screens. They have one thing in common: a person decides without a fact the server has, or the screen acts on something else than what they pressed (the lead confirms it).
 - "Goes to a visual slice" holds what changes how a page looks or moves, as in the first brief. The one-press keys went there because the box they act in is drawn again.
 - The checks that fail by chance stand with slice 2 because its builder works in the suites anyway. They harm no person.
 - **Last look:** 23-12-2026, 14:26 UTC. No new Report or Review entry since the commits above; `fix/fu-close-out-ci` had only taken `main` in (`596dd7e55`). The fix reports of lanes 677, 663, 658, 669, 630, 674 and 672 were still to come: what they leave is not sorted here.
