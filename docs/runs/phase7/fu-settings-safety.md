@@ -196,13 +196,47 @@ The first unit run found that `docs/data/data-dictionary.md` had been stale sinc
 
 ## Review
 
-### 23-12-2026, seat 11 (lane 643): the review of `1ec46f0d8`, going on
-- **The whole security suite is green in one run on the empty database of this lane** (54332, `pnpm test:security`, one package at a time, nothing run before it, no rerun): db 3,554 passed in 110 files; domain 2,746 in 180; web 750 passed and 3 skipped in 70. The builder's failures were rows of the stopped run.
-- **Confirmed so far**, on the built app in Chromium, desktop and phone (a full table follows):
-  - **Medium:** the leave guard holds one Back only. A second Back with nothing pressed between, or Back, Escape, Back, leaves unasked and the role's changes are lost: Chrome lets a page hold Back once for each press on it (`use-leave-guard.ts`). The journey cannot see it, because Playwright's `evaluate` counts as a press.
-  - **Medium:** with no signal, the question's own code does not arrive, the error page shows and the role's changes are lost.
-  - **Medium:** choosing another company at the top drops a role's changes unasked.
-  - **Medium:** Cancel or Escape while a strong action runs closes the question, and the action still happens; its answer then closes whichever question is open (`confirm-dialog.tsx`).
-  - **Medium:** *Turn old key off* turns off another key than the one shown, when a colleague has turned that one off and made a new key meanwhile.
-  - **Medium:** unsaved outcomes and score rules are lost by a link or a reload with no question; the report above says they ask.
-  - **Low:** after *Keep editing* on a phone the menu still covers the page; *Try again* leaves the keyboard nowhere; words typed during a slow save of the outcomes are replaced.
+### 23-12-2026, seat 11 (lane 643): the review of `1ec46f0d8`
+**Nothing blocks the merge: no critical or high finding, six medium, six low.** No setting of one company can be written over another's, and a double press acts once. What is weak is the leave guard, which the whole app is to keep: it holds one Back, not two. "Tried" means on the built app in Chromium, at 1280 px and as a 400 px phone, signed in as the journeys do.
+
+| # | Severity | Where | What is wrong, and what happens | Fix |
+|---|---|---|---|---|
+| 1 | Medium, confirmed | `apps/web/src/components/screens/use-leave-guard.ts:49` | **Back pressed twice loses the changes unasked.** Chrome lets a page hold Back once for each press on the page, and Escape is not a press. Tried: Back shows the question, a second Back (to put it away, as on a phone) leaves with the role's changes gone. The same after Back, Escape, Back, and for two quick Backs. The journey cannot see it: Playwright's `evaluate` counts as a press, so its Back can always be held | Keep an entry of the page's own in the history while something is unsaved, as fu-money-confirm does, beside the Navigation API. Tried by hand: two Backs then stay on the page with the question. *Leave* must then go past that entry. Test with the browser's own Back (CDP `Page.navigateToHistoryEntry`) and no `evaluate` between |
+| 2 | Medium, confirmed | `components/roles/role-editor.tsx:28`; the same `dynamic()` in `pipelines/outcomes-editor.tsx:25` and `score-rules-editor.tsx:36` | **With no signal the question itself loses the changes** (finding 4 of fu-money-confirm). Its code is fetched when first asked. Tried: signal off, *All roles* pressed: "Something went wrong on our side" fills the page, and the changes are still gone once the signal is back | Fetch the question as soon as something is unsaved, and show it only once it has arrived |
+| 3 | Medium, confirmed | `components/shell/company-switcher.tsx:52` with `role-editor.tsx:60` | **Choosing a company at the top drops a role's changes unasked.** The guard sees links and Back; the switcher is a server action. The report's list of gaps (palette, voice, sign-out) does not name it. The palette was tried too, and leaves unasked as reported | Name it with the others for vs-shell, or let the shell ask the guard before it switches, signs out or goes to a screen |
+| 4 | Medium, confirmed | `components/screens/confirm-dialog.tsx:60,71` | **Cancel does not cancel.** While the action runs, Cancel, Escape and the corner button close the question, and the action still happens. Tried on a 3-second line: Unlink, Cancel, and the company was unlinked; with *Turn off* a connector is off for good. The late answer also closed the question opened next, about another company | Hold Cancel, Escape and the corner button while `pending`, as fu-money-confirm's `ConfirmDialog` now does |
+| 5 | Medium, confirmed | `packages/contracts` `TallyConnectorIdInput`, `packages/domain/src/commands/tally/connectors.ts:221`, `tally-connectors-screen.tsx:331` | **"Turn old key off" can turn off another key than the one on the screen.** The command gets the connector only. Tried in two tabs: this one shows old Vi00 and new pp8g; the other turns Vi00 off and makes oSyE; Turn old key off here turned off pp8g, the key the person was told would stay. If the office computer uses it, Tally stops for the group until a key is typed in. `main` has the same command; this slice is what now promises which key works | Send the hint of the key asked about and refuse with `concurrent_change` when it is no longer the old one. The question names both keys |
+| 6 | Medium, confirmed | `outcomes-editor.tsx`, `score-rules-editor.tsx`; the report's row 7 | **Unsaved outcomes are lost by a link or a reload, unasked.** Tried both. The brief asks only about choosing another company, and that works; but the report says these too ask "by a link, Back, a reload or closing the tab". Only `role-editor.tsx` uses the guard | Use the guard in both editors (watch the page's budget), or correct the report and list it as a follow-up |
+| 7 | Low, confirmed | `use-leave-guard.ts:42` | On a phone, a link pressed in the menu asks, and after *Keep editing* the menu still covers the page. *Leave* works | Prevent the default only, without `stopPropagation()`, so the menu's own handler closes it |
+| 8 | Low, confirmed by reading and tried | `use-leave-guard.ts:28` | A browser without the Navigation API leaves on Back unasked. The report says so; finding 1's fix closes it | As 1 |
+| 9 | Low, confirmed | `outcomes-editor.tsx:65`, `score-rules-editor.tsx:77` | Words typed while a save is on a slow line are replaced by the saved ones, and the notice says saved. `main` does the same | Take the saved rows only when nothing changed since the press, or keep the boxes off while saving |
+| 10 | Low, confirmed | `tally-connectors-screen.tsx` (`ConnectorCard`) | After a refusal because a colleague did it first ("There is no new key waiting. Make a new key first."), the card goes on showing the old state and its button, so the person is refused again | Read the list again on a refused `conflict` |
+| 11 | Low, confirmed | `components/screens/list-wait.tsx:32` | *Try again* removes itself, so the keyboard's place falls to the top of the page (`document.body`) | Give focus to the company box, or to the block that waits |
+| 12 | Low, confirmed | `en.json` `taxSettings.groupAsk` and `groupNote` | An Executive of one company also sees this note and is told to ask "an Executive", which they are | "or an Executive who works in every company", as the Tally note says |
+
+**The leave guard against findings 4, 7 and 8 of fu-money-confirm's review**
+- **4 (no signal):** open here too, finding 2.
+- **7 (two entries at once):** held. Two entries back inside the app asks, and *Leave* goes to the right page; across a full page load the browser asks. Two presses are finding 1.
+- **8 (after a reload):** sound. A reload asks; refused, it keeps the changes; accepted, the first Back leaves at once.
+- **One file must stay of the two.** Take this one for its Navigation API, with fu-money-confirm's history entry (findings 1 and 8) and its handling of the click (7). Both export `useLeaveGuard` with other arguments, and git reports no conflict for it. `confirm-dialog.tsx` does conflict: keep fu-money-confirm's `ConfirmDialog` and build `ConfirmCommand` and `LeaveQuestion` on it, which closes finding 4.
+
+**Tally with `fix/fu-test-suites`.** Merged by `git merge-tree` and read, not run: the merge changes the lockfile and brings migrations 0414 to 0417, so no scratch branch was made.
+- An Executive of one company may press **Link**, **Unlink** and **Read again** for their own company, and nothing else (tried here). On the merged tree the server refuses the other five, in the command and again in the definer, by the same `app.request_covers_group()` the page asks.
+- A page left open from All companies shows the refusal in the question, in words that fit the screen's note.
+- **Until it merges, only the screen holds this back,** so it should merge first or with this slice.
+- One conflict: `docs/runbooks/incidents.md` §38 step 1, where both say to choose All companies. Keep one. With `main` alone there is none.
+
+**What holds**
+- **Strong actions** (Unlink, Turn old key off, Turn off a connector, Turn off a website key), tried: two presses sent one action; an unanswered one says so in the question, and pressing again acts once; refusals are plain sentences. Disconnect a form was read and its journey run.
+- **`documents.requirement.set`:** the row is locked, an Add over one in use or turned off changes nothing, a race meets the unique constraint, and the denied, wrong-company, overwrite and double-press tests assert what is stored.
+- **`useScopedList`:** late answers are dropped. A key turned off while its company was being left never showed under the other company. A company chosen at the top gives Lenders and Lead sources a fresh list, not only a new name in the box.
+- **Save:** an unchanged WhatsApp update says saved, a changed tick is still there after a reload, and an unchanged pipeline sends nothing and says so.
+- **The role's page by keyboard:** 120 stops at each text size, normal and 1.5 times, none covered.
+- **On a phone:** no page is wider than the screen; the names have the whole line with the buttons under them. Nothing overlaps or is cut off in the screens looked at (light only).
+
+**What was run, on `1ec46f0d8`'s code**
+- **The whole security suite is green in one run on this lane's empty database** (54332), before anything else, with no rerun: db 3,554 passed (110 files), domain 2,746 (180), web 750 and 3 skipped (70). The builder's failures were rows of the stopped run.
+- `pnpm build`, the seed, and throwaway probes against the app on 3032, none of them kept in the repository.
+- **Journeys, which this session can sign in to:** `settings-safety`, `tally`, `tally-read-again`, `tally-releases`, `lead-sources`, `privacy`, `handover` and `roles`, desktop light and phone, no retries: 119 passed, 4 skipped, 2 failed. Both are `handover.spec.ts:131`: the lead went to a Sales Team Lead the security suite had left in that company, found in the database, so not this slice.
+- **Not run:** desktop dark, the other journeys, the picture comparison (`e2e:snap`), `lint`, `typecheck`, the unit tests and `js-budget`. **Not tried:** a real phone, Safari and Firefox, closing the tab.
+- **The database now holds the suites', the seed's and the probes' rows:** use a fresh one for journeys and pictures.
