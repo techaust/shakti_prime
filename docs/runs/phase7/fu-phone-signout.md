@@ -172,10 +172,96 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 ## Review
 
 ### 23-12-2026, seat 9, second review: the phone's side
-Under way. Settled so far, each shown by a test I ran:
-- Work made after a sign-in whose PIN was typed with no signal is kept under nobody's name and never leaves the phone (older than this slice; `main` has it).
-- `start()` compares the owed token with the held one, so an app closed as a refresh's answer crosses a sign-out starts signed in again.
-- An app closed while the store is cleared keeps the person's name, email and PIN until the next sign-in.
-- A push the office took as the person signed out stays on the phone as unsent.
-- 48,000 random days on seeds of my own: no promise broken.
-The table, the join with `main` and the faults follow.
+**Verdict:** one high finding, to fix before the merge; its cause is older than this slice, but it breaks the slice's own rule. The join with `main` (finding 2) needs the lead's word before the prep. The sign-out itself held: in 54,000 random days on seeds of my own, none of the run's own promises broke.
+
+I did not read the other review. Every finding below comes from a test I ran, now deleted, unless it says "read".
+
+#### Findings
+| # | Rank | Where | What happens | Fix |
+|---|---|---|---|---|
+| 1 | **High**, confirmed; in `main` too | `apps/field/src/auth/session.ts:462`, `apps/field/app/_layout.tsx:125`, `src/sync/engine.ts:370` | A person signs in and the signal goes before they choose the PIN. The app opens with no person known, so everything they record is kept under an empty owner, for as long as the app stays open. **Lost:** after a lock and an unlock with signal, the work is no longer theirs; it is counted as "made by someone else" and never sent. **Sent as another's:** when the next person signs in the same way, they see it as their own waiting change, and it goes to the office under their sign-in. SECURITY §2 says it is "sent only under their own sign-in". | Do not open the app for the first time after a sign-in until `/me` has answered (a sign-in needs signal anyway), or keep the person's own id from the sign-in's answer as the owner. Refuse to keep work with no owner. A case for each half. |
+| 2 | **Medium**, confirmed on a trial merge | `src/sync/engine.ts:537` with `main`'s `src/sync/engine.ts:498` | Drafts: see "The join with `main`" below. They stay on the phone for good, while the screen says they are lost when someone else signs in. | The lead decides; my advice is below. |
+| 3 | **Medium**, confirmed | `session.ts:499` | `start()` takes a sign-out as under way only when the owed token equals the one held. When a refresh's answer crosses the sign-out, the store holds the new token beside the owed old one. An app closed at that moment starts signed in: the PIN opens it, and the sign-out is forgotten. When the store does not finish its writes in the order asked, it can also ask for a **new** PIN, and any PIN then opens it as the person who signed out. The window is a few milliseconds. | A sign-in forgets the owed sign-out before it keeps its token, so a token beside an owed sign-out always means one under way. Test `owed !== null`, put the held token in the owed one's place, then clear. I tried it: both cases gone; the auth and screen tests and CI's seeds pass. |
+| 4 | **Medium**, confirmed | `session.ts:499`, `token-store.ts:187` | An app closed while `clear()` runs starts signed out, and the rest is never cleared: the person's name, email, id, the PIN's hash and the alert token stay until the next sign-in. This holds for all three ways. ASVS 8.2.3 and SECURITY say otherwise. | `start()` clears whenever it finds no refresh token. The same trial closed it. |
+| 5 | **Medium**, confirmed | `app/_layout.tsx`, `SignedOut` | No test sees that the app does the signed-out work. With the line `useSignedOutWork(phoneDatabase())` deleted, the auth, push, sync and screen tests all pass, and a phone would keep every record. Hiding a failed emptying in `signed-out-work.ts` is not seen either. | A case through the real layout. `main`'s `src/test/open-app.tsx` can do it, so it fits the prep. |
+| 6 | Low, confirmed | `session.ts:407` | A push the office took as the person signed out: its yes is dropped, so the change stays on the phone as unsent, and with it a customer's signature it carries (read). The same person's next sign-in clears it (the office answered "replayed", one effect). If that is over 7 days later, the office has forgotten the key and runs it as new (read, not run). If they never return, it stays. | Let a push's yes through: it touches only that person's own outbox rows. Keep the guard for `/me` and the alert token, which need it. |
+| 7 | Low, confirmed | `session.ts`, `keepRefreshToken()` | The same crossing as finding 3, one step later: `forgetRefreshToken()` can remove the token before the sign-out has written it down. An app closed there is signed out, and the office is never told. My trial for 3 does not close this. | Let the sign-out's own `clear()` remove the token, or wait for the sign-out to finish before this check. |
+| 8 | Low, confirmed | `engine.ts:327` | The rows of photos the office already has are never deleted. After a sign-out each still holds the person's email, the place and the time. | Delete with the records every photo that has its office id and that no waiting command (or draft) names. |
+| 9 | Low, confirmed | `session.ts:212` | When the phone cannot write the owed token (a full phone), Sign out throws: the person stays signed in and the button stays at "Signing out…". The fifth wrong PIN takes the same path (read). | Go on to `clear()` when that write fails. |
+| 10 | Low, confirmed | `session.ts:254` | A phone whose clock was wrong and is put right by over 30 days forgets the owed sign-out without sending it once. | Send it once whatever the clock says, then forget. |
+| 11 | Low, read | `src/auth/signed-out-work.ts` | Alerts already shown stay in the phone's tray after a sign-out. They hold a fixed sentence and no name. | `dismissAllNotificationsAsync()` beside the token's drop. |
+| 12 | Low, confirmed | `src/test/phone-days.ts:560` | The run's promise "the office hears of every sign-out" counts only sign-outs the phone wrote down, and skips those sent with a token replaced over 120 seconds before. So it misses faults 1 and 5 below. | Count every sign-out the person made or caused, and skip only a late token the phone had no way to replace. |
+
+#### The writes of each sign-out, and the app closed after each
+I closed the app at every write of the secure store, for all three ways.
+
+| Step | The person's own | By the office | Five wrong PINs |
+|---|---|---|---|
+| Before the first write | still signed in, behind the PIN | locked; the unlock hears the office's answer and signs out (read) | signed in, tries as counted |
+| Wrong tries 1 to 4 | none | none | still locked, the count kept |
+| `owed_sign_out` written | signed out; the office told at the next start | not written: the office knows | as the person's own |
+| `refresh_token`, `refresh_token_ends`, `pin`, `pin_tries`, `person`, `user_id`, `alert_token` removed, asked for together | signed out; what was not yet removed stays (finding 4) | the same | the same |
+| The office answers, `owed_sign_out` removed | sent again; `device_revoked` settles it | none | as the person's own |
+| The place in the office's changes, the last sync, the records, then the owner removed from the database | done again from the start | the same | the same |
+| Firebase token dropped, `alert_token_of` removed | tried again | the same | the same |
+
+- **The database:** I made the emptying fail at its first two steps and at the store's own batch. The next try, or the next person's first sync, emptied it before anything was pulled.
+- **Files:** photos waiting to be sent stay in the app's documents folder, and their rows with them. A photo's file goes once the office has it. The camera's cache copy is deleted as the photo is taken (read). The app downloads no guides and keeps no other cache (read).
+- **An upload under way:** the first person's PUT ended after the next person had signed in. No `complete` went out under the next person, and the first person's next sign-in finished it with no second PUT.
+- **Alerts:** a Firebase token that arrives after the sign-out is sent to nobody. An alert tapped on the sign-in screen opened Today for the next person.
+- **Open screens:** in the merged app the next person starts at Today, not on the screen the first one left.
+
+#### The join with `main` (fu-field-jobs, #449)
+The only conflict is `apps/field/src/sync/engine.ts`, in three places. I merged on trial, uncommitted, and undid it.
+
+| Place | This branch | `main` | Join |
+|---|---|---|---|
+| `claim()` | `:537` `emptyRecords(database)` | `:498` `forgetDrafts(database, current)` before the emptying | the lead's decision, below |
+| `syncOnce()`, start | `emptiedAtStart = ...` | `settleDrafts(...)` | both, with **`emptiedAtStart` first**: after the wait for the drafts, a sign-out in between would not be noticed |
+| `syncOnce()`, end | `writePulled(...)` of the last sync | `database.write(...)`, then `sweepDrafts(...)` | `writePulled(...)`, then `sweepDrafts(...)` |
+
+- **What breaks:** a sign-out leaves the store with no owner, so `claim()` never sees who was there before. In the whole app, `forgetDrafts` was not reached with either join: the first person's draft was still on the phone after someone else signed in, for their own Sign out and the office's. Nobody else saw it, and nothing was lost.
+- **What is then untrue:** `settings.unsaved` in `main`'s `messages/en.json:62` ("It is lost if someone else signs in on this phone before you do"), and the comments in `src/capture/drafts.ts:18`, `src/jobs/unsaved-work.ts:11` and `settings-screen.tsx`.
+- **Two of `main`'s tests:** with `forgetDrafts` taken out of `claim()`, `unsaved-work.test.tsx:147` and `:162` fail, and the other 242 I ran pass. With it left in they should pass while the app does the opposite (read), since they never sign out.
+- **My advice:** as the builder's, keep drafts in all three ways, take `forgetDrafts` out of `claim()`, change the sentence and those two tests. Add one thing: a limit, since a draft can hold a customer's name and signature and would otherwise stay for good. `main` already drops a draft 30 days after its job left; the same 30 days after a sign-out would do.
+- **If the lead wants drafts to go instead:** they must go in `forgetRecords()`, not `claim()`, and the code screen's Sign out must name them first, as Settings does. Today it does not.
+- **Draft safety on the way back:** the sweep does not take a sign-out's emptied store for jobs that left, because it waits for the owner and a finished sync (read, and the draft was there at the end).
+
+#### The random run and planted faults
+- **Seeds, with no fault planted:** 500001 to 506000 and 510001 to 550000 at 60 steps a day, and 900001 to 908000 at 300 steps: 54,000 days. I added promises of my own. One broke, in 6 days of the first 6,000: finding 4. The run never met finding 3, which a step-by-step test found.
+- **Faults:** 18, one at a time. "Mine" is 6,000 seeds from 600001; "CI's" is `session-random.test.ts` as it is; "direct" is the auth, push, sync and screen tests.
+
+| # | Fault | Mine | CI's | Direct |
+|---|---|---|---|---|
+| 1 | A late refresh token not put in the owed one's place | missed | missed | caught |
+| 2 | The sign-out forgotten with no signal | caught | caught | caught |
+| 3 | `clear()` takes the owed sign-out too | caught | caught | caught |
+| 4 | The sign-in keeps the owed sign-out | missed | missed | caught |
+| 5 | Wrong PINs do not tell the office | missed | missed | caught |
+| 6 | A sign-in is not counted as a new one | missed | missed | **missed** |
+| 7 | A sign-out is not counted as closing the app | caught | caught | missed |
+| 8 | A newer owed token forgotten with the older one's answer | caught | caught | missed |
+| 9 | The new token left after crossing a sign-out | missed | missed | **missed** |
+| 10 | The access token kept in memory after a sign-out | missed | missed | **missed** |
+| 11 | A yes heard after the sign-out handed on | missed | missed | caught |
+| 12 | The place in the office's changes stays | not run | not run | caught |
+| 13 | A late sync writes into the emptied store | not run | not run | caught |
+| 14 | Unsent photos leave with the records | not run | not run | caught |
+| 15 | The next person given the old Firebase token | not run | not run | caught |
+| 16 | The app never runs the signed-out work | not run | not run | **missed** (finding 5) |
+| 17 | `clear()` leaves the PIN | missed | missed | caught |
+| 18 | A failed emptying reported as done | not run | not run | **missed** (finding 5) |
+
+My promise on what is left in the store was off in these runs. Nothing catches 6, 9 and 10. Fault 10 deserves a case: with it, a call made after a sign-out would still carry the first person's access token.
+
+#### What holds
+- The office is told of a sign-out made with no signal, with its answer lost, or with the app closed at each write once the owed token is written, but for findings 7 and 10.
+- Pulled records leave in all three ways, and a sync on its way writes nothing back.
+- Unsent work with a known owner stays, is not shown to the next person, and goes under its own person, once.
+
+#### Not checked
+- **No journey was run:** this session cannot sign in to them. The slice changes no web screen, and no spec in `apps/web/e2e` runs the phone's app.
+- The server's half (the route, the caps, the database) is the other review's. I read it only for the 120 seconds and ran none of its suites, nor `pnpm build`, the whole-repository lint or the typecheck of this branch.
+- **Only a real phone can show:** whether Firebase really drops the token and an alert held for it; the order in which the Android store finishes writes asked for together (finding 3's worse half); what SQLite leaves in its file after rows are deleted; what the tray shows after a sign-out; and an app Android kills rather than one a test stops.
+
+**Ran, all through the lock:** the field app's whole suite, 29 suites, 209 passed; the trial merge's jobs, sync, auth, screens, capture, push and uploads, 28 suites, 242 passed and 2 failed (above), its app code typechecked clean; my own cases and the runs above. Every planted fault, the trial fix and the trial merge are undone: `git diff` shows no code change, and the commits hold this file only.
