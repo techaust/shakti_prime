@@ -581,7 +581,7 @@
       "stepDone": "mark the step done"
     },
     "waits": {
-      "signOff": "Waits for the checklist's sign-off.",
+      "decision": "Waits for the checklist's sign-off.",
       "material": "Waits for the material to leave the store."
     },
     "onHold": "On hold: {reason}",

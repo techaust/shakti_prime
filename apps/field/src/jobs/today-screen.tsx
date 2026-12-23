@@ -55,7 +55,7 @@ function workLine(records: JobRecords, projectId: string, now: Date): string | u
         : t('nextWork.onHold', { reason: next.reason });
   }
   if (next.kind === 'waits') {
-    return next.for.on === 'signOff' || next.for.on === 'material'
+    return next.for.on === 'decision' || next.for.on === 'material'
       ? t(`nextWork.waits.${next.for.on}`)
       : undefined;
   }

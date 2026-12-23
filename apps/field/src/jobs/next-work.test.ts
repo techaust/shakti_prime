@@ -148,7 +148,7 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
       inspections: [check('install', 'rejected')],
       waiting: [waiting('projects.qc.submit', 'install')],
     }),
-    'waits: signOff',
+    'waits: decision',
   ],
   [
     'a checklist sent back, corrected and signed off',
@@ -260,7 +260,7 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
       inspections: [check('install', 'submitted')],
       slots: [visit('install', 1)],
     }),
-    'waits: signOff',
+    'waits: decision',
   ],
   [
     'the visit marked done and waiting to be sent',
@@ -271,7 +271,7 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
       slots: [visit('install', -1)],
       waiting: [waiting('projects.slot.done', 'visit install')],
     }),
-    'waits: signOff',
+    'waits: decision',
   ],
   [
     "today's visit is for a later step than the open one: that step's work first",
@@ -301,7 +301,7 @@ const CASES: [what: string, records: JobRecords, answer: string][] = [
       checklists: [checklist('install')],
       inspections: [check('install', 'submitted')],
     }),
-    'waits: signOff',
+    'waits: decision',
   ],
   [
     'a step marked done and waiting to be sent: the next one is open',

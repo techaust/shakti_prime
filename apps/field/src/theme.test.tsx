@@ -14,6 +14,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: () => mockPhoneTheme,
 }));
 
+const store = Storage as unknown as { getItemSync: jest.Mock; setItemSync: jest.Mock };
 const asMock = (value: unknown) => value as jest.Mock;
 
 function Shade() {
@@ -88,12 +89,12 @@ describe('how the app looks', () => {
       Storage.setItemSync('shakti.look', kept);
       expect(readLook()).toEqual({ theme: 'phone', contrast: 'standard' });
     }
-    asMock(Storage.getItemSync).mockImplementationOnce(() => {
+    store.getItemSync.mockImplementationOnce(() => {
       throw new Error('the store is locked');
     });
     expect(readLook()).toEqual({ theme: 'phone', contrast: 'standard' });
     await open();
-    asMock(Storage.setItemSync).mockImplementationOnce(() => {
+    store.setItemSync.mockImplementationOnce(() => {
       throw new Error('the phone is full');
     });
     await choose('dark');

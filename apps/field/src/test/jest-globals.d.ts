@@ -8,9 +8,9 @@ declare global {
   function describe(name: string, body: () => void): void;
   function it(name: string, body: TestBody, timeout?: number): void;
   // vs-field's tests: the same case for each row of a table.
-  interface Each<R> {
-    <const T extends unknown[]>(rows: T[]): (name: string, body: (...row: T) => R) => void;
-  }
+  type Each<R> = <const T extends unknown[]>(
+    rows: T[],
+  ) => (name: string, body: (...row: T) => R) => void;
   namespace describe {
     const each: Each<void>;
   }

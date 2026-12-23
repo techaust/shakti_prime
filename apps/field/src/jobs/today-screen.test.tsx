@@ -165,8 +165,8 @@ describe('the day', () => {
     put(office, 1, 'Kishangarh', { startsAt: '2026-11-28T06:00:30.000Z' });
     const ticks: (() => void)[] = [];
     const timer = jest.spyOn(globalThis, 'setInterval').mockImplementation((run) => {
-      ticks.push(run as () => void);
-      return 0 as never;
+      ticks.push(run);
+      return 0;
     });
     await show(office);
     timer.mockRestore();
