@@ -4,6 +4,7 @@ import {
   HandOffWhatsAppThreadInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
+  type Principal,
   type ThreadViewDto,
   type WaitingThreadDto,
   type WaitingThreadPageDto,
@@ -21,7 +22,7 @@ import {
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
@@ -32,16 +33,26 @@ import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 export async function listWaitingThreads(
   rawInput: unknown,
 ): Promise<ActionResult<WaitingThreadPageDto>> {
-  return toResult('listWaitingThreads', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => listWaitingThreadsQuery(context, rawInput),
-      { name: 'listWaitingThreads' },
-    );
-  });
+  return toResult('listWaitingThreads', async () => waitingPage(await signedIn(), rawInput));
+}
+
+/** The same list read again while the page is in view, which never extends the session (WEB-8). */
+export async function recheckWaitingThreads(
+  rawInput: unknown,
+): Promise<ActionResult<WaitingThreadPageDto>> {
+  return toResult('recheckWaitingThreads', async () =>
+    waitingPage(await signedInQuietly(), rawInput),
+  );
+}
+
+async function waitingPage(principal: Principal, rawInput: unknown): Promise<WaitingThreadPageDto> {
+  const { requestId } = await requestMeta();
+  return executeQuery(
+    principal,
+    { requestId },
+    (context) => listWaitingThreadsQuery(context, rawInput),
+    { name: 'listWaitingThreads' },
+  );
 }
 
 /** A customer's chats in one company (Account 360, the Converting workspace). */

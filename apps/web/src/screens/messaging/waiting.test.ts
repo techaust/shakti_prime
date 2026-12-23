@@ -42,6 +42,10 @@ describe('the waiting list read again', () => {
     const next = refreshed(long, { items: [chat(40), chat(30), chat(20)], nextCursor: 'after-20' });
     expect(minutes(next)).toEqual([40, 30, 20, 10]);
     expect(next.cursor).toBe('after-10');
+    // The oldest chat's customer wrote again: it moves up, and is not shown twice.
+    const again = { ...chat(10), lastInboundAt: chat(45).lastInboundAt };
+    const moved = refreshed(long, { items: [again, chat(30), chat(20)], nextCursor: 'after-20' });
+    expect(moved.items.map((t) => t.id)).toEqual([chat(10).id, chat(30).id, chat(20).id]);
     // Nothing older on screen: the read's own place to continue from.
     expect(
       refreshed(

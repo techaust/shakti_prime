@@ -31,13 +31,14 @@ const isOlder = (a: WaitingThreadDto, b: WaitingThreadDto): boolean => {
 
 /**
  * The list after it was read again: what the read answers takes the place of the rows it covers, so
- * an answered chat goes and a new one comes in its order; rows older than the read reached stay, with
+ * an answered chat goes and a new one comes in its order, each chat once; rows older than the read reached stay, with
  * the place their next page starts.
  */
 export function refreshed(shown: WaitingList, page: WaitingThreadPageDto): WaitingList {
   const last = page.items.at(-1);
   if (page.nextCursor === null || last === undefined) return { items: page.items, cursor: null };
-  const older = shown.items.filter((t) => isOlder(t, last));
+  const read = new Set(page.items.map((t) => t.id));
+  const older = shown.items.filter((t) => isOlder(t, last) && !read.has(t.id));
   return older.length === 0
     ? { items: page.items, cursor: page.nextCursor }
     : { items: [...page.items, ...older], cursor: shown.cursor };

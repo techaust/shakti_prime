@@ -4,7 +4,7 @@ import type { ThreadViewDto, WaitingThreadPageDto } from '@shakti/contracts';
 import { Button, EmptyState, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { listWaitingThreads } from '../../actions/messaging';
+import { listWaitingThreads, recheckWaitingThreads } from '../../actions/messaging';
 import { FailureMessage } from '../../components/screens/failure';
 import { settle } from '../../components/screens/settle';
 import { useQuery } from '../../components/screens/use-command';
@@ -29,8 +29,7 @@ function typing(target: EventTarget | null): boolean {
 /**
  * `/messages` (docs/03-roadmap-appendix/phase2.md §6.1): the WhatsApp chats waiting for a reply that
  * the person may answer, newest customer message first, kept up to date while the page is in view,
- * and the chosen one beside them. J and K
- * move between chats, R goes to the reply box.
+ * and the chosen one beside them. J and K move between chats, R goes to the reply box.
  */
 export function MessagesScreen({
   initial,
@@ -62,7 +61,7 @@ export function MessagesScreen({
   // answered chat goes and a new one comes without a reload. A missed read waits for the next one.
   const refresh = useEffectEvent(async () => {
     if (document.visibilityState !== 'visible' || more.pending) return;
-    const result = await settle(() => listWaitingThreads(refreshInput(list)));
+    const result = await settle(() => recheckWaitingThreads(refreshInput(list)));
     if (result.ok) setList((shown) => refreshed(shown, result.data));
   });
   useEffect(() => {
