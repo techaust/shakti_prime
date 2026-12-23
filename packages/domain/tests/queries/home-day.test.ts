@@ -990,7 +990,7 @@ describe('homePurchaseOrdersLate', () => {
     expect(all.ids).not.toContain(d.purchaseOrders.expected);
     expect(all.ids).not.toContain(twin.purchaseOrders.overdue);
     const row = all.rows.find((r) => r.id === d.purchaseOrders.overdue);
-    expect(row).toMatchObject({ days: 9, name: expect.stringContaining('Home vendor') });
+    expect(row).toMatchObject({ days: 9, name: expect.stringContaining('Home vendor') as string });
     // No amount: who may read a supplier's rates sees it on the order.
     expect(row?.amount).toBeNull();
     const report = await read(d.people.general_manager, (c) =>
@@ -1011,7 +1011,7 @@ describe('homeLeaveToDecide', () => {
     const lead = await walk(d.people.sales_team_lead, homeLeaveToDecide);
     expect(lead.ids).toEqual([d.leaves.asked]);
     const [row] = lead.rows;
-    expect(row).toMatchObject({ name: expect.stringContaining('asked for leave') });
+    expect(row).toMatchObject({ name: expect.stringContaining('asked for leave') as string });
     expect(row?.from).not.toBeNull();
     expect(row?.to).not.toBeNull();
     // Why a person asks is theirs and the decider's page's to say.

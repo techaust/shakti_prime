@@ -120,6 +120,8 @@ describe.each(LEVELS)(
       // A field is identified by its outline alone (WCAG 1.4.11, AUDIT M49).
       ['border-strong', 'surface'],
       ['border-strong', 'bg'],
+      // The line round the open page in the menu.
+      ['border-strong', 'ground'],
       ['accent', 'surface'],
       ['focus', 'surface'],
       ['focus', 'bg'],
