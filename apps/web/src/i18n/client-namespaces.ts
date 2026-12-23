@@ -150,6 +150,7 @@ export const CLIENT_SCOPES = {
     'paperGaps',
     'projects',
     'quotes',
+    'salesLists',
   ],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
@@ -170,7 +171,7 @@ export const CLIENT_SCOPES = {
     'sizing',
     'subsidy',
   ],
-  '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
+  '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes', 'salesLists'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],

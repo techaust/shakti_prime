@@ -2,7 +2,9 @@ import type {
   CommissionAccrualState,
   QuoteAcceptedVia,
   QuoteSendChannel,
+  OrderView,
   QuoteState,
+  QuoteView,
   SalesOrderState,
   SubsidyScheme,
   TargetMetric,
@@ -32,6 +34,23 @@ export const QUOTE_STATES = [
   'superseded',
   'withdrawn',
 ] as const satisfies readonly QuoteState[];
+
+/** The views of `/quotes` (`QUOTE_VIEWS`), the first one open when the address names none. */
+export const QUOTE_VIEWS = [
+  'follow_up',
+  'not_sent',
+  'waiting',
+  'accepted',
+  'all',
+] as const satisfies readonly QuoteView[];
+
+/** The views of `/orders` (`ORDER_VIEWS`), the first one open when the address names none. */
+export const ORDER_VIEWS = [
+  'attention',
+  'on_the_way',
+  'delivered',
+  'all',
+] as const satisfies readonly OrderView[];
 
 /** Where a sales order stands (docs/03-roadmap-appendix/phase1.md §8.3). */
 export const SALES_ORDER_STATES = [

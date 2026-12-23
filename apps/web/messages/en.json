@@ -7406,27 +7406,77 @@
     "holds": "You can see: {leads, plural, =0 {no leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}"
   },
   "quotes": {
-    "title": "Quotes",
-    "intro": "The quotes of your leads, newest first. Make a new quote from a lead on the customer's page.",
-    "caption": "Quotes",
-    "filterState": "Show",
-    "allStates": "All quotes",
-    "empty": "No quotes yet. Make one from a lead on the customer's page.",
-    "emptyState": "No quotes in this list.",
-    "columns": {
-      "number": "Quote number",
-      "customer": "Customer",
-      "state": "Status",
-      "total": "Total",
-      "validUntil": "Valid until",
-      "created": "Made on",
-      "company": "Company"
+    "list": {
+      "title": "Quotes",
+      "newQuote": "New quote",
+      "viewsLabel": "Views of the quotes",
+      "views": {
+        "follow_up": "Follow up",
+        "not_sent": "Not sent",
+        "waiting": "Waiting for an answer",
+        "accepted": "Accepted",
+        "all": "All"
+      },
+      "urgent": "{count, plural, one {needs a follow-up} other {need a follow-up}}",
+      "find": "Find quotes",
+      "search": "Customer or number",
+      "anyone": "Anyone",
+      "order": "Order",
+      "soonest": "Soonest to run out",
+      "newest": "Newest first",
+      "columns": {
+        "customer": "Customer",
+        "needs": "What it needs",
+        "validUntil": "Valid until",
+        "madeBy": "Made by",
+        "total": "Total"
+      },
+      "what": "{more, plural, =0 {{item}} other {{item} and # more}}",
+      "noMaker": "Not known",
+      "needs": {
+        "runsOutToday": "Runs out today",
+        "runsOutTomorrow": "Runs out tomorrow",
+        "quoteAgain": "Quote again at today's prices",
+        "sentNoAnswer": "Sent on {day}, no answer yet",
+        "noAnswer": "No answer yet",
+        "sendIt": "Made on {day}. Send it to the customer.",
+        "accepted": "Its order is made",
+        "superseded": "A newer quote took its place",
+        "withdrawn": "It can no longer be accepted"
+      },
+      "empty": {
+        "follow_up": {
+          "title": "No quote needs a follow-up",
+          "detail": "A quote comes here {days, plural, one {a day} other {# days}} before it runs out."
+        },
+        "not_sent": {
+          "title": "Every quote is sent",
+          "detail": "A new quote stands here until it is sent."
+        },
+        "waiting": {
+          "title": "No quote waits for an answer",
+          "detail": "A quote comes here once it is sent."
+        },
+        "accepted": {
+          "title": "No quote is accepted yet",
+          "detail": "A quote comes here once the customer's acceptance is recorded."
+        },
+        "all": {
+          "title": "No quotes yet",
+          "detail": "A quote shows here once it is made from a lead."
+        }
+      },
+      "nothingTitle": "No quote matches here",
+      "nothingDetail": "Check the spelling, look under All, or clear the search.",
+      "searchCapped": "Many customers match these words, so some of their quotes may be left out. Type more of the name.",
+      "failedTitle": "We could not show the quotes",
+      "failedDetail": "They are safe. Check your internet connection, then try again."
     },
     "state": {
       "draft": "Not sent yet",
       "sent": "Sent",
       "accepted": "Accepted",
-      "expired": "Expired",
+      "expired": "Ran out",
       "superseded": "Replaced",
       "withdrawn": "Withdrawn"
     },
@@ -15242,5 +15292,9 @@
   },
   "formPage": {
     "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
+  },
+  "salesLists": {
+    "tryAgain": "Try again",
+    "shown": "{count, plural, one {# row shown} other {# rows shown}}"
   }
 }

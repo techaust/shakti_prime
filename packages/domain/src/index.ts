@@ -690,6 +690,7 @@ export {
   readOrderPapers,
 } from './queries/sales/order-record';
 export { listOrderView, listOrderViewWithoutPrices } from './queries/sales/order-views';
+export { listSalespeople, seesOthersSales } from './queries/sales/salespeople';
 export { listQuoteLeads } from './queries/sales/quote-leads';
 export { listQuoteView } from './queries/sales/quote-views';
 export {

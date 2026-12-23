@@ -109,7 +109,7 @@ const {
   takeOverThread: takeOver,
 } = await import('../src/actions/messaging');
 const { listOrders } = await import('../src/actions/orders');
-const { listQuotes } = await import('../src/actions/quotes');
+const { listQuoteView } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
@@ -702,7 +702,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
       entityTeams: teams,
     });
-    const quoteRows = ok(await listQuotes({ limit: 50 })).items;
+    const quoteRows = ok(await listQuoteView({ view: 'all', limit: 50 })).items;
     const orderRows = ok(await listOrders({ limit: 50 })).items;
     expect(quoteRows.map((q) => q.id)).toEqual(quotes);
     expect(orderRows.map((o) => o.id)).toEqual(orders);

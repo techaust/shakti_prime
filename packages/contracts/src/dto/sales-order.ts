@@ -223,6 +223,10 @@ export const ListOrderViewInput = z
   .strict();
 export type ListOrderViewInput = z.input<typeof ListOrderViewInput>;
 
+/** A person whose quotes and orders a list may be kept to. */
+export const SalespersonDto = z.object({ id: IdSchema, name: z.string() }).strict();
+export type SalespersonDto = z.infer<typeof SalespersonDto>;
+
 /** An order the ⌘K search found by its number (RPT-03). */
 export const OrderSearchHitDto = z
   .object({

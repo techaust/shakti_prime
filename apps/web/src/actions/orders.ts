@@ -23,6 +23,7 @@ import {
   type SalesOrderDto,
   type SalesOrderPageDto,
   type SalesOrderPreviewDto,
+  type SalespersonDto,
 } from '@shakti/contracts';
 import {
   acceptQuote as acceptQuoteCommand,
@@ -37,6 +38,7 @@ import {
   listDealerCredit as listDealerCreditQuery,
   listOrdersWithoutPrices as listOrdersWithoutPricesQuery,
   listSalesOrdersAcross,
+  listSalespeople as listSalespeopleQuery,
   loadSalesOrderBuilder as loadSalesOrderBuilderQuery,
   previewSalesOrder as previewSalesOrderQuery,
   recordDealerOutstanding as recordDealerOutstandingCommand,
@@ -156,6 +158,17 @@ export async function listOrders(rawInput: unknown): Promise<ActionResult<SalesO
         executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrders' }),
       input,
     );
+  });
+}
+
+/** Whose quotes and orders the lists may be kept to, for a reader of more than their own. */
+export async function listSalespeople(): Promise<ActionResult<SalespersonDto[]>> {
+  return toResult('listSalespeople', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, listSalespeopleQuery, {
+      name: 'listSalespeople',
+    });
   });
 }
 

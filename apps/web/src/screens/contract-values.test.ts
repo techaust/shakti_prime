@@ -184,6 +184,8 @@ import {
   SizingAdvisorySchema,
   SizingKindSchema,
   QuoteStateSchema,
+  QuoteViewSchema,
+  OrderViewSchema,
   QuoteAcceptedViaSchema,
   SalesOrderStateSchema,
   TargetMetricSchema,
@@ -385,6 +387,8 @@ import {
   SIZING_INPUT_LIMITS,
   SIZING_KINDS,
   QUOTE_STATES,
+  QUOTE_VIEWS,
+  ORDER_VIEWS,
   SALES_ORDER_STATES,
   TARGET_METRICS,
   TARGET_PERIODS,
@@ -602,6 +606,8 @@ describe('the contract values copied for the browser', () => {
     expect(COMMISSION_BASES).toEqual(CommissionBasisSchema.options);
     expect(SIZING_KINDS).toEqual(SizingKindSchema.options);
     expect(QUOTE_STATES).toEqual(QuoteStateSchema.options);
+    expect(QUOTE_VIEWS).toEqual(QuoteViewSchema.options);
+    expect(ORDER_VIEWS).toEqual(OrderViewSchema.options);
     expect(SALES_ORDER_STATES).toEqual(SalesOrderStateSchema.options);
     expect(TARGET_SCOPES).toEqual(TargetScopeSchema.options);
     expect(WEBHOOK_PROVIDERS).toEqual(WebhookProviderSchema.options);

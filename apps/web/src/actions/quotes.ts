@@ -3,7 +3,8 @@
 import {
   CreateQuoteInput,
   DomainError,
-  ListQuotesInput,
+  ListQuoteLeadsInput,
+  ListQuoteViewInput,
   QuoteBuilderInput,
   QuoteRefInput,
   RequoteInput,
@@ -14,8 +15,9 @@ import {
   type PriceTierOptionDto,
   type QuoteBuilderDto,
   type QuoteDto,
-  type QuotePageDto,
+  type QuoteLeadsDto,
   type QuotePreviewDto,
+  type QuoteViewPageDto,
 } from '@shakti/contracts';
 import {
   createQuote as createQuoteCommand,
@@ -23,7 +25,8 @@ import {
   executeQuery,
   getQuote as getQuoteQuery,
   listPriceTierOptions,
-  listQuotesAcross,
+  listQuoteLeads as listQuoteLeadsQuery,
+  listQuoteView as listQuoteViewQuery,
   loadQuoteBuilder as loadQuoteBuilderQuery,
   previewQuote as previewQuoteQuery,
   readQuoteWhatsAppReadiness,
@@ -119,16 +122,31 @@ export async function getQuote(rawInput: unknown): Promise<ActionResult<QuoteDto
   });
 }
 
-/** A page of `/quotes`, newest first, in the companies being viewed. */
-export async function listQuotes(rawInput: unknown): Promise<ActionResult<QuotePageDto>> {
-  return toResult('listQuotes', async () => {
+/** A page of a view of `/quotes`, with the views' counts beside the first, in the companies viewed. */
+export async function listQuoteView(rawInput: unknown): Promise<ActionResult<QuoteViewPageDto>> {
+  return toResult('listQuoteView', async () => {
     const principal = await signedIn();
-    const input = parseInput(ListQuotesInput, rawInput);
+    const input = parseInput(ListQuoteViewInput, rawInput);
     const { requestId } = await requestMeta();
-    return listQuotesAcross(
+    return listQuoteViewQuery(
       principal,
       (scope, read) =>
-        executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuotes' }),
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuoteView' }),
+      input,
+    );
+  });
+}
+
+/** Who a new quote is for: the leads ready for one, and those that lack something. */
+export async function listQuoteLeads(rawInput: unknown): Promise<ActionResult<QuoteLeadsDto>> {
+  return toResult('listQuoteLeads', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListQuoteLeadsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return listQuoteLeadsQuery(
+      principal,
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuoteLeads' }),
       input,
     );
   });
