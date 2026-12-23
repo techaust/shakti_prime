@@ -66,6 +66,11 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     value: 'w-[min(24rem,calc(100%-3rem))]',
     why: 'a side sheet leaves a strip of the page visible on phones',
   },
+  {
+    name: 'list-beside.tsx',
+    value: 'max-h-[calc(100dvh-7rem)]',
+    why: 'the list scrolls inside the window, below the top bar, while a long item is read',
+  },
 ];
 
 describe('component source rules', () => {

@@ -109,7 +109,6 @@ function phone(office: FakeOffice, files?: PhotoFiles, by = PERSON): SyncEngine 
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   return withUploads(
     createSyncEngine(memoryDatabase(`offline-day-${String(n)}`), transport, {
-      owner: PERSON,
       now: office.now,
       ...(files === undefined ? {} : { files }),
     }),
@@ -240,6 +239,7 @@ describe("an engineer's day with no signal (FLD-01)", () => {
       signerName: 'Bhanwar Lal',
       position: HERE,
       at: at(),
+      owner: '',
     });
     await markVisitDone(engine, { entityId: 2, slotId: j.slotId });
 
@@ -639,6 +639,7 @@ describe('a signature the office refused', () => {
       signerName: 'Bhanwar Lal',
       position: HERE,
       at: new Date(office.now()).toISOString(),
+      owner: '',
     });
     office.setOnline(true);
     office.loseNextComplete();
