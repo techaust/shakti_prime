@@ -1,5 +1,5 @@
 {
-  "id": "a90d95fb-bb5e-402d-83ac-5398d52349e2",
+  "id": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "prevId": "7fad4fab-612d-4e10-9405-f582c42d61ca",
   "version": "7",
   "dialect": "postgresql",
@@ -13647,28 +13647,6 @@
           "method": "btree",
           "with": {}
         },
-        "files_retired_kept_idx": {
-          "name": "files_retired_kept_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"status\" = 'rejected' and \"files\".\"deleted_at\" is null and \"files\".\"scan_result\" ->> 'rejectReason' = 'file_replaced'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -20500,6 +20478,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "push_token": {
           "name": "push_token",

@@ -1,6 +1,6 @@
 {
-  "id": "7c5402ec-5b91-49db-97ca-3a43c6e86861",
-  "prevId": "230921aa-4df5-4a5f-95c6-4057ae65bc25",
+  "id": "c5138c00-05ce-4e54-876a-f4bd5254dc7a",
+  "prevId": "48faebbd-cccf-4ae4-9ebf-92a3a4d9e634",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13647,50 +13647,6 @@
           "method": "btree",
           "with": {}
         },
-        "files_retired_kept_idx": {
-          "name": "files_retired_kept_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"status\" = 'rejected' and \"files\".\"deleted_at\" is null and \"files\".\"scan_result\" ->> 'rejectReason' = 'file_replaced'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "files_original_key_idx": {
-          "name": "files_original_key_idx",
-          "columns": [
-            {
-              "expression": "bucket",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(\"scan_result\" ->> 'originalKey')",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"scan_result\" ->> 'originalKey' is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -20522,6 +20478,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "push_token": {
           "name": "push_token",
