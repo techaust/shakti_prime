@@ -41,7 +41,7 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 ## Report
 
 ### 2026-12-23, seat 5, lane 630: fix round
-**State:** every finding of both reviews is fixed. The whole security suite and the journeys still have to run on a fresh database.
+**State:** every finding of both reviews is fixed. The whole security suite passed on a fresh database.
 
 `0415` is `packages/db/migrations/0415_fu_joined_customers_rls.sql`; the column is in `0414_fu_joined_payments.sql`. Both are this branch's own and were generated again in place. `main` has its own 0414 to 0416, so the prep renumbers them. "Old" below means the functions as they were before this round, put back on the lane's database.
 
@@ -88,9 +88,10 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 **Checks**
 - At `56a268e66`: `pnpm format:check`, `pnpm copy-lint`, the whole `pnpm lint` and `pnpm typecheck` (12 of 12 tasks) passed. Only this file has changed since.
 - At `8b2907aa3`, before the journey and its seed were added: the unit tests, contracts 377, db 208, domain 4,252, web 1,753 (1 skipped).
-- At `56a268e66`: the focused domain suites, 8 files, 204 passed. The db suite, 3,580 of 3,581: `handover-cmc.test.ts` "the daily run" fails here, alone too. Its run reads the first 200 contracts of company 1, and this lane's repeated fixtures have left 323. Not confirmed on a fresh database yet.
+- At `4b4187fc6`, on the fresh database made at 12:32 UTC, migrated from nothing: the whole `pnpm test:security` passed, exit 0. db 3,581 in 111 files, domain 2,797 in 182, web 751 (3 skipped) in 70. Only this file has changed since. `handover-cmc.test.ts` passed; it had failed on the worn database because its run reads the first 200 contracts and mine had left 323.
+- `pnpm build` passed, at a commit where only this file differs from `56a268e66`.
 - `check-doc-links.py`: this run file is an orphan, as before.
-- The whole security suite is running for `4b4187fc6`, on the fresh database made at 12:32 UTC; looked at 13:25 UTC. Not run yet: the journeys `duplicates`, `privacy` (one new) and `customers`. The build and the JavaScript budget are running.
+- Not run yet: the JavaScript budget (queued), the proof of finding 4 again (queued), and the journeys `duplicates`, `privacy` (one new) and `customers`.
 
 Skill loaded: `add-command`, but only after the code was written, to check it against the list. No screenshot was made or looked at. `EXPLAIN` was not run: no list or search was added; the merge card's list gained one join by primary key.
 
