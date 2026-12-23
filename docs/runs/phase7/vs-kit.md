@@ -6,8 +6,8 @@
 | Runs on | seat 18 of the push from 23-12-2026 (seats protocol v2.2), in the cloud |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every screen stands on these parts |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, Opus 5.6 at high |
-| State | built; waits for the review |
-| Next step | the lead: review, then integration; `feat/vs-kit-looks` goes to `vs-shell` |
+| State | built, reviewed and fixed (findings 2 to 16); waits for integration |
+| Next step | the lead: integration, with the pictures `design` and `design-parts` made in the prep; `vs-kit-more` takes this branch; `feat/vs-kit-looks` goes to `vs-shell` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds what every later one uses: the colours, and the parts the kit lacks. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), [the design system](../../08-design-system.md) whole, the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing's `kit.css`, `app.js` and `pages/system.js` with the report of the lane `system`. **Needs:** nothing unmerged.
@@ -238,4 +238,102 @@ The corners are shared with the field app's theme (`scale.radius`), so they chan
 
 **Skills loaded:** `dataviz` and `vercel-composition-patterns`, both before the parts were built.
 
+### Fixes, 23-12-2026, seat 18, in the cloud
+Findings 2 to 16 are done on `feat/vs-kit`; 1 is `vs-shell`'s. Code at `5f9c93bb8`. No limit rose, and no screen in use changed its look (point 2).
+
+#### 1. Each finding
+"Failed first" means that I ran the new test against the reviewed code and it failed for the finding's reason. For the unit tests I put the old sources back (23 failed); for the journeys I built the reviewed commit and served it.
+
+| # | What was done | Test | Failed first |
+|---|---|---|---|
+| 2 | `facts.tsx`: one column that may shrink (`grid-cols-1`) | unit; journey "long names" | unit yes; journey with the old class put back in the browser |
+| 3 | `figure.tsx`: the number never breaks, a column is 13 rem at least, and the size falls where that has no room. The comparison under it wraps | unit; "long names" | unit yes; journey with the old classes put back: ₹1,24,56,789 and ₹21,40,00,000 broke at 430 px |
+| 4 | `line-chart.tsx`: each name stands where its own line ends, over two lines when long and never cut, with the dot. Only a chart under 320 px has the names above it; §6 says why | unit | yes |
+| 5 | Day line: the whole row is the link. Section and figure links 44 px on a phone. `Checkbox` says that its caller brings the 44 px label | unit; journey "high enough for a finger" | yes (19 px). The comment has no test |
+| 6 | `NumberStepper`: brought into range and onto a step on leaving the box and at Enter, before the form goes; the page is only given an allowed number | unit; journey with Enter | yes (50 where 20 is the most) |
+| 7 | `deferred-menu.tsx`, `deferred-part.ts` and its test are `fix/fu-page-weight`'s, byte for byte. **That branch does not change `Button`**: its menu hands over `pending`, so `Button` stays as it was here too. `Question` fetches its code when the page is idle; asked before that, it darkens the page and says that it is coming, and Escape calls it off | unit; journeys "fetched before anybody asks" and "still on its way" | yes |
+| 8 | `plain-table.tsx`: by its own width, cards under 448 px; a table still too wide slides inside itself; the row's button wraps | unit; "long names" | unit yes; journey with the old wrapper put back |
+| 9 | A border on the switch's thumb; bars, dots, swatches and the sun keep their colours | unit; journey in a contrast theme | yes |
+| 10 | The hour is said once in the wide form; an empty lane has no list | unit | yes |
+| 11 | `emptyText` on both charts; nought has no bar | unit | yes |
+| 12 | The option's number in the id | unit | yes |
+| 13 | As drawn: waiting for others is amber with who decides at the end of the line; an `EmptyState` with a title has no box | unit | yes |
+| 14 | The comment in `icons.ts` | none | |
+| 15 | `break-words` in the question; keys by index; `before` only with one line | unit; the type | yes |
+| 16 | Long names, a long email, crores and a Hindi place name stay in the preview. The journey runs at 320, 360, 400 and 430 px, with text at its own size and at twice that | journey "long names" | see 2, 3 and 8 |
+
+The journey for 16 also found three things the review did not name, at 320 px with text at twice its size: a figure's comparison, the bar chart and the sorting box of a phone (`phone-sort.tsx`) ran past the edge. All three are mended.
+
+#### 2. Today's screens stay the same
+- Of the files changed here only `empty-state.tsx` is on `main`. Without a title it draws the same classes as before, and no screen passes a title. `Button`, `Dialog`, `DataGrid`, `CardList` and `cn` are untouched.
+- The reviewed commit and this branch, each built and pictured whole as an Executive on a computer and a phone: 266 pictures of each, 255 alike. I looked at the other 11 where they first differ. Ten show the time of the run or the sign-ins it made (`admin/activity`, `admin/users`, `calling`, `converting` and `settings/profile`, on both). The last, `inbox` on the computer, was pictured in the older run while its suggested quotes were still loading, so below those it was not compared; on the phone it is alike. These were taken at `a6ed317ae`; what came after touches `/design` only.
+- The styles: only new classes, and one that only `Figures` used is gone.
+
+#### 3. Checks
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 tasks pass |
+| `pnpm lint`, the whole repository | passes |
+| `format:check`, `copy-lint` | clean |
+| Unit tests | `ui` 208, `tokens` 209, `copy-lint` 20, `web` 1,750 and 1 skipped (as in the review) |
+| `pnpm build`, `js-budget` | 137 pages within their limits; `/design` 245.7 of 246, `/quotes/new` 210.5 of 211, as before |
+| `design.spec.ts` and `admin.spec.ts`, three projects, no retries, without comparing pictures | all pass, axe in the four themes included |
+| `check-doc-links.py` | one line, that no document names this run file; it was so before |
+
+**Not run:** `test:security` (no schema, command or query changed); the committed pictures, which need the Playwright image (`design` and `design-parts` must be made in the prep); the other journeys; a contrast theme of Windows itself (Chromium's own emulation was used), a screen reader, a real phone, Safari or Firefox. No list or search was added, so there is no `EXPLAIN`.
+
+#### 4. For the lead
+1. **The Hindi name is a place in Roman script**, "Shri Ramdev Ji Ki Dhani, Khatu Shyamji". §11.1 rule 3 allows no invented person on `/design`, and rule 7 and copy-lint refuse Devanagari, so how Devanagari looks in these parts is not tested. The email is an invented office address on the group's own domain, `solar.pump.installations.rajasthan@shaktiprime.com`; say if you want another.
+2. **`EmptyState` without a title keeps its dashed box**, against the drawing, since today's screens use it and this slice changes none. Each later slice loses the box by giving a title.
+3. **The preview is near its longest.** On a phone `/design?view=parts` is 43,257 px and its picture is whole; the first build saw one go blank below about 49,000. `vs-kit-more` adds parts to it, so measure there, and split the view if needed.
+4. **`vs-kit-more` must follow:** `emptyText` is required on both charts; `ChartValue` lives in `empty-chart.tsx` (still exported from the line chart); `before` goes with one line only; `within` is no longer exported. A trial merge clashes in `parts-gallery.tsx`, `plain-table.tsx`, `question.tsx` and the design system. Its orders above the cards are `md:hidden` and must go by the table's own width, as the cards do now.
+5. **Other trial merges:** `feat/vs-kit-looks` clashes in `question-dialog.tsx` (the title's classes: keep both). `fix/fu-page-weight` clashes in `cn.ts` alone, a file this round did not touch; its `cn-classes.ts` will also ask for the kinds of `basis-*`, `@container`, `forced-color-adjust-none`, `rounded-l-*`, `rounded-r-*`, `col-start-*`, `rotate-*` and `place-items-*`. `main` merges clean.
+6. **The branch "design-approved" that the brief names is not on GitHub.** I read the drawing from the branch "design-proposal"; if the approved one differs, finding 13 needs another look.
+
+**Decided here:** the thresholds of 448 px (table), 320 px (names above a chart) and 13 rem (figures); words on the amber band in the full text colour, because the muted one is 4.43:1 there in dark. **Skills:** the brief names none and none was loaded in this round.
+
 ## Review
+
+### Review, 23-12-2026, seat 8 (lane 618), in the cloud
+Reviewed at `795068b1e` against `main`'s `0bdb8d685`, Opus 5.6 at high. **No critical and no high finding: nothing blocks the merge.** Findings 2 to 7 are small, and every area will build on these parts, so I advise one fix round before the merge, or before `vs-kit-more` goes on.
+
+"Probe" below is a copy of this branch outside the repository, with a server page and a browser page that draw the parts with long names, large amounts, nothing in them and failures.
+
+#### Findings
+| # | Severity | Where | What is wrong, and when it bites | Fix |
+|---|---|---|---|---|
+| 1 | Closed during the review | `feat/vs-kit-looks`, Report sections "Done" and 5 | The report names this branch, and it was not on GitHub when I looked for it. It is there since 10:56 UTC, as `718991e7c`: the corners, the phone's title and 15 px text, the question's title, and `/design` out of the menu and Home. I read what it changes and did not review it. Until `vs-shell` takes it, points 3 and 5 of the brief are open on this branch | None here; review it with `vs-shell` |
+| 2 | Medium, confirmed | `packages/ui/src/facts.tsx:19` | A long value pushes the whole page sideways on a phone. An email of 49 letters makes the list 350 px wide stacked and 375 px on one line; there are 288 px on a 320 px phone and 328 on a 360 px one. `break-words` does not help, since the grid's column grows with the word | `grid-cols-[minmax(0,1fr)]` on the `dl` (tried in the browser: it stops) |
+| 3 | Medium, confirmed | `packages/ui/src/figure.tsx:40,66` | An amount is broken between its digits. Two figures stand side by side from 360 px, each 154 px wide, and ₹1,24,56,789 then shows as two lines; at 400 px ₹21,40,00,000 does too. The end reads as another number | `whitespace-nowrap` on the value and a wider least column (about 12 rem), with a smaller size where it still has no room |
+| 4 | Medium, confirmed | `packages/ui/src/line-chart.tsx:239-247` | The names at the lines' ends fall short of the drawing and of rule 8. **Cut:** they have 92 px, so "Shakti Motor Pumps" (118) and "Shakti Supreme" (93) show as "Shakti Motor …" and "Shakti Supre…" at any width, with no way to read them there. **Not at the end:** a line that stops early, as Home's "This month" on day 23, ends at 799 px and its name stands at 1,044, level with "Last month". **On a phone** there are no names at the ends, only a key by colour; the drawing keeps them there. The drawing's dot at the end is missing too | Let a name take two lines, put it after the line's last point, and draw the dot; or write down why the phone has a key |
+| 5 | Medium, confirmed | `packages/ui/src/day-line.tsx:242`, `section.tsx:34`, `checkbox.tsx` (`Checkbox`) | Too small to press on a phone, where the rule is 44 px: a day line's link is 19 px high, a section's "See all" 16 px, a tick box alone 16 px. The day line is the first thing on Home | Let the day line's whole row be the link; give the section's link the phone height; say in `Checkbox` that a caller needs the label around it, or bring it |
+| 6 | Medium, confirmed | `packages/ui/src/number-stepper.tsx:78,81` | It hands over numbers it does not allow. With 1 to 20 in steps of 1, typing 50 and pressing Enter sends the form with 50, since only leaving the box brings it back. 2.5 pumps stays 2.5 even after leaving it | Bring it into range on Enter as well, and round to the step, or refuse the point when the step is whole. A test with Enter |
+| 7 | Medium, confirmed | `packages/ui/src/button.tsx:75`, `question.tsx` | On a slow link a press seems to do nothing. `Button` puts its own `aria-busy` over the one `DeferredMenu` hands it, so More neither shows nor says that it is loading. A question shows nothing for as long as its code takes (2.5 s in my run), and nothing fetches it early | `aria-busy={(pending \|\| props['aria-busy']) ?? undefined}` with a look for it; let `Question` fetch its code when the page is idle or its opener has the focus |
+| 8 | Medium, confirmed | `packages/ui/src/plain-table.tsx:71`, `card-list.tsx:57` | It takes its phone form by the screen's width, where the line of steps, the day line and the charts go by their own. Five short columns need 438 px, so in half a page, as "Companies this month" on the drawn Home, it can run into the next column. With text at twice its size on 320 px the row's button runs off the card, by 140 px for "Decide on the credit limit" | A container query, or a box that scrolls; `roomForButtons` round the row's button |
+| 9 | Medium, confirmed | `packages/ui/src/switch.tsx:71`, the charts, `step-line.tsx` | With a contrast theme of Windows on, a switch that is on and one that is off look the same: the thumb is only a background, which that theme takes away. The bars of a chart and of the steps vanish too, and the key of a line chart is all black. The comment "the thumb's side says it" is then untrue | A border on the thumb, and `forced-color-adjust: none` on bars and swatches |
+| 10 | Low, confirmed | `packages/ui/src/day-line.tsx:106` | On a wide screen a screen reader never hears the present hour: its words stand in a hidden part, and only the phone's form has them. A lane with nothing in it is an empty list | Say `now.text` once in `sr-only`; leave the list out when it is empty |
+| 11 | Low, confirmed | `line-chart.tsx`, `bar-chart.tsx` | With no figures the line chart still draws a side marked "₹1 lakh" and the line's name at nought, and its table opens empty. A bar of nought is drawn 2 px wide, like a small one | An `emptyText`, as the day line has; no least width for nought |
+| 12 | Low, confirmed | `packages/ui/src/radio-field.tsx:51` | A value with a space breaks the name: "cash loan" beside "cash" is read out as "Cash", since the value is part of the id | The option's number in the id |
+| 13 | Low, confirmed | `band.tsx`, `empty-state.tsx` | Two differences from the drawing that the report does not name (checklist 9): a record that waits for somebody else is amber there, with who decides at the right, and grey here; an empty or failed state has no box there and a dashed one here, against rule 7 | Take the drawing's, or write the reason in §6 |
+| 14 | Low, confirmed | `packages/ui/src/icons.ts` | Its comment says the menu reads this table. It does not yet, as the design system says rightly. The brief's point 4 stays open until `vs-shell` | One line |
+| 15 | Low, confirmed | `question-dialog.tsx`, `line-chart.tsx` | A long name in a question's title is cut at the edge with text at twice its size (no `break-words`). A chart with the same step twice ("Dec" to "Dec") uses it as a key twice. The type allows three lines and `before`, four in all, and says one | `break-words`; the index in the key; tie `before` to one line |
+| 16 | Low, confirmed | `apps/web/e2e/design.spec.ts:109` | The journey for the smallest phone passes with findings 2, 3 and 8 in place: every word and amount on `/design` is short | One long name, one long email and one amount in crores among the preview's rows |
+
+#### What holds
+| Asked | Result |
+|---|---|
+| Nothing changes on today's screens | Shown again. The base built apart from `git archive` of `0bdb8d685`, served beside this branch on the same data and in the same browser, and once more as a control. Home as an Executive and as a tele-caller, leads, the board, a new order, a new quote, catalogue, stock on hand, visit schedule, a new import, roles, sign-in, each whole in light, dark and on a phone, with the search, the hub's dialog and the invitation open: 45 pictures, 37 the same to the last pixel. The other 8 differ in 7 to 87 pixels, none by more than an edge's shade (24 of 255), as the base does against itself. Not covered: the pump curve in dark, which changes by its colour as reported |
+| Contrast, from the built `tokens.css` with a script of my own | Every pair the parts use reaches its least in the four themes. Closest: accent words on the accent tint 4.61 light and 4.60 dark (4.5 needed), the second chart colour on white 3.01 (3), 7.10 in dark at high contrast (7). On a grey box (`surface-2`) or the ground the second chart colour is 2.79 and 2.74, and at high contrast all five stay under 4.5 there: a chart belongs on the page itself. The sun is 2.05, as the design says |
+| Distance of the chart colours | Neighbours: 17.4 light, 18.3 dark, 16.2 light at high contrast (15 needed); red-green colour-blind 11.8, 12.6, 11.2 (8 needed). The builder's numbers are right. For the rare blue-yellow kind the first and third are 6.6, 5.7 and 4.2 apart, one more reason for finding 4 |
+| A server page can use the plain parts | Yes. A public server page with all of them opens with JavaScript off; the steps unfold and the links work. It weighs 165.5 kB against 161.0 for an empty one, and the one extra piece is the app's link, which my page used |
+| Weight | 137 pages inside their limits, none raised. Against the base 0 to 0.2 kB more, `/quotes/new` 0.6 (210.5 of 211) and `/design` 0.4 (245.7 of 246): both have next to no room left. The styles are 1.5 kB more on every page |
+| Keyboard, and what a screen reader hears | The question: focus on the way out, the reason asked for, Escape and a press beside it do nothing while the act runs, the refusal is read out, the reason stays, the focus goes back, also from More. More: arrows, the reason of what cannot be done, the serious one last. Switch, radio buttons, filter and number answer to their keys. Trees of tabs, steps, day, bars and figures read well but for findings 10 and 12 |
+| axe, WCAG 2.2 AA and best practice, on the probe in the four themes and on a phone | Nothing in the parts |
+| Failure | Offline, the question says so and opens at the next press. More's sentence I could not make appear: `/design` has the menu's code already |
+| Text at twice its size, 320 px | Tabs, bands, steps, day line, things to do and the choices hold at a page's width. On `/design` itself words break letter by letter, because the preview nests three boxes |
+
+**Ran:** `pnpm build`, `js-budget`, `pnpm typecheck` (12 tasks), ESLint on the folders touched, `format:check`, `copy-lint`, unit tests of `ui` (180), `tokens` (209) and `web` (1,750, 1 skipped), the slice's journeys in the three projects, and 113 more with their sign-ins (access, users, leads, catalogue, imports, quotes, price master, roles) in light and on a phone, all without comparing pictures: all pass. Signing in worked here.
+
+**By reading only:** the tests (they assert real things; none is skipped or weakened), the rule on text sizes with its list, the documents, and that nothing here touches data, commands or permissions. The design system matches the code, but for "with the hour in words" where a screen reader is concerned (finding 10).
+
+**Not run:** the other journeys; any picture against the committed ones, which needs the Playwright image (`design` and `design-parts` must be made in the prep, or CI fails); `test:security` (no schema, command or query changed); a real screen reader, a real phone, Safari or Firefox (the tabs open at the current one only in a browser that knows `scroll-initial-target`).

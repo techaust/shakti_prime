@@ -41,15 +41,17 @@ export function RadioField<V extends string>({
 }) {
   const id = useId();
   const wrong = error !== undefined && error !== null;
-  const input = (option: RadioOption<V>, className: string) => (
+  // By its place, not its value: an id with a space in it is two ids, and the name is lost.
+  const words = (i: number) => `${id}-${String(i)}`;
+  const input = (option: RadioOption<V>, i: number, className: string) => (
     <input
       type="radio"
       name={name}
       value={option.value}
       checked={option.value === value}
       disabled={option.disabled}
-      aria-labelledby={`${id}-${option.value}`}
-      aria-describedby={option.detail === undefined ? undefined : `${id}-${option.value}-detail`}
+      aria-labelledby={words(i)}
+      aria-describedby={option.detail === undefined ? undefined : `${words(i)}-detail`}
       onChange={() => {
         onValueChange(option.value);
       }}
@@ -65,7 +67,7 @@ export function RadioField<V extends string>({
         {legend}
       </legend>
       <div className={look === 'chips' ? 'flex flex-wrap gap-2' : 'flex flex-col'}>
-        {options.map((option) =>
+        {options.map((option, i) =>
           look === 'chips' ? (
             <label
               key={option.value}
@@ -76,22 +78,19 @@ export function RadioField<V extends string>({
                 option.disabled === true && 'cursor-not-allowed opacity-60',
               )}
             >
-              {input(option, 'sr-only')}
+              {input(option, i, 'sr-only')}
               {option.value === value ? (
                 <DoneIcon aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} />
               ) : null}
-              <span id={`${id}-${option.value}`}>{option.label}</span>
+              <span id={words(i)}>{option.label}</span>
             </label>
           ) : (
             <label key={option.value} className={tickLabelClasses}>
-              <span className="flex h-lh items-center">{input(option, tickClasses)}</span>
+              <span className="flex h-lh items-center">{input(option, i, tickClasses)}</span>
               <span className="min-w-0">
-                <span id={`${id}-${option.value}`}>{option.label}</span>
+                <span id={words(i)}>{option.label}</span>
                 {option.detail === undefined ? null : (
-                  <span
-                    id={`${id}-${option.value}-detail`}
-                    className="text-text-muted text-body-dense block"
-                  >
+                  <span id={`${words(i)}-detail`} className="text-text-muted text-body-dense block">
                     {option.detail}
                   </span>
                 )}

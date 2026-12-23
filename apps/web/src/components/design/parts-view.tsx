@@ -10,7 +10,7 @@ import { PANELS, panelOf, ThemeFrame } from './theme-frame';
  */
 export async function PartsView({ reply }: { reply: string | undefined }) {
   const { controls, parts } = (await getMessages()).design;
-  const copy = { ...controls, beside: parts.beside, besideRow: parts.besideRow };
+  const copy = { ...controls, beside: parts.beside, besideRow: parts.besideRow, fact: parts.fact };
   return (
     <>
       <WideParts reply={reply} />

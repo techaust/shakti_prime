@@ -1,7 +1,8 @@
 /**
  * The one table of icons (docs/08-design-system.md §6, Icons): one drawing for each screen, action
- * and state, so that a drawing means one thing everywhere. The menu and the parts read it by the
- * names below, never lucide's own; a page loads only the icons it draws.
+ * and state, so that a drawing means one thing everywhere. The parts read it by the names
+ * below, never lucide's own, and the menu (`apps/web/src/nav.ts`) will when the shell is rebuilt; a
+ * page loads only the icons it draws.
  *
  * An icon stands beside its word. Only eight may stand alone, each with a name for a screen
  * reader: Search, Agent Inbox, Notifications, Talk to Shakti, Help, More, Close and Calendar.

@@ -1,7 +1,7 @@
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
 import { CardList, type CardField } from './card-list';
 import { ICON_SIZE, OpenDownIcon, RisingIcon, SortableIcon } from './icons';
-import { join } from './join';
+import { join, roomForButtons } from './join';
 
 /** Sorting by a column. The table never sorts its rows itself: the caller gives them in order. */
 export interface ColumnSort {
@@ -59,10 +59,10 @@ function SortHeading({ header, sort }: { header: ReactNode; sort: ColumnSort }) 
 }
 
 /**
- * The orders to choose from on a phone, whose cards have no headings: the same links or buttons,
+ * The orders to choose from above the cards, which have no headings: the same links or buttons,
  * and the one in force says its order in words, since no heading carries `aria-sort` there.
  */
-function PhoneOrders<T>({
+function CardOrders<T>({
   label,
   columns,
 }: {
@@ -73,7 +73,7 @@ function PhoneOrders<T>({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap items-center gap-2 pb-2 md:hidden"
+      className="flex flex-wrap items-center gap-2 pb-2 @md:hidden"
     >
       <span aria-hidden className="text-text-muted font-medium">
         {label}
@@ -112,9 +112,11 @@ const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 
 /**
  * A small table (docs/08-design-system.md §6): a few columns that fit, no paging and no script, so
- * a server component draws it. A heading that sorts is the caller's own link or button (`sort`);
- * on a phone, where each row is a card (`CardList`), the same ones stand above the cards. A list
- * with many columns, or one a person pages or ticks, is a `DataGrid`.
+ * a server component draws it. Where it has less room than a small page, by its own width and not
+ * the screen's, each row is a card (`CardList`); one that is still too wide for its place slides
+ * inside itself instead of running into what is beside it. A heading that sorts is the caller's
+ * own link or button (`sort`), and the same ones stand above the cards. A list with many columns,
+ * or one a person pages or ticks, is a `DataGrid`.
  */
 export function PlainTable<T>({
   caption,
@@ -133,7 +135,7 @@ export function PlainTable<T>({
   /** The row's one button, with the column's name for screen readers. */
   actions?: { label: string; cell: (row: T) => ReactNode };
   foot?: PlainTableFoot;
-  /** Names the orders above a phone's cards, "Sort by"; needed when a column sorts. */
+  /** Names the orders above the cards, "Sort by"; needed when a column sorts. */
   sortLabel?: string;
 }) {
   const sorts = columns.some((c) => c.sort !== undefined);
@@ -159,8 +161,9 @@ export function PlainTable<T>({
           },
         ];
   return (
-    <>
-      <div className="hidden md:block">
+    <div className="@container">
+      {/* The margin keeps the ring of a button at its edge, which the sliding box would cut. */}
+      <div className="relative -m-1 hidden overflow-x-auto p-1 @md:block">
         <table className="w-full border-collapse">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -247,19 +250,26 @@ export function PlainTable<T>({
           )}
         </table>
       </div>
-      {sorts ? <PhoneOrders label={sortLabel ?? ''} columns={columns} /> : null}
+      {sorts ? <CardOrders label={sortLabel ?? ''} columns={columns} /> : null}
       <CardList
         label={caption}
+        className="md:flex @md:hidden"
         items={[
           ...rows.map((row) => ({
             key: rowKey(row),
             title: title?.cell(row),
             fields: lines.map((c) => field(c, c.cell(row))),
-            ...(actions === undefined ? {} : { actions: actions.cell(row) }),
+            ...(actions === undefined
+              ? {}
+              : {
+                  actions: (
+                    <div className={join('max-w-full', roomForButtons)}>{actions.cell(row)}</div>
+                  ),
+                }),
           })),
           ...totals,
         ]}
       />
-    </>
+    </div>
   );
 }

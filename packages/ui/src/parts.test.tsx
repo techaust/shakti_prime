@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { BarChart } from './bar-chart';
 import { Button } from './button';
 import { EmptyState } from './empty-state';
 import { Facts } from './facts';
@@ -11,6 +12,7 @@ import { PlainTable, type PlainTableColumn } from './plain-table';
 import { Section } from './section';
 import { BoardSkeleton, FormSkeleton, ListSkeleton, RecordSkeleton } from './skeletons';
 import { StepLine, type Step } from './step-line';
+import { Switch } from './switch';
 import { TodoItem, TodoList } from './todo-list';
 import { WaitBand } from './wait-band';
 
@@ -85,6 +87,14 @@ describe('the bands', () => {
     expect(new Set(signs).size).toBe(5);
   });
 
+  it('is amber while it waits for somebody else, with who decides at the end of the line', () => {
+    const band = html(
+      <WaitBand tone="others" title="Waits for approval" who="An Executive decides" />,
+    );
+    expect(band).toMatch(/^<div class="[^"]*bg-warning-soft/);
+    expect(band).toMatch(/<\/div><p class="[^"]*">An Executive decides<\/p><\/div>$/);
+  });
+
   it('names who decides and holds the one action', () => {
     const band = html(
       <WaitBand
@@ -127,6 +137,9 @@ describe('Facts', () => {
     const stacked = html(<Facts items={items} layout="stacked" />);
     expect(stacked).not.toContain('text-right');
     expect(heard(stacked)).toBe('Credit limit ₹5,00,000 Terms Not set');
+    // A column that may be narrower than its longest word, such as an email.
+    expect(line).toMatch(/^<dl class="grid grid-cols-1 /);
+    expect(stacked).toMatch(/^<dl class="grid grid-cols-1 /);
   });
 });
 
@@ -145,6 +158,19 @@ describe('Figure', () => {
     expect(worse).toContain('lucide-trending-up');
     expect(worse).toContain('text-danger');
     expect(heard(worse)).toBe('Past due ₹6,65,000 ₹40,000 more than last month');
+  });
+
+  it('never breaks an amount, and makes it smaller where it has no room', () => {
+    const crores = html(
+      <Figure
+        label="Due"
+        value="₹21,40,00,000"
+        comparison={{ text: 'As before', sense: 'same' }}
+      />,
+    );
+    expect(crores).toMatch(
+      /<dd class="[^"]*whitespace-nowrap[^"]*" style="font-size:min\([^"]*cqi\)">₹21,40,00,000</,
+    );
   });
 
   it('draws no arrow for a figure that stayed, and may hold what to do instead', () => {
@@ -214,7 +240,7 @@ describe('PlainTable', () => {
   });
 
   it('is a list of cards on a phone, with the totals last', () => {
-    expect(phone).toMatch(/<ul class="[^"]*md:hidden[^"]*" aria-label="Orders by village">/);
+    expect(phone).toMatch(/<ul class="[^"]*@md:hidden[^"]*" aria-label="Orders by village">/);
     expect(phone).not.toContain('5 HP');
     expect(heard(phone)).toBe(
       'Chomu Amount ₹1,000 Open Bassi Amount ₹2,000 Open In all Amount ₹3,000',
@@ -222,10 +248,42 @@ describe('PlainTable', () => {
   });
 });
 
+describe('PlainTable, by its own width', () => {
+  const [wide = '', phone = ''] = html(
+    <PlainTable
+      caption="Orders"
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.id}
+      actions={{ label: 'Actions', cell: () => <Button>Decide on the credit limit</Button> }}
+    />,
+  ).split('</table>');
+
+  it('takes its form from its place, not from the screen', () => {
+    expect(wide).toMatch(/^<div class="@container"><div class="[^"]*hidden[^"]*@md:block"/);
+    // Nothing of the screen's width hides the cards.
+    expect(/<ul class="([^"]*)"/.exec(phone)?.[1]?.split(' ')).not.toContain('md:hidden');
+  });
+
+  it('slides inside itself when it does not fit, and lets a button take two lines on a card', () => {
+    expect(wide).toContain('overflow-x-auto');
+    expect(phone).toMatch(/<div class="[^"]*max-md:\[&amp;&gt;\*\]:whitespace-normal/);
+  });
+});
+
 describe('EmptyState and FailedState', () => {
   it('puts a title over the sentence only when it is given one', () => {
     expect(html(<EmptyState title="No quotes yet" message="Make the first." />)).toContain(
       '<p class="font-semibold">No quotes yet</p><p class="text-text-muted">Make the first.</p>',
+    );
+  });
+
+  it('has no box under a title, and keeps the dashed one of the screens of today', () => {
+    expect(html(<EmptyState title="No quotes yet" message="Make the first." />)).not.toContain(
+      'border',
+    );
+    expect(html(<EmptyState message="No quotes yet." />)).toContain(
+      '<div class="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center border-border rounded-lg border border-dashed">',
     );
   });
 
@@ -309,5 +367,40 @@ describe('StepLine', () => {
     const phone = line.slice(line.indexOf('</ol>'));
     expect(heard(phone)).toMatch(/^Step 2 of 3: Dispatch Next: Install See every step Survey/);
     expect(phone).toContain('<details');
+  });
+});
+
+describe('with a contrast theme of the system, which takes every fill away', () => {
+  const chart = html(
+    <BarChart
+      caption="Past due"
+      summary="Bagru owes the most."
+      nameLabel="Village"
+      valueLabel="Past due"
+      bars={[{ id: 'a', name: 'Bagru', value: 5, text: '₹5 lakh' }]}
+      emptyText="Nobody owes anything."
+    />,
+  );
+  const steps = html(
+    <StepLine
+      label="Steps"
+      steps={[{ id: 'a', name: 'Survey', state: 'done', stateText: 'Done' }]}
+      progressText="Step 1 of 1"
+      allLabel="See every step"
+    />,
+  );
+
+  it('keeps the bars of a chart and of the steps', () => {
+    for (const bar of [
+      ...(chart.match(/class="[^"]*bg-chart-1[^"]*"/g) ?? ['none']),
+      ...(steps.match(/class="h-1(?:\.5)? [^"]*rounded-full[^"]*"/g) ?? ['none']),
+    ]) {
+      expect(bar).toContain('forced-color-adjust-none');
+    }
+  });
+
+  it('draws the thumb of a switch by a border, so that its side can be seen', () => {
+    const thumb = html(<Switch label="Taking leads" checked onCheckedChange={() => undefined} />);
+    expect(thumb).toMatch(/class="[^"]*size-4 [^"]*border border-transparent/);
   });
 });

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ICON_SIZE, LessThanBeforeIcon, MoreThanBeforeIcon } from './icons';
-import { join } from './join';
+import { join, roomForLinks } from './join';
 
 /** What a comparison means for the business: a rise in what is past due is worse. */
 export type FigureSense = 'better' | 'worse' | 'same';
@@ -37,10 +37,17 @@ export function Figure({ label, value, comparison, action }: FigureProps) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-text-muted text-body-dense">{label}</dt>
-      <dd className="text-figure tracking-[-0.01em] break-words tabular-nums">{value}</dd>
+      {/* An amount broken between its digits reads as another one, so it gets smaller instead. */}
+      <dd
+        className="text-figure tracking-[-0.01em] whitespace-nowrap tabular-nums"
+        style={{ fontSize: 'min(var(--font-figure-size), 12.5cqi)' }}
+      >
+        {value}
+      </dd>
       <dd
         className={join(
           'text-body-dense min-w-0',
+          comparison === undefined && roomForLinks,
           comparison !== undefined && 'flex items-start gap-1',
           comparison !== undefined && SENSE[comparison.sense],
         )}
@@ -52,7 +59,7 @@ export function Figure({ label, value, comparison, action }: FigureProps) {
             {comparison.went === undefined ? null : (
               <Arrow aria-hidden className={join(ICON_SIZE.inline, 'mt-px shrink-0')} />
             )}
-            <span>{comparison.text}</span>
+            <span className="min-w-0 break-words">{comparison.text}</span>
           </>
         )}
       </dd>
@@ -60,10 +67,14 @@ export function Figure({ label, value, comparison, action }: FigureProps) {
   );
 }
 
-/** Figures side by side, as many to a row as fit; on a small phone, one under another. */
+/**
+ * Figures side by side, as many to a row as fit; on a phone, one under another. Each is a
+ * container, by whose width its number knows when it has to be smaller, and wide enough for
+ * hundreds of crores at full size.
+ */
 export function Figures({ children }: { children: ReactNode }) {
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-5 gap-y-6">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-x-5 gap-y-6 [&>*]:@container">
       {children}
     </dl>
   );

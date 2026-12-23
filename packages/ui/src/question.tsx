@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import { useEffect, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import type { ReturnFocusTo } from './return-focus';
 import { toast } from './toast';
@@ -58,17 +59,49 @@ export interface QuestionProps {
   failed: string;
 }
 
+const loadDialog = () => import('./question-dialog');
+
+/** Runs `then` once the page has nothing else to do; the answer calls it off. */
+function whenIdle(then: () => void): () => void {
+  // Safari has no idle callback; by a second after the page is drawn its own work is done.
+  if (typeof requestIdleCallback === 'undefined') {
+    const timer = setTimeout(then, 1000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }
+  const idle = requestIdleCallback(then);
+  return () => {
+    cancelIdleCallback(idle);
+  };
+}
+
 /**
- * A question before a serious action (docs/08-design-system.md §6). Its dialog is fetched when it
- * first opens, so a page that may ask one carries only these few lines.
+ * A question before a serious action (docs/08-design-system.md §6). A page that may ask one carries
+ * only these few lines; its dialog is fetched once the page is idle, so that it is there when it
+ * is asked. One asked before that darkens the page at once and says that it is coming, and Escape
+ * calls it off.
  */
 export function Question(props: QuestionProps) {
-  const { open, onOpenChange, failed } = props;
+  const { open, onOpenChange, title, failed } = props;
   const [Loaded, setLoaded] = useState<ComponentType<QuestionProps>>();
+  const coming = open && Loaded === undefined;
+  useEffect(
+    () =>
+      whenIdle(() => {
+        // Nobody asked yet, so a failure is kept quiet; the next opening tries again.
+        loadDialog().catch(() => undefined);
+      }),
+    [],
+  );
   useEffect(() => {
-    if (!open || Loaded !== undefined) return undefined;
+    if (!coming) return undefined;
     let current = true;
-    import('./question-dialog').then(
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onOpenChange(false);
+    };
+    document.addEventListener('keydown', leave);
+    loadDialog().then(
       (m) => {
         if (current) setLoaded(() => m.QuestionDialog);
       },
@@ -80,7 +113,17 @@ export function Question(props: QuestionProps) {
     );
     return () => {
       current = false;
+      document.removeEventListener('keydown', leave);
     };
-  }, [open, Loaded, failed, onOpenChange]);
-  return Loaded === undefined ? null : <Loaded {...props} />;
+  }, [coming, failed, onOpenChange]);
+  if (Loaded !== undefined) return <Loaded {...props} />;
+  return coming ? (
+    <div role="status" className="bg-bg/70 fixed inset-0 z-50 grid place-items-center">
+      <LoaderCircle
+        aria-hidden
+        className="text-text size-6 animate-spin motion-reduce:animate-none"
+      />
+      <span className="sr-only">{title}</span>
+    </div>
+  ) : null;
 }

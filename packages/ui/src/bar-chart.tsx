@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { chartScale } from './chart-scale';
 import { join } from './join';
-import type { ChartValue } from './line-chart';
+import { EmptyChart, type ChartValue } from './empty-chart';
 
 export interface ChartBar extends ChartValue {
   id: string;
@@ -24,6 +24,7 @@ export function BarChart({
   nameLabel,
   valueLabel,
   bars,
+  emptyText,
 }: {
   caption: string;
   /** What it says, in a sentence with its figures. */
@@ -32,10 +33,13 @@ export function BarChart({
   nameLabel: string;
   valueLabel: string;
   bars: readonly ChartBar[];
+  /** The sentence for a chart with no bar in it, in place of the summary. */
+  emptyText: ReactNode;
 }) {
   const { place } = chartScale(
     bars.flatMap((bar) => (bar.before === undefined ? [bar.value] : [bar.value, bar.before.value])),
   );
+  if (bars.length === 0) return <EmptyChart caption={caption}>{emptyText}</EmptyChart>;
   const nought = place(0);
   const stretch = (value: number) => ({
     left: percent(Math.min(place(value), nought)),
@@ -47,7 +51,8 @@ export function BarChart({
         <p className="font-semibold">{caption}</p>
         <p className="text-text-muted">{summary}</p>
       </figcaption>
-      <table className="w-full border-collapse">
+      {/* Fixed, so that a long name breaks in its third and the bars keep the rest. */}
+      <table className="w-full table-fixed border-collapse">
         <caption className="sr-only">{caption}</caption>
         <thead className="sr-only">
           <tr>
@@ -67,7 +72,9 @@ export function BarChart({
                     <span className="relative h-4">
                       <span
                         className={join(
-                          'bg-chart-1 absolute inset-y-0 min-w-0.5',
+                          'bg-chart-1 absolute inset-y-0 forced-color-adjust-none',
+                          // A small figure is still seen; nought has no bar.
+                          bar.value !== 0 && 'min-w-0.5',
                           bar.value < 0 ? 'rounded-l-sm' : 'rounded-r-sm',
                         )}
                         style={stretch(bar.value)}
@@ -76,13 +83,13 @@ export function BarChart({
                     {bar.before === undefined ? null : (
                       <span className="relative h-1">
                         <span
-                          className="bg-text-subtle absolute inset-y-0"
+                          className="bg-text-subtle absolute inset-y-0 forced-color-adjust-none"
                           style={stretch(bar.before.value)}
                         />
                       </span>
                     )}
                   </span>
-                  <span className="@md:w-36 @md:text-right">
+                  <span className="min-w-0 break-words @md:w-36 @md:text-right">
                     <span className="font-medium tabular-nums">{bar.text}</span>
                     {bar.before === undefined ? null : (
                       <span className="text-text-muted text-caption block tabular-nums">

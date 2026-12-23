@@ -1,13 +1,10 @@
 import type { ReactNode } from 'react';
 import { chartScale, spread } from './chart-scale';
+import { EmptyChart, type ChartValue } from './empty-chart';
 import { ICON_SIZE, OpenDownIcon } from './icons';
 import { join } from './join';
 
-/** A value of a chart with its words, such as "₹14.2 lakh". */
-export interface ChartValue {
-  value: number;
-  text: string;
-}
+export type { ChartValue };
 
 export interface ChartLine {
   name: string;
@@ -27,8 +24,17 @@ const BEFORE = {
   edge: 'border-text-subtle',
 } as const;
 
-/** Two names beside the lines stand at least this far apart: 20 px of the chart's 208. */
-const NAME_GAP = 10;
+/**
+ * How far apart the names beside the lines stand at least: 20 of the chart's 208 px, or 34 when one
+ * of them is long enough to take two lines.
+ */
+const NAME_GAP = { short: 10, long: 17 } as const;
+const LONG_NAME = 13;
+
+/** One line may stand beside its own period before; two or three stand by themselves. */
+type ChartLines =
+  | { lines: readonly [ChartLine]; before?: ChartLine | undefined }
+  | { lines: readonly [ChartLine, ChartLine, ChartLine?]; before?: undefined };
 
 const percent = (value: number) => `${value.toFixed(2)}%`;
 
@@ -49,11 +55,13 @@ function path(points: ChartLine['points'], x: (i: number) => number, y: (value: 
 }
 
 /**
- * One to three lines over time (docs/08-design-system.md §6). Each line is named beside its end, or
- * above a narrow chart, never by its colour alone; the period before is one grey dashed
- * line. It fills the width it is given: the drawing is stretched and the words are placed over it,
- * so it needs no script. `summary` says in words what it shows, the pointer brings up the figures
- * of a step, and the table behind the chart holds every figure for everybody.
+ * One to three lines over time (docs/08-design-system.md §6). Each line ends in a dot with its name
+ * beside it, where the line itself ends, so a month that is not over is named at today. Only a
+ * chart under 320 px, on the smallest phone, has the names above it: beside the lines they would
+ * take more room than the lines. The period before is one grey dashed line. It fills the width it
+ * is given: the drawing is stretched and the words are placed over it, so it needs no script.
+ * `summary` says in words what it shows, the pointer brings up the figures of a step, and the
+ * table behind the chart holds every figure for everybody.
  */
 export function LineChart({
   caption,
@@ -64,6 +72,7 @@ export function LineChart({
   tickText,
   stepLabel,
   tableLabel,
+  emptyText,
 }: {
   /** What the chart is of; the table has it too. */
   caption: string;
@@ -71,36 +80,48 @@ export function LineChart({
   summary: ReactNode;
   /** The names along the foot: "Jul", "Aug". */
   steps: readonly string[];
-  lines: readonly [ChartLine, ChartLine?, ChartLine?];
-  /** The same figures a period earlier, for a chart of one line. */
-  before?: ChartLine;
   /** The words of a figure at the side: "₹20 lakh". */
   tickText: (value: number) => string;
   /** The heading over the steps in the table: "Month". */
   stepLabel: string;
   /** The words that open the table: "See the figures". */
   tableLabel: ReactNode;
-}) {
+  /** The sentence for a chart with no figure at all, in place of the summary. */
+  emptyText: ReactNode;
+} & ChartLines) {
+  const own: readonly (ChartLine | undefined)[] = lines;
   const drawn = [
     ...(before === undefined ? [] : [{ ...before, look: BEFORE, dashed: true }]),
-    ...lines
+    ...own
       .filter((line) => line !== undefined)
       .map((line, i) => ({ ...line, look: COLOURS[i] ?? BEFORE, dashed: false })),
   ];
-  const scale = chartScale(
-    drawn.flatMap((line) => line.points.flatMap((point) => (point === null ? [] : [point.value]))),
+  const values = drawn.flatMap((line) =>
+    line.points.flatMap((point) => (point === null ? [] : [point.value])),
   );
+  if (values.length === 0) return <EmptyChart caption={caption}>{emptyText}</EmptyChart>;
+  const scale = chartScale(values);
   const last = Math.max(steps.length - 1, 1);
   const x = (i: number) => (i / last) * 100;
   const y = (value: number) => 100 - scale.place(value);
-  const names = spread(
-    drawn.map((line) => y(line.points.findLast((point) => point !== null)?.value ?? 0)),
-    NAME_GAP,
+  // The last figure of each line; one with none has no line, and is in the table alone.
+  const ends = drawn.flatMap((line) => {
+    const step = line.points.findLastIndex((point) => point !== null);
+    const point = line.points[step];
+    return point === undefined || point === null ? [] : [{ line, step, value: point.value }];
+  });
+  const places = spread(
+    ends.map((end) => y(end.value)),
+    ends.some((end) => end.line.name.length > LONG_NAME) ? NAME_GAP.long : NAME_GAP.short,
   );
   const swatch = (line: (typeof drawn)[number]) => (
     <span
       aria-hidden
-      className={join('w-3.5 shrink-0 border-t-2', line.dashed && 'border-dashed', line.look.edge)}
+      className={join(
+        'w-3.5 shrink-0 border-t-2 forced-color-adjust-none',
+        line.dashed && 'border-dashed',
+        line.look.edge,
+      )}
     />
   );
   // Names along the foot, counted back from the last: six at most, and half as many on a narrow
@@ -120,12 +141,12 @@ export function LineChart({
       </figcaption>
       <ul
         aria-hidden
-        className="text-text-muted text-body-dense flex flex-wrap gap-x-4 gap-y-1 @md:hidden"
+        className="text-text-muted text-body-dense flex flex-wrap gap-x-4 gap-y-1 @xs:hidden"
       >
-        {drawn.map((line) => (
-          <li key={line.name} className="flex items-center gap-1.5">
+        {drawn.map((line, k) => (
+          <li key={k} className="flex min-w-0 items-center gap-1.5">
             {swatch(line)}
-            {line.name}
+            <span className="min-w-0 break-words">{line.name}</span>
           </li>
         ))}
       </ul>
@@ -160,9 +181,9 @@ export function LineChart({
                   className={tick === 0 ? 'stroke-border-strong' : 'stroke-border'}
                 />
               ))}
-              {drawn.map((line) => (
+              {drawn.map((line, k) => (
                 <path
-                  key={line.name}
+                  key={k}
                   d={path(line.points, x, y)}
                   vectorEffect="non-scaling-stroke"
                   strokeWidth={2}
@@ -175,7 +196,7 @@ export function LineChart({
             </svg>
             {steps.map((step, i) => (
               <span
-                key={step}
+                key={i}
                 className="group absolute inset-y-0"
                 style={{
                   left: percent(x(i) - 50 / last),
@@ -183,15 +204,17 @@ export function LineChart({
                 }}
               >
                 <span className="bg-border-strong absolute inset-y-0 left-1/2 hidden w-px group-hover:block" />
-                {drawn.map((line) => {
+                {drawn.map((line, k) => {
                   const point = line.points[i];
                   return point === null || point === undefined ? null : (
                     <span
-                      key={line.name}
+                      key={k}
                       className={join(
-                        'border-surface absolute left-1/2 size-2.5 -translate-1/2 rounded-full border-2 group-hover:block',
-                        // A step alone between two gaps has no line, so its dot always shows.
-                        line.points[i - 1] == null && line.points[i + 1] == null
+                        'border-surface absolute left-1/2 size-2.5 -translate-1/2 rounded-full border-2 forced-color-adjust-none group-hover:block',
+                        // The end of a line always has its dot, and so has a step alone between
+                        // two gaps, which has no line.
+                        ends.some((end) => end.line === line && end.step === i) ||
+                          (line.points[i - 1] == null && line.points[i + 1] == null)
                           ? 'block'
                           : 'hidden',
                         line.look.fill,
@@ -207,8 +230,8 @@ export function LineChart({
                   )}
                 >
                   <span className="block font-semibold">{step}</span>
-                  {drawn.map((line) => (
-                    <span key={line.name} className="mt-1 flex items-center gap-1.5">
+                  {drawn.map((line, k) => (
+                    <span key={k} className="mt-1 flex items-center gap-1.5">
                       {swatch(line)}
                       <span className="mr-auto whitespace-nowrap">{line.name}</span>
                       <span className="pl-3 whitespace-nowrap tabular-nums">
@@ -219,11 +242,25 @@ export function LineChart({
                 </span>
               </span>
             ))}
+            {ends.map(({ line, step }, k) => (
+              <span
+                key={k}
+                className={join(
+                  'pointer-events-none absolute z-1 ml-2 hidden w-max max-w-26 -translate-y-1/2 items-center gap-1.5 @xs:flex @md:max-w-32',
+                  // One that ends early stands over the others, on a ground of its own.
+                  step < last && 'bg-surface/85 rounded-sm',
+                )}
+                style={{ left: percent(x(step)), top: percent(places[k] ?? 0) }}
+              >
+                {swatch(line)}
+                <span className="text-text min-w-0 break-words">{line.name}</span>
+              </span>
+            ))}
           </div>
           <div className="relative mt-1.5 h-4">
             {steps.map((step, i) => (
               <span
-                key={step}
+                key={i}
                 className={join(
                   'absolute whitespace-nowrap',
                   i === 0 ? '' : i === last ? '-translate-x-full' : '-translate-x-1/2',
@@ -236,18 +273,8 @@ export function LineChart({
             ))}
           </div>
         </div>
-        <div className="relative ml-2 h-52 hidden w-28 shrink-0 @md:block">
-          {drawn.map((line, i) => (
-            <span
-              key={line.name}
-              className="absolute left-0 flex w-full -translate-y-1/2 items-center gap-1.5"
-              style={{ top: percent(names[i] ?? 0) }}
-            >
-              {swatch(line)}
-              <span className="truncate">{line.name}</span>
-            </span>
-          ))}
-        </div>
+        {/* The room for the names, which are placed from the end of each line. */}
+        <div className="hidden w-28 shrink-0 @xs:block @md:w-34" />
       </div>
       <details className="group">
         <summary className="text-accent-text max-md:min-h-control-phone flex w-fit cursor-pointer list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
@@ -269,12 +296,8 @@ export function LineChart({
                 <th scope="col" className="py-2 pr-3 text-left font-medium">
                   {stepLabel}
                 </th>
-                {drawn.map((line) => (
-                  <th
-                    key={line.name}
-                    scope="col"
-                    className="py-2 pl-3 text-right font-medium break-words"
-                  >
+                {drawn.map((line, k) => (
+                  <th key={k} scope="col" className="py-2 pl-3 text-right font-medium break-words">
                     {line.name}
                   </th>
                 ))}
@@ -282,12 +305,12 @@ export function LineChart({
             </thead>
             <tbody>
               {steps.map((step, i) => (
-                <tr key={step} className="border-border border-b last:border-b-0">
+                <tr key={i} className="border-border border-b last:border-b-0">
                   <th scope="row" className="py-2 pr-3 text-left font-normal">
                     {step}
                   </th>
-                  {drawn.map((line) => (
-                    <td key={line.name} className="py-2 pl-3 text-right tabular-nums">
+                  {drawn.map((line, k) => (
+                    <td key={k} className="py-2 pl-3 text-right tabular-nums">
                       {line.points[i]?.text}
                     </td>
                   ))}

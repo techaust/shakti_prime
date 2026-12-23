@@ -14,10 +14,12 @@ export interface Step {
   detail?: ReactNode;
 }
 
-const BAR = { done: 'bg-accent', now: 'bg-accent', next: 'bg-surface-3' } as const satisfies Record<
-  StepState,
-  string
->;
+/** Its colours stay in a contrast theme of the system, which would take the fills away. */
+const BAR = {
+  done: 'forced-color-adjust-none bg-accent',
+  now: 'forced-color-adjust-none bg-accent',
+  next: 'forced-color-adjust-none bg-surface-3',
+} as const satisfies Record<StepState, string>;
 
 /** The step's number, or a tick once it is done; the step of today stands in a ring. */
 function Mark({ step, number }: { step: Step; number: number }) {

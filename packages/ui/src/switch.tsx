@@ -69,6 +69,8 @@ export function Switch({
           aria-hidden
           className={join(
             'bg-text-muted absolute top-1 left-1 size-4 rounded-full transition-transform duration-(--motion-fast) ease-out',
+            // A contrast theme of the system takes every fill away; it draws this border instead.
+            'border border-transparent',
             'peer-checked:bg-accent-fg peer-checked:translate-x-4',
           )}
         />

@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { join, roomForLinks } from './join';
 
 /**
  * A part of a page under its heading (docs/08-design-system.md §6): the heading, a short note
@@ -31,7 +32,12 @@ export function Section({
           <p className="text-text-muted text-body-dense min-w-0">{note}</p>
         )}
         {link === undefined ? null : (
-          <div className="text-accent-text text-body-dense ml-auto font-medium [&_a]:underline-offset-4 [&_a:hover]:underline">
+          <div
+            className={join(
+              'text-accent-text text-body-dense ml-auto font-medium [&_a]:underline-offset-4 [&_a:hover]:underline',
+              roomForLinks,
+            )}
+          >
             {link}
           </div>
         )}

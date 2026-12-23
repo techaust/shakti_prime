@@ -69,7 +69,7 @@ describe('PlainTable, sorted by its headings', () => {
   });
 
   it('keeps the choice of order above the cards of a phone, the present one in words', () => {
-    expect(phone).toMatch(/<div role="group" aria-label="Sort by" class="[^"]*md:hidden/);
+    expect(phone).toMatch(/<div role="group" aria-label="Sort by" class="[^"]*@md:hidden/);
     const links = phone.slice(0, phone.indexOf('<ul')).match(/<a .*?<\/a>/g) ?? [];
     expect(links).toHaveLength(2);
     expect(links[0]).not.toContain('aria-current');

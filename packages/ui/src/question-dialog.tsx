@@ -78,8 +78,8 @@ function Asked({
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <DialogHeader className="pr-0">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{detail}</DialogDescription>
+        <DialogTitle className="break-words">{title}</DialogTitle>
+        <DialogDescription className="break-words">{detail}</DialogDescription>
       </DialogHeader>
       {field === undefined ? null : (
         <div ref={fieldBox}>
@@ -117,7 +117,7 @@ function Asked({
       {error === undefined || error === null ? null : (
         <p role="alert" className="text-danger flex items-start gap-1.5">
           <NeedsYouIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>{error}</span>
+          <span className="min-w-0 break-words">{error}</span>
         </p>
       )}
       <DialogFooter className={roomForButtons}>

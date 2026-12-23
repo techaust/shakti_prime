@@ -10,7 +10,7 @@ import { Field } from './field';
 import { FilterToggle } from './filter-toggle';
 import { MoreMenu, type MoreItem } from './more-menu';
 import { NumberStepper } from './number-stepper';
-import { stepped, typedNumber, within } from './number-value';
+import { settled, stepped, typedNumber } from './number-value';
 import { PhoneSort } from './phone-sort';
 import { Question, type QuestionProps } from './question';
 import { QuestionDialog } from './question-dialog';
@@ -137,6 +137,24 @@ describe('RadioField', () => {
     expect(chips).toContain('<legend class="sr-only">');
   });
 
+  it('names each option by its own words, also when a value has a space in it', () => {
+    const field = html(
+      <RadioField
+        legend="Paid by"
+        name="paid"
+        value="cash"
+        onValueChange={nothing}
+        options={[
+          { value: 'cash', label: 'Cash' },
+          { value: 'cash loan', label: 'Cash and a loan', detail: 'The lender pays later' },
+        ]}
+      />,
+    );
+    const loan = /<input[^>]*value="cash loan"[^>]*>/;
+    expect(pointed(field, loan, 'aria-labelledby')).toEqual(['Cash and a loan']);
+    expect(pointed(field, loan, 'aria-describedby')).toEqual(['The lender pays later']);
+  });
+
   it('says what is wrong with the group', () => {
     const field = html(
       <RadioField
@@ -202,7 +220,19 @@ describe('NumberStepper', () => {
     expect(stepped(10, 1, range)).toBe(10);
     expect(stepped(null, 1, { min: 1, step: 1 })).toBe(1);
     expect(stepped(null, -1, { step: 1 })).toBe(0);
-    expect(within(-4, { min: 1, step: 1 })).toBe(1);
+  });
+
+  it('settles on the nearest number that is allowed: in the range, and on a step', () => {
+    const pumps = { min: 1, max: 20, step: 1 };
+    expect(settled(50, pumps)).toBe(20);
+    expect(settled(-4, pumps)).toBe(1);
+    expect(settled(2.5, pumps)).toBe(3);
+    expect(settled(7, pumps)).toBe(7);
+    expect(settled(0.37, { min: 0, step: 0.1 })).toBe(0.4);
+    // The steps are counted from the least number, and the greatest need not be on one.
+    expect(settled(6, { min: 1, max: 10, step: 4 })).toBe(5);
+    expect(settled(12, { min: 1, max: 10, step: 4 })).toBe(9);
+    expect(settled(-0.2, { step: 1 })).toBe(0);
   });
 
   it('reads what is typed, and waits while it is no number yet', () => {
@@ -287,8 +317,18 @@ describe('Question', () => {
     failed: 'It did not open.',
   };
 
-  it('is not on the page until it is asked and fetched', () => {
-    expect(html(<Question {...props} />)).toBe('');
+  it('is not on the page until it is asked', () => {
+    expect(html(<Question {...props} open={false} />)).toBe('');
+  });
+
+  it('says that it is coming, by its own words, while its code is on its way', () => {
+    const coming = html(<Question {...props} />);
+    expect(coming).toMatch(/^<div role="status"/);
+    expect(coming).toContain('<span class="sr-only">Cancel order SO-1184?</span>');
+  });
+
+  it('breaks a long name in its title instead of cutting it', () => {
+    expect(html(<QuestionDialog {...props} />)).toMatch(/<h2[^>]*class="[^"]*break-words/);
   });
 
   it('is an alert dialog named by its question, with no cross', () => {

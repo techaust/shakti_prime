@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ElementType, type ReactNode } from 'react';
 import { placeMarks, placeOf } from './day-line-layout';
 import { DoneIcon, NeedsYouIcon } from './icons';
-import { join } from './join';
+import { join, roomForLinks } from './join';
 
 export type DayMarkState = 'done' | 'next' | 'late';
 
@@ -103,6 +103,7 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
   };
   return (
     <div className="relative hidden @2xl:block">
+      {now === undefined ? null : <p className="sr-only">{now.text}</p>}
       <div aria-hidden className="grid grid-cols-[6.5rem_minmax(0,1fr)]">
         <div className="text-text-subtle text-caption relative col-start-2 h-10">
           {now === undefined ? null : (
@@ -135,7 +136,7 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
       {now === undefined ? null : (
         <div aria-hidden className="pointer-events-none absolute top-9 right-0 bottom-0 left-26">
           <span
-            className="bg-sun absolute inset-y-0 w-0.5 -translate-x-1/2"
+            className="bg-sun absolute inset-y-0 w-0.5 -translate-x-1/2 forced-color-adjust-none"
             style={{ left: percent(placeOf(now.at, from, to)) }}
           >
             <span className="bg-sun ring-sun/25 absolute -top-1 left-1/2 size-3 -translate-x-1/2 rounded-full ring-4" />
@@ -164,8 +165,8 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
                   ))}
                 </ul>
               )}
-              {placed.length === 0 && allDay.length > 0 ? (
-                <div className="h-1.5" />
+              {placed.length === 0 ? (
+                <div className={allDay.length > 0 ? 'h-1.5' : 'h-9'} />
               ) : (
                 <ul
                   aria-labelledby={id}
@@ -211,56 +212,70 @@ function TallLine({ now, lanes, linkAs: Link = 'a' }: DayLineProps) {
       <li key="now" className="relative flex items-center gap-3 py-2">
         <span
           aria-hidden
-          className="bg-sun ring-sun/25 z-1 mx-0.5 size-3 shrink-0 rounded-full ring-4"
+          className="bg-sun ring-sun/25 z-1 mx-0.5 size-3 shrink-0 rounded-full ring-4 forced-color-adjust-none"
         />
         <span className="font-medium">{now.text}</span>
-        <span aria-hidden className="bg-sun h-0.5 min-w-4 flex-1" />
+        <span aria-hidden className="bg-sun h-0.5 min-w-4 flex-1 forced-color-adjust-none" />
       </li>
     );
   return (
     <div className="flex flex-col gap-2 @2xl:hidden">
       <ol className="before:bg-border relative before:absolute before:inset-y-3 before:left-2 before:w-px before:-translate-x-1/2">
         {passed === 0 ? sun : null}
-        {marks.map(({ mark, lane }, i) => (
-          <Row key={mark.id} after={i + 1 === passed ? sun : null}>
-            <span
-              aria-hidden
-              className={join(
-                'relative z-1 mx-1 mt-1.5 size-2 shrink-0 rounded-full',
-                DOT[mark.state],
-              )}
-            />
-            <span className="min-w-0 flex-1">
-              <span className="text-text-muted text-body-dense block tabular-nums">
-                {mark.timeText} · {lane.name}
-              </span>
-              {mark.href === undefined ? (
-                <span className="font-medium break-words">{mark.text}</span>
-              ) : (
-                <Link
-                  href={mark.href}
-                  className="text-accent-text font-medium break-words underline-offset-4 hover:underline"
+        {marks.map(({ mark, lane }, i) => {
+          const words = (
+            <>
+              <span
+                aria-hidden
+                className={join(
+                  'relative z-1 mx-1 mt-1.5 size-2 shrink-0 rounded-full forced-color-adjust-none',
+                  DOT[mark.state],
+                )}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="text-text-muted text-body-dense block tabular-nums">
+                  {mark.timeText} · {lane.name}
+                </span>
+                <span
+                  className={join(
+                    'block font-medium break-words',
+                    mark.href !== undefined &&
+                      'text-accent-text underline-offset-4 group-hover:underline',
+                  )}
                 >
                   {mark.text}
+                </span>
+                <span
+                  className={join(
+                    'text-body-dense flex items-center gap-1',
+                    mark.state === 'late' ? 'text-danger font-medium' : 'text-text-muted',
+                  )}
+                >
+                  <StateIcon state={mark.state} />
+                  {mark.stateText}
+                </span>
+              </span>
+            </>
+          );
+          const row = 'flex items-start gap-3 py-2';
+          return (
+            <Row key={mark.id} after={i + 1 === passed ? sun : null}>
+              {mark.href === undefined ? (
+                <div className={row}>{words}</div>
+              ) : (
+                // The whole row is the link: its name alone would be too low for a finger.
+                <Link href={mark.href} className={join('group', row)}>
+                  {words}
                 </Link>
               )}
-              <span
-                className={join(
-                  'text-body-dense flex items-center gap-1',
-                  mark.state === 'late' ? 'text-danger font-medium' : 'text-text-muted',
-                )}
-              >
-                <StateIcon state={mark.state} />
-                {mark.stateText}
-              </span>
-            </span>
-          </Row>
-        ))}
+            </Row>
+          );
+        })}
       </ol>
       {lanes
         .filter((lane) => lane.more !== undefined)
         .map((lane) => (
-          <p key={lane.id} className="text-text-muted text-body-dense">
+          <p key={lane.id} className={join('text-text-muted text-body-dense', roomForLinks)}>
             {lane.name}: {lane.more}
           </p>
         ))}
@@ -271,7 +286,7 @@ function TallLine({ now, lanes, linkAs: Link = 'a' }: DayLineProps) {
 function Row({ after, children }: { after: ReactNode; children: ReactNode }) {
   return (
     <>
-      <li className="flex items-start gap-3 py-2">{children}</li>
+      <li>{children}</li>
       {after}
     </>
   );

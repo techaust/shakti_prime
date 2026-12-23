@@ -13,7 +13,8 @@ import type { DesignCopy } from './component-gallery';
 import { Shelf } from './shelf';
 
 /** The words of the parts drawn here, and those the server's half of the preview shares. */
-export type AskingCopy = DesignCopy['controls'] & Pick<DesignCopy['parts'], 'beside' | 'besideRow'>;
+export type AskingCopy = DesignCopy['controls'] &
+  Pick<DesignCopy['parts'], 'beside' | 'besideRow' | 'fact'>;
 
 const CALLERS = [
   { id: 'north', name: 'callerNorth', late: 4, done: 61 },
@@ -86,6 +87,7 @@ function finder(copy: AskingCopy) {
     { id: 'surface', name: copy.itemSurface, code: copy.itemSurfaceCode },
     { id: 'panel', name: copy.itemPanel, code: copy.itemPanelCode },
     { id: 'starter', name: copy.itemStarter, code: copy.itemStarterCode },
+    { id: 'set', name: copy.itemSet, code: copy.itemSetCode },
     { id: 'slow', name: copy.itemSlow, code: copy.itemSlowCode },
   ];
   return async (words: string): Promise<FoundItem[]> => {
@@ -301,7 +303,7 @@ function AskingOneThing({ copy }: { copy: AskingCopy }) {
   );
 }
 
-const REPLIES = ['chomu', 'bassi', 'dudu'] as const;
+const REPLIES = ['chomu', 'bassi', 'ramdev'] as const;
 
 /** The same list as the server draws at a page's width, here with buttons and in half a page. */
 function Replies({ copy }: { copy: AskingCopy }) {
@@ -337,6 +339,7 @@ function Replies({ copy }: { copy: AskingCopy }) {
                 <>
                   <h4 className="text-h3">{words[open]}</h4>
                   <p>{words[`${open}Reply`]}</p>
+                  <p>{copy.fact.emailValue}</p>
                 </>
               ),
             }
