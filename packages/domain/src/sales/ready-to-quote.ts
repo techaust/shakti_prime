@@ -3,19 +3,29 @@ import { shownQuoteState } from '../queries/sales/quote-dto';
 import { SIZED_KIND } from '../sizing/quote-facts';
 import { SIZING_ENGINE_VERSION } from '../sizing/size';
 
-/** What a lead still lacks before its quote can be made: its size, or a price for it. */
+/**
+ * What a lead still lacks before its quote can be made: its size, a pump that can be sold, or a
+ * price list. `pump_unavailable` is a pump lead whose sized pump is off sale, has no price on the
+ * customer's list or has no tax rate today: the quote takes that pump alone, so the lead waits for
+ * the pump to be sold again or for a size with another one.
+ */
 export type QuoteGap =
   | 'size_missing'
   | 'size_old'
   | 'size_out_of_bounds'
   | 'pump_not_chosen'
+  | 'pump_unavailable'
   | 'price_tier_missing'
   | 'price_list_missing';
 
+/**
+ * `closed` is a lead won, lost or archived; `later` one set to follow up later, which is not
+ * closed and waits for its next call.
+ */
 export type QuoteReadiness =
   | { state: 'ready' }
   | { state: 'missing'; gaps: readonly QuoteGap[] }
-  | { state: 'too_early' | 'quoted' | 'closed' };
+  | { state: 'too_early' | 'quoted' | 'later' | 'closed' };
 
 /** What the rule asks of a lead, as `quoteReadinessOf()` reads it. */
 export interface QuoteReadinessFacts {
@@ -35,6 +45,11 @@ export interface QuoteReadinessFacts {
     /** The catalogue pump the size was checked against. */
     readonly itemId: string | null;
   } | null;
+  /**
+   * Whether the pump of that size can be sold today: on sale, with a tax rate, and with a price on
+   * the list below where there is one. False too when no pump is chosen; asked of pump leads alone.
+   */
+  readonly pumpAvailable: boolean;
   /** The customer's price tier in use, and the approved list of it that prices today. */
   readonly tierId: string | null;
   readonly priceListId: string | null;
@@ -54,18 +69,19 @@ export function atQualified(
  * Whether a quote can be made for a lead now, and what is missing when it cannot: the one rule of
  * the converters' "ready to quote" and of the sellers' "who a new quote is for". It agrees with
  * the guards of `sales.quote.create` (the quote machine over `quoteSizingFacts()`), so a lead it
- * calls ready is not refused for its size, its tier or its price list. The gap of the size comes
- * first, since a lead is sized before it is priced.
+ * calls ready is not refused for its size, its tier or its price list, nor a pump lead for the pump
+ * it was sized with. The gap of the size comes first, since a lead is sized before it is priced.
  *
- * It promises nothing about the lines, which are judged when the quote is made: that the pump
- * quoted is the pump sized and still on sale, that each line has a price and a tax rate, the
+ * It promises nothing about the other lines, which are judged when the quote is made: that the pump
+ * quoted is the pump sized, that each other line is on sale with a price and a tax rate, the
  * origin of the panels and the sanctioned load. A screen says "ready" and no more.
  */
 export function quoteReadiness(facts: QuoteReadinessFacts, now: Date): QuoteReadiness {
+  if (facts.state === 'nurture' && facts.archivedAt === null) return { state: 'later' };
   if (facts.state !== 'open' || facts.archivedAt !== null) return { state: 'closed' };
   if (facts.quotes.some((quote) => stands(quote, now))) return { state: 'quoted' };
   if (!atQualified(facts)) return { state: 'too_early' };
-  const gaps = [sizeGap(facts), priceGap(facts)].filter((gap) => gap !== null);
+  const gaps = [sizeGap(facts) ?? pumpGap(facts), priceGap(facts)].filter((gap) => gap !== null);
   return gaps.length === 0 ? { state: 'ready' } : { state: 'missing', gaps };
 }
 
@@ -84,6 +100,11 @@ function sizeGap({ segment, size }: QuoteReadinessFacts): QuoteGap | null {
   if (size.engineVersion !== SIZING_ENGINE_VERSION) return 'size_old';
   if (!size.inBounds) return 'size_out_of_bounds';
   return kind === 'pump' && size.itemId === null ? 'pump_not_chosen' : null;
+}
+
+/** Asked once the size holds: a size to be made again may choose another pump. */
+function pumpGap({ segment, pumpAvailable }: QuoteReadinessFacts): QuoteGap | null {
+  return SIZED_KIND[segment] === 'pump' && !pumpAvailable ? 'pump_unavailable' : null;
 }
 
 function priceGap({ tierId, priceListId }: QuoteReadinessFacts): QuoteGap | null {
