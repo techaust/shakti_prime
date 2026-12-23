@@ -239,6 +239,41 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 - **Pictures for the prep lane,** in three looks each. Remake: `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`. New: `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`. That is 10 to remake and 5 to add, under `apps/web/e2e/__screenshots__`.
 - `tools/copy-lint/copy-lint.config.json` has five new button keys; no checks file of the `checks-ok` list was changed.
 
+### The fix round, 23-12-2026, seat 12 (lane 743), cloud
+
+`main` is in by a merge commit (two conflicts, both sides kept; no other clash found in `actions/auth.ts`, `en.json` or the tests). Every finding of the review below, and the lead's two points:
+
+| # | Result | Where, and its test |
+|---|---|---|
+| S1 | Fixed | `session-gate.ts`, `returnUrl()`: the address is folded as a browser folds it, and the folded path is what is judged and what is returned. Refused: another site, `//` left after folding, a path that folds out of the BOS, a backslash, a space, tab or line break, and a coded slash, backslash, dot, percent sign or control character. `safeReturnPath()` and `safeReturnAddress()` both stand on it, so every caller does: signing in, the code, the backup code, the set-up, the company switch, `signInPath()`. The query of the company switch works as before. `session-gate.test.ts`: 33 spellings through both functions, 45 cases failing before the fix; `auth-actions.test.ts`: four through signing in and one through a backup code; `public.spec.ts`: a person signs in with one of them in the address and in the form, and lands on Home |
+| S2 | Fixed | `components/auth/use-checked-form.ts` (new), for the three forms with the check: the wait is over before the action starts. A link or the browser's way back stops it and nothing is sent; pressed often, a form goes once; one sent before the scripts arrive waits too and goes once. The server's check is as it was. `robot-check-wait.test.ts` (stopped, it looks no more); three journeys in `public.spec.ts` |
+| S3 | Fixed | The two functions take anything and answer `/home` for what is no text; the pages' types say that a field may come twice, and `/set-password` reads such a token as none. `session-gate.test.ts`, and the journey of S1 |
+| S4 | Fixed | `enrol-form.tsx`, `KeepStep`: Sign out stands on step 3 as on the other two. The set-up's journey |
+| S5 | Fixed | `auth/create-auth.ts`, the branch of a person who is not active: the two reads of the account that a wrong password takes are made there too, and nothing looks at what they answer. What passes, what is recorded and the words are unchanged. `auth.test.ts`: the statements of both refusals, compared one by one, are the same (they were 2 against 5) |
+| P1 | Fixed | `forgot-password-form.tsx`. The journey measures the page at twice the text size after Send it again |
+| P2 | Fixed | `set-password-form.tsx`: the first box, unless the second is the one named. The invited person's journey |
+| P3 | Fixed | `landing.day.hour` is "{hour}", as drawn |
+| P4 | Fixed | `forgot-password-form.tsx`: 16 px, and the three ways on in one group |
+| P5 | Fixed, both places | `(public)/layout.tsx`, and one class in `shell/app-shell.tsx`; `feat/vs-shell` leaves that line as `main` has it. The keyboard's journey measures it on the public page |
+| P6 | Fixed | `privacy-notice.tsx`: one officer in a row below 1024 px |
+| P7 | Fixed | `components/light-on-paper.tsx` (new): in print the whole page takes the light theme, from the same tokens as `print-sheet.tsx`, which now reads them from there. It stands on the notice and the set-up. Its test, and a journey that compares the notice on paper from the dark theme with the light one |
+| P8 | Fixed | `(public)/page.tsx`, `LINK_IN_TEXT`: as high as its line, and underlined |
+| P9 | Fixed | `forgot-password-form.tsx`: the region is on the page before it speaks. `public-forms.test.tsx` |
+| P10 | Left, as asked: no word is changed | For the client's list, below |
+| Lead 1 | Done | `(public)/page.tsx` and `grievance-contact-list.tsx`. `(public)/landing.test.tsx`: none, three and four officers named |
+| Lead 2 | Left | The kit's day line writes each mark's state under it on a phone (`TallLine`) and has no line for a half; an empty state would leave the "Done" sign with no word and take the state from a screen reader. It needs a change in `packages/ui/src/day-line.tsx`, which is not this slice's |
+
+**For the client's list (P10).** When some companies have named their grievance officer and one has not, the notice says "Write to or call the grievance officer of the company you deal with, named below", and that company is not below. Either all four officers are named together, or the adviser gives the sentence for a company that has none yet.
+
+**The four differences from the drawing that the first report did not name**
+
+| Difference | Now |
+|---|---|
+| The buttons of "Check your email", "Your password is saved" and "This link no longer works" stood under each other at full width | Built as drawn: side by side at their own width from a tablet up. Send it again keeps the look of a link |
+| On a tablet the way in stands under the headline, not beside it | HERO |
+| The day on a phone is a list down the hours, about 700 px longer than the drawn picture | Kept: the Brief asks for the kit's day line, which runs down on a phone and can be read there without moving the page sideways |
+| A refusal has a triangle, the drawing a circle | Kept: it is the sign of the kit's notice band, the same on every page of the app |
+
 ## Review
 
 ### Review, 23-12-2026, seat 20 (lane 708), Opus 5.6 at high
