@@ -11,6 +11,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { expirePackageLabels } from '../../src/commands/files/expire-package-labels';
 import { recordRenderedFile } from '../../src/commands/files/record-rendered';
+import { sweepUploads } from '../../src/commands/files/sweep-uploads';
 import { uploadKey } from '../../src/files/limits';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { packageLabelsDue, retiredFilesDue } from '../../src/queries/files/file-queries';
@@ -70,6 +71,75 @@ const due = (principal: Principal, bucket: string, before = new Date()) =>
   asPrincipal(principal, async (ctx) =>
     (await packageLabelsDue(ctx, bucket, before, 100)).map((f) => f.fileId),
   );
+
+describe('files.document.record, a sheet’s row before its bytes', () => {
+  const sheet = (fileId: string, more: Record<string, unknown> = {}) => ({
+    entityId: 1,
+    fileId,
+    purpose: 'package_label_sheet',
+    bucket: 'labels-row-first',
+    key: uploadKey(1, 'package_label_sheet', fileId, 'application/pdf'),
+    name: '3 labels.pdf',
+    size: 2048,
+    sha256: SHA,
+    ...more,
+  });
+  const row = async (fileId: string) => {
+    const [found] = await asMigrator(
+      (m) => m<{ status: string; size: number; sha: string; at: Date }[]>`
+        select status, size, sha256 as sha, created_at as at from files where id = ${fileId}`,
+    );
+    return found;
+  };
+
+  it('records it pending, once, then ready with what the store kept', async () => {
+    const fileId = newId();
+    const begun = await run(worker, recordRenderedFile, sheet(fileId, { awaitingBytes: true }));
+    expect(begun).toMatchObject({ id: fileId, status: 'pending' });
+    const before = await row(fileId);
+    // The job delivered again prints a PDF of other bytes: the row stands, with its days.
+    await run(worker, recordRenderedFile, sheet(fileId, { awaitingBytes: true, size: 9 }));
+    expect(await row(fileId)).toEqual(before);
+
+    const kept = { size: 4096, sha256: 'd'.repeat(64) };
+    expect(await run(worker, recordRenderedFile, sheet(fileId, kept))).toMatchObject({
+      status: 'ready',
+    });
+    expect(await row(fileId)).toEqual({
+      status: 'ready',
+      size: 4096,
+      sha: kept.sha256,
+      at: before?.at,
+    });
+    // Once ready it never goes back.
+    await run(worker, recordRenderedFile, sheet(fileId, { awaitingBytes: true }));
+    expect((await row(fileId))?.status).toBe('ready');
+    const audited = await asMigrator(
+      (m) => m<{ was: string | null; now: string }[]>`
+        select before_json ->> 'fileStatus' as was, after_json ->> 'fileStatus' as now from audit_logs
+         where command = 'files.document.record' and aggregate_id = ${fileId} order by created_at`,
+    );
+    expect(audited).toEqual([
+      { was: null, now: 'pending' },
+      { was: 'pending', now: 'ready' },
+    ]);
+  });
+
+  it('never records one the sweep has refused since', async () => {
+    const fileId = newId();
+    await run(worker, recordRenderedFile, sheet(fileId, { awaitingBytes: true }));
+    await asMigrator(
+      (m) => m`update files set created_at = now() - interval '25 hours' where id = ${fileId}`,
+    );
+    await run(worker, sweepUploads, { olderThanMinutes: 24 * 60 });
+    for (const more of [{}, { awaitingBytes: true }]) {
+      await expect(run(worker, recordRenderedFile, sheet(fileId, more))).rejects.toMatchObject({
+        code: 'conflict',
+      });
+    }
+    expect((await row(fileId))?.status).toBe('rejected');
+  });
+});
 
 describe('files.package_label.expire (the files sweep)', () => {
   it('is refused to anyone without files.process: a person, an Executive, an agent', async () => {

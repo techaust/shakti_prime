@@ -1,6 +1,7 @@
 import {
   ErrorEnvelope,
   newId,
+  PACKAGE_LABELS_SWEEP_LIMIT,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
 } from '@shakti/contracts';
@@ -22,11 +23,12 @@ import type * as PurgeImports from '../src/workers/files/purge-imports';
 // The sweep of abandoned uploads (docs/03-roadmap-appendix/phase1.md §6.3) outside a Next.js request: the file
 // store is a stand-in; the upload command, the sweep, its query and the database are real.
 const state = vi.hoisted(
-  (): { store: FileStore | undefined; purgeFails: boolean; recordFails: boolean } => ({
-    store: undefined,
-    purgeFails: false,
-    recordFails: false,
-  }),
+  (): {
+    store: FileStore | undefined;
+    purgeFails: boolean;
+    /** Whether a command of the sweep, or a list it reads, fails for a company. */
+    fails: (name: string, entityId: number) => boolean;
+  } => ({ store: undefined, purgeFails: false, fails: () => false }),
 );
 vi.mock('../src/files/store', () => ({ fileStore: () => state.store }));
 // The import purge is the real one, unless a test has it fail.
@@ -40,14 +42,18 @@ vi.mock('../src/workers/files/purge-imports', async (importOriginal) => {
         : real.purgeImports(deps),
   };
 });
-// So is the command that records the package labels deleted.
+// So are the lists and the records of the replaced files and the package labels.
 vi.mock('@shakti/domain', async (importOriginal) => {
   const real = await importOriginal<typeof Domain>();
   const executeCommand: typeof real.executeCommand = (principal, scope, command, ...rest) =>
-    state.recordFails && command.name === 'files.package_label.expire'
+    state.fails(command.name, scope.entityIds?.[0] ?? 0)
       ? Promise.reject(new Error('the record failed'))
       : real.executeCommand(principal, scope, command, ...rest);
-  return { ...real, executeCommand };
+  const executeQuery: typeof real.executeQuery = (principal, scope, query, options) =>
+    state.fails(options?.name ?? '', scope.entityIds?.[0] ?? 0)
+      ? Promise.reject(new Error('the list failed'))
+      : real.executeQuery(principal, scope, query, options);
+  return { ...real, executeCommand, executeQuery };
 });
 
 const { presignUpload } = await import('../src/files/uploads');
@@ -68,6 +74,7 @@ afterAll(async () => {
 beforeEach(() => {
   files = memoryFileStore();
   state.store = files;
+  state.fails = () => false;
 });
 
 /** An upload begun and never completed, its bytes landed or not, begun `hoursAgo` hours ago. */
@@ -157,6 +164,9 @@ describe('the sweep of abandoned uploads', () => {
     expect(again.abandoned).toBe(0);
   });
 });
+
+/** The counts of a run that did nothing. */
+const NONE = { companies: 0, deleted: 0, failures: 0, failed: 0, waiting: 0 };
 
 const PAGE = new TextEncoder().encode('%PDF-1.4 a proof page');
 
@@ -284,10 +294,8 @@ describe('the sweep of retired files', () => {
     const { earlier } = await replacedProof();
     expect(await sweepRetiredFiles({ store, requestId: newId() })).toMatchObject({ deleted: 0 });
     expect(await sweepRetiredFiles({ store: undefined, requestId: newId(), now: later })).toEqual({
-      companies: 0,
-      deleted: 0,
-      failures: 0,
-      packageLabels: { companies: 0, deleted: 0, failures: 0 },
+      ...NONE,
+      packageLabels: NONE,
     });
     expect(store.objects.has(earlier.key)).toBe(true);
     expect(await deletedAt(earlier.id)).toBeNull();
@@ -576,6 +584,97 @@ describe('the sweep of package labels', () => {
     for (const sheet of sheets) expect(await deletedAt(sheet.id)).toBeInstanceOf(Date);
   });
 
+  it('costs no other company its turn when one company’s record or list fails, hour after hour', async () => {
+    const { earlier } = await replacedProofIn(store, 1);
+    const mine = await packageLabelsIn(store, 1);
+    const theirs = await packageLabelsIn(store, 2);
+    const lines: { event: string; fields: string }[] = [];
+    const logger = {
+      log: (_level: string, event: string, fields?: unknown) => {
+        lines.push({ event, fields: JSON.stringify(fields) });
+      },
+    };
+    const sweep = () => sweepRetiredFiles({ store, requestId: newId(), logger, now: later });
+
+    // Company 1's replaced page cannot be recorded, nor its labels listed.
+    state.fails = (name, entityId) =>
+      entityId === 1 &&
+      (name === 'files.document.record_deleted' || name === 'files.package_labels.due');
+    expect(await sweep()).toMatchObject({
+      deleted: 0,
+      failures: 0,
+      failed: 1,
+      waiting: 1,
+      packageLabels: { deleted: 1, failures: 0, failed: 1 },
+    });
+    expect(await deletedAt(theirs.id)).toBeInstanceOf(Date);
+    expect(store.objects.has(theirs.key)).toBe(false);
+    expect(await deletedAt(earlier.id)).toBeNull();
+    // Its labels were never listed, so nothing of them was touched.
+    expect(store.objects.has(mine.key)).toBe(true);
+    // Each failure is logged by its company and step, never by a name or a key.
+    const failed = lines.filter((l) => l.event.endsWith('_company_failed'));
+    expect(failed.map((l) => l.event)).toEqual([
+      'files.retired_company_failed',
+      'files.package_labels_company_failed',
+    ]);
+    expect(failed[0]?.fields).toContain('"entityId":1,"step":"record"');
+    expect(failed[1]?.fields).toContain('"entityId":1,"step":"list"');
+    expect(failed.map((l) => l.fields).join()).not.toContain(earlier.key);
+
+    // Once it can be, both are done; nothing waits.
+    state.fails = () => false;
+    expect(await sweep()).toMatchObject({
+      deleted: 1,
+      failed: 0,
+      waiting: 0,
+      packageLabels: { deleted: 1, failed: 0, waiting: 0 },
+    });
+    expect(await deletedAt(mine.id)).toBeInstanceOf(Date);
+  });
+
+  it('says in how many companies files still wait, so a backlog is no quiet hour', async () => {
+    for (let i = 0; i < 2; i += 1) await packageLabelsIn(store, 1);
+    await packageLabelsIn(store, 2);
+    const lines: { event: string; fields: Record<string, unknown> }[] = [];
+    const logger = {
+      log: (_level: string, event: string, fields?: Record<string, unknown>) => {
+        lines.push({ event, fields: fields ?? {} });
+      },
+    };
+    const refused = await sweepRetiredFiles({
+      store: refusing((key) => key.startsWith('1/')),
+      requestId: newId(),
+      logger,
+    });
+    expect(refused.packageLabels).toMatchObject({ deleted: 1, failures: 2, failed: 0, waiting: 1 });
+    expect(lines.find((l) => l.event === 'files.package_labels_run')?.fields).toMatchObject({
+      waiting: 1,
+    });
+    const done = await sweepRetiredFiles({ store, requestId: newId(), logger });
+    expect(done.packageLabels).toMatchObject({ deleted: 2, waiting: 0 });
+  });
+
+  it('says so too when a company has more than one run lists', async () => {
+    // As many sheets as one list answers, and one more.
+    const first = await packageLabelsIn(store, 1);
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, created_at, created_by)
+               select n.id, 1, 'package_label_sheet', f.bucket, '1/package_label_sheet/' || n.id || '.pdf',
+                      f.name, f.content_type, f.size, f.sha256, 'ready', f.created_at, f.created_by
+                 from files f, lateral (select gen_random_uuid() as id
+                                          from generate_series(1, ${PACKAGE_LABELS_SWEEP_LIMIT})) n
+                where f.id = ${first.id}`,
+    );
+    const sweep = async () =>
+      (await sweepRetiredFiles({ store, requestId: newId(), logger: silent })).packageLabels;
+    expect(await sweep()).toMatchObject({ deleted: PACKAGE_LABELS_SWEEP_LIMIT, waiting: 1 });
+    expect(await sweep()).toMatchObject({ deleted: 1, waiting: 0 });
+  });
+
   it('reaches every company’s labels, whichever company’s the store refuses slowly', async () => {
     for (let i = 0; i < 3; i += 1) await packageLabelsIn(store, 1);
     const theirs = await packageLabelsIn(store, 2);
@@ -707,18 +806,21 @@ describe('POST /api/v1/workers/files/sweep', () => {
     const answer = (await response.json()) as Record<string, Record<string, unknown>>;
     expect(answer.packageLabels?.deleted).toBeGreaterThanOrEqual(1);
     expect(answer.packageLabels?.failures).toBe(0);
-    expect(Object.keys(answer.retired ?? {}).sort()).toEqual(['companies', 'deleted', 'failures']);
+    expect(answer.packageLabels).toMatchObject({ failed: 0, waiting: 0 });
+    expect(Object.keys(answer.retired ?? {}).sort()).toEqual(Object.keys(NONE).sort());
     expect(files.objects.has(sheet.key)).toBe(false);
   });
 
   it('records a sheet the next hour when its bytes went but the record failed', async () => {
     const sheet = await packageLabelsIn(files);
-    state.recordFails = true;
-    try {
-      expect((await call('{}', sign('{}'))).status).toBe(500);
-    } finally {
-      state.recordFails = false;
-    }
+    // An upload begun a day ago, which a later step of the same run refuses.
+    const stale = await pendingUpload(25, true);
+    state.fails = (name) => name === 'files.package_label.expire';
+    expect((await call('{}', sign('{}'))).status).toBe(500);
+    state.fails = () => false;
+    // The later steps had their turn all the same.
+    expect(await fileOf(stale.fileId)).toMatchObject({ status: 'rejected' });
+    expect(files.objects.has(stale.key)).toBe(false);
     expect(files.objects.has(sheet.key)).toBe(false);
     expect(await deletedAt(sheet.id)).toBeNull();
     // A key already gone is no error to the store, so the next run records it.

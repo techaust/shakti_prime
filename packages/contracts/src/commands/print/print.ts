@@ -54,6 +54,13 @@ export const RecordRenderedFileInput = z
      * purchase order's copy. None for a sheet of labels.
      */
     documentVersion: z.number().int().min(1).optional(),
+    /**
+     * The row alone, `pending`, before the bytes are stored, so that no stored bytes are ever
+     * without one (a sheet of package labels, which names the customer). The same call without it
+     * records the file `ready`; until then nobody can open it, and a day later the hourly files
+     * sweep refuses it and deletes whatever bytes landed (`files.upload.sweep`).
+     */
+    awaitingBytes: z.literal(true).optional(),
   })
   .strict();
 export type RecordRenderedFileInput = z.infer<typeof RecordRenderedFileInput>;

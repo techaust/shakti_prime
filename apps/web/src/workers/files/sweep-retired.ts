@@ -64,12 +64,30 @@ export interface SweepCounts {
   deleted: number;
   /** Files the store refused, each logged by its ids and left for the next hour. */
   failures: number;
+  /**
+   * Companies whose list or record failed, each logged by its id and tried again the next hour. The
+   * run goes on without them, and its caller must not call it a success.
+   */
+  failed: number;
+  /**
+   * Of the companies the run came to, those it left with files still due: more than one run lists,
+   * refused, not recorded, or out of time. A backlog shows here hour after hour.
+   */
+  waiting: number;
 }
 
 /** The replaced files' counts, with the package labels' beside them. */
 export interface RetiredSweepResult extends SweepCounts {
   packageLabels: SweepCounts;
 }
+
+const noCounts = (): SweepCounts => ({
+  companies: 0,
+  deleted: 0,
+  failures: 0,
+  failed: 0,
+  waiting: 0,
+});
 
 /** The one company a turn acts for, as the worker. */
 interface Turn {
@@ -82,6 +100,8 @@ interface Turn {
 interface SweepSource {
   /** The start of its log lines' names: `<name>_delete_failed`, `<name>_run`. */
   name: 'files.retired' | 'files.package_labels';
+  /** The most files one list answers: a full one means there may be more. */
+  limit: number;
   due: (turn: Turn, bucket: string) => Promise<RetiredFileDueDto[]>;
   record: (turn: Turn, fileIds: string[]) => Promise<{ deleted: number }>;
 }
@@ -90,6 +110,7 @@ interface SweepSource {
 function replacedFiles(before: Date): SweepSource {
   return {
     name: 'files.retired',
+    limit: RETIRED_FILES_SWEEP_LIMIT,
     due: ({ principal, scope }, bucket) =>
       executeQuery(
         principal,
@@ -110,6 +131,7 @@ function replacedFiles(before: Date): SweepSource {
 function packageLabels(before: Date): SweepSource {
   return {
     name: 'files.package_labels',
+    limit: PACKAGE_LABELS_SWEEP_LIMIT,
     due: ({ principal, scope }, bucket) =>
       executeQuery(
         principal,
@@ -145,7 +167,9 @@ async function companyIds(requestId: string): Promise<number[]> {
  * One kind of file, for each company in turn in a request for that company alone: the store deletes
  * the bytes first, and only then is the file recorded deleted, so what the store refuses, or a run
  * that stops half way, is due again the next hour. A company is left after a few refusals of this
- * kind of file (`RETIRED_REFUSALS_PER_COMPANY`).
+ * kind of file (`RETIRED_REFUSALS_PER_COMPANY`). One whose list or record fails is logged and
+ * counted, and costs no other company its turn: its files are due again the next hour, and a key
+ * already deleted is no error to the store.
  */
 async function sweepSource(
   source: SweepSource,
@@ -158,7 +182,16 @@ async function sweepSource(
   },
 ): Promise<SweepCounts> {
   const { store, requestId, log, spent } = run;
-  const counts: SweepCounts = { companies: 0, deleted: 0, failures: 0 };
+  const counts: SweepCounts = noCounts();
+  const attempt = async <T>(entityId: number, step: string, work: () => Promise<T>) => {
+    try {
+      return await work();
+    } catch (error) {
+      counts.failed += 1;
+      log.log('error', `${source.name}_company_failed`, { requestId, entityId, step, error });
+      return undefined;
+    }
+  };
   for (const entityId of run.companies) {
     if (spent()) break;
     const turn: Turn = {
@@ -169,7 +202,9 @@ async function sweepSource(
     counts.companies += 1;
     const gone: string[] = [];
     let refused = 0;
-    for (const file of await source.due(turn, store.bucket)) {
+    const due = await attempt(entityId, 'list', () => source.due(turn, store.bucket));
+    if (due === undefined) continue;
+    for (const file of due) {
       if (spent() || refused >= RETIRED_REFUSALS_PER_COMPANY) break;
       try {
         await store.delete(file.key);
@@ -185,8 +220,13 @@ async function sweepSource(
         });
       }
     }
-    if (gone.length === 0) continue;
-    counts.deleted += (await source.record(turn, gone)).deleted;
+    const recorded =
+      gone.length === 0 ||
+      (await attempt(entityId, 'record', async () => {
+        counts.deleted += (await source.record(turn, gone)).deleted;
+        return true;
+      })) === true;
+    if (due.length >= source.limit || gone.length < due.length || !recorded) counts.waiting += 1;
   }
   log.log('info', `${source.name}_run`, { requestId, ...counts });
   return counts;
@@ -210,16 +250,14 @@ async function sweepSource(
  * A file the store refuses is never recorded deleted. Slow or refused files cannot hold the others
  * back: each hour starts at the next company, takes a company's files in an order of that hour's
  * own, leaves a company after a few refusals of one kind, and keeps the labels a part of the time
- * (`PACKAGE_LABELS_SHARE`). Without a store the files wait.
+ * (`PACKAGE_LABELS_SHARE`). A company whose list or record fails is counted in `failed` and the
+ * others have their turn; the route then answers a failure. Without a store the files wait.
  */
 export async function sweepRetiredFiles(deps: RetiredSweepDeps): Promise<RetiredSweepResult> {
   const now = deps.now ?? (() => new Date());
   const started = now().getTime();
   const store = deps.store;
-  if (store === undefined) {
-    const none = { companies: 0, deleted: 0, failures: 0 };
-    return { ...none, packageLabels: { ...none } };
-  }
+  if (store === undefined) return { ...noCounts(), packageLabels: noCounts() };
   const budgetMs = deps.budgetMs ?? Number.POSITIVE_INFINITY;
   const labelsMs = (deps.budgetMs ?? 0) * PACKAGE_LABELS_SHARE;
   const from = (at: number) => () => now().getTime() >= at;

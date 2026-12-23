@@ -43,6 +43,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Domain from '@shakti/domain';
 import type { PrintRenderer } from '../src/print/renderer';
 
 // Q1's sheets of QR labels through the render worker (docs/03-roadmap-appendix/phase3.md §7.4):
@@ -52,8 +53,14 @@ import type { PrintRenderer } from '../src/print/renderer';
 interface RenderState {
   store: FileStore | undefined;
   sheets: { html: string; size: LabelSize }[];
+  /** How `files.document.record` fails when it makes a file ready: before it writes, or after. */
+  recordFails: 'before' | 'after' | undefined;
 }
-const state = vi.hoisted((): RenderState => ({ store: undefined, sheets: [] }));
+const state = vi.hoisted((): RenderState => ({
+  store: undefined,
+  sheets: [],
+  recordFails: undefined,
+}));
 
 /** A PDF of two pages as Chromium writes its page objects. */
 const PDF = new TextEncoder().encode(
@@ -84,11 +91,31 @@ vi.mock('../src/workers/pdf/deps', () => ({
   },
 }));
 
+// The commands are the real ones, unless a test has the file's record fail.
+vi.mock('@shakti/domain', async (importOriginal) => {
+  const real = await importOriginal<typeof Domain>();
+  const executeCommand: typeof real.executeCommand = async (principal, scope, command, ...rest) => {
+    const [input] = rest;
+    const fails =
+      command.name === 'files.document.record' &&
+      !(typeof input === 'object' && input !== null && 'awaitingBytes' in input)
+        ? state.recordFails
+        : undefined;
+    if (fails === 'before') throw new Error('the record failed');
+    const answer = await real.executeCommand(principal, scope, command, ...rest);
+    if (fails === 'after') throw new Error('the answer was lost');
+    return answer;
+  };
+  return { ...real, executeCommand };
+});
+
 const { POST } = await import('../src/app/api/v1/workers/pdf/render/route');
 const { renderPdfJob } = await import('../src/workers/pdf/render-job');
 const { renderDeps } = await import('../src/workers/pdf/deps');
 const { deliverEvent } = await import('../src/workers/events/deliver');
 const { documentType } = await import('../src/print/documents');
+const { sweepAbandonedUploads } = await import('../src/workers/files/sweep-uploads');
+const { sweepRetiredFiles } = await import('../src/workers/files/sweep-retired');
 
 // Low-entropy phrases, so the secret scan never mistakes them for real keys (CLAUDE.md).
 const CURRENT_KEY = 'label-route-test-current-signing-key';
@@ -183,6 +210,7 @@ beforeEach(() => {
   process.env.QSTASH_NEXT_SIGNING_KEY = 'label-route-test-next-signing-key';
   process.env.BETTER_AUTH_URL = APP;
   state.sheets.length = 0;
+  state.recordFails = undefined;
 });
 afterEach(() => {
   for (const [name, value] of saved) {
@@ -518,5 +546,125 @@ describe('a sheet of package labels once its 30 days are over', () => {
     expect(await deletedAt(third)).toBeNull();
     expect(await bytesOf(third)).toBeDefined();
     expect(await dueNow()).not.toContain(third);
+  });
+});
+
+describe('a sheet of package labels whose bytes and record part', () => {
+  const store = () => {
+    if (state.store === undefined) throw new Error('no store');
+    return state.store;
+  };
+  const silent = { log: () => undefined };
+  const keyOf = (id: string, purpose: 'package_label_sheet' | 'label_sheet' | 'challan_pdf') =>
+    uploadKey(ENTITY, purpose, id, 'application/pdf');
+  const ageBy = (id: string, age: string) =>
+    asMigrator((m) => m`update files set created_at = now() - ${age}::interval where id = ${id}`);
+  /** The hourly files sweep's two steps that touch such a sheet. */
+  const sweep = async (from = store()) => {
+    const call = { store: from, requestId: newId(), logger: silent };
+    const { packageLabels } = await sweepRetiredFiles(call);
+    await sweepAbandonedUploads(call);
+    return packageLabels;
+  };
+  const sheetIdOf = (job: PdfRenderJob) => {
+    if (job.target.kind !== 'labels') throw new Error('a sheet');
+    return job.target.sheetId;
+  };
+  /** A render whose process dies once the store has the bytes, before the record. */
+  const cut = async () => {
+    const job = sheetJob('package', [f.packageA]);
+    const dying: FileStore = {
+      ...store(),
+      // The process is gone: nothing after the bytes happens, the clean-up included.
+      get: () => Promise.reject(new Error('the process died')),
+      delete: () => Promise.reject(new Error('the process died')),
+    };
+    await expect(
+      renderPdfJob(job, { ...renderDeps(worker, newId()), store: dying, logger: silent }),
+    ).rejects.toThrow('the process died');
+    const id = sheetIdOf(job);
+    expect(await store().get(keyOf(id, 'package_label_sheet'))).toBeDefined();
+    expect(await fileRow(id)).toMatchObject({ status: 'pending' });
+    return { job, id };
+  };
+
+  it('deletes what it stored when the record fails, and the next delivery prints it', async () => {
+    const job = sheetJob('package', [f.packageA]);
+    const id = sheetIdOf(job);
+    state.recordFails = 'before';
+    await expect(renderPdfJob(job, renderDeps(worker, newId()))).rejects.toThrow(
+      'the record failed',
+    );
+    expect(await store().get(keyOf(id, 'package_label_sheet'))).toBeUndefined();
+    // Its row stands, and nobody can open it.
+    expect(await fileRow(id)).toMatchObject({ status: 'pending' });
+
+    state.recordFails = undefined;
+    await renderPdfJob(job, renderDeps(worker, newId()));
+    expect(await store().get(keyOf(id, 'package_label_sheet'))).toBeDefined();
+    expect(await fileRow(id)).toMatchObject({ status: 'ready' });
+  });
+
+  it('keeps the bytes of a sheet that was recorded though the answer was lost', async () => {
+    const job = sheetJob('package', [f.packageB]);
+    const id = sheetIdOf(job);
+    state.recordFails = 'after';
+    await expect(renderPdfJob(job, renderDeps(worker, newId()))).rejects.toThrow(
+      'the answer was lost',
+    );
+    expect(await fileRow(id)).toMatchObject({ status: 'ready' });
+    expect(await store().get(keyOf(id, 'package_label_sheet'))).toBeDefined();
+  });
+
+  it('is deleted by the sweep a day later when the process died between the two, and no other', async () => {
+    const [old, young] = [await cut(), await cut()];
+    await ageBy(old.id, '25 hours');
+    await ageBy(young.id, '23 hours');
+    // A sheet with its record, and other papers' bytes: a challan's, a serial sheet's, and a key
+    // of another folder no row names.
+    const kept = sheetJob('package', [f.packageB]);
+    await renderPdfJob(kept, renderDeps(worker, newId()));
+    await ageBy(sheetIdOf(kept), '25 hours');
+    const serials = sheetJob('serial', [f.serialA]);
+    await renderPdfJob(serials, renderDeps(worker, newId()));
+    await ageBy(sheetIdOf(serials), '400 days');
+    const challan = keyOf(newId(), 'challan_pdf');
+    await store().put(challan, PDF, 'application/pdf');
+
+    await sweep();
+    expect(await store().get(keyOf(old.id, 'package_label_sheet'))).toBeUndefined();
+    expect(await fileRow(old.id)).toMatchObject({ status: 'rejected' });
+    for (const key of [
+      keyOf(young.id, 'package_label_sheet'),
+      keyOf(sheetIdOf(kept), 'package_label_sheet'),
+      keyOf(sheetIdOf(serials), 'label_sheet'),
+      challan,
+    ]) {
+      expect(await store().get(key), key).toBeDefined();
+    }
+    expect(await fileRow(young.id)).toMatchObject({ status: 'pending' });
+
+    // Its job, delivered after that, prints and stores nothing; the young one's still does its work.
+    state.sheets.length = 0;
+    await renderPdfJob(old.job, renderDeps(worker, newId()));
+    expect(state.sheets).toHaveLength(0);
+    expect(await store().get(keyOf(old.id, 'package_label_sheet'))).toBeUndefined();
+    await renderPdfJob(young.job, renderDeps(worker, newId()));
+    expect(await fileRow(young.id)).toMatchObject({ status: 'ready' });
+  });
+
+  it('still goes after its 30 days when the store refused it that day', async () => {
+    const { id } = await cut();
+    await ageBy(id, '25 hours');
+    const refusing: FileStore = {
+      ...store(),
+      delete: () => Promise.reject(new Error('the store is down')),
+    };
+    await sweep(refusing);
+    expect(await fileRow(id)).toMatchObject({ status: 'rejected' });
+    expect(await store().get(keyOf(id, 'package_label_sheet'))).toBeDefined();
+    await ageBy(id, '31 days');
+    expect((await sweep()).deleted).toBeGreaterThanOrEqual(1);
+    expect(await store().get(keyOf(id, 'package_label_sheet'))).toBeUndefined();
   });
 });

@@ -327,6 +327,10 @@ describe('an upload from a screen, end to end on the development store', () => {
     request.principal = await createTestPrincipal('inventory_manager', [1]);
     expect(await openFile(id)).toMatchObject({ ok: true });
     await asMigrator((m) => m`update files set deleted_at = now() where id = ${id}`);
+    // Its own words: why it is gone, and how to have another.
+    expect(await openFile(id)).toEqual({ ok: false, error: 'package_labels_deleted' });
+    // Another company's person learns nothing of it.
+    request.principal = await createTestPrincipal('inventory_manager', [2]);
     expect(await openFile(id)).toEqual({ ok: false, error: 'file_missing' });
   });
 

@@ -651,6 +651,23 @@ describe('the package labels’ definers (docs/05-database.md §6.10)', () => {
     }
   });
 
+  it('are the only way to such a file: it is never marked replaced, so never offered an hour later', async () => {
+    const bucket = `labels-${newId()}`;
+    const sheet = await stored(bucket, 1, 'package_label_sheet', '5 days');
+    const refuse = (reason: string) =>
+      asPrincipal(worker([1]), ({ tx }) =>
+        tx.execute(sql`update files set status = 'rejected',
+                         scan_result = ${JSON.stringify({ rejectReason: reason })}::jsonb
+                        where id = ${sheet}`),
+      );
+    expect(await failure(refuse('file_replaced'))).toMatch(
+      /files_package_label_never_replaced_check/,
+    );
+    // Refused for never being recorded, it still waits its 30 days.
+    await refuse('file_upload_abandoned');
+    expect(await due(worker([1]), bucket)).toEqual([]);
+  });
+
   it('answer the worker alone, for a company in its request', async () => {
     const bucket = `labels-${newId()}`;
     const sheet = await stored(bucket, 1, 'package_label_sheet', '31 days');

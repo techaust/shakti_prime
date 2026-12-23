@@ -50,7 +50,9 @@ const SELFIES_BUDGET_MS = 5_000;
  * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
  * erased files (DP1) and the selfies' retention (F4). The replaced files go first because a proof
  * page prints a bank account in full and their time is short and fixed: a later step that fails or
- * runs to the route's limit then never costs them their hour. Only the QStash schedule calls it,
+ * runs to the route's limit then never costs them their hour. A company whose list or record fails
+ * there costs neither the other companies nor the later steps theirs, and the run still answers a
+ * failure at its end. Only the QStash schedule calls it,
  * every hour: every call must carry a valid signature for this route and body. The schedule asks
  * for no retries, so a run that fails answers 500 and is not tried again; that is harmless, as the
  * next hour's run carries on where it stopped; the third failed hour in a row
@@ -96,6 +98,13 @@ export async function POST(request: Request): Promise<Response> {
     const erasedFiles = await sweepErasedFiles({ store, requestId });
     // F4: check-in selfies past their days removed (phase 4 design §8.5).
     const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
+    // Every step had its turn, but a company's files were not listed or recorded: the hour counts as
+    // failed, so one that keeps failing reaches the owner.
+    if (retired.failed + packageLabels.failed > 0) {
+      logger.log('error', 'files.sweep_incomplete', { requestId, retired, packageLabels });
+      await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });
+      return workerFailure('internal', requestId, headers);
+    }
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
     return Response.json(
       { ...swept, imports, calls, privacyExports, erasedFiles, selfies, retired, packageLabels },

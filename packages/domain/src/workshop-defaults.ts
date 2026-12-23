@@ -997,7 +997,7 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * counts only (docs/runs/phase6/ag3-chief-of-staff.md point 7). For the owner to confirm.
      */
     chiefBriefingDays: 90,
-    /** The owner's decision of 23-12-2026: 30 days, from the day the labels were printed. */
+    /** The lead's ruling, told to the owner on 23-12-2026: 30 days from the day they were printed. */
     packageLabelDays: 30,
   },
   // AG3: no floor until the client names one (point 2, check 6).

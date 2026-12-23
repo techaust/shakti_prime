@@ -89,6 +89,12 @@ export const files = pgTable(
       'files_package_label_key_check',
       sql`${t.purpose} <> 'package_label_sheet' or ${t.key} = ${t.entityId}::text || '/package_label_sheet/' || ${t.id}::text || '.pdf'`,
     ),
+    // Nor is it ever replaced by a newer one, or the sweep of replaced files, whose hour is far
+    // shorter, could be offered it (`app.retired_files_due()`).
+    check(
+      'files_package_label_never_replaced_check',
+      sql`${t.purpose} <> 'package_label_sheet' or (${t.scanResult} ->> 'rejectReason') is distinct from 'file_replaced'`,
+    ),
     check('files_bytes_pending_check', sql`not ${t.bytesPending} or ${t.deletedAt} is not null`),
     check('files_sha256_check', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
     // F3: a place and time only on a field photo; a position whole and on the globe, an accuracy
