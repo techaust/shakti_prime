@@ -33,7 +33,7 @@ They share no file but the append-only lists, two journeys named below and the l
 What those slices already settle is checked and not built again: P1, P2, P3, D1, D3, A1, A5, A6, A7, V2, V8 and T4 of the audit (`fu-projects-truth`), L1's top-bar half (`fu-shell-search`).
 
 ### Rules for both parts
-- **Tier A (lead to confirm):** both add reads across the companies chosen in the top bar, and part one changes what three commands write.
+- **Tier A (lead to confirm):** both add reads across the companies chosen in the top bar, and part one changes what four commands take and write.
 - **The companies chosen in the top bar decide what is listed** (X2). The Company column, a small mark, shows only when more than one is chosen. No page has a company field of its own, except the schedule, which shows one company at a time (part two, point 1).
 - **One rule says what a project waits for**, in the domain, used by the list and by the project's band. `vs-home` counts late projects and checks to sign off with reads of its own (its M6 and M17) and shows them at `/home?list=` until this has merged; then its lines open *Needs attention*, and the two must count alike: both take "late" from `stepClock()`.
 - **"Late" is said only where a limit exists.** `stepClock()` gives it for a pump or other project's step. A rooftop's stage has none: the days a stage may wait are the client's question PROJ-6. There the page shows how many days it has waited, never "Late", and no limit is invented.
@@ -59,7 +59,7 @@ What those slices already settle is checked and not built again: P1, P2, P3, D1,
    | Ours | a time is kept and not confirmed | the day and time | Confirm |
    | Ours | the step needs a visit and none is booked | which visit | Book a visit |
    | Ours | the step can be closed, or the project finished | the step | Open |
-   | Others | the electricity company or the portal has our papers | since which day | none |
+   | Others | the electricity company or the portal has our papers | since which day | none in the list; *Record the answer* on the project's page, for whoever did not send them |
    | Others | the customer was asked for papers | the day | none |
    | Others | a visit is booked | who and when | none |
    | Others | the goods | "The goods have not left yet" | none |
@@ -85,7 +85,7 @@ What those slices already settle is checked and not built again: P1, P2, P3, D1,
 14. **Send for approval** (its own page, three numbered parts: the papers are complete; the pack, prepared here, T5; the day the papers were handed in). **NEW:** *Handed in on*, a day not in the future, kept on the approval beside the moment it was recorded, empty for the ones already sent, shown as "Handed in on" in the band and in Waiting for others. Sending again after an answer asks for it again.
 15. **Portal details** and **People on the project** (their own pages). People: engineers first, with role, search, and on how many projects each works now (P8); a person on leave on the day of the next visit is marked where the reader may read the schedule. It loads no list of the company's staff on the project page.
 16. **Papers** (T1): *Needed now*, with who gives it and *Ask on WhatsApp* (once a day, as the command holds) or *File a paper*; *Filed*, with the day, *Open* and who filed it; *Needed later*. Papers of the customer that belong to no single project count here as they count for the step, and say so. A person without the permission for identity and bank papers sees that one is filed, and not its number or its picture. A line says that papers of this project wait to be checked, with *Check* (T2). *Take off this project* (Unfile) is in a paper's More.
-17. **Survey and Checks:** photos beside the answers they belong to, with where and when each was taken, and larger on a press (T7). Checks: the step's answers, the ones outside a limit in words, who filled it in; *Send back* with its reason and *Sign off*. "Checklist version 1" goes (T10). A check that is being filled in keeps today's form in the new parts. **NEW: signing off closes the step** in the same change, when it is the open step, its papers are filed and the person may do both; the button then says *Sign off and close the step*, with one question before it. Otherwise it signs off alone and says what the step still needs.
+17. **Survey and Checks:** photos beside the answers they belong to, with where and when each was taken, and larger on a press (T7). Checks: the step's answers, a number beside its limits, who filled it in; *Send back* with its reason and *Sign off*. "Checklist version 1" goes (T10). A check that is being filled in keeps today's form in the new parts. **NEW: signing off closes the step** in the same change, when it is the open step, its papers are filed and the person may do both; the button then says *Sign off and close the step*, with one question before it. Otherwise it signs off alone and says what the step still needs.
 18. **Costs** (an Executive and Accounts only, as today): three figures with their comparison (the cost so far beside the budget, the revenue, the profit; a loss reads as a loss, T8), the cost by kind as bars, every charge with its total, *Add a charge*, *Reverse* with its question. The figures are the order's with all its projects, as the job sheet has them, and the page says so when the order has more than one.
 19. **Handover:** what the kit still needs (`PaperGaps`), *Prepare the kit* or *Open the kit* once on the page (T9), when it was sent, the warranties as the plain table with its phone form, the customer's signature, the maintenance contract.
 20. **Loading, empty and failed** for the list, the record and the forms, from the kit (X5): each address has its own loading shape, so nothing jumps. A project that is not there answers with the way back to Projects.
@@ -105,11 +105,24 @@ The line of steps, the ticked list of what a step needs, the photo with its capt
 | Days waiting against a limit on a rooftop | PROJ-6 is open | the days, without "Late" |
 
 ### Reads that are missing, with their cost
-MEASURED_ONE
+Measured on 23-12-2026 with `EXPLAIN (ANALYZE)` under the policies, on a database of this slice alone: four companies with 10,000 projects, 7,964 of them active (far above what the companies have), third run. Visits, checks and papers had no rows there, so a line that leans on them is marked an estimate. The builder measures each again with rows in all of them, in the spikes `projects-explain.ts` and `subsidy-explain.ts`.
+
+| Read | For | Cost | Note |
+|---|---|---|---|
+| The facts of point 1 for every active project (its step or stage, approval, next visit, latest check) | the list, its counts, By step | 58 ms for four companies, 37 ms for the largest one | one statement; the counts and By step come from the same read, never a second one |
+| The papers missing at the current step, for many projects | the same | today's `app.project_missing_documents()` answers one project in 0.08 ms, so 39 ms for 500 and about 0.6 s for all: too slow | a definer that takes a list of projects and answers in one statement, with the same checks inside; aim under 50 ms (estimate) |
+| The papers waiting to be filed and asked for, by project | the same | under 1 ms each by `document_intakes_waiting_idx` (estimate) | grouped, joined in the same read |
+| Projects by state | the tabs' counts | 3.3 ms | |
+| Finished, a page | Finished | 1.0 ms | no new index |
+| A project's filed papers (kind, day, who, whether it may be opened) | Papers | under 1 ms by `documents_project_idx` and `documents_account_filed_idx` (estimate) | row security hides what the person may not read; that one is filed is said by the step's ticks, as today |
+| Active projects by person | People on the project | 20 ms for one company with 6,000 assignments | read with the page of people only |
+| Villages in the search | the list's search | measured by the builder beside `fu-shell-search`'s own figures (estimate: a few ms more) | through the project's own site, inside the definer |
+
+*Needs attention* is sorted by what the facts say, so it reads every active project of the companies chosen and shows 50. If that passes 200 ms with real rows, the page shows its rows and the counts arrive after them; no copy of the answer is stored.
 
 ### Database and commands
 - **Migrations:** the day handed in on `subsidy_gates` (a date, empty allowed, not after today in India, held by the table's guard); the set-based read of missing papers; the village in `app.project_search_ids()`, from `fu-shell-search`'s latest version. No new table. `pnpm db:docs` after.
-- **Commands changed:** `projects.subsidy_gate.submit` and `.resubmit` (the day), `.approve` (the day and the allowed load), `projects.qc.signoff` (close the step). All optional, each audited with the new value, each running the second command inside the first's transaction as `ctx.run()` does elsewhere.
+- **Commands changed:** `projects.subsidy.gate.submit` and `.resubmit` (the day), `.approve` (the day and the allowed load), `projects.qc.signoff` (close the step). All optional, each audited with the new value, each running the second command inside the first's transaction as `ctx.run()` does elsewhere.
 - **The content policy:** photos are drawn on the page, so `img-src` of `apps/web/src/csp.ts` needs the file store's own address, as `connect-src` has it for uploads. That address and no other, with its test **(lead to confirm**: if another area slice needs it too, one of them owns it). The photos' addresses are signed for a tab at once, at most 30, by a server action that checks each file as `openFile` does.
 
 ### The early check
@@ -149,7 +162,7 @@ Pictures (light, dark, phone; seed rows or the journey's own only): needs attent
 3. **The day bar:** the date in words, the day before and after, *Today*, *Go to a day* (kit's date field, V7), and the filter *All engineers*, one engineer, or crews. The number of clashes stands under it as the band, with *Show* going to each in turn.
 4. **The day** (V3): a column per engineer or crew, the hours downward from 08:00 to 18:00 and further when a visit lies outside, the line of now, time away shaded with its words. A visit is as long as it takes; it names the customer first, then the village and what for (V4). A clash has the danger colour, an icon and its words, "Needs 50 minutes on the road and has 15" (V5). More than five columns slide sideways under a fixed row of names and hour column **(lead to confirm)**. A crew's visit also stands in each member's column, unmovable there, with "with the crew" on it, as today.
 5. **Waiting for a visit stands beside the day** (V6), the longest first, each with the customer, the step and *Book*. On a phone it is a section under the day.
-6. **Dragging, and its other way.** A visit is dragged to another time or engineer in steps of 15 minutes; one from the waiting list is dragged on to a time. The drop first checks: free, it asks "Move to Tuesday, 14:00 with …?" in one line with *Move*; with a clash, it opens the form with the reason to give, as today. A drop from the waiting list opens the booking page with the time and engineer filled in; it never books by itself, since booking tells the customer. **The other way**, on a phone and by keyboard: *Move* on the visit's page and *Book* in the list, the same form, the same checks. The keyboard's own way of dragging and its spoken words stay as they are. A phone is never told to drag (V11).
+6. **Dragging, and its other way.** A visit is dragged to another time or engineer in steps of 15 minutes; one from the waiting list is dragged on to a time. The drop first checks: free, it asks "Move to Tuesday, 14:00 with …?" in one line with *Move* **(lead to confirm**: today a free drop saves at once, and moving a confirmed visit tells the customer); with a clash, it opens the form with the reason to give, as today. A drop from the waiting list opens the booking page with the time and engineer filled in; it never books by itself, since booking tells the customer. **The other way**, on a phone and by keyboard: *Move* on the visit's page and *Book* in the list, the same form, the same checks. The keyboard's own way of dragging and its spoken words stay as they are. A phone is never told to drag (V11).
 7. **The week:** a row per engineer, Monday to Saturday (Sunday only when it holds something), each visit a line that opens it. On a phone, a list by day; an engineer without visits is not listed (V11).
 8. **One visit** (its own page, in place of the dialog): the band (a clash with its way out, *Move it to 14:00*; a time kept and not confirmed; a visit gone by without being recorded), the facts, the engineer's day around it, the customer with *Call* and *Directions*, the project. *Confirm*, *Record it as done* and *Move*; *Cancel the visit* under More with its question. "Proposed by the assistant", never an internal name (V13). **NEW:** *Move it to …* offers the first free time of the same engineer that day, else the next, from the finder that books already use.
 9. **Book a visit** (its own page): the project, found by search when none came with the address; the free times as choices to press, the chosen one marked, with the minutes on the road (V9); *Choose another time*. Two endings, each saying what it does (V10): *Book it* tells the customer on WhatsApp, if they may be messaged, and the engineer in the app; *Only keep the time* tells nobody. The page says before the press who will be told.
@@ -174,7 +187,18 @@ Pictures (light, dark, phone; seed rows or the journey's own only): needs attent
 | *Check* on one's own check or approval | the commands refuse it | the row under Waiting for others |
 
 ### Reads that are missing, with their cost
-MEASURED_TWO
+Measured as in part one; 4,000 rooftops in two companies, 3,334 of them going on; the checks and papers tables were empty.
+
+| Read | For | Cost | Note |
+|---|---|---|---|
+| Approvals to send, sent back and with others, over the companies chosen | the queue | 12 ms for the 3,334 rooftops | `subsidy_applications_entity_state_idx`, `subsidy_gates_entity_state_idx`; the missing papers come from part one's definer over a list, for the page's rows |
+| Papers to check, over the companies chosen | the queue | under 1 ms by `document_intakes_waiting_idx` (estimate) | today's list is one company's |
+| Checks to sign off, by company | the queue | an estimate only: no index by company yet | see "Commands and database" |
+| Papers asked for and not yet come | Waiting for others | a few ms (estimate) | the open rows of `document_requests` |
+| One visit by its id, with its customer, site and the engineer's day | one visit | under 2 ms (estimate; a project's visits take 0.6 ms and a day of the board 0.9 ms in `fu-projects-truth`'s report) | refused without the schedule's permission |
+| Visits waiting, by company | the row of companies, the tab | 3.2 ms a company today (`fu-projects-truth`'s report) | the same query, counted |
+
+The week keeps today's board read (6.8 ms in that report).
 
 ### Commands and database
 No new command and no new table. `suggestScheduleSlots` takes the visit being moved, so that its own time counts as free. Checks waiting per company have no index; `vs-home`'s second part adds one (its I3): whichever merges first brings it, the other drops its own. The removing of time away refuses a line that came from leave.
