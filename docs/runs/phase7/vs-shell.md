@@ -447,7 +447,7 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | 4 Menu | each role's menu as the lead confirmed it; every screen has a way in |
 | 5 Words and states | copy-lint clean; loading, failed and empty seen |
 | 6 Accessibility | axe on each state of `shell.spec.ts`, targets of 44 px on the phone, focus back after every part that closes; nothing is dragged |
-| 7 Weight | 138 pages within their limits. **`/settings` is a new page and has a new line, 183 kB, by the file's own rule: it needs the owner's `checks-ok`.** No other limit rose. Lighthouse was not run: it is an action of CI and is not installed here; it reads `/` and `/sign-in` only |
+| 7 Weight | 138 pages within their limits. **`/settings` is a new page and has a new line, 183 kB, by the file's own rule: it needs the owner's `checks-ok`.** No other limit rose. Lighthouse was not run here, where it is not installed; it passed in GitHub's run on `1a6af3410` or the tip then |
 | 8 Journeys | `shell.spec.ts`. **The pictures are the prep's**, so the ones on the branch are out of date |
 | 9 Drawing | section 4 |
 | 10 Critique | the skill is not in this session, so by the audit's nine questions, and by the builder's own eyes: 9. What keeps it from 10: seven areas read long for an Executive until Home leads the day; the pages inside the frame still have their old headers; the filter row has no list yet |
@@ -455,7 +455,7 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 **6. Weight**
 - The menu's HTML for an Executive: 14.7 kB before compression, 40 kB before the slice.
 - `/leads` for a tele-caller, right after the seed and before any journey: **48.1 kB** with 16 leads (limit 55).
-- **It grows with the leads:** with 42 it weighed 55.7 kB, over the limit, so a full first page of 50 does not fit. The limit's own reason says it leaves room for one. The table's rows are drawn twice, as a table and as cards, and the list's data is sent beside them; and the 955 error sentences are 27 kB of every staff page. Both were so before this slice, which made the page lighter. A follow-up for the lead: send the error sentences only when one is needed.
+- **Open: it grows with the leads.** With about 42 it weighed 55.7 kB, over the limit, so a full first page of 50 does not fit. The limit's own reason says it leaves room for one. The table's rows are drawn twice, as a table and as cards, and the list's data is sent beside them; and the 955 error sentences are 27 kB of every staff page. Both were so before this slice, which made the page lighter. A follow-up for the lead: send the error sentences only when one is needed.
 
 **7. Decisions the brief did not settle**
 - `/leads` pages: the words of one page alone are sent by that page, and `addWords()` joins them to the group its layout sent.
@@ -485,5 +485,16 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 Run [51442941327](https://github.com/techaust/shakti_prime/actions/runs/51442941327): lint, types, unit tests, the three suites, the build, the weights and Lighthouse pass. In the journeys about 450 pictures differ, as they must with a new frame: the preparation makes them. What is no picture:
 - **On the phone, nine cases of `leave-guard.spec.ts`** run out of time (Back pressed again and again; Back after Escape; two quick Backs; a role put back; no Navigation API; no signal; a link in the phone's menu; Call outcomes; Lead score). If `bc7849e0a` mends them, say so with the run of that file in the three projects; else mend them first: it is how unsaved work is kept.
 - Twice on a second try, so by order or time: `stock-counts.spec.ts:52` (started for a hub) in all three, `visits.spec.ts:32` (books a visit) on the desktop. Look whether the first try failed for its picture alone.
+
+### 24-12-2026, seat 18: answers to the lead's two points
+1. **`leave-guard.spec.ts` on the phone:** `bc7849e0a` mends the nine cases. The fault was the spec's: on a phone the way from one setting to another goes by the list of settings, where a name has its explanation after it, and that list is then the page before. The app asked as it should. The whole file passes on the phone; its two desktop runs are going.
+2. **`stock-counts:52` and `visits:32`** are no fault of their own, by my reading of GitHub's log:
+   - On the desktops the first try of both passed. A later case of the same file failed for its picture, the whole serial group was repeated, and the repeat met a count already started and a visit already booked.
+   - On the phone `stock-counts:52` went the same way, and `visits:32` failed for its own picture.
+   - Both passed at the first try in my runs, but those leave the pictures out. **So only the prep's new pictures can confirm this.**
+
+**Open: the weight of `/leads`.** 48.1 kB with 16 leads, right after the seed; 55.7 kB with about 42; the limit is 55. No limit was raised.
+
+**The web part of the security suite** ran again on the last code on a used database, the one the phone's journeys had filled, and not on a fresh one.
 
 ## Review
