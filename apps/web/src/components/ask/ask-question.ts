@@ -55,7 +55,7 @@ export async function askQuestion(
     }
     // A stream cut off (a time limit, a lost connection) says so instead of nothing.
     if (!ended) on.onFailure('ask_interrupted');
-  } catch {
-    on.onFailure('internal');
+  } catch (e) {
+    on.onFailure(connectionDropped(e) ? 'connection_lost' : 'internal');
   }
 }
