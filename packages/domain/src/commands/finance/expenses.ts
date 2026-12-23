@@ -110,13 +110,17 @@ async function ownClaim(
   return { claim, employeeId: employee.id, claimantId: employee.userId };
 }
 
-/** Every receipt the caller uploaded for a claim, and every project one they read. */
+/**
+ * Every receipt the caller uploaded for a claim, and every project one they read. A refusal names
+ * the first line it is about by its place in the input (`lines.2.receiptFileId`), so the form can
+ * say which spend; never the file's or the project's id.
+ */
 async function checkLineRefs(
   ctx: CommandContext,
   entityId: number,
   lines: readonly ExpenseClaimLineInput[],
 ): Promise<void> {
-  for (const line of lines) {
+  for (const [position, line] of lines.entries()) {
     if (line.receiptFileId !== null) {
       await assertOwnUpload(
         ctx,
@@ -124,6 +128,7 @@ async function checkLineRefs(
         entityId,
         'expense_receipt',
         'expense_receipt_missing',
+        `lines.${String(position)}.receiptFileId`,
       );
     }
   }
@@ -136,9 +141,12 @@ async function checkLineRefs(
     .select({ id: p.id })
     .from(p)
     .where(and(inArray(p.id, projectIds), eq(p.entityId, entityId)));
-  if (found.length !== projectIds.length) {
+  const read = new Set(found.map((project) => project.id));
+  const position = lines.findIndex((l) => l.projectId !== null && !read.has(l.projectId));
+  if (position !== -1) {
     throw new DomainError('not_found', 'a line names a project the caller does not read', {
       reason: 'expense_project_missing',
+      field: `lines.${String(position)}.projectId`,
     });
   }
 }

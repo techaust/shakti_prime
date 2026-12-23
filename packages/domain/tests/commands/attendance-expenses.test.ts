@@ -669,6 +669,80 @@ describe('finance.expense.claim', () => {
     ).toMatchObject({ code: 'conflict', reason: 'expense_receipt_used' });
   });
 
+  /** The whole detail of the refusal of `lines`, sent as a new claim and as the change of a draft. */
+  async function refusedDetails(who: Principal, lines: readonly unknown[]) {
+    const draft = await run<ExpenseClaimDto>(who, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [],
+    });
+    const refusals: unknown[] = [];
+    for (const [command, id] of [
+      [createExpenseClaim, newId()],
+      [updateExpenseClaim, draft.id],
+    ] as const) {
+      const error: unknown = await run(who, command, { id, entityId: E, lines }).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      const e = error as { code?: string; details?: unknown } | undefined;
+      refusals.push({ code: e?.code, details: e?.details });
+    }
+    return refusals;
+  }
+
+  it('names the line whose receipt cannot be used, by its position and nothing else', async () => {
+    const ready = async () => line(await upload('expense_receipt', office.id));
+    const deleted = await upload('expense_receipt', office.id);
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${deleted}`);
+    const refused = await upload('expense_receipt', office.id, 'rejected');
+    const theirs = await upload('expense_receipt', other.id);
+    for (const [bad, position] of [
+      [theirs, 0],
+      [refused, 1],
+      [deleted, 2],
+      [newId(), 2],
+    ] as const) {
+      const lines = [await ready(), await ready(), await ready()];
+      lines[position] = line(bad);
+      const refusal = {
+        code: 'not_found',
+        details: {
+          reason: 'expense_receipt_missing',
+          field: `lines.${String(position)}.receiptFileId`,
+        },
+      };
+      expect(await refusedDetails(office, lines)).toEqual([refusal, refusal]);
+    }
+    // Of two, the first; a spend with no receipt yet is counted, not refused.
+    const first = { reason: 'expense_receipt_missing', field: 'lines.1.receiptFileId' };
+    expect(await refusedDetails(office, [line(null), line(refused), line(deleted)])).toEqual([
+      { code: 'not_found', details: first },
+      { code: 'not_found', details: first },
+    ]);
+  });
+
+  it('names the first line whose job the person no longer reads, the receipts first', async () => {
+    const { project } = await projectAt(OFFICE, engineer.id);
+    const { project: closed } = await projectAt(OFFICE, stranger.id);
+    const onJob = (projectId: string | null) => line(null, { projectId });
+    const refusal = (field: string, reason = 'expense_project_missing') => ({
+      code: 'not_found',
+      details: { reason, field },
+    });
+    for (const [lines, expected] of [
+      [[onJob(closed), onJob(project), onJob(null)], refusal('lines.0.projectId')],
+      [[onJob(project), onJob(closed), onJob(closed)], refusal('lines.1.projectId')],
+      [[onJob(null), onJob(project), onJob(closed)], refusal('lines.2.projectId')],
+      [
+        [onJob(closed), line(newId(), { projectId: project })],
+        refusal('lines.1.receiptFileId', 'expense_receipt_missing'),
+      ],
+    ] as const) {
+      expect(await refusedDetails(engineer, lines)).toEqual([expected, expected]);
+    }
+  });
+
   it('audits the claim’s state, total and lines, never a line’s amount', async () => {
     const claim = await run<ExpenseClaimDto>(office, createExpenseClaim, {
       id: newId(),
