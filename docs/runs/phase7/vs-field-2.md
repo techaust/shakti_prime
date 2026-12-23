@@ -5,9 +5,9 @@
 | Branch | `feat/vs-field-2` on GitHub, from `main` once `vs-field` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it sends a person's own check-ins and colleagues' names to the phone |
-| Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted; waits for `vs-field` |
-| Next step | the lead opens it once `vs-field` is on `main` |
+| Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check built by seat 13, Opus 5.6 at high, 23-12-2026 |
+| State | early check reported; the full security suite has one failed file, not of this slice (Report) |
+| Next step | the lead reads the early check and gives a lane with `continue` for the screens |
 
 ## Brief
 Part two of [the field app's screens](vs-field.md), whole as that brief had it: Check in, Claims, the list of what the phone keeps, and Changes to check, with two small server reads. It stands on part one's parts (`apps/field/src/components`). Read what `vs-field.md` names first, its report, and [the borders](visual-borders.md), whose rows `field` hold where this brief says otherwise. No package is installed.
@@ -58,5 +58,71 @@ Part two of [the field app's screens](vs-field.md), whole as that brief had it: 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 13 (lane 765)
+Built by a slice builder on Opus 5.6 at high, in the cloud VM's worktree `vs-field-2` (Postgres 54331; the full suite on 54334). Skill loaded: `vercel-react-native-skills`. No new screen: only the server's reads, the phone's store and what a sign-out does with it.
+
+**The full security suite is not green: it exited 1.** One file, `packages/domain/tests/commands/tax.test.ts`, stopped in its set-up; the slice does not touch it. See "Checks" and "For the lead", 1.
+
+**What the server sends, and to whom**
+
+| What | Who gets it | Never sent |
+|---|---|---|
+| `attendance_events` (new, code `ae1`): when, in or out, the office or the job, of today and yesterday in India | Only the person whose staff record it is, in the companies of the request, whatever else their role reads | The photo, the coordinates, the distance, the review mark |
+| `expense_claims` (`ec2`): `rejectionReason` ([borders](visual-borders.md), the row on why a claim was turned down) | Only the person whose claim it is, as before | |
+| `project_milestones` (`pm2`): `doneByName` | Who had the step before: the people on the project and its owner | |
+| `surveys` (`sv2`): `answeredBy`, a name for each answer | The same | |
+
+No migration of Postgres was needed: the policies and `app_reader`'s grants were there. Nothing is numbered after 0446. The names are one lookup by key for each page.
+
+**The phone**
+- The store's version 5 adds `attendance_events`. A test opens a version 4 store with a waiting command, a change to check, a photo and two drafts, all whole.
+- `engine.resolve()` takes `mine`, `theirs` or `{ mine: [fields] }`. Only the chosen fields the office had kept are sent again, dated now. This changes plain `mine` too: it no longer sends again the fields that had already gone in, so a later change by the office to one of those stays.
+- A claim is a draft under its own id. The one claim under the old key is carried over. The expenses screen has the smallest change that keeps it working: it still shows one claim at a time.
+- A check-in is a draft from `recordCheckIn` on, until the place is found (`src/capture/check-in.ts`). One the app was closed on is sent at the next start, with its own time and no place. **Today that is the press of Check in, not the shutter:** the selfie before it is still in memory only until the new screen joins the two.
+- `toBePaidBack()` adds the claims `submitted`, `manager_approved` and `approved`, in whole paise.
+
+**What a sign-out does with them** (the same when another person's sync comes first)
+- Leaves the phone: the check-ins, the claims pulled, and the colleagues' names, also those inside a change still waiting for a choice and in an answer that lands after the sign-out.
+- Stays, unseen by the next person, and goes once when the first is back: unsent commands, each claim's draft, a check-in under way (also when its place is found while the second person is signed in).
+- After 30 days: the drafts go with their photos, as `fu-phone-signout` made it.
+
+**Tests added:** 22 in the field app (552 to 574): `shared-phone.test.ts` 6, `check-in.test.ts` 6, `engine.test.ts` 4, `store.test.ts` 2, `draft-kinds.test.ts` 2, `capture.test.ts` 2. On Postgres: `apps/web/tests/field-day.test.ts` 11, through the real routes by person and company, and 1 in `attendance-expenses.test.ts` (HR, an Executive, a colleague, an agent). 1 in contracts. The sweep's list has the new collection. In existing tests: `store.test.ts`'s version numbers moved to 5, its older stores open with their own tables' models, `session-sync.test.tsx` waits for the draft's write, and fixtures carry the new fields.
+
+**Checks**
+
+| Check | Exit | Result |
+|---|---|---|
+| `pnpm test:security` in full on 54334, `--concurrency=1`, clean tree at `33e4d3699` | **1** | db 3,847 passed; domain 3,069 passed, 12 skipped, 1 file failed; web 874 passed, 3 skipped |
+| `tax.test.ts` alone on 54331 | 0 | 12 passed |
+| `pnpm lint` whole; `pnpm typecheck` (12 tasks); `pnpm format:check`; `pnpm copy-lint` | 0 each | |
+| Unit tests | 0 each | field 574; domain 4,399; contracts 383; web 2,756, 1 skipped |
+| `check-doc-links.py` | 1 | its one finding is the known orphan `vs-kit.md`, older than this slice |
+
+**Not run:** any journey or picture, `pnpm build`, `js-budget` (no source of `apps/web` changed), and the app on a phone or emulator. The store's migration is proved on the tests' LokiJS adapter, not on SQLite.
+
+**`EXPLAIN (ANALYZE, BUFFERS)`** as the person, under the policies, on 54331. The first two rows: 2,000 people, 40,037 check-ins, 40,008 claims. The last: 35,005 projects, 175,000 steps; that script adds no surveys, so the survey times show the path and not a volume.
+
+| Read | Plan | Time |
+|---|---|---|
+| Check-ins: membership; a full page | `employees_user_entity_unique`, then `attendance_events_employee_idx` with the day in its condition; 10 buffers | 0.18 ms; 0.29 ms |
+| 20 colleagues' names; claims, membership and page | `principals_pkey`; `expense_claims_employee_idx` | 0.07 ms; 0.25 and 0.20 ms |
+| Steps, Field Engineer and Project Manager; surveys | | 2.2 to 4.8 ms; 1.4 to 2.6 ms |
+
+**For the lead**
+1. **The failed file.** `dcr-loan-gates.test.ts:556` and `duplicates.test.ts:1234` take `(select id from price_lists limit 1)`. With one database for the three packages, that was the db suite's own fixture list, and both left a quote on it (I read the two rows on 54334), so `tax.test.ts` could not remove the list. CI runs each package as a job of its own. I changed neither file: they are not this slice's. Until they name a list of their own, the one-database run can fail this way.
+2. **Found, not caused here: some roles cannot sync the app at all.** The pull answers 500 for HR and a Sales Team Lead (seen on both): `app.sync_project_sites()` refuses a person without `projects.read`. By the seed, a tele-caller for cold calls, a Store Manager and an Inventory Manager lack it too. Every staff role may check in, so this matters for Check in. It needs a definer or the pull changed, which this brief does not allow me.
+3. **One full pull a day.** A record that leaves the set makes the next round a full one, so a person who checked in gets one after midnight. Visits and claims do this already. The brief counted only "a few rows".
+4. The new records are strict: an older app would refuse them. `FIELD_MIN_APP_VERSION` rises with the first release, as the brief says.
+
+**Assumptions**
+- `needsReview` is not sent: the brief names when and where only.
+- A check-in the phone refuses to keep (it is full, or the app must be updated) leaves no draft, since the screen still holds the selfie for another press.
+- A check-in under way is not named among the unsaved work before a sign-out; it goes when the person is back.
+- A choice of no answer counts as the office's.
+
+**Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2, `07-security.md` (Mobile), `09-testing.md`.
+
+**Left for `continue`:** the four screens, their words, journeys and pictures, and the drafts' use from the shutter on.
 
 ## Review
