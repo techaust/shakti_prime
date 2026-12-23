@@ -265,4 +265,8 @@ Each with what the draft recommends. 1 to 3 change or may change what people are
 
 ## Report
 
+### 24-12-2026, the lead's answers
+
+Every mark (lead to confirm) stands as recommended: the table of changes, the one trigger that writes it, the first row that covers what came before, the leaderboard with who joined and left, a caller's own target beside them, the team branch taken out of `app.target_actuals()`, and a team's target that stays with the team. Where "For the lead" asks: a report stays what its reader may read, and the help says in one sentence that a report follows the records and the page follows the days; incentives are paid and do not change here. The build opens when `fix/fu-teams` has reported its preparation; Tier B with two reviews, since people are measured by it.
+
 ## Review
