@@ -53,8 +53,11 @@ export function VendorsScreen({
   initialPage,
   powers,
   uploadLimit,
+  openVendor,
 }: {
   initialPage: VendorListPageDto;
+  /** The vendor whose sheet is open on arrival, when the palette's search opened them. */
+  openVendor?: string | undefined;
   powers: VendorPowers;
   uploadLimit: { contentTypes: readonly string[]; maxBytes: number };
 }) {
@@ -63,7 +66,7 @@ export function VendorsScreen({
   const [rows, setRows] = useState<VendorListRowDto[]>(initialPage.items);
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [filters, setFilters] = useState<Filters>({ q: '', includeArchived: false });
-  const [open, setOpen] = useState<string | undefined>();
+  const [open, setOpen] = useState(openVendor);
   const [adding, setAdding] = useState(false);
   const openButtons = useFocusTargets<string>();
   const addButton = useRef<HTMLButtonElement>(null);

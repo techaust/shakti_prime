@@ -23,6 +23,8 @@ export const ListUsersInput = z
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(50),
     sort: UserSortSchema.optional(),
+    /** One team member alone, as the search opens them. */
+    userId: IdSchema.optional(),
   })
   .strict();
 export type ListUsersInput = z.input<typeof ListUsersInput>;

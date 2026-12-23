@@ -62,6 +62,7 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
             .from(uer)
             .where(and(eq(uer.userId, u.id), inArray(uer.entityId, [...ctx.entityIds]))),
         ),
+        input.userId === undefined ? undefined : eq(u.id, input.userId),
         afterCursor(order, input.cursor),
       ),
     )

@@ -641,7 +641,7 @@ export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads } from './queries/crm/search-leads';
-export { searchRecords } from './queries/search/records';
+export { searchRecords, searchRecordsAcross } from './queries/search/records';
 export { accountQuotes, getQuote, listQuotes, searchQuotes } from './queries/sales/list-quotes';
 export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
 export {

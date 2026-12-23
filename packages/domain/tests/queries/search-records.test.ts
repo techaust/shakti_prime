@@ -6,7 +6,7 @@ import {
   STAFF_ROLE_KEYS,
   type StaffRoleKey,
 } from '@shakti/contracts';
-import type { RequestTx } from '@shakti/db';
+import { withRequestContext, type RequestTx } from '@shakti/db';
 import {
   ALL_ENTITY_IDS,
   asMigrator,
@@ -33,7 +33,11 @@ import { NAME_SIMILARITY } from '../../src/queries/name-match';
 import { projectSearchQuery } from '../../src/queries/projects/search-projects';
 import { searchSalesOrders } from '../../src/queries/sales/list-orders';
 import { searchQuotes } from '../../src/queries/sales/list-quotes';
-import { searchRecords } from '../../src/queries/search/records';
+import {
+  mergeSearches,
+  searchRecords,
+  searchRecordsAcross,
+} from '../../src/queries/search/records';
 import {
   containsPattern,
   matchesBySimilarity,
@@ -484,6 +488,113 @@ describe('searchRecords: a customer of several companies (ADR 0008)', () => {
     expect(await company([1, 2])).toEqual([[account, 1]]);
     expect(await company([2])).toEqual([[account, 2]]);
     expect(await company([4])).toEqual([]);
+  });
+});
+
+describe('searchRecordsAcross: with All companies chosen', () => {
+  /** The box's search of a person for a whole request, and how many reads it took. */
+  async function across(who: Principal, q: string, limit = 20) {
+    const scopes: (readonly number[] | undefined)[] = [];
+    const found = await searchRecordsAcross(
+      who,
+      (scope, read) => {
+        scopes.push(scope.entityIds);
+        return withRequestContext(who, scope, read);
+      },
+      { q, limit },
+    );
+    return { found, scopes };
+  }
+  const lead = (entityIds: readonly number[], teamsHeld: readonly number[]) =>
+    principalFor('sales_team_lead', entityIds, {
+      id: stranger,
+      entityTeams: teamsHeld.map((e) => ({ entityId: e, teamId: teams.get(e) ?? '' })),
+    });
+
+  it('a Sales Team Lead of several companies finds their teams’ customers in each', async () => {
+    const both = await across(lead([1, 2], [1, 2]), TAG);
+    expect(idsOf(both.found)).toEqual(expected(OWNER_FINDS.sales_team_lead, [1, 2]));
+    expect(both.scopes).toEqual([[1], [2]]);
+    // A company where they lead no team adds nothing, and one they are not in is never read.
+    expect(idsOf((await across(lead([1, 2, 3], [2]), TAG)).found)).toEqual(
+      expected(OWNER_FINDS.sales_team_lead, [2]),
+    );
+  });
+
+  it('finds in each company exactly what the search of that company alone finds', async () => {
+    const all = await across(lead([1, 2, 3], [1, 2, 3]), TAG);
+    const alone = await Promise.all(
+      [1, 2, 3].map((e) =>
+        search(
+          principalFor('sales_team_lead', [e], { id: stranger, teamId: teams.get(e) ?? '' }),
+          TAG,
+        ),
+      ),
+    );
+    for (const kind of KINDS) {
+      expect(new Set(all.found[kind].map((h) => h.id)), kind).toEqual(
+        new Set(alone.flatMap((part) => part[kind].map((h) => h.id))),
+      );
+    }
+  });
+
+  it('everyone else’s search stays one read, and finds what it found', async () => {
+    for (const role of STAFF_ROLE_KEYS.filter((r) => r !== 'sales_team_lead')) {
+      const { found, scopes } = await across(as(role, [1, 2]), TAG);
+      expect(scopes, role).toEqual([undefined]);
+      expect(idsOf(found), role).toEqual(expected(OWNER_FINDS[role], [1, 2]));
+    }
+  });
+
+  it('keeps to the limit, and refuses a text of one character', async () => {
+    const { found } = await across(lead([1, 2], [1, 2]), TAG, 3);
+    expect(found.customers).toHaveLength(3);
+    await expect(across(lead([1, 2], [1, 2]), 'r')).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+});
+
+describe('mergeSearches', () => {
+  const none = {
+    customers: [],
+    quotes: [],
+    orders: [],
+    projects: [],
+    dispatches: [],
+    purchaseOrders: [],
+    vendors: [],
+    serials: [],
+    people: [],
+  } satisfies RecordSearchDto;
+  const customer = (n: number, name: string, entityId: number) => ({
+    id: `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+    entityId,
+    name,
+    type: 'farm' as const,
+    village: null,
+  });
+  const names = (limit: number, ...lists: RecordSearchDto['customers'][]) =>
+    mergeSearches(
+      { q: 'Meru', limit },
+      lists.map((customers) => ({ ...none, customers })),
+    ).customers.map((c) => `${c.name} ${String(c.entityId)}`);
+
+  it('puts the exact name first, then one that starts so, then each company’s best in turn', () => {
+    expect(
+      names(
+        9,
+        [customer(1, 'Meru Patel', 1), customer(2, 'Shri Meru', 1), customer(3, 'Merulal', 1)],
+        [customer(4, 'Meru', 2), customer(5, 'Maru', 2)],
+      ),
+    ).toEqual(['Meru 2', 'Meru Patel 1', 'Shri Meru 1', 'Merulal 1', 'Maru 2']);
+  });
+
+  it('shows a customer of both companies once, where they rank best, within the limit', () => {
+    const lists = [
+      [customer(1, 'Shri Meru', 1), customer(2, 'Meru', 1)],
+      [customer(2, 'Meru', 2), customer(3, 'Merulal', 2)],
+    ];
+    expect(names(9, ...lists)).toEqual(['Meru 2', 'Merulal 2', 'Shri Meru 1']);
+    expect(names(2, ...lists)).toEqual(['Meru 2', 'Merulal 2']);
   });
 });
 

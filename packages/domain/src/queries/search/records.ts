@@ -3,6 +3,7 @@ import {
   DispatchSearchHitDto,
   hasGrant,
   OrderSearchHitDto,
+  type Principal,
   ProjectSearchHitDto,
   PurchaseOrderSearchHitDto,
   QuoteSearchHitDto,
@@ -16,6 +17,7 @@ import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPerson } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { searchPeople } from '../admin/search-people';
 import { customerSearchQuery } from '../crm/search-customers';
 import { dispatchSearchQuery } from '../inventory/search-dispatches';
@@ -146,4 +148,109 @@ export async function searchRecords(
       ? await searchPeople(ctx, input)
       : [],
   });
+}
+
+/**
+ * `searchRecords()` for a whole request, as the box makes it: a team reader of several companies
+ * is answered company by company (`readAcrossCompanies()`), at once, so with All companies chosen
+ * they find what they find in each company. Everyone else's search stays one read.
+ */
+export async function searchRecordsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<RecordSearchDto> {
+  const input = parseQueryInput(SearchInput, rawInput, 'search.records');
+  const parts = await readAcrossCompanies(
+    principal,
+    ['crm.account.read', 'crm.lead.read', 'projects.read'],
+    undefined,
+    read,
+    (ctx) => searchRecords(ctx, input),
+  );
+  const [only] = parts;
+  return parts.length === 1 && only !== undefined ? only : mergeSearches(input, parts);
+}
+
+/** One search made of the same search in several companies; `limit` of each kind, best first. */
+export function mergeSearches(
+  input: { q: string; limit: number },
+  parts: readonly RecordSearchDto[],
+): RecordSearchDto {
+  const merged = <T extends { id: string }>(
+    of: (part: RecordSearchDto) => T[],
+    name: (h: T) => string,
+  ) => mergeHits(input, parts.map(of), name);
+  return {
+    customers: merged(
+      (p) => p.customers,
+      (h) => h.name,
+    ),
+    quotes: merged(
+      (p) => p.quotes,
+      (h) => h.quoteNo,
+    ),
+    orders: merged(
+      (p) => p.orders,
+      (h) => h.soNo,
+    ),
+    projects: merged(
+      (p) => p.projects,
+      (h) => h.projectNo,
+    ),
+    dispatches: merged(
+      (p) => p.dispatches,
+      (h) => String(h.dispatchNo),
+    ),
+    purchaseOrders: merged(
+      (p) => p.purchaseOrders,
+      (h) => h.poNo,
+    ),
+    vendors: merged(
+      (p) => p.vendors,
+      (h) => h.name,
+    ),
+    serials: merged(
+      (p) => p.serials,
+      (h) => h.serialNo,
+    ),
+    people: merged(
+      (p) => p.people,
+      (h) => h.displayName,
+    ),
+  };
+}
+
+/**
+ * Lists of one kind, each its company's best first, as one: each company's order is kept, and
+ * among the companies' next hits the one whose name or number is the text comes first, then one
+ * that starts with it, then the one highest in its own list. A record of two companies (a shared
+ * customer, a vendor) is one hit, where it ranks best.
+ */
+function mergeHits<T extends { id: string }>(
+  { q, limit }: { q: string; limit: number },
+  lists: readonly T[][],
+  name: (hit: T) => string,
+): T[] {
+  const text = q.toLowerCase();
+  const tier = (hit: T): number => {
+    const own = name(hit).toLowerCase();
+    return own === text ? 2 : own.startsWith(text) ? 1 : 0;
+  };
+  const next = lists.map(() => 0);
+  const out = new Map<string, T>();
+  while (out.size < limit) {
+    let best: { list: number; at: number; hit: T } | undefined;
+    lists.forEach((hits, list) => {
+      const at = next[list] ?? 0;
+      const hit = hits[at];
+      if (hit === undefined) return;
+      const ahead = best === undefined ? 1 : tier(hit) - tier(best.hit) || best.at - at;
+      if (ahead > 0) best = { list, at, hit };
+    });
+    if (best === undefined) break;
+    next[best.list] = best.at + 1;
+    if (!out.has(best.hit.id)) out.set(best.hit.id, best.hit);
+  }
+  return [...out.values()];
 }

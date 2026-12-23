@@ -37,7 +37,11 @@ import {
 import { projectSearchQuery } from '../../src/queries/projects/search-projects';
 import { searchSalesOrders } from '../../src/queries/sales/list-orders';
 import { searchQuotes } from '../../src/queries/sales/list-quotes';
-import { recordSearchQuery, searchRecords } from '../../src/queries/search/records';
+import {
+  recordSearchQuery,
+  searchRecords,
+  searchRecordsAcross,
+} from '../../src/queries/search/records';
 
 const CUSTOMERS = 70_000;
 const PROJECTS = 35_000;
@@ -56,7 +60,13 @@ function log(line: string): void {
 }
 
 /** Every row is written by `maker`; the callers are given leads and customers in turn. */
-async function seed(maker: string, callers: readonly string[], team: string, engineer: string) {
+async function seed(
+  maker: string,
+  callers: readonly string[],
+  team: string,
+  second: string,
+  engineer: string,
+) {
   const pipeline = PIPELINE_SEED[0]?.id ?? '';
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -91,13 +101,13 @@ async function seed(maker: string, callers: readonly string[], team: string, eng
         select site, account, 'borewell', village, ${maker} from made`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
         select app.uuid_v7(), account, company, caller,
-               case when company = 1 then ${team}::uuid end, ${maker}::uuid from made
+               case company when 1 then ${team}::uuid when 2 then ${second}::uuid end, ${maker}::uuid from made
         union all
         select app.uuid_v7(), account, 1 + company % 4, null, null, ${maker}::uuid from made where g % 20 = 0`;
       await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id,
                                           owner_id, team_id, created_by, updated_at)
         select app.uuid_v7(), company, account, site, ${pipeline}, ${stageId(1, 1)},
-               caller, case when company = 1 then ${team}::uuid end, ${maker},
+               caller, case company when 1 then ${team}::uuid when 2 then ${second}::uuid end, ${maker},
                now() - make_interval(mins => g)
           from made where g % 14 <> 0 and g % 50 <> 0`;
       await tx`
@@ -205,6 +215,8 @@ async function searchBefore(ctx: RequestContext, q: string) {
   ];
 }
 
+const SILENT: Logger = { log: () => undefined };
+
 async function time(
   label: string,
   who: Principal,
@@ -223,6 +235,25 @@ async function time(
     const q = texts[i % texts.length] ?? '';
     await executeQuery(who, {}, (ctx) => read(ctx, q), { name: 'searchRecords', logger });
   }
+  report(label, times);
+}
+
+/** The box's whole search under All companies, however many reads it takes. */
+async function timeAcross(label: string, who: Principal, texts: readonly string[]) {
+  const times: number[] = [];
+  for (let i = 0; i < WARMUP + RUNS; i++) {
+    const from = performance.now();
+    await searchRecordsAcross(
+      who,
+      (scope, read) => executeQuery(who, scope, read, { name: 'searchRecords', logger: SILENT }),
+      { q: texts[i % texts.length] ?? '', limit: HITS },
+    );
+    times.push(performance.now() - from);
+  }
+  report(label, times);
+}
+
+function report(label: string, times: readonly number[]) {
   const timed = times.slice(WARMUP).sort((a, b) => a - b);
   const at = (p: number) => (timed[Math.ceil(p * timed.length) - 1] ?? 0).toFixed(1);
   log(`${label.padEnd(44)} p50 ${at(0.5)} ms, p95 ${at(0.95)} ms, max ${at(1)} ms`);
@@ -231,6 +262,7 @@ async function time(
 async function main(): Promise<void> {
   await prepareDatabase();
   const team = await createTestTeam(1, 'records plan team');
+  const second = await createTestTeam(2, 'records plan second team');
   const maker = await createTestPrincipal('executive');
   const executive = maker;
   const callers: Principal[] = [];
@@ -239,6 +271,13 @@ async function main(): Promise<void> {
     callers.push(await createTestPrincipal('tele_caller_cc', [entityId]));
   }
   const lead = await createTestPrincipal('sales_team_lead', [1], { teamId: team });
+  // Leads a team in two companies and has All companies chosen: one read per company, at once.
+  const twoTeams = await createTestPrincipal('sales_team_lead', [1, 2], {
+    entityTeams: [
+      { entityId: 1, teamId: team },
+      { entityId: 2, teamId: second },
+    ],
+  });
   const stock = await createTestPrincipal('inventory_manager', [1]);
   const engineer = await createTestPrincipal('field_engineer', [1]);
   const caller = callers[0];
@@ -248,6 +287,7 @@ async function main(): Promise<void> {
     maker.id,
     callers.map((c) => c.id),
     team,
+    second,
     engineer.id,
   );
   log(`seeded in ${((performance.now() - from) / 1000).toFixed(1)} s`);
@@ -302,6 +342,14 @@ async function main(): Promise<void> {
       await time(`${label}, now, a number`, who, ['2098-99/000100', '5000100'], (ctx, q) =>
         searchRecords(ctx, one(q)),
       );
+    }
+    for (const [label, search] of [
+      ['', texts],
+      [', "Ra"', ['Ra']],
+      [', a number', ['2098-99/000100', '5000100']],
+    ] as const) {
+      await timeAcross(`Sales Team Lead of two companies${label}`, twoTeams, search);
+      await timeAcross(`Executive, the same way${label}`, executive, search);
     }
   } finally {
     if (!KEEP) await remove(maker.id);

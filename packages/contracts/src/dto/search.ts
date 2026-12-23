@@ -128,18 +128,3 @@ export type RecordSearchDto = z.infer<typeof RecordSearchDto>;
 /** The palette's search: one text, looked for in every kind the caller may read. */
 export const PaletteSearchInput = z.object({ q: SearchTextSchema }).strict();
 export type PaletteSearchInput = z.input<typeof PaletteSearchInput>;
-
-/** What the palette's search found; a kind the caller may not read comes back empty. */
-export const PaletteSearchDto = z
-  .object({
-    leads: z.array(LeadSearchHitDto),
-    /** Quotes by their number (RPT-03). */
-    quotes: z.array(QuoteSearchHitDto),
-    /** Orders by their number (RPT-03). */
-    orders: z.array(OrderSearchHitDto),
-    /** H4: serials by their last characters (RPT-03), for whoever opens the serial page. */
-    serials: z.array(SerialSearchHitDto),
-    people: z.array(PersonSearchHitDto),
-  })
-  .strict();
-export type PaletteSearchDto = z.infer<typeof PaletteSearchDto>;

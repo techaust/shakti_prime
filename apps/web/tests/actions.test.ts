@@ -626,7 +626,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
   });
 
-  it('search the palette for leads and quotes and, for an Executive only, team members', async () => {
+  it('search the palette for customers and quotes and, for an Executive only, team members', async () => {
     // Long and random: the search also matches by spelling, and short tags that share the
     // "palette" start would resemble the ones earlier runs left behind.
     const tag = `palette${testTag(24)}`;
@@ -635,7 +635,8 @@ describe('command and query actions answer a result, never a thrown error (revie
       await createLead({ ...lead(3), contact: { name: `Kamla ${tag}`, phone: freshPhone() } }),
     );
     const found = ok(await searchPalette({ q: `kamla ${tag}` }));
-    expect(found.leads.map((l) => l.id)).toEqual([created.id]);
+    // The lead is found as its customer, whose page lists it.
+    expect(found.customers.map((c) => c.id)).toEqual([created.account.id]);
     expect(found.people).toEqual([]);
     await expect(searchPalette({ q: 'k' })).resolves.toMatchObject({ ok: false, field: 'q' });
 
@@ -645,7 +646,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     const forExecutive = ok(await searchPalette({ q: tag }));
     expect(forExecutive.people.map((p) => p.id)).toEqual([person.id]);
-    expect(forExecutive.leads.map((l) => l.id)).toContain(created.id);
+    expect(forExecutive.customers.map((c) => c.id)).toContain(created.account.id);
 
     // Quotes and orders are found by their number for whoever reads leads; nobody's number holds the tag.
     expect(forExecutive.quotes).toEqual([]);
@@ -655,19 +656,53 @@ describe('command and query actions answer a result, never a thrown error (revie
 
     request.principal = await createTestPrincipal('hr_admin', [1]);
     expect(ok(await searchPalette({ q: tag }))).toEqual({
-      leads: [],
+      customers: [],
       quotes: [],
       orders: [],
+      projects: [],
+      dispatches: [],
+      purchaseOrders: [],
+      vendors: [],
       serials: [],
       people: [],
     });
   });
 
-  it('search the palette for a stock reader: serials and orders, no leads, quotes or people', async () => {
-    // H4: `canSearch()` opens the palette's search to every holder of `inventory.stock.read` for
+  it('search the palette with All companies chosen: a Sales Team Lead finds their teams’ customers', async () => {
+    const tag = `teams${testTag(24)}`;
+    const made: string[] = [];
+    const entityTeams: { entityId: number; teamId: string }[] = [];
+    for (const entityId of [1, 2]) {
+      const teamId = await createTestTeam(entityId, tag);
+      entityTeams.push({ entityId, teamId });
+      request.principal = await createTestPrincipal('tele_caller_cc', [entityId], { teamId });
+      const input = { ...lead(entityId), contact: { name: `Veer ${tag}`, phone: freshPhone() } };
+      made.push(ok(await createLead(input)).account.id);
+    }
+    const ids = async () =>
+      ok(await searchPalette({ q: tag }))
+        .customers.map((c) => c.id)
+        .sort();
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], { entityTeams });
+    expect(await ids()).toEqual([...made].sort());
+    // Another team's lead of the same companies finds neither.
+    const others = await Promise.all(
+      [1, 2].map(async (entityId) => ({
+        entityId,
+        teamId: await createTestTeam(entityId, 'other'),
+      })),
+    );
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: others,
+    });
+    expect(await ids()).toEqual([]);
+  });
+
+  it('search the palette for a stock reader: serials and orders, no customers, quotes or people of that name', async () => {
+    // H4: `searchReach()` opens the palette's search to every holder of `inventory.stock.read` for
     // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
-    // `crm.account.read`, orders by number, the rows `/orders` already shows; leads, quotes and
-    // team members stay behind their own grants.
+    // `crm.account.read`, orders by number, the rows `/orders` already shows; quotes and team
+    // members stay behind their own grants.
     const tag = `IHPAL${testTag(12)}`.toUpperCase();
     const im = await createTestPrincipal('inventory_manager', [1]);
     expect(hasGrant(im.permissions, 'crm.lead.read', 'own')).toBe(false);
@@ -684,7 +719,7 @@ describe('command and query actions answer a result, never a thrown error (revie
       request.principal = im;
       const found = ok(await searchPalette({ q: tag.slice(-6) }));
       expect(found.serials.map((s) => s.id)).toEqual([serial]);
-      expect(found.leads).toEqual([]);
+      expect(found.customers).toEqual([]);
       expect(found.quotes).toEqual([]);
       expect(found.orders).toEqual([]);
       expect(found.people).toEqual([]);

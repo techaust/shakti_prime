@@ -1178,8 +1178,12 @@
     "paletteSearching": "Looking for matches",
     "paletteSearchFailed": "We couldn't search just now. Please try again in a minute.",
     "paletteFound": "{count, plural, =0 {No matches found} one {{shown} match found} other {{shown} matches found}}",
-    "paletteLeadAt": "Lead in {village}",
-    "paletteLead": "Lead",
+    "paletteInputRecords": "Type a name, a number or a page",
+    "paletteInputPages": "Type the name of a page",
+    "paletteEmptyPages": "No page matches that. Try another word for it.",
+    "paletteMore": "Other pages",
+    "paletteCustomer": "{type, select, dealer {Dealer} other {Customer}}",
+    "paletteCustomerIn": "{type, select, dealer {Dealer in {village}} other {Customer in {village}}}",
     "palettePerson": "Team member",
     "actions": {
       "newLead": "New lead",
@@ -1215,7 +1219,14 @@
       "closeLabel": "Close the incoming call"
     },
     "helpForScreen": "Help for this screen",
-    "paletteSerial": "Serial of {item}"
+    "paletteSerial": "Serial of {item}",
+    "paletteProject": "Project",
+    "paletteProjectFor": "Project for {name}",
+    "paletteDispatch": "Dispatch {number}",
+    "paletteDispatchFor": "{known, select, both {{challan} for {name}} challan {{challan} between hubs} name {For {name}} other {Between hubs}}",
+    "palettePurchaseOrder": "Purchase order to {name}",
+    "paletteVendor": "Vendor",
+    "paletteVendorIn": "Vendor in {city}"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -2281,6 +2292,8 @@
     "invite": "Invite a person",
     "caption": "Team members",
     "empty": "No one else is on the team yet. Invite the first person.",
+    "onlyEmpty": "This person has no role in the company you are viewing. Show everyone, or change the company in the top bar.",
+    "everyone": "Show everyone",
     "columns": {
       "name": "Name",
       "email": "Email",

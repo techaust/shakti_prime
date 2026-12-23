@@ -101,6 +101,15 @@ describe('listUsers', () => {
     ]);
   });
 
+  it('answers one person alone when asked, and only within the companies of the request', async () => {
+    const one = (entityIds: readonly number[], userId: string) =>
+      asPrincipal(principalFor('executive', entityIds), (ctx) => listUsers(ctx, { userId }));
+    const found = await one([1, 2, 3, 4], third.id);
+    expect(found.items.map((u) => u.id)).toEqual([third.id]);
+    expect(found.nextCursor).toBeNull();
+    expect((await one([1], onlyTwo.id)).items).toEqual([]);
+  });
+
   it('refuses a cursor it did not make', async () => {
     await expect(
       asPrincipal(principalFor('executive'), (ctx) => listUsers(ctx, { cursor: 'bm90LWpzb24' })),

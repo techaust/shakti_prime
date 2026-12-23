@@ -14,6 +14,7 @@ import { HelpButton } from '../help/help-button';
 import type { ScreenPopSettings } from '../calls/screen-pop';
 import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
+import type { SearchReach } from '../../screens/palette';
 import type { ShellNavEntry } from './nav-entry';
 import { rememberSidebar } from './sidebar-state';
 import { SidebarNav } from './sidebar-nav';
@@ -114,7 +115,7 @@ export function AppShell({
   nav,
   iconSprite,
   actionIds,
-  searchable,
+  reach,
   theme,
   sidebarCollapsed,
   inboxCount,
@@ -132,8 +133,8 @@ export function AppShell({
   iconSprite: string;
   /** The ids of the palette actions the principal's grants allow, from `visibleActions()`. */
   actionIds: readonly string[];
-  /** Whether the palette may search leads or team members, from `canSearch()`. */
-  searchable: boolean;
+  /** What the palette finds for this person besides pages, from `searchReach()`. */
+  reach: SearchReach;
   theme: Theme;
   sidebarCollapsed: boolean;
   /**
@@ -297,7 +298,7 @@ export function AppShell({
           nav={nav}
           iconSprite={iconSprite}
           actionIds={actionIds}
-          searchable={searchable}
+          reach={reach}
         />
       ) : null}
       {/* The screen-pop of a person who places calls (T4), loaded once the page has come to life. */}
