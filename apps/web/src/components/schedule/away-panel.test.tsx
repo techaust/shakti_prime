@@ -1,4 +1,4 @@
-import type { UnavailabilityListItemDto } from '@shakti/contracts';
+import type { UnavailabilityDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ vi.mock('../../actions/schedule', () => ({
 // to the end of its last day and has no Remove, while a scheduler's own keeps it.
 const PERSON = '01990000-0000-7000-8000-00000000e501';
 
-const away = (item: Partial<UnavailabilityListItemDto>): UnavailabilityListItemDto => ({
+const away = (item: Partial<UnavailabilityDto>): UnavailabilityDto => ({
   id: '01990000-0000-7000-8000-00000000e502',
   entityId: 1,
   personId: PERSON,
@@ -28,7 +28,7 @@ const away = (item: Partial<UnavailabilityListItemDto>): UnavailabilityListItemD
   ...item,
 });
 
-const panel = (item: UnavailabilityListItemDto) =>
+const panel = (item: UnavailabilityDto) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       <AwayPanel

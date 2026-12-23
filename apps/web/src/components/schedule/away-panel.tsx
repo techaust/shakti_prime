@@ -1,6 +1,6 @@
 'use client';
 
-import type { UnavailabilityKind, UnavailabilityListItemDto } from '@shakti/contracts';
+import type { UnavailabilityDto, UnavailabilityKind } from '@shakti/contracts';
 import {
   Button,
   DateInput,
@@ -29,8 +29,9 @@ import { useCommand } from '../screens/use-command';
 /**
  * Unavailability (docs/03-roadmap-appendix/phase4.md §2): the company's people's time away not yet
  * over, soonest first, which the board's conflict check reads; a scheduler records a new one
- * (leave, training or other) or removes one recorded in error. That of an approved leave
- * is named so and has no Remove: it follows HR's record.
+ * (leave, training or other) or removes one recorded in error.
+ *
+ * An approved leave's is named so and has no Remove: it follows HR's record.
  */
 export function AwayPanel({
   entityId,
@@ -40,7 +41,7 @@ export function AwayPanel({
   onChanged,
 }: {
   entityId: number;
-  items: readonly UnavailabilityListItemDto[];
+  items: readonly UnavailabilityDto[];
   people: readonly { id: string; name: string }[];
   today: string;
   onChanged: (message: string) => void;

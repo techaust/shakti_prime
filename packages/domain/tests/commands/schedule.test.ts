@@ -1205,7 +1205,7 @@ describe('the board, the queue and the slot finder', () => {
     });
     expect(
       (await read(manager, (ctx) => listUnavailability(ctx, { entityId: E }))).items,
-    ).toContainEqual({ ...away, approvedLeave: false });
+    ).toContainEqual(away);
   });
 });
 
