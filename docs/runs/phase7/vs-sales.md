@@ -298,7 +298,7 @@ All through the lock, on the final code; only this report changed after them.
 - `pnpm test:security`, in full, 32 minutes: db 118 files, 3,858 passed; domain 197 files, 3,119 passed; web 75 files, 863 passed and 3 skipped (none of them this slice's); 4 tasks of 4. It ran on 54332, where the migrations, the seed, single test files and the four plan scripts had run before it: not on a fresh database.
 - `pnpm typecheck`: 12 of 12. `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: clean. `pnpm db:docs` and `machines:docs`: nothing left to write.
 - Unit tests, all packages: domain 4,404, contracts 382, db 240 and web 2,756 passed (1 skipped), and every other package green **but `@shakti/ui`: 2 failed, 251 passed**, both in `cn-classes.test.ts` over the class `brightness-94`. This slice changes nothing in `packages/ui` or `apps/web`: the merged state of the line (`e7da7ae98`) has it, and `e77d556f6`, on `main`, teaches the table that class. Not taken in here and not tried here.
-- Links: 1 orphan, `docs/runs/phase7/vs-kit.md`, which this slice did not write.
+- `check-doc-links.py`: bad 0. Before this report it named one orphan, `docs/runs/phase7/vs-kit.md`, which this slice did not write.
 
 **The owner's to confirm, built by the lead's advice**
 - Mark 15: whoever may make a dealer's order reads the dealer's limit and dues before it is made. This is a new right. If the answer is no, `app.dealer_order_credit()` and `credit` in the preview go, and nothing else.
