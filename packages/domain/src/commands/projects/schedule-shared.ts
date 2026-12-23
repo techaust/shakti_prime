@@ -7,7 +7,7 @@ import {
   type SubsidyVisitStage,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { isPerson } from '../../command/run-command';
 import {
@@ -79,6 +79,63 @@ export async function lockSlot(
     .for('update');
   if (!row) throw new DomainError('not_found', 'visit not found', { reason: 'slot_missing' });
   return row;
+}
+
+/**
+ * Holds the project against its end (and its hold) until the visit is saved
+ * (`app.hold_visit_project()`), so the state `requireOpenStep()` reads next stands. Taken before the
+ * visit's own row and its people, as the end of a project takes them (`cancelVisitsToCome()`), so
+ * neither ever waits for the other in a circle.
+ */
+export async function holdVisitProject(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+): Promise<void> {
+  await tx.execute(sql`select app.hold_visit_project(${entityId}::smallint, ${projectId}::uuid)`);
+}
+
+/** The visit's project held (`holdVisitProject()`), then the visit locked (`lockSlot()`). */
+export async function lockSlotOfHeldProject(
+  ctx: CommandContext,
+  entityId: number,
+  slotId: string,
+): Promise<SlotRow> {
+  requireEntity(ctx, entityId);
+  const s = schema.scheduleSlots;
+  const [found] = await ctx.tx
+    .select({ projectId: s.projectId })
+    .from(s)
+    .where(and(eq(s.id, slotId), eq(s.entityId, entityId)))
+    .limit(1);
+  // A visit never changes its project (`app.schedule_slots_guard()`).
+  if (found) await holdVisitProject(ctx.tx, entityId, found.projectId);
+  return lockSlot(ctx, entityId, slotId);
+}
+
+/** Whether a visit that is not cancelled stands for the step or stage. */
+export async function stepHasVisit(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+  purpose: VisitPurpose,
+): Promise<boolean> {
+  const s = schema.scheduleSlots;
+  const [found] = await tx
+    .select({ id: s.id })
+    .from(s)
+    .where(
+      and(
+        eq(s.entityId, entityId),
+        eq(s.projectId, projectId),
+        purpose.milestoneId !== null
+          ? eq(s.milestoneId, purpose.milestoneId)
+          : eq(s.subsidyStage, purpose.subsidyStage ?? ''),
+        ne(s.state, 'cancelled'),
+      ),
+    )
+    .limit(1);
+  return found !== undefined;
 }
 
 /** Writes the visit's new values as the caller; a row the update policy refuses is not found. */
@@ -186,7 +243,8 @@ export async function requireOpenStep(
   }
   if (step.projectState !== 'active') {
     throw new DomainError('conflict', 'the project is not in progress', {
-      reason: 'slot_project_not_active',
+      // Only a project on hold can be resumed; one that ended stays so.
+      reason: step.projectState === 'on_hold' ? 'slot_project_on_hold' : 'slot_project_not_active',
     });
   }
   if (!step.open) {

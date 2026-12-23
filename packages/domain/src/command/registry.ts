@@ -96,6 +96,7 @@ import { completeUpload } from '../commands/files/complete-upload';
 import { recheckFiles } from '../commands/files/recheck-files';
 import { sweepUploads } from '../commands/files/sweep-uploads';
 import { recordRenderedFile } from '../commands/files/record-rendered';
+import { expirePackageLabels } from '../commands/files/expire-package-labels';
 import { recordRetiredFilesDeleted } from '../commands/files/record-retired-deleted';
 import { retireRenderedFiles } from '../commands/files/retire-rendered';
 import {
@@ -732,6 +733,7 @@ export const commands = Object.freeze({
   [recordRenderedFile.name]: recordRenderedFile,
   [retireRenderedFiles.name]: retireRenderedFiles,
   [recordRetiredFilesDeleted.name]: recordRetiredFilesDeleted,
+  [expirePackageLabels.name]: expirePackageLabels,
   [requestPrintProof.name]: requestPrintProof,
   [setAccountTier.name]: setAccountTier,
   [createQuote.name]: createQuote,
