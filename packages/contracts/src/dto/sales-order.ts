@@ -175,6 +175,36 @@ export const SalesOrderBuilderInput = z
   .strict();
 export type SalesOrderBuilderInput = z.input<typeof SalesOrderBuilderInput>;
 
+/**
+ * How an order stands against its dealer's terms before it is confirmed, every figure worked out on
+ * the server by the rule the confirmation runs (`creditCheck()`): the limit and the credit days, what
+ * the dealer owes now and would owe with this order, and what is then left of the limit or over it
+ * (one of the two, neither when no limit is set). `hold` is what the confirmation would hold the
+ * order for today, null when it would pass. For whoever may make the dealer's order
+ * (`app.dealer_order_credit()`).
+ */
+export const DealerOrderCreditDto = z
+  .object({
+    limit: MoneySchema.nullable(),
+    creditDays: z.number().int().nullable(),
+    owes: MoneySchema,
+    owesWithOrder: MoneySchema,
+    left: MoneySchema.nullable(),
+    over: MoneySchema.nullable(),
+    /** The oldest unpaid invoice and its age today (IST), when there is one. */
+    oldestInvoiceNo: z.string().nullable(),
+    oldestInvoiceAgeDays: z.number().int().nullable(),
+    hold: CreditHoldReasonSchema.nullable(),
+  })
+  .strict();
+export type DealerOrderCreditDto = z.infer<typeof DealerOrderCreditDto>;
+
+/** The credit of a dealer before an order is typed, or with a saved draft (`orderId`) counted. */
+export const DealerOrderCreditInput = z
+  .object({ entityId: EntityIdSchema, accountId: IdSchema, orderId: IdSchema.optional() })
+  .strict();
+export type DealerOrderCreditInput = z.input<typeof DealerOrderCreditInput>;
+
 /** A dealer's order worked out but not saved: what `sales.order.create` would make today. */
 export const SalesOrderPreviewDto = z
   .object({
@@ -185,6 +215,8 @@ export const SalesOrderPreviewDto = z
     supplyKind: SupplyKindSchema,
     lines: z.array(QuoteLineDto),
     totals: QuoteTotalsDto,
+    /** The dealer's credit with this order; null for a caller who may not read it. */
+    credit: DealerOrderCreditDto.nullable(),
   })
   .strict();
 export type SalesOrderPreviewDto = z.infer<typeof SalesOrderPreviewDto>;

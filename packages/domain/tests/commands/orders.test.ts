@@ -13,6 +13,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  createTestVoicePrincipal,
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
@@ -44,6 +45,7 @@ import {
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
+import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
 // is kept for the journeys' screenshots.
@@ -891,6 +893,113 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(await failure(lc, confirmSalesOrder, { ...input, entityId: 1 })).toMatchObject({
       code: 'forbidden',
     });
+  });
+});
+
+describe('the dealer’s credit before the order is made (S14)', () => {
+  const credit = (who: Principal, input: Record<string, unknown>) =>
+    asPrincipal(who, (context) => readDealerOrderCredit(context, { entityId: E, ...input }));
+  const preview = (who: Principal, accountId: string, qty: string) =>
+    asPrincipal(who, (context) =>
+      previewSalesOrder(context, {
+        entityId: E,
+        accountId,
+        lines: [{ itemId: ids.module, qty }],
+      }),
+    );
+
+  /** A dealer with a limit of 50,000 who owed 30,000 yesterday and has 13,440 confirmed since. */
+  async function owingDealer(): Promise<string> {
+    const dealer = await newDealer();
+    await run(accounts, setDealerTerms, {
+      entityId: E,
+      accountId: dealer,
+      creditLimit: '50000.00',
+      creditDays: 30,
+    });
+    await run(accounts, recordDealerOutstanding, {
+      entityId: E,
+      accountId: dealer,
+      outstanding: '30000.00',
+      oldestUnpaidInvoiceDate: null,
+      oldestUnpaidInvoiceNo: null,
+      asOf: yesterday(),
+    });
+    expect((await confirm((await dealerOrder(dealer, 1)).id)).outcome).toBe('confirmed');
+    return dealer;
+  }
+
+  it('comes with the total, and says what the confirmation then does', async () => {
+    const dealer = await owingDealer();
+    expect(await credit(lc, { accountId: dealer })).toEqual({
+      limit: '50000.00',
+      creditDays: 30,
+      owes: '43440.00',
+      owesWithOrder: '43440.00',
+      left: '6560.00',
+      over: null,
+      oldestInvoiceNo: null,
+      oldestInvoiceAgeDays: null,
+      hold: null,
+    });
+    const before = await preview(lc, dealer, '1');
+    expect(before.credit).toMatchObject({
+      owes: '43440.00',
+      owesWithOrder: '56880.00',
+      left: null,
+      over: '6880.00',
+      hold: 'credit_limit_exceeded',
+    });
+    const order = await dealerOrder(dealer, 1);
+    // The page of the draft counts the draft itself.
+    expect(await credit(lc, { accountId: dealer, orderId: order.id })).toEqual(before.credit);
+    const held = await confirm(order.id);
+    expect(held.order.creditHold).toMatchObject({
+      reason: before.credit?.hold,
+      exposure: before.credit?.owesWithOrder,
+      limit: before.credit?.limit,
+    });
+  });
+
+  it('is null once the order is no longer a draft, and not found for another dealer’s order', async () => {
+    const dealer = await owingDealer();
+    const order = await dealerOrder(dealer, 1);
+    const other = await newDealer();
+    await expect(credit(lc, { accountId: other, orderId: order.id })).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'order_missing' },
+    });
+    await run(gm, cancelSalesOrder, { entityId: E, orderId: order.id, reason: 'Not wanted' });
+    expect(await credit(lc, { accountId: dealer, orderId: order.id })).toBeNull();
+  });
+
+  it('is for the people who may make the dealer’s order, and leaves the total to the others', async () => {
+    const dealer = await owingDealer();
+    expect(await credit(gm, { accountId: dealer })).toMatchObject({ owes: '43440.00' });
+    // A colleague's dealer reads as one with no figures.
+    expect(await credit(otherLc, { accountId: dealer })).toBeNull();
+    for (const who of [cc, accounts]) {
+      await expect(credit(who, { accountId: dealer })).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(credit(gm1, { accountId: dealer })).rejects.toMatchObject({ code: 'forbidden' });
+    const voice = await createTestVoicePrincipal('executive', [E]);
+    await expect(credit(voice, { accountId: dealer })).rejects.toMatchObject({
+      details: { reason: 'people_only' },
+    });
+    const spoken = await preview(voice, dealer, '1');
+    expect(spoken.totals.grandTotal).toBe('13440.00');
+    expect(spoken.credit).toBeNull();
+    // A reader of every customer who orders for their own alone gets the total and no figures.
+    const wide: Principal = {
+      ...otherLc,
+      permissions: [
+        ...otherLc.permissions.filter((g) => g.key !== 'crm.account.read'),
+        { key: 'crm.account.read', scope: 'entity' },
+      ],
+    };
+    const total = await preview(wide, dealer, '1');
+    expect(total.totals.grandTotal).toBe('13440.00');
+    expect(total.credit).toBeNull();
   });
 });
 

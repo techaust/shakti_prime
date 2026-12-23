@@ -18,6 +18,7 @@ import { transition } from '../../state-machines/define-machine';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
 import { placeOfSupply } from '../../tax';
 import { parseQueryInput } from '../parse-input';
+import { dealerCreditWith } from './order-credit';
 import {
   livePriceList,
   loadQuoteSources,
@@ -261,5 +262,6 @@ export async function previewSalesOrder(
     supplyKind: built.supply.kind,
     lines: built.priced.lines,
     totals: built.priced.totals,
+    credit: await dealerCreditWith({ ...ctx, now }, input, built.priced.totals.grandTotal),
   });
 }

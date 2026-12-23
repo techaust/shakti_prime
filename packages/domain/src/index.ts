@@ -690,6 +690,7 @@ export {
   searchSalesOrders,
 } from './queries/sales/list-orders';
 export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
+export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,
   dealerCreditQuery,
