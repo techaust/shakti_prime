@@ -4,9 +4,9 @@
 |---|---|
 | Branch | `fix/fu-missing-papers` on GitHub, from `main` once fu-test-suites, fu-messaging-controls and fu-calling-lead are on it (the last two change `channels.spec.ts`) |
 | Tier | A: a definer decides who reads what (the lead confirms it). Point 1 is small and may go alone if the lead wants the checks elsewhere |
-| Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane: take `main` in first |
+| Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 19 (lane 779), Opus 5.6 at high |
+| State | points 1 and 2 built; the full security suite waits for a fresh database |
+| Next step | the full `test:security` on a fresh database, then the early check's report |
 
 ## Brief
 Point 1 was found by fu-test-suites (`fix/fu-test-suites` at `23084d5c5`, "For the lead", 2). Its lines are those of `main` `04af8a9dd` unless another branch is named.
@@ -39,6 +39,85 @@ One migration; `packages/db/tests/security/documents.test.ts`; the one entry of 
 `app.project_missing_documents()` and `app.project_is_mine()`; the other entries of the sweep (fu-aged-suites and several open slices change some); `packages/domain/tests/commands/documents.test.ts` (fu-settings-safety); `packages/domain/src/outbox/publisher.ts`; `playwright.config.ts` and the vitest configs, which need the owner's label; `handover.spec.ts` (fu-settings-safety).
 
 ### Review checklist
+- Take each condition out of the function alone: a named test fails each time.
+- No refusal tells a project that exists from one that does not.
+- Everyone who can finish a step or a subsidy stage today still can, the field app's engineer too.
+- The migration starts from `main`'s latest text and drops nothing it holds: the survey photo clause of 0365 stands.
+- No assertion was loosened; only the two named cases have a new time limit.
+- The outbox change cannot run on a hosted site, and cannot go on without end.
+
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: <slug> <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: <slug> blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Report
+
+### 23-12-2026, seat 19 (lane 779), points 1 and 2, before the full suite
+
+**Built**
+- `packages/db/migrations/0461_fu_missing_papers_project_check.sql` (journal place 452, snapshot 0452, so it moves at the merge like any other): `app.documents_missing()` from its latest text, which is still 0365's. A project it is given must be of the company and the customer named, for every caller. Without `documents.read` over the customer the caller must read the project: `projects.read:entity`, or `projects.read:own` and `app.project_is_mine()`. `projects.write` opens nothing. The signature, owner, `search_path`, grants, refusal wording and the survey photo clause stand.
+- `packages/db/tests/security/phase4-sweep.test.ts`: the function's `engineers` line is gone, and nothing else in the file changed.
+- `packages/db/tests/security/documents.test.ts`: 24 new cases (37 before, 61 now), each asked on `app_user` and `app_reader`, and beside `app.project_missing_documents()` where the brief asks.
+- `docs/05-database.md` §4.1, the function's row; `docs/data` made again.
+
+**Who calls it.** In SQL only `app.project_missing_documents()`, which reads the project first and passes its own company and customer, so each condition added is already true there. The step's guard (`move-project.ts:43`), the subsidy triggers (0340, 0359), the request, the queue and the Orchestrator all go through it. In TypeScript only `missingDocuments()` (`queries/documents/documents.ts:136`), whose one caller passes no project (`actions/documents.ts:62`). No branch on GitHub writes the function again (searched 23-12-2026).
+
+**The tests on the function as it was** (`69a998263`): 14 failed and 118 passed, 12 in `documents.test.ts` and 2 in the sweep, each because the call was answered. With the migration (`37861dac5`), the six files documents, phase4-sweep, projects, subsidy, grants and right-deciders: 668 passed.
+
+**Each condition taken out alone**, on the two files (132 cases); the function was put back and its hash compared:
+
+| Taken out | Cases that fail |
+|---|---|
+| the company in the request | 4 |
+| no project given is allowed | 4 |
+| the project's id | 8 |
+| the project's company | 1 |
+| the project's customer | 7 |
+| the whole project clause | 8 |
+| `documents.read:entity` | 4 |
+| `documents.read:own` | 1 |
+| the customer's owner: customer, company, person | 1, 1, 8 |
+| a project must be given for `projects.read` | 1 |
+| `projects.read:entity` | 2 |
+| `projects.read:own` | 2 |
+| `app.project_is_mine()` | 6 |
+
+The first round showed no case for the owner's customer, so one was added (`3cc9ed515`). The survey photo clause is held by `packages/domain/tests/commands/field-jobs.test.ts`; taking it out waits until after the full run, since the db suite may not follow the domain suite.
+
+**Checks on `3cc9ed515`:** typecheck 12 of 12; eslint on `packages/db/tests` and `packages/db/src` clean; `format:check` clean; `@shakti/db` unit tests 240 passed; `db:generate` finds no change; `db:verify` passes. `check-doc-links.py` names two lines, both on `main` and not of this slice (`fu-label-files.md`, `vs-kit.md`).
+
+**Not run yet:** `pnpm test:security` in full. The runs above left rows in the database, so it needs a fresh one.
+
+**Point 3 as it stands today, looked at and not built**
+
+| Check | State |
+|---|---|
+| `channels.spec.ts` | Mended on `main` (`2e2c834dc`): the group runs in order, `channels.spec.ts:49` |
+| `turn-timing.test.ts` | Open: `:22` to `:27` still hold the median of the totals to the sum of three medians. No branch changes the file |
+| `first-load.test.ts:168` | Open: no time limit of its own. `feat/vs-shell` (`50cdb0998`) and `feat/vs-public` (`ec3f338bf`) both change the file, not this case, so by the brief it is left |
+| `precompile.test.ts:155` | Open: no time limit of its own. No branch changes the file. Alone today the two cases took 0.6 and 0.8 s |
+| `nudgeOutbox()` | Open: one pass (`workers/outbox.ts:267` to `:274`), which ends at the first claim not full (`publisher.ts:185` to `:192`). No branch changes it. `feat/vs-shell` works round it in `handover.spec.ts:82` with a save of the journey's own, which could go once this is mended |
+
+`fix/fu-aged-suites` (`afe7dd498`) holds none of these; its change to `phase4-sweep.test.ts` is in other entries.
+
+**Assumptions**
+- The refusal keeps its wording, so a test that fails on the old function fails for its answer and not for its words.
+- A person who reads the customer's documents is answered for any project of that customer, theirs or not, as the brief's rule says.
+- No list or search changed, so there is no `EXPLAIN`.
+- No skill of the repository covers a changed definer; none was loaded.
+
+## Review checklist
 - Take each condition out of the function alone: a named test fails each time.
 - No refusal tells a project that exists from one that does not.
 - Everyone who can finish a step or a subsidy stage today still can, the field app's engineer too.
