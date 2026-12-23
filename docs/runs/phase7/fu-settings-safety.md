@@ -5,9 +5,9 @@
 | Branch | `fix/fu-settings-safety` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): settings of a company, keys and connectors |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 13 (lane 469), Opus 5.6 at high |
-| State | early check: points 1 and 2 built with their tests |
-| Next step | the lead reads the early check, reruns the security suite on a fresh database, and answers with a lane for points 3 to 10 |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 469) and points 3 to 10 (lane 535) built by seat 13, Opus 5.6 at high |
+| State | done: points 1 to 10 built with their journeys; the security suite is not proven green, since its database holds rows of a stopped run |
+| Next step | the security suite on a fresh database, the pictures (`e2e:snap`), then the review |
 
 ## Brief
 Settings that save something other than what the person sees, and strong actions on one press. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`. **Needs:** nothing unmerged.
@@ -118,5 +118,80 @@ None of the three files reads what this slice changed, but only a run on a fresh
 - A saved requirement or lender is shown from the command's own answer, not from a second read, so a row never shows its old values after "saved".
 - Try again was added beside the failure, with a button the screens already use: choosing the same company again in the box does nothing.
 - Until point 7 is built, choosing another company still drops unsaved outcomes and score rules without asking, as before.
+
+### Done, 23-12-2026, seat 13 (lane 535, cloud)
+
+Points 3 to 10 are built, with their journeys, and the two handover failures are explained and fixed in the journey. **The security suite is not green: its database holds rows left by a run I stopped, and it needs a fresh one** (below). No migration, table, policy or permission changed, and no list or search is new, so there is no `EXPLAIN`. No skill was loaded in this lane.
+
+**The points:**
+
+| Point | What it does now |
+|---|---|
+| 3 | On a phone the name of a step or checklist item has the line's full width, with its buttons under it. |
+| 4 | Accounts of one company reads that someone who works in every company changes the rates. A person who can choose All companies is told to. Agents: the catalogue sentence only. |
+| 5 | Turning off or unlinking a Tally connector, turning an old key off, turning off a website key and disconnecting a form each ask first and say what stops. A double press acts once. |
+| 5, the addition | Set up, Make a new key, Turn old key off, Turn off and Publish are offered only while the person acts for all the companies. Otherwise a sentence says to choose All companies, or who can. Links to a company stay. |
+| 6 | A pipeline saved unchanged says so. A WhatsApp update with no template says it is not sent, and focus goes to the box. |
+| 7 | Unsaved outcomes, score rules and a role's changes ask before they are left: by a link, Back, a reload or closing the tab. |
+| 8 | Each control of a role's page keeps clear of the top and bottom bars when the keyboard reaches it. |
+| 9 | Agent runs names its company and lets the person choose another. |
+| 10 | "Mark the Board as told" and "Mark people as told". |
+
+**Already so in the code, not built:**
+- *The four settings pages open at the company chosen at the top* (point 9). A company chosen at the top narrows the request to it, so each page's first company is that one. The Lead sources journey passed on the old build too. For the other three this is read in the code; Lenders has a new journey, run on the new build only. They show no company box when only one company is open.
+- *A changed tick is saved* (point 6). The WhatsApp form already sent it; the journey now checks what is sent.
+
+**Tally, before and after `fix/fu-test-suites` merges.** The screen is the same in both. Before, the server still takes those five commands from a request for one company, so only the screen holds them back. After, the server refuses them too, and a page left open shows its sentence. That branch was read, not merged, so the two have not been run together.
+
+**The two failures in `handover.spec.ts`. Two things I wrote in the early check were wrong:** the menu is not lost, and it is not a race.
+- **"The lost menu" (`:179`):** the menu opens, but the notice "leads moved" lies over its item. The pointer rests on the notice, so the notice never leaves. It depends on how low the row is on the page, which is why it came 25 times in 25 on the old database and never on the fresh one. The journey now waits for the notice to go, as eight others do. I had put the *Move all leads* form back because of this; the form was not the cause.
+- **The missing notice (`:65`):** the handover writes the notice's event while the outbox pass that runs it is under way. A hosted site's minute schedule sends it; locally it waits for the next save by anyone. With nothing else running, the old journey failed and the new one, which saves a second lead, passed.
+- **For the lead, not built:** on a desktop a notice can cover a row's menu for a real person too (the notice's place is a look). And the local outbox pass could look once more after delivering, which would spare every journey this wait.
+
+**Tests:** in `settings-safety.spec.ts`, journeys for points 3, 4, 5 (the addition), 6, 7, 8 and 9; `tally`, `tally-read-again`, `lead-sources` and `privacy` adapted to the questions and new names, with a double press; 5 unit tests (`leaving.test.ts` 3, `pipeline-settings.test.ts` 2).
+
+**Failing before the fix:** the new cases of `settings-safety.spec.ts` and the incident journey ran on the old build, on desktop light and phone: 32 failed and 25 passed. Six of the 32 were my own wrong expectation of a company box on three settings pages; I replaced those cases. **Not run on the old build:** the questions in `tally` and `lead-sources` (they wait for a dialog the old code did not have), the new Lenders case and the tick.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 tasks; `web` again after the last journey edit, clean |
+| `pnpm lint` (whole repository), `format:check`, `copy-lint` | clean |
+| Unit tests, every package | 12 of 12 tasks; contracts 377, db 208, domain 4,252, web 1,759 passed and 1 skipped |
+| `pnpm build`, `js-budget` | pass, no limit raised; the closest are Tally connector 204.9 of 205 kB, Lead sources 209.9 of 210 and a role's page 206.9 of 207 |
+| Journeys, 19 specs, 3 projects, no retries, fresh seed | 306 passed, 13 skipped, 3 failed: one case, my misspelt option. Corrected, that file passed whole (78). The other 18 were not run again, since only that line changed |
+| Pictures | **not compared** |
+| **Security suite, on 54334** | **not green, below** |
+| `check-doc-links.py` | 1 problem: this run file is linked from no document, as the brief left it |
+
+The first unit run found that `docs/data/data-dictionary.md` had been stale since the early check, which changed `docs/05-database.md`. It is regenerated.
+
+**The security suite.** The database was empty when I got it. My first run was wrong: I left out `--concurrency=1`, so three packages ran side by side on it, and I stopped it (06:39 to 06:53). Two whole runs followed, one package at a time, on 54334. The last tested `fafd5b05a`; after it only a journey's one word and `docs/data` changed.
+
+| Package | Last run | Files that failed |
+|---|---|---|
+| db | 2,779 passed, 775 skipped | 12 of 110 |
+| domain | 2,599 passed, 22 failed, 125 skipped | 10 of 180 |
+| web | 746 passed, 4 failed, 3 skipped | 3 of 70 |
+
+- **The 4 failures of the early check** (`alert-counts`, `attendance-review` twice, `search-phone-plan`) **pass in both runs.** They came with the journeys' rows; that includes `search-phone-plan`, which I had only suspected.
+- **Proven to be leftovers:** the 12 db files and the two isolation sweeps in domain stop at `payment_milestones_template_fk`. Three payment milestones written at 06:46, inside the stopped run, hold the fixture's rows. `orchestrator-scan` met a project made at 06:43.
+- **Not proven:** `crm-pipelines`, `projects`, `reconciliation`, `returns`, `schedule`, `inventory`, `inventory-home` and `reader-parity` in domain; `stock-audit-rehearsal` and `sync` in web. They look like leftovers or time limits, but I have not shown it. Three of these files (`schedule`, `inventory`, `stock-audit-rehearsal`) failed only in the last run.
+- In `packages/` this slice changes only `documents.requirement.set`, its contract and its tests; `documents.test.ts` passes in db and domain. That is a reason to expect a clean run, not a clean run. I may not make a database afresh, so this check is the lead's.
+
+**For the lead to run:** the whole suite on a fresh database, and `e2e:snap`. Pictures likely to change: tax rates of one company, Agent runs, Tally connector, a role's page, an incident, and the steps and checklists on a phone.
+
+**Files outside "Files owned", and why:**
+- New in `apps/web/src/components/screens`: `confirm-dialog.tsx` (the questions), `leaving.ts` with its test and `use-leave-guard.ts` (leaving a page), shared by the screens above. `components/projects/name-row.ts`: the phone layout of the two name rows.
+- `apps/web/src/screens/access.ts` (who can choose All companies) and `pipeline-settings.ts` with its test (what is unsaved).
+- `components/tally/tally-releases.tsx` (Publish), and the pages of Tally connector and Tax rates (what the person may do).
+- `e2e/tally`, `tally-read-again`, `lead-sources`, `privacy` and `handover`; `en.json`.
+- Documents: `phase5.md`, `phase6.md`, `08-design-system.md` §6, `incidents.md` §38 and the Agent runs step, `docs/data`.
+
+**Assumptions:**
+- Leaving a role's page through the command palette, by voice or by signing out is not asked about, and a browser without the Navigation API leaves at once on Back.
+- *Make a new key* does not ask: the old key keeps working until it is turned off.
+- Linking and unlinking a Tally company stay open to a person of that company, as `fu-test-suites` has it.
 
 ## Review
