@@ -170,3 +170,6 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 **Not verified:** the app on a real phone, and the token dropped at a real Firebase project (none exists yet; the tests use a stand-in). No journey was run: no web screen changed. No skill was loaded: the brief names none.
 
 ## Review
+
+### 23-12-2026, seat 9, second review: the phone's side
+Under way: the table of findings follows.
