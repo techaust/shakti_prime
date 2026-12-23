@@ -14,6 +14,10 @@ export const PANELS: readonly { theme: Theme; contrast: Contrast }[] = [
 export const panelOf = (theme: Theme, contrast: Contrast) =>
   contrast === 'high' ? (`${theme}-high` as const) : theme;
 
+/** The panel's heading, by its name in the catalogue (`design`). */
+export const headingOf = (theme: Theme, contrast: Contrast) =>
+  contrast === 'standard' ? theme : theme === 'light' ? 'lightHigh' : 'darkHigh';
+
 /** One theme's panel on the pages of the design preview, whatever theme the viewer uses. */
 export async function ThemeFrame({
   theme,
@@ -32,7 +36,7 @@ export async function ThemeFrame({
       className={`theme-${panel} bg-bg text-text border-border flex min-w-0 flex-col gap-8 rounded-xl border p-4 sm:p-6`}
     >
       <h2 id={`design-${panel}`} className="text-h2 tracking-[-0.01em]">
-        {contrast === 'high' ? t(theme === 'light' ? 'lightHigh' : 'darkHigh') : t(theme)}
+        {t(headingOf(theme, contrast))}
       </h2>
       {children}
     </section>

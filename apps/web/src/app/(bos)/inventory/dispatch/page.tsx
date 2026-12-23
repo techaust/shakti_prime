@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { listDispatches, listLapsingDispatches } from '../../../../actions/dispatch';
+import { DispatchList } from '../../../../components/dispatch/dispatch-list';
 import { DispatchTable } from '../../../../components/dispatch/dispatch-table';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
@@ -99,11 +100,18 @@ export default async function DispatchesPage({
         ))}
       </nav>
       {page.ok ? (
-        <DispatchTable
-          rows={page.data.items}
-          caption={t(`views.${view}`)}
-          empty={t(`empty.${view}`)}
-        />
+        <DispatchList
+          key={`${String(entityId)}-${view}-${page.data.items.map((d) => d.id).join(',')}`}
+          initial={page.data}
+          entityId={entityId}
+          view={view}
+        >
+          <DispatchTable
+            rows={page.data.items}
+            caption={t(`views.${view}`)}
+            empty={t(`empty.${view}`)}
+          />
+        </DispatchList>
       ) : (
         <FailureMessage failure={firstFailure(page)} />
       )}
