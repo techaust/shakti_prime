@@ -36,6 +36,9 @@ export type ListFilter = {
 /** The address keeps this for a filter that is on. */
 const ON = '1';
 
+/** No choice is on its way. */
+const NOTHING: Readonly<Record<string, string>> = {};
+
 /** How long the typing rests before the list is searched. */
 const TYPING_REST_MS = 300;
 
@@ -60,29 +63,36 @@ export function ListFilters({
   const params = useSearchParams();
   const note = useId();
 
-  const kept = search === undefined ? '' : (params.get(search.param) ?? '');
+  // What was chosen and is still on its way into the address. It is shown at once, and goes with
+  // every later choice: two quick presses must not undo each other.
+  const [asked, setAsked] = useState<Readonly<Record<string, string>>>(NOTHING);
+  const chosen = (name: string) => asked[name] ?? params.get(name) ?? '';
+  if (asked !== NOTHING && Object.keys(asked).every((n) => (params.get(n) ?? '') === asked[n])) {
+    setAsked(NOTHING);
+  }
+  const ask = (change: Readonly<Record<string, string>>) => {
+    setAsked((before) => ({ ...before, ...change }));
+  };
+  const go = useEffectEvent(() => {
+    if (asked === NOTHING) return;
+    router.replace(addressWith(pathname, params.toString(), asked), { scroll: false });
+  });
+  useEffect(() => {
+    go();
+  }, [asked]);
+
+  const kept = search === undefined ? '' : chosen(search.param);
   const [typed, setTyped] = useState(kept);
   const [seen, setSeen] = useState(kept);
-  // The way back, or "Clear them", changed the address: the box follows it.
+  // The way back, or "Clear them", changed the search: the box follows it.
   if (seen !== kept) {
     setSeen(kept);
     if (searchToKeep(typed, search?.least ?? 0) !== kept) setTyped(kept);
   }
-
-  const go = useEffectEvent((change: Record<string, string>) => {
-    // Read from the address itself: two quick presses must not undo each other.
-    const next = addressWith(pathname, window.location.search, change);
-    router.replace(next, { scroll: false });
-  });
-  const [change, setChange] = useState<Record<string, string> | undefined>();
-  useEffect(() => {
-    if (change !== undefined) go(change);
-  }, [change]);
-
   const find = useEffectEvent(() => {
     if (search === undefined) return;
     const words = searchToKeep(typed, search.least);
-    if (words !== kept) go({ [search.param]: words });
+    if (words !== kept) ask({ [search.param]: words });
   });
   useEffect(() => {
     const rest = window.setTimeout(find, TYPING_REST_MS);
@@ -92,7 +102,7 @@ export function ListFilters({
   }, [typed]);
 
   const names = filters.map((filter) => filter.param);
-  const anyOn = kept !== '' || names.some((name) => params.has(name));
+  const anyOn = kept !== '' || names.some((name) => chosen(name) !== '');
   const short =
     search !== undefined && typed.trim() !== '' && searchToKeep(typed, search.least) === '';
 
@@ -122,9 +132,9 @@ export function ListFilters({
           filter.options === undefined ? (
             <FilterToggle
               key={filter.param}
-              on={params.has(filter.param)}
+              on={chosen(filter.param) !== ''}
               onChange={(on) => {
-                setChange({ [filter.param]: on ? ON : '' });
+                ask({ [filter.param]: on ? ON : '' });
               }}
             >
               {filter.label}
@@ -133,9 +143,9 @@ export function ListFilters({
             <span key={filter.param} className="flex w-auto max-w-52">
               <Select
                 aria-label={filter.label}
-                value={params.get(filter.param) ?? ''}
+                value={chosen(filter.param)}
                 onChange={(event) => {
-                  setChange({ [filter.param]: event.target.value });
+                  ask({ [filter.param]: event.target.value });
                 }}
               >
                 <option value="">{filter.all}</option>
@@ -153,7 +163,7 @@ export function ListFilters({
             variant="ghost"
             onClick={() => {
               setTyped('');
-              setChange(
+              ask(
                 Object.fromEntries(
                   [...names, ...(search === undefined ? [] : [search.param])].map((n) => [n, '']),
                 ),

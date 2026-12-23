@@ -841,7 +841,7 @@ test.describe('text at twice its size', () => {
 test.describe("the person's menu", () => {
   // One person to a project, so that no other project turns the same switch at the same time.
   const PEOPLE = [
-    { project: 'desktop-light', role: 'teleCaller', several: false },
+    { project: 'desktop-light', role: 'projectManager', several: true },
     { project: 'desktop-dark', role: 'teamLead', several: true },
     { project: 'phone', role: 'storeManager', several: false },
   ] as const;
@@ -1018,6 +1018,7 @@ test.describe('the search box and filters of a list', () => {
     await expect(row.getByRole('status')).toHaveText('');
     await row.getByRole('button', { name: 'My orders' }).click();
     await row.getByRole('combobox', { name: 'Company' }).selectOption('Agro Solar Hub');
+    // Two quick choices: the second does not undo the first.
     await expect(page).toHaveURL(/view=parts&find=pump&mine=1&company=agro$/, { timeout: 30_000 });
     await expect(row.getByRole('button', { name: 'My orders', pressed: true })).toBeVisible();
 
