@@ -85,6 +85,7 @@ export * from './dto/quote';
 export * from './dto/quote-suggestion';
 export * from './dto/sales-order';
 export * from './dto/home';
+export * from './dto/home-day';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';
