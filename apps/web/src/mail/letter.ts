@@ -51,10 +51,13 @@ function textForm(letter: Letter): string {
 
 const light = (name: ColorToken): string => colors[name].light;
 
+/** The colour of the words that stand on a coloured ground. */
+const wordsOn = (ground: 'accent'): string => light(`${ground}-fg`);
+
 /** Type for the page: a size of the scale, a line height that grows with a reader's own size. */
-const type = (size: 'h1' | 'h3' | 'body', color: ColorToken, weight: 400 | 600 = 400): string => {
+const type = (size: 'h1' | 'h3' | 'body', color: string, weight: 400 | 600 = 400): string => {
   const { size: px, line } = scale.font[size];
-  return `font-size:${String(px)}px;line-height:${(line / px).toFixed(2)};color:${light(color)};font-weight:${String(weight)};`;
+  return `font-size:${String(px)}px;line-height:${(line / px).toFixed(2)};color:${color};font-weight:${String(weight)};`;
 };
 
 /**
@@ -73,10 +76,10 @@ const PLAIN_TABLE = 'border-collapse:separate;border-spacing:0;';
 
 function htmlForm(letter: Letter, subject: string): string {
   const { from, heading, message, action, more = [], signed, foot } = letter;
-  const paragraph = (text: string, style = type('h3', 'text')): Html =>
+  const paragraph = (text: string, style = type('h3', light('text'))): Html =>
     html`<p style="margin:0 0 16px;${style}">${words(text)}</p>`;
   const list = (lines: readonly string[]): Html =>
-    html`<ul style="margin:0 0 16px;padding:0 0 0 20px;${type('h3', 'text')}">
+    html`<ul style="margin:0 0 16px;padding:0 0 0 20px;${type('h3', light('text'))}">
       ${lines.map((line) => html`<li style="margin:0 0 4px;">${words(line)}</li>`)}
     </ul>`;
   const button =
@@ -95,17 +98,17 @@ function htmlForm(letter: Letter, subject: string): string {
           >
             <a
               href="${action.url}"
-              style="display:inline-block;padding:12px 20px;font-family:${FACES};${type('h3', 'accent-fg', 600)}text-decoration:none;"
+              style="display:inline-block;padding:12px 20px;font-family:${FACES};${type('h3', wordsOn('accent'), 600)}text-decoration:none;"
               >${action.text}</a
             >
           </td>
         </tr>
       </table>
-      ${paragraph(action.note, type('body', 'text-muted'))}`;
+      ${paragraph(action.note, type('body', light('text-muted')))}`;
   const questions = more.map(
     ({ when, answer }) =>
-      html`<h2 style="margin:16px 0 2px;${type('h3', 'text', 600)}">${words(when)}</h2>
-        <p style="margin:0;${type('h3', 'text')}">${words(answer)}</p>`,
+      html`<h2 style="margin:16px 0 2px;${type('h3', light('text'), 600)}">${words(when)}</h2>
+        <p style="margin:0;${type('h3', light('text'))}">${words(answer)}</p>`,
   );
   return html`<!doctype html>
     <html lang="en">
@@ -141,12 +144,14 @@ function htmlForm(letter: Letter, subject: string): string {
                     align="left"
                     style="text-align:left;font-family:${FACES};overflow-wrap:anywhere;word-break:break-word;"
                   >
-                    ${paragraph(from, type('h3', 'text', 600))}
-                    <h1 style="margin:0 0 16px;${type('h1', 'text', 600)}">${words(heading)}</h1>
+                    ${paragraph(from, type('h3', light('text'), 600))}
+                    <h1 style="margin:0 0 16px;${type('h1', light('text'), 600)}">
+                      ${words(heading)}
+                    </h1>
                     ${message.map((part) => (typeof part === 'string' ? paragraph(part) : list(part)))}
                     ${button} ${questions}
-                    ${signed && html`<p style="margin:0;${type('h3', 'text')}">${signed.map((line, i) => html`${i > 0 && html`<br />`}${line}`)}</p>`}
-                    ${foot !== undefined && html`<p style="margin:24px 0 0;padding:16px 0 0;border-top:1px solid ${light('border')};${type('body', 'text-muted')}">${foot}</p>`}
+                    ${signed && html`<p style="margin:0;${type('h3', light('text'))}">${signed.map((line, i) => html`${i > 0 && html`<br />`}${line}`)}</p>`}
+                    ${foot !== undefined && html`<p style="margin:24px 0 0;padding:16px 0 0;border-top:1px solid ${light('border')};${type('body', light('text-muted'))}">${foot}</p>`}
                   </td>
                 </tr>
               </table>
