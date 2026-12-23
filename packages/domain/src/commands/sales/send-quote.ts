@@ -11,7 +11,7 @@ import { lockQuote, quoteRecordOf } from './quote-shared';
 
 /**
  * `sales.quote.send` (docs/03-roadmap-appendix/phase1.md §7.3 and phase2.md §7.1, PRD SAL-05): marks
- * a draft quote as sent to the customer. It needs its PDF, which the render worker attaches after
+ * a draft quote as sent to the customer, and records when (`sent_at`, once). It needs its PDF, which the render worker attaches after
  * the quote is made, and a validity that has not passed (the quote machine's `send` guards).
  * `channel` says how it goes: `recorded` (the default) when the person hands the PDF over
  * themselves, or `whatsapp`, when the company's number sends it on the customer's chat with the
@@ -48,7 +48,12 @@ export const sendQuote = defineCommand({
     }
     await ctx.tx
       .update(schema.quotes)
-      .set({ state: result.to, stateChangedAt: ctx.now, updatedBy: ctx.principal.id })
+      .set({
+        state: result.to,
+        stateChangedAt: ctx.now,
+        sentAt: ctx.now,
+        updatedBy: ctx.principal.id,
+      })
       .where(eq(schema.quotes.id, row.id));
     ctx.audit({
       aggregateType: 'quote',

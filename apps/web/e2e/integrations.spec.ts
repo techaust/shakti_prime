@@ -44,6 +44,14 @@ test.describe('as an Executive', () => {
       await expect(messages.getByText(source, { exact: true })).toBeVisible();
     }
 
+    // What Talk to Shakti costs, beside the assistants' spend and outside its totals.
+    await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 3 })).toBeVisible();
+    await expect(page.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
+    // One company is viewed here, whose figure leaves out talks across several.
+    await expect(
+      page.getByText('Talks across several companies are counted only under All companies.'),
+    ).toBeVisible();
+
     // Locally and in CI no queue is configured, so the check's worker runs in the app itself.
     await page.getByRole('button', { name: 'Check delivery speed' }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Arrived in / })).toBeVisible();
@@ -74,6 +82,19 @@ test.describe('messages from other systems, as an Executive', () => {
     await page.goto('/admin/integrations');
     const failed = dataGrid(page, FAILED_MESSAGES);
     const again = failed.getByRole('button', { name: 'Process again' });
+    const note = page
+      .getByRole('note')
+      .filter({ hasText: /^Some of these messages are not filed under the company/ });
+
+    // These messages are filed under no company: from one company they are read, not handled.
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(note).toBeVisible();
+    await expect(failed.getByText('Facebook and Instagram lead forms').first()).toBeVisible();
+    await expect(again).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    await showCompany(page, 'All companies');
+    await expect(note).toHaveCount(0);
     await expect(again.first()).toBeVisible();
     // The button keeps its visible words as its name and says which message it handles.
     await expect(again.first()).toHaveAccessibleDescription(

@@ -3,7 +3,7 @@ import type { VoicePageMessage, VoiceRoomMessage } from '@shakti/contracts';
 import {
   expect,
   expectNoAxeViolations,
-  hydrated,
+  openVoice,
   projectName,
   signedInAs,
   snap,
@@ -37,6 +37,7 @@ async function fakeRoom(page: Page): Promise<void> {
           window.voiceCommandEmit = handler;
         },
         onConnection: () => undefined,
+        onWeakConnection: () => undefined,
         onSoundBlocked: () => undefined,
         startSound: () => Promise.resolve(),
         send: (message: VoicePageMessage) => {
@@ -74,13 +75,20 @@ async function filed(page: Page, groupId: string): Promise<void> {
 /** Starts a Command talk with no recording. */
 async function startCommand(page: Page): Promise<void> {
   await fakeRoom(page);
-  await page.goto('/voice');
+  const start = await openVoice(page);
   await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
-  const start = await hydrated(page.getByRole('button', { name: 'Start talking' }));
   await page.getByLabel('Tell Shakti what to set up').check();
   await page.getByLabel('No recording').check();
   await start.click();
   await expect(page.getByRole('region', { name: 'Your talk' })).toBeVisible();
+}
+
+/** The worker goes over to the button and typing, as when the speech service fails. */
+async function speechFails(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.voiceCommandEmit?.({ type: 'faults', faults: ['speech'] });
+    window.voiceCommandEmit?.({ type: 'state', state: 'push_to_talk' });
+  });
 }
 
 const card = (page: Page, text: string) => page.getByRole('article').filter({ hasText: text });
@@ -147,6 +155,26 @@ test.describe('as an Executive', () => {
 
 test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
+
+  test('types a request in the talk when speech fails, in a box that says it is one', async ({
+    page,
+  }) => {
+    await startCommand(page);
+    await speechFails(page);
+    const box = page.getByLabel('Type what to set up');
+    await expect(box).toHaveAccessibleDescription(
+      'What you type here is a task for Shakti, just like what you say. Nothing is done until you tap Confirm.',
+    );
+    await expectNoAxeViolations(page);
+    const words = 'Neha ko kal das baje callback ke liye bolo';
+    await box.fill(words);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    // The words go into the talk, whose worker answers them as it answers speech.
+    await expect
+      .poll(() => page.evaluate(() => window.voiceCommandSent))
+      .toEqual([{ type: 'text', text: words }]);
+    await expect(box).toHaveValue('');
+  });
 
   test('confirms a lead given to a person', async ({ page }) => {
     const project = projectName();

@@ -39,6 +39,7 @@ import {
   previewExpenseReimbursement,
   readExpenseClaim,
 } from '../../src/queries/finance/expense-approval';
+import { getMyExpenses } from '../../src/queries/finance/expenses';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
@@ -439,6 +440,133 @@ describe('finance.expense.claim.reject', () => {
       claimTotal: '120.00',
       rejectionReason: 'The bill is for a personal trip',
     });
+  });
+});
+
+describe('a claim turned down, made again with its receipts', () => {
+  /** The claim's lines as the web copies them into a new claim: new lines, the same receipts. */
+  const copyOf = (claim: ExpenseClaimDto) => ({
+    id: newId(),
+    entityId: E,
+    lines: claim.lines.map((l) => ({
+      id: newId(),
+      category: l.category,
+      spentOn: l.spentOn,
+      amount: l.amount,
+      description: l.description,
+      receiptFileId: l.receiptFileId,
+      projectId: l.projectId,
+    })),
+  });
+  const turnDown = (claim: { id: string }) =>
+    run(gm.principal, rejectExpenseClaim, { ...decide(claim), reason: 'The wrong job was named' });
+
+  it('takes the receipts again, and the claim turned down still shows them', async () => {
+    const first = await submitted(claimant, [{ amount: '410.00', projectId: project }, {}]);
+    await turnDown(first);
+    const copy = copyOf(first);
+    const again = await run<ExpenseClaimDto>(claimant.principal, createExpenseClaim, copy);
+    expect(again).toMatchObject({ state: 'draft', total: '530.00' });
+    expect(again.lines.map((l) => l.receiptFileId).sort()).toEqual(
+      first.lines.map((l) => l.receiptFileId).sort(),
+    );
+    const sent = await run<ExpenseClaimDto>(claimant.principal, submitExpenseClaim, decide(copy));
+    expect(sent.state).toBe('submitted');
+    // The one turned down stays as it was sent, for its person and its approvers.
+    const mine = await asPrincipal(claimant.principal, (context) => getMyExpenses(context));
+    const old = mine.claims.find((c) => c.id === first.id);
+    expect(old).toMatchObject({ state: 'rejected', total: '530.00' });
+    expect(old?.lines).toEqual(first.lines);
+    expect(mine.progress.find((p) => p.claimId === first.id)?.rejectionReason).toBe(
+      'The wrong job was named',
+    );
+    const seen = await asPrincipal(gm.principal, (context) =>
+      readExpenseClaim(context, decide(first)),
+    );
+    expect(seen.lines.map((l) => l.receiptFileId).sort()).toEqual(
+      first.lines.map((l) => l.receiptFileId).sort(),
+    );
+  });
+
+  it('never puts a receipt on two claims that could both be paid', async () => {
+    const first = await submitted(claimant);
+    // Waiting, approved by the manager, approved for payment: the receipt stays with its claim.
+    for (const step of [
+      () => Promise.resolve(),
+      () => run(gm.principal, managerApproveExpenseClaim, decide(first)),
+      () => run(accounts.principal, accountsApproveExpenseClaim, decide(first)),
+    ]) {
+      await step();
+      expect(await failure(claimant.principal, createExpenseClaim, copyOf(first))).toMatchObject({
+        code: 'conflict',
+        reason: 'expense_receipt_used',
+      });
+    }
+
+    const second = await submitted(claimant);
+    await turnDown(second);
+    // Copied twice at once (two windows): one copy has the receipt, the other is refused.
+    const copies = await Promise.allSettled([
+      run(claimant.principal, createExpenseClaim, copyOf(second)),
+      run(claimant.principal, createExpenseClaim, copyOf(second)),
+    ]);
+    expect(copies.filter((c) => c.status === 'fulfilled')).toHaveLength(1);
+    expect(await failure(claimant.principal, createExpenseClaim, copyOf(second))).toMatchObject({
+      code: 'conflict',
+      reason: 'expense_receipt_used',
+    });
+  });
+
+  it('copies once when the same copy is sent twice', async () => {
+    const first = await submitted(claimant);
+    await turnDown(first);
+    const copy = copyOf(first);
+    const [a, b] = [
+      await run<ExpenseClaimDto>(claimant.principal, createExpenseClaim, copy),
+      await run<ExpenseClaimDto>(claimant.principal, createExpenseClaim, copy),
+    ];
+    expect(b).toEqual(a);
+  });
+
+  it('is only the person’s own: a colleague cannot claim the receipt', async () => {
+    const first = await submitted(claimant);
+    await turnDown(first);
+    for (const who of [engineer, gm]) {
+      expect(await failure(who.principal, createExpenseClaim, copyOf(first))).toMatchObject({
+        code: 'not_found',
+        reason: 'expense_receipt_missing',
+      });
+    }
+  });
+});
+
+describe('My expenses', () => {
+  it('lists only the caller’s own claims, an approver’s and the Executive’s included', async () => {
+    const claim = await submitted(claimant);
+    const executive = await person('executive', 'fn5 executive');
+    for (const who of [gm, accounts, executive, engineer]) {
+      const mine = await asPrincipal(who.principal, (context) => getMyExpenses(context));
+      expect(mine.claims.map((c) => c.id)).not.toContain(claim.id);
+      expect(mine.progress.map((p) => p.claimId)).not.toContain(claim.id);
+    }
+    const own = await asPrincipal(claimant.principal, (context) => getMyExpenses(context));
+    expect(own.claims.map((c) => c.id)).toContain(claim.id);
+  });
+
+  it('names the job of an old claim once the job is over', async () => {
+    const over = await newProject(gm.principal.id, engineer.principal.id);
+    await submitted(engineer, [{ projectId: over }]);
+    // The project's own commands are not this suite's: its state is set past its guard.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set state = 'cancelled', cancel_reason = 'fn5 suite'
+                  where id = ${over}`;
+      }),
+    );
+    const mine = await asPrincipal(engineer.principal, (context) => getMyExpenses(context));
+    expect(mine.projects.map((p) => p.id)).not.toContain(over);
+    expect(mine.claimedProjects.find((p) => p.id === over)?.projectNo).toMatch(/^FN5\/PRJ/);
   });
 });
 

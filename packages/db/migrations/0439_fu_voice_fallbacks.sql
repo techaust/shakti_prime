@@ -1,0 +1,8 @@
+ALTER TABLE "provider_calls" ADD COLUMN "transcript_failure" text;--> statement-breakpoint
+ALTER TABLE "provider_calls" ADD COLUMN "transcript_failed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "provider_calls" ADD COLUMN "transcript_requested_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "provider_calls" ADD COLUMN "summary_claim_id" uuid;--> statement-breakpoint
+ALTER TABLE "provider_calls" ADD COLUMN "summary_claimed_until" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "provider_calls" ADD CONSTRAINT "provider_calls_transcript_failure_check" CHECK ("provider_calls"."transcript_failure" is null or "provider_calls"."transcript_failure" in ('service_unavailable', 'timed_out', 'unreadable', 'day_limit', 'switched_off', 'too_long', 'not_wav', 'recording_gone'));--> statement-breakpoint
+ALTER TABLE "provider_calls" ADD CONSTRAINT "provider_calls_transcript_failed_check" CHECK (("provider_calls"."transcript_failure" is null) = ("provider_calls"."transcript_failed_at" is null) and ("provider_calls"."transcript_failure" is null or ("provider_calls"."status" = 'completed' and "provider_calls"."transcript_file_id" is null)) and ("provider_calls"."transcript_requested_at" is null or "provider_calls"."status" = 'completed'));--> statement-breakpoint
+ALTER TABLE "provider_calls" ADD CONSTRAINT "provider_calls_summary_claim_check" CHECK (("provider_calls"."summary_claim_id" is null) = ("provider_calls"."summary_claimed_until" is null) and ("provider_calls"."summary_claim_id" is null or "provider_calls"."status" = 'completed'));
