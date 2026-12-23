@@ -258,4 +258,12 @@ No other open branch redefined `app.leave_requests_guard()`, `app.unavailability
 
 ## Report
 
+### State, 23-12-2026, seat 19, lane 680 (not the early check yet)
+Points 1 to 6a below the screens are built and pushed at `aa7164fed`. No screen has been changed.
+
+- **The full security suite ran on `aa7164fed`**, on a fresh database, every package, and **failed**: db 3611 passed; web 818 passed, 3 skipped; domain 2900 passed, 1 failed.
+- **The failure:** `packages/domain/tests/commands/salary-sheets.test.ts`, "leave cancelled after the month's sheet was made", 3 paid leave days where the test expects 2. Probable cause, still to be proven: the file works in a random year, and my test counts on no Sunday lying between the last two working days of January. A Sunday inside a leave is a day of leave on the sheet (design §7.4: leave comes before a day off), so the sheet would be right and the fixed number in the test wrong.
+- **Running on `aa7164fed`:** the whole repository's typecheck, lint, format check, copy-lint and unit suites. The test is not touched until they end.
+- **Then:** prove the cause for each weekday the month can end on, correct the test without loosening it, and ask for a fresh database for a full run on the corrected commit.
+
 ## Review
