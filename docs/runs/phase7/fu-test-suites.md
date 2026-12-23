@@ -331,3 +331,41 @@ Reviewed at `56eb032b1` against `main` `ae5d8a047`. **One high finding blocks th
 - **Points 1 to 6 beyond the leak** were read, not proved again: the other breaking proofs, the times for `listHubs` and the 50 loaded runs are the report's own. The second review covers them.
 
 My temporary test, and the hubs and the phone it made, are removed. Test principals and audit rows stay in this slot's database, as the suites leave theirs.
+
+### 23-12-2026, seat 17 (lane 518), the second review (the tests): done
+
+Reviewed at `56eb032b1`. **Two high findings, so it does not merge yet:** the domain unit suite fails, and part of the Phase 5 sweep cannot see a missing role check. Both are fixes in test files. I found no fault in the migration, the policies or the commands, and no definer the sweep covers is open today.
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix |
+|---|---|---|---|---|---|
+| 1 | High, *confirmed* | `packages/domain/tests/commands/inventory.test.ts`, the helper `run()` (commit `9bebe7457`) | The domain unit suite fails on the branch: 4,251 of 4,252 pass. `run()` now names `createHub`, so `refusal-coverage.test.ts` counts every case that calls it as a case of `inventory.hub.create`, and says the command no longer needs its reviewed reason. With the file as it was before that commit, the check passes. The Report's 4,252 were counted at `21614f3a0`, before that commit | The required checks fail and the pull request cannot merge. Taking the entry out of the list instead would hide that the command has no wrong-company case | Keep `createHub` out of `run()`: compare in a small function beside it (the check reads only the helpers a case calls itself), or call `removeHubAtEnd()` where a hub is made |
+| 2 | High, *confirmed* | `packages/db/tests/security/phase5-isolation.test.ts`, `refusedOrNothing()` and the control case | A definer whose control answers nothing passes, and an answer of nothing also counts as a refusal. For 29 of the 100 Phase 5 definers the two look the same, so the sweep cannot see their check go. `app.expense_claim_cost_entries()` has the same hole by another way: its refusal for the claim's state is also `42501`. The brief asks that every changed case fails when its rule is broken | I took the role check out of 18 of them at once (the sign-in check left in): all 352 cases of the three sweeps passed. The other db suites catch 13 of the 18. Nothing in the db suite notices for `attach_proforma_pdf`, `attendance_selfies_due`, `drop_attendance_selfie`, `recon_commission` and `recon_milestones_fall_due`. No definer is open today: on the slice's code each refuses aloud | Where the control answers nothing, count only `42501` as the refusal, and for `expense_claim_cost_entries` do not count the refusal `PAST_GUARD` names in the role cases. On the clean database every such call already gives `42501`, but for `app.tally_require_admin()` in the company 2 case, whose answer is always empty. I tried this rule: the file's 139 cases pass, and with the 18 checks removed 26 of them fail |
+| 3 | Medium, *confirmed*, older than the slice | `packages/db/tests/security/phase4-sweep.test.ts`, the control case | The control accepts any answer, also of nothing: 38 of its 74 definers answer nothing, and nothing requires them to refuse aloud | With `app.has_perm()` always true, 42 of 73 definers show no failure in the refusal cases; some of those hold another check | A follow-up: the rule of finding 2 there too |
+| 4 | Low, *plausible* | `phase5-isolation.test.ts`, the company 2 case | It asks as Accounts, an Executive and the connector, never as the workers, so the company line of the definers only the platform calls is not reached | With `app.entity_ids()` always every company, 13 platform definers still refuse on the permission, so the case says nothing of their company line | A follow-up: add the workers in company 2 |
+| 5 | Low, *confirmed* | `apps/tally-connector/test/sync.test.ts`, the 60-second limit | The brief allows it, but the file does not read the source, and its slowest case took 2 seconds with six busy processes beside it. The wait is long enough to hide a fault the old limit caught | With the reader made to ignore the test's settings and pause a second between Tally's answers, 19 of 22 cases still pass, one after 49 seconds. At 5 seconds, 21 fail | Set 10 seconds in this file |
+
+**Broken once, and seen to fail** (each restored; the functions, policies, grants and roles compared equal to the slice's afterwards):
+- The five Tally definers without the group check: their five cases, the company 2 case and the release case in `tally-releases.test.ts`.
+- The `feature_flags` policies as they were: its case.
+- `readonly_reporter` given a policy on `proformas`, a grant on `tally_vouchers` and `app.recon_waiting()`: both signed-in cases and both catalogue cases. Given `app.target_actuals()`: the `targets.test.ts` case.
+- `expected_qty` granted to `app_user`: both of its cases. `app.stock_count_review()` raising `22023`: the control, every principal's case and the holder case.
+
+- `app.subsidy_applications_guard()` counting the server's day (sessions at UTC-12): two cases fail, and none of the 19 in the suite as it was. Letting India's tomorrow through: one fails.
+- The Tally commands and `admin.flag.set` without their own refusal, the database's left in: three cases fail. The five definers without theirs, the commands' left in: the domain cases pass, so each layer has its own proof.
+- The stock fixture removing nothing: both of its cases fail.
+
+**India's day:** the five db files (279 cases) pass at 07:42 UTC, where the server's day is India's, and again with the database's sessions set to UTC-12, where the server's day was one behind India's, as it is after 18:30 UTC. `sync-exit.test.ts` passed in the web suite on the first side only: setting the app's clock back alone parts it from the database's, and another of its steps then fails. For the second side there is the builder's run at 23 UTC.
+
+**The stock fixture:** no hub, bin, movement or serial is left by the stock files and `inventory.test.ts`, by a count of every table before and after. No removal reaches a partitioned table, a customer or an order. After the whole domain suite the only fixture hubs were the ones my own break had left.
+
+**Point 5:** 25 loaded runs of `lead-anonymise-complete.test.ts` passed. The marker `zqxc894664ic` stops the set-up as the Report says, and the outcome is now shown.
+
+**Point 6:** the limit set in the file does apply (a case of 6 seconds passes). The other three files take under 0.2 seconds loaded, so 60 seconds hides nothing there today. A masking pattern that costs the square of the length fails all five cases, at 13.5 to 15.6; the old case passed it. 20 loaded copies of the file passed.
+
+**Counts, by listing the cases of each changed file before and after:** db 163 to 168 (tables of cases counted once), domain 62 to 65 and two in the new `stock-fixture.test.ts`; web and the other unit files the same. Two names went, each for a stricter case in its place: "reaches past its guard" and "masks 50,000 characters". Nothing is skipped, and no vitest config changed.
+
+**Suites on the slice's code:** db 3,564 passed; domain 2,747 passed; web 750 passed, 3 skipped; unit tests db 208, contracts 377, connector 148 (1 skipped), web 1,747 (1 skipped), domain 4,251 and 1 failed (finding 1).
+
+**Journeys not run:** `tally.spec.ts`, `tally-releases.spec.ts` and `tally-read-again.spec.ts` use the changed commands. By reading, their Executive holds all four companies and picks none, so acts for the whole group.
+
+**Not done:** a wide search for the same gap elsewhere, the `listHubs` timings, and typecheck, lint and build, which the Report gives. Every break was undone: the database's functions, policies, grants, triggers and roles compare equal to the slice's, and only this file changed.
