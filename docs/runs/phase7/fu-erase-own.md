@@ -60,9 +60,9 @@ A person asks for their data to be erased. When theirs is the only person on the
 **Proven** (each case reads every text, list and JSON column of the database back)
 - `shared-erasure.test.ts`, 21 cases: two people typed on one customer, joined, in a chain; a family on one phone; the same name twice; an order cancelled, kept for tax, and followed by another; a tax record; two requests at once; a request during a join; the choice; the other person's copy.
 - `privacy-items.test.ts`, 5 cases: who may run each definer, no writing around them, and no closing while something waits.
-- Seen to fail first: with the old functions put back in the database (their answer given an empty `waiting`, so that no case failed on its shape alone), 17 of the 21 and 2 updated cases of `joined-erasure.test.ts` failed on what was erased or told. The four that passed on the old functions hold what must not change or the choice's own refusals.
+- Seen to fail first: with the old functions put back in the database (their answer given an empty `waiting`, so that no case failed on its shape alone), 17 of the 21 and 2 updated cases of `joined-erasure.test.ts` failed on what was erased or told. Four passed on them: two test only the new query and command (words that name somebody else, and who may choose), and two ask what the old erasure did as well (a shared chat erased when chosen, and two requests at once).
 - Found by the tests and fixed: a copy listed an enquiry of a person erased before, on a customer joined into the reader's.
-- Expectations changed by intent, none dropped: `joined-erasure.test.ts` (6), `privacy.test.ts` (1), `privacy-coverage.test.ts` (1), and the register's `coverage.test.ts` (1).
+- Expectations changed by intent, none dropped: `joined-erasure.test.ts` (5, one of them the case seat 7 added today for what stays on a shared customer), `privacy.test.ts` (1), `privacy-coverage.test.ts` (1), and the register's `coverage.test.ts` (1).
 
 **Plans:** `privacy-explain.ts`, a customer with 100 leads, 500 notes and 200 tasks beside about 15,000 other notes: 800 records asked about in 324 ms. The classification reads by index wherever one is needed; with sequential scans off, none is left.
 
