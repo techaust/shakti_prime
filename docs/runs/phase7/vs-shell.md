@@ -410,9 +410,65 @@ Part one, points 2 to 9, is built: the frame of every staff page. The brief name
 - Two quick filters undid each other, and fast typing lost letters (found by the new journey, before any list uses the row).
 - The company change and Sign out handled no lost answer; now a message says so and the page stays.
 - A message over the phone's sheet could not be pressed, and the phone's menu did not give the focus back.
+- The search box gave the focus back to nothing when it closed (`packages/ui/src/command-palette.tsx`, part two's file: this one mend only).
+- A date broke at its hyphens in a narrow column, as in the Activity log beside the settings list; now only the time goes below it (`components/date-time.tsx`).
+- `/leads` was over its HTML limit for a tele-caller. The limit stays; the page sends fewer words: only the names in the person's own menu (`menuWords()`), the sign-in forms' words on the profile page alone, and the words of the board and the two lead forms on their own pages (`PAGE_WORDS`).
 
-**Checks (being filled in)**
-- `pnpm lint`, whole, on `b92c5aeac`: clean.
-- `pnpm test:security`, whole, once, on a fresh database: db 3,799, domain 3,007, web 832 passed and 3 skipped (none of them mine).
+**4. Beside the drawing**
+
+Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
+- **Orders, Stock, Leads, the board and `/settings`** as an Executive or a Team Lead, light and dark; **a flat menu** as a tele-caller, light and dark, and as a Field Engineer on the phone.
+- **The menu** open, folded with its hover name, and on a low screen; the phone's sheet; the company list; the person's menu of an Executive, a tele-caller and a Store Manager.
+- **The settings** beside Shifts, Offices (1100 px, with the way back), the Activity log, Roles and the role editor.
+- **The strained states:** 320 px; text at twice its size at 320, 400 px and on the desktop; a long company name with 99+ waiting; a long person's name; stronger contrast in light and dark; no signal while the company list and the person's menu open; the question before unsaved work, over the phone's sheet.
+
+| Differs from the drawing | Why |
+|---|---|
+| The current line has a ring of the strong border | the drawing's own is under 3:1 |
+| Settings and the person stand at the foot, always in sight | with every area open they left the screen |
+| Collapse menu is kept | people have it today, and nothing said to take it away |
+| Taking new leads is a menu item with "On" or "Off" in words, one for each company | a switch inside a menu has no keyboard pattern; a person of two companies has two answers |
+| No line "the order stays open" in the company list | it would be untrue for a record of another company |
+| The words of the search box are fu-shell-search's | part two's |
+| The phone bar's names are 12 px, at most 3.75 % of the screen's width | with doubled text they stay whole at 320 px |
+| The bar's current place has a line at its top | the colour alone would say it |
+| A count stands at the icon's corner in the top bar | the drawing's place pushed the search box at two digits |
+| The page keeps its own title beside the settings list | the lead's answer 6, until vs-settings |
+| Hubs and bins, and Who takes leads, are not in the settings | no such screens yet; each line comes with its slice (the lead's answer 2). Teams' line comes with fu-teams |
+| At 320 px with doubled text the company shows as its icon | its name is in the button's words and in the list |
+
+**5. The 10/10 checklist**
+
+| Point | |
+|---|---|
+| 1 Tokens and parts | the kit's parts and tokens; four sizes added to the tokens. No value of its own but the phone bar's 3.75 % |
+| 2 Layout | one frame and one page header; `/settings` is the settings kind |
+| 3 Actions | the header's places; the phone's bar for them |
+| 4 Menu | each role's menu as the lead confirmed it; every screen has a way in |
+| 5 Words and states | copy-lint clean; loading, failed and empty seen |
+| 6 Accessibility | axe on each state of `shell.spec.ts`, targets of 44 px on the phone, focus back after every part that closes; nothing is dragged |
+| 7 Weight | 138 pages within their limits. **`/settings` is a new page and has a new line, 183 kB, by the file's own rule: it needs the owner's `checks-ok`.** No other limit rose. Lighthouse was not run: it is an action of CI and is not installed here; it reads `/` and `/sign-in` only |
+| 8 Journeys | `shell.spec.ts`. **The pictures are the prep's**, so the ones on the branch are out of date |
+| 9 Drawing | section 4 |
+| 10 Critique | the skill is not in this session, so by the audit's nine questions, and by the builder's own eyes: 9. What keeps it from 10: seven areas read long for an Executive until Home leads the day; the pages inside the frame still have their old headers; the filter row has no list yet |
+
+**6. Weight**
+- The menu's HTML for an Executive: 14.7 kB before compression, 40 kB before the slice.
+- `/leads` for a tele-caller, right after the seed and before any journey: **48.1 kB** with 16 leads (limit 55).
+- **It grows with the leads:** with 42 it weighed 55.7 kB, over the limit, so a full first page of 50 does not fit. The limit's own reason says it leaves room for one. The table's rows are drawn twice, as a table and as cards, and the list's data is sent beside them; and the 955 error sentences are 27 kB of every staff page. Both were so before this slice, which made the page lighter. A follow-up for the lead: send the error sentences only when one is needed.
+
+**7. Decisions the brief did not settle**
+- `/leads` pages: the words of one page alone are sent by that page, and `addWords()` joins them to the group its layout sent.
+- Whoever holds `audit.read` or `help.feedback.read` gets the names of all screens, since those lists name any screen.
+- fu-settings-safety was taken in at `e2886ba98`, its last change of code, because it mends the sign-in page's weight and the focus after leaving a claim. What it pushed later is pictures and its report.
+- `main` was last taken in at `809114a64`. **`main` at `e5d2ea37d` (#472) is left to the prep.** It conflicts in three files: `docs/08-design-system.md`, `packages/ui/src/cn-classes.ts` and `tools/copy-lint/copy-lint.config.json`.
+- Found, not mine: on Offices the company select's arrow stands far from its box (vs-settings).
+- Early in the lane I once stopped servers by name rather than by process id. Only this worktree's app was running then, as far as I know; since then I stop my own by id.
+
+**8. Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, on a fresh database, on `b92c5aeac` | db 3,799, domain 3,007, web 832 passed; 3 skipped (none of them mine) |
 
 ## Review
