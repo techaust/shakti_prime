@@ -8,6 +8,7 @@ import {
   type SttEvent,
 } from '@shakti/voice';
 import { describe, expect, it } from 'vitest';
+import { BosError } from './bos-client';
 import { said } from './prompts';
 import { fakeRoom } from './room';
 import {
@@ -279,8 +280,16 @@ describe('a spoken turn', () => {
   });
 });
 
-describe('when the network drops', () => {
-  it('falls back to push-to-talk and typed questions, and still answers', async () => {
+/** The faults the page was last told of. */
+const lastFaults = (room: ReturnType<typeof fakeRoom>): string[] => {
+  const told = room.sent.filter((m) => m.type === 'faults');
+  return told.at(-1)?.faults ?? [];
+};
+const saidAloud = (room: ReturnType<typeof fakeRoom>, line: string): boolean =>
+  room.sent.some((m) => m.type === 'caption' && m.speaker === 'shakti' && m.text === line);
+
+describe('when the speech service fails', () => {
+  it('falls back to push-to-talk and typed questions, never blames the network, and still answers', async () => {
     const stt = fakeStt();
     const asked: string[] = [];
     const responder: Responder = {
@@ -295,12 +304,9 @@ describe('when the network drops', () => {
     stt.fail();
     await settle();
     expect(room.sent).toContainEqual({ type: 'state', state: 'push_to_talk' });
-    expect(room.sent).toContainEqual({
-      type: 'caption',
-      speaker: 'shakti',
-      text: said('voice_network_weak'),
-      final: true,
-    });
+    expect(lastFaults(room)).toContain('speech');
+    expect(lastFaults(room)).not.toContain('network');
+    expect(saidAloud(room, said('voice_network_weak'))).toBe(false);
     // A typed question is a turn like a spoken one.
     room.page({ type: 'text', text: 'Aaj kitne lead aaye?' });
     await settle();
@@ -315,12 +321,104 @@ describe('when the network drops', () => {
     stt.emit({ type: 'final', text: 'aur kal?', languageCode: 'hi-IN', atMs: 5 });
     await settle();
     expect(asked).toEqual(['Aaj kitne lead aaye?', 'aur kal?']);
+    // Words came through, so it works again.
+    expect(lastFaults(room)).not.toContain('speech');
+  });
+
+  it('says so again when the button is held and the service is still down', async () => {
+    const { room } = start({ stt: fakeStt({ failOpen: true }).stt });
+    await settle();
+    expect(lastFaults(room)).toContain('speech');
+    room.page({ type: 'push_to_talk', held: true });
+    await settle();
+    expect(lastFaults(room)).toContain('speech');
+    expect(saidAloud(room, said('voice_network_weak'))).toBe(false);
   });
 
   it('starts in push-to-talk when no speech service is set up', async () => {
     const { room } = start({ stt: undefined });
     await settle();
     expect(room.sent).toContainEqual({ type: 'state', state: 'push_to_talk' });
+    expect(lastFaults(room)).toContain('speech');
+  });
+});
+
+describe('when the connection of the person stays weak', () => {
+  it('says that, aloud too, and goes on with the button and typed questions', async () => {
+    const stt = fakeStt();
+    const { tts } = fakeTts(manualClock());
+    const asked: string[] = [];
+    const responder: Responder = {
+      respond: (text) => {
+        asked.push(text);
+        return Promise.resolve({});
+      },
+    };
+    const { room } = start({ responder, stt: stt.stt, tts });
+    await settle();
+    expect(lastFaults(room)).toEqual([]);
+    room.page({ type: 'weak_connection' });
+    await settle();
+    expect(room.sent).toContainEqual({ type: 'state', state: 'push_to_talk' });
+    expect(lastFaults(room)).toEqual(['network']);
+    expect(saidAloud(room, said('voice_network_weak'))).toBe(true);
+    // The open stream was settled, and its closing late is not the speech service failing.
+    expect(stt.ended()).toBe(1);
+    stt.fail();
+    await settle();
+    expect(lastFaults(room)).toEqual(['network']);
+    room.page({ type: 'push_to_talk', held: true });
+    await settle();
+    expect(stt.streams).toHaveLength(2);
+    stt.emit({ type: 'final', text: 'aaj ki sales?', languageCode: 'hi-IN', atMs: 5 });
+    await settle();
+    expect(asked).toEqual(['aaj ki sales?']);
+    // Told twice, it says it once.
+    room.page({ type: 'weak_connection' });
+    await settle();
+    expect(room.sent.filter((m) => m.type === 'faults')).toHaveLength(1);
+  });
+});
+
+describe('when another service fails', () => {
+  it('tells the page the answers cannot be spoken, and goes on in captions', async () => {
+    const tts: StreamingTextToSpeech = {
+      vendor: 'fake',
+      open: () => Promise.reject(new Error('vendor said 503 oops')),
+    };
+    const { room } = start({ stt: fakeStt().stt, tts });
+    await settle();
+    expect(lastFaults(room)).toEqual(['voice']);
+    expect(saidAloud(room, said('voice_greeting_ask'))).toBe(true);
+    expect(JSON.stringify(room.sent)).not.toContain('oops');
+  });
+
+  it('tells the page the answering service failed until it answers, but not for a refusal', async () => {
+    const outcomes: (Error | undefined)[] = [
+      new BosError(429, 'rate_limited', 'ask_person_cap_reached'),
+      new Error('fetch failed: vendor said 503 oops'),
+      undefined,
+      new BosError(200, 'integration_unavailable'),
+    ];
+    const responder: Responder = {
+      respond: () => {
+        const next = outcomes.shift();
+        return next === undefined ? Promise.resolve({}) : Promise.reject(next);
+      },
+    };
+    const { tts } = fakeTts(manualClock());
+    const { room } = start({ responder, stt: fakeStt().stt, tts });
+    await settle();
+    const seen: string[][] = [];
+    for (let i = 0; i < 4; i += 1) {
+      room.page({ type: 'text', text: 'Aaj kitne lead aaye?' });
+      await settle();
+      seen.push(lastFaults(room));
+    }
+    expect(seen).toEqual([[], ['reply'], [], ['reply']]);
+    expect(saidAloud(room, said('voice_answer_failed'))).toBe(true);
+    expect(saidAloud(room, said('voice_network_weak'))).toBe(false);
+    expect(JSON.stringify(room.sent)).not.toContain('oops');
   });
 });
 

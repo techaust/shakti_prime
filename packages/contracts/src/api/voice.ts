@@ -229,6 +229,15 @@ export const VOICE_STATES = ['listening', 'thinking', 'speaking', 'push_to_talk'
 export const VoiceStateSchema = z.enum(VOICE_STATES);
 export type VoiceState = z.infer<typeof VoiceStateSchema>;
 
+/**
+ * What is wrong in a talk that goes on, each with its own sentence on the page: `speech`, the
+ * service that turns speech into text; `voice`, the one that speaks the answers; `reply`, the
+ * service that answers; `network`, the person's own weak connection, which the page measures.
+ */
+export const VOICE_FAULTS = ['speech', 'voice', 'reply', 'network'] as const;
+export const VoiceFaultSchema = z.enum(VOICE_FAULTS);
+export type VoiceFault = z.infer<typeof VoiceFaultSchema>;
+
 /** Why a session ended, as the page says it. */
 export const VOICE_END_REASONS = ['time_up', 'day_limit', 'ended', 'failed'] as const;
 
@@ -246,7 +255,8 @@ export type VoiceDraft = z.infer<typeof VoiceDraft>;
 
 /**
  * What the worker sends the page (`VOICE_DATA_TOPIC`): captions as the words come, the light,
- * Ask's cited records, Teach's drafts, a Command filing's group, the minutes left and the end.
+ * what is wrong (every fault standing now, none when all is well), Ask's cited records, Teach's
+ * drafts, a Command filing's group, the minutes left and the end.
  * Captions are Roman script.
  */
 export const VoiceRoomMessage = z.discriminatedUnion('type', [
@@ -259,6 +269,12 @@ export const VoiceRoomMessage = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('state'), state: VoiceStateSchema }).strict(),
+  z
+    .object({
+      type: z.literal('faults'),
+      faults: z.array(VoiceFaultSchema).max(VOICE_FAULTS.length),
+    })
+    .strict(),
   z.object({ type: z.literal('cards'), cards: z.array(AskSourceLabelDto).max(50) }).strict(),
   z.object({ type: z.literal('draft'), draft: VoiceDraft }).strict(),
   // VC1: a spoken request was filed; the page reads the group's proposals itself, under the
@@ -272,12 +288,14 @@ export const VoiceRoomMessage = z.discriminatedUnion('type', [
 export type VoiceRoomMessage = z.infer<typeof VoiceRoomMessage>;
 
 /**
- * What the page sends the worker: a typed question when the network is too weak for speech,
- * push-to-talk, held while the person speaks, and, in Teach, the person's ask for the drafts.
+ * What the page sends the worker: a typed question when speech does not work, push-to-talk, held
+ * while the person speaks, the person's connection staying weak (as their browser measures it),
+ * and, in Teach, the person's ask for the drafts.
  */
 export const VoicePageMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string().trim().min(1).max(2_000) }).strict(),
   z.object({ type: z.literal('push_to_talk'), held: z.boolean() }).strict(),
+  z.object({ type: z.literal('weak_connection') }).strict(),
   z.object({ type: z.literal('make_drafts') }).strict(),
 ]);
 export type VoicePageMessage = z.infer<typeof VoicePageMessage>;
