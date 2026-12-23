@@ -4,10 +4,7 @@ import type { DealerCreditPageDto, DealerCreditRowDto } from '@shakti/contracts'
 import {
   Button,
   DataGrid,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  DeferredMenu,
   EmptyState,
   Field,
   Select,
@@ -156,39 +153,49 @@ export function DealerCreditScreen({
       align: 'end',
       cell: (r) => (
         // Not modal, so the dialog it opens takes focus cleanly when the menu closes.
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild ref={places.ref(r.accountId)}>
-            <Button variant="ghost" size="icon" aria-label={common('rowActions', { name: r.name })}>
+        <DeferredMenu
+          modal={false}
+          failed={common('openFailed')}
+          trigger={
+            <Button
+              ref={places.ref(r.accountId)}
+              variant="ghost"
+              size="icon"
+              aria-label={common('rowActions', { name: r.name })}
+            >
               <Ellipsis aria-hidden />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() => {
-                ask('terms', r);
-              }}
-            >
-              {t('setTerms')}
-            </DropdownMenuItem>
-            {/* TC3: a dealer whose ledger Tally holds takes its outstanding from Tally (question 11). */}
-            {r.fromTally ? null : (
-              <DropdownMenuItem
+          }
+        >
+          {(menu) => (
+            <>
+              <menu.DropdownMenuItem
                 onSelect={() => {
-                  ask('outstanding', r);
+                  ask('terms', r);
                 }}
               >
-                {t('enterOutstanding')}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem
-              onSelect={() => {
-                ask('history', r);
-              }}
-            >
-              {t('history')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                {t('setTerms')}
+              </menu.DropdownMenuItem>
+              {/* TC3: a dealer whose ledger Tally holds takes its outstanding from Tally (question 11). */}
+              {r.fromTally ? null : (
+                <menu.DropdownMenuItem
+                  onSelect={() => {
+                    ask('outstanding', r);
+                  }}
+                >
+                  {t('enterOutstanding')}
+                </menu.DropdownMenuItem>
+              )}
+              <menu.DropdownMenuItem
+                onSelect={() => {
+                  ask('history', r);
+                }}
+              >
+                {t('history')}
+              </menu.DropdownMenuItem>
+            </>
+          )}
+        </DeferredMenu>
       ),
     },
   ];
@@ -222,7 +229,7 @@ export function DealerCreditScreen({
         rows={rows}
         rowKey={(r) => r.accountId}
         loading={pending && rows.length === 0}
-        empty={<EmptyState message={t('empty')} />}
+        empty={failure === undefined ? <EmptyState message={t('empty')} /> : null}
         loadMore={
           nextCursor === null
             ? undefined

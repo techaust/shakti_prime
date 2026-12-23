@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { describeConflict } from './describe';
 
 // What the Conflicts screen shows of a site edit the office kept fields of (ADR 0012): the kept
@@ -44,5 +45,69 @@ describe('a site edit the office kept fields of', () => {
       { label: 'conflicts.fields.pin', mine: { text: '305802' }, office: { text: '305801' } },
     ]);
     expect(view.canSendAgain).toBe(true);
+  });
+});
+
+describe('a step the office moved first', () => {
+  const step = (state: string) =>
+    describeConflict({
+      name: 'projects.milestone.complete',
+      status: 'conflict',
+      reason: 'state_changed',
+      input: {},
+      server: { state },
+    });
+
+  it('already done says so, with no two sides that read the same', () => {
+    expect(step('done')).toMatchObject({ why: 'conflicts.reasons.step_already_done', rows: [] });
+  });
+
+  it('skipped still shows both sides', () => {
+    expect(step('skipped')).toMatchObject({
+      why: 'conflicts.reasons.state_changed',
+      rows: [
+        { mine: { key: 'conflicts.states.done' }, office: { key: 'conflicts.states.skipped' } },
+      ],
+    });
+  });
+});
+
+describe('a check-in or a claim the office refused', () => {
+  const refused = (name: string, input: Record<string, unknown>, reason: string) =>
+    describeConflict({ name, status: 'rejected', reason, input, server: null });
+
+  it('says which it was, and why', () => {
+    const checkIn = 'hr.attendance.check_in';
+    for (const [type, title] of [
+      ['office_in', 'checkIn'],
+      ['site_in', 'checkIn'],
+      ['office_out', 'checkOut'],
+      ['site_out', 'checkOut'],
+    ] as const) {
+      expect(refused(checkIn, { type }, 'attendance_visit_missing')).toMatchObject({
+        title: `conflicts.commands.${title}`,
+        why: 'conflicts.refused.attendance_visit_missing',
+      });
+    }
+    for (const [name, title, why] of [
+      ['finance.expense.claim.create', 'saveClaim', 'expense_receipt_missing'],
+      ['finance.expense.claim.update', 'saveClaim', 'expense_change_receipt_missing'],
+      ['finance.expense.claim.submit', 'sendClaim', 'expense_receipt_missing'],
+    ] as const) {
+      expect(refused(name, {}, 'expense_receipt_missing')).toMatchObject({
+        title: `conflicts.commands.${title}`,
+        why: `conflicts.refused.${why}`,
+      });
+    }
+  });
+
+  it('asks only for what the person can still do with the claim', () => {
+    const says = (command: string, reason: string) =>
+      t(refused(`finance.expense.claim.${command}`, {}, reason).why);
+    for (const reason of ['expense_receipt_missing', 'expense_project_missing']) {
+      // A new claim is gone once it is refused; one the office has is there to open again.
+      expect(says('create', reason)).toContain('Make the claim again');
+      expect(says('update', reason)).toContain('Open the claim in My expenses');
+    }
   });
 });

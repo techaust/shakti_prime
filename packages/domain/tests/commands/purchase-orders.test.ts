@@ -1078,7 +1078,12 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
 
   it('gives the render worker an approved order with its rates, by version', async () => {
     const po = await approved();
+    await asMigrator(
+      (m) => m`update warehouses set address = 'Plot 9, Bagru', pin_code = '303007'
+                where id = (select deliver_to_warehouse_id from purchase_orders where id = ${po.id})`,
+    );
     const print = await readPrint(renderWorker([1]), po.id, 1);
+    expect(print?.hub).toEqual({ addressLines: ['Plot 9, Bagru', '303007'] });
     expect(print?.order).toMatchObject({ id: po.id, state: 'approved' });
     expect(print?.order.lines).toEqual([
       expect.objectContaining({ itemId: f.cable, unitRate: '100.0000', amount: '1000.00' }),
@@ -1104,6 +1109,7 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
       poNo: po.poNo,
       companyName: expect.any(String) as unknown,
       to: { name: 'Sales desk', email: 'sales@example.com' },
+      senderName: expect.any(String) as unknown,
       replyTo: buyer.email,
     });
     // Another company's worker, an order sent by hand, an order cancelled since: nothing to mail.

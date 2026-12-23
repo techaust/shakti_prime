@@ -96,6 +96,3 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return notice.accountId === null ? '/home' : customerHref(notice.accountId, notice.entityId);
   }
 }
-
-/** How often the bell asks for its count while the page is in view (DECISIONS 29-09-2026). */
-export const BELL_POLL_MS = 15_000;

@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { actorsRequired, archivable, timestamps } from './columns';
 import { entities } from './entities';
+import { leaveRequests } from './hr';
 import { principals } from './principals';
 import { projectMilestones, projects } from './projects';
 
@@ -75,9 +76,13 @@ export const crewMembers = pgTable(
   ],
 );
 
+/** The stages of a PM Surya Ghar project with work at the site, each open to a visit. */
+const SUBSIDY_VISIT_STAGES = sql.raw(`('survey', 'installation', 'qc', 'net_metering')`);
+
 /**
  * A visit to a project's step (docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04) by one
- * engineer or one crew, from a start to an end. Proposed by a person or the Orchestrator, booked
+ * engineer or one crew, from a start to an end. A PM Surya Ghar project has stages in place of
+ * steps, so its visit names the stage it is for (`subsidy_stage`) and no step. Proposed by a person or the Orchestrator, booked
  * only when a person confirms it (the `schedule_slot` machine). Conflicts are named by
  * `findScheduleConflicts()` before every save, never by the database: a visit saved over them
  * carries the person's reason (`override_reason`), and the audit trail names them.
@@ -90,9 +95,10 @@ export const scheduleSlots = pgTable(
       .notNull()
       .references(() => entities.id),
     projectId: uuid('project_id').notNull(),
-    milestoneId: uuid('milestone_id')
-      .notNull()
-      .references(() => projectMilestones.id),
+    /** The step the visit is for; null for a PM Surya Ghar project's visit. */
+    milestoneId: uuid('milestone_id').references(() => projectMilestones.id),
+    /** The stage of the subsidy flow the visit is for; null for a step's visit. */
+    subsidyStage: text('subsidy_stage'),
     engineerId: uuid('engineer_id').references(() => principals.id),
     crewId: uuid('crew_id'),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
@@ -144,6 +150,15 @@ export const scheduleSlots = pgTable(
       'schedule_slots_state_check',
       sql`${t.state} in ('proposed', 'confirmed', 'done', 'cancelled')`,
     ),
+    // A visit is for one step or for one stage, never both.
+    check(
+      'schedule_slots_purpose_check',
+      sql`(${t.milestoneId} is null) <> (${t.subsidyStage} is null)`,
+    ),
+    check(
+      'schedule_slots_subsidy_stage_check',
+      sql`${t.subsidyStage} is null or ${t.subsidyStage} in ${SUBSIDY_VISIT_STAGES}`,
+    ),
     check('schedule_slots_assignee_check', sql`(${t.engineerId} is null) <> (${t.crewId} is null)`),
     check(
       'schedule_slots_time_check',
@@ -169,7 +184,8 @@ export const scheduleSlots = pgTable(
 /**
  * A person away from a start to an end in one company (docs/03-roadmap-appendix/phase4.md §2,
  * "Unavailability before leave exists"): leave, training or other. Recorded by the company's
- * schedulers; Phase 5's approved leave writes into it. The board's conflict check reads it.
+ * schedulers, and written by the platform for a person's approved leave (`leave_request_id`). The
+ * board's conflict check reads it.
  */
 export const unavailability = pgTable(
   'unavailability',
@@ -185,10 +201,23 @@ export const unavailability = pgTable(
     endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
     kind: text('kind').notNull(),
     note: text('note'),
+    /** The approved leave the platform wrote it for; null for time away a scheduler recorded. */
+    leaveRequestId: uuid('leave_request_id'),
     ...timestamps,
     ...actorsRequired,
   },
   (t) => [
+    // The leave's own company, so no leave of another company reaches this schedule.
+    foreignKey({
+      name: 'unavailability_leave_request_fk',
+      columns: [t.leaveRequestId, t.entityId],
+      foreignColumns: [leaveRequests.id, leaveRequests.entityId],
+    }),
+    // One leave's days are written once, however often its event is delivered; also the probe for
+    // a leave's rows.
+    uniqueIndex('unavailability_leave_starts_unique')
+      .on(t.leaveRequestId, t.startsAt)
+      .where(sql`${t.leaveRequestId} is not null`),
     // A person's time away around a time: the conflict check's probe.
     index('unavailability_person_starts_idx').on(t.personId, t.startsAt),
     // The board's week and the Unavailability list of one company.
@@ -198,5 +227,6 @@ export const unavailability = pgTable(
       'unavailability_time_check',
       sql`${t.endsAt} > ${t.startsAt} and ${t.endsAt} - ${t.startsAt} <= interval '90 days'`,
     ),
+    check('unavailability_leave_check', sql`${t.leaveRequestId} is null or ${t.kind} = 'leave'`),
   ],
 );

@@ -94,8 +94,10 @@ test.describe('a quality check, submitted by the Project Manager and signed off 
     // The step waits for the sign-off.
     await page.goto(qcProjectHref('milestones'));
     await (await hydrated(page.getByRole('button', { name: 'Mark done' }))).click();
+    const question = page.getByRole('dialog', { name: `Mark ${QC_JOURNEY.stepTitle} as done` });
+    await question.getByRole('button', { name: 'Mark done' }).click();
     await expect(
-      page.getByText(
+      question.getByText(
         'This step has a quality checklist. It can be marked done once its quality check is signed off.',
       ),
     ).toBeVisible();
@@ -116,6 +118,7 @@ test.describe('a quality check, submitted by the Project Manager and signed off 
     // Now the Project Manager marks the step done.
     await page.reload();
     await (await hydrated(page.getByRole('button', { name: 'Mark done' }))).click();
+    await question.getByRole('button', { name: 'Mark done' }).click();
     await expect(page.getByText('Step marked done.')).toBeVisible();
   });
 });

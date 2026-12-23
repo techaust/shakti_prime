@@ -13,7 +13,9 @@ import { toFileDto } from './shared';
  * template, so it skips the upload machine and its checks, as an import file stored by the import
  * screen does. Only the worker principal holds `files.process`. The worker picks the file's id
  * from the job, so a delivery that runs again finds the file it recorded and answers it unchanged;
- * an id already used for another file of another purpose, key or company is refused.
+ * an id already used for another file of another purpose, key or company is refused. Two deliveries
+ * that print one file at the same moment (two people asking for one guide) record it once: the
+ * second waits for the first and answers its file.
  */
 export const recordRenderedFile = defineCommand({
   name: 'files.document.record',
@@ -42,20 +44,6 @@ export const recordRenderedFile = defineCommand({
       });
     }
     const f = schema.files;
-    const [existing] = await ctx.tx.select().from(f).where(eq(f.id, input.fileId)).limit(1);
-    if (existing !== undefined) {
-      const same =
-        existing.entityId === input.entityId &&
-        existing.purpose === input.purpose &&
-        existing.key === key &&
-        existing.status === 'ready';
-      if (!same) {
-        throw new DomainError('conflict', `file ${input.fileId} is another file`, {
-          reason: 'file_upload_mismatch',
-        });
-      }
-      return toFileDto(existing);
-    }
     const to = 'ready';
     const [row] = await ctx.tx
       .insert(f)
@@ -70,11 +58,31 @@ export const recordRenderedFile = defineCommand({
         size: input.size,
         sha256: input.sha256,
         status: to,
-        scanResult: { scanner: 'none', sanitising: 'rendered' },
+        scanResult: {
+          scanner: 'none',
+          sanitising: 'rendered',
+          ...(input.documentVersion === undefined
+            ? {}
+            : { documentVersion: input.documentVersion }),
+        },
         createdBy: ctx.principal.id,
       })
+      .onConflictDoNothing()
       .returning();
-    if (!row) throw new DomainError('internal', `file ${input.fileId} insert returned no row`);
+    if (row === undefined) {
+      const [existing] = await ctx.tx.select().from(f).where(eq(f.id, input.fileId)).limit(1);
+      const same =
+        existing?.entityId === input.entityId &&
+        existing.purpose === input.purpose &&
+        existing.key === key &&
+        existing.status === 'ready';
+      if (!same) {
+        throw new DomainError('conflict', `file ${input.fileId} is another file`, {
+          reason: 'file_upload_mismatch',
+        });
+      }
+      return toFileDto(existing);
+    }
     ctx.audit({
       aggregateType: 'file',
       aggregateId: row.id,
