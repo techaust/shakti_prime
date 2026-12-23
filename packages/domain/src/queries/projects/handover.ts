@@ -180,12 +180,41 @@ export async function listCmcRegister(
   const input = parseQueryInput(ListCmcRegisterInput, rawInput, 'projects.cmc.list');
   checkPermission(ctx.principal, 'projects.read', 'own');
   requireCompany(ctx, input.entityId);
+  return cmcRegisterPage(ctx.tx, {
+    entityIds: [input.entityId],
+    states: [input.state],
+    cursor: input.cursor,
+    limit: input.limit,
+  });
+}
+
+/**
+ * A page of the register over several companies and states, the soonest end first. Each company and
+ * state is a read of its own on the register's index, and the page is the first of them all, so the
+ * order and the cursor are those of one list.
+ */
+export async function cmcRegisterPage(
+  tx: RequestTx,
+  input: {
+    entityIds: readonly number[];
+    states: readonly CmcState[];
+    cursor: string | undefined;
+    limit: number;
+  },
+): Promise<CmcRegisterPageDto> {
   const after = input.cursor === undefined ? null : decodeCursor(CmcCursor, input.cursor);
-  const rows = await cmcRegisterRows(ctx.tx, input.entityId, input.state, after, input.limit + 1);
+  const rows = [];
+  for (const entityId of input.entityIds) {
+    for (const state of input.states) {
+      rows.push(...(await cmcRegisterRows(tx, entityId, state, after, input.limit + 1)));
+    }
+  }
+  const order = (r: { endsOn: string; id: string }) => `${r.endsOn} ${r.id}`;
+  rows.sort((a, b) => (order(a) < order(b) ? -1 : 1));
   const shown = rows.slice(0, input.limit);
   const customers = new Map<string, { name: string; village: string | null }>();
   if (shown.length > 0) {
-    const found = (await ctx.tx.execute(
+    const found = (await tx.execute(
       sql`select project_id, account_name, village
             from app.project_customers(${`{${[...new Set(shown.map((r) => r.projectId))].join(',')}}`}::uuid[])`,
     )) as unknown as { project_id: string; account_name: string; village: string | null }[];
@@ -265,11 +294,19 @@ export async function cmcRegisterCounts(
   const input = parseQueryInput(CmcRegisterCountsInput, rawInput, 'projects.cmc.counts');
   checkPermission(ctx.principal, 'projects.read', 'own');
   requireCompany(ctx, input.entityId);
+  return cmcRegisterCountsAcross(ctx.tx, [input.entityId]);
+}
+
+/** The register's counts by state over several companies, under the register's row security. */
+export async function cmcRegisterCountsAcross(
+  tx: RequestTx,
+  entityIds: readonly number[],
+): Promise<CmcRegisterCountsDto> {
   const c = schema.cmcRegister;
-  const rows = await ctx.tx
+  const rows = await tx
     .select({ state: c.state, count: sql<number>`count(*)::int` })
     .from(c)
-    .where(and(eq(c.entityId, input.entityId), inArray(c.state, [...CMC_STATES])))
+    .where(and(inArray(c.entityId, [...entityIds]), inArray(c.state, [...CMC_STATES])))
     .groupBy(c.state);
   const by = new Map(rows.map((r) => [r.state, r.count]));
   return CmcRegisterCountsDto.parse(Object.fromEntries(CMC_STATES.map((s) => [s, by.get(s) ?? 0])));

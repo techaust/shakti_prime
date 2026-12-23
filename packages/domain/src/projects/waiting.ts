@@ -258,7 +258,9 @@ function firstMatch(facts: ProjectFacts, viewer: WaitingViewer, now: Date): Foun
   const ofStep = facts.visits.filter((v) => v.forStep);
   const booked = nextVisit(ofStep, now);
   // A visit whose time has passed counts as made, but not one nobody ever confirmed.
-  const made = ofStep.some((v) => v.state === 'done' || (v.state === 'confirmed' && v.endsAt <= now));
+  const made = ofStep.some(
+    (v) => v.state === 'done' || (v.state === 'confirmed' && v.endsAt <= now),
+  );
   if (visited && booked === undefined && !made) {
     return found('visit_to_book', 'ours', viewer.schedule && 'book_visit');
   }
@@ -316,7 +318,8 @@ export function projectWaiting(
   slaDays: number,
 ): ProjectWait {
   const clock = facts.flow === 'standard' ? standardClock(facts, now, slaDays) : undefined;
-  const since = clock !== undefined && facts.state === 'active' ? clock.since : standingSince(facts);
+  const since =
+    clock !== undefined && facts.state === 'active' ? clock.since : standingSince(facts);
   const match = firstMatch(facts, viewer, now);
   return {
     waiting: {
