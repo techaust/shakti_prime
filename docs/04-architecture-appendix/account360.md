@@ -52,7 +52,7 @@ At the 50th / 95th percentile: Account 360 at 70.2 / 124.7 ms (team lead), 52.1 
 - `Spike customer 42` matches 555 of the made-up customers, so it is a broad search; the list shows the first 50 by name of the first 200 found.
 - The search looks for a name from three characters and a phone from four digits, and the list says when a search found more than the 200 customers it lists.
 
-**The customers list of a team lead with several companies chosen** is read once per company, side by side, and one small statement puts the names in the database's order (`listCustomersAcross()`); everyone else's stays one read. Measured on 23-12-2026 through `app_reader` on a cloud VM of 4 processors, with 5,000 made-up customers in each of four companies, 500 of them shared, a quarter of each company the team's; page of 50, 40 runs, 20 for the search:
+**The customers list of a team lead with several companies chosen** is read once per company, side by side, and one small statement puts the names in the database's order (`listCustomersAcross()`); everyone else's stays one read ([fu-customers-across](../runs/phase7/fu-customers-across.md)). Measured on 23-12-2026 through `app_reader` on a cloud VM of 4 processors, with 5,000 made-up customers in each of four companies, 500 of them shared, a quarter of each company the team's; page of 50, 40 runs, 20 for the search:
 
 | Caller | Customers list p50 / p95 ms | Search by name p50 / p95 ms | Inbox count p50 / p95 ms |
 |---|---|---|---|

@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  ROLE_SEED,
   teamLeadAcross,
   type AcrossRow,
   type TeamLeadAcross,
@@ -20,21 +21,31 @@ import {
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
 import { listTeamQueues, listTeamQueuesAcross } from '../../src/queries/calls/call-queue';
-import { listCustomersAcross, listMyTasksAcross } from '../../src/queries/crm/customers';
+import {
+  listCustomers,
+  listCustomersAcross,
+  listMyTasks,
+  listMyTasksAcross,
+} from '../../src/queries/crm/customers';
 import {
   countMergeMoves,
   customerPairScope,
   dismissScope,
   leadPairScope,
+  listAccountDuplicates,
   listAccountDuplicatesAcross,
   listDuplicates,
   listDuplicatesAcross,
 } from '../../src/queries/crm/duplicates';
-import { searchLeadsAcross } from '../../src/queries/crm/search-leads';
-import { getStoredFileAcross } from '../../src/queries/files/file-queries';
-import { askSourceLabelsAcross, readAskConversationAcross } from '../../src/queries/knowledge/ask';
+import { searchLeads, searchLeadsAcross } from '../../src/queries/crm/search-leads';
+import { getStoredFile, getStoredFileAcross } from '../../src/queries/files/file-queries';
+import {
+  askSourceLabels,
+  askSourceLabelsAcross,
+  readAskConversationAcross,
+} from '../../src/queries/knowledge/ask';
 import { listWaitingThreads, listWaitingThreadsAcross } from '../../src/queries/messaging/whatsapp';
-import { listNoticesAcross } from '../../src/queries/notifications/notices';
+import { listNotices, listNoticesAcross } from '../../src/queries/notifications/notices';
 
 // What a team lead of two companies reads with All companies chosen (AUDIT M24): each list holds
 // what the companies' own lists show them, put together, and nothing of another team or of a
@@ -746,6 +757,85 @@ describe('the lookups of Ask the Business (All companies)', () => {
 const withScope = (who: Principal, key: PermissionKey, scope: Scope): Principal => ({
   ...who,
   permissions: who.permissions.map((g) => (g.key === key ? { ...g, scope } : g)),
+});
+
+describe('every role but the team lead’s', () => {
+  type Pair = [
+    name: string,
+    across: (who: Principal, read: CompanyRead) => Promise<unknown>,
+    one: (ctx: Ctx) => Promise<unknown>,
+  ];
+  type Ctx = Parameters<Parameters<CompanyRead>[1]>[0];
+  const now = new Date();
+  const account = () => ({ entityId: 1, accountId: f.customers.A });
+  const cited = () => [{ kind: 'opportunity' as const, id: f.leads.A }];
+  const PAIRS: Pair[] = [
+    [
+      'customers',
+      (w, r) => listCustomersAcross(w, r, { limit: 100 }),
+      (c) => listCustomers(c, { limit: 100 }),
+    ],
+    [
+      'customers by words',
+      (w, r) => listCustomersAcross(w, r, { q: f.tag }),
+      (c) => listCustomers(c, { q: f.tag }),
+    ],
+    ['duplicates', (w, r) => listDuplicatesAcross(w, r, {}), (c) => listDuplicates(c, {})],
+    [
+      'a customer’s duplicates',
+      (w, r) => listAccountDuplicatesAcross(w, r, account()),
+      (c) => listAccountDuplicates(c, account()),
+    ],
+    ['inbox', (w, r) => listInboxAcross(w, r, { limit: 20 }), (c) => listInbox(c, { limit: 20 })],
+    ['inbox count', countInboxAcross, countInbox],
+    ['chats', (w, r) => listWaitingThreadsAcross(w, r, {}), (c) => listWaitingThreads(c, {})],
+    ['queues', (w, r) => listTeamQueuesAcross(w, r, {}, now), (c) => listTeamQueues(c, {}, now)],
+    [
+      'leads by words',
+      (w, r) => searchLeadsAcross(w, r, { q: f.tag }),
+      (c) => searchLeads(c, { q: f.tag }),
+    ],
+    [
+      'a file',
+      (w, r) => getStoredFileAcross(w, r, f.quotePdf),
+      (c) => getStoredFile(c, f.quotePdf),
+    ],
+    [
+      'notices',
+      (w, r) => listNoticesAcross(w, r, { limit: 20 }),
+      (c) => listNotices(c, { limit: 20 }),
+    ],
+    ['tasks', (w, r) => listMyTasksAcross(w, r, {}), (c) => listMyTasks(c, {})],
+    [
+      'cited records',
+      (w, r) => askSourceLabelsAcross(w, r, cited()),
+      (c) => askSourceLabels(c, cited()),
+    ],
+  ];
+  /** The answer, or what it was refused with. */
+  const outcome = async (run: () => Promise<unknown>) => {
+    try {
+      return { answer: await run() };
+    } catch (error) {
+      const { code, message } = error as { code?: string; message: string };
+      return { code, message };
+    }
+  };
+
+  it.each(ROLE_SEED.map((r) => r.key).filter((key) => key !== 'sales_team_lead'))(
+    '%s reads each list as before, by one read',
+    async (role) => {
+      const who = await createTestPrincipal(role, [1, 2], { entityTeams: f.teams });
+      for (const [name, across, one] of PAIRS) {
+        const { read, scopes } = reading(who);
+        const now = await outcome(() => across(who, read));
+        const before = await outcome(() => withRequestContext(who, {}, one));
+        expect({ name, ...now }).toEqual({ name, ...before });
+        // Never more than the one read; none when the lookup of a record refuses before it.
+        expect({ name, scopes }).toEqual({ name, scopes: [undefined] });
+      }
+    },
+  );
 });
 
 describe('a role an Executive edited to team scope', () => {
