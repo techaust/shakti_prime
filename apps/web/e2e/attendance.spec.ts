@@ -16,7 +16,7 @@ import { HR_JOURNEY, seededUsers, storageStatePath, type SignedInRole } from './
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4, PRD HR-01).
 // The seed (`e2e/setup/attendance.ts`) gives the HR journeys' asker, Neha, on recent past days of
 // each project's own: a late day, an absent day and a check-in away from the office waiting for
-// review; and her team lead a check-in of his own waiting on that day. In order: she sees the three
+// review; and her team lead a check-in of his own waiting on that day, sent with no place. In order: she sees the three
 // days and asks to correct the absent one; her team lead approves it and accepts her check-in, with
 // no photo offered and no decision on his own; she sees the day present, marked Corrected; HR turns
 // down a second request with a note, which she reads; HR adds an office in HR › Offices and
@@ -133,10 +133,13 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     const his = rowOf(review, at).filter({ hasText: LEAD });
     await expect(his).toBeVisible();
     await expect(his.getByRole('button')).toHaveCount(0);
+    await expect(his).toContainText('No place was sent');
+    await expect(his).not.toContainText('metre');
     await expect(lead.getByRole('button', { name: /photo/ })).toHaveCount(0);
-    await expect(
-      rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`),
-    ).toBeVisible();
+    // And so says his day, where nobody knows that he was away.
+    const hisDay = rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`);
+    await expect(hisDay).toContainText('No place was sent');
+    await expect(hisDay).not.toContainText('Away from the office');
     if (!retry) {
       await expect(request).toContainText(word);
       await expect(hers).toContainText('850 metres');

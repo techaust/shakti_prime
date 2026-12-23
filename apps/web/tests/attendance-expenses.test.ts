@@ -234,6 +234,32 @@ describe('POST /api/v1/attendance/check-in', () => {
     expect(row?.n).toBe(1);
   });
 
+  it('records a check-in sent with no place for review, and refuses half a place', async () => {
+    const { geo, ...unplaced } = checkInBody(
+      await upload('attendance_selfie', engineer.principal.id),
+    );
+    const sent = await call(
+      checkInRoute,
+      post('/attendance/check-in', { bearer: engineer }, unplaced),
+    );
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(CheckInResponse.parse(sent.body)).toMatchObject({
+      id: unplaced.id,
+      distanceM: null,
+      withinGeofence: false,
+      needsReview: true,
+    });
+    const half = await call(
+      checkInRoute,
+      post(
+        '/attendance/check-in',
+        { bearer: engineer },
+        { ...unplaced, id: newId(), geo: { lat: geo.lat } },
+      ),
+    );
+    expect(half.status).toBe(400);
+  });
+
   it('takes the web session from the BOS’s own pages only', async () => {
     session = office.principal;
     try {
@@ -333,6 +359,33 @@ describe('POST /api/v1/attendance/check-in', () => {
       post('/attendance/check-in', { bearer: engineer }, checkInBody(theirs, { type: 'site_in' })),
     );
     expect(site.status).toBe(400);
+  });
+});
+
+describe('a body that does not say it is JSON (ASVS 13.1.5)', () => {
+  it('is answered 415 by the check-in and the claim, recording nothing', async () => {
+    const body = checkInBody(await upload('attendance_selfie', engineer.principal.id));
+    const checkIn = await call(
+      checkInRoute,
+      post('/attendance/check-in', { bearer: engineer }, body, { 'content-type': 'text/plain' }),
+    );
+    const claim = await expenseBody(engineer.principal.id);
+    const expense = await call(
+      expensesRoute,
+      post('/expenses', { bearer: engineer }, claim, {
+        'content-type': 'application/x-www-form-urlencoded',
+      }),
+    );
+    for (const answer of [checkIn, expense]) {
+      expect(answer.status).toBe(415);
+      expect(reasonOf(answer.body)).toBe('content_type_not_json');
+    }
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select (select count(*) from attendance_events where id = ${body.id})
+             + (select count(*) from expense_claims where id = ${claim.id})::int as n`,
+    );
+    expect(Number(row?.n)).toBe(0);
   });
 });
 

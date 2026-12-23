@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import type { Position } from '../capture/capture';
+import type { SyncProjectRecord } from '@shakti/contracts';
+import type { Reading } from '../capture/position';
 import { Body } from '../components/ui';
 import { t } from '../i18n';
 
@@ -10,6 +11,17 @@ export function Heading({ children }: { children: ReactNode }) {
     <Text accessibilityRole="header" className="text-h2 font-semibold text-text">
       {children}
     </Text>
+  );
+}
+
+/** Whose job a screen's work is for: the customer and the job's number, under the title. */
+export function JobLine({
+  project,
+}: {
+  project: Pick<SyncProjectRecord, 'customerName' | 'projectNo'> | undefined;
+}) {
+  return project === undefined ? null : (
+    <Body>{`${project.customerName ?? t('jobs.noCustomer')} · ${project.projectNo}`}</Body>
   );
 }
 
@@ -32,8 +44,10 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
 export const coordinate = (value: number) => value.toFixed(5);
 
 /** Where a photo is being taken, or that the phone has no position for it (FLD-01). */
-export function PositionLine({ position }: { position: Position | undefined }) {
-  return position === undefined ? (
+export function PositionLine({ position }: { position: Reading }) {
+  return position === 'pending' ? (
+    <Body muted>{t('checkIn.locating')}</Body>
+  ) : position === undefined ? (
     <Body muted>{t('photos.noPosition')}</Body>
   ) : (
     <Body muted>

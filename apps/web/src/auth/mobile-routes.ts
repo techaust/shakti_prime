@@ -4,9 +4,11 @@ import {
   MobileRefreshRequest,
   MobileRevokeRequest,
   MobileRevokeResponse,
+  MobileSecondFactorRequest,
   MobileTokenRequest,
   MobileTokenResponse,
   type Principal,
+  SECOND_FACTOR_AGAIN_SECONDS,
   type StaffRoleKey,
 } from '@shakti/contracts';
 import type { UserGrantRow } from '@shakti/db';
@@ -35,7 +37,7 @@ import {
 } from './mobile-bearer';
 import { authDeviceStore, type DeviceStore } from './mobile-devices';
 import type { MobileKeys } from './mobile-keys';
-import { verifyMobileCredentials } from './mobile-sign-in';
+import { verifyMobileCredentials, verifyMobileSecondFactor } from './mobile-sign-in';
 import {
   MOBILE_REFRESH_SECONDS,
   newRefreshToken,
@@ -47,26 +49,33 @@ import { appVersionAccepted, fieldAppVersions } from './mobile-version';
 
 /**
  * The field app's routes (docs/06-api.md §3.1, docs/03-roadmap-appendix/phase4.md §6.4):
- * `POST /auth/mobile/token`, `/refresh` and `/revoke`, and `GET /me`. Each refuses an app below the
- * minimum version first, then caps the caller, then reads anything. No token, password, code or
- * hash is ever logged: failures log the route's event and the error's own redacted fields only.
+ * `POST /auth/mobile/token`, `/refresh`, `/second-factor` and `/revoke`, and `GET /me`. Each
+ * refuses an app below the minimum version first, then caps the caller, then reads anything. No
+ * token, password, code or hash is ever logged: failures log the route's event and the error's own
+ * redacted fields only.
  */
 
 /** The sign-in body: the device's push token may be 4 KiB, the rest is small. */
 const TOKEN_BODY_MAX_BYTES = 8 * 1024;
 const REFRESH_BODY_MAX_BYTES = 1024;
+/** The refresh's body with a code or a backup code beside it. */
+const SECOND_FACTOR_BODY_MAX_BYTES = 1024;
 const EMPTY_BODY_MAX_BYTES = 64;
 
 /**
  * Sign-ins one address may try in 15 minutes, and one account from anywhere: a hub's phones share
  * an address, and the account's own lock (five wrong passwords) still applies within them.
  * Refreshes: an app refreshes once per 15-minute token, so ten per phone leave room for retries.
+ * A code given again (SR1-M1) takes the refresh's numbers; Better Auth's lock after five wrong
+ * codes still applies within them.
  */
 export const MOBILE_AUTH_CAPS = {
   tokenPerAddress: { window: 15 * 60, max: 30 },
   tokenPerAccount: { window: 15 * 60, max: 10 },
   refreshPerAddress: { window: 15 * 60, max: 120 },
   refreshPerDevice: { window: 15 * 60, max: 10 },
+  secondFactorPerAddress: { window: 15 * 60, max: 120 },
+  secondFactorPerDevice: { window: 15 * 60, max: 10 },
 } as const satisfies Record<string, CapRule>;
 
 export interface MobileRouteDeps {
@@ -224,6 +233,7 @@ export async function mobileTokenRoute(request: Request, deps: MobileRouteDeps):
           refreshHash,
           expiresAt,
           now,
+          secondFactorAt: checked.secondFactor ? now : null,
         });
       },
     );
@@ -292,21 +302,15 @@ export async function mobileRefreshRoute(
       expiresAt: refreshExpiresAt,
       appVersion: body.appVersion,
       now,
+      // SR1-M1: a person with an authenticator app gives a code again every 12 hours. Only the
+      // phone's own live token can get this answer, and it rotates nothing.
+      secondFactorDueBefore: new Date(now.getTime() - SECOND_FACTOR_AGAIN_SECONDS * 1000),
     });
-    if (outcome.kind === 'reused') {
-      await recordAuthEvent(
-        {
-          event: 'auth.mobile.refresh_reused',
-          outcome: 'denied',
-          actorId: outcome.userId,
-          headers: request.headers,
-        },
-        deps.logger,
-      );
-      return refused(refuse('unauthorized', 'refresh_reused'), requestId);
+    if (outcome.kind === 'codeDue') {
+      return refused(refuse('unauthorized', 'second_factor_due'), requestId);
     }
-    if (outcome.kind === 'revoked')
-      return refused(refuse('unauthorized', 'device_revoked'), requestId);
+    const notOwn = await tokenNotOwn(outcome, request, deps);
+    if (notOwn !== undefined) return refused(notOwn, requestId);
     if (outcome.kind === 'retried') refreshExpiresAt = outcome.expiresAt;
     else if (outcome.kind !== 'rotated') {
       return refused(refuse('unauthorized', 'refresh_expired'), requestId);
@@ -341,6 +345,194 @@ export async function mobileRefreshRoute(
     );
   } catch (error) {
     return failed(deps, 'mobile.refresh_failed', requestId, error);
+  }
+}
+
+/**
+ * The refusal for a presented refresh token that is not the phone's own live one, as the refresh
+ * answers it (a token presented a second time is audited), or undefined for the phone's own.
+ */
+async function tokenNotOwn(
+  outcome: { kind: string; userId?: string },
+  request: Request,
+  deps: MobileRouteDeps,
+): Promise<Refusal | undefined> {
+  switch (outcome.kind) {
+    case 'reused':
+      await recordAuthEvent(
+        {
+          event: 'auth.mobile.refresh_reused',
+          outcome: 'denied',
+          actorId: outcome.userId,
+          headers: request.headers,
+        },
+        deps.logger,
+      );
+      return refuse('unauthorized', 'refresh_reused');
+    case 'revoked':
+      return refuse('unauthorized', 'device_revoked');
+    case 'expired':
+    case 'unknown':
+      return refuse('unauthorized', 'refresh_expired');
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * `POST /api/v1/auth/mobile/second-factor` (SR1-M1): the authenticator code (or a backup code)
+ * given again, with the phone's live refresh token, after a refresh answered `second_factor_due`.
+ * In order: the version gate, a JSON body, the caps per address and per phone, then the token,
+ * which must be the phone's own live one (anything else gets the refresh's answer and no code is
+ * checked), then the person, then the code through Better Auth's two-factor plugin. A right code
+ * is recorded on the phone and one rotation hands out a new pair. The same call again within the
+ * refresh's 120 seconds, its answer lost, gets that rotation's pair and no code is checked: the
+ * code is spent, and the refresh gives this token the same pair without one.
+ */
+export async function mobileSecondFactorRoute(
+  request: Request,
+  deps: MobileRouteDeps,
+): Promise<Response> {
+  const requestId = incomingRequestId(request.headers);
+  const env = deps.env ?? process.env;
+  const versions = fieldAppVersions(env);
+  if (!appVersionAccepted(request.headers, versions.minimum)) return updateRequired(requestId);
+  try {
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
+    const address = addressKey(clientAddress(request.headers));
+    const byAddress = await capped(
+      deps.keyValue,
+      `mobile-second-factor:address:${address}`,
+      MOBILE_AUTH_CAPS.secondFactorPerAddress,
+    );
+    if (byAddress !== undefined) return refused(byAddress, requestId);
+
+    const parsed = MobileSecondFactorRequest.safeParse(
+      await jsonWithin(request, SECOND_FACTOR_BODY_MAX_BYTES),
+    );
+    if (!parsed.success) return apiFailure('validation_failed', requestId);
+    const body = parsed.data;
+    if (!appVersionAccepted(request.headers, versions.minimum, body.appVersion)) {
+      return updateRequired(requestId);
+    }
+    const byDevice = await capped(
+      deps.keyValue,
+      `mobile-second-factor:device:${body.deviceId}`,
+      MOBILE_AUTH_CAPS.secondFactorPerDevice,
+    );
+    if (byDevice !== undefined) return refused(byDevice, requestId);
+
+    const setup = await signingSetup(env);
+    if ('kind' in setup) return refused(setup, requestId);
+
+    const now = (deps.now ?? (() => new Date()))();
+    const refreshToken = nextRefreshToken(body.refreshToken, setup.keys);
+    const presentedHash = refreshTokenHash(body.refreshToken);
+    const newHash = refreshTokenHash(refreshToken);
+    const presented = await deps.devices.presented({
+      deviceId: body.deviceId,
+      presentedHash,
+      newHash,
+      now,
+    });
+    const notOwn = await tokenNotOwn(presented, request, deps);
+    if (notOwn !== undefined) return refused(notOwn, requestId);
+    if (presented.kind !== 'live' && presented.kind !== 'retried') {
+      return refused(refuse('unauthorized', 'refresh_expired'), requestId);
+    }
+    const resolved = await resolveMobilePrincipal(presented.userId, presented.deviceId, deps);
+    if ('kind' in resolved) {
+      await deps.devices.signOut(presented.userId, presented.deviceId, 'signed_out', now);
+      return refused(resolved, requestId);
+    }
+    /** The pair this token's rotation hands out, whichever call made it. */
+    const answerPair = async (refreshExpiresAt: Date): Promise<Response> => {
+      const access = await signMobileAccessToken(
+        {
+          userId: presented.userId,
+          deviceId: presented.deviceId,
+          roleKey: resolved.principal.roleKey as StaffRoleKey,
+          entityIds: resolved.principal.entityIds,
+        },
+        setup.keys,
+        { issuer: setup.issuer, now },
+      );
+      return answer(
+        MobileTokenResponse.parse({
+          tokenType: 'Bearer',
+          accessToken: access.token,
+          accessTokenExpiresAt: access.expiresAt.toISOString(),
+          refreshToken,
+          refreshTokenExpiresAt: refreshExpiresAt.toISOString(),
+          userId: presented.userId,
+        }),
+        requestId,
+      );
+    };
+    if (presented.kind === 'retried') return await answerPair(presented.expiresAt);
+
+    const method = body.totpCode === undefined ? 'backup_code' : 'totp';
+    // A person with no authenticator app has no code to give, and no code is checked for them.
+    const checked: Awaited<ReturnType<typeof verifyMobileSecondFactor>> =
+      !presented.twoFactorEnabled
+        ? { kind: 'noApp' }
+        : await verifyMobileSecondFactor(
+            deps.auth,
+            presented.userId,
+            { totpCode: body.totpCode, backupCode: body.backupCode },
+            request.headers,
+          );
+    if (checked.kind !== 'ok') {
+      const reason = checked.kind === 'noApp' ? 'validation_failed' : checked.reason;
+      await recordAuthEvent(
+        {
+          event: 'auth.mobile.second_factor',
+          outcome: 'failed',
+          actorId: presented.userId,
+          errorCode: reason,
+          fields: { method },
+          headers: request.headers,
+        },
+        deps.logger,
+      );
+      if (checked.kind === 'noApp') return apiFailure('validation_failed', requestId);
+      const retry =
+        checked.reason === 'account_locked' && checked.retryAfter !== undefined
+          ? { 'retry-after': checked.retryAfter }
+          : undefined;
+      return refused(refuse('unauthorized', checked.reason, retry), requestId);
+    }
+
+    let refreshExpiresAt = new Date(now.getTime() + MOBILE_REFRESH_SECONDS * 1000);
+    const outcome = await deps.devices.rotate({
+      deviceId: body.deviceId,
+      presentedHash,
+      newHash,
+      expiresAt: refreshExpiresAt,
+      appVersion: body.appVersion,
+      now,
+      secondFactorAt: now,
+    });
+    const lost = await tokenNotOwn(outcome, request, deps);
+    if (lost !== undefined) return refused(lost, requestId);
+    if (outcome.kind === 'retried') refreshExpiresAt = outcome.expiresAt;
+    else if (outcome.kind !== 'rotated') {
+      return refused(refuse('unauthorized', 'refresh_expired'), requestId);
+    }
+    await recordAuthEvent(
+      {
+        event: 'auth.mobile.second_factor',
+        outcome: 'ok',
+        actorId: presented.userId,
+        fields: { method },
+        headers: request.headers,
+      },
+      deps.logger,
+    );
+    return await answerPair(refreshExpiresAt);
+  } catch (error) {
+    return failed(deps, 'mobile.second_factor_failed', requestId, error);
   }
 }
 

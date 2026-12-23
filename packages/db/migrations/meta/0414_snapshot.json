@@ -1,5 +1,5 @@
 {
-  "id": "308c44f8-0f3e-4fb8-b07c-279c5b0c7201",
+  "id": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "prevId": "7fad4fab-612d-4e10-9405-f582c42d61ca",
   "version": "7",
   "dialect": "postgresql",
@@ -12989,13 +12989,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "receipt_released": {
-          "name": "receipt_released",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -13035,22 +13028,6 @@
             }
           ],
           "isUnique": true,
-          "where": "not \"expense_lines\".\"receipt_released\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "expense_lines_receipt_idx": {
-          "name": "expense_lines_receipt_idx",
-          "columns": [
-            {
-              "expression": "receipt_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -20501,6 +20478,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "push_token": {
           "name": "push_token",
