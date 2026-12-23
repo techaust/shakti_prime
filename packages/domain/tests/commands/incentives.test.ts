@@ -25,7 +25,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand, executeQuery } from '../../src/command/execute';
 import { waiveMilestone } from '../../src/commands/finance/milestones';
-import { linkVoucher, unlinkVoucher } from '../../src/commands/finance/reconciliation';
+import {
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
+} from '../../src/commands/finance/reconciliation';
 import { cancelIncentive, confirmIncentiveMonth } from '../../src/commands/hr/incentives';
 import { closeIncentiveMonth } from '../../src/commands/hr/incentives-close';
 import {
@@ -49,7 +53,7 @@ import { periodBounds } from '../../src/sales/targets';
 // confirming event (an order's Tally receipts through TC3's own link command, or HR confirming the
 // month), once per event, withdrawn when the order owes again and cancelled with its order; a
 // partner's commission copied once and released only when TC3 released it; HR's cancel by hand.
-// Company 3's months of 1995 and 1996 are this file's own: its rules, orders and closes are dated
+// Company 3's months of 1995 to 1997 are this file's own: its rules, orders and closes are dated
 // into them as the table owner, and removed at the start. Every rate, target and amount is a synthetic test
 // value, never a client figure: the engine ships with no rule (HR-3).
 
@@ -87,24 +91,24 @@ async function failure(
   throw new Error('expected the call to fail');
 }
 
-/** Removes every incentive row of company 3's months of 1995 and 1996, this file's own. */
+/** Removes every incentive row of company 3's months of 1995 to 1997, this file's own. */
 async function removeOwnMonths(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from incentive_accruals a
                 where a.entity_id = ${E}
-                  and (a.month between '1995-01-01' and '1996-12-01'
+                  and (a.month between '1995-01-01' and '1997-12-01'
                        or exists (select 1 from incentive_accruals x
                                    where x.id = a.accrual_id
-                                     and x.month between '1995-01-01' and '1996-12-01'))`;
+                                     and x.month between '1995-01-01' and '1997-12-01'))`;
       await tx`delete from incentive_closes
-                where entity_id = ${E} and month between '1995-01-01' and '1996-12-01'`;
+                where entity_id = ${E} and month between '1995-01-01' and '1997-12-01'`;
       await tx`delete from incentive_rule_slabs s using incentive_rules r
                 where s.rule_id = r.id and r.entity_id = ${E}
-                  and r.effective_from between '1996-01-01' and '1996-12-01'`;
+                  and r.effective_from between '1996-01-01' and '1997-12-01'`;
       await tx`delete from incentive_rules
-                where entity_id = ${E} and effective_from between '1996-01-01' and '1996-12-01'`;
+                where entity_id = ${E} and effective_from between '1996-01-01' and '1997-12-01'`;
     }),
   );
 }
@@ -258,7 +262,14 @@ async function link(voucherId: string, o: OrderMade): Promise<void> {
 }
 
 async function unlink(voucherId: string): Promise<void> {
-  await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, { entityId: E, voucherId });
+  const [live] = await asMigrator(
+    (m) => m<{ id: string }[]>`select app.recon_live_link(${voucherId}::uuid) as id`,
+  );
+  await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, {
+    entityId: E,
+    voucherId,
+    linkId: live?.id ?? '',
+  });
 }
 
 /** The ids of the order's events of a type, oldest first. */
@@ -1116,6 +1127,128 @@ describe("HR3 and TC3 take an order's lock in turn", () => {
     const [event] = await events(linkedAfter, 'finance.order.paid');
     if (event === undefined) throw new Error('no finance.order.paid');
     expect(await deliver(releaseOrderIncentives, linkedAfter, event)).toEqual({ moved: 1 });
+  });
+});
+
+describe("a company's match and its close at the same moment (00:30 IST)", () => {
+  /** Two orders of the month and one outside it, made in the order of their ids. */
+  async function orders(month: string) {
+    await rule(month, { mode: 'flat', slabs: [['0', '10.00']] });
+    await target(person.id, month, 'orders', '9');
+    const first = await order(person.id, `${month}-02`);
+    const second = await order(person.id, `${month}-03`);
+    const outside = await order(exec.id, '1995-01-10');
+    return { first, second, outside };
+  }
+
+  /** Receipts paying each order in full, waiting for the matcher in the order given. */
+  async function received(...paid: OrderMade[]): Promise<void> {
+    for (const [i, o] of paid.entries()) {
+      const id = await voucher('receipt', '10000.00');
+      await asMigrator(
+        (m) => m`update tally_vouchers set state = 'received', buyer_order_no = ${o.soNo},
+                   received_at = ${`1995-01-01T00:00:0${String(i)}Z`} where id = ${id}`,
+      );
+    }
+  }
+
+  /** Holds an order's row as another writer would, until released. */
+  async function hold(o: OrderMade): Promise<{ release: () => Promise<void> }> {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let isHeld: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (isHeld = resolve));
+    const done = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select 1 from sales_orders where id = ${o.id} for update`;
+        isHeld();
+        await released;
+      }),
+    );
+    await Promise.race([held, done]);
+    return {
+      release: async () => {
+        release();
+        await done;
+      },
+    };
+  }
+
+  /** Waits until a request's statement naming `definer` waits on a lock: at most 5 s. */
+  async function waiting(definer: string): Promise<void> {
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from pg_stat_activity
+           where usename = 'app_user' and wait_event_type = 'Lock'
+             and query like ${`%${definer}%`}`,
+      );
+      if ((row?.n ?? 0) > 0) return;
+      if (Date.now() > deadline) throw new Error(`${definer} waited on no lock in 5 s`);
+      await pause(50);
+    }
+  }
+
+  /** What a call answered, or the database error it was refused with. */
+  const outcome = (r: PromiseSettledResult<unknown>): unknown =>
+    r.status === 'fulfilled'
+      ? r.value
+      : ((r.reason as { details?: { sqlstate?: string } }).details?.sqlstate ?? r.reason);
+
+  const match = () =>
+    executeCommand(workers(), { entityIds: [E] }, reconcileVouchers, { entityId: E });
+
+  it('a match part way through its orders, then the close: neither is refused', async () => {
+    const MONTH = '1997-01';
+    const { first, second, outside } = await orders(MONTH);
+    // The match takes the second order, then waits on the one held, with the first still to take;
+    // the close takes the month's orders by id. In turn on the orders alone, each would end up
+    // waiting for the other (40P01).
+    await received(second, outside, first);
+    const held = await hold(outside);
+    const matching = match();
+    const closing = waiting('app.recon_order').then(() => close(MONTH));
+    try {
+      await waiting('app.incentive_orders_paid');
+    } finally {
+      await held.release();
+    }
+    const [matched, closed] = await Promise.allSettled([matching, closing]);
+    expect({ match: outcome(matched), close: outcome(closed) }).toMatchObject({
+      match: { linked: expect.any(Number) as number },
+      close: { closed: true },
+    });
+    // The close read the orders after the match had paid them, so it released both parts.
+    for (const o of [first, second]) {
+      expect(await stateOf(await partOf(MONTH, o))).toBe('released');
+    }
+  });
+
+  it('a close part way through its orders, then the match: neither is refused', async () => {
+    const MONTH = '1997-02';
+    const { first, second } = await orders(MONTH);
+    await received(second, first);
+    const held = await hold(second);
+    const closing = close(MONTH);
+    const matching = waiting('app.incentive_orders_paid').then(match);
+    try {
+      await waiting('app.recon_waiting');
+    } finally {
+      await held.release();
+    }
+    const [matched, closed] = await Promise.allSettled([matching, closing]);
+    expect({ match: outcome(matched), close: outcome(closed) }).toMatchObject({
+      match: { linked: expect.any(Number) as number },
+      close: { closed: true },
+    });
+    // The close read them unpaid; the match paid them after it, and its events release the parts.
+    for (const o of [first, second]) {
+      expect(await stateOf(await partOf(MONTH, o))).toBe('accrued');
+      const [event] = await events(o, 'finance.order.paid');
+      if (event === undefined) throw new Error('no finance.order.paid');
+      expect(await deliver(releaseOrderIncentives, o, event)).toEqual({ moved: 1 });
+    }
   });
 });
 

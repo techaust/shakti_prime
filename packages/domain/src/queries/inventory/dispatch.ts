@@ -287,7 +287,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
      where l.dispatch_id = ${row.id}
      order by l.position`)) as unknown as DispatchSheetDto['lines'];
   const packages = (await ctx.tx.execute(sql`
-    select p.package_no as "packageNo", p.weight_kg::text as "weightKg", p.lines
+    select p.id, p.package_no as "packageNo", p.weight_kg::text as "weightKg", p.lines
       from dispatch_packages p where p.dispatch_id = ${row.id}
      order by p.package_no`)) as unknown as DispatchSheetDto['packages'];
   const bills = (await ctx.tx.execute(sql`

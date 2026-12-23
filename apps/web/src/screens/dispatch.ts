@@ -39,16 +39,18 @@ export interface DispatchActions {
   depart: boolean;
   deliver: boolean;
   cancel: boolean;
+  labels: boolean;
 }
 
 /**
  * The moves of the dispatch machine the person may make now: picking, readying, departing,
  * delivering and cancelling with `inventory.dispatch.write`, recording an e-way bill with
- * `inventory.eway.write` (Accounts or the Inventory Manager), each in the states the machine has.
+ * `inventory.eway.write` (Accounts or the Inventory Manager), each in the states the machine has;
+ * and printing its packages' labels with `inventory.stock.move`, as every other label.
  */
 export function dispatchActions(
   state: DispatchStateView,
-  can: { dispatch: boolean; eway: boolean },
+  can: { dispatch: boolean; eway: boolean; labels: boolean },
 ): DispatchActions {
   return {
     pick: can.dispatch && state === 'draft',
@@ -57,6 +59,8 @@ export function dispatchActions(
     depart: can.dispatch && state === 'ready',
     deliver: can.dispatch && state === 'in_transit',
     cancel: can.dispatch && (state === 'draft' || state === 'ready'),
+    // Packed, and not yet there: a label is stuck on before it leaves, or put back on the way.
+    labels: can.labels && (state === 'ready' || state === 'in_transit'),
   };
 }
 

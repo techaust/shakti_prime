@@ -13,9 +13,11 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
+import { forgetDrafts, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
-import { SYNC_TABLES } from './schema';
+import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
+import { separateSurveyIds } from './survey-ids';
 import { uuidv7 } from './uuid';
 
 /**
@@ -133,8 +135,6 @@ const RETRY_LATER = new Set([
 
 const CURSOR_KEY = 'sync.cursor';
 const SEQ_KEY = 'sync.outboxSeq';
-const LAST_SYNC_KEY = 'sync.lastSyncedAt';
-const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
@@ -234,6 +234,8 @@ export interface NewPhoto {
   accuracyM?: number;
   /** F3: the file is already the app's own (a drawn signature), so it is not copied again. */
   kept?: boolean;
+  /** Its place is still being found: `placePhoto` adds it, and the uploader waits for that. */
+  placeComing?: boolean;
 }
 
 export type SyncOutcome =
@@ -289,7 +291,13 @@ interface CommandBase<N extends string> {
  * nothing (the office refuses it, `site_edit_no_fields`). `enqueue` refuses one without them.
  */
 export type NewCommand<N extends string = string> = CommandBase<N> &
-  (N extends MergeCommandName ? { edited: readonly string[] } : { edited?: undefined });
+  (N extends MergeCommandName
+    ? {
+        edited: readonly string[];
+        /** When the person changed each field, on the phone's clock; one not named here: now. */
+        editedAt?: Readonly<Record<string, number>>;
+      }
+    : { edited?: undefined; editedAt?: undefined });
 
 export interface EngineOptions {
   /**
@@ -308,7 +316,7 @@ export interface EngineOptions {
   files?: PhotoFiles;
   /** F5: true while the update gate is on; `enqueue()` and `addPhoto()` then refuse. */
   blocked?: () => boolean;
-  /** F5: a photo was kept, with its local id; the uploader starts on it at once. */
+  /** F5: a photo was kept, placed or removed, with its local id; the uploader looks again. */
   onPhotoKept?: (photoId: string) => void;
   /**
    * G4: the person's photos waiting in F5's uploader queue, and when the oldest was taken (ISO
@@ -372,11 +380,11 @@ export function createSyncEngine(
   /** The office's clock less the phone's, from an answer's `serverTime`. */
   const offsetFrom = (serverTime: string): number => Date.parse(serverTime) - now();
 
-  /** The phone's clock read as the office's, by the offset the last answer showed. */
-  async function officeNow(): Promise<string> {
-    const offset = (await database.localStorage.get<number>(CLOCK_OFFSET_KEY)) ?? 0;
-    return new Date(now() + offset).toISOString();
+  /** A time on the phone's clock read as the office's, by the offset the last answer showed. */
+  async function officeTime(at: number): Promise<number> {
+    return at + ((await database.localStorage.get<number>(CLOCK_OFFSET_KEY)) ?? 0);
   }
+  const officeNow = async (): Promise<string> => new Date(await officeTime(now())).toISOString();
 
   /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
   async function applyPage(
@@ -479,13 +487,15 @@ export function createSyncEngine(
 
   /**
    * The store becomes the signed-in person's: the records pulled for someone else leave, with the
-   * cursor that brought them, and the next pull brings this person's. Every command stays.
+   * cursor that brought them and what that person typed and never saved, and the next pull brings
+   * this person's. Every command stays.
    */
   async function claim(): Promise<void> {
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
     await database.write(async () => {
       if (current !== undefined) {
+        await forgetDrafts(database, current);
         const operations: Model[] = [];
         for (const { table } of Object.values(COLLECTION_TABLES)) {
           const rows = await database.get<Model>(table).query().fetch();
@@ -607,6 +617,7 @@ export function createSyncEngine(
   }
 
   async function push(): Promise<{ sent: number } | SyncOutcome> {
+    await separateSurveyIds(database, owner, { recordId: () => uuidv7(now()), key: randomUUID });
     let sent = 0;
     const tried = new Set<string>();
     for (let round = 0; round < 1_000; round += 1) {
@@ -616,12 +627,16 @@ export function createSyncEngine(
         .fetch();
       const batch: { row: OutboxModel; input: Record<string, unknown> }[] = [];
       const sentParents = new Set<string>();
+      const sentRecords = new Set<string>();
       for (const row of pending) {
         if (batch.length === PUSH_BATCH) break;
         // F3: a record whose dependants (a survey's photos) were put in this batch waits for their
         // answers, since the office holds a batch's commands only by their own record: the round
         // ends here, and the next goes on from this command, in order.
         if (sentParents.has(row.recordId) && !held.has(row.recordId)) break;
+        // And one whose record is in this batch (a photo of a survey saved first here) waits for
+        // that answer too: were the save refused for now, the photo would be refused for good.
+        if (row.parentId !== null && sentRecords.has(row.parentId)) break;
         // F3: one whose dependant cannot be sent now (its photo waiting for its upload, sent
         // earlier and held, or waiting for the person) waits with it.
         const holdParent = () => {
@@ -647,6 +662,7 @@ export function createSyncEngine(
           continue;
         }
         batch.push({ row, input });
+        sentRecords.add(row.recordId);
         if (row.parentId !== null) sentParents.add(row.parentId);
       }
       if (batch.length === 0) return { sent };
@@ -678,6 +694,10 @@ export function createSyncEngine(
 
   return {
     database,
+    /** Whose work the store holds (`EngineOptions.owner`), or empty when no one was named. */
+    owner,
+    now,
+    officeTime,
     getStatus: (): SyncStatus => status,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
@@ -696,12 +716,21 @@ export function createSyncEngine(
       }
       const id = uuidv7(now());
       const clientTime = await officeNow();
+      // Never after now: the phone's clock may have been put back since the person typed.
+      const changedAt = async (field: string) => {
+        const at = command.editedAt?.[field];
+        return at === undefined
+          ? clientTime
+          : new Date(await officeTime(Math.min(at, now()))).toISOString();
+      };
       const input =
         edited === undefined
           ? command.input
           : {
               ...command.input,
-              editedAt: Object.fromEntries(edited.map((field) => [field, clientTime])),
+              editedAt: Object.fromEntries(
+                await Promise.all(edited.map(async (f) => [f, await changedAt(f)] as const)),
+              ),
             };
       await database.write(async () => {
         const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
@@ -757,10 +786,52 @@ export function createSyncEngine(
           if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
           if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
           if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
+          if (photo.placeComing === true) {
+            row._setRaw('last_reason', AWAITING_PLACE);
+            row._setRaw('next_try_at', now() + PLACE_WAIT_MS);
+          }
         });
       });
       options.onPhotoKept?.(id);
       return id;
+    },
+
+    /**
+     * The place of a photo kept while it was being found, or none: the photo can be sent. A photo
+     * no longer waiting for it (removed, or already on its way) stays as it is.
+     */
+    async placePhoto(
+      photoId: string,
+      place: Pick<NewPhoto, 'lat' | 'lng' | 'accuracyM'>,
+    ): Promise<void> {
+      const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
+      if (photo?.lastReason !== AWAITING_PLACE || photo.uploadFileId !== null) return;
+      await database.write(() =>
+        photo.update((row) => {
+          if (place.lat !== undefined) row._setRaw('lat', place.lat);
+          if (place.lng !== undefined) row._setRaw('lng', place.lng);
+          if (place.accuracyM !== undefined) row._setRaw('accuracy_m', place.accuracyM);
+          row._setRaw('last_reason', null);
+          row._setRaw('next_try_at', null);
+        }),
+      );
+      options.onPhotoKept?.(photoId);
+    },
+
+    /**
+     * Takes off the phone a photo that no command names: its file goes, and what is left of it is
+     * a photo the phone no longer has, which the uploader never sends.
+     */
+    async removePhoto(photoId: string): Promise<void> {
+      const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
+      if (photo === undefined) return;
+      await database.write(() =>
+        photo.update((row) => {
+          row._setRaw('last_reason', PHOTO_MISSING);
+        }),
+      );
+      options.files?.drop(photo.uri);
+      options.onPhotoKept?.(photoId);
     },
 
     /** F4: the person's commands still waiting to be sent, oldest first, for the screens. */
@@ -774,6 +845,7 @@ export function createSyncEngine(
       await refreshStatus();
       try {
         if (options.owner !== undefined) await claim();
+        await settleDrafts({ database, owner, now });
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -794,6 +866,7 @@ export function createSyncEngine(
           pulled.changes += after.changes;
         }
         await database.write(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await sweepDrafts({ database, owner, now });
         running = false;
         await refreshStatus({ offline: false });
         return {

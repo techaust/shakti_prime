@@ -1,0 +1,1 @@
+CREATE INDEX "files_retired_kept_idx" ON "files" USING btree ("entity_id","created_at") WHERE "files"."status" = 'rejected' and "files"."deleted_at" is null and "files"."scan_result" ->> 'rejectReason' = 'file_replaced';

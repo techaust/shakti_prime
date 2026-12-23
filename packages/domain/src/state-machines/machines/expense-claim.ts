@@ -122,7 +122,7 @@ export const expenseClaimMachine = defineMachine<
       permission: 'finance.expense.approve',
       scope: 'team',
       guard: allOf(reasonGiven(), notOwnClaim),
-      note: 'Approval and rejection are of the whole claim. A rejected claim is final: the person makes a new claim.',
+      note: 'Approval and rejection are of the whole claim. A rejected claim is final: the person makes a new claim, which may carry the receipts the rejected one had.',
     },
     {
       from: ['approved'],
