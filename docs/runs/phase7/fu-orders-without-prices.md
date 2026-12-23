@@ -90,7 +90,7 @@ Points 1 and 2 are built with their tests. No screen is touched; point 3 waits f
 **Checks:** the full suite and the journeys on the last form of the rule are still to run, each on an empty database.
 
 **Questions for the owner**
-1. The Inventory Manager reads some amounts that are not an order's, by the policies as they were, since they are read with the customer: a customer's loan amounts (on the customer's page), a dealer's credit limit and outstanding, and WhatsApp messages: a payment reminder writes the amount due, and an answer to "where is my order" writes the total, so an order's figure can be read there. Should any of these close? Nothing was changed.
+1. The Inventory Manager reads some amounts that are not an order's, by the policies as they were, since they are read with the customer: a customer's loan amounts (on the customer's page), a dealer's credit limit and outstanding, and WhatsApp messages: a payment reminder writes the amount due, and the answer to a customer who asks for the status writes the total, so an order's figure can be read there. Should any of these close? Nothing was changed.
 2. A dispatch keeps each line's value beside its total. A line's value divided by its quantity is the unit price with GST. Is that to stay, or is the delivery's total enough for the e-way bill?
 
 **For the prep**
