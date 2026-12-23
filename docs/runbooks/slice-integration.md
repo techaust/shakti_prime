@@ -37,7 +37,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
    - `apps/web/messages/en.json`, before `git add` on it: `python3 tools/integration/merge-json.py apps/web/messages/en.json` (prints any key both sides changed; `main`'s value is kept);
    - `tools/copy-lint/copy-lint.config.json`: `python3 tools/integration/merge-copylint.py` (one conflict hunk);
    - documents and code: by hand.
-3. Install the merged packages (`pnpm install --offline --frozen-lockfile`), then renumber the slice's migrations after `main`'s last one: `node tools/integration/renumber-migrations.mjs origin/main $(cat ../<slug>-premerge.sha)`. It keeps each migration's SQL as written, restores `main`'s journal and snapshots, and gives each moved migration a journal time after `main`'s last. The hosted migrator skips a migration older than the last one applied.
+3. Install the merged packages (`pnpm install --offline --frozen-lockfile`), then renumber the slice's migrations after `main`'s last one: `node tools/integration/renumber-migrations.mjs origin/main $(cat ../<slug>-premerge.sha)`. It keeps each migration's SQL as written, restores `main`'s journal and snapshots, and gives each moved migration a journal time after `main`'s last. The hosted migrator skips a migration older than the last one applied. When `main` moves again before the slice merges, do steps 1 to 5 again: the script may run any number of times. It removes the numbers the earlier run left, each printed with its reason, and stops with nothing changed on a file it cannot explain.
 4. `pnpm db:generate` must report no changes; `pnpm db:docs`; correct any migration number the slice's documents cite.
 5. Commit the merge (`chore: merge main (<what>) into <slice>; its migrations move to NNNN to MMMM`).
 
@@ -73,7 +73,7 @@ There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17
 Each is a rule that a past slice earned.
 
 **Databases and baselines**
-- Edit a moved migration only after `renumber-migrations.mjs` has run: it writes each moved file from the slice's own commit, so an edit made during the merge is lost (M1, 14-10-2026, dropped `main`'s `platform.jobs.check` from `app.platform_only_permissions()` until the security suite caught it). Run `pnpm db:docs` after the last edit of `05-database.md`, since the data dictionary reads it.
+- Edit a moved migration only after `renumber-migrations.mjs` has run: it writes each moved file from the slice's own commit, and it stops, with nothing changed, on a moved migration edited since and on an edit of one of `main`'s. Commit an edit of the slice's own migration on the slice, and give that commit as the script's second argument (when the script still wrote over such an edit, M1, 14-10-2026, dropped `main`'s `platform.jobs.check` from `app.platform_only_permissions()` until the security suite caught it). Run `pnpm db:docs` after the last edit of `05-database.md`, since the data dictionary reads it.
 - Make baselines only on a fresh database; a database the security suite used shows leftover rows.
 - Wait until several queries in a row succeed before migrating a fresh database: `pg_isready` answers while the Supabase image is still starting.
 - A worktree's `.env` needs `E2E_BASE_URL` on its own port and the reader pair (`DATABASE_URL_READER`, `APP_READER_PASSWORD`).

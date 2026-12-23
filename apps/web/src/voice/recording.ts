@@ -16,7 +16,7 @@ import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import type { UploadCall } from '../files/uploads';
 import { logger } from '../log';
-import { declaredTooLarge, readTextWithin } from '../request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import { formatDate } from '../screens/format';
 
@@ -123,6 +123,8 @@ async function prepare(request: Request, deps: RecordingRouteDeps): Promise<Prep
     logger.log('error', 'voice.recording_cap_failed', { requestId, error });
     return fail('integration_unavailable');
   }
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return { ok: false, response: notJson };
   const text = await readTextWithin(request, BODY_MAX_BYTES).catch(() => undefined);
   if (text === undefined) return fail('validation_failed');
   try {
