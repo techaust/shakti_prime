@@ -181,6 +181,21 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 
 **Two things found on the way, both mended.** The sign-in page's own weight passed its 6 kB (10.3 kB): the logo's outlines were in it twice, and it carried the words of all the forms. Each page now sends its own form's words and errors (`FormWords`), and the logo's two words come from `public/brand/shakti-prime-words.svg`, which a test holds to the logo's own outlines. It weighs 5.8 kB and the limit is as it was. And in the system's high-contrast colours the main button had no edge; it has one there now, everywhere the public button is used.
 
+**Checks, as measured** (all on the slot's own database, 54331, and through the heavy-command lock)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 workspaces pass |
+| `pnpm lint` (whole repository), `pnpm format:check`, `pnpm copy-lint` | clean; `apps/web/e2e` linted again after its last edit |
+| Unit tests | web 2,266 passed, 1 skipped; domain 4,291 passed and 1 failed, the generated list of defaults, which lacked the new line; made again with `machines:docs`, that file then 38 of 38; copy lint 20 |
+| `pnpm build`, `js-budget` | `/` and `/privacy` 153.7 kB of 160, `/sign-in` 161.3 of 170, `/forgot-password` 160.7 of 167, `/set-password` 159.5 of 168, `/two-factor` 161.8 of 169, measured before the words were cut per page |
+| Journeys, three projects, pictures not compared | `public` and `privacy` 79 passed; then all eight specs that sign in, reset or use a code (`converting`, `copilot`, `privacy`, `profile`, `public`, `screen-pop`, `session`, `sign-ins`): 130 passed, 6 failed, all six in `session.spec.ts` on one text (the band's title has no full stop); the journey now reads both lines of the band, and `session` passes, 25 |
+| `pnpm test:security` | db 3,593 passed, 1 failed; Turbo stops there, so the domain and web suites were started again on their own, and that is why there is a second run |
+| Lighthouse | not run: it is not installed here, and nothing may be fetched; CI runs it on `/` and `/sign-in` |
+
+- **The one failure of the db suite** is `alert-counts.test.ts`, "counts failed and waiting rows", on `agent_configs_scope_unique`: it adds a Co-pilot setting for company 3, and the journeys' seed had made that row on this database at 16:10:21 UTC, an hour before the suite. This branch changes nothing in `packages/db`. It has not been seen green here: that takes a database the journeys never used, as CI has.
+- **The slot's database was empty when I first used it** (no role, no table), though the lane says it was running and ready. I ran `pnpm db:migrate`, `pnpm db:seed` and `e2e:seed` on it, and changed no row by hand. The journeys above ran on that database, seeded again before each round, not on one made by `fresh-db.sh`.
+
 **Assumptions** (calls the brief left open)
 - "Send it again" counts under the same three in 15 minutes from one internet address; past it the band says "Too many attempts in a short time".
 - The set-up's three small bars are drawn in the page, not with `StepLine`.
