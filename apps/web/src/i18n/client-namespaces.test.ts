@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { AUTH_FORM_ERRORS, PUBLIC_ERROR_KEYS } from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
-import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
+import { addWords } from './add-messages';
+import { CLIENT_SCOPES, PAGE_WORDS, type ClientScope } from './client-namespaces';
 
 // The test reads the source of every page and what it imports, slow beside other checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -23,9 +24,9 @@ function resolveImport(from: string, spec: string): string | undefined {
 /**
  * The namespaces the client components reachable from `entries` translate: every file a
  * `'use client'` file imports runs in the browser too, so its `useTranslations` counts; a server
- * component's does not.
+ * component's does not. With `parts`, `leads.board` counts as itself and not as `leads`.
  */
-function clientNamespaces(entries: readonly string[]): Set<string> {
+function clientNamespaces(entries: readonly string[], parts = false): Set<string> {
   const used = new Set<string>();
   const seen = new Map<string, boolean>();
   const visit = (file: string, client: boolean) => {
@@ -35,8 +36,9 @@ function clientNamespaces(entries: readonly string[]): Set<string> {
     const text = readFileSync(file, 'utf8');
     const inBrowser = client || /^\s*['"]use client['"]/.test(text);
     if (inBrowser) {
-      for (const m of text.matchAll(/useTranslations\(\s*[`'"]([a-zA-Z]+)/g)) {
-        if (m[1] !== undefined) used.add(m[1]);
+      for (const m of text.matchAll(/useTranslations\(\s*[`'"](([a-zA-Z]+)(?:\.[a-zA-Z]+)?)/g)) {
+        const place = parts ? m[1] : m[2];
+        if (place !== undefined) used.add(place);
       }
     }
     const specs = [
@@ -113,6 +115,28 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
         ok: true,
       });
     }
+  });
+});
+
+describe('the words one page alone shows', () => {
+  it.each(Object.entries(PAGE_WORDS))('%s adds its own', (page, { scope, group, part }) => {
+    const file = join(bos, `.${page}`, 'page.tsx');
+    expect(readFileSync(file, 'utf8')).toContain(`<PageMessages page="${page}">`);
+    expect([...clientNamespaces([file], true)]).toContain(`${group}.${part}`);
+    // No other page of the scope shows them, since its layout leaves them out.
+    const others = routeFiles(join(bos, `.${scope}`)).filter((other) => other !== file);
+    for (const other of others) {
+      expect([...clientNamespaces([other], true)], other).not.toContain(`${group}.${part}`);
+    }
+  });
+
+  it('join the words of the group their layout sent', () => {
+    expect(
+      addWords(
+        { leads: { add: 'Add lead' }, nav: { home: 'Home' } },
+        { leads: { new: { a: 'A' } } },
+      ),
+    ).toEqual({ leads: { add: 'Add lead', new: { a: 'A' } }, nav: { home: 'Home' } });
   });
 });
 

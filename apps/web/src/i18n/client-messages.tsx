@@ -3,7 +3,12 @@ import { getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { PUBLIC_ERROR_KEYS } from '../auth/public-errors';
 import { AddMessages } from './add-messages';
-import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
+import {
+  CLIENT_SCOPES,
+  PAGE_WORDS,
+  type ClientScope,
+  type PageWithWords,
+} from './client-namespaces';
 
 /** For a group of names, by its place in the catalogue (`shell.menu`), the names to send. */
 export type KeptMessages = Readonly<Record<string, readonly string[]>>;
@@ -53,6 +58,13 @@ export async function ClientMessages({
       return group === undefined ? [] : [[ns, group]];
     }),
   );
+  for (const words of Object.values(PAGE_WORDS)) {
+    const group = words.scope === scope ? picked[words.group] : undefined;
+    if (group === undefined || typeof group === 'string') continue;
+    picked[words.group] = Object.fromEntries(
+      Object.entries(group).filter(([part]) => part !== words.part),
+    );
+  }
   if (scope === 'public') {
     const errors = all.errors as Record<string, string>;
     picked.errors = Object.fromEntries(
@@ -65,4 +77,19 @@ export async function ClientMessages({
   ) : (
     <AddMessages messages={messages}>{children}</AddMessages>
   );
+}
+
+/** The words one page alone shows (`PAGE_WORDS`), added to those of its part of the app. */
+export async function PageMessages({
+  page,
+  children,
+}: {
+  page: PageWithWords;
+  children: ReactNode;
+}) {
+  const { group, part } = PAGE_WORDS[page];
+  const words = ((await getMessages()) as AbstractIntlMessages)[group];
+  const own = typeof words === 'object' ? words[part] : undefined;
+  if (own === undefined) return children;
+  return <AddMessages messages={{ [group]: { [part]: own } }}>{children}</AddMessages>;
 }

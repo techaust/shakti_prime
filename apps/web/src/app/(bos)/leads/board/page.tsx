@@ -7,6 +7,7 @@ import { leadsHeaderActions } from '../../../../components/leads/header-actions'
 import { LeadsViewSwitch } from '../../../../components/leads/view-switch';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
+import { PageMessages } from '../../../../i18n/client-messages';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
 import { boardChoice, statesFor } from '../../../../screens/lead-board';
@@ -68,21 +69,23 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
       {pipeline === undefined || board === undefined ? (
         <EmptyState message={t('board.noPipelines')} />
       ) : board.ok ? (
-        <LeadBoardScreen
-          // A new company, pipeline or filter is a new board: its state starts afresh.
-          key={`${String(choice.entityId)}:${pipeline.key}:${choice.show}`}
-          initial={board.data}
-          stages={pipeline.stages}
-          pipelines={choice.pipelines.map((p) => ({ key: p.key, name: p.name }))}
-          pipelineKey={pipeline.key}
-          companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? '' }))}
-          entityId={choice.entityId}
-          show={choice.show}
-          can={{
-            write: can('crm.lead.write', 'own'),
-            assign: can('crm.lead.assign', 'own'),
-          }}
-        />
+        <PageMessages page="/leads/board">
+          <LeadBoardScreen
+            // A new company, pipeline or filter is a new board: its state starts afresh.
+            key={`${String(choice.entityId)}:${pipeline.key}:${choice.show}`}
+            initial={board.data}
+            stages={pipeline.stages}
+            pipelines={choice.pipelines.map((p) => ({ key: p.key, name: p.name }))}
+            pipelineKey={pipeline.key}
+            companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? '' }))}
+            entityId={choice.entityId}
+            show={choice.show}
+            can={{
+              write: can('crm.lead.write', 'own'),
+              assign: can('crm.lead.assign', 'own'),
+            }}
+          />
+        </PageMessages>
       ) : (
         <FailureMessage failure={firstFailure(board)} />
       )}
