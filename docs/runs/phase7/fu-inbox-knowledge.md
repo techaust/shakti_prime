@@ -116,7 +116,7 @@ Points 1 and 2 are built with their tests. Points 3 to 7 are not started. No mig
 
 The lead's two answers and points 3 to 7 are built, tested and pushed. **No point 8 was found**: this brief lists seven, and no branch holds an eighth, so nothing was built or guessed for it.
 
-**Not finished:** the whole security suite on its own database (54340), running now (db 3,602 of 3,602 and domain 2,767 of 2,767 passed, web under way); and the tests of points 3 to 6 and of the two answers shown failing on the old lines.
+**Not finished:** the last journey control and this report's final wording. The whole security suite passed on its own database, and every point's tests failed on the old lines.
 
 **The two answers**
 - A file for the whole group opens in every company: a new definer, `app.knowledge_group_upload(knowledge_file_id)` (one new migration, after 0413), answers where a published group file's upload is kept, only to a person whose role reads its sensitivity. "Published" is read as: not archived, its upload checked and kept. The policies on `files` are unchanged and no existing function is redefined. Tested for 11 roles in 4 companies, a one-company file, an agent, an id no person has, no company, and an archived, scanning, rejected or deleted file.
