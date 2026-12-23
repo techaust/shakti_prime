@@ -31,6 +31,8 @@ begin
 end
 $$;
 --> statement-breakpoint
+revoke execute on function app.payments_append_only() from public, readonly_reporter, app_user;
+--> statement-breakpoint
 drop trigger payments_append_only on payments;
 --> statement-breakpoint
 create trigger payments_append_only before update or delete on payments
