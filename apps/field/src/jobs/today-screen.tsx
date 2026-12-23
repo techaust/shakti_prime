@@ -128,7 +128,7 @@ export function TodayScreen({
       sub={namedDay(time)}
       actions={
         next === undefined ? undefined : (
-          <NextVisitActions records={records} next={next} onOpenJob={onOpenJob} />
+          <NextVisitActions records={records} next={next} now={time} onOpenJob={onOpenJob} />
         )
       }
     >
@@ -213,25 +213,28 @@ function NoSignal({ waiting, onOpen }: { waiting: number; onOpen: () => void }) 
 }
 
 /**
- * The next visit's two buttons: the way there, and its job. Where the phone does not know the way,
- * the job is the main one.
+ * The next visit's two buttons: the way there, the main one until the visit starts, and its job,
+ * the main one from then on, or where the phone does not know the way.
  */
 function NextVisitActions({
   records,
   next,
+  now,
   onOpenJob,
 }: {
   records: JobRecords;
   next: Visit;
+  now: Date;
   onOpenJob: (projectId: string) => void;
 }) {
   const { slot, project } = next;
   const site = records.sites.find((s) => s.id === project?.siteId);
   const known = site !== undefined && hasDirections(site);
+  const jobFirst = !known || Date.parse(slot.startsAt) <= now.getTime();
   const place = jobName(project);
   const job = (
     <Button
-      variant={known ? 'secondary' : 'primary'}
+      variant={jobFirst ? 'primary' : 'secondary'}
       label={t('today.open')}
       name={t('today.openJobOf', { place })}
       onPress={() => {
@@ -240,18 +243,19 @@ function NextVisitActions({
     />
   );
   if (!known) return <Actions main={job} />;
-  return (
-    <Actions
-      main={
-        <Button
-          icon="directions"
-          label={t('jobs.directions')}
-          name={t('today.directionsTo', { place })}
-          onPress={() => void openDirections(site)}
-        />
-      }
-      other={job}
+  const directions = (
+    <Button
+      variant={jobFirst ? 'secondary' : 'primary'}
+      icon="directions"
+      label={t('jobs.directions')}
+      name={t('today.directionsTo', { place })}
+      onPress={() => void openDirections(site)}
     />
+  );
+  return jobFirst ? (
+    <Actions main={job} other={directions} />
+  ) : (
+    <Actions main={directions} other={job} />
   );
 }
 
@@ -275,18 +279,13 @@ function Day({
     const title = [visitName(slot, step), project?.village ?? '']
       .filter((v) => v !== '')
       .join(', ');
+    const who = project?.customerName ?? project?.projectNo ?? '';
     const doneAt =
       slot.doneAt === null
-        ? t('jobs.visitDoneState')
-        : t('today.doneAt', { time: hourOf(slot.doneAt) });
-    const line = done
-      ? doneAt
-      : visit === next
-        ? workLine(records, slot.projectId, now)
-        : undefined;
-    const lines = [project?.customerName ?? project?.projectNo ?? '', line ?? ''].filter(
-      (v) => v !== '',
-    );
+        ? t('today.doneToday', { who })
+        : t('today.doneAt', { who, time: hourOf(slot.doneAt) });
+    const work = visit === next ? workLine(records, slot.projectId, now) : undefined;
+    const lines = done ? [doneAt] : [who, work ?? ''].filter((v) => v !== '');
     const hour = hourOf(slot.startsAt);
     return (
       <DayStop

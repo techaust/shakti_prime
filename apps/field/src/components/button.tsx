@@ -52,13 +52,13 @@ export function Button({
         setAsked(missing !== undefined);
         if (missing === undefined) onPress();
       }}
-      className={`min-h-control flex-row items-center justify-center gap-2 rounded-md px-3 py-2 ${
+      className={`min-h-control flex-row items-center justify-center gap-2 rounded-md py-2 ${
         variant === 'primary'
-          ? 'bg-accent active:bg-accent-hover'
+          ? 'bg-accent px-3 active:bg-accent-hover'
           : variant === 'secondary'
-            ? 'border border-border-strong bg-surface active:bg-surface-2'
+            ? 'border border-border-strong bg-surface px-3 active:bg-surface-2'
             : variant === 'danger'
-              ? 'bg-danger active:opacity-80'
+              ? 'bg-danger px-3 active:opacity-80'
               : 'active:bg-surface-2'
       } ${disabled ? 'opacity-60' : ''}`}
     >

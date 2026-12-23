@@ -1,3 +1,4 @@
+import { scale } from '@shakti/tokens';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Door, Field, Logo } from '../components/ui';
@@ -106,7 +107,7 @@ export function UnlockScreen({
           if (pin.length < DIGITS) setError({ key: 'unlock.pinLength' });
         }}
         submitBehavior="submit"
-        style={{ letterSpacing: 16, textAlign: 'center' }}
+        style={{ fontSize: scale.font.h1.size, letterSpacing: scale.space[5], textAlign: 'center' }}
       />
       {step === 'enter' && canUseBiometric ? (
         <Button

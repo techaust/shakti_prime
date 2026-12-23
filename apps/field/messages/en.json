@@ -4,7 +4,7 @@
     "logo": "Shakti Prime"
   },
   "signIn": {
-    "title": "Sign in",
+    "title": "Shakti Field",
     "intro": "Use the email and password you use for Shakti Prime on the website.",
     "email": "Email",
     "password": "Password",
@@ -31,8 +31,8 @@
     "chooseIntro": "You'll use these 4 digits to open the app. Pick numbers that are easy for you to remember and hard for others to guess. The app goes on when you type the fourth.",
     "confirmTitle": "Type the PIN again",
     "confirmIntro": "Type the same 4 digits once more. The app opens when you type the fourth.",
-    "enterTitle": "Open Shakti Field",
-    "enterIntro": "Type your 4-digit PIN. The app opens when you type the fourth.",
+    "enterTitle": "Type your PIN",
+    "enterIntro": "4 digits. The app opens when you type the fourth.",
     "pin": "PIN",
     "submit": "Continue",
     "biometric": "Use fingerprint",
@@ -59,7 +59,8 @@
     "reading": "Reading your work from the office. The first time can take a few minutes.",
     "notReached": "Your visits and jobs will show here after the app has reached the office once.",
     "stop": "{what}, {place}",
-    "doneAt": "Done at {time}.",
+    "doneAt": "{who}. Done at {time}.",
+    "doneToday": "{who}. Done today.",
     "toDo": "To do: {work}.",
     "now": "Now.",
     "nowTravel": "Now. Allow {count, plural, one {# minute} other {# minutes}} to get to {place}.",
@@ -590,7 +591,6 @@
     "cancelled": "This job is cancelled."
   },
   "look": {
-    "title": "How the app looks",
     "question": "How should the app look?",
     "phone": "As the phone",
     "light": "Light",

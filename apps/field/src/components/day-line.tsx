@@ -33,7 +33,7 @@ function Place({
   const time = (
     <Text
       maxFontSizeMultiplier={stacked ? 2 : 1.2}
-      className={`text-body ${strong ? 'font-semibold text-text' : 'text-text-muted'} ${stacked ? '' : 'w-10 text-right'}`}
+      className={`text-body ${strong ? 'font-semibold text-text' : 'text-text-muted'} ${stacked ? '' : 'w-12 text-right'}`}
       style={{ fontVariant: ['tabular-nums'] }}
     >
       {hour}
@@ -43,13 +43,13 @@ function Place({
     <View className="flex-row gap-3">
       {stacked ? null : <View className="pt-3">{time}</View>}
       <View className="items-center pt-3" style={{ width: DOT }}>
+        {/* Down to the dot of the next stop, which stands 12 px into its own row. */}
         {last ? null : (
-          <View className="absolute top-6 bottom-0 bg-border" style={{ width: LINE }} />
+          <View className="absolute top-6 -bottom-3 bg-border" style={{ width: LINE }} />
         )}
-        {/* The line goes on above the dot of the next stop. */}
         {dot}
       </View>
-      <View className="flex-1 pb-3">
+      <View className="flex-1 pb-2">
         {stacked ? <View className="pt-2">{time}</View> : null}
         {children}
       </View>
@@ -105,7 +105,7 @@ export function DayStop({
         className={`min-h-control rounded-xl ${
           state === 'next'
             ? 'border border-border-strong bg-surface p-3 active:bg-surface-2'
-            : 'py-3 active:bg-surface-2'
+            : 'pt-3 pb-1 active:bg-surface-2'
         }`}
       >
         <Text
@@ -139,7 +139,7 @@ export function DayNow({ hour, words, last }: { hour: string; words: string; las
         </View>
       }
     >
-      <Text className="py-3 text-body-phone text-text-muted">{words}</Text>
+      <Text className="pt-3 pb-1 text-body-phone text-text-muted">{words}</Text>
     </Place>
   );
 }

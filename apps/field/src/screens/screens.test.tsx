@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { BackHandler, Keyboard, Linking } from 'react-native';
 import type { Api } from '../auth/api';
@@ -244,7 +244,33 @@ describe('the authenticator code asked again (SR1-M1)', () => {
   });
 });
 
+describe('a forgotten password', () => {
+  it("opens the website's own page in the phone's browser", async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const { wrap } = withSession(fakeApi());
+    await render(wrap(<SignInScreen />));
+    await fireEvent.press(screen.getByRole('button', { name: t('signIn.forgot') }));
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https?:\/\/[^/]+\/forgot-password$/));
+    open.mockRestore();
+  });
+});
+
 describe('the unlock screen', () => {
+  it('counts a PIN once, however fast its last digit is typed again', async () => {
+    const { session, wrap } = withSession(fakeApi());
+    await session.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await tokenStore.savePin('2468');
+    await render(wrap(<UnlockScreen hasPin biometrics={noBiometrics} />));
+    const pin = screen.getByLabelText(t('unlock.pin'));
+    await act(async () => {
+      const type = pin.props.onChangeText as (value: string) => void;
+      type('1111');
+      type('1111');
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(t('unlock.wrong', { count: 4 }))).toBeTruthy();
+  });
+
   it('has a new PIN chosen and typed again, and starts over when the two differ', async () => {
     const api = fakeApi();
     const { session, wrap } = withSession(api);

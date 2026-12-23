@@ -23,9 +23,12 @@ export const dayKey = (at: Date | string | number): string => inIndia(at).slice(
 /** The hour, `15:52`. */
 export const hourOf = (at: Date | string | number): string => inIndia(at).slice(11, 16);
 
-/** The day, `23-12-2026`. */
+/** Unseen and unheard: where it stands, a line does not break. */
+const JOINER = '\u2060';
+
+/** The day, `23-12-2026`, never cut in two at the end of a line. */
 export const dayOf = (at: Date | string | number): string =>
-  dayKey(at).split('-').reverse().join('-');
+  dayKey(at).split('-').reverse().join(`-${JOINER}`);
 
 /** The day and the hour, `23-12-2026 at 15:52`. */
 export const dayAndHour = (at: Date | string | number): string =>

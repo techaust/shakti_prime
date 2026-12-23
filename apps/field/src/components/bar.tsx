@@ -36,10 +36,10 @@ export function Bar({ items, below }: { items: readonly BarItem[]; below: number
           <View
             className={`absolute inset-x-3 top-0 h-1 rounded-b-sm ${selected ? 'bg-accent' : ''}`}
           />
-          <View className="pt-1">
+          <View className="pt-2">
             <Icon name={icon} color={selected ? 'accent-text' : 'text-muted'} size={20} />
             {count === undefined ? null : (
-              <View className="absolute -top-1 left-3 min-w-4 items-center rounded-full bg-danger px-1">
+              <View className="absolute top-1 left-3 min-w-4 items-center rounded-full bg-danger px-1">
                 <Text
                   maxFontSizeMultiplier={1.25}
                   className="text-caption font-semibold text-surface"

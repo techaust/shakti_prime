@@ -99,8 +99,9 @@ export function Page({
 }
 
 /**
- * A page's actions: one main button, at most one other, and More. Side by side at the usual text;
- * one under the other, the main one first, when the text is large.
+ * A page's actions: one main button, at most one other, and More. Side by side at the usual text,
+ * each as wide as its words ask; when the text is large, or a little larger with all three, the
+ * main one has the width and the rest stand under it.
  */
 export function Actions({
   main,
@@ -111,21 +112,28 @@ export function Actions({
   other?: ReactNode;
   more?: ReactNode;
 }) {
-  const { stacked } = useTextSize();
-  if (stacked) {
+  const { stacked, crowded } = useTextSize();
+  const three = main !== undefined && other !== undefined && more !== undefined;
+  if (stacked || (crowded && three)) {
     return (
       <View className="gap-2">
         {main}
-        {other}
-        {more}
+        {other === undefined && more === undefined ? null : (
+          <View className="flex-row items-stretch gap-2">
+            {other === undefined ? null : <View className="flex-1">{other}</View>}
+            {more}
+          </View>
+        )}
       </View>
     );
   }
   return (
     <View className="flex-row items-stretch gap-2">
-      {other === undefined ? null : <View style={{ flex: 1 }}>{other}</View>}
+      {other === undefined ? null : <View className="shrink grow">{other}</View>}
       {main === undefined ? null : (
-        <View style={{ flex: other === undefined ? 1 : 1.55 }}>{main}</View>
+        <View className="shrink" style={{ flexGrow: 2 }}>
+          {main}
+        </View>
       )}
       {more}
     </View>

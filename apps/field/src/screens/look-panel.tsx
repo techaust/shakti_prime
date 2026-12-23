@@ -1,4 +1,5 @@
-import { Choice, ChoiceGroup, Section, Tick } from '../components/ui';
+import { View } from 'react-native';
+import { Choice, ChoiceGroup, Tick } from '../components/ui';
 import { t } from '../i18n';
 import { useLook } from '../theme';
 
@@ -9,7 +10,7 @@ import { useLook } from '../theme';
 export function LookPanel() {
   const { look, choose } = useLook();
   return (
-    <Section title={t('look.title')}>
+    <View className="gap-3">
       <ChoiceGroup label={t('look.question')}>
         {(['phone', 'light', 'dark'] as const).map((theme) => (
           <Choice
@@ -30,6 +31,6 @@ export function LookPanel() {
           choose({ contrast: look.contrast === 'high' ? 'standard' : 'high' });
         }}
       />
-    </Section>
+    </View>
   );
 }

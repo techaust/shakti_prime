@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import { Linking } from 'react-native';
+import { dayOf, namedDay } from '../dates';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { SyncEngineProvider } from '../sync/sync-context';
@@ -114,10 +115,10 @@ describe('the day', () => {
     const next = put(office, 2, 'Kishangarh', { startsAt: '2026-11-28T07:00:00.000Z' });
     put(office, 3, 'Nasirabad', { startsAt: '2026-11-28T10:00:00.000Z', step: 'handover' });
     const { opened } = await show(office);
-    expect(screen.getByText('Saturday 28-11-2026')).toBeTruthy();
+    expect(screen.getByText(namedDay(office.now()))).toBeTruthy();
     const day = names().filter((name) => /^\d\d:\d\d/.test(name));
     expect(day).toEqual([
-      `09:00, ${t('jobs.stepNames.survey')}, Pushkar, Bhanwar Lal, Done at 10:15., SS/PRJ/2026-27/0001`,
+      `09:00, ${t('jobs.stepNames.survey')}, Pushkar, Bhanwar Lal. Done at 10:15., SS/PRJ/2026-27/0001`,
       `12:30, ${t('jobs.stepNames.install')}, Kishangarh, Bhanwar Lal, To do: the checklist., SS/PRJ/2026-27/0002`,
       `15:30, ${t('jobs.stepNames.handover')}, Nasirabad, Bhanwar Lal, SS/PRJ/2026-27/0003`,
     ]);
@@ -202,6 +203,21 @@ describe("the next visit's buttons", () => {
     expect(opened).toEqual([projectId]);
   });
 
+  it('put the way there first until the visit starts, and the job from then on', async () => {
+    const order = () => names().filter((name) => name.endsWith('Bhanwar Lal, Kishangarh'));
+    for (const [startsAt, first] of [
+      ['2026-11-28T06:00:01.000Z', 'Directions to Bhanwar Lal, Kishangarh'],
+      ['2026-11-28T06:00:00.000Z', 'Open the job of Bhanwar Lal, Kishangarh'],
+    ] as const) {
+      const office = fakeOffice();
+      put(office, 1, 'Kishangarh', { startsAt });
+      await show(office);
+      expect(order()[0]).toBe(first);
+      expect(order()).toHaveLength(2);
+      await screen.unmount();
+    }
+  });
+
   it('are the job alone when the phone does not know the way', async () => {
     const office = fakeOffice();
     const nowhere = {
@@ -269,7 +285,9 @@ describe('a day with no visit', () => {
     const { opened } = await show(office);
     expect(screen.getByText(t('today.emptyTitle'))).toBeTruthy();
     expect(
-      screen.getByText('Your next one is on 30-11-2026 at 11:00, with Bhanwar Lal, Nasirabad.'),
+      screen.getByText(
+        `Your next one is on ${dayOf('2026-11-30T05:30:00.000Z')} at 11:00, with Bhanwar Lal, Nasirabad.`,
+      ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('today.openThatJob') }));
     expect(opened).toEqual([soon.projectId]);
