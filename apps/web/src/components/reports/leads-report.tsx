@@ -1,0 +1,196 @@
+import type {
+  LeadsAndOrdersBeforeDto,
+  LeadsAndOrdersDto,
+  LeadsAndOrdersFiguresDto,
+  LeadsAndOrdersRowDto,
+  ReportPeriodChoice,
+} from '@shakti/contracts';
+import { BarChart } from '@shakti/ui/bar-chart';
+import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
+import { Section } from '@shakti/ui/section';
+import type { Route } from 'next';
+import { getTranslations } from 'next-intl/server';
+import type { ActionResult } from '../../actions/result';
+import { formatCount, formatRupees } from '../../screens/format';
+import { leadsAnswer, ordersPer100 } from '../../screens/report-answers';
+import { difference } from '../../screens/report-differences';
+import {
+  beforeOf,
+  ReportAnswer,
+  ReportFigures,
+  ReportNote,
+  RestOfRows,
+  rowsShown,
+  WithEarlier,
+} from './report-parts';
+
+/** How far a lead can go, in its order: each is counted among the ones before it. */
+const STAGES = ['leads', 'qualified', 'quoted', 'won'] as const;
+
+/**
+ * Where leads and orders come from (docs/runs/phase7/vs-insight.md point 3): who brought the most, the
+ * four figures beside the days before, how far the leads went, and the same by source, campaign,
+ * caller or business line. "Orders" counts orders, as their value does; a lead that ordered twice is
+ * one of the "Leads that ordered". A tab whose groups have no orders of their own shows no column
+ * for them.
+ */
+export async function LeadsReport({
+  report,
+  earlier,
+  period,
+  allRows,
+  allRowsHref,
+}: {
+  report: LeadsAndOrdersDto;
+  earlier: Promise<ActionResult<LeadsAndOrdersBeforeDto>>;
+  period: ReportPeriodChoice;
+  allRows: boolean;
+  allRowsHref: Route;
+}) {
+  const t = await getTranslations('reportPages');
+  const names = await getTranslations('reports');
+  const { groupBy, totals } = report;
+  const nameOf = (row: LeadsAndOrdersRowDto) =>
+    groupBy === 'segment'
+      ? names(`segments.${row.key as 'farmer_pumps'}`)
+      : row.key === null
+        ? names(`none.${groupBy}`)
+        : (row.name ?? row.key);
+  const withOrders = groupBy === 'source' || groupBy === 'campaign';
+  const per100 = (figures: { orders: number; leads: number }) => {
+    const n = ordersPer100(figures);
+    return n === null ? '–' : formatCount(n);
+  };
+  type Figure = keyof typeof FIGURES;
+  const FIGURES = {
+    leads: (r: LeadsAndOrdersFiguresDto) => formatCount(r.leads),
+    qualified: (r: LeadsAndOrdersFiguresDto) => formatCount(r.qualified),
+    quoted: (r: LeadsAndOrdersFiguresDto) => formatCount(r.quoted),
+    won: (r: LeadsAndOrdersFiguresDto) => formatCount(r.won),
+    lost: (r: LeadsAndOrdersFiguresDto) => formatCount(r.lost),
+    orders: (r: LeadsAndOrdersFiguresDto) => formatCount(r.orders),
+    per100Leads: per100,
+    ordersValue: (r: LeadsAndOrdersFiguresDto) => formatRupees(r.ordersValue),
+  };
+  const ids: readonly Figure[] = withOrders
+    ? ['leads', 'qualified', 'quoted', 'won', 'orders', 'lost', 'per100Leads', 'ordersValue']
+    : ['leads', 'qualified', 'quoted', 'won', 'lost'];
+  const figuresOf = (row: LeadsAndOrdersRowDto): LeadsAndOrdersFiguresDto => ({
+    ...row,
+    orders: row.orders ?? 0,
+    ordersValue: row.ordersValue ?? '0.00',
+  });
+  const columns: PlainTableColumn<LeadsAndOrdersRowDto>[] = [
+    {
+      id: 'group',
+      header: t(`tabs.${groupBy}`),
+      primary: true,
+      cell: (row) => <span className="font-semibold">{nameOf(row)}</span>,
+    },
+    ...ids.map((id) => ({
+      id,
+      header: t(`table.columns.${id}`),
+      align: 'end' as const,
+      numeric: true,
+      // A phone's card keeps what a group is judged by; how far its leads went is the chart's.
+      hideOnPhone: withOrders && (id === 'qualified' || id === 'quoted' || id === 'lost'),
+      cell: (row: LeadsAndOrdersRowDto) => FIGURES[id](figuresOf(row)),
+    })),
+  ];
+  return (
+    <>
+      <ReportAnswer answer={leadsAnswer(report, nameOf)} />
+      <WithEarlier earlier={earlier}>
+        {(days) => {
+          const then = days.state === 'read' ? days.data.totals : null;
+          return (
+            <>
+              <ReportFigures
+                period={period}
+ of="leads"
+                earlier={days}
+                nothingBefore={then !== null && then.leads === 0 && then.orders === 0}
+                figures={[
+                  {
+                    id: 'leads',
+                    label: t('figures.leads'),
+                    value: formatCount(totals.leads),
+                    kind: 'count',
+                    moved: difference(totals.leads, then?.leads ?? null, 'count'),
+                  },
+                  {
+                    id: 'orders',
+                    label: t('figures.orders'),
+                    value: formatCount(totals.orders),
+                    kind: 'count',
+                    moved: difference(totals.orders, then?.orders ?? null, 'count'),
+                  },
+                  {
+                    id: 'ordersValue',
+                    label: t('figures.ordersValue'),
+                    value: formatRupees(totals.ordersValue),
+                    kind: 'money',
+                    moved: difference(totals.ordersValue, then?.ordersValue ?? null, 'money'),
+                  },
+                  {
+                    id: 'per100Leads',
+                    label: t('figures.per100Leads'),
+                    value: totals.leads === 0 ? t('figures.noLeads') : per100(totals),
+                    kind: 'count',
+                    moved: difference(
+                      ordersPer100(totals),
+                      then === null ? null : ordersPer100(then),
+                      'count',
+                    ),
+                  },
+                ]}
+              />
+              {totals.leads === 0 ? null : (
+                <BarChart
+                  caption={t('chart.leadsTitle')}
+                  summary={t('chart.leadsSummary')}
+                  nameLabel={t('chart.name')}
+                  valueLabel={t('chart.number')}
+                  emptyText={t('chart.empty')}
+                  bars={STAGES.map((stage) => ({
+                    id: stage,
+                    name: t(`chart.${stage}`),
+                    value: totals[stage],
+                    text: formatCount(totals[stage]),
+                    ...beforeOf(days, then?.[stage], (n) =>
+                      t('chart.before', { n: formatCount(n) }),
+                    ),
+                  }))}
+                />
+              )}
+            </>
+          );
+        }}
+      </WithEarlier>
+      {report.rows.length === 0 ? null : (
+        <Section title={t('table.title')}>
+          <PlainTable
+            caption={t('table.caption', { report: t('library.reports.leads_and_orders.name') })}
+            columns={columns}
+            rows={rowsShown(report.rows, allRows)}
+            rowKey={(row) => row.key ?? ''}
+            foot={{
+              label: t('table.all'),
+              values: Object.fromEntries(ids.map((id) => [id, FIGURES[id](totals)])),
+            }}
+          />
+          <RestOfRows count={report.rows.length} all={allRows} href={allRowsHref} />
+          {report.truncated ? (
+            <ReportNote>{names('truncated', { count: formatCount(report.rows.length) })}</ReportNote>
+          ) : null}
+          {withOrders ? (
+            <>
+              <ReportNote>{t('notes.leadsThatOrdered')}</ReportNote>
+              <ReportNote>{t('notes.noSpend')}</ReportNote>
+            </>
+          ) : null}
+        </Section>
+      )}
+    </>
+  );
+}
