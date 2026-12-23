@@ -6,9 +6,9 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { dialNumber, logCall } from '../../actions/calling';
 import { outcomeNeeds, type OutcomeNeed } from '../../screens/calling';
-import type { DialledCall } from '../calling/call-bar';
-import { savedMessage } from '../calling/calling-parts';
-import type { OutcomeDetail } from '../calling/outcome-dialog';
+import type { DialledCall } from './call-bar';
+import { savedMessage } from './calling-parts';
+import type { OutcomeDetail } from './outcome-dialog';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** The open lead's call as the call bar last gave it, and the calls whose log is saved. */
@@ -29,16 +29,16 @@ export function afterSave({ dialled, saved }: PlacedCall, providerCallId: string
 }
 
 /**
- * Logging a call on the open lead, as the Cold Caller workspace does it (`calls.log`): the number
- * to dial, the outcome picked (with the detail it needs, asked for in a dialog) and the save.
- * `onSaved` runs once a call is saved, so the screen can read the lead and the board again. While
+ * Logging a call on the open lead (`calls.log`), in the Cold Caller and Converting workspaces: the
+ * number to dial, the outcome picked (with the detail it needs, asked for in a dialog) and the save.
+ * `onSaved` runs once a call is saved, so the screen can read the lead and its list again. While
  * another lead is on its way (`leaving`) nothing is dialled or picked: the person has already
  * turned to that one, and a saved call cannot be taken back.
  */
 export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSaved: () => void) {
   const t = useTranslations('calling');
   // The number Dial showed, for which lead and when: that moment is the call's start, which
-  // calling hours are checked on (DOM-6), as on the Cold Caller workspace.
+  // calling hours are checked on (DOM-6).
   const [number, setNumber] = useState<{
     opportunityId: string;
     e164: string;

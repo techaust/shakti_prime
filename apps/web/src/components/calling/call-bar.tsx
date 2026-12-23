@@ -82,8 +82,6 @@ export function shownCall(
   return call === undefined || saved.includes(call.id) ? undefined : call;
 }
 
-const NONE_SAVED: readonly string[] = [];
-
 /** `m:ss` of a count of seconds. */
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -144,15 +142,14 @@ export function CallingOff({ allowed }: { allowed: boolean }) {
  * Executive turned off says so in the bar's place (`CallingOff`). A refused dial lists every rule it broke.
  * The bar holds each lead's call until it is saved, and `onCall` hands the open lead's to the
  * workspace, whose log of it takes the provider call's start and length. Once that log is saved
- * the workspace names the call in `saved` (or mounts the bar afresh, which drops every other
- * call it holds too), so the next call on the lead starts from Call again.
+ * the workspace names the call in `saved`, so the next call on the lead starts from Call again.
  */
 export function CallBar({
   lead,
   allowed,
   dialKey = false,
-  saved = NONE_SAVED,
-  leaving = false,
+  saved,
+  leaving,
   onCall,
 }: {
   lead: CallLeadDto;
@@ -161,9 +158,9 @@ export function CallBar({
   /** Whether `C` dials (the Cold Caller workspace; Converting keeps `C` for a callback). */
   dialKey?: boolean | undefined;
   /** The provider calls whose log is saved: none of them is shown or handed over again. */
-  saved?: readonly string[];
+  saved: readonly string[];
   /** Another lead is on its way: Call waits, so it never rings the customer being left. */
-  leaving?: boolean;
+  leaving: boolean;
   onCall: (call: DialledCall | undefined) => void;
 }) {
   const t = useTranslations('calling.bar');

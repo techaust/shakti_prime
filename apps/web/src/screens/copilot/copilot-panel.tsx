@@ -211,9 +211,11 @@ function dialogOpen(): boolean {
 /**
  * The Co-pilot panel of the open lead: its brief (asked for again at most once an hour), the
  * summary of its last recorded call, and its suggestions with Approve (`A`) and Reject (`R`) for
- * the first one that needs approval, and Dismiss for one to act on yourself.
+ * the first one that needs approval, and Dismiss for one to act on yourself. While another lead is
+ * on its way (`leaving`) neither key does anything and the buttons are off: the caller has already
+ * turned to that one, and what is decided on the lead being left cannot be taken back.
  */
-export function CopilotPanel({ copilot }: { copilot: CopilotState }) {
+export function CopilotPanel({ copilot, leaving }: { copilot: CopilotState; leaving: boolean }) {
   const t = useTranslations('agents.copilot');
   const inbox = useTranslations('agents.inbox');
   const types = useTranslations('agents.actionTypes');
@@ -223,7 +225,7 @@ export function CopilotPanel({ copilot }: { copilot: CopilotState }) {
   const approve = useCommand(approveSuggestion);
   const reject = useCommand(rejectSuggestion);
   const dismiss = useCommand(dismissSuggestion);
-  const busy = approve.pending || reject.pending || dismiss.pending;
+  const off = leaving || approve.pending || reject.pending || dismiss.pending;
 
   const decided = useCallback(
     (message: string) => () => {
@@ -235,12 +237,12 @@ export function CopilotPanel({ copilot }: { copilot: CopilotState }) {
   const first = panel?.suggestions.find((s) => s.autonomy === 'needs_approval');
   const decide = useCallback(
     (kind: 'approve' | 'reject', item: InboxItemDto | undefined) => {
-      if (item === undefined || busy) return;
+      if (item === undefined || off) return;
       const ref = { entityId: item.entityId, itemId: item.id };
       if (kind === 'approve') approve.run(ref, decided(inbox('approved')));
       else reject.run(ref, decided(inbox('rejected')));
     },
-    [approve, reject, busy, decided, inbox],
+    [approve, reject, off, decided, inbox],
   );
 
   // `A` approves and `R` rejects the first suggestion that needs approval.
@@ -275,7 +277,7 @@ export function CopilotPanel({ copilot }: { copilot: CopilotState }) {
         <Button
           size="sm"
           variant="secondary"
-          disabled={!canAsk}
+          disabled={!canAsk || leaving}
           pending={ask.pending}
           onClick={() => {
             ask.run({ entityId: lead.entityId, opportunityId: lead.opportunityId }, () => {
@@ -338,7 +340,7 @@ export function CopilotPanel({ copilot }: { copilot: CopilotState }) {
                               <Button
                                 size="sm"
                                 pending={approve.pending && isFirst}
-                                disabled={busy}
+                                disabled={off}
                                 aria-keyshortcuts={isFirst ? 'A' : undefined}
                                 onClick={() => {
                                   decide('approve', item);
@@ -349,7 +351,7 @@ export function CopilotPanel({ copilot }: { copilot: CopilotState }) {
                               <Button
                                 size="sm"
                                 variant="secondary"
-                                disabled={busy}
+                                disabled={off}
                                 aria-keyshortcuts={isFirst ? 'R' : undefined}
                                 onClick={() => {
                                   decide('reject', item);
@@ -366,7 +368,7 @@ export function CopilotPanel({ copilot }: { copilot: CopilotState }) {
                               <Button
                                 size="sm"
                                 variant="secondary"
-                                disabled={busy}
+                                disabled={off}
                                 onClick={() => {
                                   dismiss.run(
                                     { entityId: item.entityId, itemId: item.id },
