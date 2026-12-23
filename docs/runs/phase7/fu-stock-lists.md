@@ -6,9 +6,9 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 18 (lane 727), Opus 5.6 at high, 23-12-2026; built by seat 15 (lane 785), Opus 5.6 at high, 23-12-2026 |
-| State | built; the whole security suite is still to run |
+| State | built, ready for review |
 | Base | `origin/fix/fu-orders-without-prices` at `bcd529c30` (the merge line: `main` to #474, migrations to 0454, `fix/fu-stock-truth` in it), taken in by the merge commit `6cb36a5ad` |
-| Next step | the whole security suite on an empty database, then `report: fu-stock-lists done` |
+| Next step | the review, then the prep: `main` taken in, the migration renumbered, the pictures compared |
 
 ## Brief
 Three small faults, found by reviews on 23-12-2026; each older than the slice that met it.
@@ -163,7 +163,7 @@ Three small faults, found by reviews on 23-12-2026; each older than the slice th
 
 ### 23-12-2026, seat 15 (a cloud VM), the build
 
-**Stage:** everything is built and checked except the whole security suite, which waits for an empty database.
+**Stage:** done. Everything is built and checked; what was not run is said where it applies.
 
 **What was built**
 1. **Movements in their order.** `app.stock_move()` draws the batch's ids once every lock is held, sorts them and gives them out in the order of the lines. The four lists' queries and indexes are unchanged.
@@ -240,7 +240,7 @@ The run on the unmended code: 9 failed, 45 passed of 54 (the kit counted among t
 | Build and `js-budget` | exit 0; all 137 pages within budget (review 200.8 of 210, sheet 175.9 of 184) |
 | Document links | 1 bad link, in `fu-label-files.md`, not of this slice |
 | Database suites, chosen files only | `db` 5 files, 506 passed; `domain` 68 files, 922 passed and 2 failed. The two (`list-sort`, `screen-lists`) failed on the 20,000 items of the volume measurement in the same database; once those were archived both files passed, 18 of 18 |
-| The whole `pnpm test:security` | **not run yet**: it needs an empty database |
+| The whole `pnpm test:security`, once, unbroken, on an empty database, on the final code (`a9b8ef4ea`; only empty commits and this report after it) | exit 0 in 32 min 36 s, none from the cache: `db` 120 files, 3,898 passed; `domain` 202 files, 3,311 passed; `web` 77 files, 859 passed and 3 skipped. The 3 are the cases that need the real OCR, skipped by the suites' own condition; this slice changes neither file |
 
 **Journeys** (empty database, fresh seed, production build, `--trace off --ignore-snapshots`): 219 passed, 4 skipped, none failed, none retried, 9.2 minutes.
 
