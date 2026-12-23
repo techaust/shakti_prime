@@ -5,8 +5,8 @@
 // each kind of reader: a General Manager and an Executive (every kind), a Project Manager (three),
 // Accounts (none, so every open item is passed over), the caller, and an Executive whose role lacks
 // the work on leads, for whom each such item asks whether anybody could decide it, and a General
-// Manager can. Last, the plan of the messages a page of 50 drafted replies answers, over 50 chats of
-// 2,000 messages each. Rows are written with the triggers off and removed at the end. Local database
+// Manager can. Last, the plan of the messages a page of 50 drafted replies answers
+// and when each customer last wrote since, over 50 chats of 2,000 messages each. Rows are written with the triggers off and removed at the end. Local database
 // only. Not part of CI.
 import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
 import {

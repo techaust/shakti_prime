@@ -32,7 +32,7 @@ Found by the fix rounds of fu-inbox-knowledge, fu-visits-end, fu-money-confirm a
    - *After:* each ends as those of the hubs and Tax rates do: "If you do not work in every company, ask an Executive who does." A help page of these screens that gives the same advice says it too.
    - The Price lists' note (`priceMaster.groupListNote`, `:2055`) is `vs-sales`'s, whose brief keeps it.
 
-**Not here:** the keys S and D in a chat and A and R in the Co-pilot, which decide on one press ([to `vs-leads`](#goes-to-a-visual-slice)); a claim kept on the device ([left over](#left-over-no-slice)); telling the customer that a visit is cancelled ([for the owner](#for-the-owner)); any prompt.
+**Not here:** the keys S and D in a chat and A and R in the Co-pilot, which decide on one press (to `vs-leads`, in the brief of fu-late-finds-2); a claim kept on the device (left over, in the brief of fu-late-finds-2); telling the customer that a visit is cancelled (for the owner, in the brief of fu-late-finds-2); any prompt.
 
 **Early check:** points 1 and 3 without their screens: the DTO, the query with its plan, the command's detail and `actionFailure()`, with their tests. Then `report: fu-told-before early check`, and stop.
 

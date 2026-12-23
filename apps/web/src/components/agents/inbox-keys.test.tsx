@@ -202,7 +202,7 @@ describe('the question a key asks', () => {
       task(n, 'Asha', {
         agent: 'agent:concierge',
         actionType: 'messaging.reply.send',
-        answers: { body: asked, sentAt: '2026-11-30T05:00:00.000Z' },
+        answers: { body: asked, sentAt: '2026-11-30T05:00:00.000Z', wroteAgainAt: null },
         fields: [{ name: 'body', kind: 'text', value: body, maxLength: 600 }],
       });
     await mount(

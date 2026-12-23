@@ -15,7 +15,7 @@ import {
   createTestUser,
   principalFor,
 } from '@shakti/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_ACTION_TYPES } from '../../src/ai/action-types';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -367,6 +367,140 @@ describe('what each role is offered', () => {
       await write((tx) => tx`delete from whatsapp_messages where thread_id = ${threadId}`);
       await write((tx) => tx`delete from account_entities where entity_id = ${COMPANY}`);
     }
+  });
+});
+
+describe('a customer who writes again while a drafted reply waits', () => {
+  /** When the draft was filed; each message is so many minutes before or after it. */
+  const FILED = new Date('2026-11-30T05:00:00.000Z');
+  const at = (minutes: number) => new Date(FILED.getTime() + minutes * 60_000);
+
+  let caller: Principal;
+  let accountId: string;
+  let opportunityId: string;
+  let chat: string;
+
+  /** A chat of the customer, about the caller's lead. */
+  async function openChat(): Promise<string> {
+    const id = newId();
+    await write(
+      (
+        tx,
+      ) => tx`insert into whatsapp_threads (id, entity_id, channel_id, account_id, opportunity_id, created_by)
+        values (${id}, ${COMPANY}, ${newId()}, ${accountId}, ${opportunityId}, ${author.id})`,
+    );
+    return id;
+  }
+
+  const message = (threadId: string, from: 'customer' | 'us', minutes: number) =>
+    write(
+      (
+        tx,
+      ) => tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id, status, sent_by, created_at)
+        values (${newId()}, ${COMPANY}, ${threadId}, ${from === 'customer' ? 'inbound' : 'outbound'}, 'text',
+                ${`${from} ${String(minutes)}`}, ${`inbox-rights-${newId()}`}, ${from === 'us' ? 'sent' : null},
+                ${from === 'us' ? caller.id : null}, ${at(minutes)})`,
+    );
+
+  /** A reply drafted on the chat, filed so many minutes after `FILED`. */
+  async function draft(threadId: string, minutes = 0): Promise<string> {
+    const item = await suggestion(REPLY, {
+      subjectId: accountId,
+      assignee: caller,
+      input: { threadId, body: 'It is in stock.' },
+    });
+    await write((tx) => tx`update inbox_items set created_at = ${at(minutes)} where id = ${item}`);
+    return item;
+  }
+
+  const page = async (who: Principal) => asPrincipal(who, (ctx) => listInbox(ctx, { limit: 100 }));
+  const answers = async (item: string, who = caller) => {
+    const found = (await page(who)).items.find((i) => i.id === item);
+    if (found === undefined) throw new Error('the draft is not on the page');
+    return found.answers;
+  };
+
+  beforeEach(async () => {
+    caller = await person('tele_caller_cc', team);
+    accountId = newId();
+    opportunityId = await lead(caller);
+    await write(async (tx) => {
+      await tx`update opportunities set account_id = ${accountId} where id = ${opportunityId}`;
+      await tx`insert into account_entities (id, account_id, entity_id, created_by)
+        values (${newId()}, ${accountId}, ${COMPANY}, ${author.id})`;
+    });
+    chat = await openChat();
+    await message(chat, 'customer', -30);
+  });
+
+  afterEach(() =>
+    write(async (tx) => {
+      await tx`delete from whatsapp_messages where entity_id = ${COMPANY}`;
+      await tx`delete from account_entities where entity_id = ${COMPANY}`;
+    }),
+  );
+
+  it('says nothing while every message is from before the draft, or of its own moment', async () => {
+    await message(chat, 'customer', -10);
+    const item = await draft(chat);
+    expect(await answers(item)).toEqual({
+      body: 'customer -10',
+      sentAt: at(-10).toISOString(),
+      wroteAgainAt: null,
+    });
+    await message(chat, 'customer', 0);
+    expect(await answers(item)).toEqual({
+      body: 'customer 0',
+      sentAt: at(0).toISOString(),
+      wroteAgainAt: null,
+    });
+  });
+
+  it('gives the time of the newest message since, and none of its words', async () => {
+    const item = await draft(chat);
+    await message(chat, 'customer', 5);
+    expect(await answers(item)).toEqual({
+      body: 'customer -30',
+      sentAt: at(-30).toISOString(),
+      wroteAgainAt: at(5).toISOString(),
+    });
+    await message(chat, 'customer', 20);
+    expect((await answers(item))?.wroteAgainAt).toBe(at(20).toISOString());
+    expect(JSON.stringify(await page(caller))).not.toMatch(/customer (5|20)/);
+  });
+
+  it('does not count a message of ours, nor one in another chat of the customer', async () => {
+    const item = await draft(chat);
+    await message(chat, 'us', 5);
+    await message(await openChat(), 'customer', 10);
+    expect((await answers(item))?.wroteAgainAt).toBeNull();
+    // Ours after the customer's leaves the customer's time.
+    await message(chat, 'customer', 15);
+    await message(chat, 'us', 25);
+    expect((await answers(item))?.wroteAgainAt).toBe(at(15).toISOString());
+  });
+
+  it('marks the older of two drafts on one chat, and not the newer', async () => {
+    const older = await draft(chat);
+    await message(chat, 'customer', 5);
+    const newer = await draft(chat, 6);
+    expect(await answers(older)).toMatchObject({
+      body: 'customer -30',
+      wroteAgainAt: at(5).toISOString(),
+    });
+    expect(await answers(newer)).toMatchObject({ body: 'customer 5', wroteAgainAt: null });
+  });
+
+  it('gives neither the message nor a time to a person who may not read the chat', async () => {
+    const gm = await person('general_manager');
+    const item = await draft(chat);
+    await message(chat, 'customer', 5);
+    expect((await answers(item, gm))?.wroteAgainAt).toBe(at(5).toISOString());
+    // The customer is no longer the company's, so the chat is nobody's here to read.
+    await write((tx) => tx`delete from account_entities where entity_id = ${COMPANY}`);
+    expect(await answers(item, gm)).toBeNull();
+    const shown = JSON.stringify(await page(gm));
+    for (const hidden of [at(-30), at(5)]) expect(shown).not.toContain(hidden.toISOString());
   });
 });
 

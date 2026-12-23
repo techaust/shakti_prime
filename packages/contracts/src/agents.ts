@@ -392,10 +392,16 @@ export type InboxProjectDto = z.infer<typeof InboxProjectDto>;
 
 /**
  * The customer's message a drafted WhatsApp reply answers: the newest one before the draft, as the
- * chat keeps it (masked). `body` is null for a photo or file sent without words.
+ * chat keeps it (masked). `body` is null for a photo or file sent without words. `wroteAgainAt` is
+ * when the customer last wrote after the draft was filed, null when they have not: the time alone,
+ * since the chat is where a person reads on.
  */
 export const InboxAnsweredMessageDto = z
-  .object({ body: z.string().nullable(), sentAt: z.iso.datetime() })
+  .object({
+    body: z.string().nullable(),
+    sentAt: z.iso.datetime(),
+    wroteAgainAt: z.iso.datetime().nullable(),
+  })
   .strict();
 export type InboxAnsweredMessageDto = z.infer<typeof InboxAnsweredMessageDto>;
 

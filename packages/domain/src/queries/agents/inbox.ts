@@ -213,14 +213,16 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
 }
 
 /**
- * The newest inbound message on each draft's chat when it was filed; the spike reads its plan. The
- * chat is read first, once, so one the caller may not read has none of its messages looked at.
+ * The newest inbound message on each draft's chat when it was filed, and the time of the newest one
+ * since; the spike reads its plan. The chat is read first, once, so one the caller may not read has
+ * none of its messages looked at.
  */
 export function answeredMessagesSql(
   drafts: readonly { item: string; entity: number; thread: string }[],
 ): SQL {
   return sql`
-    select w.item, asked.body_masked as body, asked.created_at as sent_at
+    select w.item, asked.body_masked as body, asked.created_at as sent_at,
+           since.created_at as wrote_again_at
       from jsonb_to_recordset(${JSON.stringify(drafts)}::jsonb)
              as w(item uuid, entity smallint, thread uuid)
       join inbox_items i on i.id = w.item
@@ -229,14 +231,19 @@ export function answeredMessagesSql(
         select m.body_masked, m.created_at from whatsapp_messages m
          where m.thread_id = t.id and m.entity_id = t.entity_id
            and m.direction = 'inbound' and m.created_at <= i.created_at
-         order by m.created_at desc, m.id desc limit 1) asked`;
+         order by m.created_at desc, m.id desc limit 1) asked
+      left join lateral (
+        select m.created_at from whatsapp_messages m
+         where m.thread_id = t.id and m.entity_id = t.entity_id
+           and m.direction = 'inbound' and m.created_at > i.created_at
+         order by m.created_at desc limit 1) since on true`;
 }
 
 /**
  * The customer's message each drafted reply of a page answers, by item: the newest inbound one on
- * its chat when the draft was filed, as `replyLaterals()` finds it for the reports. Read under the
- * caller's own policies, so a chat they may not read shows none; by the chat's
- * `(thread_id, created_at)` index, one row a draft.
+ * its chat when the draft was filed, as `replyLaterals()` finds it for the reports, with when the
+ * customer last wrote since. Read under the caller's own policies, so a chat they may not read shows
+ * neither; by the chat's `(thread_id, created_at)` index, one row a draft.
  */
 async function answeredMessages(
   ctx: Ctx,
@@ -251,9 +258,18 @@ async function answeredMessages(
     item: string;
     body: string | null;
     sent_at: Date | string;
+    wrote_again_at: Date | string | null;
   }[];
+  const time = (at: Date | string) => new Date(at).toISOString();
   return new Map(
-    rows.map((r) => [r.item, { body: r.body, sentAt: new Date(r.sent_at).toISOString() }]),
+    rows.map((r) => [
+      r.item,
+      {
+        body: r.body,
+        sentAt: time(r.sent_at),
+        wroteAgainAt: r.wrote_again_at === null ? null : time(r.wrote_again_at),
+      },
+    ]),
   );
 }
 
