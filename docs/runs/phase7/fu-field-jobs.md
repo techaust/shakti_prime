@@ -270,3 +270,44 @@ Evidence marked *ran* comes from throwaway tests written outside the repository 
 | 10 | **A mark of its own:** No place was sent, in My attendance and the person's day, as Team attendance has it. |
 
 What a sign-out leaves on the phone is the slice `fu-phone-signout`'s, briefed once SR1 merges.
+
+### 23-12-2026, seat 9: re-check of the fixes, `ac6e66740..37712df69`
+**Verdict: ready to merge once one line is fixed (N1).** All ten findings are fixed as the triage rules, the high one included, and nothing found blocks the merge. The fix of finding 8 brought in N1: a number box holding something that is no number is emptied when the app is opened again. It is medium with a one-line fix, so it goes in before the merge.
+
+*Ran* means my own throwaway tests, kept outside the repository, run on this branch's code. The first round's reproductions were all run again. **Adapted, none dropped:** 1 a) and b) (the photo now stays and can be removed), 1 c) (Cancel is off), 2 (the colleague's answer is given a later time), 3 (only the survey's rows are counted), 4 (its three forms) and 5 (waits 4 seconds). Those of 6, 7 and 8 ran unchanged.
+
+| # | Status | What was seen now | Where (`apps/field/src` unless said) |
+|---|---|---|---|
+| 1 | **Fixed** *(ran)* | With the real camera component and a place that never comes: the photo is in the store at once, Cancel is off while it is kept, and no arrival is in the outbox. After the app is closed and opened, the photo is there and named before a sign-out; Remove leaves nothing to send. The photo goes ahead of Submit | `capture/device.tsx:82`, `jobs/material-screen.tsx:164`, `sync/engine.ts:803` |
+| 2 | **Fixed** *(ran)* | The office keeps the colleague's later 95 and takes the other field; the phone has one change to check. An unsaved 120 no longer looks like a saved one | `jobs/survey-screen.tsx:128`, `:209`, `:227`; `sync/engine.ts:721` |
+| 3 | **Fixed** *(ran)* | The save that was stuck after four syncs is gone from the outbox | `sync/survey-ids.ts:52`, `:66` |
+| 4 | **Fixed** *(ran)* | A new claim says to make it again; a refused change says to open it in My expenses | `messages/en.json:157-160`, `sync/describe.ts:89-96` |
+| 5 | **Fixed** *(ran)* | The notice shows; with room again the store has the 120 with no key pressed, and it is there after the app closed | `capture/drafts.ts:120` |
+| 6 | **Fixed** *(ran for the survey, read for the step and the delivery)* | The survey someone else submitted is not named | `jobs/unsaved-work.ts:30-39` |
+| 7 | **Fixed** *(ran; the 30 days by the builder's test)* | The draft is back with its job, the app closed in between | `capture/drafts.ts:139` |
+| 8 | **Fixed, but see N1** *(ran for the survey, read for the others)* | Saved work does not come back as unsaved | `capture/draft-kinds.ts:91`, `:102` |
+| 9 | **Fixed** *(read, and the builder's five cases)* | A place counts by the fix's own time, with one more reading and then none | `capture/position.ts:44-50`, `capture/device.tsx:112` |
+| 10 | **Fixed** *(ran, the slice's own suites)* | `no_place` in the day and in My attendance; a day with both kinds of check-in says both | `packages/domain/src/hr/attendance-day.ts:183`, `apps/web/messages/en.json:10585` |
+
+**New, brought in by the fixes**
+
+| # | Severity | Where | What is wrong, and how it fails | Fix |
+|---|---|---|---|---|
+| N1 | Medium, confirmed *(ran)* | `apps/field/src/capture/draft-kinds.ts:91` | When the drafts are read again, an answer is dropped if it equals what a waiting save holds. For "40-45" or "12.5.3" the answer is `undefined`, and with no save waiting the other side is `undefined` too, so they are "equal". Typed 40-45 as the water level, not saved, the app closed: the box is empty, "Not saved yet" is gone, and Sign out, which named the survey before, names nothing. "12.5" stays. An engineer who noted a range at the well loses it without a word, and the old code kept it | Drop a field only when a waiting save has it: `!(field in answers) \|\| surveyAnswer(field, typed.text) !== answers[field]`. One case in `draft-kinds.test.ts` with "40-45" and nothing waiting. I have not run this fix |
+| N2 | Low, confirmed *(ran)* | `sync/engine.ts:825`, `uploads/uploader.ts:244` | "Remove this photo" acts on the phone only. The photo starts for the office at the shutter, so one removed while it is being sent still arrives there (ran), and by reading so does any already sent. No record names it, and the sweep of uploads takes only unfinished ones (`packages/domain/src/commands/files/sweep-uploads.ts`), so it stays. An app closed between keeping the photo and noting it in the draft leaves the same | Follow-up: the office drops field photos no record names after some days |
+| N3 | Low, confirmed *(ran)* | `capture/position.ts:44` | A phone whose clock was changed by more than 30 seconds since its last sync gets no place at all until it syncs: every photo goes without one, and a check-in is marked "No place was sent". It fails on the safe side. With the difference known from a sync, the place is found (ran) | Follow-up, if it is seen in the field |
+
+**What was tried on the photo and held**
+- The phone's own Back, or Cancel, while the photo is being kept; the app closed while the place is looked for; remove and take again (the arrival names the second photo).
+- A phone with no room at the shutter: "The photo could not be taken. Try again.", nothing half kept, and the next press keeps it.
+- Record arrival pressed twice, one after the other: one arrival. Only two presses forced into the same instant made two; I do not count it as a finding, since the button is off as soon as the screen draws again.
+- By reading: a place that comes after the 60 seconds or once the upload began changes nothing, and one that comes after Remove does not bring the photo back.
+- **The new order of sending:** two new surveys with two photos each went in five calls in one sync, in order, with nothing left or refused.
+
+**Merges, tried without changing a file:** clean with `origin/main` at `0bdb8d685`. With `feat/sr1-sessions-lockout` at `94b03b6f5` the conflicts are as before: `packages/db/migrations/meta/` (the journal and the 0414 snapshot) and `docs/data/`, none under `apps/field`. **The field suites were not run on that merge; whoever integrates must run them, with the typecheck.**
+
+**Ran, all passed:** `@shakti/field` in full (32 suites, 213 tests), its typecheck, eslint on `apps/field` and the two `hr` folders of contracts and domain, `pnpm copy-lint`; domain units `attendance-day` and `salary-sheet` (42); on the slot's database, domain `attendance-review` queries and `attendance-expenses` commands (38) and web `attendance-expenses` (15).
+
+**Only read:** the whole diff of the fixes, the changed line of the journey `attendance.spec.ts`, the design documents' changes.
+
+**Not checked:** no journey was run, since this session cannot sign in to them; no screenshot was looked at; the whole security suite, the other packages' typecheck, the build and the JavaScript budget rest on the builder's report; no phone or emulator, so the camera, the phone's own Back and the permission questions are still to be seen on one.
