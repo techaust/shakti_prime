@@ -209,6 +209,9 @@ import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert
 import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
 import { countUnpriced, listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
+import { listPricedItems, listPricedKits } from '../../src/queries/pricing/priced-items';
+import { readPriceLists, readPricesOnLists } from '../../src/queries/pricing/price-overview';
+import { readPriceSheet } from '../../src/queries/pricing/price-sheet';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
 import {
   accountQuotes,
@@ -675,6 +678,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readTallyConnectorStretches: (ctx) => readTallyConnectorStretches(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
+  listPricedItems: (ctx) => listPricedItems(ctx, { entityId: 1, q: 'pump' }, QUOTES_AT),
+  listPricedKits: (ctx) => listPricedKits(ctx, { entityId: 1 }, QUOTES_AT),
+  readPriceSheet: (ctx) => readPriceSheet(ctx, { priceListId: newId() }, QUOTES_AT),
+  readPriceLists: (ctx) => readPriceLists(ctx, { entityId: 1 }, QUOTES_AT),
+  readPricesOnLists: (ctx) => readPricesOnLists(ctx, { itemId: newId(), entityId: 1 }, QUOTES_AT),
   countUnpriced: (ctx) => countUnpriced(ctx, { priceListId: newId() }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),

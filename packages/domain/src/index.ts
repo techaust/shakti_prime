@@ -737,6 +737,9 @@ export {
   listScoreRules,
 } from './queries/crm/pipeline-settings';
 export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { readPriceLists, readPricesOnLists } from './queries/pricing/price-overview';
+export { readPriceSheet } from './queries/pricing/price-sheet';
+export { listPricedItems, listPricedKits } from './queries/pricing/priced-items';
 export { toItemDto, toItemWithCostDto } from './queries/catalogue/item-dto';
 export {
   documentPrefix,

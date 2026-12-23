@@ -72,6 +72,7 @@ export * from './dto/board';
 export * from './dto/converting';
 export * from './dto/item';
 export * from './dto/price';
+export * from './dto/price-views';
 export * from './dto/catalogue';
 export * from './dto/user';
 export * from './dto/role';
