@@ -2399,7 +2399,10 @@
       "viewRenamed": "The view is now called {name}.",
       "viewDeleted": "{name} is deleted."
     },
-    "openFailed": "This did not open. Check your connection, then try again or refresh the page."
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "tryAgain": "Try again",
+    "shown": "{count, plural, one {{count, number} shown} other {{count, number} shown}}",
+    "firstShown": "The first {count, number} are shown. Search or filter to find the others."
   },
   "companies": {
     "title": "Companies",
@@ -10092,36 +10095,6 @@
       "with_supplier": "With the supplier",
       "scrapped": "Written off"
     },
-    "stock": {
-      "title": "Stock",
-      "intro": "What each hub and bin holds for the company you choose. Open an item to see its movements, adjust it or move it.",
-      "cardHint": "Adjustments and moves between bins are made from an item's stock card.",
-      "caption": "Stock by hub, bin and item",
-      "empty": "No stock matches these filters.",
-      "notFree": "Not free stock",
-      "columns": {
-        "item": "Item",
-        "category": "Category",
-        "hub": "Hub",
-        "bin": "Bin",
-        "onHand": "On hand",
-        "reserved": "Reserved",
-        "free": "Free"
-      },
-      "filters": {
-        "label": "Filter the stock",
-        "company": "Company",
-        "hub": "Hub",
-        "anyHub": "Every hub",
-        "category": "Category",
-        "anyCategory": "Every category",
-        "search": "Item",
-        "searchHelper": "The start of the stock code, or words of the name.",
-        "apply": "Show stock",
-        "clearFilters": "Clear filters"
-      },
-      "countingHidden": "Some stock is being counted, so it doesn't show here. It shows again once the count is posted."
-    },
     "movements": {
       "caption": "Stock movements, newest first",
       "empty": "No movements yet.",
@@ -10539,6 +10512,93 @@
       "cancelCount": "Cancel count",
       "cancelFor": "Cancel count: {hub}",
       "cancelMovedOn": "This count is no longer waiting to start. The list now shows where it stands."
+    },
+    "stockTabs": {
+      "label": "Stock and its screens",
+      "low": "Running low",
+      "lowUrgent": "need a look",
+      "items": "All items",
+      "hubs": "Hubs and bins",
+      "overview": "Overview",
+      "value": "Value"
+    },
+    "stockPage": {
+      "title": "Stock",
+      "newOrder": "New purchase order",
+      "more": "More about stock",
+      "reports": "Stock reports",
+      "download": "Report to download",
+      "failed": "The stock did not load",
+      "filters": {
+        "label": "Find stock",
+        "search": "Item name or code",
+        "company": "Company",
+        "anyCompany": "Every company",
+        "hub": "Hub",
+        "anyHub": "Any hub",
+        "category": "Category",
+        "anyCategory": "Any category"
+      },
+      "empty": {
+        "noMatch": "No item matches",
+        "noMatchNote": "Try another word, or take the filters off.",
+        "showAll": "Show every item",
+        "low": "Nothing runs low",
+        "lowNote": "No item is below its reorder level, and no order waits for stock. An item without a reorder level is not checked.",
+        "items": "No stock yet",
+        "itemsNote": "Items show here once goods are received or the opening stock is brought in."
+      }
+    },
+    "stockList": {
+      "caption": "Stock by item",
+      "columns": {
+        "item": "Item",
+        "where": "Where it is",
+        "onHand": "On hand",
+        "held": "Held for orders",
+        "free": "Free"
+      },
+      "codeIn": {
+        "nos": "{sku}",
+        "set": "{sku}, in sets",
+        "metre": "{sku}, in metres",
+        "kg": "{sku}, in kilograms",
+        "litre": "{sku}, in litres",
+        "kw": "{sku}, in kW",
+        "hour": "{sku}, in hours"
+      },
+      "place": "{hub} {qty}",
+      "runningLow": "Running low",
+      "hubOf": "{hub} for {company}",
+      "counted": "{count, plural, one {{hubs} is being counted} other {These are being counted: {hubs}}}",
+      "countedNote": "The stock being counted is not in this list. It shows again when the count ends."
+    },
+    "lowList": {
+      "caption": "Items running low, the most pressing first",
+      "none": "None",
+      "columns": {
+        "item": "Item",
+        "need": "What it needs",
+        "free": "Free",
+        "held": "Held for orders",
+        "due": "Due in"
+      },
+      "needs": {
+        "order_waiting": "{orders, plural, one {1 order waits for {qty}} other {{orders, number} orders wait for {qty}}}",
+        "nothing_ordered": "Nothing ordered",
+        "order_late": "Order is late",
+        "order_drafted": "Order drafted",
+        "due_in": "On its way"
+      },
+      "dueOn": "{qty} due in on {date}",
+      "dueNoDay": "{qty} due in, no day given",
+      "lateSince": "{number} was due on {date}",
+      "lateNoDay": "{number} is late",
+      "drafted": "{number} is a draft",
+      "nothingComes": "Nothing is ordered",
+      "belowLevel": "Below its reorder level",
+      "noVendor": "No preferred vendor is chosen",
+      "partCounted": "Part of its stock is being counted"
     }
   },
   "warranty": {
@@ -15115,7 +15175,8 @@
   "listWait": {
     "loading": "Loading the list",
     "notLoaded": "The list is not shown because it did not load.",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "record": "Loading the page"
   },
   "settingsList": {
     "title": "Settings",
