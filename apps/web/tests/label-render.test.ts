@@ -25,11 +25,14 @@ import {
 import {
   databaseAuditSink,
   databaseOutboxSink,
+  executeCommand,
   executeQuery,
+  expirePackageLabels,
   getFile,
   labelPayload,
   localDiskFileStore,
   memoryKeyValue,
+  packageLabelsDue,
   printLabels,
   runCommand,
   uploadKey,
@@ -231,6 +234,16 @@ function sheetJob(labelKind: LabelKind, ids: string[]): PdfRenderJob {
   };
 }
 
+/** A sheet asked for as a person asks for it. */
+const askAs = (who: Principal, input: Parameters<typeof runCommand>[2]): Promise<LabelSheetDto> =>
+  asPrincipal<LabelSheetDto>(who, (context) =>
+    runCommand(
+      printLabels,
+      { context, audit: databaseAuditSink, outbox: databaseOutboxSink },
+      input,
+    ),
+  );
+
 async function fileRow(id: string) {
   const [row] = await asMigrator(
     (m) => m<{ purpose: string; status: string; key: string; name: string }[]>`
@@ -342,13 +355,7 @@ describe('Print labels, from the command to the sheet a person opens', () => {
     labelKind: LabelKind,
     ids: string[],
   ): Promise<{ sheet: LabelSheetDto; event: DeliveredEvent }> {
-    const sheet = await asPrincipal<LabelSheetDto>(manager, (context) =>
-      runCommand(
-        printLabels,
-        { context, audit: databaseAuditSink, outbox: databaseOutboxSink },
-        { entityId: ENTITY, labelKind, ids },
-      ),
-    );
+    const sheet = await askAs(manager, { entityId: ENTITY, labelKind, ids });
     const [row] = await asOutboxPublisher(
       (m) => m<{ id: string; sequence: string; payload_json: Record<string, unknown> }[]>`
         select id, sequence::text, payload_json from outbox_events
@@ -419,5 +426,96 @@ describe('Print labels, from the command to the sheet a person opens', () => {
     }
     // The Inventory Manager of another company does not see it either.
     expect(await read(await createTestPrincipal('inventory_manager', [OTHER]))).toBeUndefined();
+  });
+});
+
+describe('a sheet of package labels once its 30 days are over', () => {
+  /** What the hourly files sweep does to a sheet past its days, in this company's store. */
+  async function aged(sheetId: string): Promise<void> {
+    await asMigrator(
+      (m) => m`update files set created_at = now() - interval '31 days' where id = ${sheetId}`,
+    );
+  }
+  const gone = (sheetId: string) => {
+    if (state.store === undefined) throw new Error('no store');
+    return state.store.delete(uploadKey(ENTITY, 'package_label_sheet', sheetId, 'application/pdf'));
+  };
+  const bytesOf = (sheetId: string) =>
+    state.store?.get(uploadKey(ENTITY, 'package_label_sheet', sheetId, 'application/pdf'));
+  const dueNow = () => {
+    const bucket = state.store?.bucket ?? '';
+    return executeQuery(
+      worker,
+      { entityIds: [ENTITY] },
+      async (ctx) => (await packageLabelsDue(ctx, bucket, new Date(), 500)).map((s) => s.fileId),
+      { name: 'labels.test' },
+    );
+  };
+  const expire = (sheetId: string) =>
+    executeCommand(worker, { entityIds: [ENTITY], requestId: newId() }, expirePackageLabels, {
+      entityId: ENTITY,
+      fileIds: [sheetId],
+      before: new Date().toISOString(),
+    });
+  const deletedAt = async (sheetId: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ at: Date | null }[]>`select deleted_at as at from files where id = ${sheetId}`,
+    );
+    return row?.at;
+  };
+
+  it('is not printed or stored again by its own job delivered late', async () => {
+    const job = sheetJob('package', [f.packageA, f.packageB]);
+    if (job.target.kind !== 'labels') throw new Error('a sheet');
+    const { sheetId } = job.target;
+    await renderPdfJob(job, renderDeps(worker, newId()));
+    expect(state.sheets).toHaveLength(1);
+    await aged(sheetId);
+    await gone(sheetId);
+    expect(await expire(sheetId)).toEqual({ deleted: 1 });
+    const at = await deletedAt(sheetId);
+    expect(at).toBeInstanceOf(Date);
+
+    // The job again, straight to the renderer and through the route the queue calls.
+    expect(await renderPdfJob(job, renderDeps(worker, newId()))).toMatchObject({ fileId: sheetId });
+    expect((await call(JSON.stringify({ ...job, eventId: newId() }))).status).toBe(200);
+    expect(state.sheets).toHaveLength(1);
+    expect(await bytesOf(sheetId)).toBeUndefined();
+    expect(await deletedAt(sheetId)).toEqual(at);
+    expect(await fileRow(sheetId)).toMatchObject({ status: 'ready' });
+  });
+
+  it('is printed anew, with days of its own, when the labels are asked for again', async () => {
+    const ask = async () => {
+      const sheet = await askAs(manager, {
+        entityId: ENTITY,
+        labelKind: 'package',
+        ids: [f.packageA],
+      });
+      const job = { ...sheetJob('package', [f.packageA]) };
+      await renderPdfJob(
+        { ...job, target: { ...job.target, sheetId: sheet.sheetId } as typeof job.target },
+        renderDeps(worker, newId()),
+      );
+      return sheet.sheetId;
+    };
+    const first = await ask();
+    await aged(first);
+    // Asked for again before the sweep came to the first: two files, each with its own days.
+    const second = await ask();
+    expect(second).not.toBe(first);
+    const due = await dueNow();
+    expect(due).toContain(first);
+    expect(due).not.toContain(second);
+    await gone(first);
+    expect(await expire(first)).toEqual({ deleted: 1 });
+    expect(await bytesOf(first)).toBeUndefined();
+    expect(await bytesOf(second)).toBeDefined();
+
+    // And once the first is gone, a third is a new file again.
+    const third = await ask();
+    expect(await deletedAt(third)).toBeNull();
+    expect(await bytesOf(third)).toBeDefined();
+    expect(await dueNow()).not.toContain(third);
   });
 });

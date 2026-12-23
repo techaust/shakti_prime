@@ -59,7 +59,8 @@ export interface RenderOutcome {
  * A file already recorded for the job: a delivery that ran again answers it unchanged. A proof
  * page a newer one retired (`file_replaced`) is done for good: printing it again would put its
  * bank account back in the store under a record that can never be served. So is a role's guide a
- * changed one replaced.
+ * changed one replaced. A sheet of package labels deleted after its days keeps the status `ready`
+ * (`files.package_label.expire`), so its job, however late, prints and stores nothing either.
  */
 async function recorded(
   deps: RenderDeps,
