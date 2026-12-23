@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): row-level security on payments, proformas and reconciliation, and two money jobs' locks |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 10, Opus 5.6 at high |
-| State | early check reported |
-| Next step | the lead's reading of the early check, then a new lane |
+| State | fixes reported |
+| Next step | the lead's reading of the fixes, then integration |
 
 ## Brief
 Two finance reads miss NFR-01's 300 ms, and two nightly jobs can deadlock. Read [finance](../../04-architecture-appendix/finance.md) and the FN1, FN3, TC3 and HR3 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -84,6 +84,52 @@ Load average 2.17 falling to 1.38 (before), 2.57 to 1.74 (after 1), 1.92 to 1.68
 
 **Skills loaded:** none; the brief names none.
 
+### Fixes: 23-12-2026 (IST), seat 10, lane 515
+
+Every finding the lead marked is fixed, and the Executive's job-cost summary is under 300 ms at p95 on a fresh database in runs of 100. No cache, and no policy, grant, migration or index changed in this round.
+
+| Finding | Result |
+|---|---|
+| Seat 17, 1: the job-cost summary | **Met on this VM:** by company, p95 216 / 200 ms (`app_user` / `app_reader`) on the fresh database. Seat 17's slower VM, where it took 311 to 324 ms, was not measured again. Below |
+| Seat 17, 2: the comment on `r.reverses_id is not null` | Fixed, in `job-costs.ts` and `finance.md`: a guard that changes no row and gains no measured time |
+| Seat 17, 3, and seat 3, 3: ageing's totals | Fixed in `collections.test.ts`: the zeros asserted in the read of `lc`, whose customers owe nothing, and a new test of 1,003 customers owing whose totals cover them all with `truncated: true`. 1,003 and not 1,001: the query reads one row past the 1,000 it lists, so totals taken from the rows it read would still be right at 1,001 |
+| Seat 17, 4, and seat 3, 2: a view in `app` | Fixed, one test in `phase3-isolation.test.ts`: every view and materialised view of `public` and `app` without `security_invoker` is in the new list `OWNER_RIGHTS_VIEWS`, which names the suite that holds it |
+| Seat 3, 1: the comparison's missing cases | Fixed: five more kinds of order in `finance-readable-orders.test.ts`, in the fixture and in `ownReadable()`: a dealer of mine elsewhere whom someone else holds here, a dealer of mine elsewhere only, my lead of another company, my archived lead, and a lead that is gone |
+| Seat 3, 4: for the record, not marked to fix | The short page was measured as it asks: a Sales Lead's first 20 milestones take 17.8 ms at p95 |
+
+**The job-cost summary**
+- **Two things went.** The pattern that knows a GST ledger by its name was built again for each of about 20,000 ledger entries; it is now built once (`packages/domain/src/finance/job-cost.ts`). The segment, which looks at each order's lead and projects, is now read only by the view by segment (`job-costs.ts`).
+- **The gain:** before and after turn about, 100 runs of each on a trial database: p95 220 / 222 ms before, 182 / 186 ms after, about 17 % less. As much off seat 17's figures would be 260 to 270 ms; that is an estimate.
+- **Seat 17's candidate gained nothing here,** so it is not built: the costs added up once for the whole period took 89 ms at p50 against 80 for the statement as it is, over 100 runs, with the same sums. Its exact statement is not in the review, so mine may differ.
+- **The answers are the same:** the earlier query and arithmetic against the new ones, 1,692 answers, 1,692 the same (936 of them the same refusal). The data: 4,000 orders in four companies, 62,885 costs of which 18,818 negative, 188 orders with none, 669 with more than one project, missing and incomplete budgets, cancelled orders and projects, confirmations a microsecond either side of a day's edge in India, 5,962 links undone, and vouchers cancelled, optional, gone or reversed. All 19 roles (the Executive and Accounts are the two that may read), four sets of companies, both pools, the three views and five periods, with the job list and 150 job sheets. The ledger pattern answered alike for 119,790 names, each with three word lists.
+
+**Measured** (p95 of 100 runs, `app_user` / `app_reader`; all figures in [finance.md](../../04-architecture-appendix/finance.md#measured-again-fu-finance-speed))
+
+| Read | Fresh | Again, on the same database |
+|---|---|---|
+| The Executive's job-cost summary, by company | 216 / 200 ms | 197 / 191 ms |
+| by segment | 216 / 220 ms | 198 / 190 ms |
+| by engineer | 204 / 206 ms | 246 / 227 ms |
+| Ageing, as Accounts | 84 / 88 ms | 87 / 95 ms |
+| Ageing, as the Executive | 81 / 91 ms | 97 / 104 ms |
+
+- 12:30 to 12:37 IST at efb3f34d3, the heavy lock held, nothing beside them, load average 1.03 at the start and 1.20 at the end. The longest single run was 255 ms on the fresh database, and 317 ms again (by engineer).
+- **What "fresh" means here:** the database had never been migrated before the first spike migrated it. The job costs were first on it; ageing followed once their rows were removed. I tried ideas on a second database of the same server, made for that with a stand-in for `pg_cron` (which works in one database only), and dropped it before the first run. The turn-about reading used the same kind of trial database afterwards, also dropped.
+- The plans: `EXPLAIN (ANALYZE)` of every statement is printed by the two spikes; what is left of the summary is in `finance.md`.
+
+**Tests:** 2 added (one in `collections`, one in `phase3-isolation`), more asserted in existing ones (ageing's zeros, two word lists of the ledger pattern), and the comparison's 29 tests cover 20 kinds of order in place of 15. None is skipped or loosened. **Each new case can fail:** with the view changed in four ways (the dealer's company dropped, the lead's company asked, live leads only, a lead that is gone refused), 7, 4, 4 and 10 of its tests failed; an unlisted view in `app`, ageing's totals taken after the limit and the empty case taken out each failed their own test. All of this on the trial database.
+
+**Checks**
+- `pnpm test:security` in full, one run, on this slot's database after the measurements: **all passed.** db 111 files, 3,584 tests; domain 180 files, 2,745 tests; web 70 files, 750 tests and 3 skipped, as before. The race in `visits.test.ts` did not show.
+- `pnpm typecheck`: 12 of 12, none from the cache. ESLint: clean on `packages/db/src/testing`, `packages/db/tests`, `packages/domain/src/finance`, `packages/domain/src/queries` and `packages/domain/tests`. `pnpm format:check`: clean. Unit tests: `@shakti/db` 208, `@shakti/domain` 4,252 passed.
+- `check-doc-links.py`: the one finding of the early check, this run file linked from no document (the phase's list of slices is the lead's).
+- `pnpm db:docs`: not due, since no schema or migration changed.
+
+**Decisions the brief did not settle**
+- `packages/domain/src/finance/job-cost.ts` is not among the files owned. I changed it because the time was there; no other branch on GitHub touches it.
+- The spikes now time 100 runs in place of 20, the Executive's summary by segment and engineer too, and the short page.
+- Not run: `pnpm build` and the journeys (no screen or route changed, and the answers are the same), and the whole-repository lint.
+
 ## Review
 
 ### 23-12-2026 (IST), first of two independent reviews, seat 3 (`slice-reviewer`, Opus 5.6 at high), at `113a9b6c5` (the early check)
@@ -91,9 +137,9 @@ Load average 2.17 falling to 1.38 (before), 2.57 to 1.74 (after 1), 1.92 to 1.68
 
 | # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
 |---|---|---|---|---|---|---|
-| 1 | Medium | `packages/db/tests/security/finance-readable-orders.test.ts` 40-58 (`SHAPES`) and `writeOwn()` | **The suite passes with the view's `ae.entity_id = so.entity_id` taken out.** No customer of its fixture has a relationship in two companies. Two more kinds are missing: an order whose lead now belongs to another company, and an archived lead. The view itself is right; the test that holds it to the function is not complete. | A later edit drops that clause. A Lead Converter who holds a dealer in company 2 then reads the milestones, proformas, links and payments of the same dealer's orders in company 1, held there by someone else (ADR 0008), and all 29 tests stay green. | Add shapes: a dealer held by me in another company and by someone else here; a dealer held by me in another company only; a lead of another company; an archived lead; a lead that is gone. `ownReadable()` needs the same cases. | *Confirmed*: with the clause removed from the slot's view, 29 of 29 passed. My probe with a shared dealer showed 274 wrong answers for the same change. Open |
-| 2 | Low | `phase3-isolation.test.ts` 253-265, `phase4-sweep.test.ts` 289-296, `phase5-isolation.test.ts` 333-338 | The suites list views of `public` only, and the inventories of what passes row security list functions only. This is the first view with its owner's rights, and it is in `app`, where nothing lists views. DATABASE calls it "the only one"; no test holds that. | A later slice adds a view in `app` over `item_costs` or `payments` without `security_invoker` and grants it to `app_user`: no sweep names it. | One test: the views and materialised views of `app` are exactly `finance_readable_orders`. | *Confirmed* by reading the three queries. Open |
-| 3 | Low | `packages/domain/src/queries/finance/ageing.ts` 65-98 | The totals now come from the rows' own statement (a window over every customer, before the `limit`). No test has more than `AGEING_ROWS_MAX` customers, so none holds "the totals cover every row". | A later edit moves the sums after the `limit`; the totals of a company with over 1,000 customers owing are short, and no test fails. | A test with 1,001 customers owing, or the cap passed in for the test. | *Confirmed* missing; the code is right today (below). Open |
+| 1 | Medium | `packages/db/tests/security/finance-readable-orders.test.ts` 40-58 (`SHAPES`) and `writeOwn()` | **The suite passes with the view's `ae.entity_id = so.entity_id` taken out.** No customer of its fixture has a relationship in two companies. Two more kinds are missing: an order whose lead now belongs to another company, and an archived lead. The view itself is right; the test that holds it to the function is not complete. | A later edit drops that clause. A Lead Converter who holds a dealer in company 2 then reads the milestones, proformas, links and payments of the same dealer's orders in company 1, held there by someone else (ADR 0008), and all 29 tests stay green. | Add shapes: a dealer held by me in another company and by someone else here; a dealer held by me in another company only; a lead of another company; an archived lead; a lead that is gone. `ownReadable()` needs the same cases. | *Confirmed*: with the clause removed from the slot's view, 29 of 29 passed. My probe with a shared dealer showed 274 wrong answers for the same change. Fixed (lane 515) |
+| 2 | Low | `phase3-isolation.test.ts` 253-265, `phase4-sweep.test.ts` 289-296, `phase5-isolation.test.ts` 333-338 | The suites list views of `public` only, and the inventories of what passes row security list functions only. This is the first view with its owner's rights, and it is in `app`, where nothing lists views. DATABASE calls it "the only one"; no test holds that. | A later slice adds a view in `app` over `item_costs` or `payments` without `security_invoker` and grants it to `app_user`: no sweep names it. | One test: the views and materialised views of `app` are exactly `finance_readable_orders`. | *Confirmed* by reading the three queries. Fixed (lane 515) |
+| 3 | Low | `packages/domain/src/queries/finance/ageing.ts` 65-98 | The totals now come from the rows' own statement (a window over every customer, before the `limit`). No test has more than `AGEING_ROWS_MAX` customers, so none holds "the totals cover every row". | A later edit moves the sums after the `limit`; the totals of a company with over 1,000 customers owing are short, and no test fails. | A test with 1,001 customers owing, or the cap passed in for the test. | *Confirmed* missing; the code is right today (below). Fixed (lane 515) |
 | 4 | Low | `0414_fu_finance_speed_rls.sql` (the view's `exists` over `opportunities`) | When the planner chooses a set, it reads the leads of **every** company before the first row, so a short page costs more than before. The lead accepts the planner's choice; this is its price, for the record. | 100,000 leads and 30,000 orders, the first 20 milestones by id, function then view: company 1.6 to 8.6 ms, team 2.3 to 21.8 ms, own 4.5 to 17.1 ms. It grows with the number of leads. | None now: far inside 300 ms. Add one short page as a Sales Lead to the measures still to come. | *Confirmed* by measurement. For the record |
 
 **The data comparison** (a probe outside the repository, in a transaction rolled back; the function in the database is `0264`'s text, its only definition)
