@@ -128,7 +128,7 @@ No table, no migration and no new write are expected. An index is added only whe
 
 ### 23-12-2026, seat 12 (lane 742, Opus 5.6 at high): early check of part 1, in progress
 
-The domain and contract half, with no screen, page, component or redirect. **Not finished at this commit:** the web part of the security suite is running, and the plans at volume are not measured yet.
+The domain and contract half, with no screen, page, component or redirect. **Not finished at this commit:** the plans of the job costs page and of the Targets grid, and one more reading of a full year beside a full year.
 
 **Checks**, on the code of `1be80f1fc` (only this report has changed since)
 
@@ -139,7 +139,7 @@ The domain and contract half, with no screen, page, component or redirect. **Not
 | Unit tests: contracts; domain; web | 382; 4,336; 2,648 and 1 skipped: pass |
 | `pnpm test:security`, `@shakti/db` | 117 files, 3,847 tests: pass |
 | `pnpm test:security`, `@shakti/domain` | 193 files, 3,080 tests: 3,079 pass, **1 fails, not from this slice** (below) |
-| `pnpm test:security`, `web` | turbo did not finish it after the domain failure; running alone now |
+| `pnpm test:security`, `web` | 75 files, 862 tests pass, 3 skipped; run alone, since turbo stopped after the domain failure |
 | `pnpm build`; `pnpm --filter web js-budget` | pass; 137 pages within budget |
 | `check-doc-links.py` | `bad 1`: `ORPHAN docs/runs/phase7/vs-kit.md`, on the line before this slice |
 
@@ -150,6 +150,29 @@ The domain and contract half, with no screen, page, component or redirect. **Not
 - Domain, `packages/domain/src/queries/reports/`: `chosenPeriod()` and `comparedPeriod()` in `shared.ts`; `lead-figures.ts` (one set of figures for the funnel, ad ROI and the page of both); `leads-and-orders.ts`; `report-page.ts` (quote to order, fulfilment, project cycle, loans, subsidies); `job-costs-against-budget.ts`; `library.ts`; `work-order.ts`. `targetsGrid()` in `queries/sales/targets.ts`, with `periodGone()`, `sharedDaysOff()` and `isBehind()` in `sales/targets.ts`.
 - Web, pure only: `screens/report-addresses.ts`; the web's copy of the funnel's groupings and the business line's name in `reportTable()`.
 - No migration, no table, no new write, no change to an agent's file.
+
+**Plans at volume**, `reports-explain.ts` on the local Postgres: 50,000 leads over a year, 15,000 quotes, about 5,000 orders, 3,000 projects of 8 steps. The times are of the whole read, 100 runs each; p95 in ms, `app_user` / `app_reader`. The rows cover one year only, so the comparison of a full year is read alone, by asking for the year ahead.
+
+| Page read | Executive | Accounts | Team lead |
+|---|---|---|---|
+| Leads and orders by source, this month | 98 / 92 | 85 / 76 | 77 / 83 |
+| The same, last 3 months | 172 / 155 | 168 / 153 | 115 / 108 |
+| The same, a year | 235 / 234 | 238 / 252 | 157 / 165 |
+| By campaign, a year | 213 / 217 | 210 / 210 | 147 / 142 |
+| By caller, a year | 242 / 240 | 246 / 241 | 150 / 164 |
+| By business line, a year | 215 / 206 | 222 / 250 | 142 / 188 |
+| Its comparison of a full year, alone | 194 / 198 | 218 / 222 | 153 / 138 |
+| Quote to order by caller, a year | 233 / 237 | 266 / 282 | in the log, not copied yet |
+| Its comparison of a full year, alone | 115 / 118 | 124 / 146 | in the log, not copied yet |
+| Fulfilment, a year | 131 / 125 | 140 / 129 | refused |
+| Its comparison of a full year, alone | 92 / 96 | 96 / 81 | refused |
+| Project cycle, a year | 121 / 127 | 118 / 146 | refused |
+| Its comparison of a full year, alone | 123 / 102 | 128 / 108 | refused |
+| Project cycle of farmer pumps, a year | 126 / 147 | 131 / 141 | refused |
+
+The main plan of leads and orders for a year (Executive): one sequential scan of `opportunities` (50,236 rows, 1,451 buffers), hash join to `pipelines`, then for each lead the index `sales_orders_opportunity_idx` (120,199 buffers), 126,462 buffers and 234 ms in all under `EXPLAIN`; the comparison's statement is the same scan, 126,461 buffers and 190 ms.
+
+**Against the brief's expected numbers:** a comparison of a year was expected at 60 to 110 ms and business line at 80 to 103 ms. Leads and orders take about twice that, since the page reads the orders of every lead beside the funnel.
 
 **What each role reads** (as before, proved below)
 
