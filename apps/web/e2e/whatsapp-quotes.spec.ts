@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   showCompany,
   signedInAs,

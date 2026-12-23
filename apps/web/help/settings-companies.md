@@ -7,7 +7,7 @@ The companies of the group and the details printed on their quotes and payment l
 - Change a company's name, address, GSTIN, UPI ID and bank account.
 - Add its logo and letterhead, and print a proof page to check them.
 - Set the numbers each company calls and messages customers from, take one out of use, or bring it back.
-- Turn calling from the screen off for a company, for example while the calling service has a problem.
+- Turn calling from the screen off for a company while the calling service has a problem.
 
 ## Good to know
 
