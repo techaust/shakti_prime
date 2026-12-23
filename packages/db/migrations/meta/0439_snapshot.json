@@ -1,6 +1,6 @@
 {
-  "id": "50146350-f012-49b6-a6a9-49868897ac3a",
-  "prevId": "68b0c914-a779-49bf-9351-0110a8fe273d",
+  "id": "660c54c2-0f86-44d9-b950-9544e21f2d8f",
+  "prevId": "9ac80fe5-00b9-40f2-963f-29470a6d05bf",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8136,24 +8136,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "delivery_challans_challan_no_trgm_idx": {
-          "name": "delivery_challans_challan_no_trgm_idx",
-          "columns": [
-            {
-              "expression": "challan_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "gin_trgm_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
         }
       },
       "foreignKeys": {
@@ -28310,24 +28292,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "projects_project_no_trgm_idx": {
-          "name": "projects_project_no_trgm_idx",
-          "columns": [
-            {
-              "expression": "project_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "gin_trgm_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
         }
       },
       "foreignKeys": {
@@ -29235,24 +29199,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "purchase_orders_po_no_trgm_idx": {
-          "name": "purchase_orders_po_no_trgm_idx",
-          "columns": [
-            {
-              "expression": "po_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "gin_trgm_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
         }
       },
       "foreignKeys": {

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the function every right on a row goes through |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 581), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed twice, the findings mended, prepped on `04af8a9dd` |
-| Next step | the lead's integration: `main` has moved since, and holds this migration's number; there is no screen |
+| State | built, reviewed twice, fixed and prepped; on the line with fu-rehearsal-flake, in the pull request of the line |
+| Next step | merges itself on green |
 
 ## Brief
 The review of fu-sales-truth found (its finding 6, reproduced) that a team lead who views All companies can merge away a customer whose lead belongs to another team. `app.scope_ok()` answers null, not false, when the caller holds a permission for a team and the request carries no team; a definer that asks `if not app.scope_ok(...)` then refuses nothing. Row policies are not affected: null denies there. Read that finding first (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`), SECURITY §3 and the function's latest text. **Needs:** nothing unmerged.
@@ -43,7 +43,7 @@ The review of fu-sales-truth found (its finding 6, reproduced) that a team lead 
 
 ### 23-12-2026, seat 8: early check (all four points)
 
-**In short.** `app.scope_ok()` now answers true or false, never null, through one migration (`0422_fu_scope_never_null.sql`, built as 0415, the function's text wrapped in `(...) is true`). It closes seven definers, not six: `app.hand_over_customer()` had the same hole and the finding did not name it. Over the whole catalogue nothing else lets somebody through. The plans of the four reads are word for word the same. One consequence needs the lead's eye (Open question 1).
+**In short.** `app.scope_ok()` now answers true or false, never null, through one migration (`0438_fu_scope_never_null.sql`, built as 0415, the function's text wrapped in `(...) is true`). It closes seven definers, not six: `app.hand_over_customer()` had the same hole and the finding did not name it. Over the whole catalogue nothing else lets somebody through. The plans of the four reads are word for word the same. One consequence needs the lead's eye (Open question 1).
 
 **Point 1, the proof.** `packages/db/tests/security/scope-without-team.test.ts` (15 cases), written before the change. A Sales Team Lead of companies 1 and 2 under All companies, each time on a row of another team of company 1. On the old function:
 

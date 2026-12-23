@@ -5,11 +5,17 @@ function channel(hex: string): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-export function luminance(hex: string): number {
+/** Red, green and blue in linear light, 0 to 1. */
+export function hexToLinear(hex: string): [number, number, number] {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   if (!m) throw new Error(`Not a 6-digit hex colour: ${hex}`);
   const [, r, g, b] = m;
-  return 0.2126 * channel(r ?? '00') + 0.7152 * channel(g ?? '00') + 0.0722 * channel(b ?? '00');
+  return [channel(r ?? '00'), channel(g ?? '00'), channel(b ?? '00')];
+}
+
+export function luminance(hex: string): number {
+  const [r, g, b] = hexToLinear(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 export function contrastRatio(a: string, b: string): number {

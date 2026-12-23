@@ -259,6 +259,23 @@ describe('POST /api/v1/voice/session', () => {
     expect(last).toBe(429);
   });
 
+  it('makes no room while the group’s stop switch is on, and says so', async () => {
+    const { deps, made, ended } = sessionDeps(await env(), {
+      start: () => Promise.reject(new DomainError('forbidden', 'off', { reason: 'voice_stopped' })),
+    });
+    const response = await startVoiceSessionRoute(
+      startRequest({ mode: 'ask', consentRecording: false }),
+      deps,
+    );
+    expect(response.status).toBe(403);
+    expect(await envelope(response)).toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'voice_stopped' },
+    });
+    expect(made).toEqual([]);
+    expect(ended).toEqual([]);
+  });
+
   it('says voice is not set up when the room cannot be made, and ends that session at once', async () => {
     const vars = await env();
     const { rooms } = recordingRooms({ fail: true });

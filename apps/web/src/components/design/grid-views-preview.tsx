@@ -132,7 +132,7 @@ export function GridViewsPreview({ copy, stages }: { copy: Copy; stages: StageCo
 
   return (
     <>
-      <p className="text-text-muted text-sm">{copy.intro}</p>
+      <p className="text-text-muted text-body">{copy.intro}</p>
       <DataGrid
         caption={copy.caption}
         columns={columns}
