@@ -20,8 +20,8 @@ export interface LeadBodyProps {
   quoting: boolean;
   onQuoting: (open: boolean) => void;
   /**
-   * The call of the page, which outlives a change of tab and of lead: the bar is drawn with its
-   * `barKey`, above the tabs, and only its Call button stands in the page's header.
+   * The call of the page, which outlives a change of tab and of lead: its bar stays mounted above the
+   * tabs, and only the Call button stands in the page's header.
    */
   calling: ReturnType<typeof useCallLogging>;
   /** Asks one of the lead's questions; the page mounts it, since its header asks them too. */
