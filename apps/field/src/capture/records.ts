@@ -51,7 +51,6 @@ async function readAll(engine: SyncEngine): Promise<CaptureRecords> {
     Q.where('kind', 'company'),
   );
   const places = await rows<SyncAttendanceSiteRecord>(SYNC_TABLES.attendanceSites);
-  // The commands first: one the office answers meanwhile is then in both, never in neither.
   const waiting = await engine.waitingCommands();
   return {
     read: true,
@@ -94,9 +93,12 @@ export function useCaptureRecords(engine: SyncEngine): CaptureRecords {
   }, [engine]);
   useEffect(() => {
     let live = true;
-    void readAll(engine).then((read) => {
-      if (live) setRecords(read);
-    });
+    // In the store's own turn: never a row halfway through being written.
+    void engine.database
+      .read(() => readAll(engine))
+      .then((read) => {
+        if (live) setRecords(read);
+      });
     return () => {
       live = false;
     };

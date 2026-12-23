@@ -71,22 +71,24 @@ export function useKept(engine: SyncEngine, shown: boolean): Kept {
       return;
     }
     let live = true;
-    void readNow(engine).then(({ changes, held, photos }) => {
-      if (!live) return;
-      const still = new Set(changes.map((c) => c.id));
-      setKept((before) => ({
-        read: true,
-        photos,
-        // In their order: what has gone keeps its place among those still here.
-        changes: [
-          ...before.changes.map((c): KeptChange => {
-            if (still.has(c.id)) return c;
-            return { ...c, standing: held.has(c.id) ? 'toCheck' : 'sent' };
-          }),
-          ...changes.filter((c) => !before.changes.some(({ id }) => id === c.id)),
-        ],
-      }));
-    });
+    void engine.database
+      .read(() => readNow(engine))
+      .then(({ changes, held, photos }) => {
+        if (!live) return;
+        const still = new Set(changes.map((c) => c.id));
+        setKept((before) => ({
+          read: true,
+          photos,
+          // In their order: what has gone keeps its place among those still here.
+          changes: [
+            ...before.changes.map((c): KeptChange => {
+              if (still.has(c.id)) return c;
+              return { ...c, standing: held.has(c.id) ? 'toCheck' : 'sent' };
+            }),
+            ...changes.filter((c) => !before.changes.some(({ id }) => id === c.id)),
+          ],
+        }));
+      });
     return () => {
       live = false;
     };

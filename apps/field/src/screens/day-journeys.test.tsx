@@ -149,7 +149,9 @@ describe("a person's own day", () => {
       // Nothing of the two has gone, and the page says so of each.
       expect(screen.getAllByText(t('checkIn.waits'))).toHaveLength(2);
       office.setOnline(true);
-      await phone.wake();
+      await phone.today();
+      await press(/^No signal/);
+      await press(t('sync.retry'));
       await waitFor(() => {
         expect(office.checkIns.size).toBe(2);
       });
