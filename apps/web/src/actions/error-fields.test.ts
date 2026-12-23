@@ -86,8 +86,7 @@ function readDetails(text: string, name: string) {
       if (given !== undefined) details(given);
     }
     if (ts.isObjectLiteralExpression(node)) {
-      const named = (name: string) =>
-        node.properties.find((p) => p.name?.getText() === name);
+      const named = (name: string) => node.properties.find((p) => p.name?.getText() === name);
       const given = named('details');
       if (given !== undefined && named('reason') !== undefined) {
         if (ts.isPropertyAssignment(given)) details(given.initializer);
