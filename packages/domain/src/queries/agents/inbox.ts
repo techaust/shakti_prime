@@ -23,13 +23,14 @@ import {
 } from '../../ai/action-types';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { inboxDetails } from './inbox-details';
 import { decidable } from './inbox-rights';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /** The Agent Inbox is a person's: an agent never reads one (SECURITY §3.3). */
-function checkInbox(ctx: Ctx): void {
+export function checkInbox(ctx: Ctx): void {
   if (isAgent(ctx.principal)) {
     throw new DomainError('forbidden', 'the Agent Inbox is for people, not agents');
   }
@@ -58,7 +59,7 @@ const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}
 /** The list's statement: one page and one row more, after the cursor's row. */
 export function inboxPageQuery(
   ctx: Ctx,
-  input: { subjectId?: string | undefined; agent?: string | undefined; limit: number },
+  input: Omit<ListInboxInput, 'cursor'>,
   after: z.infer<typeof InboxCursor> | undefined,
 ) {
   const i = schema.inboxItems;
@@ -94,6 +95,13 @@ export function inboxPageQuery(
         decidable(ctx),
         input.subjectId === undefined ? undefined : eq(i.subjectId, input.subjectId),
         input.agent === undefined ? undefined : eq(a.agent, input.agent),
+        input.group === undefined
+          ? undefined
+          : input.group === 'routed_work'
+            ? eq(i.kind, 'routed_work')
+            : eq(a.actionType, input.group),
+        input.entityId === undefined ? undefined : eq(i.entityId, input.entityId),
+        input.itemId === undefined ? undefined : eq(i.id, input.itemId),
         after === undefined
           ? undefined
           : sql`(${i.createdAt}, ${i.id}) < (${after.t}::text::timestamptz, ${after.id}::uuid)`,
@@ -108,8 +116,9 @@ export function inboxPageQuery(
  * `(created_at, id)`: their own, their team's at team scope, the company's at company scope
  * (`inbox_items_read`), and of them only what the caller may decide (`decidable()`). A suggestion
  * shows its agent, its action type, what it does that a person cannot change (who the work is for,
- * its kind) and the fields a person may change under Needs approval; and the customer's name when
- * the caller reads the lead.
+ * its kind) and the fields a person may change under Needs approval; what it would do when neither
+ * says it (`inboxDetails()`); and the customer's name when the caller reads the lead. Narrowed to one
+ * kind, one company or one item, it is the same list.
  */
 export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
   const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
@@ -173,6 +182,16 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         input: proposed,
       })),
   );
+  const details = await inboxDetails(
+    ctx,
+    typed.map(({ row, proposed }) => ({
+      itemId: row.item.id,
+      actionType: row.actionType,
+      subjectId: row.item.subjectId,
+      readsLead: row.accountId !== null,
+      input: proposed,
+    })),
+  );
   const answered = await answeredMessages(
     ctx,
     typed
@@ -199,6 +218,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),
+        details: details.get(r.item.id),
         segment: r.item.segment,
         note: r.item.note,
         consentChannel: r.item.consentChannel,

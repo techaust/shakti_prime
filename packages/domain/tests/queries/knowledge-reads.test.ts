@@ -8,7 +8,6 @@ import {
   type PlaybookDirectiveState,
   type PlaybookDirectiveType,
   type Principal,
-  type RoleKey,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -157,7 +156,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await clear();
-  await asMigrator((m) => m`delete from entities where id = any(${OURS})`);
+  // An activity record of another suite's decision in these companies stays, as every record does.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from entities where id = any(${OURS})`;
+    }),
+  );
   await closeDb();
 });
 
@@ -449,7 +454,7 @@ describe('the Playbook’s counts and names', () => {
   });
 
   it('are refused to who drafts none, and leave the rules the assistants read as they are', async () => {
-    for (const who of [caller, accounts, principalFor('agent:copilot' as RoleKey, [HERE])]) {
+    for (const who of [caller, accounts, principalFor('agent:copilot', [HERE])]) {
       await expect(counts(who)).rejects.toMatchObject({ code: 'forbidden' });
     }
     const id = await rule({ state: 'approved' });
