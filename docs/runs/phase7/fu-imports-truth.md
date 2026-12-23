@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, Opus 5.6 at high |
-| State | every point built with its tests and journeys; the whole security suite still to run on a fresh database |
-| Next step | a fresh database for `pnpm test:security`, then the done report |
+| State | done: every point built with its tests and journeys, every check of the brief run |
+| Next step | the review, then the prep, which remakes three screens' Linux baselines |
 
 ## Brief
 Seven kinds of file go through screens written for three, and the counts of four are wrong. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -63,6 +63,30 @@ All six points are built. No migration and no schema change; nothing below the s
 - `import-corrections.test.ts` (4), `import-added.test.ts` (2), `vendor-namesakes.test.ts` (1), five more in `import-wizard.test.ts`.
 - `apps/web/tests/imports.test.ts`: one more, on Postgres: a file with an Aadhaar column and one in a note, whose download holds neither.
 - Journeys: a vendor list from upload to undo (`imports.spec.ts`), and the form's warning (`procurement.spec.ts`).
+
+**Checks.** The last code commit is `165aea3a1`; only this file changed after it. Every result below is from after that commit.
+- `pnpm test:security`, whole, once, on a fresh database: exit 0. db 3,554 passed; domain 2,753 passed; web 751 passed and 3 skipped (this slice adds no skip).
+- `visits.test.ts` passed in that run (23 tests). Its record on this branch: failed in three whole domain runs on the slot's first database, passed in two whole runs, each on a fresh one. The cause is not proven, so it stays open (item 3 of the early check).
+- `pnpm format:check`, ESLint on `apps/web`, `packages/contracts` and `packages/domain`, and `pnpm typecheck` (12 of 12 tasks, forced, no cache): clean. Their first runs began before that commit, so I ran all three again.
+- Unit tests: web 1,778 passed and 1 skipped (skipped before this slice); contracts 377; domain 4,252; copy-lint's own 20. `pnpm copy-lint`: clean.
+- `pnpm build`: passed. `js-budget`: 137 pages, all within budget.
+- Journeys `imports`, `procurement`, `catalogue` and `uat`, all three projects: 103 passed, with `--ignore-snapshots`, since on this VM's host screens this slice does not touch differ from their Linux pictures too. In the first run 3 failed, one per project, all my new vendor list journey: its `Show` label also matched the company menu. The spec was fixed. These runs shared one database, not a fresh one each.
+- `check-doc-links.py`: one finding, this run file as an orphan, as at the early check.
+- `EXPLAIN`: no new query in this lane; the early check holds the figures of the ones the screens now call. The download reads `listImportRows` 200 rows at a time.
+- Not run: the Linux baselines (`e2e:snap`), which are the prep lane's.
+
+**Baselines to remake:** `imports-list`, `imports-upload` and `imports-new-items`, whose opening sentence changed. I expect `imports-row-counts` to stay as it is; only the Linux image can confirm it.
+
+**Assumptions**
+- The download holds the rows in the state "needs correcting", and is offered in the check step and after adding. It is not offered after a stop or an undo, where the whole file is added again.
+- An installed base import leads to the customers, whose pages show the products they hold.
+- The help page for Imports is changed although it is not in the owned files, since it spoke only of leads and customers.
+
+**For the lead**
+1. The imports list has no column for the kind (part of P25). I tried one: at 1280 pixels in All companies it pushed "Started" off the right edge. It needs a layout, so I took it out and leave it to the visual build.
+2. The PIN code list has no screen of its own, so the end of that import has no link.
+3. The undo question for opening stock now warns that nothing is taken back once stock has moved, but the refusal itself still shows the general stock sentence about entering a smaller quantity.
+4. From reading only, not tried: `app.import_vendors_undo()` checks quotes and items supplied, not purchase orders. A vendor the file added that has a purchase order and neither of those would probably make the database refuse the whole undo. It is older than this slice and needs a migration, so I did not change it.
 
 ### Early check, 23-12-2026 (IST), seat 9
 Points 2 and 3 below the screens: contracts, preview command, queries, the web action and their tests. No migration, no schema change, no words and no screen yet.
