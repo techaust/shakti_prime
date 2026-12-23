@@ -157,4 +157,43 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 - **From the kit:** `day-line`, `section`, `facts`, `notice-band`, `checkbox` (`CheckField`, `ChoiceError`), `password-input` and `icons`. `StepLine` is not used: the drawing has three small bars beside "Step 1 of 3", where `StepLine` draws the named stages of a record.
 - **Unit tests:** the wait (4 cases), the band's two lines for every sentence a public page can show (2), an answer that never arrives (3), the heading of each state and the sign-in's refusals (15), the notice (4), the officers (3), the first load (1 more); in the suite on Postgres the way back after signing in and the key inside the app's link.
 
+### Done, 23-12-2026, seat 12 (lane 699), cloud
+
+**What was built.** The seven pages to the approved drawing, points 1 to 11. Files: `app/(public)` (the frame and the six routes), the new `components/public`, `components/auth` (`sign-in-form`, `forgot-password-form`, `set-password-form`, `code-form`, `enrol-form` in place of `two-factor-forms`, the band, the field, the wait, the widget), `components/privacy/grievance-contact-list.tsx`, `components/button-look.ts`, and small additions to `form.tsx` and `form-button.tsx` that leave every other user's look as it was. `landing/line-icon.tsx`, the leads board and the nine cards are gone. No query, command, migration or event was added, so there is no `EXPLAIN`.
+
+**Security, point by point.** `verifyTurnstile()`, `create-auth.ts`, the limits, the lock and the links have no change in code or test. The changes to `actions/auth.ts` are three: `beginTwoFactor()` also answers with the app's link; its square is drawn larger; and a sign-in with a screen to come back to goes by way of `/two-factor`, which sends everyone who is done straight on, so that the set-up no longer drops that screen. `safeReturnPath()` still reads `returnTo` on every page, and the suite has a case for another site. The email typed on the forgotten-password page stays in the page's memory; the answer, the wait and the words are the same for every address, the first time and again.
+
+**The pages, seen beside the drawing** (production build and dev server; computer, phone, tablet, 320 px, text at twice its size, light, dark, the system's high-contrast colours, no signal, keyboard; the landing page and the notice also with scripts off; the notice and the codes on paper). Scores are mine, against the ten points of the checklist.
+
+| Page | Differs from the drawing, and why | Score, and what keeps it from 10 |
+|---|---|---|
+| Landing | The headline is 48 px (30 on a phone), not 60 and 40: the type roles stop there. The companies stand in the page and the credit on this page alone (points 1 and 2). An unnamed officer leaves the company's name alone. | 9: three of the four companies have no officer to show until the client names them |
+| Sign in | None in the layout. The robot check cannot be shown as the vendor draws it. | 9: `ROBOT_CHECK_LOOK` is unproven on the real widget |
+| Forgotten password | The first step names both emails, since an invited person who asks gets the one named "Your Shakti Prime sign-in". Send it again is a link, where the drawing has a button without a box. | 9: the first step is longer than drawn |
+| New password | The saved page has the band with what comes next; the count of characters is the kit's. | 9: a person sees the leaked-password answer only after sending |
+| The code | Use a backup code is an address of its own. | 9: a lost phone and lost codes still need an Executive |
+| The set-up | The code is asked for last, in step 3, not in step 2 (point 9). No "new set from your profile": no such screen. No lock on the button that opens the app. | 9: step 3 asks for three things at once, the price of never losing the codes |
+| Privacy notice | No dates (point 4). The periods are the kit's stacked facts, not a table of two columns. The bullets keep the full words. | 9: the wording and the day it is in force wait for the client's adviser |
+
+**The checklist's ten points:** 1 tokens and kit parts only, `style-rules.test.ts` now covers these folders; 2 and 3 one column or one reading page, one main action each; 4 the logo leads back, and every page has its way back; 5 copy lint clean, failed and waiting states drawn; 6 axe clean in every state of the journeys, targets of 44 px on a phone; 7 inside every limit (below), Lighthouse not run (below); 8 journeys in three looks; 9 the table above; 10 a critique by the audit's questions, since the design skill is not in this session: the scores above.
+
+**The notice, old and new.** The words are the same but for one heading. "How to use them" is now "How to use your rights". "What we collect" was one sentence of eight parts joined by semicolons and is now eight lines with the same words. "How long we keep it" was six sentences of the form "X: Y." and is now six pairs, X above Y, with the two sentences on transcripts and messages kept whole. The officers were one line, "company: name, email, phone", and are now the name with an email and a phone link. New around the text: "Parts of this notice", and "In force since", shown only once `WORKSHOP_DEFAULTS.privacy.noticeInForceOn` holds a day.
+
+**Two things found on the way, both mended.** The sign-in page's own weight passed its 6 kB (10.3 kB): the logo's outlines were in it twice, and it carried the words of all the forms. Each page now sends its own form's words and errors (`FormWords`), and the logo's two words come from `public/brand/shakti-prime-words.svg`, which a test holds to the logo's own outlines. It weighs 5.8 kB and the limit is as it was. And in the system's high-contrast colours the main button had no edge; it has one there now, everywhere the public button is used.
+
+**Assumptions** (calls the brief left open)
+- "Send it again" counts under the same three in 15 minutes from one internet address; past it the band says "Too many attempts in a short time".
+- The set-up's three small bars are drawn in the page, not with `StepLine`.
+- The mail icon comes from `lucide-react`, since the kit's table has none.
+- In the journey of the forgotten password each project comes from an internet address of its own, as three people do; the limit itself is tested there, not loosened.
+- A call that never gets an answer says "We couldn't reach Shakti Prime" and keeps the email, in place of the error page.
+
+**For the lead**
+- `(bos)/layout.tsx` (the shell's) sends a person whose set-up is due to `/two-factor` with no `returnTo`; adding it there would keep the screen for a session that is already open.
+- The kit could take a mail icon.
+- `docs/runs/phase7/vs-kit.md` is an orphan to `check-doc-links.py` on `main` already.
+- The stand-in for the robot check cannot prove the vendor's `interaction-only` look; DEPLOY step 7 asks for it on the real widget.
+- **Pictures for the prep lane,** in three looks each. Remake: `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`. New: `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`. They will be in `apps/web/e2e/__screenshots__`.
+- `tools/copy-lint/copy-lint.config.json` has five new button keys; no checks file of the `checks-ok` list was changed.
+
 ## Review
