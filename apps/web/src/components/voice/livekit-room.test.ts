@@ -2,6 +2,7 @@ import type { VoiceRoomMessage } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   liveKitVoiceRoom,
+  WEAK_AFTER_MS,
   type LiveKitParticipant,
   type LiveKitRemoteTrack,
   type LiveKitRoom,
@@ -83,8 +84,8 @@ class FakeLiveKitRoom implements LiveKitRoom {
   }
 }
 
-const agent: LiveKitParticipant = { isAgent: true };
-const person: LiveKitParticipant = { isAgent: false };
+const agent: LiveKitParticipant = { isAgent: true, isLocal: false };
+const person: LiveKitParticipant = { isAgent: false, isLocal: false };
 
 /** A remote audio track whose page elements the test can count. */
 class FakeTrack implements LiveKitRemoteTrack {
@@ -224,6 +225,8 @@ describe('the data channel', () => {
     fake.data({ type: 'caption', speaker: 'shakti', text: 'x'.repeat(2_001), final: true }, agent);
     fake.data({ type: 'minutes', minutesLeft: -1 }, agent);
     fake.data({ type: 'ended', reason: 'bored' }, agent);
+    fake.data({ type: 'faults', faults: ['speech', 'tired'] }, agent);
+    fake.data({ type: 'faults', faults: 'speech' }, agent);
     fake.data({ type: 'cards', cards: [{ kind: 'invoice', id: 'a', label: null }] }, agent);
     fake.data({ type: 'draft', draft: { id: 'a', type: 'faq', audience: 'everyone' } }, agent);
     fake.data(['caption'], agent);
@@ -250,12 +253,16 @@ describe('the data channel', () => {
     fake.data({ ...caption, extra: true }, agent);
     fake.data({ type: 'cards', cards: [card] }, agent);
     fake.data({ type: 'draft', draft }, agent);
+    fake.data({ type: 'faults', faults: ['speech', 'voice'], vendor: 'oops' }, agent);
+    fake.data({ type: 'faults', faults: [] }, agent);
     fake.data({ type: 'minutes', minutesLeft: 0 }, agent);
     fake.data({ type: 'ended', reason: 'day_limit' }, agent);
     expect(messages).toEqual([
       caption,
       { type: 'cards', cards: [card] },
       { type: 'draft', draft },
+      { type: 'faults', faults: ['speech', 'voice'] },
+      { type: 'faults', faults: [] },
       { type: 'minutes', minutesLeft: 0 },
       { type: 'ended', reason: 'day_limit' },
     ]);
@@ -328,6 +335,53 @@ describe('the connection', () => {
     await room.send({ type: 'make_drafts' });
     expect(fake.microphone).toEqual([]);
     expect(fake.published).toEqual([]);
+  });
+});
+
+describe('a weak connection', () => {
+  const me: LiveKitParticipant = { isAgent: false, isLocal: true };
+
+  it('is said once, when the person’s own stays poor for a while', async () => {
+    vi.useFakeTimers();
+    try {
+      const { room, fake } = await join();
+      let said = 0;
+      room.onWeakConnection(() => {
+        said += 1;
+      });
+      // The worker's connection, or a dip that passes, is not the person's weak connection.
+      fake.emit('connectionQualityChanged', 'poor', agent);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS - 1);
+      fake.emit('connectionQualityChanged', 'good', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(said).toBe(0);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(said).toBe(1);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(said).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is not said of a talk already left', async () => {
+    vi.useFakeTimers();
+    try {
+      const { room, fake } = await join();
+      const weak = vi.fn();
+      room.onWeakConnection(weak);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      await room.leave();
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(weak).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

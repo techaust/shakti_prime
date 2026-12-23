@@ -518,7 +518,7 @@
     "whatsapp_template_mapped": "A customer update is sent with this template, so only its label can change. Choose another template for that update first.",
     "whatsapp_code_required": "A quote of this value is accepted on WhatsApp only with the code sent to the customer.",
     "dial_phone_in_use": "Another person in this company already takes calls on this number. Enter your own phone, or ask them to clear theirs from their profile.",
-    "voice_unavailable": "Talking to Shakti is not set up yet. Type your question in Ask the Business for now.",
+    "voice_unavailable": "Talking to Shakti is not working right now. Type your question instead.",
     "voice_cap_reached": "You have used today's time for talking to Shakti. You can talk again tomorrow.",
     "voice_stopped": "Talking to Shakti is stopped for everyone right now. Type your question instead.",
     "voice_session_ended": "This talk with Shakti has ended. Start a new one to go on.",
@@ -5165,7 +5165,21 @@
       "sizingInBounds": "{kind} sizing, within limits",
       "sizingOutOfBounds": "{kind} sizing, outside limits",
       "play": "Play recording",
-      "recordingLabel": "Recording of the call"
+      "recordingLabel": "Recording of the call",
+      "transcript": {
+        "failed": {
+          "service_unavailable": "No transcript yet: the speech service did not answer.",
+          "timed_out": "No transcript yet: it took too long.",
+          "unreadable": "No transcript: the words could not be made out.",
+          "day_limit": "No transcript yet: the day's spending limit was reached. Try again tomorrow.",
+          "switched_off": "No transcript: call transcripts are switched off.",
+          "too_long": "No transcript: the call was too long.",
+          "not_wav": "No transcript: the recording's format cannot be read.",
+          "recording_gone": "No transcript: the recording is no longer kept."
+        },
+        "requested": "The transcript is being made again. Refresh the page in a few minutes.",
+        "retry": "Try again"
+      }
     },
     "dialogs": {
       "accountTitle": "Edit customer details",
@@ -5347,7 +5361,9 @@
       "noLimit": "No limit, so it makes no calls",
       "reached": "Reached",
       "notReached": "Not reached",
-      "otherCompany": "Another company"
+      "otherCompany": "Another company",
+      "voiceHeading": "Talk to Shakti",
+      "voice": "Spent today: {today} in {talksToday, plural, one {# talk} other {# talks}}. This month so far: {month} in {talksMonth, plural, one {# talk} other {# talks}}. The totals above leave this out."
     },
     "jobs": {
       "heading": "Scheduled upkeep",
@@ -6970,6 +6986,18 @@
         "trip": "Trip from the visit before",
         "minutes": "{count, plural, one {# minute} other {# minutes}}"
       }
+    },
+    "voice": {
+      "heading": "Talk to Shakti",
+      "spend": "Spent today: {today} in {talksToday, plural, one {# talk} other {# talks}}. This month so far: {month} in {talksMonth, plural, one {# talk} other {# talks}}.",
+      "running": "New talks may start.",
+      "stopped": "New talks are stopped for everyone.",
+      "stop": "Stop new talks",
+      "letRun": "Let talks start",
+      "stoppedToast": "New talks are stopped. A talk under way ends at its own limit.",
+      "runningToast": "Talks may start again.",
+      "chooseAll": "Choose All companies at the top to change this. It covers every company.",
+      "readOnly": "Only an Executive stops talks or lets them start again."
     },
     "admin": {
       "title": "Agents",
@@ -8658,7 +8686,12 @@
   "voice": {
     "title": "Talk to Shakti",
     "intro": "Ask about the business, or teach Shakti how you work, by speaking. Shakti answers aloud and shows what it hears.",
-    "notSetUp": "Talking to Shakti is not set up yet. You can type your questions in Ask the Business for now.",
+    "notSetUp": "Talking to Shakti is not set up yet. Type your question instead.",
+    "stopped": "Talking to Shakti is stopped for everyone right now. Type your question instead.",
+    "typed": {
+      "heading": "Type your question",
+      "intro": "Shakti answers in writing from the records you can see, and shows where each answer comes from."
+    },
     "minutesLeft": "{minutes, plural, =0 {No minutes left today} one {# minute left today} other {# minutes left today}}",
     "sessionLength": "A talk lasts at most {minutes, plural, one {# minute} other {# minutes}}.",
     "start": {
@@ -8690,7 +8723,13 @@
       "shakti": "Shakti",
       "noCaptions": "Start speaking. Your words and Shakti's answers appear here.",
       "holdToTalk": "Hold to talk",
-      "weakConnection": "The connection is weak. Hold the button to speak, or type below.",
+      "holdOrType": "Hold the button to speak, or type below.",
+      "fault": {
+        "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection. Type below, or hold the button to try again.",
+        "voice": "Shakti cannot speak right now, so read the answers here.",
+        "reply": "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes.",
+        "network": "Your connection is weak."
+      },
       "typeLabel": "Type instead",
       "send": "Send",
       "makeDrafts": "Make drafts",

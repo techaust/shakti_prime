@@ -129,6 +129,7 @@ import {
   INBOUND_CALL_SERIES,
   VOICE_SESSION_MODES,
   VOICE_DATA_TOPIC,
+  VOICE_FAULTS,
   VOICE_STATES,
   VOICE_END_REASONS,
   ASK_SOURCE_KINDS,
@@ -565,6 +566,7 @@ import {
 import {
   ASK_SOURCE_KIND_VALUES,
   VOICE_END_REASON_VALUES,
+  VOICE_FAULT_VALUES,
   VOICE_STATE_VALUES,
   VOICE_TOPIC,
 } from './voice-values';
@@ -666,6 +668,7 @@ describe('the contract values copied for the browser', () => {
     expect(VOICE_SESSION_MODE_VALUES).toEqual(VOICE_SESSION_MODES);
     expect(VOICE_TOPIC).toBe(VOICE_DATA_TOPIC);
     expect(VOICE_STATE_VALUES).toEqual(VOICE_STATES);
+    expect(VOICE_FAULT_VALUES).toEqual(VOICE_FAULTS);
     expect(VOICE_END_REASON_VALUES).toEqual(VOICE_END_REASONS);
     expect(ASK_SOURCE_KIND_VALUES).toEqual(ASK_SOURCE_KINDS);
     expect(CONSENT_PURPOSES).toEqual(ConsentPurposeSchema.options);

@@ -389,6 +389,15 @@ function AiSpend({
         rowKey={(r) => `${r.agent}-${String(r.entityId)}`}
         empty={<EmptyState message={t('aiSpend.empty')} />}
       />
+      <h3 className="font-medium">{t('aiSpend.voiceHeading')}</h3>
+      <p data-dynamic className="text-text-muted">
+        {t('aiSpend.voice', {
+          today: formatRupees(spend.voice.today),
+          talksToday: spend.voice.talksToday,
+          month: formatRupees(spend.voice.monthToDate),
+          talksMonth: spend.voice.talksMonthToDate,
+        })}
+      </p>
     </section>
   );
 }

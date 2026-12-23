@@ -25,6 +25,7 @@ declare global {
     voiceMicrophone?: boolean[];
     voiceConnection?: (connection: VoiceConnection) => void;
     voiceSoundBlocked?: (blocked: boolean) => void;
+    voiceWeak?: () => void;
     voiceSoundStarted?: number;
     voiceLeft?: number;
   }
@@ -48,6 +49,9 @@ async function fakeRoom(page: Page): Promise<{ refuseNext: () => void }> {
         },
         onConnection: (handler: (connection: VoiceConnection) => void) => {
           window.voiceConnection = handler;
+        },
+        onWeakConnection: (handler: () => void) => {
+          window.voiceWeak = handler;
         },
         onSoundBlocked: (handler: (blocked: boolean) => void) => {
           window.voiceSoundBlocked = handler;
