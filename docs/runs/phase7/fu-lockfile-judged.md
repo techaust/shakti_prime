@@ -310,8 +310,10 @@ Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none (the bri
 
 ## Review
 
-### 23-12-2026, seat 14 (lane 714): in progress (WIP notes)
+### 23-12-2026, seat 4 (lane 753): the findings so far (WIP)
 
-Reviewer on the VM, Opus at high, in a network namespace with loopback only, against pnpm 12.10.1 (`/root/.local/share/pnpm/.tools/pnpm/12.10.1`, the version `package.json` names; the one on `PATH` is 12.6.0). Trials in `/tmp/claude-0/s/153558679516/scratchpad/lockfile-review`, a stand-in npm registry on 127.0.0.1 serving made-up packages, nothing in the repository, no database.
+1. **High, confirmed.** `LOCK_KEYS` takes `peerDependencies` for a plain field and a snapshot's dependency at a plain version for an ordinary one. pnpm 12.10.1 puts the commands of a direct dependency's own (not optional) peer into `node_modules/.bin` of the workspace package that holds it. So a change of the lockfile alone can add a registry package as such a peer, and its command, named for example as the program that runs every tool, then runs in the place of the real one, in the root's scripts and in every package's. The look merges it, before a label and after one. SECURITY §8's "it is only installed" is untrue for it.
+2. **Medium, confirmed.** A package of the scope `@jsr` counts as a plain registry package, but pnpm takes that scope from another registry, `npm.jsr.io`, with no setting. The look merges it, before a label and after one.
+3. **Low, confirmed.** A snapshot's dependency may stand at any version, outside the range its package asks for too, or be left out; SECURITY §8 says "inside its range".
 
-WIP state (to be finalised): the guard's `LOCK_KEYS` holds against the brief's attack table. Of every lockfile I crafted that pnpm 12.10.1 accepts with no `package.json` change and that pulls a `link:`, a flow-style link, a `tarball` resolution, a non-sha512 integrity, `overrides`, `patchedDependencies`, an anchor, a comment, a tab, CRLF, a repeated name, no trailing newline, or a second document without `lockfileVersion`, the look reported *waits for checks-ok* (fail-closed) both before the merge and after the label. The repository's own lockfile and a plain registry bump merge with no label (normal work is not blocked). Still finalising: the new-registry-package residual gap characterisation and running the test file through the lock.
+Still open: the first document's pnpm (another version of its binary), long and hostile lines, the size at which a look runs out of time, more trials of the reader, the test file read against its claims, the documents.
