@@ -222,10 +222,10 @@ Questions still open. None stops a slice above.
 | `payment_reminders_read` still calls its function once a row | Small lists today. `vs-home` reads this table (its M19 and M20): mend it there if the plan asks for it |
 | Tests that fail on a database used before: `alert-counts` and `attendance-review` on rows of the journeys' seed, `sync.test.ts` past 99 pages, `orchestrator-scan` on its own earlier project, `salary-sheets` likely on a year picked at random | CI starts from an empty database, so none fails there. Each cost several lanes a run. One small tests lane, Tier C, once fu-test-suites is on `main` |
 | Team members: pressing Actions right after *Move all leads* closes can lose the menu; `handover.spec.ts:65` missed a notice on the phone twice | fu-settings-safety is still being built and was told to mend or report them. `vs-settings-people` draws the screen again |
-| A green Dependabot pull request whose run fails after this workflow took `main` in is left to a Dependabot that has stopped | fu-merge-guard's finding 11. One sentence in the workflow's summary (`checks-ok`) with the next change there, and one in slice-integration §8 now |
+| A green Dependabot pull request whose run fails after this workflow took `main` in is left to a Dependabot that has stopped | fu-merge-guard's finding 11. slice-integration §8 says to comment `@dependabot recreate`; the look's summary (`automerge.yml:157`) does not. One sentence there with the next change to the workflow (`checks-ok`) |
 | The English OCR model is not packed | Already a follow-up in [STATUS](../../10-status.md); the new deployment's |
 
-**The lead's own documents:** slice-integration §5 step 3 (the renumbering may run again after `main` moves) and §10's first lesson (the script now stops); "one project at a time" in `CLAUDE.md`, now one project and one part, once fu-ci-journeys is on `main`.
+**The lead's own documents:** slice-integration §5 step 3 could say that the renumbering may run again after `main` moves; "one project at a time" in `CLAUDE.md`, now one project and one part, once fu-ci-journeys is on `main`.
 
 ## Left out, with the evidence
 | Fault | Where it is mended or held |
