@@ -13585,26 +13585,7 @@
   },
   "dispatch": {
     "title": "Dispatch",
-    "intro": "Orders being picked, ready to leave, on the road and delivered today. Make a dispatch from its order's Dispatch tab.",
-    "companies": "Companies",
-    "sections": "Dispatches by status",
-    "views": {
-      "to_pick": "To pick",
-      "ready": "Ready",
-      "in_transit": "On the road",
-      "delivered_today": "Delivered today"
-    },
-    "empty": {
-      "to_pick": "Nothing waits to be picked.",
-      "ready": "Nothing is ready to leave.",
-      "in_transit": "Nothing is on the road.",
-      "delivered_today": "Nothing was delivered today."
-    },
-    "lapsing": {
-      "heading": "E-way bills lapsing on the road",
-      "intro": "These dispatches are on the road and their e-way bill lapses within a few hours or has lapsed. Ask Accounts to extend each one.",
-      "caption": "Dispatches whose e-way bill lapses soon"
-    },
+    "sections": "Dispatches by stage",
     "columns": {
       "dispatch": "Dispatch",
       "goesTo": "Goes to",
@@ -13631,53 +13612,29 @@
     "noEway": "None",
     "sheet": {
       "title": "Dispatch",
-      "heading": "Dispatch {number}",
-      "intro": "What this dispatch carries, its challan and e-way bill, and where it is.",
-      "back": "All dispatches",
-      "kind": "Kind",
-      "route": "Route",
-      "from": "Leaves from",
-      "order": "Order",
-      "goesTo": "Goes to",
-      "challan": "Challan number",
-      "vehicle": "Vehicle",
-      "noVehicle": "Not recorded",
-      "driver": "Driver",
-      "value": "Value with GST",
-      "ewayNeeded": "Needs an e-way bill",
-      "yes": "Yes",
-      "no": "No",
-      "created": "Made",
-      "departed": "Left the hub",
-      "delivered": "Delivered",
-      "cancelReason": "Why it was cancelled",
-      "linesCaption": "What this dispatch carries",
+      "linesCaption": "What it carries",
       "item": "Item",
-      "hsn": "HSN",
-      "toSend": "To send",
       "picked": "Picked",
       "lineValue": "Value with GST",
-      "partOf": "Part of {kit} · {sku}",
-      "serials": "Serial numbers: {serials}",
+      "partOf": "{sku}, part of {kit}",
       "packages": "Packages",
       "package": "Package {number}: {lines, plural, one {# line} other {# lines}}{hasWeight, select, yes {, {weight} kg} other {}}",
       "ewayBills": "E-way bills",
-      "noEwayBills": "No e-way bill is recorded yet.",
-      "latest": "the one in use",
-      "validUntil": "Valid until",
-      "arrivalInApp": "Arrival recorded in the field app by",
-      "arrivalSomeone": "Someone on the job"
+      "latest": "In use",
+      "failed": "The dispatch did not load",
+      "waits": "What the dispatch waits for",
+      "cannotLeave": "Cannot leave yet",
+      "about": "Dispatch {number}, {kind}, {company}.",
+      "aboutOrder": "Dispatch {number} for order {order}, {company}.",
+      "qty": "Quantity",
+      "pickedOf": "{picked} of {qty}",
+      "bin": "Bin",
+      "noBin": "No bin holds it",
+      "hsnOf": "HSN {code}",
+      "serialCount": "{count, plural, one {1 serial number} other {{count, number} serial numbers}}",
+      "until": "until {when}"
     },
     "actions": {
-      "pick": "Pick",
-      "markReady": "Mark ready",
-      "eway": "Record e-way bill",
-      "depart": "Send off",
-      "deliver": "Record arrival",
-      "openChallan": "Open challan",
-      "openPhoto": "Open arrival photo",
-      "cancel": "Cancel dispatch",
-      "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
       "vehicle": "Vehicle number",
       "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
       "driverName": "Driver's name",
@@ -13704,7 +13661,7 @@
       },
       "linkedRef": "Challan or invoice number",
       "departTitle": "Send off dispatch {number}",
-      "departIntro": "Confirm the vehicle and the driver. A consignment that needs an e-way bill leaves only with a valid one for this vehicle.",
+      "departIntro": "Check the vehicle and the driver.",
       "departConfirm": "Send off",
       "departed": "Dispatch {number} is on the road.",
       "photoCheckingLong": "The photo is still being checked. You can record the arrival once it is ready.",
@@ -13720,7 +13677,8 @@
       "cancelConfirm": "Cancel dispatch",
       "cancelled": "Dispatch {number} is cancelled.",
       "reason": "Why",
-      "bar": "Actions for dispatch {number}"
+      "ewayLink": "Change what it is linked to",
+      "departIntroTold": "Check the vehicle and the driver. The customer is told on WhatsApp where that is allowed."
     },
     "picking": {
       "title": "Pick a dispatch",
@@ -13750,7 +13708,7 @@
       "makeCollection": "Customer collects"
     },
     "gates": {
-      "title": "Checks before it leaves",
+      "title": "Before it leaves",
       "loanLabel": "Customer's loan",
       "loan": {
         "waiting": "Waits for the customer's loan",
@@ -13800,23 +13758,233 @@
         "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
       }
     },
-    "waiting": {
-      "to_pick": "{count, plural, one {# dispatch waits to be picked.} other {# dispatches wait to be picked, the oldest first.}}",
-      "ready": "{count, plural, one {# dispatch waits to leave.} other {# dispatches wait to leave, the oldest first.}}",
-      "in_transit": "{count, plural, one {# dispatch is on the road.} other {# dispatches are on the road, the oldest first.}}"
+    "about": "A dispatch is made from its order, once the stock is held.",
+    "openOrders": "Open orders to send",
+    "toDoUrgent": "to do",
+    "failed": "The dispatches did not load",
+    "foundMore": "The first {count, number} are shown. Type more to find the others.",
+    "toHub": "To {hub}",
+    "days": {
+      "today": "Today, {time}",
+      "on": "{date}, {time}"
     },
-    "waits": {
-      "title": "What it waits for",
-      "nothingPicked": "Nothing is picked yet. Pick at least one item, then mark the dispatch ready.",
+    "filters": {
+      "label": "Find dispatches",
+      "search": "Customer or number",
+      "company": "Company",
+      "anyCompany": "Every company",
+      "hub": "Hub",
+      "anyHub": "Any hub",
+      "kind": "Kind of work",
+      "anyKind": "Any work",
+      "toPick": "To be picked",
+      "ready": "Ready to leave",
+      "since": "Delivered",
+      "anyDay": "Any day",
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "Last 30 days"
+    },
+    "work": {
+      "found": "Dispatches found",
+      "tabs": {
+        "to_do": "To do",
+        "on_the_road": "On the road",
+        "delivered": "Delivered"
+      },
+      "columns": {
+        "customer": "Customer",
+        "waitsFor": "What it waits for",
+        "standing": "Where it stands",
+        "goesTo": "Goes to",
+        "last": "Last step",
+        "day": {
+          "to_do": "Waits since",
+          "on_the_road": "Left",
+          "delivered": "Delivered"
+        },
+        "actions": "Your next step"
+      },
+      "toPick": "{left, number} of {lines, number} items to pick",
+      "storePicks": "The store picks it",
+      "picked": "Everything is picked",
+      "storeReadies": "The store marks it ready",
+      "pick": "Pick",
+      "markReady": "Mark ready",
+      "ready": "Ready to leave",
+      "inPlace": "Everything is in place",
+      "sendOff": "Send off",
+      "recordBill": "Record bill",
+      "recordArrival": "Record arrival",
+      "billOver": "E-way bill has run out",
+      "billEnds": "E-way bill runs out",
+      "billUntil": "Valid until {when}",
+      "onTheRoad": "On the road",
+      "collected": "Handed over",
+      "fromHub": "From {hub}",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "collects": "Customer collects",
+      "noPlace": "No place recorded",
+      "actionOf": "{action}, dispatch {number}",
       "holds": {
-        "eway_bill_required": "An e-way bill. Accounts or the Inventory Manager records it here.",
-        "vehicle_required": "The vehicle on its e-way bill. Accounts or the Inventory Manager records the bill again with the vehicle.",
-        "eway_bill_not_yet_valid": "Its e-way bill to start. If the dates are wrong, Accounts or the Inventory Manager records the bill again.",
-        "eway_bill_expired": "A new e-way bill, as this one has lapsed. Accounts or the Inventory Manager records it here.",
-        "payment_milestone_open": "A payment due before dispatch. Accounts records it when it comes in, or an Executive waives it.",
-        "loan_gate_pending": "The customer's loan. Whoever looks after the customer records its progress on the order.",
-        "loan_rejected": "The customer's loan, which the lender turned down. Whoever looks after the customer records a new loan on the order, or that the order no longer waits for one.",
-        "dcr_serials_unvalidated": "Its made-in-India (DCR) panels to be in order. The checks below name each panel, and the Inventory Manager records a missing certificate number."
+        "eway_bill_required": "E-way bill",
+        "vehicle_required": "Vehicle on the e-way bill",
+        "eway_bill_not_yet_valid": "E-way bill not started",
+        "eway_bill_expired": "E-way bill has run out",
+        "payment_milestone_open": "Payment before dispatch",
+        "loan_gate_pending": "Customer's loan",
+        "loan_rejected": "Loan turned down",
+        "dcr_serials_unvalidated": "Panel check"
+      },
+      "movedOnBy": {
+        "eway_bill_required": "Accounts or the store records it",
+        "vehicle_required": "Accounts or the store records the bill again",
+        "eway_bill_not_yet_valid": "It can leave once the bill starts",
+        "eway_bill_expired": "Accounts or the store records a new one",
+        "payment_milestone_open": "Accounts records it",
+        "loan_gate_pending": "The salesperson records its progress",
+        "loan_rejected": "The salesperson records a new loan",
+        "dcr_serials_unvalidated": "The Inventory Manager puts it in order"
+      }
+    },
+    "empty": {
+      "to_do": {
+        "title": "Nothing to pick or send",
+        "note": "A dispatch shows here once it is made from its order."
+      },
+      "on_the_road": {
+        "title": "Nothing is on the road",
+        "note": "A dispatch shows here once it is sent off."
+      },
+      "delivered": {
+        "title": "Nothing delivered yet",
+        "note": "A dispatch shows here once its arrival is recorded."
+      },
+      "noMatch": "No dispatch matches",
+      "noMatchNote": "Take the filters off to see the others.",
+      "notFound": "Nothing found for {text}",
+      "notFoundNote": "Try the customer's name, the order's number or the dispatch's number.",
+      "showAll": "Show all"
+    },
+    "trip": {
+      "title": "The trip",
+      "order": "Order",
+      "from": "From",
+      "to": "To",
+      "value": "Worth, with GST",
+      "vehicle": "Vehicle",
+      "driver": "Driver",
+      "challan": "Challan",
+      "challanPrinting": "It is being printed. Refresh the page in a moment to open it.",
+      "ewayNeeded": "Needs an e-way bill",
+      "yes": "Yes",
+      "no": "No",
+      "made": "Made",
+      "arrival": "Arrival recorded by",
+      "someone": "Someone on the job",
+      "notRecorded": "Not recorded yet"
+    },
+    "steps": {
+      "label": "Steps of this dispatch",
+      "picked": "Picked",
+      "cleared": "Cleared to leave",
+      "onTheRoad": "On the road",
+      "handedOver": "Handed over",
+      "delivered": "Delivered",
+      "left": "{count, plural, one {1 item left} other {{count, number} items left}}",
+      "allPicked": "To be marked ready",
+      "waits": "Something is missing",
+      "progress": "Step {step} of {steps}: {name}",
+      "next": "Next: {name}",
+      "all": "See every step",
+      "state": {
+        "done": "done",
+        "now": "now",
+        "next": "to come"
+      }
+    },
+    "more": {
+      "label": "More about dispatch {number}",
+      "order": "Open the order",
+      "challan": "Open the challan",
+      "readyPart": "Mark ready with what is picked",
+      "eway": "Record the e-way bill",
+      "ewayNew": "Record a new e-way bill",
+      "photo": "Open the arrival photo",
+      "cancel": "Cancel the dispatch"
+    },
+    "band": {
+      "toPick": "{count, plural, one {1 item is still to pick} other {{count, number} items are still to pick}}",
+      "toPickNote": "The stock is at {hub}.",
+      "goOnPicking": "Go on picking",
+      "pick": "Start picking",
+      "storePicks": "The store picks it.",
+      "picked": "Everything is picked",
+      "pickedNote": "Marking it ready gives its challan a number and prints it.",
+      "markReady": "Mark it ready",
+      "storeReadies": "The store marks it ready.",
+      "inPlace": "Everything is in place to leave",
+      "inPlaceNote": "Nothing holds it.",
+      "billValid": "{vehicle, select, none {The e-way bill is valid until {when}.} other {The e-way bill is valid until {when}, for {vehicle}.}}",
+      "sendOff": "Send off",
+      "storeSends": "The store sends it off.",
+      "moreHolds": "{count, plural, one {One more thing holds it.} other {{count, number} more things hold it.}}",
+      "recordBill": "Record the bill",
+      "billOver": "The e-way bill has run out on the road",
+      "billEnds": "The e-way bill runs out soon",
+      "billEndsNote": "It is valid until {when}. The goods need a new one to travel on.",
+      "recordNewBill": "Record a new bill",
+      "billWho": "Accounts or the store records a new one.",
+      "recordArrival": "Record the arrival",
+      "handedOver": "Handed over to the customer",
+      "onTheWay": "On the way",
+      "onTheWayTo": "On the way to {place}",
+      "arrivalNote": "It is delivered once its arrival is recorded with a photo.",
+      "arrivalNoteDriver": "With {driver}. It is delivered once its arrival is recorded with a photo.",
+      "storeArrival": "The store records the arrival.",
+      "cancelled": "This dispatch was cancelled",
+      "holds": {
+        "eway_bill_required": {
+          "title": "This dispatch waits for its e-way bill",
+          "detail": "Goods of this value cannot leave without one.",
+          "who": "Accounts or the Inventory Manager records it."
+        },
+        "vehicle_required": {
+          "title": "The e-way bill does not name the vehicle",
+          "detail": "Record the bill again with the vehicle it leaves in.",
+          "who": "Accounts or the Inventory Manager records it."
+        },
+        "eway_bill_not_yet_valid": {
+          "title": "The e-way bill has not started yet",
+          "detail": "The dispatch can leave once it does. If the dates are wrong, record the bill again.",
+          "who": "Accounts or the Inventory Manager records it."
+        },
+        "eway_bill_expired": {
+          "title": "The e-way bill has run out",
+          "detail": "The dispatch needs a new one to leave.",
+          "who": "Accounts or the Inventory Manager records it."
+        },
+        "payment_milestone_open": {
+          "title": "This dispatch waits for a payment",
+          "detail": "The customer's payment before dispatch is not in yet.",
+          "who": "Accounts records it when it comes in, or an Executive waives it."
+        },
+        "loan_gate_pending": {
+          "title": "This dispatch waits for the customer's loan",
+          "detail": "It has not reached the agreed stage.",
+          "who": "Whoever looks after the customer records its progress on the order."
+        },
+        "loan_rejected": {
+          "title": "The lender turned the customer's loan down",
+          "detail": "The goods cannot leave on this loan.",
+          "who": "Whoever looks after the customer records a new loan on the order, or that it needs none."
+        },
+        "dcr_serials_unvalidated": {
+          "title": "The made-in-India (DCR) panels are not in order",
+          "detail": "Before it leaves names each panel.",
+          "who": "The Inventory Manager records a missing certificate number."
+        }
       }
     }
   },

@@ -66,7 +66,7 @@ beforeEach(() => read.mockReset());
 describe('the dispatch sheet', () => {
   it('names the payment it waits for and the e-way bill, each with no amount', async () => {
     const html = await sheet({ payment: 'open', eway: { hold: 'eway_bill_expired' } });
-    expect(html).toContain('Checks before it leaves');
+    expect(html).toContain('Before it leaves');
     expect(html).toContain('Waits for a payment due before dispatch');
     expect(html).toContain('once the payment is in');
     expect(html).toContain('Waits: the e-way bill has lapsed');
