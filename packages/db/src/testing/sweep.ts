@@ -26,14 +26,29 @@ import { assertLocalDatabase } from './local-database';
 export const SWEEP_POOLS = ['app_user', 'app_reader'] as const;
 export type SweepPool = (typeof SWEEP_POOLS)[number];
 
-/** Runs `fn` inside a request context on the given pool (`app_reader` is read-only). */
+/**
+ * Runs `fn` inside a request context on the given pool (`app_reader` is read-only), an agent's
+ * bound to the chat `agentThreadId` names.
+ */
 export function asPrincipalOn<T>(
   principal: Principal,
   pool: SweepPool,
   fn: (ctx: RequestContext) => Promise<T>,
+  agentThreadId?: string,
 ): Promise<T> {
-  return withRequestContext(principal, {}, fn, { reader: pool === 'app_reader' });
+  return withRequestContext(principal, agentThreadId === undefined ? {} : { agentThreadId }, fn, {
+    reader: pool === 'app_reader',
+  });
 }
+
+/**
+ * The same principal holding no permission at all: with a definer's control answered a row, the
+ * same call as this principal differs by the grant alone, so an answer shows its check is gone.
+ */
+export const withoutGrants = (principal: Principal): Principal => ({
+  ...principal,
+  permissions: [],
+});
 
 /** Runs one statement on the given pool with no context at all: every policy must fail closed. */
 export async function withoutContextOn<T = Record<string, unknown>>(
@@ -457,14 +472,15 @@ function errorOf(e: unknown): { code: string; message: string } {
 
 /**
  * Calls a definer as `who` (or with no context at all) on `pool` with `args` (by default each
- * parameter's `argumentFor`), in a transaction that is always undone.
+ * parameter's `argumentFor`), in a transaction that is always undone. An agent may be bound to a
+ * chat (`agentThreadId`).
  */
 export async function callDefiner(
   shape: SweepDefinerShape,
   who: Principal | null,
   pool: SweepPool,
   records: SweepRecords,
-  options: { args?: readonly SQL[]; names?: SweepArgumentNames } = {},
+  options: { args?: readonly SQL[]; names?: SweepArgumentNames; agentThreadId?: string } = {},
 ): Promise<SweepOutcome> {
   const args = sql.join(
     options.args === undefined
@@ -481,7 +497,7 @@ export async function callDefiner(
       const db = pool === 'app_reader' ? readerDb() : rawDb();
       await db.transaction((tx) => callAndUndo(tx, statement));
     } else {
-      await asPrincipalOn(who, pool, ({ tx }) => callAndUndo(tx, statement));
+      await asPrincipalOn(who, pool, ({ tx }) => callAndUndo(tx, statement), options.agentThreadId);
     }
   } catch (e) {
     if (e instanceof Undo) return { kind: 'answered', answer: e.answer, wrote: e.wrote };

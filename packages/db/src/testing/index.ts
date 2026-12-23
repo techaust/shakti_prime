@@ -71,6 +71,7 @@ export {
   ownProject,
   sweepPrincipals,
   withoutContextOn,
+  withoutGrants,
   type SweepArgumentNames,
   type SweepDefinerRow,
   type SweepDefinerShape,

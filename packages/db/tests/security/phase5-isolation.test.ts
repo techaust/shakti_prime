@@ -41,7 +41,10 @@ import {
   PHASE5_TABLES,
   PHASE5_VIEWS,
   REFUSED,
+  SWEEP_ORDER_NO,
   SWEEP_POOLS,
+  SWEEP_RECORDS,
+  addSweepRecords,
   asMigrator,
   asReporter,
   asPrincipalOn,
@@ -62,6 +65,7 @@ import {
   ownerTeamOf,
   tallyCompanyOf,
   withoutContextOn,
+  withoutGrants,
   type EntityMatrixFixture,
   type MatrixRow,
   type MatrixTable,
@@ -307,6 +311,8 @@ const addDefinerRecords = () =>
     // A new key waiting beside the connector's current one, so retiring the current is a change.
     await m`update tally_connectors set next_key_sealed = '{"v": 2}'::jsonb, next_key_hint = 'mx02'
              where id = ${connector}`;
+    // The company's Tally is read again from its start, so its stored rows are of an older reading.
+    await m`update tally_cursors set generation = 1 where entity_id = 1 and tally_company = ${company}`;
   });
 
 /** TC4's rows the sweep adds, which name the fixture's connector and owner, so go before it. */
@@ -330,6 +336,7 @@ beforeAll(async () => {
     other: PHASE5_RECORDS.otherUser,
     teams: [ownerTeamOf(1), ownerTeamOf(2)],
   });
+  await addSweepRecords();
   await addDefinerRecords();
   // A waiting sale and purchase in companies 1 and 2, for the review queue's view (the matrix's
   // vouchers are received, not waiting).
@@ -349,7 +356,7 @@ beforeAll(async () => {
             e,
             tallyCompanyOf(e),
             PHASE5_RECORDS.connector,
-            newId(),
+            id,
             restricted ? 'purchase' : 'sales',
             restricted ? 'Purchase' : 'Sales',
           ],
@@ -1015,15 +1022,43 @@ const RECORD_LISTS: Record<string, () => string[]> = {
  * names).
  */
 const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> = {
+  'app.attach_proforma_pdf(smallint,uuid,uuid)': { p_file: () => uuid(matrixId(1, 0xa4)) },
   'app.attendance_leave_days(uuid[],date,date)': {
     p_from: () => sql`'2098-02-01'::date`,
     p_to: () => sql`'2098-02-28'::date`,
   },
+  'app.attendance_selfies_due(text,timestamp with time zone,integer)': {
+    p_bucket: () => sql`'matrix'::text`,
+  },
+  'app.cancel_order_finance(uuid)': { p_order: () => uuid(SWEEP_RECORDS.cancelledOrder) },
+  'app.drop_attendance_selfie(smallint,uuid,timestamp with time zone)': {
+    p_file: () => uuid(matrixId(1, 0xc0)),
+  },
+  'app.expense_claim_cost_entries(uuid)': { p_claim: () => uuid(SWEEP_RECORDS.approvedClaim) },
   'app.expense_reimburse_month(smallint,date)': {
     p_month_end: () => sql`'1990-01-31'::date`,
   },
   'app.incentive_close_record(jsonb)': {
     p: () => json({ entityId: 1, id: newId(), month: '1990-01-01' }),
+  },
+  'app.incentive_commission_facts(smallint,uuid)': {
+    p_commission: () => uuid(SWEEP_RECORDS.releasedCommission),
+  },
+  'app.incentive_copy_partner(jsonb)': {
+    p: () =>
+      json({ entityId: 1, id: newId(), commissionAccrualId: SWEEP_RECORDS.releasedCommission }),
+  },
+  'app.incentive_move(jsonb)': {
+    p: () =>
+      json({
+        entityId: 1,
+        rows: [
+          { id: newId(), accrualId: SWEEP_RECORDS.partnerAccrual, kind: 'cancel', from: 'accrued' },
+        ],
+      }),
+  },
+  'app.incentive_orders_paid(smallint,uuid[])': {
+    p_orders: () => sql`array[${SWEEP_RECORDS.paidOrder}::uuid]`,
   },
   'app.incentive_rule_publish(jsonb)': {
     p: () =>
@@ -1036,7 +1071,13 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
         archived: true,
       }),
   },
+  'app.notice_finance_people(smallint,uuid)': { p_order: () => uuid(SWEEP_RECORDS.unplannedOrder) },
+  'app.order_waiting_milestones(uuid)': { p_order: () => uuid(SWEEP_RECORDS.order) },
   'app.payment_reminder_queue(uuid,date,smallint[],jsonb,text)': { p_values: () => json([]) },
+  'app.recon_candidates(smallint,text,text)': {
+    p_buyer_order_no: () => sql`${SWEEP_ORDER_NO}::text`,
+  },
+  'app.recon_commission(uuid)': { p_order: () => uuid(SWEEP_RECORDS.order) },
   'app.recon_link(jsonb)': {
     p_link: () =>
       json({
@@ -1049,6 +1090,10 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
         applied: 0,
       }),
   },
+  'app.recon_milestones_fall_due(uuid,jsonb)': {
+    p_order: () => uuid(SWEEP_RECORDS.order),
+    p_rows: () => json([{ id: SWEEP_RECORDS.waitingPayment, dueOn: '2020-01-01' }]),
+  },
   'app.recon_undo(jsonb)': {
     p_undo: () => json({ linkId: PHASE5_RECORDS.link, undoId: newId(), reason: 'altered' }),
   },
@@ -1057,7 +1102,14 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
     p_voucher: () => sql`${ADDED.receivedSale}::uuid`,
     p_to: () => sql`'unlinked'::text`,
   },
-  'app.record_order_milestone_failure(uuid,text)': { p_reason: () => sql`'forbidden'::text` },
+  'app.record_order_milestone_failure(uuid,text)': {
+    p_order: () => uuid(SWEEP_RECORDS.unplannedOrder),
+    p_reason: () => sql`'forbidden'::text`,
+  },
+  // February 2098, the month of the fixture's leave and corrections.
+  'app.salary_sheet_attendance(smallint,date)': {
+    p_month_end: () => sql`'2098-02-28'::date`,
+  },
   'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': {
     p_file: () => sql`${SHEET_FILE}::uuid`,
     p_key: () => sql`${`1/salary_sheet/${SHEET_FILE}.xlsx`}::text`,
@@ -1075,7 +1127,44 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
   'app.tally_connector_alerted(uuid,text)': { p_kind: () => sql`'silent'::text` },
   'app.tally_connector_map(uuid,text,smallint)': { p_company: () => sql`'MX Tally new'::text` },
   'app.tally_cursor_move(smallint,text,bigint)': { p_to: () => sql`100::bigint` },
-  'app.tally_guids_elsewhere(smallint,text,text,text[])': { p_kind: () => sql`'voucher'::text` },
+  // Company 2's sale, which company 1's reading would claim.
+  'app.tally_guids_elsewhere(smallint,text,text,text[])': {
+    p_kind: () => sql`'voucher'::text`,
+    p_guids: () => sql`array[${waitingSale(2)}::text]`,
+  },
+  'app.tally_ledger_balances_write(smallint,text,jsonb)': {
+    p_rows: () => json([{ guid: ADDED.ledger, closing_balance: 20, as_of: '2090-01-02' }]),
+  },
+  'app.tally_ledgers_write(smallint,text,jsonb)': {
+    p_rows: () => {
+      const ledger = newId();
+      return json([
+        {
+          id: ledger,
+          guid: ledger,
+          alter_id: 1,
+          name: 'matrix ledger',
+          parent: 'Sundry Debtors',
+          opening_balance: 0,
+          closing_balance: 10,
+          as_of: '2090-01-01',
+        },
+      ]);
+    },
+  },
+  'app.tally_refused_write(smallint,text,jsonb)': {
+    p_rows: () =>
+      json([
+        {
+          id: newId(),
+          kind: 'voucher',
+          guid: newId(),
+          alter_id: 1,
+          reason: 'connector_refused',
+          field: 'amount',
+        },
+      ]),
+  },
   'app.tally_release_publish(uuid,text,text,text,text)': {
     // The highest version there may be, so it is newer than any published before it.
     p_version: () => sql`'9999.9999.999999'::text`,
@@ -1096,15 +1185,41 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
     p_problem: () => sql`'download_failed'::text`,
   },
   'app.tally_vouchers_known(smallint,text,text[])': { p_guids: () => sql`null::text[]` },
+  'app.tally_vouchers_reread(smallint,text,jsonb)': {
+    p_rows: () => json([{ guid: ADDED.receivedSale }]),
+  },
+  'app.tally_vouchers_write(smallint,text,jsonb)': {
+    p_rows: () => {
+      const sale = newId();
+      return json([
+        {
+          id: sale,
+          guid: sale,
+          alter_id: 1,
+          type: 'sales',
+          type_name: 'Sales',
+          voucher_no: 'G5/3',
+          voucher_date: '2090-01-01',
+          amount: 10,
+          is_cancelled: false,
+          is_optional: false,
+          payload: {},
+          state: 'received',
+        },
+      ]);
+    },
+  },
+  'app.whatsapp_send_extras(uuid)': { p_message: () => uuid(SWEEP_RECORDS.outboundMessage) },
 };
 
 /** The file a sheet's call names, whose key carries its id. */
 const SHEET_FILE = newId();
 const json = (value: unknown): SQL => sql`${JSON.stringify(value)}::jsonb`;
-/** The sale of company 1 waiting in the review queue. */
-function waitingSale(): string {
-  const sale = viewRows.find((r) => !r.restricted && r.entities.includes(1));
-  if (sale === undefined) throw new Error('no waiting sale in company 1');
+const uuid = (value: string): SQL => sql`${value}::uuid`;
+/** The sale of a company waiting in the review queue: its id, which is its GUID in Tally too. */
+function waitingSale(entityId = 1): string {
+  const sale = viewRows.find((r) => !r.restricted && r.entities.includes(entityId));
+  if (sale === undefined) throw new Error(`no waiting sale in company ${String(entityId)}`);
   return sale.key;
 }
 
@@ -1175,12 +1290,6 @@ const call = (
  * guard that shows a principal their rule names was let through, by its SQLSTATE and message.
  */
 const PAST_GUARD: Readonly<Record<string, readonly { code: string; message: RegExp }[]>> = {
-  'app.expense_claim_cost_entries(uuid)': [
-    {
-      code: '42501',
-      message: /only an approved claim of the company is costed/,
-    },
-  ],
   'app.incentive_cancel(jsonb)': [
     {
       code: '23514',
@@ -1213,11 +1322,32 @@ const isPastGuard = (fn: string, outcome: SweepOutcome): boolean =>
   (PAST_GUARD[fn] ?? []).some((p) => outcome.code === p.code && p.message.test(outcome.message));
 
 /**
- * Refused for the grant or the company (`42501`), or answered nothing and wrote nothing. Any other
- * error is no refusal: the call stopped at its arguments, and the guard may never have been asked.
+ * The definers that cannot answer their control anything, with the reason for each: an answer of
+ * nothing from them is their yes, so only a refusal aloud (`42501`) counts as one. Every other
+ * definer's control is answered a row or writes one; the control's case holds the list to that.
  */
-const refusedOrNothing = (outcome: SweepOutcome): boolean =>
-  outcome.kind === 'error' ? outcome.code === REFUSED : didNothing(outcome);
+const NO_ANSWER: Readonly<Record<string, string>> = {
+  'app.tally_require_admin()':
+    'returns void: the check the connector’s and releases’ definers make before their own work',
+  'app.tally_require_connector(smallint,text)':
+    'returns void: the check the ingest’s definers make before their own work',
+};
+
+/**
+ * Refused for the grant or the company (`42501`), or answered nothing and wrote nothing, which
+ * shows a refusal only where the control is answered (`NO_ANSWER`). Any other error is no refusal:
+ * the call stopped at its arguments, and the guard may never have been asked.
+ */
+const refusedOrNothing = (fn: string, outcome: SweepOutcome): boolean =>
+  outcome.kind === 'error'
+    ? outcome.code === REFUSED
+    : didNothing(outcome) && NO_ANSWER[fn] === undefined;
+
+/** The definers that answer by whose record it is, with no permission asked: why each may. */
+const NO_GRANT_NEEDED: Readonly<Record<string, string>> = {
+  'app.hr_own_manager_name(uuid)':
+    'the name of the caller’s own manager, by the caller’s own employee record',
+};
 
 /** The names a cost, a supplier's rate or a margin goes by in a definer's answer. */
 const COST_KEYS = [
@@ -1250,7 +1380,7 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     for (const shape of shapes) {
       for (const pool of poolsOf(shape.fn)) {
         const outcome = await call(shape, null, pool);
-        if (!refusedOrNothing(outcome)) {
+        if (!refusedOrNothing(shape.fn, outcome)) {
           found.push({ fn: shape.fn, pool, outcome });
         }
       }
@@ -1268,7 +1398,7 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
         if (ruleHolds(who.principal, f.callers)) continue;
         for (const pool of poolsOf(shape.fn)) {
           const outcome = await call(shape, who.principal, pool);
-          if (!refusedOrNothing(outcome)) {
+          if (!refusedOrNothing(shape.fn, outcome)) {
             found.push({ fn: shape.fn, pool, outcome });
           }
         }
@@ -1298,7 +1428,7 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
         }
         for (const pool of poolsOf(shape.fn)) {
           const outcome = await call(shape, voice, pool);
-          if (!refusedOrNothing(outcome)) {
+          if (!refusedOrNothing(shape.fn, outcome)) {
             found.push({ fn: shape.fn, pool, outcome });
           }
         }
@@ -1348,21 +1478,50 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     },
   );
 
+  /**
+   * The hourly check's definers, with the platform-only `platform.jobs.check:all`: one run watches
+   * the whole group, so it names every company's figures whichever companies it runs in.
+   */
+  const WHOLE_GROUP_CHECKS: Readonly<Record<string, string>> = {
+    'app.finance_alert_counts()': 'each company’s vouchers waiting, by its code',
+    'app.tally_connector_alerted(uuid,text)': 'that a connector’s alert went out',
+    'app.tally_connector_alerts()': 'the health of each connector, which serves the whole group',
+  };
+  /** It takes no company: it lists the files of the request's own, so every row is company 2's. */
+  const OWN_COMPANY_FILES = 'app.attendance_selfies_due(text,timestamp with time zone,integer)';
+
   it('refuses or answers nothing to anyone acting only in company 2, for company 1’s records', async () => {
     const found: unknown[] = [];
-    for (const who of [owner('accounts', 2), owner('executive', 2), connectorIn(2)]) {
+    const checks = new Set<string>();
+    // The workers too: the definers only the platform calls refuse the others for their grant, so
+    // no one else reaches the company's own line in them.
+    for (const who of [
+      owner('accounts', 2),
+      owner('executive', 2),
+      owner('system:workers', 2),
+      connectorIn(2),
+    ]) {
       for (const shape of shapes) {
         if (PHASE5_FUNCTIONS[shape.fn]?.caller !== undefined) continue;
         if (shape.fn === OWN_ROW_ONLY) continue;
         for (const pool of poolsOf(shape.fn)) {
           const outcome = await call(shape, who, pool);
-          if (!refusedOrNothing(outcome)) {
-            found.push({ who: who.roleKey, fn: shape.fn, pool, outcome });
+          if (refusedOrNothing(shape.fn, outcome)) continue;
+          const workers = who.roleKey === 'system:workers' && outcome.kind === 'answered';
+          if (workers && shape.fn in WHOLE_GROUP_CHECKS) {
+            checks.add(shape.fn);
+            continue;
           }
+          if (workers && shape.fn === OWN_COMPANY_FILES) {
+            const companies = (outcome.answer as { entity_id: number }[]).map((r) => r.entity_id);
+            if (companies.every((e) => e === 2)) continue;
+          }
+          found.push({ who: who.roleKey, fn: shape.fn, pool, outcome });
         }
       }
     }
     expect(found).toEqual([]);
+    expect([...checks].sort()).toEqual(Object.keys(WHOLE_GROUP_CHECKS).sort());
   });
 
   it('the connector executes only its routes’ definers: every other refuses or answers nothing', async () => {
@@ -1397,7 +1556,7 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     for (const shape of shapes.filter((s) => !isRoute(s.fn))) {
       for (const pool of poolsOf(shape.fn)) {
         const outcome = await call(shape, connector, pool);
-        if (!refusedOrNothing(outcome)) {
+        if (!refusedOrNothing(shape.fn, outcome)) {
           answered.push({ fn: shape.fn, pool, outcome });
         }
       }
@@ -1414,46 +1573,67 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     expect(refusedToStranger.sort()).toEqual(routes.map((s) => s.fn).sort());
   });
 
-  it('answers its control: a principal its rule names reaches its answer with these arguments', async () => {
-    // Who asks, where it is not the fixture's owner in company 1: the managed person asks who
-    // manages them (the owner's own record has no manager), and the whole group's writers need
-    // every company.
-    const controls: Readonly<Record<string, Principal>> = {
-      'app.hr_own_manager_name(uuid)': {
-        ...owner('tele_caller_cc', 1),
-        id: PHASE5_RECORDS.otherUser,
-      },
-      ...Object.fromEntries(WHOLE_GROUP.map((fn) => [fn, executiveIn([1, 2, 3, 4])])),
-    };
-    const everyone = principals(1).map((w) => w.principal);
+  /**
+   * Whom a definer's control asks as: every principal its rule names, or, where that is not the
+   * fixture's owner in company 1, the one here: the managed person asks who manages them (the
+   * owner's own record has no manager), and the whole group's writers need every company.
+   */
+  const CONTROLS: Readonly<Record<string, Principal>> = {
+    'app.hr_own_manager_name(uuid)': {
+      ...owner('tele_caller_cc', 1),
+      id: PHASE5_RECORDS.otherUser,
+    },
+    ...Object.fromEntries(WHOLE_GROUP.map((fn) => [fn, executiveIn([1, 2, 3, 4])])),
+  };
+  const controlsOf = (fn: string): Principal[] => {
+    const f = fnOf(fn);
+    const rule: SweepRule | undefined = f.open !== undefined ? { kind: 'context' } : f.callers;
+    const own = CONTROLS[fn];
+    return own === undefined
+      ? principals(1)
+          .map((w) => w.principal)
+          .filter((p) => ruleHolds(p, rule))
+      : [own];
+  };
+
+  it('answers its control: a principal its rule names is answered a row, or writes one, with these arguments', async () => {
     const found: unknown[] = [];
     for (const shape of shapes) {
-      const f = fnOf(shape.fn);
-      const rule: SweepRule | undefined = f.open !== undefined ? { kind: 'context' } : f.callers;
-      const own = controls[shape.fn];
-      const named = own === undefined ? everyone.filter((p) => ruleHolds(p, rule)) : [own];
       const outcomes: SweepOutcome[] = [];
-      for (const who of named) outcomes.push(await call(shape, who, 'app_user'));
-      if (shape.fn in PAST_GUARD) {
-        if (!outcomes.some((o) => isPastGuard(shape.fn, o))) found.push({ fn: shape.fn, outcomes });
-        continue;
-      }
-      if (outcomes.some((o) => o.kind === 'answered' && !didNothing(o))) continue;
-      // An answer of nothing shows no difference from a silent refusal, so the definer must refuse
-      // aloud where nobody is signed in.
-      const silent = outcomes.some(didNothing);
-      const denied = await call(shape, null, 'app_user');
-      if (!silent || !(denied.kind === 'error' && denied.code === REFUSED)) {
-        found.push({ fn: shape.fn, outcomes, denied });
+      for (const who of controlsOf(shape.fn)) outcomes.push(await call(shape, who, 'app_user'));
+      const answered = outcomes.some((o) => o.kind === 'answered' && !didNothing(o));
+      // A definer of either list is there for its reason alone: one that is answered comes out.
+      const ok =
+        shape.fn in PAST_GUARD
+          ? !answered && outcomes.some((o) => isPastGuard(shape.fn, o))
+          : shape.fn in NO_ANSWER
+            ? !answered && outcomes.some(didNothing)
+            : answered;
+      if (!ok) found.push({ fn: shape.fn, outcomes });
+    }
+    expect(found).toEqual([]);
+    // Neither list names a definer that is gone, and no refusal past a guard is the guard's own.
+    const listed = [...Object.keys(PAST_GUARD), ...Object.keys(NO_ANSWER)];
+    expect(listed.filter((fn) => !shapes.some((s) => s.fn === fn))).toEqual([]);
+    expect(Object.values(PAST_GUARD).flatMap((p) => p.filter((r) => r.code === REFUSED))).toEqual(
+      [],
+    );
+  });
+
+  it('refuses or answers nothing to its control’s own principal once they hold no permission', async () => {
+    const found: unknown[] = [];
+    const answered: string[] = [];
+    for (const shape of shapes) {
+      if (fnOf(shape.fn).open !== undefined) continue;
+      for (const who of controlsOf(shape.fn)) {
+        const outcome = await call(shape, withoutGrants(who), 'app_user');
+        if (refusedOrNothing(shape.fn, outcome)) continue;
+        if (shape.fn in NO_GRANT_NEEDED) answered.push(shape.fn);
+        else found.push({ fn: shape.fn, who: who.roleKey, outcome });
       }
     }
     expect(found).toEqual([]);
-    // The inventory's own exceptions (`reach`) are named refusals here.
-    expect(
-      Object.entries(PHASE5_FUNCTIONS)
-        .filter(([fn, f]) => f.reach !== undefined && !(fn in PAST_GUARD))
-        .map(([fn]) => fn),
-    ).toEqual([]);
+    expect([...new Set(answered)].sort()).toEqual(Object.keys(NO_GRANT_NEEDED).sort());
   });
 
   it('answers no cost, supplier rate or margin to anyone without finance.cost.read', async () => {

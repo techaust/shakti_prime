@@ -19,6 +19,9 @@ export const SWEEP_RECORDS = {
   person: at(0x01),
   personRole: at(0x02),
   phone: at(0x03),
+  /** A Field Engineer of company 1, whom a visit may be offered with. */
+  engineer: at(0x09),
+  engineerRole: at(0x0a),
   /** Their customer, and its chat. */
   account: at(0x04),
   accountLink: at(0x05),
@@ -62,7 +65,7 @@ export const SWEEP_RECORDS = {
   deliveryLine: at(0x39),
   deliverySerial: at(0x3a),
   serial: at(0x3b),
-  /** A project (of the paid order) whose open step has no visit. */
+  /** The person's own project (of the paid order), whose open step has no visit. */
   unvisitedProject: at(0x40),
   unvisitedStep: at(0x41),
   /** The fixture owner's approved claim with a project's line, and one a month's run paid. */
@@ -94,11 +97,28 @@ export async function addSweepRecords(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // ---- the person, their phone, their customer and its chat
-      await tx`insert into principals (id, kind, display_name) values (${R.person}, 'user', 'matrix sweep person')`;
-      await tx`insert into users (id, name, email, status)
-        values (${R.person}, 'matrix sweep person', 'entity-matrix-sweep@shakti.test', 'active')`;
-      await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, created_by)
-        values (${R.personRole}, ${R.person}, 1, ${roleId('executive')}, ${owner})`;
+      const people = [
+        [
+          R.person,
+          R.personRole,
+          'matrix sweep person',
+          'entity-matrix-sweep@shakti.test',
+          'executive',
+        ],
+        [
+          R.engineer,
+          R.engineerRole,
+          'matrix sweep engineer',
+          'entity-matrix-engineer@shakti.test',
+          'field_engineer',
+        ],
+      ] as const;
+      for (const [id, role, name, email, roleKey] of people) {
+        await tx`insert into principals (id, kind, display_name) values (${id}, 'user', ${name})`;
+        await tx`insert into users (id, name, email, status) values (${id}, ${name}, ${email}, 'active')`;
+        await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, created_by)
+          values (${role}, ${id}, 1, ${roleId(roleKey)}, ${owner})`;
+      }
       await tx`insert into mobile_devices (id, user_id, device_id, name, app_version, refresh_token_hash,
           refresh_family_id, refresh_expires_at, signed_in_at, push_token, sync_failures, sync_failing_since)
         values (${R.phone}, ${R.person}, ${R.phone}, 'matrix phone', '1.0.0', ${'e'.repeat(64)}, ${R.phone},
@@ -182,17 +202,17 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.standingProforma}, 1, 'MX1/PI/2098-99/0104', '2098-99', ${R.cancelledOrder}, '08', 'intra',
           100, 0, 0, 0, 0, 0, 100, ${owner})`;
 
-      // ---- the projects, the fixture owner's, with the person on the first
+      // ---- the projects: the fixture owner's, with the person on the first, and the person's own
       const projects = [
-        [R.project, 'MX1/PRJ/2098-99/0101', R.order],
-        [R.unvisitedProject, 'MX1/PRJ/2098-99/0103', R.paidOrder],
-        [R.cancelledOrderProject, 'MX1/PRJ/2098-99/0104', R.cancelledOrder],
+        [R.project, 'MX1/PRJ/2098-99/0101', R.order, owner],
+        [R.unvisitedProject, 'MX1/PRJ/2098-99/0103', R.paidOrder, R.person],
+        [R.cancelledOrderProject, 'MX1/PRJ/2098-99/0104', R.cancelledOrder, owner],
       ] as const;
-      for (const [id, no, order] of projects) {
+      for (const [id, no, order, ownedBy] of projects) {
         await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme,
             flow, owner_id, created_by)
           values (${id}, 1, ${no}, '2098-99', ${order}, ${R.account}, 'farmer_pumps', 'none', 'standard',
-            ${owner}, ${owner})`;
+            ${ownedBy}, ${owner})`;
       }
       await tx`insert into project_milestones (id, entity_id, project_id, position, key, title) values
         (${R.projectStep}, 1, ${R.project}, 1, 'survey', 'matrix step'),
