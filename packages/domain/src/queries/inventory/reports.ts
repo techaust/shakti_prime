@@ -36,6 +36,7 @@ import {
 } from '../procurement/order-queries';
 import { readsRates } from '../procurement/vendor-read';
 import { reportPeriod } from '../reports/shared';
+import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 
 /**
  * The stock reports (H4, docs/03-roadmap-appendix/phase3.md §8.2, brief point 4): stock on hand,
@@ -536,12 +537,12 @@ const BackorderCursor = z.tuple([CursorTimeSchema, z.uuid()]);
 
 async function backorderRows(ctx: Ctx, entityId: number, page: Page): Promise<BackordersDto> {
   const after = page.cursor === undefined ? undefined : decodeCursor(BackorderCursor, page.cursor);
-  // The order joins under its own row security: its number shows only where the viewer reads it.
+  // The order joins under its own row security, and whoever sends it reads its number beside that.
   const rows = (await ctx.tx.execute(sql`
     select n.id, i.id as "itemId", i.sku, i.name as "itemName", i.unit, i.category,
            n.qty_backordered::numeric(12, 3)::text as waiting,
            n.queued_at as "queuedAt", ${microsecondText(sql`n.queued_at`)} as "queuedKey",
-           so.id as "salesOrderId", so.so_no as "soNo",
+           n.sales_order_id as "orderId", so.id as "salesOrderId", so.so_no as "soNo",
            (select min(p.expected_at)::text
               from po_lines l join purchase_orders p on p.id = l.po_id
              where p.entity_id = n.entity_id and l.item_id = n.item_id
@@ -557,16 +558,28 @@ async function backorderRows(ctx: Ctx, entityId: number, page: Page): Promise<Ba
     id: string;
     queuedAt: Date | string;
     queuedKey: string;
+    orderId: string;
+    soNo: string | null;
   })[];
   const shown = rows.slice(0, page.limit);
   const last = shown.at(-1);
+  const names = await orderNamesForDispatcher(
+    ctx,
+    shown.filter((r) => r.soNo === null).map((r) => r.orderId),
+  );
   return BackordersDto.parse({
     report: 'backorders',
     entityId,
     rows: shown.map((r) => {
-      // The cursor's key stays out of the row.
-      const row: Record<string, unknown> = { ...r, queuedAt: new Date(r.queuedAt).toISOString() };
+      const named = r.soNo === null ? names.get(r.orderId) : undefined;
+      const row: Record<string, unknown> = {
+        ...r,
+        queuedAt: new Date(r.queuedAt).toISOString(),
+        ...(named === undefined ? {} : { salesOrderId: r.orderId, soNo: named.soNo }),
+      };
+      // The cursor's key, and the id of an order the viewer may not know of, stay out of the row.
       delete row.queuedKey;
+      delete row.orderId;
       return row;
     }),
     nextCursor:
@@ -578,7 +591,7 @@ async function backorderRows(ctx: Ctx, entityId: number, page: Page): Promise<Ba
 
 /**
  * Report 4: H2's backorders of one company, oldest first: the item, the quantity waiting, the
- * order's number where the viewer reads the order, and the soonest expected date of an open
+ * order's number where the viewer reads the order or sends it, and the soonest expected date of an open
  * purchase order still bringing the item.
  */
 export async function readBackorders(ctx: Ctx, rawInput: unknown): Promise<BackordersDto> {
