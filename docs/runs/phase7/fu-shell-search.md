@@ -155,3 +155,9 @@ The box and points 2 to 8 are built. No skill was loaded; the brief names none. 
 **Edits outside the owned list**, each needed by a point: `packages/ui` (command palette, toast), Team members and Vendors (page and screen), `list-users`, `session-gate.ts`, `actions/auth.ts`, `app/error.tsx`, `global-error`, the Help button, the bell (not the panel's content), the design board, `screens/help.ts`, `screens/notices.ts`, and `copy-lint.config.json` (four new button keys).
 
 ## Review
+
+### 23-12-2026, seat 10: review of `638aeca60` (lane 621), in progress
+
+| No. | Severity | Where | What is wrong | Fix |
+|---|---|---|---|---|
+| 1 | high, confirmed | `apps/web/src/actions/crm.ts:377` (`loadAccount360`), reached from `searchRecordsAcross()` | A Sales Team Lead of several companies, with All companies chosen, finds their teams' customers and cannot open the ones they do not own: the search reads a company at a time, the customer's page reads the whole request, which carries no team, and answers `account_missing`. | Take in `fix/fu-sales-truth` first (its `customerScope()` narrows the page's read), or add the same narrowing here. |
