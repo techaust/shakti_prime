@@ -227,7 +227,7 @@ function ReverseDialog({
           {reverse.failure === undefined ? null : <FailureMessage failure={reverse.failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button type="submit" variant="danger" pending={reverse.pending}>
               {t('reverseConfirm')}

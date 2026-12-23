@@ -37,6 +37,7 @@ import {
 } from '../../src/queries/inventory/counts';
 import { getStockCard, listStockBalances } from '../../src/queries/inventory/stock';
 import { stockMove, type StockMoveLine } from '../../src/stock/move';
+import { countSeen } from '../fixtures/seen';
 
 const ITEMS = 1_000;
 const BINS = 20;
@@ -376,7 +377,7 @@ async function main(): Promise<void> {
 
   started = performance.now();
   const posted = await run<{ movementIds: string[] }>(manager, postStockCount, {
-    countId: count.id,
+    ...(await countSeen(manager, count.id)),
     note: 'Plan count of the made-up godown',
   });
   out(

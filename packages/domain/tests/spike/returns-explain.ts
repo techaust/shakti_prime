@@ -79,7 +79,8 @@ async function seed(createdBy: string): Promise<void> {
         from generate_series(1, 4) e, a, b
        where not exists (select 1 from dispatches d where d.entity_id = e and d.dispatch_no = ${BASE_NO} + e)`;
     await m`
-      with s as (select array['draft', 'received', 'closed', 'cancelled'] as states)
+      -- As a store keeps them: the newest one in twenty is open, the long history is done.
+      with s as (select array['draft', 'received'] as opens, array['closed', 'cancelled'] as ends)
       insert into stock_returns (id, entity_id, return_no, kind, dispatch_id, warehouse_id, state, reason,
                                 received_at, closed_at, cancelled_at, cancel_reason, created_at, created_by)
       select app.uuid_v7(), d.entity_id, ${BASE_NO} + g, 'customer', d.id, d.from_warehouse_id, st,
@@ -91,7 +92,8 @@ async function seed(createdBy: string): Promise<void> {
              now() - (g || ' minutes')::interval, ${createdBy}
         from generate_series(1, ${RETURNS}) g
         join dispatches d on d.dispatch_no = ${BASE_NO} + 1 + g % 4 and d.entity_id = 1 + g % 4,
-             s, lateral (select s.states[1 + (g / 4) % 4] as st) x
+             s, lateral (select case when g <= ${RETURNS / 20} then s.opens[1 + (g / 4) % 2]
+                                     else s.ends[1 + (g / 4) % 2] end as st) x
        where not exists (select 1 from stock_returns r where r.return_no = ${BASE_NO} + 1)`;
     await m`
       insert into dispatch_lines (id, entity_id, dispatch_id, position, item_id, qty, created_by)

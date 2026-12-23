@@ -103,9 +103,11 @@ export const duplicateCandidates = pgTable(
 /**
  * A customer merge (`crm.customer.merge`), keeping the ids of everything it moved from the merged
  * customer to the kept one (`moved_json`: contacts with the role each had, sites, relationships
- * with the companies, leads, tasks, tags, consents and timeline rows), so `crm.customer.unmerge`
- * can move them back. Written only by the definers `app.merge_customers()` and
- * `app.unmerge_customers()`; read with the kept customer.
+ * with the companies, leads, tasks, tags, consents, timeline rows, a dealer's orders and entries,
+ * chats, projects, papers with their files, products, warranty claims, reminders and Agent Inbox
+ * items, and every order, payment and loan that followed), so `crm.customer.unmerge` can move them
+ * back and an erasure knows whose record each was. Written only by the definers
+ * `app.merge_customers()` and `app.unmerge_customers()`; read with the kept customer.
  */
 export const customerMerges = pgTable(
   'customer_merges',
