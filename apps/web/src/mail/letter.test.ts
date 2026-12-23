@@ -16,8 +16,8 @@ const letter: Letter = {
 describe('a letter’s two forms', () => {
   it('say the same words and hold the same one address', () => {
     expectSameLetter(letterForms(letter, 'A subject', SITE), `${SITE}/do?a=1&b=2`);
-    const { action: _, ...plain } = letter;
-    expectSameLetter(letterForms(plain, 'A subject', SITE));
+    const { from, heading, message } = letter;
+    expectSameLetter(letterForms({ from, heading, message }, 'A subject', SITE));
   });
 
   it('is plain text that is complete on its own', () => {
