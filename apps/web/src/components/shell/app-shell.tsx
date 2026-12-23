@@ -256,7 +256,7 @@ export function AppShell({
           </div>
 
           {/* HP1: the help of this screen, its feedback form and the role's guide. */}
-          <HelpButton nav={nav} />
+          <HelpButton />
           <NotificationBell initial={noticeCount} pushKey={pushKey} />
           {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
           <DeferredProfileMenu name={user.name} role={user.role} theme={theme} />

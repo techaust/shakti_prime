@@ -1,5 +1,5 @@
 {
-  "id": "a618eadd-c539-4238-917a-bf9f919bb08e",
+  "id": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "prevId": "7fad4fab-612d-4e10-9405-f582c42d61ca",
   "version": "7",
   "dialect": "postgresql",
@@ -8132,24 +8132,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "delivery_challans_challan_no_trgm_idx": {
-          "name": "delivery_challans_challan_no_trgm_idx",
-          "columns": [
-            {
-              "expression": "challan_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "gin_trgm_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
         }
       },
       "foreignKeys": {
@@ -20497,6 +20479,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "push_token": {
           "name": "push_token",
           "type": "text",
@@ -28203,24 +28191,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "projects_project_no_trgm_idx": {
-          "name": "projects_project_no_trgm_idx",
-          "columns": [
-            {
-              "expression": "project_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "gin_trgm_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
         }
       },
       "foreignKeys": {
@@ -29128,24 +29098,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "purchase_orders_po_no_trgm_idx": {
-          "name": "purchase_orders_po_no_trgm_idx",
-          "columns": [
-            {
-              "expression": "po_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "gin_trgm_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": false
-          }
         }
       },
       "foreignKeys": {

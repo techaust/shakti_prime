@@ -11,7 +11,7 @@ import { apiFailure } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
-import { declaredTooLarge, readTextWithin } from '../request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 
 // Voice Command mode (VC1, docs/03-roadmap-appendix/phase6.md §5, SECURITY §3.4):
@@ -86,6 +86,8 @@ export async function voiceCommandRoute(
     return apiFailure('integration_unavailable', requestId);
   }
 
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return notJson;
   const text = await readTextWithin(request, VOICE_COMMAND_BODY_MAX_BYTES).catch(() => undefined);
   if (text === undefined) return apiFailure('validation_failed', requestId);
   let body: unknown;

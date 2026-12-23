@@ -33,6 +33,30 @@ export class PartBoundary extends Component<
 }
 
 /**
+ * Says that a part of the shell didn't open, by its name, and offers to try again. The message
+ * stays until the part opens or the person closes it: `clear` takes it away.
+ */
+export function usePartFailure(name: ShellPartName, again: () => void) {
+  const t = useTranslations('shell');
+  const [said, setSaid] = useState(false);
+  return {
+    say: () => {
+      setSaid(true);
+      toast.error(t('partFailed', { part: name }), {
+        id: name,
+        duration: Infinity,
+        action: { label: t('partRetry'), onClick: again },
+        cancel: { label: t('partClose'), onClick: () => undefined },
+      });
+    },
+    clear: () => {
+      if (said) toast.dismiss(name);
+      setSaid(false);
+    },
+  };
+}
+
+/**
  * A part of the shell fetched when it is first opened, so its code is in no page's first load.
  * `draw` gives the part once it is here. When it cannot be fetched, or fails while drawn, it is
  * closed and a message says so and offers to try again, until it opens or is closed; the page
@@ -42,27 +66,19 @@ export function useShellPart<P extends object>(
   name: ShellPartName,
   load: () => Promise<ComponentType<P>>,
 ) {
-  const t = useTranslations('shell');
   const [Part, setPart] = useState<ComponentType<P>>();
   const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const failure = usePartFailure(name, show);
   const fail = () => {
     setPart(undefined);
     setOpen(false);
-    setFailed(true);
-    toast.error(t('partFailed', { part: name }), {
-      id: name,
-      duration: Infinity,
-      action: { label: t('partRetry'), onClick: show },
-      cancel: { label: t('partClose'), onClick: () => undefined },
-    });
+    failure.say();
   };
   function show() {
     setOpen(true);
     load().then((part) => {
       setPart(() => part);
-      if (failed) toast.dismiss(name);
-      setFailed(false);
+      failure.clear();
     }, fail);
   }
   const draw = (props: P) =>

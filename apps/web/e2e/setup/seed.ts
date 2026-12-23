@@ -115,6 +115,8 @@ import { ensureScheduleJourneys } from './schedule';
 // F5 a visit's notice to its engineer
 import { ensureFieldNoticeJourneys } from './field-notices';
 import { ensureVisitJourneys } from './visits';
+// The visits of a PM Surya Ghar project, from the queue to done
+import { ensureProjectVisitJourneys } from './project-visits';
 // AG2 the Project Orchestrator.
 import { ensureOrchestratorJourneys } from './orchestrator';
 // VC1 Voice Command mode
@@ -1172,6 +1174,32 @@ const visits = await ensureVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// A PM Surya Ghar project at its survey per journey project, and a crew of one person for it.
+progress('the project visit journeys');
+await ensureProjectVisitJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  crewLeads: {
+    'desktop-light': await ensureUser(
+      emailFor('rooftopCrewOne'),
+      'Journey crew lead one',
+      'store_manager',
+      [1],
+    ),
+    'desktop-dark': await ensureUser(
+      emailFor('rooftopCrewTwo'),
+      'Journey crew lead two',
+      'store_manager',
+      [1],
+    ),
+    phone: await ensureUser(
+      emailFor('rooftopCrewThree'),
+      'Journey crew lead three',
+      'store_manager',
+      [1],
+    ),
+  },
 });
 // AG2: the Project Orchestrator's suggestions about three projects per journey project.
 progress('the orchestrator journeys');
