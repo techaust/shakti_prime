@@ -74,3 +74,8 @@ O8 Amplify Pro + Supabase Small from UAT on
 O9 vendors' test accounts in stages 5-7
 O10 a copy by hand before every release
 Lead: fix CLAUDE.md line 17 "the trial first", design par 5, accounts 50, DEPLOY 32/140 (the slice does DEPLOY)
+
+== 04:25 24-12 ==
+LABEL: vs-shell (js-budget.json: one new line, /settings 183 kB; no limit raised)
+FOLLOW-UP to brief: fu-page-words: the 955 error sentences (27 kB) go with every staff page; the leads list's rows are drawn twice; /leads grows past its HTML limit at ~40 leads. Send an error sentence only when needed.
+vs-shell holds fu-settings-safety at e2886ba98 (not be79ba89e): settings-safety merges first.
