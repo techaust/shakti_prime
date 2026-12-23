@@ -522,7 +522,7 @@ jobs:
           exit 1
       # Public pages only: a signed-in page would need a session cookie in the Lighthouse
       # settings, and the uploaded results would carry it.
-      - uses: treosh/lighthouse-ci-action@f7e634c1119b73c70851271c2182a2be93d762a1 # v13.8.0
+      - uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13.9.0
         with:
           urls: |
             http://localhost:3000/
