@@ -5,8 +5,8 @@
 | Branch | `fix/fu-told-before` on GitHub, from `main` once what it waits for is there |
 | Tier | B: one new fact in an assistant's inbox query and one detail on a refusal; no migration, no new right (the lead confirms it) |
 | Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
-| State | early check reported: points 1 and 3 below the screens |
-| Next step | the lead reads the early check, then the screens of points 1 and 3, and points 2, 4 and 5 |
+| State | done but for point 2, which waits for fu-visits-end |
+| Next step | its review; point 2's second sentence once fu-visits-end is on `main` |
 
 ## Brief
 Found by the fix rounds of fu-inbox-knowledge, fu-visits-end, fu-money-confirm and fu-group-writes. Each point names the branch its lines are of.
@@ -129,5 +129,63 @@ The five of the inbox: nothing since the draft (a message of the same moment cou
 
 **Question for the lead**
 - A receipt already on another claim (`expense_receipt_used`) names no spend: the unique constraint refuses it, and the brief does not list it. Should `checkLineRefs()` look for it first and name the line?
+
+### Done, 23-12-2026, seat 9 (lane 719), cloud
+
+Points 1, 3, 4 and 5 are built with their screens, tests and journeys. **Point 2 is not built.** One orders journey, whose code this slice does not touch, failed on the used database (see "Journeys").
+
+**The branch holds** fu-inbox-knowledge at `95241f4d9` and `main` at `454de48a4`; both have been left there since. fu-inbox-knowledge's migration is 0441 here, a number `main` has taken since, so the prep moves it. This slice has none.
+
+**Built**
+- **Point 1.** The card, the question a key asks and the Edit dialog say "The customer has written again since, {when}. Read the chat before you send this.", with a link to the chat (`components/agents/wrote-again.tsx`). While the inbox is in view and lists a drafted reply, it is read again every 15 seconds, on coming back to the page, and at once when a reply's question or edit opens (`recheckAnsweredMessages()`, which never extends the session). A message that comes while a dialog is open is said there and read out, and what is typed stays. A read changes only what the listed replies say of their chats: no card comes or goes, an older read never takes back a newer time, and a chat no longer theirs to read leaves the card. Approving is never refused.
+- **Point 3.** `checkLineRefs()` names the line whose receipt is on another live claim, or twice on this one. It asks whose file it is first, so a receipt on a stranger's claim reads as any file of theirs. A claim turned down does not count. The unique constraint still decides a race. In the form the sentence stands at the spend, the focus goes to its receipt button or its job, and that spend alone no longer says a receipt is saved. The spend is known by its own id, so it stays right after another is taken off; the sentence goes when the spend, the receipt or the job does.
+- **Point 4.** A deletion answered late leaves the conversation opened or begun since, its address and what is typed. The deleted one does not come back through a late answer or a late read of it.
+- **Point 5.** The four errors and the catalogue's note end with "If you do not work in every company, ask an Executive who does." No help page of these screens gives the advice, so none changed.
+
+**Point 2 waits for fu-visits-end.** Without it a cancelled project's visits stay, so the sentence would be untrue here. That branch had no `fixes` report at 19:19 UTC. Its latest commits already write the first half into `orders.cancel.intro`. Missing there is the other half: "A project with work recorded, or one with a subsidy, stays open for its Project Manager to close." It is one sentence, best added there or here once that branch is on `main`, with the orders journey.
+
+**Tests, seen to fail on the old code**
+
+| File | New | Failure on the old code |
+|---|---|---|
+| `packages/domain/tests/commands/attendance-expenses.test.ts` | 5 | 2, at lines 767 and 788: `field` missing, the constraint's name in its place. The other 3 passed before: a claim's own receipt, a stranger's, and two claims at once, where the second is seen waiting on the first and the constraint refuses it |
+| `packages/domain/tests/queries/inbox-rights.test.ts` | 0, 5 changed | 6 on the new contract with the old query: no `threadId` |
+| `components/expenses/claim-editor.test.tsx` | 8 | 5, at lines 96, 115, 124, 140 and 180: the sentence under all the spends |
+| `components/expenses/claim-lines.test.ts` | 3 | new functions |
+| `components/agents/wrote-again.test.tsx` | 10 | 9, the first at line 132: the sentence missing |
+| `components/ask/ask-screen.test.tsx` | 7 | 4, at lines 244, 272, 287 and 298: "New conversation" in place of the one chosen, or the deleted one back |
+| `actions/quiet-reads.test.ts` | 1 | new action |
+
+`error-fields.test.ts` lists the third place that names a field.
+
+**Checks**
+- `pnpm test:security`, whole: db 3,687, domain 2,928, web 823 passed and 3 skipped. `attendance-expenses`, `expense-approval` and `inbox-rights` had run on the database first. After it only `wrote-again.tsx`, one line of `inbox-screen.tsx`, the journeys and their seed changed, none of which it reads.
+- On the final code: `pnpm typecheck`, eslint on the folders touched, `format:check`, `copy-lint`; unit tests web 2,420 passed and 1 skipped, domain 4,299, contracts 382, ui 217, db 209, field 250.
+- `pnpm build`; `js-budget`, 137 pages within unchanged limits: `/inbox` 185.0 of 193 kB, `/expenses` 183.4 of 198, `/ask` 181.5 of 190.
+- `inbox-explain.ts` ran again; no plan changed shape. The receipt look-up has `expense_lines_receipt_unique` to go by.
+- `check-doc-links.py`: `bad 1`, `vs-kit.md`, an orphan of another slice.
+
+**Journeys,** the three projects, on this machine's own browser, without comparing pictures, on the database the suite had used
+- First run (concierge, agents, expenses, expense-approval, orders, ask, webhooks, purchase-orders): 120 passed, 12 failed (four cases in each project), 9 did not run after a failure. Three were mine: two new steps with a wrong locator, and a defect the agents journey found, that opening any suggestion's question read the replies again. Fixed, with a unit test that failed first.
+- Second run, after a new build and seed (concierge, agents, expense-approval): 75 passed, none failed.
+- **Still failing:** `orders.spec.ts:275`, at line 307: the seed's dealer is not on the first page of Dealer credit. The suite left 63 and 97 dealers in two companies, so I put it down to the used database; I did not see it pass on a fresh one. Expenses, orders, ask and webhooks did not run again after the fix, which touches the inbox alone.
+- New steps: a signed WhatsApp delivery arrives while the Edit dialog is open, and the dialog, the card and the question say so (concierge); a copy whose second receipt of three was refused, and a receipt already on another claim, each named at its spend (expense-approval).
+- **Pictures:** none is new, and none should change: no picture shows the new sentences. None was compared.
+
+**Outside the files owned**
+- `components/screens/failure.tsx`: the focus goes to the button that opens a file box, which the keyboard cannot reach itself.
+- `e2e/webhooks.spec.ts`: its signing helpers moved to `e2e/support/whatsapp-delivery.ts`, for two journeys.
+
+**Assumptions**
+- `InboxAnsweredMessageDto` also carries the chat's id, `threadId`, for the link; null with the rest when the chat is not the reader's.
+- A card's own Approve button decides at once, as before, so it can be pressed up to 15 seconds before the card says that a message came.
+- The read again covers the 100 newest drafted replies.
+- From the Edit dialog the chat opens in a new tab, so typed words are not lost.
+- `expense_receipt_used` now begins "A receipt here is already on another spend of yours.": it is shown at the spend and, after a race, under them all.
+- A deletion answered while another conversation is open says "The conversation “…” is deleted.", so nobody takes it for the one on the screen.
+
+**Questions for the lead**
+- Who adds point 2's second sentence: fu-visits-end, or this slice after it?
+- `agents.admin.levelCompany`, `agents.voice.chooseAll` and `knowledge.forHint` also ask for All companies without saying whom to ask. The brief does not name them, so they stand. Should they say it too?
 
 ## Review
