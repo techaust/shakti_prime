@@ -194,7 +194,10 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
    * sign-out: its token moves to where `sendOwedSignOut()` finds it before anything is removed, so
    * an app closed in between still signs out at its next start.
    */
-  async function signOutHere(notice?: MessageKey, office: 'owed' | 'knows' = 'owed'): Promise<void> {
+  async function signOutHere(
+    notice?: MessageKey,
+    office: 'owed' | 'knows' = 'owed',
+  ): Promise<void> {
     access = undefined;
     signIn += 1;
     closed += 1;

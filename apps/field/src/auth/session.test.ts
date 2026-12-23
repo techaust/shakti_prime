@@ -385,8 +385,11 @@ describe('the session', () => {
     const s = session(fakeApi());
     await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
     const late = later<{ ok: true; data: string }>();
-    const sent = jest.fn(() => late.answer);
-    const call = s.withBearer(sent);
+    const sent = jest.fn();
+    const call = s.withBearer(() => {
+      sent();
+      return late.answer;
+    });
     await untilSent(sent);
     await s.signOut();
     late.give({ ok: true, data: 'the work of the person signed out' });

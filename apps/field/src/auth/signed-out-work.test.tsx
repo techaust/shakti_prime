@@ -126,9 +126,8 @@ const WAYS: Readonly<Record<string, (session: Session) => Promise<unknown>>> = {
 };
 
 describe('a phone signed out', () => {
-  it.each(Object.entries(WAYS))(
-    '%s: the pulled records leave, the unsent work stays for its person alone',
-    async (_way, end) => {
+  for (const [way, end] of Object.entries(WAYS)) {
+    it(`${way}: the pulled records leave, the unsent work stays for its person alone`, async () => {
       const { office, database, engineOf, session, stepId } = await workingPhone();
       await end(session);
       expect(session.getState()).toMatchObject({ status: 'signedOut' });
@@ -150,8 +149,8 @@ describe('a phone signed out', () => {
       expect(await again.syncOnce()).toMatchObject({ kind: 'done', sent: 1 });
       expect(await pulled(database)).toBe(3);
       expect(office.effects.map((e) => e.recordId)).toEqual([stepId]);
-    },
-  );
+    });
+  }
 
   it('brings every record back when the same person signs in again, not only what changed', async () => {
     const { database, engineOf, session } = await workingPhone();
@@ -182,10 +181,10 @@ describe('a phone signed out', () => {
     expect(await signedOutWork(session, database)).toEqual({ kind: 'done' });
     expect(alerts.dropped).toBe(1);
     // All done: nothing is dropped or sent twice.
-    api.revoke.mockClear();
+    const sent = api.revoke.mock.calls.length;
     expect(await signedOutWork(session, database)).toEqual({ kind: 'done' });
     expect(alerts.dropped).toBe(1);
-    expect(api.revoke).not.toHaveBeenCalled();
+    expect(api.revoke).toHaveBeenCalledTimes(sent);
   });
 
   it('does it all at the next start when the app was closed as it signed out', async () => {
@@ -332,7 +331,8 @@ describe('the Firebase token at a sign-out', () => {
   it('is waited for by the next sign-in while it is being dropped', async () => {
     const { database, session } = await workingPhone();
     let done: () => void = () => undefined;
-    (Notifications.unregisterForNotificationsAsync as jest.Mock).mockImplementationOnce(
+    const dropping = jest.spyOn(Notifications, 'unregisterForNotificationsAsync');
+    dropping.mockImplementation(
       () =>
         new Promise<void>((resolve) => {
           done = resolve;
@@ -341,7 +341,7 @@ describe('the Firebase token at a sign-out', () => {
     await session.signOut();
     const working = signedOutWork(session, database);
     await waitFor(() => {
-      expect(Notifications.unregisterForNotificationsAsync).toHaveBeenCalled();
+      expect(dropping).toHaveBeenCalled();
     });
     const office = sender();
     const started = startAlerts(office);
@@ -351,6 +351,7 @@ describe('the Firebase token at a sign-out', () => {
     done();
     await working;
     await started;
+    dropping.mockRestore();
     expect(office.sent).toEqual(['fcm-token-made-after']);
   });
 

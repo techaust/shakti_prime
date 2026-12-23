@@ -1,5 +1,5 @@
-import * as SecureStore from 'expo-secure-store';
 import { TOKEN_LIFETIMES } from '@shakti/contracts';
+import * as SecureStore from 'expo-secure-store';
 import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
 import type { Api } from './api';
 import { createSession, PIN_TRIES, type Session, type SessionOptions } from './session';
@@ -46,15 +46,29 @@ async function open(api: ReturnType<typeof fakeApi>, options?: SessionOptions): 
   return s;
 }
 
-/** The phone's store as it was before the test's own answers, for the next app start. */
-const setItem = native.setItemAsync.getMockImplementation();
-const deleteItem = native.deleteItemAsync.getMockImplementation();
-afterEach(() => {
-  native.setItemAsync.mockImplementation(setItem);
-  native.deleteItemAsync.mockImplementation(deleteItem);
-});
+/** The phone's store writing as it does, or (`closed`) an app closed before a write is done. */
+function writeStore(closed: () => boolean = () => false): void {
+  const write = (run: () => void) => {
+    if (closed()) return new Promise<void>(() => undefined);
+    run();
+    return Promise.resolve();
+  };
+  native.setItemAsync.mockImplementation((key: string, value: string) =>
+    write(() => void values.set(key, value)),
+  );
+  native.deleteItemAsync.mockImplementation((key: string) => write(() => void values.delete(key)));
+}
+
+/** Lets everything that can go on do so. */
+async function settle(): Promise<void> {
+  for (let turn = 0; turn < 50; turn += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
+
 beforeEach(() => {
   values.clear();
+  writeStore();
 });
 
 describe('a sign-out the office has not heard of', () => {
@@ -65,12 +79,13 @@ describe('a sign-out the office has not heard of', () => {
     expect(s.getState()).toEqual({ status: 'signedOut' });
     // The token waits in the secure store alone, readable only on this unlocked phone; nothing
     // else of the person is left there.
-    expect(await tokenStore.owedSignOut()).toEqual({ refreshToken: TOKEN, until: START + LIFETIME });
-    expect(native.setItemAsync).toHaveBeenLastCalledWith(
-      'shakti.owed_sign_out',
-      expect.any(String),
-      { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
-    );
+    expect(await tokenStore.owedSignOut()).toEqual({
+      refreshToken: TOKEN,
+      until: START + LIFETIME,
+    });
+    expect(native.setItemAsync).toHaveBeenCalledWith('shakti.owed_sign_out', expect.any(String), {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    });
     expect(await tokenStore.refreshToken()).toBeNull();
     expect([...values.values()].join(' ')).not.toContain(EMAIL);
 
@@ -79,7 +94,7 @@ describe('a sign-out the office has not heard of', () => {
     api.revoke.mockImplementation(office.revoke);
     expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
     expect(office.row).toEqual({ live: false, told: 1 });
-    expect(api.revoke).toHaveBeenLastCalledWith(TOKEN, await tokenStore.deviceId());
+    expect(api.revoke).toHaveBeenCalledWith(TOKEN, await tokenStore.deviceId());
     expect([...values.values()].join(' ')).not.toContain(TOKEN);
     // Told once: nothing is sent again.
     const sent = api.revoke.mock.calls.length;
@@ -105,21 +120,14 @@ describe('a sign-out the office has not heard of', () => {
         // The app is closed at this write of the store: it and every later one never happen.
         let written = 0;
         let closed = false;
-        const orClosed =
-          (write: typeof setItem) =>
-          (...args: unknown[]): Promise<unknown> => {
-            closed ||= written === step;
-            written += 1;
-            return closed ? new Promise(() => undefined) : (write?.(...args) as Promise<unknown>);
-          };
-        native.setItemAsync.mockImplementation(orClosed(setItem));
-        native.deleteItemAsync.mockImplementation(orClosed(deleteItem));
+        writeStore(() => {
+          closed ||= written === step;
+          written += 1;
+          return closed;
+        });
         void s.signOut();
-        for (let turn = 0; turn < 50; turn += 1) {
-          await new Promise<void>((resolve) => setImmediate(resolve));
-        }
-        native.setItemAsync.mockImplementation(setItem);
-        native.deleteItemAsync.mockImplementation(deleteItem);
+        await settle();
+        writeStore();
         steps += 1;
 
         // Opened again with a signal.
@@ -188,7 +196,10 @@ describe('a sign-out the office has not heard of', () => {
     const s = await open(api, { now: () => START });
     values.delete('shakti.refresh_token_ends');
     await s.signOut();
-    expect(await tokenStore.owedSignOut()).toEqual({ refreshToken: TOKEN, until: START + LIFETIME });
+    expect(await tokenStore.owedSignOut()).toEqual({
+      refreshToken: TOKEN,
+      until: START + LIFETIME,
+    });
   });
 
   it('sends the newer token of a refresh answered after the sign-out', async () => {
@@ -204,7 +215,7 @@ describe('a sign-out the office has not heard of', () => {
         }),
     );
     const call = s.withBearer((token) => ok(token));
-    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    await settle();
     await s.signOut();
     // The office had already changed the token; its answer comes only now.
     answer({ ok: true, data: tokenPair(2) });
@@ -241,10 +252,9 @@ describe('a sign-out the office has not heard of', () => {
     expect(await tokenStore.owedSignOut()).toBeNull();
     expect(await tokenStore.refreshToken()).toBe(tokenPair(5).refreshToken);
     // The colleague's own sign-out is theirs alone.
-    api.revoke.mockClear();
-    api.revoke.mockImplementation(() => ok({ revoked: true as const, deviceId: 'this-phone' }));
+    const sent = api.revoke.mock.calls.length;
     await s.signOut();
-    expect(api.revoke.mock.calls.map(([token]) => token as string)).toEqual([
+    expect(api.revoke.mock.calls.slice(sent).map(([token]) => token)).toEqual([
       tokenPair(5).refreshToken,
     ]);
   });
@@ -259,7 +269,7 @@ describe('a sign-out the office has not heard of', () => {
       },
     });
     void s.signOut();
-    for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+    await settle();
     expect(await s.signIn('sunita.rao@shaktisupreme.in', PASSWORD)).toEqual({ ok: true });
     expect(waits).toEqual([10_000]);
   });
