@@ -6,8 +6,8 @@
 | Runs on | seat 18 of the push from 23-12-2026 (seats protocol v2.2), in the cloud |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every screen stands on these parts |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, Opus 5.6 at high |
-| State | built, reviewed and fixed (findings 2 to 16); waits for integration |
-| Next step | the lead: integration, with the pictures `design` and `design-parts` made in the prep; `vs-kit-more` takes this branch; `feat/vs-kit-looks` goes to `vs-shell` |
+| State | built, reviewed, fixed (findings 2 to 16) and prepped on the queue of pull request 454; waits for its pull request |
+| Next step | the lead: takes today's `main` and opens the pull request; `vs-kit-more` takes this branch; `feat/vs-kit-looks` goes to `vs-shell` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds what every later one uses: the colours, and the parts the kit lacks. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), [the design system](../../08-design-system.md) whole, the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing's `kit.css`, `app.js` and `pages/system.js` with the report of the lane `system`. **Needs:** nothing unmerged.
@@ -293,7 +293,53 @@ The journey for 16 also found three things the review did not name, at 320 px wi
 **Decided here:** the thresholds of 448 px (table), 320 px (names above a chart) and 13 rem (figures); words on the amber band in the full text colour, because the muted one is 4.43:1 there in dark. **Skills:** the brief names none and none was loaded in this round.
 
 ### Integration prep, 23-12-2026, seat 5 (lane 627), in the cloud
-Under way: every part of integrate.sh passes; the journeys pass on desktop-light and desktop-dark; phone runs
+The branch holds the queue and passes every part of `integrate.sh` and every journey. Merged: `fix/fu-ci-journeys` at `37654db71` (pull request 454), with `main` `fcae5097c` and `fix/fu-page-weight` `bf0f08f61` inside, by the merge commit `c00cbbab3`. **`main` has moved since:** it is at `9c6bf2371`, with 454, 458 and 463 merged. A trial merge of it into this branch has no conflict, and `en.json` is the only file both sides change. Nothing here was run on that `main`.
+
+#### 1. The review
+Findings 2 to 16 were checked in the code before the merge, and each fix is there. Finding 1 is `vs-shell`'s. Nothing is open.
+
+#### 2. The merge
+- **Conflict:** `cn.ts` only. The queue's short table stays, and `cn-classes.ts` takes what the kit needs, each with its line from tailwind-merge's own table: `basis-*`, `@container`, `col-start-*`, `place-items-*`, `rounded-r-*`, `rounded-l-*`, `rotate-*`, `forced-color-adjust-*`, and the text sizes `hero` and `figure`. The two sizes also go into the full table that `cn-classes.test.ts` compares with; nothing else in that test changed.
+- **Mended because the merge broke it** (`9caabbaed`): the queue's test `i18n/precompile.test.ts` lets only the design page and the messages' provider read the catalogue whole, and `parts-view.tsx` read it too. The page now hands it the words; the test is as the queue has it.
+- **One way to load a menu:** `deferred-menu.tsx`, `deferred-part.ts` and its test are the queue's, byte for byte. The grid's Columns menu is the queue's `DeferredMenu`, with the kit's text sizes and the card's larger tick area around it. The queue does not change `Button`, so it is the kit's.
+- **Both sides' tests are kept and pass:** `deferred-part`, `data-grid` and `cn-classes` from the queue; `choices` (More, the question), `parts`, `charts`, `day-line` and `icons` from the kit. The `ui` package has 19 files and 213 tests: the kit's 208 and the queue's 5 for the table. None is skipped.
+- **Migrations:** the slice has none, so `renumber-migrations.mjs` was not run and there is no redefinition to compare. `db:generate` reports no changes, and `db:docs` changed no file.
+- **Shared lists:** no key twice in `en.json`, `packages/ui/package.json` or `js-budget.json`. The merged `en.json` is the queue's with exactly this slice's keys.
+
+#### 3. integrate.sh, on a fresh database on 54340
+| Part | Verdict | What it counted |
+|---|---|---|
+| install lint format copylint generated typecheck | INTEGRATION PARTIAL | every step 0; typecheck 12 tasks |
+| unit, first run | INTEGRATION FAILED | one test of `web`, the one mended above |
+| unit, after the mend | INTEGRATION PARTIAL | `web` 1,928 and 1 skipped, `domain` 4,272, `contracts` 378, `field` 250, `ui` 213, `tokens` 209, `db` 208, `tally-connector` 148 and 1 skipped, `voice-agent` 62, `voice` 51, `copy-lint` 20 |
+| security dbverify | INTEGRATION PARTIAL | `db` 3,588, `domain` 2,778, `web` 794 and 3 skipped; every migration applied as on disk |
+| audit build jsbudget gitleaks | INTEGRATION PARTIAL | 137 pages within their limits, none raised: `/design` 231.6 of 243 kB, `/quotes/new` 182.4 of 191. 128 commits scanned, no leak |
+
+Lint and the type check ran whole before the mend; after it, the type check of `web`, ESLint on the two design folders and Prettier on the two files, all clean.
+
+#### 4. The journeys and the pictures
+As the queue's documents say: one project and one part at a time (`E2E_PART`), each on a fresh database, with `--update-snapshots=changed`. The comparing run is CI's.
+
+| Project | Part | Passed | Skipped | Failed or flaky | Pictures |
+|---|---|---|---|---|---|
+| desktop-light | 1 | 234 | 2 | 0 | 1 changed, 1 new |
+| desktop-light | 2 | 229 | 0 | 0 | none |
+| desktop-dark | 1 | 227 | 9 | 0 | 1 changed, 1 new |
+| desktop-dark | 2 | 214 | 15 | 0 | none |
+| phone | 1 | 227 | 9 | 0 | 1 changed, 1 new |
+| phone | 2 | 214 | 15 | 0 | none |
+
+I opened all six pictures, whole:
+- **`design`, changed in the three projects by this slice:** the two tabs at the top; the new colours (the ground, the sun, the five chart colours) among the swatches and in the chart bars; the figure among the text sizes. On the computer the contrast table is different too: the slice lets a swatch wrap (`b88250428`), so each ratio now stands over three lines and the Result column shows, which before ran off the side.
+- **`design-parts`, new in the three projects:** every shared part in the four themes, drawn down to the foot of the page on the phone as well (43,257 px).
+- No other picture changed, and none for the merged branch. No committed picture shows the pump curve, so its new dark colour changes none.
+
+The pictures were committed as each part ended, in three `wip:` commits (`790a1b6c2`, `e0039b8dc`, `85067313a`), and not in one commit "test(e2e): vs-kit's Linux baselines".
+
+#### 5. For the lead
+1. The branch must take today's `main` before its pull request: by a merge in a prep of its own, or by the merge workflow once it is open. The kit's rules on classes and text sizes will then read the new screens of 456, 458 and 463; a class of a new kind, or a Tailwind text size in a folder that is not on the list, would fail there.
+2. The contrast table's ratios over three lines are tidy on a phone and clumsy on a computer. It is `/design` alone; `vs-kit-more` could keep them on one line from `md` up.
+3. On a phone the company switcher's arrows run into the search button in the top bar. The old picture has it to the pixel, so it is not this slice's; it is `vs-shell`'s to mend.
 
 ## Review
 
