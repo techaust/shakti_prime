@@ -20,6 +20,8 @@ import { loadCallingTeam, countUnownedLeads } from '../../src/queries/calls/call
 // Calling as a team lead opens it (docs/runs/phase7/vs-leads.md, read R3): the leads nobody has
 // and each caller's queue, for a lead of one company and of two. The teams are this run's own;
 // what a whole company holds is counted against the table itself, since other suites write there.
+// Their names come first in the alphabet: a view names 200 people at most, by name, and the suites
+// before this one leave more callers than that in the four companies together.
 
 const NOW = new Date();
 const HOUR = 3_600_000;
@@ -85,9 +87,9 @@ const heldByNobody = async (entityId: number): Promise<number> => {
 beforeAll(async () => {
   team1 = await createTestTeam(1, 'calling team 1');
   team2 = await createTestTeam(2, 'calling team 2');
-  quiet = await person(1, team1, 'Anita Quiet');
-  busy = await person(1, team1, 'Zakir Busy');
-  abroad = await person(2, team2, 'Meena Abroad');
+  quiet = await person(1, team1, 'Aabha Quiet');
+  busy = await person(1, team1, 'Aabid Busy');
+  abroad = await person(2, team2, 'Aadya Abroad');
   leadOfTwo = await createTestPrincipal('sales_team_lead', [1, 2], {
     entityTeams: [
       { entityId: 1, teamId: team1 },
@@ -119,9 +121,9 @@ describe('loadCallingTeam', () => {
     expect(
       team.people.map((p) => [p.callerName, p.entityId, p.waiting, p.due, p.behindSince]),
     ).toEqual([
-      ['Zakir Busy', 1, 2, 2, new Date(NOW.getTime() - 2 * HOUR).toISOString()],
-      ['Meena Abroad', 2, 1, 1, new Date(NOW.getTime() - 30 * HOUR).toISOString()],
-      ['Anita Quiet', 1, 1, 0, null],
+      ['Aabid Busy', 1, 2, 2, new Date(NOW.getTime() - 2 * HOUR).toISOString()],
+      ['Aadya Abroad', 2, 1, 1, new Date(NOW.getTime() - 30 * HOUR).toISOString()],
+      ['Aabha Quiet', 1, 1, 0, null],
     ]);
     expect(team.unowned.map(({ entityId, leads }) => ({ entityId, leads }))).toEqual([
       { entityId: 1, leads: 1 },
@@ -138,7 +140,7 @@ describe('loadCallingTeam', () => {
 
   it('narrows to one company, and shows another team’s lead nothing of this one', async () => {
     const one = await load(leadOfTwo, { entityId: 2 });
-    expect(one.people.map((p) => p.callerName)).toEqual(['Meena Abroad']);
+    expect(one.people.map((p) => p.callerName)).toEqual(['Aadya Abroad']);
     expect(one.unowned.map((u) => u.entityId)).toEqual([2]);
     const stranger = await createTestPrincipal('sales_team_lead', [1], {
       teamId: await createTestTeam(1, 'calling other team'),
