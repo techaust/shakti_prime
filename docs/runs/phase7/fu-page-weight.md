@@ -175,4 +175,8 @@ New tests: `first-load.test.ts` 8, `precompile.test.ts` 6, `cn-classes.test.ts` 
 - The shell's `deferred-menus.tsx` does the same job as the new `DeferredMenu`; the two could become one after fu-shell-search merges.
 - `js-budget.json` changes, so the pull request waits for the owner's `checks-ok`.
 
+### 23-12-2026, the lead's answer
+
+The database is made fresh by the prep lane, which may do so. The review is in (`review/fu-page-weight`): its findings are fixed first, then the prep runs the security suite and every journey.
+
 ## Review
