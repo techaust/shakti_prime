@@ -49,6 +49,13 @@ const ICONS = [
   ['goodToKnow', GoodToKnowIcon],
   ['notYours', NotYoursIcon],
 ] as const;
+/** Figures of the preview's own, up to crores. */
+const COMPANIES = [
+  { id: 'supreme', orders: '14', confirmed: '₹48,20,000', due: '₹6,65,000', visits: '9' },
+  { id: 'motor', orders: '31', confirmed: '₹2,14,75,000', due: '₹1,24,56,789', visits: '22' },
+  { id: 'agro', orders: '8', confirmed: '₹17,60,000', due: '₹0', visits: '12' },
+  { id: 'rcref', orders: '3', confirmed: '₹9,40,000', due: '₹2,10,000', visits: '4' },
+] as const;
 const MONTHS = ['jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
 const at = (hour: number, minute = 0) => hour * 60 + minute;
 
@@ -176,6 +183,7 @@ async function StepsAndDay({ here }: { here: string }) {
                 },
               ],
             },
+            { id: 'checks', name: t('dayLine.checks'), items: [] },
           ]}
         />
         <DayLine {...day} label={t('dayEmptyLabel')} lanes={[]} />
@@ -208,7 +216,12 @@ export async function PartsGallery({ panel }: { panel: string }) {
   const lakh = (values: readonly number[]): ChartLine['points'] =>
     values.map((value) => ({ value, text: t('line.value', { value }) }));
   const months = MONTHS.map((month) => t(`month.${month}`));
-  const farmer = lakh([38, 34, 41, 52, 58, 49]);
+  const words = {
+    tickText: (value: number) => t('line.value', { value }),
+    stepLabel: t('line.month'),
+    tableLabel: t('line.figures'),
+    emptyText: t('line.empty'),
+  };
 
   return (
     <>
@@ -280,11 +293,16 @@ export async function PartsGallery({ panel }: { panel: string }) {
                 numeric: true,
               },
               { id: 'terms', label: t('fact.terms'), value: t('fact.termsValue') },
+              { id: 'village', label: t('fact.village'), value: t('fact.villageValue') },
+              { id: 'email', label: t('fact.email'), value: t('fact.emailValue') },
             ]}
           />
           <Facts
             layout="stacked"
-            items={[{ id: 'address', label: t('fact.address'), value: t('fact.addressValue') }]}
+            items={[
+              { id: 'address', label: t('fact.address'), value: t('fact.addressValue') },
+              { id: 'email', label: t('fact.email'), value: t('fact.emailValue') },
+            ]}
           />
         </Section>
       </Shelf>
@@ -295,6 +313,11 @@ export async function PartsGallery({ panel }: { panel: string }) {
             label={t('figure.due')}
             value={t('figure.dueValue')}
             comparison={{ text: t('figure.dueThan'), sense: 'worse', went: 'up' }}
+          />
+          <Figure
+            label={t('figure.book')}
+            value={t('figure.bookValue')}
+            comparison={{ text: t('figure.bookThan'), sense: 'better', went: 'up' }}
           />
           <Figure
             label={t('figure.orders')}
@@ -345,7 +368,7 @@ export async function PartsGallery({ panel }: { panel: string }) {
       <Shelf title={t('table')}>
         <PlainTable
           caption={t('tableCaption')}
-          rows={(['a', 'b', 'c'] as const).map((id) => ({
+          rows={(['a', 'b', 'c', 'd'] as const).map((id) => ({
             id,
             order: t(`tableRow.${id}.order`),
             village: t(`tableRow.${id}.village`),
@@ -365,13 +388,32 @@ export async function PartsGallery({ panel }: { panel: string }) {
           ]}
           actions={{
             label: t('tableCol.open'),
-            cell: () => (
+            cell: (row) => (
               <ActionLook href={here} quiet>
-                {t('tableCol.open')}
+                {t(row.id === 'd' ? 'tableCol.decide' : 'tableCol.open')}
               </ActionLook>
             ),
           }}
           foot={{ label: t('tableTotal'), values: { amount: t('tableTotalValue') } }}
+        />
+        <PlainTable
+          caption={t('companiesCaption')}
+          rows={COMPANIES}
+          rowKey={(row) => row.id}
+          columns={[
+            {
+              id: 'company',
+              header: t('companyCol.company'),
+              cell: (row) => t(`company.${row.id}`),
+            },
+            ...(['orders', 'confirmed', 'due', 'visits'] as const).map((id) => ({
+              id,
+              header: t(`companyCol.${id}`),
+              cell: (row: (typeof COMPANIES)[number]) => row[id],
+              align: 'end' as const,
+              numeric: true,
+            })),
+          ]}
         />
       </Shelf>
 
@@ -381,23 +423,26 @@ export async function PartsGallery({ panel }: { panel: string }) {
           summary={t('line.summary')}
           steps={months}
           lines={[
-            { name: t('line.farmer'), points: farmer },
-            { name: t('line.rooftop'), points: lakh([12, 15, 19, 22, 27, 31]) },
-            { name: t('line.commercial'), points: lakh([9, 14, 8, 16, 12, 18]) },
+            { name: t('company.motor'), points: lakh([38, 34, 41, 52, 58, 49]) },
+            { name: t('company.supreme'), points: lakh([12, 15, 19, 22, 27, 31]) },
+            { name: t('company.agro'), points: lakh([9, 14, 8, 16, 12, 18]) },
           ]}
-          tickText={(value) => t('line.value', { value })}
-          stepLabel={t('line.month')}
-          tableLabel={t('line.figures')}
+          {...words}
         />
         <LineChart
           caption={t('compare.caption')}
           summary={t('compare.summary')}
           steps={months}
-          lines={[{ name: t('compare.thisYear'), points: farmer }]}
+          lines={[{ name: t('compare.thisYear'), points: [...lakh([38, 34, 41, 52, 58]), null] }]}
           before={{ name: t('compare.lastYear'), points: lakh([31, 36, 35, 40, 44, 43]) }}
-          tickText={(value) => t('line.value', { value })}
-          stepLabel={t('line.month')}
-          tableLabel={t('line.figures')}
+          {...words}
+        />
+        <LineChart
+          caption={t('line.caption')}
+          summary={t('line.summary')}
+          steps={months}
+          lines={[{ name: t('company.motor'), points: months.map(() => null) }]}
+          {...words}
         />
         <BarChart
           caption={t('bar.caption')}
@@ -409,7 +454,9 @@ export async function PartsGallery({ panel }: { panel: string }) {
               ['bagru', 14.2, 11],
               ['chomu', 9.6, 10.4],
               ['dausa', 7.1, 7.1],
+              ['ramdev', 5.2, 6],
               ['sikar', 3.4, 0],
+              ['dudu', 0, 2],
             ] as const
           ).map(([village, value, before]) => ({
             id: village,
@@ -418,6 +465,15 @@ export async function PartsGallery({ panel }: { panel: string }) {
             text: t('line.value', { value }),
             before: { value: before, text: t('bar.before', { value: before }) },
           }))}
+          emptyText={t('bar.empty')}
+        />
+        <BarChart
+          caption={t('bar.caption')}
+          summary={t('bar.summary')}
+          nameLabel={t('bar.village')}
+          valueLabel={t('bar.due')}
+          bars={[]}
+          emptyText={t('bar.empty')}
         />
       </Shelf>
 

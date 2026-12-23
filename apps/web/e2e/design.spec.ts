@@ -38,7 +38,7 @@ test('a question is asked, answered and left by the keyboard', async ({ page }) 
   const cancel = light(page).getByRole('button', { name: 'Cancel the order' });
   await cancel.focus();
   await page.keyboard.press('Enter');
-  const question = page.getByRole('alertdialog', { name: 'Cancel order SO-1184?' });
+  const question = page.getByRole('alertdialog', { name: /^Cancel order SO-1184/ });
   await expect(question).toHaveAccessibleDescription(/pumps go back to stock/);
   // The way out has the focus, so a hurried Enter changes nothing.
   await expect(question.getByRole('button', { name: 'Keep the order' })).toBeFocused();
@@ -106,13 +106,163 @@ test('the choices answer to the keys the browser gives them', async ({ page }) =
   await expect(pumps).toHaveValue('20');
 });
 
-test('no part runs off the smallest phone, with text at twice its size too', async ({ page }) => {
+/** The app's own code from now on waits until the answer is called, as on a weak signal. */
+async function holdDownloads(page: Page): Promise<() => void> {
+  await page.waitForLoadState('networkidle');
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/_next/static/**', async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+
+test('a question is fetched before anybody asks it, so it opens with no connection', async ({
+  page,
+}) => {
   await openParts(page);
+  await page.waitForLoadState('networkidle');
+  await page.route('**/_next/static/**', (route) => route.abort('internetdisconnected'));
+  await light(page).getByRole('button', { name: 'Cancel the order' }).press('Enter');
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+});
+
+test('a question still on its way says that it is coming, and Escape calls it off', async ({
+  page,
+}) => {
+  // The page never comes to rest, so nothing is fetched before it is asked.
+  await page.addInitScript(() => {
+    window.requestIdleCallback = () => 0;
+  });
+  await openParts(page);
+  const arrive = await holdDownloads(page);
+  const cancel = light(page).getByRole('button', { name: 'Cancel the order' });
+  await cancel.press('Enter');
+  const coming = page.getByRole('status').filter({ hasText: /^Cancel order SO-1184/ });
+  await expect(coming).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(coming).toBeHidden();
+  await cancel.press('Enter');
+  await expect(coming).toBeVisible();
+  arrive();
+  await expect(page.getByRole('button', { name: 'Keep the order' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(cancel).toBeFocused();
+});
+
+test('a number goes with its form only once it is allowed', async ({ page }) => {
+  await openParts(page);
+  const pumps = light(page).getByRole('textbox', { name: 'Pumps' });
+  // The preview has no form, so the box is given one, which keeps what Enter sends.
+  await pumps.evaluate((box) => {
+    const form = document.createElement('form');
+    form.id = 'journey-order';
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      form.dataset.sent = String(new FormData(form).get('pumps'));
+    });
+    document.body.append(form);
+    box.setAttribute('form', form.id);
+    box.setAttribute('name', 'pumps');
+  });
+  const sent = page.locator('#journey-order');
+  await pumps.fill('50');
+  await pumps.press('Enter');
+  await expect(sent).toHaveAttribute('data-sent', '20');
+  await expect(pumps).toHaveValue('20');
+  await pumps.fill('2.5');
+  await pumps.press('Enter');
+  await expect(sent).toHaveAttribute('data-sent', '3');
+  // What is no number is dropped, and the one before it stays.
+  await pumps.fill('many');
+  await pumps.press('Tab');
+  await expect(pumps).toHaveValue('3');
+});
+
+test('the links of the parts are high enough for a finger', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 860 });
+  await openParts(page);
+  const panel = light(page);
+  for (const link of [
+    panel.getByRole('link', { name: /Pumps for Dudu/ }),
+    panel.getByRole('link', { name: 'See all' }),
+    panel.getByRole('link', { name: 'Set the prices' }),
+  ]) {
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('a contrast theme of the system keeps the side of a switch and the bars', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openParts(page);
+  const panel = light(page);
+  const thumb = panel.getByRole('switch', { name: 'Taking new leads' }).locator('~ span').last();
+  await expect(thumb).toHaveCSS('border-top-width', '1px');
+  await expect(thumb).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  const ground = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const bar = panel.getByRole('table', { name: 'Past due by village' }).locator('.bg-chart-1');
+  await expect(bar.first()).not.toHaveCSS('background-color', ground);
+  await expect(panel.locator('.bg-accent.rounded-full').first()).not.toHaveCSS(
+    'background-color',
+    ground,
+  );
+});
+
+/** What stands past the edge of the light panel, but for what slides inside its own box. */
+function pastTheEdge(page: Page): Promise<string[]> {
+  return light(page).evaluate((panel) => {
+    const edge = panel.getBoundingClientRect().right;
+    const slides = (el: Element | null): boolean =>
+      el !== null &&
+      el !== panel &&
+      (getComputedStyle(el).overflowX !== 'visible' || slides(el.parentElement));
+    return [...panel.querySelectorAll('*')]
+      .filter((el) => el.getBoundingClientRect().right > edge + 1 && !slides(el.parentElement))
+      .map((el) => `${el.tagName} ${el.textContent.slice(0, 60)}`);
+  });
+}
+
+/** The amounts of the figures that take more than one line or more room than they have. */
+function brokenAmounts(page: Page): Promise<string[]> {
+  return light(page)
+    .locator('dd.text-figure')
+    .evaluateAll((values) =>
+      values
+        .filter((value) => {
+          const text = document.createRange();
+          text.selectNodeContents(value);
+          const lines = new Set([...text.getClientRects()].map((line) => Math.round(line.top)));
+          return lines.size > 1 || value.scrollWidth > value.clientWidth;
+        })
+        .map((value) => value.textContent),
+    );
+}
+
+test('long names, an email and crores hold on every phone, with large text too', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 700 });
+  await openParts(page);
+  // They are what this journey is about, so it says when one of them leaves the preview.
+  const panel = light(page);
+  await expect(panel.getByText('solar.pump.installations.rajasthan@').first()).toBeVisible();
+  await expect(panel.getByText('₹21,40,00,000')).toBeVisible();
+  await expect(panel.getByText('Shri Ramdev Ji Ki Dhani, Khatu Shyamji').first()).toBeVisible();
   // The page's own part of the screen: the bar above it is the shell's.
   const tooWide = () =>
     page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth);
-  await expect.poll(tooWide).toBeLessThanOrEqual(0);
-  await page.addStyleTag({ content: 'html { font-size: 200% }' });
-  await expect.poll(tooWide).toBeLessThanOrEqual(0);
+  for (const text of ['100%', '200%']) {
+    await page.addStyleTag({ content: `html { font-size: ${text} }` });
+    for (const width of [320, 360, 400]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect.poll(tooWide, `${String(width)} px, text at ${text}`).toBeLessThanOrEqual(0);
+      expect(await pastTheEdge(page), `${String(width)} px, text at ${text}`).toEqual([]);
+      expect(await brokenAmounts(page), `${String(width)} px, text at ${text}`).toEqual([]);
+    }
+  }
+  await panel.getByRole('button', { name: 'Cancel the order' }).press('Enter');
+  const question = page.getByRole('alertdialog', { name: /Khatu Shyamji/ });
+  await expect(question).toBeVisible();
+  expect(await question.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
