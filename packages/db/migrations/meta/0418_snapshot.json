@@ -1,6 +1,6 @@
 {
-  "id": "3525cd3c-be10-4e43-ac97-540ed9d33dc3",
-  "prevId": "366dd0d9-04e9-43c8-ba61-e76acc57050c",
+  "id": "6a9a9f3a-3ee6-4faf-80e5-870912904991",
+  "prevId": "33fef428-ba46-4665-a220-0fac6ca91fcc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12993,13 +12993,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "receipt_released": {
-          "name": "receipt_released",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -13039,22 +13032,6 @@
             }
           ],
           "isUnique": true,
-          "where": "not \"expense_lines\".\"receipt_released\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "expense_lines_receipt_idx": {
-          "name": "expense_lines_receipt_idx",
-          "columns": [
-            {
-              "expression": "receipt_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -34376,7 +34353,13 @@
           "name": "milestone_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "subsidy_stage": {
+          "name": "subsidy_stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "engineer_id": {
           "name": "engineer_id",
@@ -34738,6 +34721,14 @@
         "schedule_slots_state_check": {
           "name": "schedule_slots_state_check",
           "value": "\"schedule_slots\".\"state\" in ('proposed', 'confirmed', 'done', 'cancelled')"
+        },
+        "schedule_slots_purpose_check": {
+          "name": "schedule_slots_purpose_check",
+          "value": "(\"schedule_slots\".\"milestone_id\" is null) <> (\"schedule_slots\".\"subsidy_stage\" is null)"
+        },
+        "schedule_slots_subsidy_stage_check": {
+          "name": "schedule_slots_subsidy_stage_check",
+          "value": "\"schedule_slots\".\"subsidy_stage\" is null or \"schedule_slots\".\"subsidy_stage\" in ('survey', 'installation', 'qc', 'net_metering')"
         },
         "schedule_slots_assignee_check": {
           "name": "schedule_slots_assignee_check",

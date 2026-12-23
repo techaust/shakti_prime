@@ -1,6 +1,6 @@
 'use client';
 
-import type { SalesOrderPageDto, SalesOrderRowDto, SalesOrderState } from '@shakti/contracts';
+import type { SalesOrderPageDto, SalesOrderRowDto } from '@shakti/contracts';
 import {
   Button,
   DataGrid,
@@ -16,9 +16,14 @@ import Link from 'next/link';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { listOrders } from '../../actions/orders';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
-import { isOneOf } from '../../screens/customers';
 import { formatDate, formatRupees } from '../../screens/format';
-import { ORDER_FILTER_STATES, ORDER_STATE_TONE, orderHref } from '../../screens/orders';
+import {
+  ORDER_FILTERS,
+  orderFilter,
+  orderFilterInput,
+  type OrderFilter,
+} from '../../screens/order-filter';
+import { ORDER_STATE_TONE, orderHref } from '../../screens/orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useQuery } from '../screens/use-command';
@@ -27,15 +32,18 @@ const PAGE_SIZE = 50;
 
 /**
  * `/orders` (docs/03-roadmap-appendix/phase1.md §8.3): the orders the caller reads, newest first, a page at a
- * time, with a choice of status and a search by any part of the order number (RPT-03). An order
+ * time, with a choice of status, those held for credit first, and a search by any part of the order number (RPT-03). An order
  * held for credit says so.
  */
 export function OrdersScreen({
   initial,
+  initialShow,
   companies,
   showCompany,
 }: {
   initial: SalesOrderPageDto;
+  /** What the first page was read for (`/orders?show=`), all orders when none. */
+  initialShow: OrderFilter | undefined;
   companies: Record<number, string>;
   showCompany: boolean;
 }) {
@@ -43,7 +51,7 @@ export function OrdersScreen({
   const common = useTranslations('common');
   const [rows, setRows] = useState(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
-  const [state, setState] = useState<SalesOrderState | undefined>();
+  const [show, setShow] = useState(initialShow);
   const [query, setQuery] = useState<string | undefined>();
   // Whether the last search took its most candidates, so older matches may be left out.
   const [capped, setCapped] = useState(initial.searchCapped);
@@ -51,13 +59,13 @@ export function OrdersScreen({
   const [tooShort, setTooShort] = useState(false);
   const { load, pending, failure } = useQuery<SalesOrderPageDto>();
   // The status and number the rows on screen were read for; an older answer is dropped.
-  const readFor = useRef<{ state: SalesOrderState | undefined; q: string | undefined }>({
-    state: undefined,
+  const readFor = useRef<{ show: OrderFilter | undefined; q: string | undefined }>({
+    show: initialShow,
     q: undefined,
   });
 
   function read(
-    next: { state: SalesOrderState | undefined; q: string | undefined },
+    next: { show: OrderFilter | undefined; q: string | undefined },
     cursor: string | null,
   ) {
     readFor.current = next;
@@ -66,7 +74,7 @@ export function OrdersScreen({
         listOrders({
           limit: PAGE_SIZE,
           ...(cursor === null ? {} : { cursor }),
-          ...(next.state === undefined ? {} : { state: next.state }),
+          ...orderFilterInput(next.show),
           ...(next.q === undefined ? {} : { q: next.q }),
         }),
       (page) => {
@@ -78,9 +86,10 @@ export function OrdersScreen({
     );
   }
 
-  function readFirst(next: { state: SalesOrderState | undefined; q: string | undefined }) {
+  function readFirst(next: { show: OrderFilter | undefined; q: string | undefined }) {
     setRows([]);
     setNextCursor(null);
+    setCapped(false);
     read(next, null);
   }
 
@@ -94,7 +103,7 @@ export function OrdersScreen({
     setTooShort(false);
     const q = text === '' ? undefined : text;
     setQuery(q);
-    readFirst({ state, q });
+    readFirst({ show, q });
   }
 
   const columns: DataGridColumn<SalesOrderRowDto>[] = [
@@ -174,7 +183,7 @@ export function OrdersScreen({
                   onClick={() => {
                     setQuery(undefined);
                     setTooShort(false);
-                    readFirst({ state, q: undefined });
+                    readFirst({ show, q: undefined });
                   }}
                 >
                   {t('clearSearch')}
@@ -189,18 +198,17 @@ export function OrdersScreen({
       <div className="max-w-xs">
         <Field id="orders-state" label={t('filterState')}>
           <Select
-            value={state ?? ''}
+            value={show ?? ''}
             onChange={(e) => {
-              const value = e.currentTarget.value;
-              const next = isOneOf(ORDER_FILTER_STATES, value) ? value : undefined;
-              setState(next);
-              readFirst({ state: next, q: query });
+              const next = orderFilter(e.currentTarget.value);
+              setShow(next);
+              readFirst({ show: next, q: query });
             }}
           >
             <option value="">{t('allStates')}</option>
-            {ORDER_FILTER_STATES.map((s) => (
-              <option key={s} value={s}>
-                {t(`state.${s}`)}
+            {ORDER_FILTERS.map((f) => (
+              <option key={f} value={f}>
+                {f === 'held' ? t('heldForCredit') : t(`state.${f}`)}
               </option>
             ))}
           </Select>
@@ -219,15 +227,17 @@ export function OrdersScreen({
         rowKey={(r) => r.id}
         loading={pending && rows.length === 0}
         empty={
-          <EmptyState
-            message={
-              query !== undefined
-                ? t('emptySearch')
-                : state === undefined
-                  ? t('empty')
-                  : t('emptyState')
-            }
-          />
+          failure === undefined ? (
+            <EmptyState
+              message={
+                query !== undefined
+                  ? t('emptySearch')
+                  : show === undefined
+                    ? t('empty')
+                    : t('emptyState')
+              }
+            />
+          ) : null
         }
         loadMore={
           nextCursor === null

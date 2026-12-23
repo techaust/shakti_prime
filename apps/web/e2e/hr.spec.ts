@@ -324,6 +324,9 @@ test.describe('as HR, shifts, leave types and a balance', () => {
     await expect(shiftRow).toContainText('Saturday, Sunday');
     await expect(shiftRow).toContainText(SNAPSHOT_COMPANY.name);
     await expectNoAxeViolations(page);
+    // The notice closes before the picture (slice-integration §10), and before the archiving below
+    // shows the same words again: two on the page at once leave `getByText` unable to choose.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     // The shift's name carries this run's word: a table cell on desktop, a card's title on phone.
     await snap(page, 'hr-shifts', {
       mask: [shiftRow.getByRole('cell').first(), shiftRow.getByText(shift, { exact: true })],
@@ -353,6 +356,8 @@ test.describe('as HR, shifts, leave types and a balance', () => {
     const typeRow = rowOf(types, leaveType);
     await expect(typeRow).toContainText('12 days');
     await expectNoAxeViolations(page);
+    // The notice closes before the picture (slice-integration §10).
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     // The type's name carries this run's word: a table cell on desktop, a card's title on phone.
     await snap(page, 'hr-leave-types', {
       mask: [typeRow.getByRole('cell').first(), typeRow.getByText(leaveType, { exact: true })],
@@ -384,9 +389,13 @@ test.describe('as HR, shifts, leave types and a balance', () => {
 
     // The leave type is archived again, so it is offered to no one after this run.
     await page.goto('/hr/leave-types');
-    await rowOf(dataGrid(page, 'Leave types'), leaveType)
-      .getByRole('button', { name: `Change the leave type ${leaveType}` })
-      .click();
+    await (
+      await hydrated(
+        rowOf(dataGrid(page, 'Leave types'), leaveType).getByRole('button', {
+          name: `Change the leave type ${leaveType}`,
+        }),
+      )
+    ).click();
     const changeType = page.getByRole('dialog', { name: `Change the leave type ${leaveType}` });
     await changeType.getByLabel('Archived: no longer offered for new leave').check();
     await changeType.getByRole('button', { name: 'Save' }).click();
