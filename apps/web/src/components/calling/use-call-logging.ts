@@ -6,10 +6,10 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { dialNumber, logCall } from '../../actions/calling';
 import { outcomeNeeds, type OutcomeNeed } from '../../screens/calling';
-import type { DialledCall } from '../calling/call-bar';
-import { savedMessage } from '../calling/calling-parts';
-import type { OutcomeDetail } from '../calling/outcome-dialog';
-import { useCommand, useQuery } from '../screens/use-command';
+import type { DialledCall } from './call-bar';
+import { savedMessage } from './calling-parts';
+import type { OutcomeDetail } from './outcome-dialog';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 
 /** The open lead's call as the call bar last gave it, and the calls whose log is saved. */
 export interface PlacedCall {
@@ -28,22 +28,34 @@ export function afterSave({ dialled, saved }: PlacedCall, providerCallId: string
   };
 }
 
+/** A call whose save failed, and the lead it was made to. */
+export interface UnsavedCall {
+  entityId: number;
+  opportunityId: string;
+  customerName: string;
+  failure: CommandFailure;
+}
+
 /**
- * Logging a call on the open lead, as the Cold Caller workspace does it (`calls.log`): the number
- * to dial, the outcome picked (with the detail it needs, asked for in a dialog) and the save.
- * `onSaved` runs once a call is saved, so the screen can read the lead and the board again. While
+ * Logging a call on the open lead (`calls.log`), in the Cold Caller and Converting workspaces: the
+ * number to dial, the outcome picked (with the detail it needs, asked for in a dialog) and the save.
+ * `onSaved` runs once a call is saved, so the screen can read the lead and its list again. While
  * another lead is on its way (`leaving`) nothing is dialled or picked: the person has already
- * turned to that one, and a saved call cannot be taken back.
+ * turned to that one, and a saved call cannot be taken back. A save that failed is kept for its lead
+ * until a call on it is saved, so the screen can say so while another lead is open (`unsaved`).
  */
 export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSaved: () => void) {
   const t = useTranslations('calling');
   // The number Dial showed, for which lead and when: that moment is the call's start, which
-  // calling hours are checked on (DOM-6), as on the Cold Caller workspace.
-  const [number, setNumber] = useState<{
+  // calling hours are checked on (DOM-6). It goes when another lead opens: back on this one later,
+  // the next call would otherwise be saved with the start of the last.
+  const [given, setNumber] = useState<{
     opportunityId: string;
     e164: string;
     dialledAt: string;
   }>();
+  const number = given?.opportunityId === lead?.opportunityId ? given : undefined;
+  if (given !== number) setNumber(undefined);
   // The outcome waiting for its detail, and the lead it was picked on: asking for another lead
   // drops it, so it is saved on neither.
   const [asked, setPicked] = useState<{
@@ -59,9 +71,14 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
   const onDialled = useCallback((call: DialledCall | undefined) => {
     setPlaced((placed) => ({ ...placed, dialled: call }));
   }, []);
-  const dial = useQuery<{ e164: string; dialledAt: string }>();
+  const dial = useQuery<{ e164: string; dialledAt: string }>(lead?.opportunityId);
   // One form per lead: another lead's call is sent under a key of its own.
   const save = useCommand(logCall, lead?.opportunityId);
+  const [failures, setFailures] = useState<readonly UnsavedCall[]>([]);
+  /** Lets go of a lead's failed save: a call on it is saved, or the caller has read of it. */
+  const settled = useCallback((opportunityId: string) => {
+    setFailures((all) => all.filter((call) => call.opportunityId !== opportunityId));
+  }, []);
 
   const showNumber = useCallback(() => {
     if (lead === null || leaving) return;
@@ -95,9 +112,9 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
                   ? {}
                   : { durationSeconds: linked.durationSeconds }),
               }
-            : number?.opportunityId === lead.opportunityId
-              ? { startedAt: number.dialledAt }
-              : {}),
+            : number === undefined
+              ? {}
+              : { startedAt: number.dialledAt }),
           ...detail,
         },
         (result) => {
@@ -109,12 +126,22 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
           if (linked !== undefined) {
             setPlaced((placed) => afterSave(placed, linked.providerCallId));
           }
+          settled(lead.opportunityId);
           toast.success(savedMessage(t, result));
           onSaved();
         },
+        {
+          onFailed: (failure) => {
+            const { entityId, opportunityId, customerName } = lead;
+            setFailures((all) => [
+              ...all.filter((call) => call.opportunityId !== opportunityId),
+              { entityId, opportunityId, customerName, failure },
+            ]);
+          },
+        },
       );
     },
-    [lead, save, t, onSaved, number, dialled],
+    [lead, save, t, onSaved, number, dialled, settled],
   );
 
   const pick = useCallback(
@@ -128,14 +155,19 @@ export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSav
   );
 
   return {
-    shown: number?.opportunityId === lead?.opportunityId ? number?.e164 : undefined,
+    shown: number?.e164,
     showNumber,
     dial,
     picked,
     setPicked,
     pick,
     saveCall,
-    save,
+    saving: save.pending,
+    /** Why the open lead's last save failed. */
+    failure: failures.find((call) => call.opportunityId === lead?.opportunityId)?.failure,
+    /** The calls not saved on other leads. */
+    unsaved: failures.filter((call) => call.opportunityId !== lead?.opportunityId),
+    settled,
     onDialled,
     saved,
     leaving,

@@ -71,7 +71,10 @@ async function synced(office: FakeOffice): Promise<SyncEngine> {
   const transport = office.transport(PERSON);
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   const engine = withUploads(
-    createSyncEngine(memoryDatabase(`job-screens-${String(n)}`), transport, { now: office.now }),
+    createSyncEngine(memoryDatabase(`job-screens-${String(n)}`), transport, {
+      owner: PERSON,
+      now: office.now,
+    }),
     transport.photos,
     { now: office.now },
   );
@@ -414,7 +417,6 @@ describe('the Signature screen', () => {
         <SyncEngineProvider value={engine}>
           <SignatureScreen
             projectId={job.projectId}
-            owner="engineer@shakti.test"
             onBack={() => undefined}
             capture={fakeCapture({ position: HERE })}
             files={files}

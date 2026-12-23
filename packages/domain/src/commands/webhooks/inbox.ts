@@ -129,7 +129,9 @@ export const sweepWebhooks = defineCommand({
  * puts one failed `webhook_inbox` row back to wait, with its failure and code cleared, through
  * `app.webhook_replay()`, which checks `integrations.dlq.replay:all` itself; the caller then
  * publishes it once more. A row that has not failed, or whose payload the retention removed,
- * answers `conflict` (`webhook_not_failed`). Audited under no company, with the provider, the
+ * answers `conflict` (`webhook_not_failed`). A delivery filed under no company needs a request for
+ * every active company (ADR 0016), one filed under a company that company: the definer refuses any
+ * other request (`webhook_needs_all_companies`). Audited under no company, with the provider, the
  * code that was cleared and the attempts, never the payload.
  */
 export const replayWebhook = defineCommand({
@@ -142,6 +144,7 @@ export const replayWebhook = defineCommand({
   input: ReplayWebhookInput,
   output: ReplayedWebhookDto,
   auditFields: ['provider', 'errorCode', 'attempts', 'failed'],
+  constraintReasons: { webhook_outside_request: 'webhook_needs_all_companies' },
   async handler(ctx, input) {
     const rows = (await ctx.tx.execute(sql`
       select provider, attempts, error_code

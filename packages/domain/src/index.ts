@@ -352,6 +352,7 @@ export {
 } from './queries/platform/stock-alert-counts';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
+export { readDispatchHolds } from './queries/inventory/dispatch-holds';
 export { readDispatchGates, readOrderDispatchGates } from './queries/inventory/dispatch-gates';
 export {
   previewLineAvailability,
@@ -672,6 +673,8 @@ export { loadLeadPage } from './queries/crm/lead-page';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads } from './queries/crm/search-leads';
+export { searchRecords, searchRecordsAcross } from './queries/search/records';
+export { recordIsHere } from './queries/shell/record-place';
 export {
   accountQuotes,
   getQuote,
@@ -1140,6 +1143,12 @@ export {
   archiveKnowledgeFile,
   reindexKnowledgeFile,
 } from './commands/knowledge/files';
+export { viewKnowledgeFile } from './commands/knowledge/view-file';
+export {
+  openVaultFile,
+  type OpenVaultFile,
+  type UploadPlace,
+} from './queries/knowledge/vault-upload';
 export { recordKnowledgeIndex } from './commands/knowledge/record-index';
 export {
   correctKnowledgeTranscript,
@@ -1172,7 +1181,7 @@ export type {
   IndexKnowledgeOutcome,
   RecordingTranscriber,
 } from './knowledge/index-file';
-export { knowledgeQueryVector } from './knowledge/search';
+export { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from './knowledge/search';
 export {
   bumpPlaybookVersion,
   PLAYBOOK_VERSION_KEY,

@@ -1,7 +1,7 @@
 import type { LeadPageDto, SizingDto } from '@shakti/contracts';
 import type { RefObject } from 'react';
 import type { LeadPageTab } from '../../screens/lead-page';
-import type { useCallLogging } from '../converting/use-call-logging';
+import type { useCallLogging } from '../calling/use-call-logging';
 import type { LeadQuestion } from './lead-questions';
 
 /**

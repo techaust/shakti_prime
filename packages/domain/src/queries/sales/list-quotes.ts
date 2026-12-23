@@ -15,6 +15,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { customerReadIn } from '../crm/customer-read-in';
 import {
   afterCursor,
   keysetOrder,
@@ -234,6 +235,7 @@ export function quoteSearchQuery(ctx: QuoteListContext, input: { q: string; limi
         inArray(q.id, sql`(select app.quote_search_ids(${input.q}, 200))`),
         inArray(q.entityId, [...ctx.entityIds]),
         ilike(q.quoteNo, containsPattern(input.q)),
+        customerReadIn(q.accountId, q.entityId),
       ),
     )
     .orderBy(sql`lower(${q.quoteNo}) = lower(${input.q}) desc`, desc(q.createdAt), desc(q.id))

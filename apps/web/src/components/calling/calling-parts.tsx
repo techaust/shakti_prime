@@ -14,6 +14,7 @@ import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatDateTime, formatPhone } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { useQuery, type CommandFailure } from '../screens/use-command';
+import type { UnsavedCall } from './use-call-logging';
 
 // The parts the Cold Caller workspace and the Lead Converter workspace share: a titled panel, a
 // key hint, the number to dial, the outcome buttons and the sentence a saved call gets.
@@ -48,12 +49,15 @@ export function DialNumber({
   shown,
   failure,
   pending,
+  leaving,
   onShow,
 }: {
   lead: CallLeadDto;
   shown: string | undefined;
   failure: CommandFailure | undefined;
   pending: boolean;
+  /** Another lead is on its way: the number of the one being left is not asked for. */
+  leaving: boolean;
   onShow: () => void;
 }) {
   const t = useTranslations('calling.lead');
@@ -64,7 +68,13 @@ export function DialNumber({
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-text-muted">{t('phoneEnding', { last4: lead.phoneLast4 })}</span>
         {lead.consentWithdrawn ? null : (
-          <Button size="sm" variant="secondary" pending={pending} onClick={onShow}>
+          <Button
+            size="sm"
+            variant="secondary"
+            pending={pending}
+            disabled={leaving}
+            onClick={onShow}
+          >
             {t('showNumber')} <Key>{keys('dial')}</Key>
           </Button>
         )}
@@ -142,6 +152,54 @@ export function Outcomes({
       ) : null}
     </Panel>
   );
+}
+
+/**
+ * The calls that were not saved on leads other than the open one, each by its customer's name: the
+ * answer came after the caller had gone on. Each stays until its call is saved or it is closed. A
+ * save whose answer never came may have been kept, so that one asks the caller to check first.
+ */
+export function UnsavedCalls({
+  calls,
+  onOpen,
+  onClose,
+}: {
+  calls: readonly UnsavedCall[];
+  onOpen: (call: UnsavedCall) => void;
+  onClose: (opportunityId: string) => void;
+}) {
+  const t = useTranslations('calling.unsaved');
+  const common = useTranslations('common');
+  return calls.map((call) => (
+    <div
+      key={call.opportunityId}
+      className="border-danger bg-surface flex min-w-0 flex-col gap-2 rounded-md border p-3 text-sm"
+    >
+      <p role="alert" className="break-words">
+        {t(call.failure.error === 'internal' ? 'unsure' : 'refused', { name: call.customerName })}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            onOpen(call);
+          }}
+        >
+          {t('open')}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            onClose(call.opportunityId);
+          }}
+        >
+          {common('close')}
+        </Button>
+      </div>
+    </div>
+  ));
 }
 
 /** What a saved call did, in words, for the toast. */

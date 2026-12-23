@@ -12,27 +12,15 @@ import { PhoneSort } from '@shakti/ui/phone-sort';
 import { Question } from '@shakti/ui/question';
 import { RadioField } from '@shakti/ui/radio-field';
 import { Switch } from '@shakti/ui/switch';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import type { DesignCopy } from './component-gallery';
-
-type Copy = DesignCopy['controls'];
-
-function Shelf({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <h3 className="text-text-muted text-body font-semibold">{title}</h3>
-      <div className="bg-surface border-border flex min-w-0 flex-col gap-5 rounded-lg border p-4">
-        {children}
-      </div>
-    </div>
-  );
-}
+import { Shelf } from './shelf';
 
 /**
  * The shared parts a person works, in one theme of the design preview (docs/08-design-system.md §6).
  * Nothing here is saved: each keeps its state on the page, so its every state can be seen.
  */
-export function ControlsGallery({ panel, copy }: { panel: string; copy: Copy }) {
+export function ControlsGallery({ panel, copy }: { panel: string; copy: DesignCopy['controls'] }) {
   const [copyToo, setCopyToo] = useState(true);
   const [paid, setPaid] = useState<'cash' | 'loan'>('loan');
   const [period, setPeriod] = useState<'day' | 'week' | 'month'>('week');
