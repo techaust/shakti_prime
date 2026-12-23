@@ -92,7 +92,11 @@ test.describe('as the Project Manager, a drafted project', () => {
     await installation.getByRole('button', { name: 'Cancel' }).click();
     await expect(installation).toBeHidden();
 
-    // On hold with a reason, then resumed.
+    // On hold with a reason, then resumed. The steps marked done above can leave the page scrolled
+    // down, where the masked times of the steps would lie across the dialog in its picture.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     await page.getByRole('button', { name: 'Put on hold' }).click();
     const hold = page.getByRole('dialog', { name: `Put ${projectNo} on hold` });
     await expect(hold).toBeVisible();
