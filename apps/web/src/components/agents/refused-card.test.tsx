@@ -33,6 +33,7 @@ function suggestion(refusalReason: string | null): InboxItemDto {
     refusalReason,
     visitEnded: false,
     project: null,
+    answers: null,
     summary: [],
     fields: [],
     segment: null,
