@@ -8,7 +8,7 @@ import type {
   OrderWithoutPricesDto,
   ReservationListDto,
 } from '@shakti/contracts';
-import { Button, DataGrid, StatusBadge, type DataGridColumn } from '@shakti/ui';
+import { Button, CardList, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -52,35 +52,6 @@ export function OrderWithoutPricesScreen({
   children?: ReactNode;
 }) {
   const t = useTranslations('orders');
-  const columnWords = useTranslations('quotes.page.lineColumns');
-  const stockWords = useTranslations('holds.availability');
-  const byPosition = availabilityByPosition(availability);
-  const columns: DataGridColumn<OrderLineWithoutPricesDto>[] = [
-    {
-      id: 'item',
-      header: columnWords('item'),
-      primary: true,
-      cell: (l) => (
-        <span className="flex flex-col">
-          <span className="break-words">{l.description}</span>
-          <span className="text-text-muted text-xs font-normal">{l.sku}</span>
-        </span>
-      ),
-    },
-    {
-      id: 'quantity',
-      header: columnWords('quantity'),
-      numeric: true,
-      cell: (l) => plainQuantity(l.qty),
-    },
-  ];
-  if (availability !== undefined) {
-    columns.push({
-      id: 'stock',
-      header: stockWords('column'),
-      cell: (l) => <AvailabilityValue line={byPosition.get(l.position)} />,
-    });
-  }
   const details: [string, ReactNode][] = [
     [t('columns.company'), company],
     [
@@ -135,13 +106,7 @@ export function OrderWithoutPricesScreen({
           </ul>
         </section>
       )}
-      <DataGrid
-        caption={t('page.linesCaption')}
-        columns={columns}
-        rows={order.lines}
-        rowKey={(l) => l.id}
-        empty={null}
-      />
+      <Items lines={order.lines} availability={availability} />
       {stock === undefined || order.state === 'draft' || order.state === 'cancelled' ? null : (
         <ReservationsPanel
           entityId={order.entityId}
@@ -154,5 +119,84 @@ export function OrderWithoutPricesScreen({
       )}
       {children}
     </Page>
+  );
+}
+
+/** The items and quantities to pack: a table, and a card per line on a phone. */
+function Items({
+  lines,
+  availability,
+}: {
+  lines: readonly OrderLineWithoutPricesDto[];
+  availability: LineAvailabilityDto | undefined;
+}) {
+  const caption = useTranslations('orders.page')('linesCaption');
+  const t = useTranslations('quotes.page.lineColumns');
+  const stock = useTranslations('holds.availability');
+  const byPosition = availabilityByPosition(availability);
+  const inStock = (line: OrderLineWithoutPricesDto) => (
+    <AvailabilityValue line={byPosition.get(line.position)} />
+  );
+  const name = (line: OrderLineWithoutPricesDto) => (
+    <>
+      <span className="block break-words">{line.description}</span>
+      <span className="text-text-muted block text-xs font-normal">{line.sku}</span>
+    </>
+  );
+  return (
+    <>
+      <CardList
+        label={caption}
+        items={lines.map((line) => ({
+          key: line.id,
+          title: name(line),
+          fields: [
+            { id: 'position', label: t('position'), value: line.position, numeric: true },
+            { id: 'quantity', label: t('quantity'), value: plainQuantity(line.qty), numeric: true },
+            ...(availability === undefined
+              ? []
+              : [{ id: 'stock', label: stock('column'), value: inStock(line) }]),
+          ],
+        }))}
+      />
+      <div
+        role="region"
+        aria-label={caption}
+        tabIndex={0}
+        className="border-border hidden overflow-x-auto rounded-lg border md:block"
+      >
+        <table className="w-full border-collapse text-sm">
+          <caption className="sr-only">{caption}</caption>
+          <thead className="bg-surface-2 text-text-muted text-left">
+            <tr>
+              <th scope="col" className="px-3 py-2 font-medium">
+                {t('position')}
+              </th>
+              <th scope="col" className="px-3 py-2 font-medium">
+                {t('item')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">
+                {t('quantity')}
+              </th>
+              {availability === undefined ? null : (
+                <th scope="col" className="px-3 py-2 font-medium">
+                  {stock('column')}
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line) => (
+              <tr key={line.id} className="border-border border-t align-top">
+                <td className="px-3 py-2 tabular-nums">{line.position}</td>
+                <td className="px-3 py-2">{name(line)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{plainQuantity(line.qty)}</td>
+                {availability === undefined ? null : <td className="px-3 py-2">{inStock(line)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
