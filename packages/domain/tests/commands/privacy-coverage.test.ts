@@ -16,6 +16,7 @@ import {
   type PrivacyFixtureRows,
   type PrivacySubjectsFixture,
   privacyRowKey,
+  seedCustomerPair,
   seedPrivacySharedCustomer,
   seedPrivacySubjects,
   stageId,
@@ -24,6 +25,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { mergeCustomers } from '../../src/commands/crm/merges';
 import { privacyExportRecords, recordPrivacyExport } from '../../src/commands/privacy/export';
 import {
   erasePrivacyRequest,
@@ -125,6 +127,18 @@ interface Answer {
 }
 
 /**
+ * A kept row without what an erasure writes on a customer it keeps: the mark that no merge touches
+ * it again, and who wrote it when.
+ */
+function unmarked(name: string, row: Record<string, unknown> | undefined) {
+  if (name !== 'accounts' || row === undefined) return row;
+  const left = { ...row };
+  for (const key of ['erasure_reached_at', 'updated_at', 'updated_by'])
+    Reflect.deleteProperty(left, key);
+  return left;
+}
+
+/**
  * The problems of one side of one entry, on the fixture's rows before and after the erasure:
  * an empty list when the entry is proved.
  */
@@ -183,8 +197,11 @@ function check(
         }
         break;
       case 'kept':
-        if (JSON.stringify(old) !== JSON.stringify(row)) {
+        if (JSON.stringify(unmarked(name, old)) !== JSON.stringify(unmarked(name, row))) {
           problems.push(`${name}: kept row ${key} changed`);
+        }
+        if (name === 'accounts' && row?.erasure_reached_at == null) {
+          problems.push(`${name}: kept row ${key} does not say an erasure reached it`);
         }
         if (
           !answer.kept.some(
@@ -679,5 +696,83 @@ describe('a customer erased whole', () => {
       marked.map((f) => [f.id, f.entity_id]).sort(),
     );
     expect(given.some((f) => f.entityId === 2)).toBe(true);
+  });
+});
+
+/**
+ * A customer erased after others were joined into it, one through another (docs/runs/phase7/
+ * fu-joined-customers.md): the register holds for the rows of every one of them, on the same
+ * checks as a customer erased alone.
+ */
+describe('a customer two others were joined into, one through the other', () => {
+  /** A referral partner is never joined into another customer, so none of these has the rows. */
+  const PARTNER_ONLY = new Set([
+    'referral_partners',
+    'commission_rules',
+    'commission_accruals',
+    'incentive_accruals',
+  ]);
+
+  it('is erased with them, as the register says', async () => {
+    const one = await seedCustomerPair();
+    const two = await seedCustomerPair();
+    const join = (kept: string, merged: string) =>
+      run(exec, mergeCustomers, { entityId: 1, keptAccountId: kept, mergedAccountId: merged });
+    // The first into the second, then the second into the customer who asks.
+    await join(one.kept.accountId, one.merged.accountId);
+    await join(two.kept.accountId, one.kept.accountId);
+    const chain = [two.kept, one.kept, one.merged];
+    const control = two.merged;
+    const tables: Record<string, PrivacyFixtureRows> = {};
+    for (const table of new Set(chain.flatMap((c) => Object.keys(c.rows)))) {
+      tables[table] = {
+        key: privacyRowKey(table),
+        subject: chain.flatMap((c) => c.rows[table] ?? []),
+        control: control.rows[table] ?? [],
+      };
+    }
+    // A link of a person to a customer is keyed by the customer, which a join changes: the links
+    // are read below, by person.
+    const linked = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from account_contacts
+         where account_id = ${two.kept.accountId}
+           and contact_id = any (${chain.map((c) => c.contactId)}::uuid[])`,
+    );
+    expect(linked[0]?.n).toBe(3);
+
+    const before = await snapshot(tables);
+    const requestId = await inHand('erasure', { kind: 'lead', id: two.kept.leadId });
+    const done = await run<{ erasure: Answer }>(exec, erasePrivacyRequest, {
+      entityId: 1,
+      requestId,
+      confirm: true,
+    });
+    const after = await snapshot(tables);
+    const erasedFiles = new Set((await erasedFilesOf(requestId)).map((f) => f.id));
+    const problems: string[] = [];
+    for (const { marker } of chain) {
+      for (const entry of PRIVACY_COVERAGE) {
+        if (entry.customer === undefined || entry.customer.fate === 'byPurpose') continue;
+        if (PARTNER_ONLY.has(entry.table) || entry.table === 'account_contacts') continue;
+        problems.push(
+          ...check(
+            entry.table,
+            entry.customer,
+            tables[entry.table],
+            before,
+            after,
+            done.erasure,
+            marker,
+          ),
+        );
+      }
+      problems.push(
+        ...checkFiles('customer', tables, before, after, done.erasure, marker, erasedFiles),
+      );
+    }
+    expect([...new Set(problems)]).toEqual([]);
+    // Each is kept with its own name, for the orders printed with it.
+    expect(done.erasure.kept.find((k) => k.record === 'customer')?.count).toBe(3);
   });
 });

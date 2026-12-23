@@ -136,3 +136,6 @@ export const WHATSAPP_BUTTON_KINDS = [
   'quick_reply',
   'url',
 ] as const satisfies readonly WhatsAppTemplateButton['kind'][];
+
+/** What the server answers for an amount the reader is not told (`HIDDEN_AMOUNT`). */
+export const HIDDEN_AMOUNT_MARK = '\uE000';

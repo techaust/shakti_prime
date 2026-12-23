@@ -680,7 +680,7 @@
     "po_self_approval": "You drafted this purchase order, so someone else must approve it.",
     "po_lines_incomplete": "Every line needs its rate, and its item a GST rate, before the order is approved.",
     "po_lines_missing": "Add at least one line to the purchase order.",
-    "po_approval_limit": "This order’s total with GST is above your approval limit. An Executive must approve it.",
+    "po_approval_limit": "This order’s total with GST is at or above your approval limit. An Executive must approve it.",
     "goods_receipt_line_unknown": "One of the lines is not on this purchase order. Refresh the page and try again.",
     "goods_receipt_over_order": "More is entered than the order still expects. Check the quantity received.",
     "goods_receipt_bin_unusable": "Choose a receiving, storage or quarantine bin at the order’s hub.",
@@ -705,7 +705,7 @@
     "schedule_conflict": "This visit clashes with another booking or someone's time away. Give a reason to book it anyway, or choose another time.",
     "slot_missing": "We couldn't find this visit. It may have been cancelled, or belong to another company.",
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
-    "slot_project_not_active": "Visits can only be booked for a project in progress. Resume the project first.",
+    "slot_project_not_active": "Visits can only be booked for a project in progress.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
     "slot_not_started": "A visit can be marked done only once it has started.",
@@ -1029,7 +1029,15 @@
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
     "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company.",
-    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements."
+    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
+    "knowledge_file_archived": "This file is archived, and it was added from a company you are not looking at now. Choose All companies at the top, or ask someone in that company to open it.",
+    "package_labels_deleted": "This label sheet was deleted 30 days after it was printed. Print it again from its record.",
+    "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
+    "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
+    "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
+    "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
+    "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
+    "visit_reply_project_ended": "This reply is about a visit to a project that has ended, so it was not sent. Write to the customer yourself if they still wait for an answer."
   },
   "auth": {
     "signIn": {
@@ -2101,6 +2109,51 @@
         "agro": "Agro Solar Hub",
         "waiting": "Waiting for payment",
         "mine": "My orders"
+      },
+      "limits": "Against a limit or a goal",
+      "limit": {
+        "credit": "Credit used",
+        "creditText": "₹4,44,56,789 of {of}",
+        "owes": "Owes now",
+        "since": "Orders since",
+        "sinceText": "₹3,20,00,000",
+        "travel": "Travel this month",
+        "travelText": "₹11,200 of ₹10,000",
+        "travelOver": "₹1,200 over the limit",
+        "calls": "Calls today",
+        "callsText": "12 of 30",
+        "callsBehind": "Behind",
+        "visits": "Visits this week",
+        "visitsText": "9 of 8",
+        "visitsMet": "Goal met",
+        "mark": "The mark shows where a person should be by now."
+      },
+      "folds": "Folded away",
+      "fold": {
+        "link": "See July 2025",
+        "rates": "Earlier rates",
+        "count": "2",
+        "july": "From 01-07-2025: ₹52,400",
+        "april": "From 01-04-2025: ₹49,900",
+        "open": "How the price is made",
+        "openDetail": "The list price of the day the quote is made."
+      },
+      "beside": "A list beside the chosen item",
+      "besideRow": {
+        "list": "Replies to decide",
+        "listIn": "Replies to decide, {theme}",
+        "label": "Reply for {village}",
+        "back": "All replies",
+        "nothing": "Choose a reply to read it here.",
+        "chomu": "Chomu",
+        "chomuAsks": "Asks when the pump comes",
+        "chomuReply": "The pump leaves on Tuesday and reaches Chomu the same day.",
+        "bassi": "Bassi",
+        "bassiAsks": "Asks for the price of 5 HP",
+        "bassiReply": "A 5 HP pump for your borewell needs a short visit first.",
+        "ramdev": "Shri Ramdev Ji Ki Dhani",
+        "ramdevAsks": "Wants to change the visit",
+        "ramdevReply": "We can come on Friday morning in place of Thursday."
       }
     },
     "controls": {
@@ -2153,7 +2206,65 @@
       "failedName": "The orders did not open",
       "failedDetail": "Check your connection and try again.",
       "failedCode": "If it stays like this, give the code 7F3A to the office.",
-      "tryAgain": "Try again"
+      "tryAgain": "Try again",
+      "sorting": "Sorting a small table",
+      "sortCaption": "Callers this week",
+      "sortBy": "Sort by",
+      "caller": "Caller",
+      "late": "Late calls",
+      "done": "Calls made",
+      "sortMost": "most first",
+      "sortLeast": "fewest first",
+      "sortAz": "A to Z",
+      "sortZa": "Z to A",
+      "callerNorth": "North desk",
+      "callerSouth": "South desk",
+      "callerDealers": "Dealer desk",
+      "finding": "A search box with suggestions",
+      "find": "Add an item",
+      "findHint": "Write two letters or more. Write \"lost\" to see a search that fails, \"slow\" for one that takes its time.",
+      "findList": "Items",
+      "findWaiting": "Looking for items",
+      "findNothing": "No item has that name or code. Try a shorter word.",
+      "findFailed": "The search did not work. Check your connection.",
+      "findFound": "{count} items. Write more to narrow the list.",
+      "findFoundOne": "1 item",
+      "found": "Added: {item}",
+      "itemPump5": "Submersible pump, 5 HP",
+      "itemPump5Code": "SP-05",
+      "itemPump7": "Submersible pump, 7.5 HP",
+      "itemPump7Code": "SP-07",
+      "itemSurface": "Surface pump, 3 HP",
+      "itemSurfaceCode": "SF-03",
+      "itemPanel": "Solar panel, 540 W",
+      "itemPanelCode": "PV-540",
+      "itemStarter": "Pump starter",
+      "itemStarterCode": "ST-11",
+      "itemSet": "Submersible pump set for a 6 inch borewell, 15 HP, with starter and 50 m of cable",
+      "itemSetCode": "SPS-15-6-CABLE-50",
+      "itemSlow": "Slow start pump controller",
+      "itemSlowCode": "PC-20",
+      "waiting": "Something not sent yet",
+      "sendReply": "Send the reply",
+      "goes": "The reply goes in {seconds} seconds",
+      "goesLast": "The reply goes in 1 second",
+      "goesHint": "The clock stands still while you are here.",
+      "undo": "Undo",
+      "sent": "The reply is on its way.",
+      "needs": "A question that needs one thing",
+      "ready": "Mark it ready",
+      "readyAsk": "Is dispatch D-0451 ready?",
+      "readyDetail": "The driver is told once it is marked.",
+      "readyNo": "Not yet",
+      "weight": "Weight of the packages",
+      "weightHint": "In kg, with the packing.",
+      "weightMissing": "Write the weight first.",
+      "swap": "Send another item",
+      "swapAsk": "Which item goes in its place?",
+      "swapDetail": "The order keeps its price.",
+      "swapNo": "Keep the item",
+      "swapItem": "The new item",
+      "swapMissing": "Choose an item from the list."
     },
     "viewForm": "A form",
     "form": {
@@ -2180,7 +2291,8 @@
       "cancel": "Undo changes",
       "save": "Save changes",
       "saved": "Your changes are saved until you leave this page."
-    }
+    },
+    "viewMore": "More shared parts"
   },
   "errorPage": {
     "title": "Something went wrong on our side",
@@ -2312,7 +2424,8 @@
       "viewUpdated": "{name} now shows what you see.",
       "viewRenamed": "The view is now called {name}.",
       "viewDeleted": "{name} is deleted."
-    }
+    },
+    "notNow": "Not now"
   },
   "companies": {
     "title": "Companies",
@@ -3445,7 +3558,9 @@
       "surplusUnhold": "Leftover stock taken off a dispatch",
       "surplusScrap": "Leftover stock written off",
       "inventoryReportExport": "Stock report downloaded",
-      "chiefBriefingRecord": "Morning briefing written"
+      "chiefBriefingRecord": "Morning briefing written",
+      "packageLabelsExpired": "Package label file removed from storage",
+      "knowledgeFileView": "Knowledge Vault file opened"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -4199,7 +4314,15 @@
       "withValues": "Values included",
       "briefingDate": "Briefing for",
       "checks": "Checks read",
-      "narrativeLength": "Length of the summary"
+      "narrativeLength": "Length of the summary",
+      "movedOrders": "Orders moved",
+      "movedPayments": "Payments moved",
+      "movedLoans": "Loans moved",
+      "movedProjects": "Projects moved",
+      "movedDocuments": "Papers moved",
+      "movedIdentityDocuments": "Identity papers moved",
+      "movedProducts": "Products moved",
+      "movedClaims": "Warranty claims moved"
     },
     "values": {
       "percent": "{value}%",
@@ -5643,7 +5766,8 @@
       "readOnly": "You can see this customer through your leads. Ask the person who looks after them to change their details.",
       "tier": "Price tier",
       "tierNone": "Not set",
-      "setTier": "Set price tier"
+      "setTier": "Set price tier",
+      "readOnlyNoLeads": "You can see this customer but not change their details. Ask the person who looks after them to change anything."
     },
     "contacts": {
       "sectionTitle": "Contacts",
@@ -5822,7 +5946,8 @@
       "sectionTitle": "Orders",
       "empty": "No orders for this customer in this company yet.",
       "summary": "{total}, made on {date}",
-      "new": "New dealer order"
+      "new": "New dealer order",
+      "madeOn": "Made on {date}"
     }
   },
   "integrations": {
@@ -6108,7 +6233,8 @@
       "discom_pack_pdf": "Pack for the electricity company",
       "handover_kit_pdf": "Handover kit",
       "role_guide": "One-page guide",
-      "salary_sheet": "Salary sheet for the CA"
+      "salary_sheet": "Salary sheet for the CA",
+      "package_label_sheet": "Package labels to print"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -7191,6 +7317,11 @@
       "addOwnPhone": "Add it on your profile",
       "turnedOff": "Calling from the screen is turned off for this company.",
       "dialByHand": "Press Show number, dial it on your own phone, then choose the outcome to save the call."
+    },
+    "unsaved": {
+      "refused": "The call with {name} was not saved. Open the lead to see why.",
+      "unsure": "The call with {name} may not be saved. Open the lead and check its recent activity. If the call is missing, save it again.",
+      "open": "Open lead"
     }
   },
   "duplicates": {
@@ -7241,7 +7372,7 @@
     "dialog": {
       "customerTitle": "Merge customers",
       "leadTitle": "Merge leads",
-      "customerIntro": "Choose the customer to keep. Everything recorded for the other customer moves to it, and the other customer is closed. You can undo this from the kept customer's page.",
+      "customerIntro": "Choose the customer to keep. The other customer's leads, orders, payments, projects, documents and products move to it, and the other customer is closed. You can undo this from the kept customer's page.",
       "leadIntro": "Choose the lead to keep. The other lead's open tasks and tags move to it, and the other lead is closed. Its history stays with the customer. If only the other lead came from a referral partner, the partner moves to the kept lead.",
       "leadIntroKeepOpen": "You keep the open lead, because it's the one being worked on. The lead set to follow up later is closed, and its open tasks and tags move to the open lead. Its history stays with the customer. If only the closed lead came from a referral partner, the partner moves to the open lead.",
       "keepLegend": "Which one to keep",
@@ -7255,12 +7386,19 @@
         "tasks": "Tasks",
         "tags": "Tags",
         "consents": "Consents",
-        "activities": "History entries"
+        "activities": "History entries",
+        "quotes": "Quotes",
+        "orders": "Orders",
+        "projects": "Projects",
+        "documents": "Documents",
+        "products": "Products",
+        "claims": "Warranty claims"
       },
       "submitCustomers": "Merge customers",
       "submitLeads": "Merge leads",
       "mergedToast": "Customers merged.",
-      "leadsMergedToast": "Leads merged."
+      "leadsMergedToast": "Leads merged.",
+      "movesNote": "These numbers count what you can see. Anything you can't see moves too."
     },
     "state": {
       "open": "Open",
@@ -7501,7 +7639,7 @@
       "intro": "Suggestions from the agents and enquiries passed to you, waiting for you. Nothing changes until you act on one.",
       "caption": "Suggestions waiting for a decision",
       "empty": "Nothing is waiting for you.",
-      "keys": "Keys: J and K move between suggestions. A approves, E opens Edit and R rejects a suggestion that needs approval. O opens the customer and D dismisses a suggestion for you to act on yourself or marks an enquiry passed to you as done.",
+      "keys": "Keys: J and K move between suggestions. On a suggestion that needs approval, A approves, E opens Edit and R rejects. On one for you to act on yourself, O opens the customer and D dismisses it. On an enquiry passed to you, D marks it as done. A, R and D ask you first.",
       "actYourself": "For you to act on yourself. Nothing is carried out from here.",
       "summary": {
         "assigneeId": "Task for",
@@ -7563,7 +7701,21 @@
         "missing": "Papers still needed",
         "trip": "Trip from the visit before",
         "minutes": "{count, plural, one {# minute} other {# minutes}}"
-      }
+      },
+      "bodyHelper": "The customer gets these words on WhatsApp. Up to {max} characters.",
+      "answers": "Customer wrote",
+      "answersFile": "A picture or file",
+      "ask": {
+        "approveTitle": "Approve this suggestion?",
+        "approveIntro": "{suggestion}. It is carried out as soon as you approve.",
+        "rejectTitle": "Reject this suggestion?",
+        "rejectIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
+        "dismissTitle": "Dismiss this suggestion?",
+        "dismissIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
+        "doneTitle": "Mark this as done?",
+        "doneIntro": "{work}. It leaves your inbox."
+      },
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Write to the customer yourself if they still wait for an answer."
     },
     "voice": {
       "heading": "Talk to Shakti",
@@ -8091,7 +8243,9 @@
       "correctedOn": "Corrected on",
       "transcribing": "The recording is being turned into text. The transcript shows here when it is ready.",
       "readingAgain": "This transcript is being read again for search. You can correct it once that is done.",
-      "noTranscript": "There is no transcript yet. The reason is shown above."
+      "noTranscript": "There is no transcript yet. The reason is shown above.",
+      "open": "Open file",
+      "download": "Download file"
     }
   },
   "notifications": {
@@ -8283,7 +8437,8 @@
       "sendTemplate": "Send template",
       "sent": "Your message is on its way.",
       "takenOver": "You now answer this chat.",
-      "givenBack": "The assistant drafts replies in this chat again."
+      "givenBack": "The assistant drafts replies in this chat again.",
+      "anAmount": "an amount"
     },
     "draft": {
       "heading": "Reply drafted by the assistant",
@@ -8299,7 +8454,8 @@
       "discarded": "The draft was set aside. Write your own reply if the customer needs one.",
       "drafted": "Drafted {when}",
       "suggestHelper": "The assistant only suggests this reply. Nothing goes to the customer from here. Decide on it in your Agent Inbox.",
-      "openInbox": "Open the Agent Inbox"
+      "openInbox": "Open the Agent Inbox",
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Discard it, and write to the customer yourself if they still wait for an answer."
     },
     "visitOffers": {
       "label": "Visit times offered by the assistant",
@@ -8513,7 +8669,8 @@
       "holdLifted": "The dealer's credit is in order now, so this order can be confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel the order",
-      "cancelled": "Order cancelled."
+      "cancelled": "Order cancelled.",
+      "goesTo": "Goes to"
     },
     "release": {
       "title": "Release the credit hold",
@@ -8523,7 +8680,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If no step of its project is done, the project and its visits still to come are cancelled too, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -8573,7 +8730,17 @@
     "clearSearch": "Show all",
     "emptySearch": "No orders have a number like this. Check the number and try again.",
     "searchTooShort": "Type at least 2 characters of the order number.",
-    "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one."
+    "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one.",
+    "waits": {
+      "heading": "What this order waits for",
+      "confirmation": "The order is not confirmed yet. The goods can be sent once it is.",
+      "credit": "The order is held for the customer's credit. Ask Accounts about it. It can be confirmed once the credit is in order, or an Executive releases it.",
+      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it.",
+      "loan": "The customer's loan has not reached the agreed stage. The goods can leave once it has.",
+      "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
+      "stock": "Some of the goods are not in stock yet. The items below show which."
+    },
+    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders."
   },
   "dealerCredit": {
     "title": "Dealer credit",
@@ -8921,7 +9088,7 @@
     "review": {
       "heading": "Review",
       "nothingChosen": "Choose a rule to review it.",
-      "keys": "Keys: J for the next rule, K for the one before, A to approve.",
+      "keys": "Keys: J for the next rule, K for the one before, A to approve. A asks you first.",
       "source": "Where it comes from",
       "sourceFile": "From the Knowledge Vault file {title}",
       "sourceGone": "This part of the file is no longer in the Knowledge Vault.",
@@ -9007,6 +9174,10 @@
       "retired": "Rule retired.",
       "settled": "Clash settled.",
       "drafted": "{count, plural, =0 {The file states no rule we could draft.} one {# draft rule added.} other {# draft rules added.}}"
+    },
+    "approveDialog": {
+      "title": "Approve this rule?",
+      "intro": "Staff and the assistants follow {title} as soon as you approve."
     }
   },
   "leadSources": {
@@ -9694,7 +9865,7 @@
       "caption": "{state} purchase orders",
       "empty": "No purchase orders are {state} for this company.",
       "alertsTitle": "{count, plural, one {# reorder draft to check} other {# reorder drafts to check}}",
-      "alertsIntro": "Stock of these items fell below its reorder level. Each draft lists the quantities from the preferred vendor; add the rates and send it for approval.",
+      "alertsIntro": "Stock of these items fell below its reorder level. Each draft lists the quantities from the preferred vendor. Open it and choose Change draft to add the rates; then it can be approved.",
       "alertLine": "{number} to {vendor} for {hub}, {lines, plural, one {# line} other {# lines}}",
       "noDate": "Not set",
       "overdue": "Overdue",
@@ -9780,7 +9951,20 @@
       "emailTo": "Send to",
       "emailContact": "{name} ({email})",
       "emailConfirm": "Send email",
-      "emailed": "Purchase order {number} sent. Its PDF is on its way by email."
+      "emailed": "Purchase order {number} sent. Its PDF is on its way by email.",
+      "approveTitle": "Approve purchase order {number}",
+      "approveIntro": "This order is to {vendor}, for {total} with GST. Once approved, its lines can no longer change.",
+      "approveConfirm": "Approve order",
+      "sentTitle": "Mark purchase order {number} sent",
+      "sentIntro": "This order is to {vendor}. Mark it sent once the vendor has it. No email goes from here.",
+      "sentIntroTotal": "This order is to {vendor}, for {total} with GST. Mark it sent once the vendor has it. No email goes from here.",
+      "needsRates": "Every line needs its rate, and its item a GST rate, before this order can be approved.",
+      "needsOther": "You drafted this order, so someone else must approve it: an Executive, or another person who may approve purchase orders.",
+      "needsExecutive": "This order’s total with GST is at or above your approval limit, so an Executive must approve it.",
+      "needsApprover": "An Executive, or another person who may approve purchase orders, must approve this order before it goes to the vendor.",
+      "bar": "Actions for purchase order {number}",
+      "changed": "The order changed while this page was open. Check its lines before you go on.",
+      "movedOn": "This order changed while the page was open. The page now shows where it stands."
     },
     "orderForm": {
       "createTitle": "New purchase order",
@@ -9816,7 +10000,20 @@
       "saveSubmit": "Save changes",
       "back": "Back",
       "created": "Purchase order {number} saved as a draft.",
-      "saved": "Purchase order {number} saved."
+      "saved": "Purchase order {number} saved.",
+      "createIntroAll": "An order of one company to one vendor, for one hub.",
+      "company": "Company",
+      "chooseCompany": "Choose a company",
+      "companyMissing": "Choose the company this order is for.",
+      "vendorMissing": "Choose the vendor.",
+      "chooseHub": "Choose a hub",
+      "hubMissing": "Choose the hub the goods go to.",
+      "vendorTitle": "Change the vendor",
+      "vendorIntro": "{count, plural, one {The line you added is removed, because each vendor supplies its own items.} other {The # lines you added are removed, because each vendor supplies its own items.}}",
+      "vendorConfirm": "Change vendor",
+      "leaveTitle": "Leave without saving",
+      "leaveIntro": "What you entered on this order is not saved yet, and it is lost if you leave.",
+      "leaveConfirm": "Leave"
     },
     "receive": {
       "title": "Receive goods",
@@ -9842,7 +10039,15 @@
       "posted": "Goods received under {number}.",
       "certificate": "DCR certificate number",
       "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page.",
-      "certificateWrongPattern": "{code} does not look like a DCR certificate number"
+      "certificateWrongPattern": "{code} does not look like a DCR certificate number",
+      "toCome": "{left} still to come, of {ordered} ordered.",
+      "countFirst": "Enter how many came in, then scan each serial.",
+      "countMissing": "Enter how many of {item} came in.",
+      "qtyWrong": "What came in of {item} is a number, with up to three decimals.",
+      "over": "{item} is {over} more than the order still expects. Count it again, and enter no more than is still to come.",
+      "shortTitle": "Less came in than was ordered",
+      "shortIntro": "Check the count. What is short stays on the order, and is received when it comes.",
+      "shortLine": "{item}: {came} came in, {expected} expected, {short} short"
     },
     "receipts": {
       "title": "Goods received",
@@ -10169,7 +10374,11 @@
       "save": "Save rule",
       "saved": "Reorder rule saved.",
       "remove": "Remove",
-      "removeLabel": "Remove the rule for {hub}"
+      "removeLabel": "Remove the rule for {hub}",
+      "removeTitle": "Remove this reorder rule",
+      "removeIntro": "{hub} stops being checked for this item, so no purchase order is drafted for it when stock runs low. Orders already drafted stay.",
+      "removeConfirm": "Remove rule",
+      "removed": "Reorder rule removed."
     },
     "counts": {
       "title": "Stock counts",
@@ -10339,20 +10548,24 @@
           "serialNote": "Why {serial} is missing (optional)",
           "serialNoteInvalid": "Write 3 to 300 characters, or leave it empty.",
           "submit": "Post count",
-          "posted": "Count posted. The stock now matches what was counted."
+          "posted": "Count posted. The stock now matches what was counted.",
+          "confirmTitle": "Post this count now",
+          "confirmIntro": "{count, plural, =0 {No line changes stock: everything counted matches the records.} one {# line changes stock. This cannot be undone.} other {# lines change stock. This cannot be undone.}}"
         },
         "cancel": {
           "open": "Cancel count",
           "title": "Cancel this count",
-          "intro": "Nothing will move. Counters can no longer count it.",
+          "intro": "Nothing will move. Counters can no longer count it, and anything already counted is lost.",
           "reason": "Reason",
           "reasonHelper": "3 to 300 characters.",
           "reasonInvalid": "Write 3 to 300 characters.",
           "submit": "Cancel count",
-          "keep": "Keep count",
           "cancelled": "Count cancelled."
         }
-      }
+      },
+      "cancelCount": "Cancel count",
+      "cancelFor": "Cancel count: {hub}",
+      "cancelMovedOn": "This count is no longer waiting to start. The list now shows where it stands."
     }
   },
   "warranty": {
@@ -10685,7 +10898,7 @@
       "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
       "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
       "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
-      "visitEnded": "This project has ended, but its visits stay until they are cancelled on the visit schedule.",
+      "visitEnded": "{count, plural, one {This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going.} other {This project has ended, but these visits are still on the visit schedule. Cancel them there if nobody is going.}}",
       "visitNone": "No visit is booked.",
       "visitSomeone": "someone"
     },
@@ -10728,13 +10941,13 @@
     },
     "dialogs": {
       "holdTitle": "Put {projectNo} on hold",
-      "holdIntro": "Say why the work is waiting. Everyone on the project sees it.",
+      "holdIntro": "Say why the work is waiting. Everyone on the project sees it. The project keeps its visits while it is on hold.",
       "reason": "Reason",
       "reasonHelper": "Up to 300 characters.",
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project, unless the order is cancelled too.",
       "cancelSubmit": "Cancel project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
@@ -10967,6 +11180,14 @@
         "keep": "Keep as it is",
         "submit": "Renew"
       }
+    },
+    "endVisits": {
+      "reading": "Checking which visits are still to come.",
+      "none": "The project has no visits still to come.",
+      "allTold": "{count, plural, one {The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.} other {The # visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.}}",
+      "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
+      "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
+      "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
     }
   },
   "projectSteps": {
@@ -13196,7 +13417,7 @@
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again.",
       "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },
@@ -13353,7 +13574,8 @@
       "cancelIntro": "Everything picked goes back to the bins it came from, and stays held for the order.",
       "cancelConfirm": "Cancel dispatch",
       "cancelled": "Dispatch {number} is cancelled.",
-      "reason": "Why"
+      "reason": "Why",
+      "bar": "Actions for dispatch {number}"
     },
     "picking": {
       "title": "Pick a dispatch",
@@ -13431,6 +13653,25 @@
         "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
         "submit": "Save number",
         "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
+      }
+    },
+    "waiting": {
+      "to_pick": "{count, plural, one {# dispatch waits to be picked.} other {# dispatches wait to be picked, the oldest first.}}",
+      "ready": "{count, plural, one {# dispatch waits to leave.} other {# dispatches wait to leave, the oldest first.}}",
+      "in_transit": "{count, plural, one {# dispatch is on the road.} other {# dispatches are on the road, the oldest first.}}"
+    },
+    "waits": {
+      "title": "What it waits for",
+      "nothingPicked": "Nothing is picked yet. Pick at least one item, then mark the dispatch ready.",
+      "holds": {
+        "eway_bill_required": "An e-way bill. Accounts or the Inventory Manager records it here.",
+        "vehicle_required": "The vehicle on its e-way bill. Accounts or the Inventory Manager records the bill again with the vehicle.",
+        "eway_bill_not_yet_valid": "Its e-way bill to start. If the dates are wrong, Accounts or the Inventory Manager records the bill again.",
+        "eway_bill_expired": "A new e-way bill, as this one has lapsed. Accounts or the Inventory Manager records it here.",
+        "payment_milestone_open": "A payment due before dispatch. Accounts records it when it comes in, or an Executive waives it.",
+        "loan_gate_pending": "The customer's loan. Whoever looks after the customer records its progress on the order.",
+        "loan_rejected": "The customer's loan, which the lender turned down. Whoever looks after the customer records a new loan on the order, or that the order no longer waits for one.",
+        "dcr_serials_unvalidated": "Its made-in-India (DCR) panels to be in order. The checks below name each panel, and the Inventory Manager records a missing certificate number."
       }
     }
   },
@@ -14031,7 +14272,8 @@
       "privacy_requests": "Other privacy cases about the person",
       "attendance": "Attendance records",
       "expenses": "Expense claims",
-      "incentives": "Incentive records"
+      "incentives": "Incentive records",
+      "shared_customer": "The customer this person was on, with its sites, leads, papers and notes"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
@@ -14045,7 +14287,8 @@
       "pay_records": "records of what we paid",
       "job_costs": "needed to show what the work cost",
       "reconciliation": "needed to match payments with the accounts",
-      "handover_proof": "proof that the work was handed over"
+      "handover_proof": "proof that the work was handed over",
+      "other_people": "other people are on the same customer, so it stays for them"
     },
     "parts": {
       "people": "People",
@@ -14226,7 +14469,9 @@
       "stepSubmit": "Add step",
       "closeSubmit": "Close incident",
       "stepSaved": "Step added.",
-      "closed": "Incident closed."
+      "closed": "Incident closed.",
+      "eraseJoined": "{count, plural, one {Another customer was merged into this person's customer. That customer's details are erased too.} other {# other customers were merged into this person's customer. Their details are erased too.}}",
+      "eraseJoinedFirst": "If a customer was merged by mistake, undo that merge on the customer's page first. It can't be undone after this."
     },
     "incidents": {
       "title": "Privacy incidents",
@@ -14616,7 +14861,8 @@
       "serials": "Serial numbers",
       "qty": "Quantity",
       "bin": "Storage bin",
-      "writeOffReason": "Why it is written off"
+      "writeOffReason": "Why it is written off",
+      "bar": "Actions for return {number}"
     },
     "form": {
       "title": "Record a return",
@@ -14721,7 +14967,8 @@
       "returnFrom": "Return from dispatch {number}",
       "leftoversIntro": "Leftover stock of this order’s items, which its next dispatch can take:",
       "leftover": "{item}: {qty} at {hub}"
-    }
+    },
+    "waiting": "{count, plural, one {# return is open.} other {# returns are open, the oldest first.}}"
   },
   "inventoryHome": {
     "title": "Inventory overview",

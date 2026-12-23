@@ -1,9 +1,12 @@
 import type { ArrivalRecordDto, DispatchSheetDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { screenAccess } from '../../screens/access';
 import { DISPATCH_STATE_TONE, plainQty } from '../../screens/dispatch';
 import { formatRupees } from '../../screens/format';
+import { orderHref } from '../../screens/orders';
 import { PhotoPlace } from '../files/photo-place';
 import { ScrollTable } from '../home/scroll-table';
 import { DispatchGates } from './dispatch-gates';
@@ -11,7 +14,8 @@ import { Time } from './dispatch-table';
 
 /**
  * The dispatch sheet's details, lines, packages and e-way bills (docs/03-roadmap-appendix/phase3.md
- * §8.1), rendered on the server. A delivery's values are the order's prices with GST; a transfer's
+ * §8.1), rendered on the server. A delivery's values are the order's prices with GST, each line's
+ * only for whoever reads an order's amounts; a transfer's
  * consignment value arrives only for a holder of `finance.cost.read`, its lines never with one.
  */
 export async function DispatchSheet({
@@ -23,6 +27,9 @@ export async function DispatchSheet({
   arrival?: ArrivalRecordDto | null;
 }) {
   const t = await getTranslations('dispatch');
+  const { can } = await screenAccess();
+  // Whoever sends goods opens every order of the company, in full or without its prices.
+  const opensOrder = can('inventory.dispatch.write', 'entity') && can('crm.account.read', 'own');
   const details: [string, ReactNode][] = [
     [t('sheet.kind'), t(`kinds.${dispatch.kind}`)],
     [
@@ -34,7 +41,22 @@ export async function DispatchSheet({
     ...(dispatch.kind === 'transfer'
       ? []
       : ([
-          [t('sheet.order'), dispatch.soNo ?? t('orderHidden')],
+          [
+            t('sheet.order'),
+            dispatch.soNo === null ? (
+              t('orderHidden')
+            ) : opensOrder && dispatch.salesOrderId !== null ? (
+              <Link
+                key="order"
+                href={orderHref(dispatch.entityId, dispatch.salesOrderId)}
+                className="text-accent-text tabular-nums hover:underline"
+              >
+                {dispatch.soNo}
+              </Link>
+            ) : (
+              dispatch.soNo
+            ),
+          ],
           [
             t('sheet.goesTo'),
             [dispatch.customerName, ...dispatch.addressLines]

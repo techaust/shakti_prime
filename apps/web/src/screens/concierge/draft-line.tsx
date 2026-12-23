@@ -66,6 +66,7 @@ export function ConciergeDraftLine({
 
   if (draft === null) return <FailureMessage failure={read.failure} />;
   if (!draft.decidable) return <SuggestedDraft draft={draft} />;
+  const ended = draft.visitEnded;
   const ref = { entityId, itemId: draft.itemId };
 
   function decided(message: string): () => void {
@@ -76,7 +77,7 @@ export function ConciergeDraftLine({
     };
   }
   function act(action: 'send' | 'edit' | 'discard') {
-    if (pending) return;
+    if (pending || (ended && action !== 'discard')) return;
     if (action === 'send') send.run(ref, decided(t('sent')));
     else if (action === 'discard') discard.run(ref, decided(t('discarded')));
     else setEditing(true);
@@ -147,29 +148,39 @@ export function ConciergeDraftLine({
       ) : (
         <>
           <p className="text-sm whitespace-pre-wrap">{draft.body}</p>
-          <p className="text-text-muted text-xs">{t('helper')}</p>
+          {ended ? (
+            <p role="note" className="text-sm">
+              {t('visitEnded')}
+            </p>
+          ) : (
+            <p className="text-text-muted text-xs">{t('helper')}</p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              disabled={pending}
-              aria-keyshortcuts="S"
-              onClick={() => {
-                act('send');
-              }}
-            >
-              {t('send')}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={pending}
-              aria-keyshortcuts="E"
-              onClick={() => {
-                act('edit');
-              }}
-            >
-              {t('edit')}
-            </Button>
+            {ended ? null : (
+              <>
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  aria-keyshortcuts="S"
+                  onClick={() => {
+                    act('send');
+                  }}
+                >
+                  {t('send')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={pending}
+                  aria-keyshortcuts="E"
+                  onClick={() => {
+                    act('edit');
+                  }}
+                >
+                  {t('edit')}
+                </Button>
+              </>
+            )}
             <Button
               size="sm"
               variant="secondary"
@@ -181,7 +192,7 @@ export function ConciergeDraftLine({
             >
               {t('discard')}
             </Button>
-            <p className="text-text-muted text-xs">{t('keys')}</p>
+            {ended ? null : <p className="text-text-muted text-xs">{t('keys')}</p>}
           </div>
         </>
       )}
@@ -212,6 +223,11 @@ export function SuggestedDraft({ draft }: { draft: NonNullable<ConciergeDraftDto
         </p>
       </div>
       <p className="text-sm whitespace-pre-wrap">{draft.body}</p>
+      {draft.visitEnded ? (
+        <p role="note" className="text-sm">
+          {t('visitEnded')}
+        </p>
+      ) : null}
       <p className="text-text-muted text-xs">{t('suggestHelper')}</p>
       <Link href="/inbox" className="text-accent-text text-sm underline-offset-4 hover:underline">
         {t('openInbox')}

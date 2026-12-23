@@ -16,6 +16,8 @@ import {
   type DealerCreditPageDto,
   type DealerOutstandingDto,
   type DealerTermsDto,
+  type OrderWithoutPricesDto,
+  type OrderWithoutPricesPageDto,
   type QuoteDto,
   type SalesOrderBuilderDto,
   type SalesOrderDto,
@@ -30,8 +32,10 @@ import {
   dealerCreditHistory as dealerCreditHistoryQuery,
   executeCommand,
   executeQuery,
+  getOrderWithoutPrices as getOrderWithoutPricesQuery,
   getSalesOrder as getSalesOrderQuery,
   listDealerCredit as listDealerCreditQuery,
+  listOrdersWithoutPrices as listOrdersWithoutPricesQuery,
   listSalesOrdersAcross,
   loadSalesOrderBuilder as loadSalesOrderBuilderQuery,
   previewSalesOrder as previewSalesOrderQuery,
@@ -151,6 +155,40 @@ export async function listOrders(rawInput: unknown): Promise<ActionResult<SalesO
       (scope, read) =>
         executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrders' }),
       input,
+    );
+  });
+}
+
+/** One order without its prices, for whoever sends its goods and may not read it in full. */
+export async function getOrderWithoutPrices(
+  rawInput: unknown,
+): Promise<ActionResult<OrderWithoutPricesDto>> {
+  return toResult('getOrderWithoutPrices', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => getOrderWithoutPricesQuery(context, input),
+      { name: 'getOrderWithoutPrices' },
+    );
+  });
+}
+
+/** A page of `/orders` without a price (`seesOrdersWithoutPrices()`), in the companies being viewed. */
+export async function listOrdersWithoutPrices(
+  rawInput: unknown,
+): Promise<ActionResult<OrderWithoutPricesPageDto>> {
+  return toResult('listOrdersWithoutPrices', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListSalesOrdersInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => listOrdersWithoutPricesQuery(context, input),
+      { name: 'listOrdersWithoutPrices' },
     );
   });
 }
