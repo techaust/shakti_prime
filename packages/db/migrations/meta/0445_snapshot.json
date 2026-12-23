@@ -1,6 +1,6 @@
 {
-  "id": "dc1d9317-82ea-4469-a643-81f00351bdcb",
-  "prevId": "5e3717b1-0d78-4f8f-8534-c4cfbf12726b",
+  "id": "23ab0e0a-3874-4011-8e66-2e064784bc07",
+  "prevId": "ef2d8a00-373b-4bc2-a80d-8ed66b9c684e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8136,6 +8136,24 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "delivery_challans_challan_no_trgm_idx": {
+          "name": "delivery_challans_challan_no_trgm_idx",
+          "columns": [
+            {
+              "expression": "challan_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {
+            "fastupdate": false
+          }
         }
       },
       "foreignKeys": {
@@ -28292,6 +28310,24 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "projects_project_no_trgm_idx": {
+          "name": "projects_project_no_trgm_idx",
+          "columns": [
+            {
+              "expression": "project_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {
+            "fastupdate": false
+          }
         }
       },
       "foreignKeys": {
@@ -29241,6 +29277,24 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "purchase_orders_po_no_trgm_idx": {
+          "name": "purchase_orders_po_no_trgm_idx",
+          "columns": [
+            {
+              "expression": "po_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {
+            "fastupdate": false
+          }
         }
       },
       "foreignKeys": {
@@ -42553,12 +42607,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "routed_reason": {
-          "name": "routed_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -42784,10 +42832,6 @@
         "tasks_title_length_check": {
           "name": "tasks_title_length_check",
           "value": "char_length(\"tasks\".\"title\") between 1 and 80"
-        },
-        "tasks_routed_reason_check": {
-          "name": "tasks_routed_reason_check",
-          "value": "\"tasks\".\"routed_reason\" in ('no_team_lead')"
         }
       },
       "isRLSEnabled": false
@@ -43003,28 +43047,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "teams_live_name_unique": {
-          "name": "teams_live_name_unique",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(btrim(\"name\"))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"teams\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

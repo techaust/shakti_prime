@@ -134,10 +134,12 @@ test.describe('a company’s first team, made through the screens alone', () => 
     const people = page.getByRole('dialog', { name: `People in ${run.team}` });
     await expect(people.getByRole('link', { name: run.caller })).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
-    // A person's name opens their row in Team members, ready to be changed.
+    // A person's name opens them alone in Team members, ready to be changed.
     await people.getByRole('link', { name: run.caller }).press('Enter');
     await page.waitForURL('**/admin/users?person=*');
-    await expect(page.getByRole('button', { name: `Actions for ${run.caller}` })).toBeFocused();
+    await expect(page.getByRole('button', { name: /^Actions for / })).toHaveAccessibleName(
+      `Actions for ${run.caller}`,
+    );
     await expect(rowOf(dataGrid(page, 'Team members'), run.caller)).toContainText(run.team);
 
     // A new name shows on the list at once, with the people still in the team.

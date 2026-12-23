@@ -22,7 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * Admin › Team members: for a user administrator (`admin.users.write` for the whole group) only;
  * anyone else meets the not-found screen. Invitations and role changes cover the companies being
  * viewed, as the commands require. `?invite=1` (the ⌘K palette's "Invite a person") opens the
- * invite dialog straight away; `?person=<id>` (the Teams page's people) puts that person's row first.
+ * invite dialog straight away; `?person=` (the Teams page's people, or a team member the palette
+ * found) shows them alone.
  */
 export default async function TeamMembersPage({
   searchParams,
@@ -32,12 +33,10 @@ export default async function TeamMembersPage({
   const { principal, access } = await screenAccess(navRequires('admin-users'));
   const t = await getTranslations('users');
   const { invite, person } = await searchParams;
-  const [page, teams, named] = await Promise.all([
-    listUsers({ limit: 50 }),
+  const only = typeof person === 'string' && UUID.test(person) ? person : undefined;
+  const [page, teams] = await Promise.all([
+    listUsers({ limit: 50, ...(only === undefined ? {} : { userId: only }) }),
     listTeamOptions(),
-    typeof person === 'string' && UUID.test(person)
-      ? listUsers({ limit: 1, userId: person })
-      : undefined,
   ]);
   const viewed = access.entities
     .filter((e) => principal.entityIds.includes(e.entityId))
@@ -46,14 +45,14 @@ export default async function TeamMembersPage({
     <Page title={t('title')} description={t('intro')}>
       {page.ok && teams.ok ? (
         <UsersScreen
-          key={named?.ok === true ? named.data.items[0]?.id : 'all'}
+          key={only ?? 'everyone'}
           initial={page.data}
           selfId={principal.id}
           companies={viewed}
           companyNames={companyNames(access)}
           roleKeys={[...STAFF_ROLE_KEYS]}
           teamOptions={teams.data}
-          person={named?.ok === true ? named.data.items[0] : undefined}
+          only={only}
           startInviting={invite === '1'}
           canRevokePhones={hasGrant(principal.permissions, 'field.device.revoke', 'entity')}
         />

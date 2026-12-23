@@ -95,7 +95,7 @@ export function teamNote(
   return choice.teamId === '' ? { kind: 'no_team', need } : { kind: 'in_team', sight };
 }
 
-/** The address that opens Team members with a person's row first. */
+/** The address that opens Team members narrowed to one person. */
 export function personHref(userId: string): Route {
   return `/admin/users?person=${userId}` as Route;
 }

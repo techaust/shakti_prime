@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
-| State | done: both reviews' findings fixed, the whole security suite and the journeys green; the lead's lines for `AGENTS.md` and the skills, and the `closedBy` lines, are open |
-| Next step | the prep (the migrations after `main`'s last, the pictures, `integrate.sh`, and the `closedBy` lines once fu-test-suites is on `main` or prepped) |
+| State | built, reviewed twice, corrected; in the merge queue (its migrations are 0442 and 0443 there) |
+| Next step | none; `fix/fu-teams` goes after it |
 
 ## Brief
 fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
@@ -43,6 +43,9 @@ fu-test-suites found that a request for one company could change the group's Tal
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, the lead: finished from GitHub's own run
+Seat 10 took `main` and fu-test-suites in; the migrations moved to 0442 and 0443, and none of the four functions and none of the policies they change was changed on `main` since. The branch's tip then ran through CI (run 51394944591): every check passed but part 1 of the journeys, where three pictures differed in each of the three projects and nothing else did: `team-members`, `team-member-phones` (the same page behind the panel) and `integration-health`, each by the note for a person who views one company. The nine pictures are that run's, looked at before they went in. The recipes of `AGENTS.md` (§5, §6) and the two skills name the two lists.
 
 ### Fix round, 23-12-2026, seat 1 (lane 655, cloud, Opus 5.6 at high): both reviews
 

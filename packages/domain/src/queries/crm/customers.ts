@@ -37,18 +37,11 @@ import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { accountSalesOrders } from '../sales/list-orders';
 import { accountQuotes } from '../sales/list-quotes';
-import { containsPattern, phoneDigits } from '../search-text';
+import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
 import { requestCoversAllCompanies } from '../tax/tax-settings';
 import { unreviewedSizings } from './latest-sizing';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** The typed digits backwards, the prefix of `contact_phones.e164_reversed` they end. */
-function reversed(digits: string): string {
-  let out = '';
-  for (const d of digits) out = d + out;
-  return out;
-}
 
 /** An id no customer has, for a search that found none (an empty `in` list is not valid SQL). */
 const NO_CUSTOMER = '00000000-0000-7000-8000-000000000000';
@@ -118,7 +111,9 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
               .select({ one: sql`1` })
               .from(ph)
               .innerJoin(ac, eq(ac.contactId, ph.contactId))
-              .where(and(eq(ac.accountId, a.id), sql`${ph.e164Reversed} ^@ ${reversed(digits)}`)),
+              .where(
+                and(eq(ac.accountId, a.id), sql`${ph.e164Reversed} ^@ ${reversedDigits(digits)}`),
+              ),
           );
     // The candidates come through the indexes from app.customer_search_ids(), which keeps
     // to the customers the caller may read; this query then tests each against every condition
@@ -126,7 +121,7 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
     const [lookup] = (await ctx.tx.execute(sql`
       select coalesce(array_agg(candidate), '{}') as ids
         from app.customer_search_ids(${input.q}::text,
-                                     ${digits === undefined ? null : reversed(digits)}::text,
+                                     ${digits === undefined ? null : reversedDigits(digits)}::text,
                                      ${CUSTOMER_SEARCH_MAX + 1}::integer) as candidate`)) as unknown as {
       ids: string[];
     }[];
