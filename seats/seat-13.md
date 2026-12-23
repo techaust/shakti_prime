@@ -1,15 +1,7 @@
 seat: 13
 max_agents: 2
-updated: 23-12-2026 22:21 UTC
+updated: 23-12-2026 22:47 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 769
-role: fix
-branch: feat/vs-field
-run_file: docs/runs/phase7/vs-field.md
-wait_for: none
-done_when: report: vs-field fixes
-note: First in line, before part two. Seat 2's review stands in the run file: every finding, 1 first (a question belongs to the job it was asked of: every question, sheet and camera of the app closes or keeps its own job when an alert opens another; test each way in), then 2 to 4, each with its test seen to fail; the low ones too. The lead's answers: 2, a visit whose day has passed and is not marked done is the next work, and says so on Today and on the job. 14, the customer's signature is offered once the work it accepts is there: from the last step on, and before it only when it was asked for by the office. Sheets of what changed. Then feat/vs-field-2 takes this branch in.
 
 lane: 787
 role: build
