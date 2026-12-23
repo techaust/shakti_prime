@@ -8806,7 +8806,7 @@
     },
     "command": {
       "heading": "Waiting for you to confirm",
-      "intro": "Shakti set these up from what you said. Nothing is done until you tap Confirm.",
+      "intro": "Shakti set these up from what you said or typed. Nothing is done until you tap Confirm.",
       "cardLabel": "Spoken task",
       "chooseLabel": "Spoken task with a choice",
       "choose": "Which one did you mean?",
