@@ -340,8 +340,42 @@ The first type check after the last merge failed on `reader-parity.test.ts`, whe
 
 ### 23-12-2026, seat 2 (lane 754): Tier A, first of two
 
-First findings; the review goes on.
+Read at `f65b44c56` against `main` at `809114a64`, Opus 5.6 at high. **No critical, high or medium finding: nothing here blocks the merge.** No case was found where a person sees another team's or another company's customer.
 
-| # | Severity | Where | What | How known |
-|---|---|---|---|---|
-| 1 | low | `packages/domain/tests/security/several-company-reads.ts` (`READERS`, `WRAPPERS`, `queryOf`) | The guard misses a new read in 8 of 17 shapes tried (listed at the end of the review). The likeliest is a second query added inside a call already on its list, since an entry names only the first query a call runs | confirmed, by a run in a scratch copy |
+| # | Severity | Where | What is wrong | What goes wrong | Fix |
+|---|---|---|---|---|---|
+| 1 | low, *confirmed* | `apps/web/src/actions/duplicates.ts`, `mergeCustomers()` | It takes `apart` and `scope` from `customerPairScope()` and drops `byManager`, which `previewCustomerMerge()` acts on. With the card's id sent, as the screen does, the merge of a manager's pair answers `duplicate_missing`, not `merge_ask_manager` (50 of 52 such cards tried) | A customer comes to be shared between opening the dialog and pressing Merge: the lead reads that the pair "has been dealt with, or you cannot see both customers", which is not so. Nothing is merged | `if (byManager) throw askManager();` before the command, as in the preview |
+| 2 | low, *confirmed* | `packages/domain/tests/security/several-company-reads.ts`, `queryOf()`, `WRAPPERS`, `FOLDERS`; its test's third case | The guard missed 9 of 17 wrong reads written into a copy (table below). The likeliest: a second query added inside a call already listed, since an entry names only the first query of a call; and a plain query given to `reads()` in `tools.ts`, the wrapper a new Ask lookup would copy | A team lead gets a short list again, with the guard green | Record every query a call runs, not the first; add `reads` to `WRAPPERS`; say the rest in the header, which now names only two blind spots |
+| 3 | low, *confirmed* for the job costs, the others read | the same file, the reasons of `readJobCostSummary`, `homeMarginsGroup`, `listDealerCredit`, `listReferralPartners`, `listCodedReferralPartners`, `listCommissionRules`, `listUnownedIngestLeads`, `readWhatsAppCounts`, `listVoiceCommands` | True for the roles as seeded only. Each also reads orders, customers, leads or chats by their own row rule, the exception the list states for the dispatch gates and backorders and not here | An Executive's grants with leads and customers cut to the team: job costs under All companies count 1 and 1 jobs, company by company 29 and 28 | Move the nine under the "For the roles as seeded" reason |
+| 4 | low, *confirmed* on made-up rows, *plausible* in use | `packages/domain/src/queries/notifications/notices.ts`, `listNoticesAcross()` | A notice of one company about a customer the lead reads only in another has no name now; `main`'s one read over all companies named it (1 notice of 53, one reader) | The notice reads without its customer's name. Duplicates add the whole request for this reason; notices do not | Leave it, or fill an empty name from the whole request |
+| 5 | low, *confirmed*, as on `main` | `packages/domain/src/queries/crm/duplicates.ts`, `managersMerge()` | It knows only the companies and teams the reader sees. Where another team, or a company outside the request, also holds the customer, Merge is offered and the dialog shows counts, then the merge is refused in words (100 of the 310 cards tried that offered Merge; my rows share customers far more than real ones) | The lead chooses which to keep, then is refused. Nothing is merged | None in this slice: saying it earlier needs a definer, and tells the lead of a holder they cannot see |
+
+The builder's open point on the card's sentence stands: beside "Not the same", "to do this" can be read as that button. "to merge them" is plainer.
+
+**How it was tried.** On 54332, migrated and seeded first: 576 made-up customers in four companies, 916 leads, 1,514 duplicate cards, 700 inbox items, 358 chats, 400 quote files, with equal names, times and confidences. Readers, made as the app makes them (`loadUserGrants()`, `resolvePrincipalFromGrants()`): leads of two, three and four companies with a team in each; with a team in one of two, and in one of three; with none; lead in one and caller in the other; lead in one and General Manager in the other; lead of one company. `main` ran from a second checkout at `809114a64` in the same process, on the same rows.
+
+| Tried | Result |
+|---|---|
+| The six paged lists under All companies, and two of the companies for a lead of three or four: ids, order and each row's fields against `main`'s read of each company put together, and ids against the raw rows with no policy; pages of 1, 2, 3, 7, 50 and the most allowed, to the end | equal. Two tasks the raw rows gave and no list did are on an archived lead or customer, which every list leaves out |
+| What each card says of its sides (companies, leads, quotes, orders), the cards on every customer's page, inbox count, queues, 10 searches, all 400 files, the names of all 2,144 records | equal to the companies and the raw rows (not run for the lead who calls in the other company, whom the next rows cover). Two names the raw rows gave are of archived leads, which `main` does not name either |
+| Ask the Business: pipeline, leads, quotes, orders, sales, targets | 119 checks, all equal |
+| Every other seeded role, every assistant and system principal, and leads with one company chosen or no team, against `main`: lists, searches, counts, files, labels, scopes, Ask's lookups | 26,965 checks: the same answer or refusal, never more than one read |
+| 35 roles made from a General Manager's, one or two grants cut to team or own | 665 checks, all equal |
+| Own queue, converting board, notice count | the companies put together, 28 checks |
+| Merge and undo through the actions, All companies, 722 pairs, `main` beside it | 210 merged, each undone to the same rows; none merged that was not shown; every refusal left the rows as they were. Whatever `main` merges in the card's company merges here, but for the lead who is General Manager in the other company (narrowest role, as designed) |
+| Dismiss, 404 shown cards and 480 not shown | each shown one dismissed; each of the others refused and still open |
+| Two merges at once, the same merge sent twice, two undos at once, undo by another lead | one wins; the same answer; one wins; refused |
+| Another team's customer against one that does not exist | the same answer for preview, page, its duplicates and files, within 4 ms at the median in two runs (`main`: within 3). **A merge tells them apart** (`merge_ask_manager`, `account_missing`), as on `main`: the definer's answer, and an id cannot be guessed |
+| Could the comparison fail? | Yes. `readsTeamsApart()` answering no: 242 of 262 customers reported missing. The row rule of `account_entities` opened to the company, then put back: 220 reported beyond |
+
+Lead merges from All companies were all refused on these rows (closed lead, or two customers); the success is shown by the slice's own suite, which passed here. **Suites run:** domain 93 (`team-lead-across`, the guard, `reader-parity`, `duplicates`), web `team-lead-across` 8, unit 131 and 41; none failed.
+
+**The guard's list.** All 206 entries (the Report says 205) stand for a call in the source. For each, the tables and functions its query reaches were worked out by a script and set against what a team decides in the database: 71 outside the first group reach such a thing, and those were judged against the row rules or the code; the reasons hold but for finding 3. The other entries reach nothing a team decides.
+
+| A wrong read written into a copy | Seen |
+|---|---|
+| new file; new export in an old file; new page; new route; a helper of its own around `executeQuery`; `companyRead` with a plain query; a scope chosen between two; new Ask lookup on `read()` | yes, 8 |
+| a query added inside a listed call; a listed "own rows" call given a colleague's id; plain query on `reads()`; an across read turned back with its `…Across` name left in the function; `executeQuery` or `companyRead` under another name in a constant (2); a scope of the person's first company; a read in `packages/domain/src` outside `ai` | no, 8 |
+| `domain.executeQuery` through `import * as` | no, but lint refuses that import |
+
+**Not checked:** no journey was run; `team-lead-across.spec.ts` and its seed were read only, and the seed's new people and 60 customers may move another journey's picture, which only a full run on a fresh database shows. No screenshot changed in the slice, so none was looked at. The costs in `account360.md` were not measured again. Whole-repository lint, typecheck, build and the full security suite were not run. The slot's database holds my made-up rows and needs making fresh before a journey.
