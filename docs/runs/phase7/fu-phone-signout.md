@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): ending a phone's sign-in, and what stays on it |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; build on seat 6, Opus 5.6 at high, 23-12-2026 (early check, then the app's half); fix round on seat 6 and then seat 13, Opus 5.6 at high, 23-12-2026 |
 | State | built, reviewed twice, corrected; waits for the owner's `checks-ok` (it adds two of the phone's functions to the tests' stand-ins, `apps/field/src/test/setup.ts`) |
-| Next step | its own pull request, from `fix/fu-phone-signout`; `vs-field` stands on it |
+| Next step | the owner's `checks-ok` on its pull request; `vs-field` stands on it |
 
 ## Brief
 Three gaps around the end of a phone's sign-in, found by SR1's reviews and by fu-field-jobs. Read SR1's run file (`sr1-sessions-lockout.md`, R4 and both reviewers' second checks), fu-field-jobs' (`git show origin/fix/fu-field-jobs:docs/runs/phase7/fu-field-jobs.md`), phase 4's design §8 and API §3.1 first. **Needs:** fu-field-jobs changes the same app and merges first: take `origin/fix/fu-field-jobs` in only at the prep, and keep out of its files where you can.
