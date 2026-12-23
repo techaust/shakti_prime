@@ -1,0 +1,199 @@
+# Sign out and empty, for a phone reported lost (follow-up)
+
+| | |
+|---|---|
+| Branch | `fix/fu-phone-empty` on GitHub, from `main` `7760a9115` (last migration 0414) |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
+| Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026 |
+| State | brief drafted |
+| Next step | the lead reads the brief, confirms or changes the marked choices and puts *For the owner* to the owner; the build waits for everything under "Needs" |
+
+## Brief
+A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
+
+Read first: that slice's run file (`git show origin/fix/fu-phone-signout:docs/runs/phase7/fu-phone-signout.md`) and fu-field-jobs' (drafts; the same way), until they are on `main`; [INCIDENTS §19 and §20](../../runbooks/incidents.md#19-a-field-phone-is-lost-or-stolen), [SECURITY §2](../../07-security.md), Mobile, [ADR 0012](../../adr/0012-expo-watermelondb-offline-field-app.md), [phase 4 §6.4 and §7.4](../../03-roadmap-appendix/phase4.md#64-f1-field-app-foundation-and-mobile-sign-in), BLUEPRINT §8.7. Phase 7's design has no section for this slice; this brief is its design. Skills to load: `add-command`, `vercel-react-native-skills`.
+
+**Read on 23-12-2026:** `main` at `7760a9115`; fu-phone-signout at `8497c29a2`, **still being built**, so find each name again and report what moved; fu-field-jobs at `47a0b2b41`; fu-group-writes at `b598fd826`.
+
+**Needs, merged first:**
+- `fu-phone-signout`: the sign-out by refresh token, the kept token (`owedSignOut`), `signedOutWork()`, `forgetRecords()`. This slice changes all four.
+- `fu-field-jobs`: drafts (`src/capture/drafts.ts`, `forgetDrafts()`) and photos kept before their place is known.
+- `fu-group-writes`: who may sign out whose phone, in the policy and in `revoke-device.ts`. This slice follows its rule.
+
+A seat that starts before all three are on `main` reports `blocked`.
+
+### What is true today
+- **A phone hears only when it calls.** The app sends nothing while closed, and nothing from its lock screen either: `unlock-screen.tsx` calls the office only after a right PIN. So a finder who opens the app and does not know the PIN never lets it hear anything, until five wrong PINs sign it out.
+- **A phone that has heard stops calling.** Once the office has answered a sign-out, the app forgets its token, so an order given later would never arrive.
+- **The office knows less than is lost.** The Phones line counts the changes waiting to go and the photos waiting, as the phone said at its last sync (`x-field-status`). It leaves out changes in *Changes to check*, forms not finished, and the work of anyone else who used the phone.
+- **Only an Executive can open Phones.** `field.device.revoke` is held by the Executive (all companies), the General Manager and the Project Manager (their companies), but Admin › Team members needs `admin.users.write` for the whole group (`apps/web/src/nav.ts`, `admin-users`). INCIDENTS §19 tells the Project Manager and General Manager to act there, and they cannot. F1's report asked about it on 27-11-2026 and I found no answer (*For the owner*, 1).
+
+### What to build
+1. **Who may do it.** The holders of `field.device.revoke`, for the same people as Sign out: no new permission, people only, never an agent (lead to confirm). A lost phone cannot wait for a second role, and the same people read INCIDENTS §19. A person who works in several companies loses unsent work of all of them; the question says so. A person cannot empty their own phone from Settings › Profile, where Sign out stays as it is: they ask the office (lead to confirm).
+
+2. **The order, on the phone's row.** `mobile_devices` gains (lead to confirm the names):
+
+   | Column | Written by | Says |
+   |---|---|---|
+   | `empty_asked_at`, `empty_asked_by` | the command | the order stands |
+   | `empty_told_at` | the auth module | the phone was first answered with it |
+   | `emptied_at` | the auth module | the app says it is done |
+   | `emptied_changes`, `emptied_photos` | the auth module | what went, as the app counted it just before |
+
+   - Checks: asked at and by together; an order only on a row signed out; told and emptied only after an order; the counts only with `emptied_at`. Each new check follows AGENTS §6 (`NOT VALID`).
+   - `app_user` gets select on all of them, and update on the first two only; `app_reader` select. A guard trigger, not the policy alone, holds the rules, because two other update policies reach this row (`mobile_devices_sign_out_own`, `mobile_devices_account_change`): it takes an order or its withdrawal only from a holder of `field.device.revoke`, and never changes an emptied row.
+   - A partial index on `device_id` for orders not yet carried out: the phone's calls look an order up by installation.
+
+3. **Two commands**, both `field.device.revoke`, people only, by AGENTS §5.
+   - **`field.device.empty`** (`id`, `confirm: true`): signs the phone out if it still is signed in, as `field.device.revoke` does, and sets the order, in one update. A row already signed out, by whoever, keeps its own time and reason. Refused with a plain sentence: no such phone; already ordered; already emptied; **someone else has signed in on the phone since** (`phone_used_by_another`, found by the guard, since `app_user` cannot read the installation id): the order is then given from that person's Phones.
+   - **`field.device.empty.withdraw`** (`id`): takes the order back while the phone has not been told. The phone stays signed out. After `empty_told_at` it is refused: the phone may already be empty.
+
+4. **What it says before it is done.** In the Phones sheet a phone signed in has **Sign out** and **Sign out and empty**; one signed out has **Empty this phone**, and one with an order not yet heard **Keep what is on it**. **Sign out and empty** and **Empty this phone** ask first, with `vs-kit`'s question if it is on `main`, else the dialog `fu-money-confirm` asks with; the red button is the serious one. Its words (lead to confirm):
+   > **Empty {phone}?**
+   > Use this for a phone that is lost or stolen. If {name} still has it, press Sign out instead: what they have not sent then stays on it for their next sign-in.
+   > Shakti Field removes everything it keeps on the phone, for every company and for everyone who used it. Work that has not reached the office is lost for good: changes, photos, signatures and forms not finished.
+   > *On {time} the phone said {changes} and {photos} were waiting. There may be more since.* Or: *This phone has not said what is waiting on it, so there may be work it has not sent.*
+   > The phone can be told only when Shakti Field is opened on it with a signal. Until then everything stays on it.
+   > **Sign out and empty** (or **Empty this phone**) · **Keep it as it is**
+
+   It also shows when the phone was last used, so a phone in use this morning is not taken for the lost one. It never says how much is lost, only what the phone last said. The rest of the phone (its own photos, other apps) is not touched, and the help page says so.
+
+5. **How the phone hears it.** One new route, `POST /api/v1/auth/mobile/check`, with the phone's refresh token, installation id and app version; the answer is `{ ended, empty }` (lead to confirm the route in place of a new field on every refusal).
+   - **It changes no sign-in:** nothing rotates or ends, no code is asked, and it answers no name. SR1's retry and code rules are not touched. `ended` is true only when the row that holds this token, now or before its last rotation, is signed out; any doubt is left to the refresh.
+   - **`empty` is looked up by the installation id**, whatever the token: all it can do is make the phone that asks empty itself, and a phone whose last refresh was lost holds an old token. The first such answer sets `empty_told_at`.
+   - **It answers an app below the oldest version too**, the only mobile route that does, or an old app on a lost phone would never hear. So its contract never changes after the first release. SECURITY says so. No app has been released yet, so no phone is without this.
+   - The refresh's body limit and JSON rule, and caps of its own: 30 per phone and 600 per address in 15 minutes (lead to confirm).
+   - **When the app asks:** while the sign-in, unlock or update screen shows: at once, back on the screen, every 5 minutes, and every 30 seconds with no signal (`startSyncLoop`). An open app needs no question: its next call is refused as signed out, the sign-in screen comes up, and it asks there.
+   - **After a sign-out the app keeps the ended token** in the secure store until someone signs in on the phone or it is emptied, whether or not work is left. Today it forgets it once the office has answered. The office accepts an ended token for nothing else.
+   - **A locked phone told `ended` signs itself out**, so a plain Sign out now reaches a phone whose finder has no PIN, and the pulled records leave it too.
+
+6. **What the phone removes.** Everything, for everyone who used it, never by a list of what to remove, so that a later slice's table or key is covered on the day it is added:
+
+   | Where | What goes |
+   |---|---|
+   | The store (WatermelonDB, `shakti-field`) | the whole database: records, the outbox, photos' rows, signatures, and its own key-value part (every person's drafts, the cursor, the owner). `unsafeResetDatabase()` clears and compacts it |
+   | Files | `photos` in the app's documents folder, whole; pictures the camera and the compressor left in the app's cache |
+   | The secure store | every key but the marker below and the app's versions: tokens, PIN, name, email, the person's id, the installation id, and `shakti.alerts_asked`, which `push/alerts.ts` keeps by itself |
+   | Alerts | the Firebase token (fu-phone-signout's `dropAlertToken()`) and the alerts still shown on the phone |
+   | Memory | the session, the engine, the drafts, the one uploader (`forgetAppUploader()`) |
+
+   The order of it, so that an app closed at any point goes on at its next start:
+   - a. count what is unsent, everyone's: every outbox row, *Changes to check* included, and every photo the office lacks;
+   - b. write a marker to the secure store: the ended token, the installation id, the counts. **From here nothing opens:** `start()` reads the marker before anything else;
+   - c. end the session on the phone, so the engine, the uploader and an upload under way stop;
+   - d. remove all of the table above, the installation id too, then **look again** (point 7);
+   - e. tell the office, and try again until it answers; then forget the marker. A sign-in meanwhile goes ahead under a new installation id.
+
+   A photo being kept, a change being saved or a draft being written while this runs must not land in the emptied store: extend fu-phone-signout's `StoreEmptiedError` from the pull to every write.
+
+7. **What proves it.** After removing, the app reads its stores again: no row in any table of `fieldSchema`, no key in the store's key-value part, no file in the photos folder, no key in the secure store but the marker and the versions. Only then does it send the check again with `emptied: { changes, photos }`. The office records `emptied_at` and the counts when the token belongs to a row of that installation, once: a repeat changes nothing and is answered the same. If something is left, the app removes and looks again at the next try, and tells Sentry a fixed sentence with no value in it. Until it is clean nobody can sign in on it; taking the app off the phone and installing it again always clears it (`allowBackup` is off), and INCIDENTS says so.
+   - **What this proves and does not:** it is the app's own word, from a phone in someone else's hands. It does not cover a copy made before, nor storage read with special tools. SECURITY and INCIDENTS say that.
+
+8. **What the office sees.** On the phone's lines (final words are the builder's, plain):
+   - ordered: "Asked to empty on {time}. The phone has not been reached yet.";
+   - told: "Reached on {time}. It has not said that it is done.";
+   - emptied: "Emptied on {time}. {changes} and {photos} not sent went with it.", in place of the "Waiting on the phone" line.
+
+   On the phone, the sign-in screen says that the office signed it out and removed the work kept on it. Whoever presses the button tells the person first (INCIDENTS); no new kind of notice is built (lead to confirm).
+
+9. **The audit rows.**
+
+   | Action | Actor | Holds |
+   |---|---|---|
+   | `field.device.empty` | who pressed | the person's id, `revokedAt` when it signed the phone out, `emptyAskedAt`, and what the office knew: changes, photos and when the phone said so (null when never) |
+   | `field.device.empty.withdraw` | who pressed | `emptyAskedAt` before and after |
+   | `auth.mobile.emptied` | the person whose phone it is, as the other `auth.mobile.*` rows | the two counts |
+
+   No token, hash, installation id or phone name in any of them. Each gets its Activity log words, and the new auth event its line in `AUTH_AUDIT_EVENTS` and the allow-list of `redact.ts`.
+
+10. **A phone found again.**
+    - **Not reached yet:** the person keeps Shakti Field closed or the phone without a signal; the office presses **Keep what is on it**; the person signs in and their work is sent. If the phone was opened with a signal first, it is empty.
+    - **Emptied:** the person signs in as on a new phone, and the first sync brings their records. The installation id was dropped, so Phones shows a new line, and the old line keeps its history.
+    - **A sign-in while an order stands** is refused before the password or a code is read (`phone_to_empty`), so no code is spent: the app empties itself as in point 6 and sends the sign-in once more by itself, under its new id. This refusal counts as the phone having been told. The order is looked up again inside the sign-in's transaction, so that one given at the same moment is not lost. An app that holds no token any more empties itself just the same; its old line then stays "not reached" or "not said that it is done".
+
+11. **Documents.** INCIDENTS §19 (which button when, telling the person first, the found phone, what is and is not proved) and §20's step 5; SECURITY §2, Mobile, with the version exception, the kept token and the limits, and §3.2's row; ADR 0012's two lines ("nothing is discarded without the engineer seeing it", "local data stays on the device until then"), with this one exception; API §3.1; DATABASE's `mobile_devices` row; phase 4 §6.4 and §7.4; ASVS 8.2.3; `apps/web/help/admin-users.md`; `pnpm db:docs`.
+
+### Not in this slice
+- **Reaching a closed app.** A silent message through Firebase could wake it, but the group has no Firebase project until the final phase, every sign-out clears the phone's address for alerts, and running with the app closed needs a package that is not installed (`expo-task-manager`). A slice of its own if the owner wants it.
+- **A phone that empties itself after a time without the office.** It breaks ADR 0012's promise to an engineer who is offline for long (*For the owner*, 3).
+- **Erasing the whole phone.** Only the app's own data; the rest is the phone maker's service.
+
+## Early check
+Points 2, 3, 5, 7 and 10 on the server, with their tests; no screen and nothing in `apps/field`. Then `report: fu-phone-empty early check`, and stop. **Commit these tests first,** each seen to fail before the code:
+- **Database** (`packages/db/tests/security/mobile-devices.test.ts`): each role, in its company and another, gives and withdraws an order; a person on their own row and a holder of `admin.users.write` alone cannot; no request role writes told, emptied or the counts; no order on a phone someone else has signed in on; none changed after `emptied_at`.
+- **Commands** (`packages/domain/tests/commands`): denied, wrong company and happy path for both; an agent refused; a phone signed in, signed out by the office, by itself and by an account change; the audit row with and without a report from the phone; a withdrawal before and after the phone was told.
+- **Route** (`apps/web/tests/mobile-auth.test.ts`): a live, just rotated, long rotated, ended, foreign and unknown token; nothing rotated or ended by any of them; an app below the oldest version; 415, caps and no key pair; the first `empty` answer sets `empty_told_at` and a second leaves it; `emptied` with the phone's own token, a repeat, another phone's token (nothing recorded), and with no order; no token or id in a log or an audit row.
+- **Two things at once,** on real Postgres: an order and a refresh, an order and the phone's own sign-out, an order and a sign-in on the same installation by the same and by another person, a withdrawal and the first `empty` answer. In no order does a phone end signed in with an order standing.
+
+## The app's and the screen's tests
+- **A phone filled by its schema, not by hand:** a row in every table of `fieldSchema`, drafts of two people, photo files, camera leftovers and every key of the secure store; after emptying, the test reads the raw stand-ins of the four stores and finds only the marker and the app's versions. A new table or key fails it if it stays.
+- **The app closed after every single step** of point 6, with and without a signal, and started again: it never opens, never shows the PIN, ends empty and tells the office once.
+- **Each screen hears it:** sign-in, unlock with no PIN typed, update, and an open app through its next call. With no signal nothing is removed, and it happens when the signal is back.
+- **Writes on their way** (a photo, a change, a draft, a pull, an upload) leave nothing in the emptied store.
+- **The plain sign-out is unchanged:** unsent work, photos, signatures and drafts stay, the same person finds them, another does not see them; a lock screen told `ended` signs out and keeps them.
+- **`session-random.test.ts`** gets orders, withdrawals and the office's answers lost, with two new promises: no unsent work leaves without an order, and nothing is left once the phone has said `emptied`. Play a long range by hand and give it in the report.
+- **Journey** (`field-phones.spec.ts`): the question with and without a report from the phone, the order, its withdrawal, an emptied phone's lines; axe; pictures of the question and of the sheet in all three projects. `team-member-phones` changes; the Linux baselines are the prep's.
+- **`EXPLAIN (ANALYZE)`** of the phones list and of the order's look-up by installation.
+- **Not provable on a seat:** the real SQLite file and Android's own storage, since the app's tests run on LokiJS and stand-ins. The report says so, with the steps for the pilot's phone (fill, empty, look with `adb`), for the lead to add to the exit-gate list.
+
+## Files owned
+- `packages/db`: `mobile_devices`' schema and this slice's migrations, `mobile-devices.test.ts`, its lines in the testing lists.
+- `packages/contracts`: `commands/field/devices.ts`, `api/mobile-auth.ts`, the new route in `api/endpoints.ts`, the auth event, `privacy/coverage.ts` for these columns.
+- `packages/domain`: `commands/field/empty-device.ts` (new), `queries/field/devices.ts`, their tests.
+- `apps/web`: `src/auth/mobile-devices.ts`, `mobile-routes.ts`, the new route file, `src/actions/field.ts`, `components/users/phones-sheet.tsx`, `field-phones.spec.ts` with its seed, `mobile-auth.test.ts`.
+- `apps/field`: `src/auth/session.ts`, `token-store.ts`, `signed-out-work.ts`, `api.ts`; a new `src/auth/empty-phone.ts`; the guard on writes in `src/sync/engine.ts` and `src/capture/drafts.ts`; the loop on the unlock and update screens in `app/_layout.tsx`; `src/test/phone-days.ts`.
+- The document lines of point 11.
+- Appended to only: both `en.json`, the command registry, `screens/audit.ts`, `redact.ts`, copy-lint's button keys.
+
+## Do not touch
+- The refresh, its 120 seconds and the 12-hour code (SR1); what a plain sign-out keeps (fu-phone-signout).
+- Who holds `field.device.revoke`, `revoke-device.ts` and its policies (fu-group-writes); `users-screen.tsx` and who opens Team members.
+- `profile.phone.sign_out` and Settings › Profile; the drafts' rules and the job screens (fu-field-jobs).
+- How the engine sends and the uploader works, beyond stopping them; the look of any screen (`vs-field`, `vs-settings`).
+- `package.json`, the lockfile, the workflows.
+
+## Review checklist
+- **Nobody's work goes by mistake:** no path empties a phone without an order standing for that installation: a lost or doubtful answer, an office in trouble, another phone's token, a guessed installation id, a withdrawn order.
+- **Nothing stays:** each store of point 6 read in the code of the packages, not in this brief; the app closed at each step; a write under way.
+- **No sign-in is weakened:** the new route rotates, ends and reveals nothing; the version exception reads no business data; the kept token opens nothing; no order lets anyone in or keeps a person out for good.
+- **The words are true:** no sentence, on either side, promises that a phone was reached or emptied before it said so, or says that all lost work is known.
+- **Who:** each role, company and policy by data, the two other update policies included; no agent; the found phone's three cases by hand.
+- Nothing secret or personal in a log, an audit row or Sentry.
+
+## For the owner
+1. **Should a General Manager and a Project Manager be able to open a person's Phones?** They hold the permission and INCIDENTS sends them there, but the page opens for an Executive only. Until this is answered, every lost phone waits for an Executive. Advice: yes, Phones alone and for their own companies' people, in a small slice of its own; meanwhile INCIDENTS §19 names the Executive.
+2. **Is a lost phone entered in the register of privacy incidents (DP1)?** It can hold customers' places, the last four digits of a phone number, photos and signatures. Advice: yes, each time, with "emptied on" as its closing step; whether the Board and the customers are told is the legal adviser's question, with DP1's periods.
+3. **Should a phone that never calls the office empty itself after some days?** Advice: no. It would destroy the work of an engineer who is long without a signal, which ADR 0012 promises to keep.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: fu-phone-empty <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: fu-phone-empty blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+**Built beside you** ([STATUS](../../10-status.md#in-progress), [the push plan](push-plan.md); each on its branch until it merges):
+
+| Slice | Meets this one in |
+|---|---|
+| `fu-phone-signout` | **merges first**: `src/auth` of the app, `mobile-routes.ts`, `mobile-devices.ts`, SECURITY §2, INCIDENTS §19 and §20 |
+| `fu-field-jobs` | **merges first**: `engine.ts`, `schema.ts`, the drafts, `settings-screen.tsx` |
+| `fu-group-writes` | **merges first**: the sign-out policy on `mobile_devices`, `revoke-device.ts`, `mobile-devices.test.ts`, `field-phones.spec.ts` |
+| `fu-test-suites` | merges before fu-group-writes; the suites' support files |
+| `fu-page-weight`, `fu-shell-search` | `users-screen.tsx`, which this slice leaves alone; the page limits of Admin › Team members |
+| `fu-messaging-controls`, `fu-voice-fallbacks`, `fu-settings-safety` | other sections of INCIDENTS |
+| `vs-field` (part two owns `src/sync` and `src/capture`), `vs-settings` (redraws a person's phones) | not built yet: whichever comes second takes the other's parts. `vs-settings` must keep every button and sentence of points 4 and 8 |
+| `vs-kit` | the question's part, if it is on `main` in time |
+| `g7-go-live` | its guides and the pilot's checks name this action |
+
+## Report
+
+## Review
