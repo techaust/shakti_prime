@@ -5,9 +5,9 @@
 | Branch | `fix/fu-phone-signout` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): ending a phone's sign-in, and what stays on it |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; build to the early check on seat 6, Opus 5.6 at high, 23-12-2026 |
+| State | early check: points 1 and 2 on the server, point 3's rule and its question |
+| Next step | the lead reads the early check and answers point 3's question, then the app's half |
 
 ## Brief
 Three gaps around the end of a phone's sign-in, found by SR1's reviews and by fu-field-jobs. Read SR1's run file (`sr1-sessions-lockout.md`, R4 and both reviewers' second checks), fu-field-jobs' (`git show origin/fix/fu-field-jobs:docs/runs/phase7/fu-field-jobs.md`), phase 4's design §8 and API §3.1 first. **Needs:** fu-field-jobs changes the same app and merges first: take `origin/fix/fu-field-jobs` in only at the prep, and keep out of its files where you can.
@@ -40,5 +40,58 @@ Three gaps around the end of a phone's sign-in, found by SR1's reviews and by fu
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 6: early check
+Points 1 and 2 are built on the server with their tests. Point 3's rule is below, with one question for the lead. The app is unchanged, so its Sign out on the code screen does not reach the office until the next lane.
+
+**Point 1, the sign-out by the phone's refresh token.** `POST /auth/mobile/revoke` takes, with no bearer, the refresh's own body (`refreshToken`, `deviceId`, `appVersion`). With a bearer it is as it was.
+- The order is the refresh's: version gate, cap per address, JSON body, cap per phone, then the token under the row's lock. No code is asked.
+- The live token ends that phone's row alone. So does the token the last rotation replaced within 120 seconds, which the refresh also takes as the phone's own: a sign-out sent while a refresh's answer was lost still counts.
+- Any other token gets the refresh's answer (`refresh_reused`, `device_revoked`, `refresh_expired`) and changes no row. The refresh itself still ends the family on a reused token.
+- Files: `packages/contracts/src/api/mobile-auth.ts` and `endpoints.ts`; `apps/web/src/auth/mobile-routes.ts` (`revokeByRefreshToken`) and `mobile-devices.ts` (`signOutByToken`); API §3.1 and SECURITY §2, Mobile. No migration, no new table, no list or search, so no `EXPLAIN`.
+
+**Point 2, the alerts.** The server already stopped them in every way below: a trigger clears the token when a row ends, and `app.notice_phone_targets()` names only live rows within their 30 days. What was missing was the proof end to end. Each way is a case of "no alert reaches a phone whose sign-in ended" in `apps/web/tests/field-push.test.ts`: both of a person's phones hear a first alert, one ends, and a second alert does not go to it.
+
+| How the sign-in ends | The case |
+|---|---|
+| Signed out in the app (bearer) | `signed out in the app` |
+| Signed out on the code screen (refresh token) | `signed out on the code screen` |
+| Signed out at the office | `signed out at the office` |
+| The account changed: password, role, suspension, authenticator reset or enrolled | `the account changed: <reason>`, five cases |
+| An old refresh token used again | `an old refresh token used again` |
+| Another person signed in on it | `another person signed in on it` |
+| Thirty days without use | `thirty days without use` |
+
+Two cases stay open, both for the app's half:
+- A sign-out with no signal never reaches the office today, so the row stays live and the alerts go on. The app must keep the ended sign-in's refresh token and send the sign-out when the signal returns.
+- An alert Firebase already holds for a phone that is off or without signal can still arrive after the row ends, since the BOS sets no lifetime on it. It holds a fixed sentence and ids, no name. The app can drop its Firebase token at sign-out.
+
+**Point 3, what stays on the phone.** What the documents say:
+- SECURITY §2, Mobile: "when another person signs in on the same phone, the records pulled for the earlier one are deleted before the first sync, and the earlier person's unsent commands stay on the phone, unseen by the other, and are sent only under their own sign-in."
+- ADR 0012: "nothing is discarded without the engineer seeing it", and "An engineer offline longer than the refresh window signs in again before pushing; local data stays on the device until then."
+- PRD FLD-02: "a device offline for 5 days [...] syncs without data loss or duplicate movements."
+- INCIDENTS §20: "a sign-out with work waiting keeps that work on the phone for the same person's next sign-in".
+- INCIDENTS §19, a lost phone: "changes and photos the phone had not sent never reach the office", and until the phone's next call "whoever knows the PIN can still read what was pulled onto it".
+- I found no line in DP1's run files on the phone's own store.
+
+| Ending | Unsent changes, photos, signatures | Records pulled from the office | Drafts |
+|---|---|---|---|
+| The person's own sign-out | stay, for their next sign-in | **not settled** | fu-field-jobs' rule: named to the person first |
+| Signed out by the office | stay (ADR 0012); **a lost phone is not settled** | **not settled** | **not settled** |
+| Too many wrong PINs | stay | **not settled** | **not settled** |
+
+The left column is the documents' rule. The rest is a real choice: they delete pulled records only when another person signs in, and no line asks a phone the office signed out to empty itself. Nothing is built for it.
+
+**Question for the lead (the owner's, if you judge it so):** what leaves the phone at a sign-out?
+- My advice: the pulled records leave at every sign-out, all three ways, as soon as the app hears of it. A new sign-in needs the office anyway, so the first sync brings them back; the cost is one full pull. Unsent work stays in all three. Drafts stay too where the person was not asked (the office, wrong PINs), since they are work the office has never seen.
+- The choice inside it: unsent work and drafts can name a customer. For a phone reported lost, the office could be given a second action, "Sign out and empty", which removes them as well and says so first. I advise that as a slice of its own, since the same sign-out also serves an engineer who still has the phone.
+
+**Assumptions**
+- The brief says a wrong token "changes nothing", while SECURITY has the refresh end the family on a reused one. I followed the brief for the sign-out alone. The try is audited as `auth.mobile.sign_out`, denied, with `refresh_reused`, because the audit page words `auth.mobile.refresh_reused` as a phone signed out.
+- The caps are the refresh's numbers under keys of their own (120 per address, 10 per phone, in 15 minutes).
+- A bearer and a refresh token together are refused as `validation_failed`. Neither gives `unauthorized`, as before.
+- A suspended person can still sign their phone out.
+
+@@CHECKS@@
 
 ## Review
