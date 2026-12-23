@@ -288,7 +288,7 @@ Every finding the lead marked is fixed. Seat 1's 2 and 3 are left to `fu-group-w
 | Finding | What was done |
 |---|---|
 | Both reviews' 1 | `run()` in `inventory.test.ts` no longer names `createHub`: a small helper beside it, `removeIfHub()`, takes the hub out. The reviewed list is as it was, and `refusal-coverage.test.ts` passes, 4 of 4. The Checks table of lane 498 was wrong to say that the unit tests stood from `21614f3a0` |
-| Seat 17's 2 and 3 | Every definer of both sweeps now has a control that is answered a row or writes one, but for the few named below |
+| Seat 17's 2 and 3 | Every definer that answered its control nothing is now answered a row or writes one, but for two in a list with their reason. A new case in both sweeps holds the permission check of each definer |
 | Seat 17's 4 | The workers ask in company 2 as well, in the Phase 5 sweep |
 | Seat 17's 5 | `sync.test.ts` has a 10-second limit. Its 22 cases passed in 3.9 seconds together, on a quiet machine |
 | Seat 1's 4 | ADR 0016 names hubs, bins and the other records of the whole group, in `fu-group-writes`' own first sentence. **Correction:** lane 498's Report says the documents state the group rule for hubs. They did not: phase3.md §2 question 1 (a) only says that hubs are shared, and §5 gives the permission |
@@ -297,7 +297,7 @@ Every finding the lead marked is fixed. Seat 1's 2 and 3 are left to `fu-group-w
 #### The sweeps' controls
 - **The records.** `packages/db/src/testing/sweep-records.ts` (new) writes company 1's records in the states the definers take: a payment overdue, a cancelled order whose project still runs, a visit tomorrow, an approved claim, a phone signed in, a chat, and so on. Both sweeps add it to the fixture, whose clean-up removes it, also after a run that stopped half-way.
 - **Before:** 29 of 100 definers in Phase 5 and 40 of 74 in Phase 4 answered their control nothing (the review counted 38). Six in Phase 4, and one in Phase 5, were refused with `42501` past their check, which looks the same as the check itself.
-- **Now:** all but two are answered or are refused past their check with another code. The two are in a list the test holds, `NO_ANSWER`: `app.tally_require_admin()` and `app.tally_require_connector()` return void, so they have no answer to give, and only `42501` counts as their refusal. The control's case fails for a definer in neither place, and for a listed one that is answered.
+- **Now:** 93 in Phase 5 and 58 in Phase 4 are answered. Five and 16 are refused past their check, each with its own code and sentence in the test, never `42501`; they were so before, or came from the seven above. The last two, in Phase 5, are in a list the test holds, `NO_ANSWER`: `app.tally_require_admin()` and `app.tally_require_connector()` return void, so they have no answer to give, and only `42501` counts as their refusal. The control's case fails for a definer in neither place, and for a listed one that is answered.
 - **A new case in both sweeps:** the control's own principal, stripped of every permission, makes the same call and must be refused or answered nothing. Only the grant differs, so an answer means that the check is gone.
 - **A second new case in Phase 4:** the control's own principal acting only in company 2. The old case asks as a Project Manager, whom the permission already stops for the platform's definers.
 - **The written exceptions,** each with its reason in the test, and each failing when it is no longer true:
