@@ -336,6 +336,44 @@ The first type check after the last merge failed on `reader-parity.test.ts`, whe
 
 **Not run:** every journey after the last merge (only `team-lead-across` ran again), the audit and the secret scan of `integrate.sh`. **Not green:** the three journeys above that fail on an aged database. No list or search query changed in this lane, so the `EXPLAIN (ANALYZE)` evidence is the early check's. No skill was loaded in this lane.
 
+### 23-12-2026, seat 16 (lane 762): the fix round
+
+Both reviews' findings as the lead answered them, on the branch with `main` at `e3b147768` (#474; #472 first). **No migration.** The second review was copied in word for word (compared by a script).
+
+**Each finding, and the test seen to fail** (the old behaviour put back in the code, the test run, the code restored)
+
+| Finding | What was done | Seen to fail without it |
+|---|---|---|
+| Seat 8, 1 | On Calling and Converting, each lead found and the lead that opens name their company when several are viewed (`LeadCompany`, `calling-parts.tsx`). The company has a line of its own, and a long name wraps and pushes the next hit down, on the phone too | `workspaces.test.tsx`, "names the company on each lead found and on the one that opens", on both screens |
+| Seat 8, 2 | A member's name is asked for in the company of the address alone: one company's team, not all (`memberTeamInput()`) | `calling.test.ts`, "asks for the member's name in the company of the address alone"; `team-pages.test.tsx`, both screens |
+| Seat 8, 3 | The heading names the company ("{name}'s queue in {company}", "{name}'s leads in {company}"), and the lead's own row of the team keeps its company (`memberOf()`) | `team-pages.test.tsx`, "names the company in the heading…" and "keeps the company of one's own row…", both screens; `calling.test.ts`, "takes the person and the company…" |
+| Seat 8, 4 | Both reads stand in the guard under "Always with a company", and both queries refuse a team lead who asks for a member with several companies and none named (`checkMember()`, `call-queue.ts`): "Open this person from My team, where each person is listed with their company." | domain `team-lead-across`, "a member's queue and board are read in one company, and refused in several at once"; web `team-lead-across`, "opens a member's queue and board in their company, and says where to open them otherwise" |
+| Seat 8, 5 | The line in `docs/04-architecture-appendix/account360.md` counts the page's frame as well; `docs/05-database.md` §4.1 names `checkMember()` | a document: no test |
+| Seat 8, 6 | Nothing: a follow-up, by the lead's answer | |
+| Seat 8, 7 | With one company chosen, a team lead's refusal ends with who can do it (`errors.merge_other_company_lead`); a General Manager keeps the old sentence, which is true for them | web `team-lead-across`, "leave a shared customer's merge to a manager, in words, and another team's customer alone" |
+| Seat 8, 8 | The card's sentence is a key of its own, `duplicates.mergeByManager`, ending "Ask a General Manager or an Executive to merge them." | `duplicate-card.test.tsx`, "says whose work the merge is in place of Merge…" |
+| Seat 8, 9 | Load more drops a lead already shown (`withNextPage()`) | `calling.test.ts`, "adds the page after what is shown, less the leads already there"; `workspaces.test.tsx`, "does not repeat a lead whose place changed between the two pages" |
+| Seat 2, 1 | `mergeCustomers()` answers as the preview does when the pair is a manager's, before the command runs | the same web test as seat 8's 7, its part with the card's id |
+| Seat 2, 2 | The guard holds a call to every query it runs, knows `reads()`, and says in its head what it cannot see | the guard's "and the call is held to every query it runs…", "what the assistants' `reads()` is handed is named…" and its list |
+| Seat 2, 3 | The nine reasons stand under "For the roles as seeded", with `readDispatchHolds`, new on `main` | the list's own check: a reason for the company-wide grants no longer names them |
+| Seat 2, 4 | A notice whose customer the lead reads only in another company names them, by one more read, made only when a name is missing (`listNoticesAcross()`) | domain `team-lead-across`, "a notice of one company names a customer who is the lead's own in the other" |
+| Seat 2, 5 | Nothing: none in this slice, by the review | |
+| Point 3 of lane 721 | A team lead of every company is offered to take a group tag off, as the command allows: the page asks that one thing of the whole request, one read more and only for that reader (`loadAccount360`, `actions/crm.ts`) | web `team-lead-across`, "offers a group tag to take off the list as the command allows it" |
+
+The tests of 1 (journeys) were run on the finished code only; the unit tests above are the ones seen to fail.
+
+**Found while taking `main` in, and mended**
+- Since #472 the inbox hides a suggestion whose work the person may not do. Read for all companies at once, a team lead was therefore shown fewer than each company shows, and the count in the menu went by other permissions than the list. Both now go by the same ones (`inboxGrants()`, `queries/agents/inbox.ts`). Seen to fail: domain `team-lead-across`, "the inbox and its count hold the suggestions whose work the person does for a team".
+- #474 changed the reads this slice splits: a customer's page now says which merges can no longer be undone, and the merge question counts quotes, orders, projects, papers, products and claims. Both are kept in the reads for several companies; `openFile` keeps main's answer for package labels past their days.
+
+**For the lead**
+1. **The queue's own rows and Converting's cards still do not name the company** when a lead of several companies reads their own. The finding asked for the hit and the opened lead. The opened lead now says it, so nobody calls for the wrong company unseen; naming it on each row is a small follow-up if you want it.
+2. **On My team, a caller of two companies has two links of one name,** "Open queue of {name}". The company stands in the same row, but a screen reader's list of links tells them apart by nothing. Also a small follow-up.
+3. **Two older buttons can overlap on a phone** as the search hit did before I saw its picture: `h-auto` does not lift the button's fixed phone height, so a long name runs into the next row. `converting/lead-board.tsx` and `schedule/visit-form.tsx` have the same classes. Read in the code, not tried, and not this slice's.
+4. The search of four companies over 300 ms (seat 8's 6) stays open as a follow-up.
+
+**Checks: not finished; this is a draft.**
+
 ## Review
 
 ### 23-12-2026, seat 2 (lane 754): Tier A, first of two
