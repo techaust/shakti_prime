@@ -137,3 +137,53 @@ Load average 2.17 falling to 1.38 (before), 2.57 to 1.74 (after 1), 1.92 to 1.68
 **Still to come, not counted as missing:** the "after" measures on a fresh database, and the builder's `done` report. The job-cost summary's margin is small (p95 up to 290 ms), so that fresh measure decides point 3.
 
 **Not run:** the journeys, since this session cannot sign in to them. I read the ageing journeys of `collections.spec.ts` and searched `job-costs.spec.ts`; they cover the two changed reads and no screen changed. Also not run: the two spikes, `pnpm build`, typecheck and lint, and `pg_dump` itself (the VM's client is 16, the server 17). `check-doc-links.py` finds only this run file unlinked, as reported.
+
+### Second review: 23-12-2026 (IST), seat 17
+
+Reviewed at `8e762b74c` against `main` `6c3badf55` (its last migration is still 0413). Everything but the view's own conditions, which are the first reviewer's. **No critical or high finding.** One medium: the Executive's job-cost summary does not stay under 300 ms, so `finance.md`'s "met" is not right.
+
+| # | Severity | Where | What is wrong | What happens | Fix |
+|---|---|---|---|---|---|
+| 1 | Medium, *confirmed* | `docs/04-architecture-appendix/finance.md`, the "Measured again" table and its last bullet, the headings at lines 24 and 39, and the appendix `readme.md` line | The Executive's job-cost summary is recorded as "met" on both pools. On a fresh database it is at the limit and more often over it: p95 of 279 to 304 ms in six readings of 20 runs (two over 300), and **311 to 324 ms in all four readings of 100 runs**. It is still half of what it was (592 to 597 ms on the same data) | Point 3 asks for under 300 ms, or for what is left in the plan. The record closes the follow-up as met, and the next reader takes the target as reached | Write "missed by a little" with these figures. Or reach it in `job-costs.ts`, which this slice owns: `costsLateral()` runs once for each of 4,000 orders (about 135 of statement 1's 165 ms). The same sums grouped once over the period's orders took p50 131 ms against 174 ms, about 40 ms less (100 runs each; its sums not compared with the lateral's) |
+| 2 | Low, *confirmed* | `packages/domain/src/queries/finance/job-costs.ts:118-121`, and the same sentence in `finance.md` | The comment says `r.reverses_id is not null` stops the planner working out every readable order a second time. In my plan `main`'s query did not do that either (a nested loop on the unique index), and the time is the same with or without the line: p95 306 and 312 ms without, 311 to 324 ms with | A reader keeps a line for a gain that is not there at this volume | Keep the line (it changes no row) and say it is a guard against that plan, not a measured gain; or take it out |
+| 3 | Low, *confirmed* | `packages/domain/tests/commands/collections.test.ts:464` | Two new paths of `ageing.ts` have no committed test: the totals when nothing is owed (`NOTHING_OWED`, no longer the database's answer) and the totals past `AGEING_ROWS_MAX` (window sums that must be taken before the `limit`). Both are right today (below) | A later edit that sums the page in place of every customer, or that drops the empty case, passes the suite | Assert the zero totals in the existing read by `lc`, who owes nothing, and add one case of 1,001 customers whose totals cover them all with `truncated: true` |
+| 4 | Low, *confirmed* | `docs/05-database.md:566` ("the only one"); `packages/db/tests/security/phase3-isolation.test.ts:260` | The sweeps that look at views read the schema `public` alone. A view in `app` that runs with its owner's rights is held only by the test its author writes | The next such view, with a missing condition and a grant to `app_user`, fails no sweep | One sweep test: every view in `app` is `security_invoker` or on a list that names its test, `finance_readable_orders` the first |
+
+**For the lead to know, not findings**
+- **The incentive close's retry is the next day's run,** not a retry of the call: `runIncentiveClose()` logs a month that failed and answers done. The close now waits for any running match of its company, so a match longer than 10 s at 00:30 would put the month's close back a day. A match takes 50 vouchers at most, so I think it unlikely; I did not time one.
+- **The second lock test is of taking turns, not of the deadlock.** On `main`'s two functions the first test fails with `40P01`, as the report says. The second fails there because the match never waits at `app.recon_waiting()`; that order of events did not deadlock before. Both are worth keeping.
+
+**Checked and sound**
+- **The four policies:** `main`'s only definitions are 0264 (milestones, proformas) and 0325 (links, payments). `alter policy` keeps their command, roles and the company condition, and only the second condition changes. The catalogue of the migrated database agrees. No other policy of the four tables is touched.
+- **The same rows and figures.** I ran `main`'s policies with `main`'s two queries, then this slice's, over one set of data: 5,309 orders in three companies and one with none added, a seventh of them cancelled, links undone and linked again, vouchers cancelled, optional, gone and reversed, dues on each side of every bucket's edge, confirmations to the microsecond on each side of the month's edge in India, 2,400 customers in one company. Seven viewers, both pools: **512 answers, 512 the same** (36 of them the same refusal). They cover ageing for all, customers and dealers with more than 1,000 rows, the summary by company, segment and engineer over three periods and the default month, the first page of the job list, 200 job sheets, and every id of the four tables.
+- **The two incentive functions:** compared with 0357, their only definition, each differs by the one added line. They keep `security definer`, the empty `search_path` and no execute for `public`, `app_reader` or `readonly_reporter`. The lock's key is the one `app.recon_waiting()` takes. Only the close calls them, and it holds no order before the lock.
+- **A person's payment never waits longer, and in one case no longer waits at all.** No path of a person takes the company's lock. With a match running and a close waiting behind it, a second session asked for an order of the close: on `main`'s functions it waited until its 2 s limit (`55P03`), on the new ones it had the order in 14 ms, because the close now waits before it holds any order. Once the close has its orders a payment waits for it to commit, as before.
+- **Other bulk locks:** HR3's other definers lock the orders of one event, commission or accrual, so within HR3 and TC3 the match and the close were the only pair that took many orders in different orders. I did not look through the other modules.
+
+**Measured on this seat's slot** (4 processors, 16 GB; the database had never been migrated before; heavy lock held; load average 5.9 falling to 1.4 over the three rounds, 1.1 to 1.2 for the 100-run readings). p95 in ms, `app_user` / `app_reader`
+
+| Read | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| Ageing, as Accounts | 113 / 93 | 97 / 102 | 92 / 90 |
+| Ageing, as the Executive | 100 / 104 | 108 / 90 | 91 / 89 |
+| Ageing, as a Sales Lead (`app_reader`) | 76 | 71 | 68 |
+| Ageing, as a Lead Converter (`app_reader`) | 55 | 48 | 45 |
+| The Executive's job-cost summary | 297 / 304 | 279 / 285 | 290 / 303 |
+
+| The job-cost summary, 100 runs each | p50 | p95 |
+|---|---|---|
+| This slice, first reading | 282 / 292 | 311 / 324 |
+| This slice, second reading | 290 / 291 | 316 / 312 |
+| This slice's policies, `main`'s query | 288 / 285 | 312 / 306 |
+| `main`'s policies and query | 574 / 570 | 597 / 592 |
+
+Ageing is met with room to spare; this is the fresh-database reading `finance.md` still lists as to be taken.
+
+**Tests I ran**
+- `pnpm test:security` in full, one run, on this slot's database after the measurements: **all passed.** db 111 files, 3,583 tests; domain 180 files, 2,744 tests; web 70 files, 750 tests and 3 skipped. The race in `visits.test.ts` that failed the builder's run did not show.
+- The two lock tests against `main`'s functions, put back for that run only: both fail, as described above.
+
+**Not run**
+- The journeys (this session cannot sign in to them). I read which screens they open: `collections.spec.ts` (the ageing view and its download), `job-costs.spec.ts` (the list, the sheet, the totals, the project's Costs tab) and `margins.spec.ts` (the Executive's home and the variance) show what these two queries answer. The slice changes no screen, and their answers are the same as `main`'s above.
+- Typecheck, lint, format and build: left to the builder's run and CI.
+- The view's own conditions, by agreement; and nothing on a hosted database.
