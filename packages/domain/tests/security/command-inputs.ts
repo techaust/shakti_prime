@@ -178,6 +178,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
   'crm.stage.update': { stageId: newId(), name: 'Refused stage' },
   'catalogue.item.archive': { itemId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'catalogue.item.create': {
     sku: 'REFUSED-1',
     name: 'Refused item',

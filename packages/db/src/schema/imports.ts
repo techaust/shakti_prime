@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -177,9 +178,16 @@ export const importRows = pgTable(
     dedupeJson: jsonb('dedupe_json'),
     /**
      * U1: what a rollback restores of the record the row changed: a vendors row that updated a
-     * vendor keeps the vendor as it was before and the time of its change (review M5).
+     * vendor keeps the vendor as it was before and the time of its change (review M5). An items row
+     * undone keeps when the undo took its item out of sale, so a later file brings back that item
+     * and never one a person took out.
      */
     undoJson: jsonb('undo_json'),
+    /**
+     * The rollback left the row's record, or its change to one, as it was, because it is in use:
+     * the counts and the row say so, where every other row undone was taken back.
+     */
+    keptInUse: boolean('kept_in_use').notNull().default(false),
     state: text('state').notNull().default('pending'),
     createdType: text('created_type'),
     createdId: uuid('created_id'),
@@ -203,6 +211,10 @@ export const importRows = pgTable(
       sql`${t.createdType} in ('opportunity', 'account', 'account_link', 'pin_code', 'item', 'stock_movement', 'vendor', 'vendor_update', 'serial')`,
     ),
     check('import_rows_row_no_check', sql`${t.rowNo} >= 1`),
+    check(
+      'import_rows_kept_in_use_check',
+      sql`not ${t.keptInUse} or (${t.state} = 'rolled_back' and ${t.createdId} is not null)`,
+    ),
     check('import_rows_created_check', sql`(${t.createdType} is null) = (${t.createdId} is null)`),
     // The commit worker's claim: the next valid rows of a job in file order.
     index('import_rows_job_state_idx').on(t.jobId, t.state, t.rowNo),

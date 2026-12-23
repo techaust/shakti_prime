@@ -124,6 +124,8 @@ export const ImportRowDto = z
     createdType: ImportCreatedTypeSchema.nullable(),
     createdId: IdSchema.nullable(),
     committedBatch: z.number().int().min(1).nullable(),
+    /** The job was undone, and the undo left this row's record as it was, because it is in use. */
+    kept: z.boolean(),
   })
   .strict();
 export type ImportRowDto = z.infer<typeof ImportRowDto>;
@@ -184,7 +186,8 @@ export type ImportRefusalCountDto = z.infer<typeof ImportRefusalCountDto>;
  * GSTIN, an item changed, an office of the PIN code list corrected); `skipped` repeated an earlier
  * row of the file;
  * `refused` could not be imported; `waiting` is checked but not added yet; `undone` was added and
- * taken back by the job's rollback. The six add up to `rowsIn`, `rowsIn` is the count of rows the
+ * taken back by the job's rollback; `kept` was added and left there by it, because it is in use. The
+ * seven add up to `rowsIn`, `rowsIn` is the count of rows the
  * job recorded when the file was read (`fileRows`), and `refusedByReason` adds up to `refused`.
  * `suggested` is how many of the rows ready to add may already be on the list, for the person to
  * look at before adding them (`ListImportRowsInput.suggested` lists them).
@@ -204,6 +207,7 @@ export const ImportReconciliationDto = z
     refused: Count,
     waiting: Count,
     undone: Count,
+    kept: Count,
     suggested: Count,
     refusedByReason: z.array(ImportRefusalCountDto),
   })
@@ -211,7 +215,8 @@ export const ImportReconciliationDto = z
   .refine(
     (r) =>
       r.rowsIn === r.fileRows &&
-      r.created + r.attached + r.skipped + r.refused + r.waiting + r.undone === r.rowsIn &&
+      r.created + r.attached + r.skipped + r.refused + r.waiting + r.undone + r.kept ===
+        r.rowsIn &&
       r.refusedByReason.reduce((sum, x) => sum + x.rows, 0) === r.refused,
     { error: 'the counts do not add up to the rows of the file' },
   );

@@ -8,11 +8,11 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
-import type { Command } from '../../src/command/define-command';
+import { defineCommand, type Command } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
-import { archiveItem, createItem } from '../../src/commands/catalogue/items';
+import { archiveItem, createItem, restoreItem } from '../../src/commands/catalogue/items';
 import { createKit } from '../../src/commands/catalogue/kits';
 import { commitImportBatch, commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
@@ -427,5 +427,59 @@ describe('items imports: rows checked, added and changed', () => {
       { field: 'sku', code: 'item_archived' },
     ]);
     expect(await archived([sku])).toEqual([true]);
+  });
+});
+
+describe('catalogue.item.restore', () => {
+  /** What an import batch does for one of its rows. */
+  const asImportRow = defineCommand({
+    name: 'test.import_row.restore',
+    permission: 'catalogue.write',
+    minScope: 'entity',
+    input: z.object({ itemId: z.string() }).strict(),
+    output: z.object({ isActive: z.boolean() }).strict(),
+    auditFields: [],
+    async handler(ctx, input) {
+      const item = await ctx.run(restoreItem, input, { inImportBatch: true });
+      return { isActive: item.isActive };
+    },
+  });
+
+  /** An item a person took out of sale. */
+  async function takenOut(): Promise<string> {
+    const made = await run(gm, createItem, {
+      sku: code('OUT'),
+      name: 'Cable taken out',
+      category: 'cable',
+      hsn: '8544',
+      unit: 'metre',
+      specs: {},
+    });
+    await run(gm, archiveItem, { itemId: made.id });
+    return made.id;
+  }
+
+  it('is denied without catalogue.write, and for a request of one company', async () => {
+    const itemId = await takenOut();
+    const caller = await createTestPrincipal('tele_caller_cc', [1]);
+    await expect(run(caller, restoreItem, { itemId })).rejects.toMatchObject({ code: 'forbidden' });
+    const one = await createTestPrincipal('general_manager', [1]);
+    await expect(run(one, restoreItem, { itemId })).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'catalogue_needs_all_companies' },
+    });
+  });
+
+  it('is refused outside an import, and to an item no undo took out of sale', async () => {
+    const itemId = await takenOut();
+    await expect(run(gm, restoreItem, { itemId })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(run(gm, asImportRow, { itemId })).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'catalogue_item_missing' },
+    });
+    const [row] = await asMigrator(
+      (m) => m<{ out: boolean }[]>`select archived_at is not null as out from items where id = ${itemId}`,
+    );
+    expect(row?.out).toBe(true);
   });
 });

@@ -168,14 +168,25 @@ export function checkLeadRow(
   return { state: 'valid', input: parsed.data, phone, errors: [] };
 }
 
+/** What a compared name leaves out: all but letters, marks and digits, and what nobody sees. */
+const NOT_COMPARED = /(?:\p{Default_Ignorable_Code_Point}|[^\p{Alphabetic}\p{M}\p{Nd}])+/gu;
+
 /**
- * A name or village as the dedupe compares it: lower case, with spaces and punctuation dropped,
- * so `Ram Lal`, `RAMLAL` and `Ram-Lal.` agree. The database side applies the same rule
- * (`regexp_replace(lower(x), '[^a-z0-9]+', '', 'g')`); letters outside a to z drop out on both
- * sides, and a value with nothing left is not compared.
+ * A name or village as the dedupe compares it: small letters, with spaces and punctuation dropped,
+ * so `Ram Lal`, `RAMLAL` and `Ram-Lal.` agree. The letters, vowel signs and digits of every script
+ * stay, in one Unicode form, so a name in Hindi script is compared as well. The database side keeps
+ * the same (`app.match_key()`, which the stored `contacts.name_key` and `customer_sites.village_key`
+ * use), and `import-names.test.ts` compares the two; a value with nothing left is not compared.
+ *
+ * Each capital is put in small letters by itself, as the database does: over a whole word some
+ * letters come out by where they stand.
  */
 export function matchKey(value: string | undefined | null): string {
-  return (value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/\p{Changes_When_Lowercased}/gu, (capital) => capital.toLowerCase())
+    .replace(NOT_COMPARED, '')
+    .normalize('NFC');
 }
 
 /** The name and village of a valid row, as compared keys; null when the row has no village. */

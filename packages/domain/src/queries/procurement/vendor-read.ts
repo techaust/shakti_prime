@@ -138,7 +138,7 @@ export async function activeVendorsNamed(
     const rows = (await tx.execute(sql`
       select w.key, v.id, v.name, v.gstin, v.address_json ->> 'city' as city
         from jsonb_array_elements_text(${wanted}::jsonb) as w(key)
-        join vendors v on regexp_replace(lower(v.name), '[^a-z0-9]+', '', 'g') = w.key
+        join vendors v on app.match_key(v.name) = w.key
        where v.is_active
        order by w.key, v.name, v.id`)) as unknown as (VendorNamesakeDto & { key: string })[];
     for (const { key, ...vendor } of rows) {

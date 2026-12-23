@@ -118,6 +118,7 @@ const existing: ExistingItem = {
   serialPattern: null,
   isStocked: true,
   archivedAt: null,
+  archivedByUndo: false,
 };
 
 describe('planItemRow', () => {
@@ -166,6 +167,18 @@ describe('planItemRow', () => {
     expect(planItemRow({ sku: 'A1', given: { serialPattern: 'C[0-9]+' } }, existing)).toEqual({
       kind: 'refused',
       errors: [{ field: 'serialPattern', code: 'serial_pattern_invalid' }],
+    });
+  });
+
+  it('brings back an item an undo took out of sale, with the fields given over what it has', () => {
+    const undone: ExistingItem = { ...existing, archivedAt: new Date(), archivedByUndo: true };
+    expect(planItemRow({ sku: 'A1', given: { warrantyMonths: 12 } }, undone)).toMatchObject({
+      kind: 'restore',
+      input: { itemId: existing.id, name: 'Existing cable', warrantyMonths: 12 },
+    });
+    // The row is held to the same rules as any other.
+    expect(planItemRow({ sku: 'A1', given: { category: 'pump' } }, undone)).toMatchObject({
+      kind: 'refused',
     });
   });
 

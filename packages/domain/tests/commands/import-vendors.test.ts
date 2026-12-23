@@ -364,6 +364,19 @@ describe('the vendors import kind', () => {
     for (const table of found?.tables ?? []) expect(found?.body).toContain(`public.${table} `);
   });
 
+  it('finds a vendor by an index in every table that names one', async () => {
+    // Removing a vendor asks each such table for it: read whole, a table of 200,000 serials takes
+    // 17 ms a vendor, and a list of 500 most of ten seconds.
+    const bare = await asMigrator(
+      (m) => m<{ table: string }[]>`
+        select c.conrelid::regclass::text as table from pg_constraint c
+         where c.contype = 'f' and c.confrelid = 'public.vendors'::regclass
+           and not exists (select 1 from pg_index i
+                            where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])`,
+    );
+    expect(bare.map((b) => b.table)).toEqual([]);
+  });
+
   it('merges an address cell by cell: a blank cell keeps what the vendor has (review M5)', async () => {
     const gstin = fresh();
     await run(executive, createVendor, {

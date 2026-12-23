@@ -7,8 +7,9 @@ import {
 import { schema, type RequestTx } from '@shakti/db';
 import { eq, inArray } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
-import { createItem, updateItem } from '../commands/catalogue/items';
+import { createItem, restoreItem, updateItem } from '../commands/catalogue/items';
 import type { BatchRow } from './commit-leads';
+import { archivedByUndo } from './item-restore';
 import { planItemRow, type ExistingItem } from './items';
 
 /** Codes and barcodes looked up per statement. */
@@ -56,7 +57,11 @@ export async function itemsBySku(
       .select()
       .from(schema.items)
       .where(inArray(schema.items.sku, unique.slice(start, start + CHUNK)));
-    for (const row of rows) found.set(row.sku, row);
+    const undone = await archivedByUndo(
+      tx,
+      rows.flatMap((row) => (row.archivedAt === null ? [] : [row.id])),
+    );
+    for (const row of rows) found.set(row.sku, { ...row, archivedByUndo: undone.has(row.id) });
   }
   return found;
 }
@@ -82,8 +87,9 @@ export async function skusByBarcode(
  * Commits one row of an items file in the row's own savepoint (phase3 §6.1): the item with the
  * row's code is found again and locked, and the row runs `catalogue.item.update` over it, or
  * `catalogue.item.create` for a new code, as the caller, each with its own guard, audit row and
- * event. Answers the item a new code made, or none
- * for an item changed. A row the catalogue no longer takes throws `ItemRowRefused` with its
+ * event. An item the undo of an earlier file took out of sale is put back first
+ * (`catalogue.item.restore`), and is this row's own: its job's undo takes it out again. Answers the
+ * item a row added, or none for an item changed. A row the catalogue no longer takes throws `ItemRowRefused` with its
  * finding, so the savepoint takes back anything it did.
  */
 export async function commitItemRow(
@@ -92,12 +98,20 @@ export async function commitItemRow(
   row: BatchRow,
 ): Promise<{ id: string | null }> {
   const input: ItemImportRow = ItemImportRowInput.parse(row.input);
-  const [existing] = await tx
+  const [item] = await tx
     .select()
     .from(schema.items)
     .where(eq(schema.items.sku, input.sku))
     .limit(1)
     .for('update');
+  const existing: ExistingItem | undefined =
+    item === undefined
+      ? undefined
+      : {
+          ...item,
+          archivedByUndo:
+            item.archivedAt !== null && (await archivedByUndo(tx, [item.id])).has(item.id),
+        };
   const plan = planItemRow(input, existing);
   if (plan.kind === 'refused') {
     throw new ItemRowRefused(plan.errors[0] ?? { field: 'row', code: 'invalid' });
@@ -110,8 +124,11 @@ export async function commitItemRow(
       const made = await ctx.run(createItem, plan.input, options);
       return { id: made.id };
     }
+    if (plan.kind === 'restore') {
+      await ctx.run(restoreItem, { itemId: plan.input.itemId }, options);
+    }
     await ctx.run(updateItem, plan.input, options);
-    return { id: null };
+    return { id: plan.kind === 'restore' ? plan.input.itemId : null };
   } catch (error) {
     const finding = refusalOf(error);
     if (finding === undefined) throw error;

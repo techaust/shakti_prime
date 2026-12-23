@@ -5,12 +5,14 @@ import {
   ItemDetailDto,
   ItemDto,
   newId,
+  RestoreItemInput,
   UpdateItemInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { archivedByUndo } from '../../imports/item-restore';
 import { assertCatalogueGroupScope, eventEntity } from './shared';
 import { toItemDto } from '../../queries/catalogue/item-dto';
 import { readItemDetail, readPumpCurve } from '../../queries/catalogue/item-detail';
@@ -272,6 +274,55 @@ export const archiveItem = defineCommand({
       aggregateType: 'item',
       aggregateId: row.id,
       payload: { category: row.category },
+    });
+    return toItemDto(row);
+  },
+});
+
+/**
+ * `catalogue.item.restore`: an item the undo of an items file took out of sale is sold again, its
+ * code found in a file sent after it. Only an import runs it, for one of its rows, and only on such
+ * an item: one a person took out of sale stays out (`catalogue_item_missing`), and no screen brings
+ * an item back. The item keeps its id, its prices and its details; the row's own changes follow
+ * through `catalogue.item.update`, which announces them.
+ */
+export const restoreItem = defineCommand({
+  name: 'catalogue.item.restore',
+  permission: 'catalogue.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: RestoreItemInput,
+  output: ItemDto,
+  auditFields: ['isActive'],
+  async handler(ctx, input) {
+    await assertCatalogueGroupScope(ctx);
+    if (ctx.inImportBatch !== true) {
+      throw new DomainError('forbidden', 'an item comes back only through an import of its code');
+    }
+    const i = schema.items;
+    const [before] = await ctx.tx
+      .select({ id: i.id, isActive: i.isActive })
+      .from(i)
+      .where(eq(i.id, input.itemId))
+      .limit(1)
+      .for('update');
+    if (!before || !(await archivedByUndo(ctx.tx, [before.id])).has(before.id)) {
+      throw new DomainError('not_found', `no undo took item ${input.itemId} out of sale`, {
+        reason: 'catalogue_item_missing',
+      });
+    }
+    const [row] = await ctx.tx
+      .update(i)
+      .set({ isActive: true, archivedAt: null, updatedBy: ctx.principal.id })
+      .where(eq(i.id, input.itemId))
+      .returning();
+    if (!row) throw new DomainError('internal', 'item restore returned no row');
+    ctx.audit({
+      aggregateType: 'item',
+      aggregateId: row.id,
+      entityId: null,
+      before: { isActive: before.isActive },
+      after: { isActive: true },
     });
     return toItemDto(row);
   },

@@ -129,6 +129,7 @@ const ACTIONS = {
   'catalogue.item.create': 'itemCreate',
   'catalogue.item.update': 'itemUpdate',
   'catalogue.item.archive': 'itemArchive',
+  'catalogue.item.restore': 'itemRestore',
   'catalogue.kit.create': 'kitCreate',
   'catalogue.kit.update': 'kitUpdate',
   'catalogue.kit.archive': 'kitArchive',
