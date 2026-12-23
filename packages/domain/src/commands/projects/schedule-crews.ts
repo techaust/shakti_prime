@@ -179,6 +179,23 @@ export const saveCrew = defineCommand({
         ...(conflicts.length === 0 ? {} : { overrideReason, conflicts }),
       },
     });
+    // Whoever joined or left a crew on the board may have started or stopped going on visits: the
+    // schedule holds the leave only of people who do.
+    const wasOnBoard = before === null || before.crewArchived ? [] : before.memberIds;
+    const isOnBoard = crew.archivedAt === null ? input.memberIds : [];
+    const changed = [
+      ...isOnBoard.filter((id) => !wasOnBoard.includes(id)),
+      ...wasOnBoard.filter((id) => !isOnBoard.includes(id)),
+    ];
+    for (const personId of new Set(changed)) {
+      ctx.emit({
+        type: 'projects.visit_people.changed',
+        entityId: crew.entityId,
+        aggregateType: 'user',
+        aggregateId: personId,
+        payload: { personId },
+      });
+    }
     return CrewDto.parse({
       id: crew.id,
       entityId: crew.entityId,

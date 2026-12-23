@@ -3046,6 +3046,20 @@
       "when": 1798017625731,
       "tag": "0434_fu_hr_leave_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 435,
+      "version": "7",
+      "when": 1798035728168,
+      "tag": "0435_fu_leave_cancel",
+      "breakpoints": true
+    },
+    {
+      "idx": 436,
+      "version": "7",
+      "when": 1798035748475,
+      "tag": "0436_fu_leave_cancel_rls",
+      "breakpoints": true
     }
   ]
 }
