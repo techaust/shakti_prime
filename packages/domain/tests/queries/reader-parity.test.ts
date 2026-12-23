@@ -420,6 +420,15 @@ import {
   listProjectTemplates,
   orderProject,
 } from '../../src/queries/projects/list-projects';
+import {
+  listContracts,
+  listFinishedProjects,
+  projectBoard,
+  projectBoardPeople,
+  projectWait,
+} from '../../src/queries/projects/project-board';
+import { projectPapers } from '../../src/queries/projects/project-papers';
+import { projectStaff } from '../../src/queries/projects/project-staff';
 // J6 QC and cost lines
 import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
 import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
@@ -939,6 +948,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
   listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
   listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // What the projects wait for, across the request's companies, and one project's papers and people.
+  projectBoard: (ctx) => projectBoard(ctx, { view: 'going', q: 'parity' }),
+  projectBoardPeople: (ctx) => projectBoardPeople(ctx),
+  projectWait: (ctx) => projectWait(ctx, { entityId: 1, projectId: newId() }),
+  listFinishedProjects: (ctx) => listFinishedProjects(ctx, {}),
+  listContracts: (ctx) => listContracts(ctx, {}),
+  projectPapers: (ctx) => projectPapers(ctx, { entityId: 1, projectId: newId() }),
+  projectStaff: (ctx) => projectStaff(ctx, { entityId: 1, projectId: newId() }),
   // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),

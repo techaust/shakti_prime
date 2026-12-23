@@ -687,7 +687,12 @@ describe('the set reads of the project lists: missing papers and goods of many p
                 select (jsonb_populate_record(d, jsonb_build_object(
                   'id', ${qid(0x0500 | n)}::text, 'state', ${state}::text,
                   'sales_order_id', ${cancelledOrder(1)}::text,
-                  'dispatch_no', ${990_000 + n}::int))).*
+                  'dispatch_no', ${990_000 + n}::int,
+                  'cancel_reason', case when ${state} = 'cancelled' then 'projects suite' end,
+                  'departed_at', case when ${state} in ('in_transit', 'delivered') then now() end,
+                  'delivered_at', case when ${state} = 'delivered' then now() end,
+                  'arrival_photo_file_id', case when ${state} = 'delivered' then ${paperFile}::text end,
+                  'consignment_value', case when ${state} <> 'cancelled' then 1 end))).*
                   from dispatches d where d.id = ${from.id}`;
             }
           }),
