@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), Opus 5.6 at high |
-| State | early check being built |
-| Next step | the review of the early check; the screens wait for `vs-shell` |
+| State | early check reported 23-12-2026 (seat 9, lane 749) |
+| Next step | the review of the early check; then `main` and `fu-orders-without-prices` taken in on a fresh database, the migration moved after their last, and the Inventory Manager's reads; the screens wait for `vs-shell` |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -291,10 +291,14 @@ Shared by the views: `queries/sales/{customer-matches,view-parts}.ts`. Contracts
 | Priced items | 5,000 on one list | 5 to 6 ms for a part of a name or code, 13 ms when all match; kits 0.1 ms |
 | One order | one row by its key | history 1.8, paid 0.2, papers 4 ms |
 
-Kept in `tests/spike/{quotes,orders,open-leads,catalogue}-explain.ts`; each cleans up after itself.
+Kept in `tests/spike/{quotes,orders,open-leads,catalogue}-explain.ts`. Each removes its rows; `catalogue-explain.ts` keeps its 5,000 items archived, as before.
 
 **Checks**
-The full security suite is still to run on this code; the other checks are done and their lines follow with it.
+All through the lock, on the final code; only this report changed after them.
+- `pnpm test:security`, in full, 32 minutes: db 118 files, 3,858 passed; domain 197 files, 3,119 passed; web 75 files, 863 passed and 3 skipped (none of them this slice's); 4 tasks of 4. It ran on 54332, where the migrations, the seed, single test files and the four plan scripts had run before it: not on a fresh database.
+- `pnpm typecheck`: 12 of 12. `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: clean. `pnpm db:docs` and `machines:docs`: nothing left to write.
+- Unit tests, all packages: domain 4,404, contracts 382, db 240 and web 2,756 passed (1 skipped), and every other package green **but `@shakti/ui`: 2 failed, 251 passed**, both in `cn-classes.test.ts` over the class `brightness-94`. This slice changes nothing in `packages/ui` or `apps/web`: the merged state of the line (`e7da7ae98`) has it, and `e77d556f6`, on `main`, teaches the table that class. Not taken in here and not tried here.
+- Links: 1 orphan, `docs/runs/phase7/vs-kit.md`, which this slice did not write.
 
 **The owner's to confirm, built by the lead's advice**
 - Mark 15: whoever may make a dealer's order reads the dealer's limit and dues before it is made. This is a new right. If the answer is no, `app.dealer_order_credit()` and `credit` in the preview go, and nothing else.
@@ -304,7 +308,9 @@ The full security suite is still to run on this code; the other checks are done 
 1. `app.order_dispatch_payment_gate()` refuses SM and CC, where the brief says it answers every reader. No right was widened: their page says `paymentsKnown: false`, and an order waiting for a payment shows its next wait or stands under On the way. May they be told yes or no, without an amount?
 2. Border 33: see below. The Inventory Manager's views, counts and history need definers of their own once that branch is in.
 
-**Border 33 is not held.** `fix/fu-orders-without-prices` was last seen at `a72129601` (20:16 UTC): work after its last report, with no report of its fixes yet, and its migrations carry numbers the line now uses. So it was not merged. Its rule is kept by refusal: the Inventory Manager gets `forbidden` from `listOrderView()` and from the three reads of R9, and no figure from R6. After it merges, their page of a view, its counts and the history come from definers on `app.order_dispatcher_entities()`, with no total.
+**Border 33 is not held.** `fix/fu-orders-without-prices` was last looked at on `a7b950f7c` (21:26 UTC). Its fixes are written up in its run file, but the commit that adds them says the suite and the journeys are still to run, and no `report: fu-orders-without-prices fixes` was pushed. So it was not merged. Its rule is kept by refusal: the Inventory Manager gets `forbidden` from `listOrderView()` and from the three reads of R9, and no figure from R6. Once it is in, their views, counts and history come from definers on `app.order_dispatcher_entities()`, with no total.
+
+**Taking it, or `main`, in needs a fresh database.** Both now have a migration 0451 of their own, and that branch runs to 0454, so this slice's one migration moves after the last of them, with a later journal time; 54332 has it applied at its old place. A trial merge with that branch conflicts in the journal, the 0451 snapshot, `docs/data/erd.md`, `packages/domain/src/index.ts`, `reader-parity.test.ts` and `orders-explain.ts`.
 
 **Decisions the brief did not settle**
 - R6: a dealer out of reach, archived, of another company, or no dealer at all gives no row, so nothing tells them apart. Accounts and the Inventory Manager get none through it.
