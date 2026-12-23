@@ -282,3 +282,52 @@ The three security suites ran as `pnpm test:security` runs them, each in a turn 
 Skills loaded: `add-command` (its checklist, read from the file).
 
 ## Review
+
+### 23-12-2026, seat 1 (lane 517): first of two reviews, the leak
+
+Reviewed at `56eb032b1` against `main` `0bdb8d685`. **One high finding blocks the merge: the domain unit suite is red on this branch.** The leak itself is closed, in the five definers and in their commands.
+
+| # | Severity | Where | What is wrong, and what happens | Fix |
+|---|---|---|---|---|
+| 1 | **High**, confirmed | `packages/domain/tests/commands/inventory.test.ts:59`; `packages/domain/src/command/refusal-coverage.test.ts:29` | `refusal-coverage.test.ts` fails: "keeps a reviewed command only while it still needs its reason", expected `[ 'inventory.hub.create' ]` to equal `[]`. `9bebe7457` put `createHub` inside the file's `run()` helper. That test reads a case together with the helpers it calls, so every case that calls `run()` now counts as a case of `createHub`, another command's wrong-company case included. The unit suite was last run at `21614f3a0`, before that commit, so the Checks table's "stand from that commit" does not hold. With the file as it was at `21614f3a0`, the test passes 4 of 4. CI would fail | Register the hub's removal outside `run()`, for example in a helper that only the hub cases call. Do not delete the `REVIEWED` entry: `createHub` has no wrong-company case, so the test would then vouch for one that does not exist |
+| 2 | Medium, confirmed | Report, "The same gap elsewhere"; policies `lead_sources_insert`/`_update`, `price_tiers_insert`/`_update`, `teams_insert`/`_update`, `principals_insert`/`_update` | The list is not complete. These four tables have the gap `feature_flags` had. As `app_user`, with an Executive's grants in company 2 alone, I renamed all 10 lead sources and all 3 price tiers, made a team in company 1, and archived a connector's principal (which does not stop the connector: its guard reads `revoked_at`). All were rolled back. No command writes the first three, and only `admin.user.invite` inserts a principal, so nobody reaches this from a screen today. `price_tiers` matters most: every price list, quote and order names a tier, and its grant is only `pricing.write:entity` | Add the four to the list, and to the slice that takes the hubs. `lead_sources` and `price_tiers` need the group rule. `teams` needs the company in the request, or the group rule for a team of none. `principals` needs a rule of its own |
+| 3 | Medium, confirmed, not from this slice | `packages/domain/src/commands/inventory/hubs.ts`; `packages/domain/src/commands/field/revoke-device.ts` | Two rows of the list are real through the commands, not only by reading. An Executive in company 2 alone made and archived a shared hub, and signed out the phone of a person who works only in company 1 | The follow-up slice the report asks for |
+| 4 | Low, confirmed | Report, "For the lead to decide" 1, and the `warehouses` row | It says the documents state the group rule for hubs. They do not: phase3.md §2 question 1 (a) says hubs are shared by the group, and §5's H1 lines give `inventory.stock.adjust` "at all scope" and "for every company", which is the permission. ADR 0016 does not name hubs | Correct the sentence. The lead then decides whether ADR 0016 covers hubs, rather than treating it as a broken written rule |
+| 5 | Low, confirmed | `docs/runbooks/incidents.md:498-501`; `apps/tally-connector/README.md:49`; `docs/03-roadmap-appendix/phase5.md:267` and `:421`; `docs/05-database.md`, the `app.request_covers_group()` row | The steps for a leaked key, for publishing a release and for the connector do not say that All companies must be chosen. In an incident the Executive meets the refusal first; its sentence does say what to do. The function's row does not name `feature_flags` | One phrase in each |
+
+**The leak: checked and sound**
+- **Bodies.** `main` has no migration after 0413, so its latest bodies are those of `0284` and `0398`. Compared by script, each of the five equals that body plus the group check, placed straight after `app.tally_require_admin()`. `security definer`, the empty `search_path`, the signatures and so the grants are kept. The snapshot equals 0413's and follows it in the chain.
+- **Who is refused.** I called the definers as `app_user`, in one transaction, rolled back:
+
+| Request's companies | Result |
+|---|---|
+| 2 alone | all five refused with `42501`; unmapping company 1's Tally company refused; mapping company 2's own allowed |
+| 1, 2 and 3 | revoke refused |
+| none set | revoke refused |
+| all four | register, map, rotate, retire and revoke all succeed |
+
+- **Through the command** (`tally.connector.revoke`): an Executive who holds only company 2, and one who holds all four but narrowed the request to 2, both get `forbidden` with `tally_needs_all_companies`. With all four the call passes the check. I narrowed the request's companies, as the switcher does; I did not use the switcher on the screen.
+- **The grant in every company.** All companies gives only the grants held in each (`intersectGrants()`), so an Executive of one company who has another role elsewhere is refused there too.
+- **The refusal.** The action maps the reason to its sentence in `en.json`, which says what to choose and whom to ask. The check runs before the key is sealed.
+- **The connector's own work.** No definer or command it uses is among the five or calls the new check: cursor, batches, snapshot, heartbeat, latest release and update report. The jobs check's alert is not touched either. Their suites pass.
+- **`feature_flags`.** One company cannot write the group's row and can still write its own.
+- **The agent sweep is not weakened.** It asserts the guard stage and `people_only`, so the new refusal cannot stand in for either.
+- **The rest of the list of other writers.** I read every write policy and every writing definer from the migrated database. Beyond findings 2 and 3, the tables the report calls sound do hold the group rule, and so do pipelines, stages, call outcomes, score rules, commission rules, price lists and vendor quotes. The bodies of `app.webhook_replay()` and `app.replay_dead_letter()` are as the report says.
+
+**Checks run** on this slot's Postgres, migrated and seeded from empty:
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` | db 3,564 passed; domain 2,747 passed; web 750 passed, 3 skipped |
+| The five definers without the group check, then restored | 8 fail, as the report says |
+| Domain unit tests | **1 failed**, 4,251 passed (finding 1) |
+| Unit tests of db, contracts and the connector | 208, 377, and 148 with 1 skipped |
+| Web unit tests, `src/i18n`, `src/voice` and `src/actions` only | 79 passed |
+| `pnpm typecheck`, `format:check`, `copy-lint` | clean |
+
+**Not checked**
+- **Journeys: none run.** I read the specs `tally.spec.ts` and `tally-releases.spec.ts`, and the opening of `tally-read-again.spec.ts`. They drive the changed commands as an Executive of all four companies, so I expect them to pass, but CI or the integration must run them. "No journeys: no screen changed" overlooks them.
+- **ESLint, `pnpm build` and `js-budget`** were not run again.
+- **Points 1 to 6 beyond the leak** were read, not proved again: the other breaking proofs, the times for `listHubs` and the 50 loaded runs are the report's own. The second review covers them.
+
+My temporary test, and the hubs and the phone it made, are removed. Test principals and audit rows stay in this slot's database, as the suites leave theirs.
