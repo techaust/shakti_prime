@@ -198,22 +198,29 @@ test.describe('as HR, holidays', () => {
 
     // With a holiday of the whole group on the same day, the day stays off, and it says so. The
     // group's is put into the answer alone: a real one would change every company's attendance.
+    const shownYear = page.getByLabel('Year');
+    const ofGroup = rowOf(list, `${name} of the group`);
+    const awayAndBack = async () => {
+      await shownYear.selectOption(String(year - 1));
+      // The other year's answer is in once this year's holiday has left the list.
+      await expect(rowOf(dataGrid(page, `Holidays in ${String(year - 1)}`), name)).toHaveCount(0);
+      const answered = page.waitForResponse((r) => r.request().method() === 'POST');
+      await shownYear.selectOption(String(year));
+      await answered;
+    };
     await page.route('**/hr/holidays**', async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
       const response = await route.fetch();
       const group = { id: null, entityId: null, date: iso, name: `${name} of the group` };
       const body = (await response.text()).replace(
-        '"holidays":[',
+        // The company's own holiday is in the answer of its year alone.
+        new RegExp(`"holidays":\\[(?=.*"${name}")`),
         `"holidays":[${JSON.stringify(group)},`,
       );
       return route.fulfill({ response, body });
     });
-    const shownYear = page.getByLabel('Year');
-    await shownYear.selectOption(String(year - 1));
-    await expect(dataGrid(page, `Holidays in ${String(year - 1)}`)).toBeVisible();
-    await shownYear.selectOption(String(year));
-    await expect(rowOf(list, `${name} of the group`)).toBeVisible();
-    await page.unroute('**/hr/holidays**');
+    await awayAndBack();
+    await expect(ofGroup).toBeVisible();
     await rowOf(list, HR_JOURNEY.holiday.company)
       .filter({ hasText: name })
       .getByRole('button', { name: `Remove the holiday on ${dmy(iso)}` })
@@ -223,10 +230,10 @@ test.describe('as HR, holidays', () => {
     );
     await expect(question).not.toContainText('counts like any other');
     await question.getByRole('button', { name: 'Cancel' }).click();
-    await shownYear.selectOption(String(year - 1));
-    await expect(dataGrid(page, `Holidays in ${String(year - 1)}`)).toBeVisible();
-    await shownYear.selectOption(String(year));
-    await expect(rowOf(list, `${name} of the group`)).toHaveCount(0);
+    await page.unroute('**/hr/holidays**');
+    await awayAndBack();
+    await expect(row).toBeVisible();
+    await expect(ofGroup).toHaveCount(0);
     await remove.click();
     await question.getByRole('button', { name: 'Remove holiday' }).click();
     await expect(page.getByText('Holiday removed.')).toBeVisible();
