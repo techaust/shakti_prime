@@ -5,9 +5,9 @@
 | Branch | `fix/fu-joined-customers` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which record a customer's papers and projects belong to |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 10 (lane 570), Opus 5.6 at high |
-| State | early check pushed |
-| Next step | the lead reads the early check, then a lane with the note continue for point 3 |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 10 (lanes 570 and 587), Opus 5.6 at high |
+| State | built, the whole security suite green on a fresh database |
+| Next step | the review (Tier A), then prep: renumber the two migrations, merge with `fu-sales-truth` |
 
 ## Brief
 The drafts of the visual build read that `app.merge_customers()` moves neither the documents nor the projects of the customer that is joined into another. It was read, not run. Read the C5 and D1 run files, ADR 0008 and the function's latest text first. **Needs:** nothing unmerged.
@@ -39,6 +39,70 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 2026-12-23, seat 10, lane 587: done
+Built in the cloud. Skill loaded: `add-command`. All three points of the brief and the four of the lead's note are built. The whole security suite passes on a database made from nothing.
+
+**What a join and its undo now do.** The early check below stands, except for what this section replaces: the migrations are two, not three; the erasure is mended here; an undo is refused once either customer is erased.
+
+**1. The question before the join**
+- It counts what moves: beside contacts, sites, leads, tasks and history, now quotes, orders, projects, documents, products and warranty claims. The intro names them.
+- The numbers are the reader's own, under their own permissions. Everything moves whoever joins, so a line says: "These numbers count what you can see. Anything you can't see moves too."
+- A new kind shows only where the reader sees at least one. A Sales Team Lead opens no project, so "Projects: 0" would mislead.
+- **Payments are named in the intro but not counted.**
+- **`fu-sales-truth`, read and not merged:** I matched `b87a93a7d` (the names `CustomerMergePreviewDto` and `countsShown`, and counting only what the reader may see). I read `2ca1bb569`, which changes the same dialog (each side's facts), and copied nothing from it.
+- **At the merge, keep both sets of fields.** Expect small conflicts in `CustomerMergePreviewDto`, the select of `countMergeMoves`, `COUNT_KEYS` and `countsShown`, `merge-dialog.test.ts` and the dialog's counts in `en.json`. Its `archivedLeads` stays, and `leads` counts the unarchived ones.
+
+**2. The erasure**
+- **Proved first:** 6 new tests failed on the old function (37 others passed). Joined customers kept their name, GST number, import rows and audit rows.
+- **Mended:** `app.erase_privacy_subject()` reaches every customer joined into the erased one, through several joins. The privacy register's own check passes on a chain of two joins.
+- **The design:** SECURITY §9 and DATABASE §4 say a customer is erased whole and do not mention joins, so nothing said otherwise.
+- **What stays:** a joined customer keeps its name and GST number only where a tax record was its own, by the rule the kept customer already follows.
+- **Undo:** refused once either customer is erased, with "This merge can't be undone, because the customer's details have been erased."
+
+**3. Payments** (`payment-customer.test.ts`, 26 tests)
+- From the catalogue: no role may change a payment's customer, no function but the join and its undo does, and no other key reaches that column.
+- By trying: every role is refused, even with the join's setting on. Every other column of a payment is refused, inside a join too. A real join and its undo move the customer and nothing else.
+
+**4. The migrations and the suite**
+- Two migrations, `fu_joined_payments` (generated) and `fu_joined_customers_rls` (everything else). Applied from nothing twice.
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` in full, once, on an empty database (0 tables before it), at `025086150`, 24 min | **Passed.** db 3,580 (111 files); domain 2,766 (181 files); web 750, 3 skipped (70 files). No suite came from the cache |
+| `apps/web/tests/sync.test.ts` in that run | 15 of 15 |
+| `pnpm typecheck` | 12 of 12 |
+| eslint on `packages/db`, `packages/contracts`, `packages/domain`, `apps/web/src/components/duplicates`, `apps/web/src/actions`, `apps/web/e2e` | clean. The whole-repository lint was **not** run |
+| `format:check`, copy-lint | clean |
+| Unit tests | contracts 377, db 208, domain 4,252, web 1,748 (1 skipped) |
+| Build, `js-budget` | pass, 137 pages, no limit changed |
+| Journeys `duplicates`, `privacy`, `customers` on a fresh database | 76 passed on desktop-light, desktop-dark and phone, **pictures not compared** |
+| `check-doc-links.py` | 1: this run file is an orphan, as in the brief's commit |
+
+- The 3 skipped web tests need the real text-reading engine; they are not this slice's.
+- No code or test changed between the suite and this report.
+
+**What the sync failure of lane 570 was:** a database worn by my own repeated runs, not the join. The test reads 3 records a page for at most 99 pages, so 297. That database held 316, of which 72 were the stock item my fixture made 11 times a run. It now makes one. The test and its limit are untouched.
+
+**Two other failures on the way, both explained**
+- `fail-closed.test.ts` failed once in a rehearsal: my payments test stored agent principals. It no longer stores any.
+- Three `duplicates` journeys failed on a database the suites had used, because a domain test leaves 380 open pairs in the third company. They pass on a fresh one.
+
+**Pictures:** I made no baseline. By reading the specs, no picture shows the question before the join, so I expect none to change; the prep's run will tell.
+
+**`EXPLAIN`:** none run. No list or search changed; the question gained six counts by customer, and each table has an index that starts with it.
+
+**Tests added:** `customer-merge-coverage.test.ts` 18, `payment-customer.test.ts` 26, `privacy.test.ts` 5, `privacy-coverage.test.ts` 1, with cases in `merge-dialog.test.ts` and `duplicates.spec.ts`.
+
+**Decisions the brief did not settle,** beside those of the early check
+- The new counts are hidden at zero, and the line about the reader's own numbers always shows.
+- For one person of a customer with others, joined customers keep their names, as the kept one does; that person's import and audit rows are blanked on them.
+
+**For the lead**
+- `main` now has a migration numbered as my first one, so the prep renumbers both.
+- The copy of a person's data given on an access case does not list the name of a customer joined into theirs. By reading, not run; not changed.
+- Joins made before this change are not repaired, as the early check says.
+- The notice that links to a joined customer's page is your follow-up.
 
 ### 2026-12-23, seat 10, lane 570: early check (points 1 and 2)
 Built in the cloud. Skill loaded: `add-command`. No screen and no copy changed; point 3 is not built.
