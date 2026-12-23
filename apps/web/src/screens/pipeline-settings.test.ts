@@ -12,6 +12,7 @@ import {
   pipelineChanges,
   ruleDraft,
   ruleInput,
+  savedAs,
   scopeOf,
   scoreRulesInput,
   stageChanges,
@@ -48,6 +49,22 @@ describe('hasUnsaved', () => {
     expect(hasUnsaved({ saved: rows, rows: [...rows, { rowId: 'c', points: '' }] })).toBe(true);
     expect(hasUnsaved({ saved: rows, rows: rows.slice(0, 1) })).toBe(true);
     expect(hasUnsaved({ saved: rows, rows: rows.toReversed() })).toBe(true);
+  });
+});
+
+describe('savedAs', () => {
+  const sent = [{ rowId: 'new', points: '11' }];
+  const stored = [{ rowId: 'stored', points: '11' }];
+  it('shows the rows as stored when nothing changed since Save was pressed', () => {
+    const after = savedAs({ rows: sent, saved: [] }, sent, stored);
+    expect(after).toEqual({ rows: stored, saved: stored });
+    expect(hasUnsaved(after)).toBe(false);
+  });
+  it('keeps what was typed since, as a change still to be saved', () => {
+    const typed = [{ rowId: 'new', points: '12' }];
+    const after = savedAs({ rows: typed, saved: [] }, sent, stored);
+    expect(after.rows).toBe(typed);
+    expect(hasUnsaved(after)).toBe(true);
   });
 });
 
