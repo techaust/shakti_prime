@@ -32,7 +32,6 @@ async function phoneWithConflicts(): Promise<SyncEngine> {
   office.put('project_milestones', stepId, milestoneRecord(projectId, 1));
   n += 1;
   const engine = createSyncEngine(memoryDatabase(`screen-${String(n)}`), office.transport(PERSON), {
-    owner: PERSON,
     now: office.now,
   });
   await engine.syncOnce();
