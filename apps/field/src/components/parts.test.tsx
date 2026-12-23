@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { Bar } from './bar';
 import { ShownContext } from '../navigation/shown';
 import { DayLine, DayStop } from './day-line';
+import { WellPicture } from '../jobs/well-picture';
 import { CoveredContext, Overlay } from './overlay';
 import {
   ActionRow,
@@ -202,6 +203,31 @@ describe('a fact with a long name', () => {
     expect(StyleSheet.flatten(screen.getByText('60').props.style)).toMatchObject({
       maxWidth: '60%',
     });
+    const [name, value] = [/^Depth/, '60'].map(
+      (text) => screen.getByText(text).props.className as string,
+    );
+    expect(name?.split(' ')).toContain('shrink');
+    expect(value?.split(' ')).toContain('shrink-0');
+  });
+});
+
+describe('the picture of the well', () => {
+  it('has room for its words on a phone 320 wide', async () => {
+    await render(<WellPicture />);
+    /** The picture's inside at 320 px, a depth's line, gaps and number, and its word in Inter. */
+    const [inside, line, longest] = [286, 8 + 4 + 20 + 4, { Outlet: 36, 'While pumping': 84 }];
+    const placeOf = (word: string) => {
+      const words = screen.getByText(word, { includeHiddenElements: true });
+      return StyleSheet.flatten(words.parent?.props.style as StyleProp<ViewStyle>) ?? {};
+    };
+    const right = placeOf(t('survey.pictureOutlet'));
+    const left = placeOf(t('survey.picturePumping'));
+    const from = (place: unknown, margin: unknown) =>
+      (Number.parseFloat(String(place)) / 100) * inside + Number(margin);
+    expect(from(right.left, right.marginLeft) + line + longest.Outlet).toBeLessThan(inside - 4);
+    expect(from(left.right, left.marginRight) + line + longest['While pumping']).toBeLessThan(
+      inside - 4,
+    );
   });
 });
 
@@ -418,6 +444,16 @@ describe('the phone’s own text size', () => {
   it('at its usual size: the main button at the foot, under the thumb on the right', async () => {
     await render(page());
     expect(order()).toEqual(['The day', 'Open the job', 'Directions']);
+  });
+
+  it('makes the buttons of the foot as high as each other when one takes two lines', async () => {
+    const fills = (name: string) =>
+      (screen.getByRole('button', { name }).props.className as string).split(' ').includes('grow');
+    const app = await render(page());
+    expect([fills('Directions'), fills('Open the job')]).toEqual([true, true]);
+    // Anywhere else a button is as wide as its words ask.
+    await app.rerender(<Button label="Send" onPress={nothing} />);
+    expect(fills('Send')).toBe(false);
   });
 
   it('from 1.3 times: the buttons one above the other at the foot, the main one first', async () => {
