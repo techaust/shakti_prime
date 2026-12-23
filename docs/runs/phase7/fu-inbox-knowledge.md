@@ -217,7 +217,8 @@ The journeys' changes, and finding 2's proof in a browser, are still to run.
 - eslint: clean on `packages/domain/src/queries`, `packages/domain/tests/commands`, `packages/db/tests`, `apps/web/src`, `apps/web/e2e`.
 - `pnpm test`: passed (web 1,779 and 1 skipped, domain 4,252, contracts 377, db 208, ui 114).
 - `check-doc-links.py`: `bad 1`, this run file, linked from no document.
-- **`pnpm test:security` has no clean run in one piece yet.** Db (3,602 in 110 files) and domain (2,768 in 181 files) passed in full. Web was run three times and never whole and green; each time only `apps/web/tests/orchestrator-scan.test.ts` was in the way, and it depends on what ran before it on the same database:
+- **`pnpm test:security`, whole, in order, on a new database: passed in one run** (29 minutes, no code changed since). Db 3,602 of 3,602 in 110 files, domain 2,768 of 2,768 in 181 files, web 758 passed and 3 skipped in 71 files.
+- Before that run web had failed or stopped three times, each time only for how it was run. `apps/web/tests/orchestrator-scan.test.ts` depends on what ran before it on the same database:
 
 | Web run | Result | Why |
 |---|---|---|
@@ -225,7 +226,7 @@ The journeys' changes, and finding 2's proof in a browser, are still to run.
 | Alone, on that same database | 757 passed, 3 skipped, 1 failed: "hands a call cut short on" | the test expects its own project to be company 4's longest unchanged and never removes it; the run before had left its two there |
 | Alone, on a new database | 757 passed, 3 skipped, 1 failed: "hands on from the start when its time is spent before any project" | the test expects the scan to stop in company 1, which needs a project there; the domain suite makes them, and this database has none in company 1 |
 
-The database shows both causes. This slice changes neither the scan nor that test. One full run in order on a new database is still to come.
+The database showed both causes. This slice changes neither the scan nor that test.
 
 **Assumptions**
 - Finding 7: the smallest honest answer is a sentence, not a hidden button: the page cannot know the file is out of reach before it asks, and the definer was left alone.
