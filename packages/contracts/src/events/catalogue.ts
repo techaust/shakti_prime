@@ -389,6 +389,7 @@ const eventCatalogue = {
       'projects.slot.move',
       'projects.slot.cancel',
       'projects.slot.done',
+      'projects.visit.book',
     ],
     subscribed: true,
     payload: z.object({ personId: IdSchema }).strict(),

@@ -12,6 +12,7 @@ import { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { visitPeopleChanged } from '../../projects/visit-people';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
 import { recordReversal } from '../agents/demotion';
@@ -26,7 +27,6 @@ import {
   slotAudit,
   slotDto,
   slotState,
-  visitPeopleChanged,
   writeSlot,
 } from './schedule-shared';
 

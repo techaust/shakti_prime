@@ -45,6 +45,7 @@ import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settin
 import {
   recordLeaveUnavailability,
   recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
 } from '../../src/commands/projects/leave-unavailability';
 import { saveCrew } from '../../src/commands/projects/schedule-crews';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -1178,5 +1179,48 @@ describe('projects.unavailability.record_person_leave: who may run it', () => {
     expect((await failure(workers(), recordPersonLeaveUnavailability, { entityId: E })).code).toBe(
       'validation_failed',
     );
+  });
+});
+
+describe('projects.unavailability.settle_leave: who may run it', () => {
+  it("is refused to every person and agent, and for a company outside the platform's run", async () => {
+    for (const who of [
+      hr,
+      exec,
+      gm,
+      manager,
+      principalFor('agent:orchestrator', [E], { id: AGENT_PRINCIPAL_IDS['agent:orchestrator'] }),
+    ]) {
+      expect(await failure(who, settleLeaveUnavailability, { entityId: E })).toMatchObject({
+        code: 'forbidden',
+        stage: 'guard',
+      });
+    }
+    expect(
+      await failure(workers([OTHER]), settleLeaveUnavailability, { entityId: E }),
+    ).toMatchObject({ code: 'forbidden' });
+  });
+
+  it('takes off the leave of whoever goes on no visits any more, with an audit row, in its company alone', async () => {
+    const { principal: person, employee } = await staff('field_engineer');
+    const leave = await approved(employee.id, '2035-05-28');
+    await followPerson(person.id);
+    expect(await awayOf(leave.id)).toHaveLength(1);
+    await asMigrator(
+      (m) => m`update user_entity_roles
+                  set role_id = (select id from roles where key = 'accounts')
+                where user_id = ${person.id} and entity_id = ${E}`,
+    );
+    await run(workers([E, OTHER]), settleLeaveUnavailability, { entityId: OTHER });
+    expect(await awayOf(leave.id)).toHaveLength(1);
+    await run(workers(), settleLeaveUnavailability, { entityId: E });
+    expect(await awayOf(leave.id)).toEqual([]);
+    const rows = await asMigrator(
+      (m) => m<{ before: { leaveRequestId: string } }[]>`
+        select before_json as before from audit_logs
+         where command = 'projects.unavailability.settle_leave' and entity_id = ${E}
+           and before_json->>'leaveRequestId' = ${leave.id}`,
+    );
+    expect(rows).toHaveLength(1);
   });
 });

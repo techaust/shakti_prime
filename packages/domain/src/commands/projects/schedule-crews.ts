@@ -10,13 +10,8 @@ import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import type { CommandContext } from '../../command/context';
-import {
-  assessVisit,
-  emitVisitPeopleChanged,
-  lockPeople,
-  overrideFor,
-  peopleOfCompany,
-} from './schedule-shared';
+import { assessVisit, lockPeople, overrideFor, peopleOfCompany } from './schedule-shared';
+import { emitVisitPeopleChanged } from '../../projects/visit-people';
 
 /** The most visits still to come of one crew that a change of its people is checked against. */
 const CREW_VISITS_CHECKED = 200;
