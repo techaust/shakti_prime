@@ -1,8 +1,8 @@
 // The reads of Admin › Teams and of the choice of a team, measured: from `packages/domain`,
 // `pnpm exec tsx --env-file=../../.env tests/spike/teams-explain.ts`. In one transaction that is
 // never committed, as an Executive under the policies, adds 40 made-up teams, 600 people of company
-// 2 (one in six with no team) and 1,500 leads of the Executive's own, runs each query, and
-// prints `EXPLAIN (ANALYZE, BUFFERS)` of the statements it sent. The planner knows nothing of rows
+// 2 (one in six with no team) and 1,500 leads of the Executive's own, left on one team, runs each
+// query, and prints `EXPLAIN (ANALYZE, BUFFERS)` of the statements it sent. The planner knows nothing of rows
 // that were never committed, so the plans are those of tables it believes small. Local database
 // only (the testing helpers refuse any other host). Not part of CI.
 import { newId } from '@shakti/contracts';
@@ -103,6 +103,9 @@ async function fill(ctx: RequestContext, team: string): Promise<void> {
         site: { type: 'borewell', village: `${MARK} village`, pin: '303338' },
       },
     );
+  // Left on a team their owner is not in, so the page and the team's people count them.
+  await ctx.tx.execute(sql`update opportunities set team_id = ${team}::uuid
+    where owner_id = ${ctx.principal.id}::uuid`);
 }
 
 async function main(): Promise<void> {
