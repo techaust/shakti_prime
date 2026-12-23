@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): isolation between the companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high |
-| State | all four points built; the whole security suite is green on the final code; the hubs journeys wait for a database the suite has not used |
-| Next step | the seat session recreates the slot database; the builder seeds it and runs the five journey files, without the suite before them, and reports done |
+| State | done: all four points built, the whole security suite and the slice's journeys green on the final code |
+| Next step | the review; then the prep (the `integration-health` pictures, and the `closedBy` lines once fu-test-suites is on `main`) |
 
 ## Brief
 fu-test-suites found that a request for one company could change the group's Tally connector, and closed it. Its first review found the same gap in more places. Read ADR 0016, ADR 0008, SECURITY §3, and that slice's report and review (`git show origin/fix/fu-test-suites:docs/runs/phase7/fu-test-suites.md`) first. **Needs:** nothing unmerged; fu-test-suites merges first.
@@ -44,7 +44,40 @@ fu-test-suites found that a request for one company could change the group's Tal
 
 ## Report
 
-### Final code, 23-12-2026, seat 1 (cloud, Opus 5.6 at high): suite green, six journeys still to pass
+### Done, 23-12-2026, seat 1 (cloud, Opus 5.6 at high)
+
+All four points are built. The reports below are the stages before; where they differ, this one stands. The lead confirmed the rule for principals.
+
+**The screens**
+- `/inventory/hubs`: an Executive adds, changes and archives hubs and bins only while acting for every company; from one company a note says to choose All companies, and labels still print.
+- Integration health: Process again stands only on a message this request may put back, with a note when some are left out (`canProcessAgain`, answered by `app.webhook_health()`).
+- Admin › Team members › Phones needed no change: only people of the companies chosen are listed.
+
+**Checks on the final code** (no code has changed since `24b26c8e6`)
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, one run, database recreated empty | green: db 3672, domain 2768, web 750 with 3 skipped |
+| The journeys inventory, integrations, field phones, labels and help, one project at a time, on a database recreated empty, seeded once and not used by the suite | `desktop-light` 42 passed, 1 skipped; `desktop-dark` 39 and 4; `phone` 40 and 3; none failed, none retried |
+| `pnpm typecheck`; eslint on `packages/db`, `packages/domain`, `packages/contracts`, `apps/web`; `format:check`; `copy-lint` | clean |
+| Unit tests | contracts 377, db 208, domain 4252, web 1747 with 1 skipped |
+| `pnpm build`, `js-budget` | passed, 137 pages |
+| `db:docs`, `machines:docs` | no change left |
+| `check-doc-links.py` | one finding: no document links this run file yet; the list of runs is the lead's |
+
+- **The new hubs journey passes in all three projects** (4.7, 5.0 and 4.2 s). The five hub cases and the valuation case that failed after the suite pass here with the same build and the same specs. The one thing that differed was the database, so the rows the suite left were the cause of those failures.
+- The three projects shared the database and no case failed for rows an earlier project made.
+- The skipped cases are conditions already in the specs; this slice adds none.
+- Pictures were not compared (`--ignore-snapshots`) and none was written.
+
+**Pictures for the prep to remake:** `integrations.spec.ts/integration-health.png` in `desktop-light`, `desktop-dark` and `phone`. It is taken from one company, where the failed messages now carry the note and no Process again. From the code I expect no other picture to change.
+
+**For the lead**
+- `closedBy: 'fix/fu-test-suites'` stays until that branch is on `main`; the prep then removes those lines, and the lists check its rules too.
+- That branch adds a migration with the same number, and edits `inventory.test.ts` and `refusal-coverage.test.ts` as this one does.
+- For later lanes: journeys that open the hubs page or the snapshot company's valuation fail on a database the suite has used, so run them on a fresh one, as TESTING §5 asks for pictures.
+
+### Final code, 23-12-2026, seat 1 (cloud, Opus 5.6 at high): the stage before, suite green, six journeys failing on the suite's database
 
 On the slot database recreated empty, on commit `24b26c8e6` (no code has changed since):
 - **`pnpm test:security`: green, whole, in one run**, 27 min 6 s: db 3672, domain 2768, web 750 with 3 skipped. `queries/reader-parity.test.ts` took 21.9 s for 8 cases and `queries/inventory.test.ts` 2.5 s.
