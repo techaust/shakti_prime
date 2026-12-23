@@ -1,16 +1,20 @@
 # Messages
 
-WhatsApp chats waiting for a reply from you or your team, newest first.
+WhatsApp chats with your customers. Who has waited longest comes first.
 
 ## What you can do
 
-- Open a chat to read the customer's messages and reply.
+- **Waiting for us** lists the chats nobody has answered yet, **Answered today** those you or your team answered, and **All chats** every one.
+- Open a chat to read it and write a reply. On a phone, **Messages** at the top brings the list back.
+- The assistant may have written a reply for you. Send it as it is, change it first, or press **Clear** to set it aside.
 - Play a voice note, and open a photo, a sticker or a PDF.
-- Send a message template when the chat has been quiet for a day, as WhatsApp asks.
-- Hand a chat back to the assistant, or take it over, when that is allowed.
+- Press the customer's name to open their page.
+- Under **More** you can send a ready message, answer without the assistant, or let it draft replies again.
 
 ## Good to know
 
+- **J** and **K** move between chats, and **R** goes to the reply.
+- 24 hours after the customer last wrote, only a ready message can be sent. That is WhatsApp's rule.
 - You see the chats of the customers your role lets you message.
 - A chat waiting 10 minutes in calling hours sends a notification to the person who looks after the customer.
 - An offer waits while WhatsApp rates the company's number Low, and does not go out by itself later. Send it again once the rating is better.

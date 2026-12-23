@@ -346,7 +346,7 @@ function ChatMore({
         ? [
             {
               id: 'take',
-              label: t('takeOver'),
+              label: t('withoutAssistant'),
               onSelect: () => {
                 take.run({ ...input, reason: PERSON_HANDOFF }, () => {
                   toast.success(t('takenOver'));
@@ -359,7 +359,7 @@ function ChatMore({
           ? [
               {
                 id: 'give',
-                label: t('giveBack'),
+                label: t('withAssistant'),
                 onSelect: () => {
                   give.run(input, () => {
                     toast.success(t('givenBack'));

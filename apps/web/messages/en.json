@@ -7347,7 +7347,6 @@
     },
     "myCalls": "My calls",
     "skip": "Skip for now",
-    "askSummary": "Ask for a short summary",
     "stopCalls": "Customer asked for no more calls",
     "group": {
       "asked": "Asked us to call back",
@@ -8392,8 +8391,8 @@
       "none": "No WhatsApp chat with this customer yet.",
       "numberRemoved": "Customer details removed",
       "optedOut": "Stopped WhatsApp messages",
-      "takeOver": "Answer without the assistant",
-      "giveBack": "Let the assistant draft replies",
+      "withoutAssistant": "Answer without the assistant",
+      "withAssistant": "Let the assistant draft replies",
       "holders": "More than one customer has this number. Ask who is writing, then open that customer:",
       "noHolders": "No customer has this number yet. The chat is linked once the customer is recorded.",
       "showEarlier": "Show earlier messages",
@@ -9141,7 +9140,8 @@
       "win": "Mark as won",
       "lose": "Close as lost",
       "reopen": "Open it again",
-      "more": "More for {name}"
+      "more": "More for {name}",
+      "summary": "Ask for a short summary"
     },
     "stages": {
       "label": "Stages of this lead",

@@ -107,6 +107,7 @@ export function LeadPageScreen({
             onTab('messages');
           },
         },
+        askSummary: copilot.askBrief,
         ask: questions.ask,
         moreRef: questions.moreRef,
         words: actions,

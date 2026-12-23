@@ -290,9 +290,6 @@ export function CallingScreen({
             },
           },
         ]),
-    ...(copilot.askBrief === undefined
-      ? []
-      : [{ id: 'summary', label: t('askSummary'), onSelect: copilot.askBrief }]),
   ];
   const last: MoreItem[] =
     lead !== null && lead.can.write && !lead.consentWithdrawn && lead.can.log
@@ -423,6 +420,7 @@ export function CallingScreen({
                 call,
                 keys: keysOn,
                 calling: { first, last },
+                askSummary: copilot.askBrief,
                 messages: { href: leadPageHref(lead.entityId, lead.opportunityId, 'messages') },
                 ask: questions.ask,
                 moreRef: questions.moreRef,
