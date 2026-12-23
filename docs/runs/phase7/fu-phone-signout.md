@@ -5,9 +5,9 @@
 | Branch | `fix/fu-phone-signout` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): ending a phone's sign-in, and what stays on it |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; build to the early check on seat 6, Opus 5.6 at high, 23-12-2026 |
-| State | early check: points 1 and 2 on the server, point 3's rule and its question |
-| Next step | the lead reads the early check and answers point 3's question, then the app's half |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; build on seat 6, Opus 5.6 at high, 23-12-2026 (early check, then the app's half) |
+| State | built: points 1 to 3, on the server and in the app |
+| Next step | the review; then the prep, which joins the drafts of fu-field-jobs (see the report) |
 
 ## Brief
 Three gaps around the end of a phone's sign-in, found by SR1's reviews and by fu-field-jobs. Read SR1's run file (`sr1-sessions-lockout.md`, R4 and both reviewers' second checks), fu-field-jobs' (`git show origin/fix/fu-field-jobs:docs/runs/phase7/fu-field-jobs.md`), phase 4's design §8 and API §3.1 first. **Needs:** fu-field-jobs changes the same app and merges first: take `origin/fix/fu-field-jobs` in only at the prep, and keep out of its files where you can.
@@ -104,5 +104,69 @@ The left column is the documents' rule. The rest is a real choice: they delete p
 - `check-doc-links.py`: "bad 1", this run file, which no document links to yet. It said the same before my changes; the link is the lead's to add.
 
 **Not verified:** the whole-repository `pnpm lint`; any journey (no screen changed); the cap per address, which no test drives to its limit; the app against the new body, which is the next lane's, with the offline sign-out and the random run with sign-outs from every state. No skill was loaded: the brief names none.
+
+### 23-12-2026, seat 6: done
+The app's half is built, on the lead's decision for point 3. No package was needed: `expo-notifications` drops the Firebase token itself (`unregisterForNotificationsAsync`).
+
+**What a sign-out does on the phone now**
+- **Sign out is at once, from every screen.** The phone signs out first and then tells the office with its refresh token, so it needs no bearer and no code, and the person never waits for the office.
+- **With no signal** the ended sign-in's refresh token and its end wait in the secure store alone (`shakti.owed_sign_out`). The sign-out goes when the sign-in screen shows (at once, every 30 seconds with no signal, back on the screen), at the app's next start, and before the next person's sign-in. It is forgotten on the office's answer, on that next sign-in, or at the token's own end.
+- **The owed token is written before anything is removed**, so an app closed at any step goes on from there at its next start.
+- **A refresh answered after the sign-out** puts its newer token in the old one's place, since the office holds the newer one by then.
+- **Too many wrong PINs** tell the office as well. Before, the phone signed out here and its row stayed live.
+- **The pulled records** leave at every sign-out, with the place reached in the office's changes, so the next sign-in pulls everything again. A sync still on its way writes nothing into the emptied store, and an answer that comes after the sign-in ended is dropped.
+- **Unsent changes, photos and signatures** stay in all three ways, unseen by another person and sent only under their own person's sign-in.
+- **The Firebase token** is dropped at the sign-out, and tried again until Firebase has heard. The phone never fetches a token for another person before that.
+
+**Files:** `apps/field/src/auth/session.ts`, `api.ts`, `token-store.ts`, `signed-out-work.ts` (new), `src/sync/engine.ts` (`forgetRecords`), `src/sync/loop.ts` (its outcome type), `src/push/alerts.ts` and `alerts-context.tsx`, `app/_layout.tsx`. The rule is in SECURITY §2 (Mobile), INCIDENTS §19 and §20, phase 4's design §7.4 and the ASVS row 8.2.3.
+
+**Tests added: 24 in the app**
+- `src/auth/owed-sign-out.test.ts` (12): no signal and then a signal; the app closed at every write of a sign-out, each with the signal there, gone and the answer lost; which answers settle it; the token's end; the next person's sign-in, with a slow office too; the three ways.
+- `src/auth/signed-out-work.test.tsx` (11): what leaves and what stays for each of the three ways, with someone else signing in between; no signal; the app closed; the retries; a sync on its way; the Firebase token four ways.
+- `src/auth/session.test.ts` (1 new, 3 changed): an answer after the sign-in ended is dropped. The changed cases follow the new order: two on what is sent, and one that holds a sign-out open.
+- `src/screens/screens.test.tsx` (1 changed): the sign-out is held at the store, since it no longer waits for a refresh.
+- **The random run** now closes the app at any moment, starts it again and signs out by the refresh token, with three new promises: the office hears of every sign-out, it never ends a sign-in the phone still holds, and no token is left on a phone signed out.
+
+**What the random run found.** Two defects of the sign-out, both fixed, each with its own case:
+- A refresh begun while the store was being emptied left its new token on the phone, so the next start showed the unlock screen (seed 516).
+- A fingerprint read as the last wrong PIN signed the phone out opened the app again.
+
+After the fixes, seeds 1 to 70,000 pass.
+
+**Planted faults.** I put seven faults back one at a time. What found each:
+
+| Fault put back | Seeds that found it | The direct test, seen to fail on it |
+|---|---|---|
+| A code due opens the code screen on a locked phone | 6 and many more | its case in `session.test.ts` is SR1's; not run against the fault here |
+| An access token that ran out on its way signs the phone out | 5 in 70,000 (10675, 45042, 46433, 48111, 62945) | "refreshes again, signing nobody out", both orders |
+| The unlock screen shown after the sign-in ended | 22441, 29599 | its case in `session.test.ts` is SR1's; not run against the fault here |
+| A refresh allowed while the phone signs out | 516 and many more | "lets no call use the token while the store is being emptied" |
+| The app may open while the phone signs out | none in 70,000 on the days as now played; 14561 on the days before their last change | "is not undone by a fingerprint read as the last wrong PIN signs the phone out" |
+| The token owed only after the store is emptied | none | "goes on after the app was closed at any step of it" |
+| The next start ignores a sign-out under way | none | the same |
+
+So every guard is needed, and each has a reachable order. The run plays five of the faults' seeds every time. SR1's seed for a Sign out still waiting for the office is gone, because a sign-out no longer waits; its order keeps its case in `session.test.ts`.
+
+**For the prep, when it takes `main` in** (fu-field-jobs is there now, #449; I did not take it). A trial merge conflicts in `src/sync/engine.ts` alone, in three places:
+- `syncOnce()`: keep both lines at each of the two places (`emptiedAtStart` and `settleDrafts`; `writePulled(...)` and `sweepDrafts`).
+- `claim()`: keep `emptyRecords(database)`. The call of `forgetDrafts` before it needs a decision. A sign-out now leaves the store with no owner, so `claim()` no longer sees who was there before, and drafts stay for their person in all three ways, unseen by others. That is the decision for the office and the wrong PINs.
+- For the person's own Sign out, `settings.unsaved` says the work "is lost if someone else signs in on this phone before you do", which is then no longer true. I advise that the drafts stay there too, `claim()` stops calling `forgetDrafts`, and the sentence says the work stays on the phone until they sign in again.
+
+**Known limits**
+- The app sends nothing while it is closed: a sign-out with no signal reaches the office when the app is next opened. Until then the phone's row stays live, but no alert reaches the phone once its Firebase token is dropped.
+- A phone whose last refresh was answered more than 120 seconds before, with the answer lost, holds a replaced token. By the brief, its sign-out ends nothing, so the row shows as signed in until someone signs in on the phone, the office signs it out or 30 days pass. Letting the token replaced last end its own row at any age would close this. I advise it, as a change to the brief's rule.
+- A change waiting for the person's choice keeps the office's version beside it, which can name a customer. It is part of the unsent work, so it stays.
+
+**Assumptions**
+- A sign-in waits 10 seconds at most for the sign-out before it, and then goes ahead. One that arrives later ends nothing, since the office took the new sign-in.
+- When the same person signs in again before the Firebase token could be dropped, it is kept: the alerts are theirs.
+- `giveCode()` and the refresh (SR1's) changed only in what they do with an answer that comes after a sign-out.
+
+**Checks, on the seat, all through the lock**
+- Field app: 29 suites, 209 passed; typecheck clean.
+- @@LINT@@
+- The security suite, `pnpm build` and `js-budget` were not run again: nothing outside `apps/field` and `docs` changed since the early check, where all three passed.
+
+**Not verified:** the app on a real phone, and the token dropped at a real Firebase project (none exists yet; the tests use a stand-in). No journey was run: no web screen changed. No skill was loaded: the brief names none.
 
 ## Review
