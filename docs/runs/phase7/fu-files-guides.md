@@ -5,9 +5,9 @@
 | Branch | `fix/fu-files-guides` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): files with personal data, workers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lanes 457 and 490), Opus 5.6 at high |
-| State | done, all five points; not reviewed |
-| Next step | review, then integration with the picture comparisons in the Linux image |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lanes 457 and 490), Opus 5.6 at high; reviewed on seat 8 (lane 512) and fixed on seat 20 (lane 516), Opus 5.6 at high |
+| State | done, reviewed, and R1 to R7 fixed |
+| Next step | integration, with the picture comparisons in the Linux image |
 
 ## Brief
 Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and DP1 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -124,6 +124,57 @@ Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and
 4. Guides stored before this change carry no `documentVersion`, so nothing retires them. No hosted environment exists, so only local databases hold any.
 
 **Known gap, left as it is:** a job prints the guide of the release that runs it. If a guide is asked for just before a release, printed just after it, and that release is then taken back, the old edition's file holds the newer words until the guide next changes.
+
+**Skills loaded:** none; the brief names none.
+
+### 23-12-2026, seat 20 (lane 516): fixes, R1 to R7
+
+**All seven findings are fixed.** For R1 to R5 I took each fix out again and saw its test fail.
+
+| # | What changed | Its test |
+|---|---|---|
+| R1 | `help.guide.request` takes the store's bucket from the server, as it takes the edition, and hands back only a ready file in that bucket. Another bucket's id counts as used, so the guide is printed under the next one. With no file store the request is refused at once, with the sentence every file screen uses. | `help-feedback.test.ts` +1; `apps/web/tests/guide-request.test.ts` (new) +2: the action passes its own store's bucket, and takes neither bucket nor edition from the browser |
+| R2 | The render worker checks a guide's job against the current edition's ids before it prints (`outdated` in `print/documents.ts`). A job of another edition is done with nothing printed, stored or recorded. This also closes the known gap of the lane 490 report. | `pdf-render.test.ts` +1, before and after the current guide is printed, and through the signed route |
+| R3 | Each hour starts at the next company, and a company is left after 3 refusals (`RETIRED_REFUSALS_PER_COMPANY`). `app.retired_files_due()` now orders a company's files differently each hour: oldest first with a limit of 3 would have tried the same three refused files for ever. | `files-sweep.test.ts` +2 |
+| R4 | Both checks for a file in use compare the bucket and the key together. See below. | `print.test.ts` +1 and one changed; `files-sweep.test.ts` +1 and one changed |
+| R5 | The step runs first in the route, not only before the import purge: the uploads step has no budget, so it could still have cost this one its hour. | `files-sweep.test.ts` +1: the import purge fails, the route answers 500, the bytes are gone |
+| R6 | A failed opening shows its sentence and brings back "Get your guide" (`useOpenFile` takes an `onFailed`). | `help.spec.ts` +1, in three projects; it cuts the call off in the browser rather than replacing the file, which reaches the same branch |
+| R7 | "Or guide" is in DATABASE §6.10, API's sweep row and the route's comment. | No test: documents and a comment. Checked by searching for each mention of proof pages near the sweep and reading it against the code |
+
+**R4, the shared key.** The tests that kept a file because a live file had the same key in *another* bucket now expect the opposite: it is due, and the other bucket's bytes stay. No file in use can lose its bytes:
+- The sweep deletes only from the store whose bucket it asked about, so a key in another bucket is another object.
+- In the same bucket no second file can have the key: `files_bucket_key_unique` refuses the row, which `print.test.ts` now checks. The own-key check can therefore never find one today; I kept it, as the lane note asks, as a guard should that constraint ever go.
+- A checked copy whose `originalKey` is the retired key, in the same bucket and in any company, still protects it, and both suites test that. A file never changes bucket once recorded (`writeFile` cannot set it), so its upload's bytes are always in its own bucket.
+
+**R4 measured again**, with 200,000 more files, 300 due and up to 100 returned:
+
+| | Before | Bucket and key | With the new index |
+|---|---|---|---|
+| `EXPLAIN (ANALYZE)` of the select, fresh statistics | 111 ms | 59 ms | 3.9 ms |
+| The definer, fresh statistics | not measured | 197 ms | 5.8 ms |
+| The definer, before the table is analysed | not measured | 17.4 s | 13.9 ms |
+
+- The own-key check is now 300 lookups on `files_bucket_key_unique`, under 1 ms in all.
+- **An index was added that the lane note did not ask for.** The rest of the time was the `originalKey` check, which had no index: it read the table once, or once per due file when the statistics were stale. `files_original_key_idx` (`bucket`, the original key; only rows that have one) serves it, in a migration of its own, `fu_files_original_key`.
+- With 5,000 due the definer takes 29 ms. With nothing due, 4.8 ms, the call's own set-up included.
+
+**Migrations:** three now, after `main`'s last at the start: `fu_retired_files` (unchanged), `fu_retired_files_rls` (the definer edited in place, as it is not on `main`) and `fu_files_original_key` (new). A database that applied the earlier `fu_retired_files_rls` must be made again. The slot's database had `fu_retired_files` and the edited definer applied from empty, and the third on top.
+
+**Checks:**
+- `pnpm test:security`: db 3,555 passed, domain 2,753 passed, web 762 passed and 3 skipped (none this slice's).
+- Unit tests: contracts 377, db 208, domain 4,256, web 1,750 passed and 1 skipped.
+- `pnpm typecheck` 12 of 12; ESLint clean on `packages/contracts`, `packages/db`, `packages/domain` and `apps/web`; `pnpm format:check` and `pnpm copy-lint` clean; `db:docs` and `machines:docs` run.
+- `pnpm build` passed; `js-budget`: 137 pages within budget.
+- `check-doc-links.py`: this run file alone, as before.
+- **Journeys**, `help.spec.ts` and `ocr-trace.spec.ts`, three projects, with `--ignore-snapshots`: 40 passed, 6 skipped. They ran on this slot's database after the suites, not on a fresh one.
+
+**Not done:** the four picture comparisons, still owed to the prep lane in the Linux image (no baseline changed); the `.env` in the trace files, which was not marked to fix.
+
+**Assumptions:**
+1. Three refusals is my reading of "a few". It is an engineering limit, like the 5-second budget.
+2. `PdfRenderResult` now allows 0 pages and 0 bytes, the answer for a guide's job that printed nothing.
+3. A person whose job is dropped by R2 waits up to 90 seconds, then sees "taking longer than usual"; asking again prints the current guide.
+4. An error in this step now stops the later steps of that hour, as an error in any step did before.
 
 **Skills loaded:** none; the brief names none.
 
