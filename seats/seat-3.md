@@ -1,12 +1,20 @@
 seat: 3
 max_agents: 2
-updated: 23-12-2026 13:16 UTC
+updated: 23-12-2026 13:44 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 671
-role: review
+lane: 677
+role: fix
 branch: fix/fu-calling-lead
 run_file: docs/runs/phase7/fu-calling-lead.md
 wait_for: none
-done_when: review: fu-calling-lead done
-note: NEWS 18:50: pull request 454 is merged: main holds projects, files, lighter pages (lower page limits) and the journeys in two parts, migrations to 0421. Next in the queue: origin/fix/fu-sales-truth (sales assistants 0422 and 0423, sales), then origin/fix/fu-imports-truth (0424). Tier B, one review, small. As the caller works: two leads opened one after the other on a slow line, the answers in the wrong order, a key at every moment between, an outcome waiting for its detail, a load that fails, a call on A kept while B's log is saved, the assistant's A and R on both screens: nothing is ever written on a lead that is not the one shown. The callback list and the day's queue still move on by themselves after a save. Your push on fu-close-out-ci comes first.
+done_when: report: fu-calling-lead fixes
+note: Every finding of your review, each with its test seen to fail; a low one that is more than a few lines is reported instead.
+
+lane: 678
+role: prep
+branch: fix/fu-calling-lead
+run_file: docs/runs/phase7/fu-calling-lead.md
+wait_for: report: fu-calling-lead fixes
+done_when: report: fu-calling-lead prepped
+note: It stands on fu-messaging-controls, which seat 14 is lining up on the queue (lane 662): start once its commit 'report: fu-messaging-controls on the queue' is on fix/fu-messaging-controls, take that branch in, and number after its last migration (this slice has none of its own). Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
