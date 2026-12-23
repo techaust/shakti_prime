@@ -34,6 +34,7 @@ import { Page } from '../shell/page';
 import { QuoteLinesTable, QuoteTotals } from './quote-tables';
 
 // The signed copy's uploader is loaded only when someone records an acceptance.
+const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 const AcceptDialog = dynamic(() => import('./accept-dialog').then((m) => m.AcceptDialog));
 // The send dialog, with its WhatsApp check, is loaded only when someone sends the quote.
 const SendDialog = dynamic(() => import('./send-dialog').then((m) => m.SendDialog));
@@ -268,7 +269,10 @@ export function QuoteScreen({
         ) : null}
         {quote.canSend ? <p className="text-text-muted text-sm">{t('page.sendIntro')}</p> : null}
         {quote.canRequote ? (
-          <p className="text-text-muted text-sm">{t('page.requoteIntro')}</p>
+          <>
+            <p className="text-text-muted text-sm">{t('page.requoteIntro')}</p>
+            <PaperGaps paper={{ paper: 'quote', entityId: quote.entityId }} />
+          </>
         ) : null}
       </section>
 

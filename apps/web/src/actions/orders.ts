@@ -32,7 +32,7 @@ import {
   executeQuery,
   getSalesOrder as getSalesOrderQuery,
   listDealerCredit as listDealerCreditQuery,
-  listSalesOrders as listSalesOrdersQuery,
+  listSalesOrdersAcross,
   loadSalesOrderBuilder as loadSalesOrderBuilderQuery,
   previewSalesOrder as previewSalesOrderQuery,
   recordDealerOutstanding as recordDealerOutstandingCommand,
@@ -146,11 +146,11 @@ export async function listOrders(rawInput: unknown): Promise<ActionResult<SalesO
     const principal = await signedIn();
     const input = parseInput(ListSalesOrdersInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    return listSalesOrdersAcross(
       principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => listSalesOrdersQuery(context, input),
-      { name: 'listOrders' },
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrders' }),
+      input,
     );
   });
 }
