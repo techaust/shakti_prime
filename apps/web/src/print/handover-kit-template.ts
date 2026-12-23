@@ -17,6 +17,7 @@ import {
   linesTable,
   paperDocument,
   paperHead,
+  phoneInWords,
   unbroken,
   type PrintDocument,
 } from './paper';
@@ -71,7 +72,8 @@ export function warrantyRows(serials: HandoverKitForPrint['serials']): WarrantyR
 
 /** Whom to call about a product, by what the company's record holds; nothing when it holds neither. */
 function whomToCall(company: CompanyPrint, t: PrintCopy): Html | '' {
-  const { brandName, phone, email } = company;
+  const { brandName, email } = company;
+  const phone = company.phone === null ? null : phoneInWords(company.phone);
   const line =
     phone !== null && email !== null
       ? t('handoverKit.callOrWrite', { company: brandName, phone, email })

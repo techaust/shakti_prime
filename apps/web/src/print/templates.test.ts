@@ -211,6 +211,8 @@ describe('proforma template (FN1)', () => {
       proforma.upiId ?? '',
       'UPI',
       '<svg',
+      // It asks for nothing, so it does not say that it does.
+      en.print.proforma.note,
     ]) {
       expect(shown(page)).not.toContain(gone);
     }
@@ -591,10 +593,12 @@ describe('the handover kit (J11)', () => {
       renderHandoverKit(spikeHandoverKit(1), { ...spikeCompany(), ...over }, '2026-11-28').html;
     const phone = '+91 98123 45678';
     const email = 'office@agrosolarhub.in';
+    // No line end breaks the number.
+    const whole = '+91\u00a098123\u00a045678';
     expect(words({ phone, email })).toContain(
-      `If a product does not work, call Agro Solar Hub on ${phone} or write to ${email}. Keep its serial number at hand.`,
+      `If a product does not work, call Agro Solar Hub on ${whole} or write to ${email}. Keep its serial number at hand.`,
     );
-    expect(words({ phone, email: null })).toContain(`call Agro Solar Hub on ${phone}. Keep its`);
+    expect(words({ phone, email: null })).toContain(`call Agro Solar Hub on ${whole}. Keep its`);
     expect(words({ phone: null, email })).toContain(`write to Agro Solar Hub at ${email}, with`);
     expect(words({ phone: null, email: null })).not.toContain('If a product does not work');
   });

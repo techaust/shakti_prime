@@ -315,6 +315,9 @@ export const unbroken = (codes: readonly string[]): Html =>
       html`<span class="whole">${code}${index === codes.length - 1 ? '' : ','}</span> `,
   )}`;
 
+/** A phone number inside a sentence, which no line end may break in two. */
+export const phoneInWords = (phone: string): string => phone.replace(/ /g, '\u00a0');
+
 /** The totals, in rows of one height: before GST, each tax, the rounding and the total. */
 export function totalsTable(totals: TotalsPrint, t: PrintCopy): Html {
   const row = (label: string, amount: string) =>

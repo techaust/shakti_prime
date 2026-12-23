@@ -18,6 +18,7 @@ import {
   linesTable,
   paperDocument,
   paperHead,
+  phoneInWords,
   signingBlock,
   taxRatesTable,
   totalInWords,
@@ -138,7 +139,10 @@ async function payBox(proforma: ProformaPrint, t: PrintCopy): Promise<Html> {
       proforma.cancelledOn,
       company.phone === null
         ? t('proforma.cancelledNote', { company: company.brandName })
-        : t('proforma.cancelledCall', { company: company.brandName, phone: company.phone }),
+        : t('proforma.cancelledCall', {
+            company: company.brandName,
+            phone: phoneInWords(company.phone),
+          }),
       t,
     );
   }
@@ -217,7 +221,7 @@ export async function renderProforma(
     <div>
       ${taxRatesTable(proforma.taxRates, proforma.totals.taxes, t)} ${paymentsTable(proforma, t)}
       ${totalInWords(proforma.totals.totalInWords, t)}
-      <p class="last">${t('proforma.note')}</p>
+      ${proforma.ask.kind === 'cancelled' ? '' : html`<p class="last">${t('proforma.note')}</p>`}
     </div>
     <div>
       ${totalsTable(proforma.totals, t)}
