@@ -587,6 +587,8 @@ async function customer(
             ${`+91${testPhone()}`}, ${arrival}, 100.00, '2098-05-01T04:00:00Z', '2098-05-01T09:00:00Z', ${o})`;
   add(rows, 'dispatches', ids.dispatch);
   const challanPdf = await file(tx, rows, o, 'challan_pdf');
+  // The labels of its packages, which name the customer and the place as the challan does.
+  await file(tx, rows, o, 'label_sheet');
   const challan = newId();
   await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, pdf_file_id,
                                           created_by)

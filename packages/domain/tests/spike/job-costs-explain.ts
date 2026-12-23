@@ -3,11 +3,14 @@
 // Fills the local database with 4 companies of 1,000 made-up jobs each (orders numbered `JCX/`,
 // confirmed over the last 300 days, each with a project, a budget, 30 job cost entries half on the
 // order and half on the project, two linked Tally vouchers, a sale and a credit note, and two
-// visits, one by an engineer and one by a crew), then prints `EXPLAIN (ANALYZE, BUFFERS)` of every
+// visits, one by an engineer and one by a crew), and 26,000 older orders beside them, 30,000 in all,
+// each with a linked sale and receipt (a set worked out for a statement covers these too), then prints `EXPLAIN (ANALYZE, BUFFERS)` of every
 // statement the three queries send, as Accounts of company 1 on app_user and on app_reader, and
 // as the Executive of every company for the summary: the job list (a page, and filtered by
 // engineer), the job sheet (the order, its projects, its entries with their sources, its vouchers
-// and its engineers), and the summary by company, segment and engineer. Then each writer's lookup
+// and its engineers), and the summary by company, segment and engineer. The Executive's summaries
+// are also timed over 100 runs each (p50, p95, longest) on both pools against NFR-01's 300 ms, a
+// number of runs whose p95 hardly moves from one reading to the next. Then each writer's lookup
 // inside its trigger, as the table owner runs it: the movement's dispatch and the serial's
 // dispatch. Removes what it made at the end. Local database only (prepareDatabase refuses any
 // other host). Not part of CI.
@@ -26,10 +29,13 @@ import {
 import { fileURLToPath } from 'node:url';
 import { sql, type SQL } from 'drizzle-orm';
 import { getJobCost, listJobCosts, readJobCostSummary } from '../../src/queries/finance/job-costs';
+import { removeLeads, seedOrders, seedOwners, timed } from './finance-volume';
 
 const COMPANIES = [1, 2, 3, 4];
 const JOBS = 1_000;
 const ENTRIES = 30;
+/** Orders of each company confirmed before the period read, beside its jobs: 30,000 in all. */
+const OLDER = 6_500;
 const MARK = 'JCX/';
 
 function print(label: string, rows: Record<string, string>[]): void {
@@ -88,6 +94,7 @@ export async function remove(): Promise<void> {
       await tx`delete from project_milestones where project_id in (${projects})`;
       await tx`delete from projects where sales_order_id in (${orders})`;
       await tx`delete from sales_orders where so_no like ${`${MARK}%`}`;
+      await removeLeads(tx, MARK);
       await tx`delete from tally_connectors where name like ${`${MARK}%`}`;
       await tx`delete from account_entities where account_id in (select id from accounts where name like ${`${MARK}%`})`;
       await tx`delete from accounts where name like ${`${MARK}%`}`;
@@ -194,6 +201,59 @@ export async function seed(by: string, engineers: Map<number, string>): Promise<
   );
 }
 
+/** The companies' older orders, on customers and dealers of their own, each with two linked vouchers. */
+async function seedOlder(by: string): Promise<void> {
+  const owners = new Map<number, Principal[]>();
+  for (const e of COMPANIES) owners.set(e, await seedOwners(e, 2));
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const e of COMPANIES) {
+        const accounts = `${MARK}older ${String(e)} `;
+        await tx`
+          insert into accounts (id, type, name, created_by)
+          select app.uuid_v7(), case when g % 5 = 0 then 'dealer' else 'farm' end, ${accounts} || g,
+                 ${by}
+            from generate_series(1, 2000) g`;
+        const prefix = `${MARK}older/${String(e)}/`;
+        await seedOrders(tx, {
+          entityId: e,
+          accounts,
+          prefix,
+          orders: OLDER,
+          beforeDays: 400,
+          everyMinutes: 60,
+          owners: owners.get(e) ?? [],
+          by,
+        });
+        await tx`
+          insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id,
+                                      type, type_name, voucher_no, voucher_date, amount,
+                                      is_cancelled, is_optional, payload_json, state,
+                                      state_changed_at, received_at, updated_at)
+          select app.uuid_v7(), so.entity_id, ${`${MARK} Tally`},
+                 (select id from tally_connectors where name = ${`${MARK} connector`} limit 1),
+                 so.id::text || '-' || k, 1, k, k, ${MARK} || so.so_no || '/' || k,
+                 so.confirmed_at::date, 10000, false, false, '{}'::jsonb, 'linked', now(), now(),
+                 now()
+            from sales_orders so, unnest(array['sales', 'receipt']) k
+           where so.entity_id = ${e} and so.so_no like ${`${prefix}%`}`;
+        await tx`
+          insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+                                            sales_order_id, ref_type, ref_id, method, applied,
+                                            created_by)
+          select app.uuid_v7(), v.entity_id, v.id, 1, so.id, 'sales_order', so.id, 'manual', 0,
+                 ${by}
+            from tally_vouchers v
+            join sales_orders so on so.id = left(v.guid, 36)::uuid
+           where v.entity_id = ${e} and v.voucher_no like ${`${MARK}${prefix}%`}`;
+      }
+      await tx`analyze accounts, account_entities, opportunities, quotes, sales_orders,
+                       tally_vouchers, reconciliation_links`;
+    }),
+  );
+}
+
 async function main(): Promise<void> {
   await prepareDatabase();
   const accountsRow = await createTestPrincipal('accounts', [1]);
@@ -210,6 +270,7 @@ async function main(): Promise<void> {
     );
   }
   const orderId = await seed(accountsRow.id, engineers);
+  await seedOlder(accountsRow.id);
   const [counts] = await asMigrator(
     (m) => m<{ orders: number; entries: number; vouchers: number }[]>`
       select (select count(*)::int from sales_orders) as orders,
@@ -235,9 +296,14 @@ async function main(): Promise<void> {
       );
     }
   }
-  await explainQuery('the summary of every company by company (Executive)', exec, true, (ctx) =>
-    readJobCostSummary(ctx, { ...period, by: 'company' }),
-  );
+  for (const reader of [false, true]) {
+    for (const by of ['company', 'segment', 'engineer'] as const) {
+      const summary = (ctx: RequestContext) => readJobCostSummary(ctx, { ...period, by });
+      const label = `the summary of every company by ${by} (Executive)`;
+      await explainQuery(label, exec, reader, summary);
+      await timed(label, exec, reader, summary);
+    }
+  }
 
   // The writers' lookups, as the table owner runs them inside their triggers.
   // Real rows when the database holds any (an issue of a dispatch, a claim on a serial), else ids

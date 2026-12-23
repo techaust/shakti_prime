@@ -1,7 +1,7 @@
 'use client';
 
 import type { CallLeadDto, ConvertingLeadDto, ConvertingPanel, SizingDto } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge } from '@shakti/ui';
+import { Button, EmptyState, Skeleton, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -13,7 +13,7 @@ import { QUOTE_STATE_TONE } from '../../screens/quotes';
 import { nextTab } from '../../screens/sizing';
 import { panelsFor, sizingKindFor } from '../../screens/converting';
 import { CallBar } from '../calling/call-bar';
-import { CallPlan } from '../calling/call-plan';
+import { CallPlan, useCallAllowed } from '../calling/call-plan';
 import { DialNumber, Outcomes, Panel } from '../calling/calling-parts';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
@@ -22,22 +22,30 @@ import { FailureMessage } from '../screens/failure';
 import type { useCallLogging } from './use-call-logging';
 
 // The sizing form and the quote form load when their panel first opens, so the screen's first
-// load carries neither.
-const SizingPanel = dynamic(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel));
-const QuotePanel = dynamic(() => import('./quote-panel').then((m) => m.QuotePanel));
+// load carries neither. Each part loaded later names what stands in its place meanwhile: without
+// one the whole page gives way to its loading screen, and a call on the line goes out of sight.
+const SizingPanel = dynamic(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel), {
+  loading: () => <Skeleton className="h-96 w-full" />,
+});
+const QuotePanel = dynamic(() => import('./quote-panel').then((m) => m.QuotePanel), {
+  loading: () => <Skeleton className="h-96 w-full" />,
+});
 // The customer's WhatsApp chat beside the lead (docs/03-roadmap-appendix/phase2.md §6.1).
-const WhatsAppChats = dynamic(() =>
-  import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
+const WhatsAppChats = dynamic(
+  () => import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
+  { loading: () => <Skeleton className="h-40 w-full" /> },
 );
 // The lead's qualification details, shown with the sizing they feed.
-const QualificationCard = dynamic(() =>
-  import('../leads/qualification-card').then((m) => m.QualificationCard),
+const QualificationCard = dynamic(
+  () => import('../leads/qualification-card').then((m) => m.QualificationCard),
+  { loading: () => <Skeleton className="h-40 w-full" /> },
 );
 
 // The dialog for an outcome's detail loads when an outcome first needs it, as in the calling
 // workspace.
-const OutcomeDialog = dynamic(() =>
-  import('../calling/outcome-dialog').then((m) => m.OutcomeDialog),
+const OutcomeDialog = dynamic(
+  () => import('../calling/outcome-dialog').then((m) => m.OutcomeDialog),
+  { loading: () => null },
 );
 
 /** What the summary says of the lead's sizing. */
@@ -104,13 +112,19 @@ function Summary({ lead, facts }: { lead: CallLeadDto; facts: ConvertingLeadDto 
   );
 }
 
-/** The calls panel: the number to dial, the outcomes and the lead's recent activity. */
+/**
+ * The calls panel: the number to dial, the outcomes and the lead's recent activity. The call bar
+ * is not in it: the panel is built afresh for each lead and tab, and a call must outlive both.
+ */
 function CallsPanel({
   lead,
   calling,
+  onPlan,
 }: {
   lead: CallLeadDto;
   calling: ReturnType<typeof useCallLogging>;
+  /** Told whether the rules allow the call, for the call bar above the tabs. */
+  onPlan: (lead: string, allowed: boolean) => void;
 }) {
   const t = useTranslations('calling');
   const { dial, save, picked } = calling;
@@ -124,11 +138,10 @@ function CallsPanel({
         pending={dial.pending}
         onShow={calling.showNumber}
       />
-      <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
-      <CallBar key={calling.barKey} lead={lead} onCall={calling.onDialled} />
+      <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
       <Outcomes
         lead={lead}
-        pending={save.pending}
+        pending={save.pending || calling.leaving}
         onPick={calling.pick}
         suggestedId={copilot.preselectId}
       />
@@ -182,9 +195,9 @@ function OrderPanel({ facts }: { facts: ConvertingLeadDto | undefined }) {
 }
 
 /**
- * The open lead: its name and where it stands, then the parts the converter works in (calls,
- * sizing, quote and a held order) as tabs that move with the arrow keys. The sizing panel and the
- * quote builder are the ones the lead's other screens use.
+ * The open lead: its name, where it stands and the call placed from the screen, then the parts the
+ * converter works in (calls, sizing, quote and a held order) as tabs that move with the arrow keys.
+ * The sizing panel and the quote builder are the ones the lead's other screens use.
  */
 export function LeadWorkspace({
   lead,
@@ -217,6 +230,8 @@ export function LeadWorkspace({
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const panels = panelsFor(facts);
   const active = panels.includes(panel) ? panel : 'calls';
+  // The bar is above the tabs and the call's plan in the calls tab, so what the plan said is here.
+  const { allowed, onPlan } = useCallAllowed(lead.opportunityId);
 
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
     const next = nextTab(panels.indexOf(active), e.key, panels.length);
@@ -228,7 +243,7 @@ export function LeadWorkspace({
   }
 
   const body: Record<ConvertingPanel, ReactNode> = {
-    calls: <CallsPanel lead={lead} calling={calling} />,
+    calls: <CallsPanel lead={lead} calling={calling} onPlan={onPlan} />,
     sizing: (
       <div className="flex flex-col gap-6">
         <QualificationCard
@@ -287,6 +302,15 @@ export function LeadWorkspace({
           </Button>
         </div>
         <Summary lead={lead} facts={facts} />
+        {/* With the lead, not in a tab, as on the Cold Caller workspace: it stays mounted through a
+            change of tab and of lead, and shows a call only on the lead it was placed on. */}
+        <CallBar
+          lead={lead}
+          allowed={allowed}
+          saved={calling.saved}
+          leaving={calling.leaving}
+          onCall={calling.onDialled}
+        />
       </section>
       <WhatsAppChats key={lead.accountId} entityId={lead.entityId} accountId={lead.accountId} />
 

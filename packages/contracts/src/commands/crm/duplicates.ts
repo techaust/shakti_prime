@@ -71,9 +71,11 @@ export type CustomerMergeMovedDto = z.infer<typeof CustomerMergeMovedDto>;
 /**
  * What a customer merge would move, for the merge question, as far as the reader sees it. A
  * reader without the permission for a kind reads none of it, though it moves all the same, and
- * the question says so.
+ * the question says so. `leads` counts the leads the cards count (`DuplicateSideDto.holds`); the
+ * archived ones, which move too, are named apart.
  */
 export const CustomerMergePreviewDto = MergeKinds.extend({
+  archivedLeads: Count,
   quotes: Count,
   orders: Count,
   projects: Count,
@@ -189,6 +191,14 @@ export const DuplicateSideDto = z
       .nullable(),
     village: z.string().nullable(),
     entityIds: z.array(EntityIdSchema),
+    /** When the customer was added and by whom, null when no person did (an import, a web form). */
+    addedAt: z.iso.datetime(),
+    addedByName: z.string().nullable(),
+    /**
+     * The customer's leads (not the archived ones), quotes and orders the reader may see, to tell
+     * two of one name apart. The screens say it is the reader's count, not the customer's.
+     */
+    holds: z.object({ leads: Count, quotes: Count, orders: Count }).strict(),
     opportunityId: IdSchema.nullable(),
     pipelineName: z.string().nullable(),
     stageName: z.string().nullable(),

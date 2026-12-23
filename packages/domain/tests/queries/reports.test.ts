@@ -9,6 +9,7 @@ import {
   ManagerSlaDto,
   ProjectCycleDto,
   QuoteToOrderDto,
+  type QuoteToOrderInput,
   SalesBySegmentHomeDto,
   SUBSIDY_GATE_KEYS,
   SUBSIDY_STAGES,
@@ -197,7 +198,7 @@ describe('every figure equals its list, for each role (point 8)', () => {
         expect(paise([roi.totals.ordersValue])).toBe(paise(leadOrders.map((o) => o.grandTotal)));
 
         // Quote to order against the quotes and orders lists, in total and per group.
-        const quotes = allQuotes.filter((q) => !['draft', 'superseded'].includes(q.state));
+        const quotes = allQuotes.filter((q) => data.sentInMonth.includes(q.id));
         const ordered = (ids: readonly string[]) =>
           confirmed.filter((o) => o.quoteId !== null && ids.includes(o.quoteId)).length;
         const toOrder = await as(who, (c) => readQuoteToOrder(c, { entityId: E, ...period }));
@@ -205,6 +206,10 @@ describe('every figure equals its list, for each role (point 8)', () => {
         expect(toOrder.totals.orders).toBe(ordered(quotes.map((q) => q.id)));
         expect(toOrder.totals.accepted).toBe(
           quotes.filter((q) => q.state === 'accepted' || q.state === 'withdrawn').length,
+        );
+        const untimed: string[] = Object.values(data.sentUntimed);
+        expect(toOrder.withoutSentTime).toBe(
+          allQuotes.filter((q) => untimed.includes(q.id)).length,
         );
         // Every fixture lead is on the farmer pumps pipeline.
         expect(toOrder.rows.map((r) => [r.key, r.quotes, r.orders])).toEqual(
@@ -505,7 +510,8 @@ describe('the figures themselves', () => {
     const exec = data.people.executive;
     const bySegment = await as(exec, (c) => readQuoteToOrder(c, { entityId: E, ...period }));
     // Q1 accepted with its order, Q2 sent, Q4 accepted then withdrawn with its order cancelled,
-    // Q5 accepted with its order; the draft and the replaced quote are left out.
+    // Q5 accepted with its order, made before the month and sent in it. Left out: the draft, the
+    // replaced quote, the one sent after the month and the two sent before sent times were kept.
     expect(bySegment.totals).toEqual({ quotes: 4, accepted: 3, orders: 2, ratePercent: 50 });
     expect(bySegment.rows).toEqual([
       { key: 'farmer_pumps', name: null, quotes: 4, accepted: 3, orders: 2, ratePercent: 50 },
@@ -519,6 +525,29 @@ describe('the figures themselves', () => {
       orders: 1,
       ratePercent: 50,
     });
+  });
+
+  it('says how many sent quotes it left out for want of a sent time, and dates none of them', async () => {
+    const exec = data.people.executive;
+    const read = (filters: Partial<QuoteToOrderInput> = {}) =>
+      as(exec, (c) => readQuoteToOrder(c, { entityId: E, ...period, ...filters }));
+    expect((await read()).withoutSentTime).toBe(2);
+    expect((await read({ groupBy: 'caller' })).withoutSentTime).toBe(2);
+    expect((await read({ segment: 'farmer_pumps' })).withoutSentTime).toBe(2);
+    expect((await read({ segment: 'residential_rooftop' })).withoutSentTime).toBe(0);
+    // A team lead is told of their own team's only.
+    const mine = await as(data.people.sales_team_lead, (c) =>
+      readQuoteToOrder(c, { entityId: E, ...period }),
+    );
+    expect(mine.withoutSentTime).toBe(1);
+    // The month after: the quote sent in it, though made before; none of the untimed ones.
+    const after = (days: number) =>
+      new Date(Date.parse(data.to) + days * 86_400_000).toISOString().slice(0, 10);
+    const next = await as(exec, (c) =>
+      readQuoteToOrder(c, { entityId: E, from: after(1), to: after(20) }),
+    );
+    expect(next.totals).toEqual({ quotes: 1, accepted: 0, orders: 0, ratePercent: 0 });
+    expect(next.withoutSentTime).toBe(0);
   });
 
   it('times each project step from the one before, skipped steps counted apart', async () => {

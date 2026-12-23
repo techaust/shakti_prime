@@ -172,3 +172,11 @@ export const DiscomPackForPrintSchema = z
   })
   .strict();
 export type DiscomPackForPrint = z.infer<typeof DiscomPackForPrintSchema>;
+
+/** The records a pack is made of, before it is made (`app.discom_pack_preview()`). */
+export const DiscomPackRecordsSchema = DiscomPackForPrintSchema.omit({
+  id: true,
+  reason: true,
+  requestedAt: true,
+});
+export type DiscomPackRecords = z.infer<typeof DiscomPackRecordsSchema>;

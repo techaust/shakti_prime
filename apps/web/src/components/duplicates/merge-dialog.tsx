@@ -22,6 +22,7 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import { mergeCustomers, mergeLeads, previewCustomerMerge } from '../../actions/duplicates';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useSideFacts } from './duplicate-card';
 
 /** What a merge did, for the screen to move on: the customer kept, and the merge to undo. */
 export interface MergeOutcome {
@@ -32,6 +33,7 @@ export interface MergeOutcome {
 
 const COUNT_KEYS = [
   'leads',
+  'archivedLeads',
   'contacts',
   'sites',
   'relationships',
@@ -47,8 +49,12 @@ const COUNT_KEYS = [
   'claims',
 ] as const satisfies readonly (keyof CustomerMergePreviewDto)[];
 
-/** Counted only where the reader sees any: with none, they may just not be theirs to open. */
+/**
+ * Counted only where the reader sees any: archived leads are rare, and with none of the others
+ * they may just not be theirs to open.
+ */
 const WHERE_ANY = new Set<(typeof COUNT_KEYS)[number]>([
+  'archivedLeads',
   'quotes',
   'orders',
   'projects',
@@ -81,7 +87,7 @@ function sideLabel(side: DuplicateSideDto): string {
 }
 
 /**
- * The merge dialog (CRM-03): which of the two to keep, and, for customers, what will move to the
+ * The merge dialog (CRM-03): which of the two to keep, each told apart by its facts, and, for customers, what will move to the
  * kept one, counted before anyone confirms. A customer merge can be undone from the kept
  * customer's page (`crm.customer.unmerge`); a lead merge closes the other lead. Of an open lead
  * and a lead in nurture, the open one is kept, with no choice offered.
@@ -97,6 +103,7 @@ export function MergeDialog({
 }) {
   const t = useTranslations('duplicates.dialog');
   const common = useTranslations('common');
+  const factsOf = useSideFacts();
   const openLead = openLeadOf(row);
   const [chosen, setKeep] = useState<'first' | 'second'>('first');
   const keep = openLead ?? chosen;
@@ -190,6 +197,7 @@ export function MergeDialog({
               </legend>
               {(['first', 'second'] as const).map((which) => {
                 const side = which === 'first' ? row.first : row.second;
+                const facts = factsOf(side);
                 return (
                   <label key={which} className="inline-flex min-h-8 items-center gap-2">
                     <input
@@ -202,7 +210,12 @@ export function MergeDialog({
                       }}
                       className="accent-accent size-4"
                     />
-                    <span className="break-words">{sideLabel(side)}</span>
+                    <span className="flex min-w-0 flex-col break-words">
+                      {sideLabel(side)}
+                      <span className="text-text-muted text-sm">
+                        {[facts.phone, facts.village, facts.added, facts.holds].join(' · ')}
+                      </span>
+                    </span>
                   </label>
                 );
               })}

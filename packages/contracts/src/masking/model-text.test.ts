@@ -338,23 +338,50 @@ describe('maskForModel: properties', () => {
   );
 });
 
+/** Rounds of the comparison below: odd, so that one of them is the median. */
+const ROUNDS = 7;
+/** Between a sound pattern's ratio (about 1, up to 1.4 on a loaded machine) and a slow one's. */
+const SLOW_PATTERN_RATIO = 1.6;
+
 describe('maskForModel: long text', () => {
+  // The last column is how often a timing repeats its readings, so that each takes some 16 ms.
   it.each([
-    ['digits and spaces', '1 '],
-    ['at signs', 'a@'],
-    ['dots and letters', 'a.'],
+    ['digits and spaces', '1 ', 8],
+    ['at signs', 'a@', 8],
+    ['dots and letters', 'a.', 8],
     [
       'a mix of everything it looks for',
       'Mob 98765 43210 rekha@ok-sbi 05-10-2026 ₹4,77,400 H.No 1 ',
+      2,
     ],
-    ['digits only', '7'],
-  ])('masks 50,000 characters of %s well under a second', (_, unit) => {
-    const text = unit.repeat(Math.ceil(50_000 / unit.length)).slice(0, 50_000);
-    const started = performance.now();
-    const masked = maskForModel(text);
-    expect(performance.now() - started).toBeLessThan(500);
-    expect(masked.endsWith('[truncated]')).toBe(true);
-  });
+    ['digits only', '7', 8],
+  ])(
+    'reads one text at the limit about as fast as four of a quarter of it, of %s',
+    (_, unit, again) => {
+      // Both timings read the same number of characters. A sound pattern takes about as long over
+      // each; one that costs the square of the length takes up to four times as long over the long
+      // text. On a loaded machine both wait for the processor alike, since each lasts for several of
+      // its turns; they take turns to go first, and the median leaves out a round that was unlucky.
+      // The long text is at the limit, uncut: a longer run of digits alone is cut back to its start,
+      // so no pattern would see it.
+      const textOf = (length: number) =>
+        unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
+      const short = textOf(MODEL_TEXT_LIMIT / 4);
+      const long = textOf(MODEL_TEXT_LIMIT);
+      const timeOf = (text: string, readings: number) => {
+        const started = performance.now();
+        for (let i = 0; i < readings; i += 1) maskForModel(text);
+        return performance.now() - started;
+      };
+      const ratios = Array.from({ length: ROUNDS }, (_round, round) => {
+        const longFirst = round % 2 === 1 ? timeOf(long, again) : undefined;
+        const four = timeOf(short, 4 * again);
+        return (longFirst ?? timeOf(long, again)) / four;
+      }).sort((x, y) => x - y);
+      expect(ratios[(ROUNDS - 1) / 2]).toBeLessThan(SLOW_PATTERN_RATIO);
+      expect(maskForModel(textOf(50_000)).endsWith('[truncated]')).toBe(true);
+    },
+  );
 
   it('cuts a long text before a number, never through it', () => {
     const text = `${'a'.repeat(MODEL_TEXT_LIMIT - 6)} 98765 43210 tail`;

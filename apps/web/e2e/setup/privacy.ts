@@ -123,10 +123,12 @@ export async function ensurePrivacyJourneys(executiveId: string): Promise<void> 
       select r.id from privacy_requests r join contacts c on c.id = r.contact_id
        where r.entity_id = ${ENTITY} and c.name = ${reader.person} and r.kind = 'grievance' limit 1`;
     if (!found) {
+      // Received today in India, whose day turns at 18:30 UTC (`current_date` is the UTC day).
       await m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
                 received_on, due_on, state, created_by)
               select ${newId()}, ${ENTITY}, 'grievance', 'contact', c.id, 'Too many calls in a week',
-                     current_date, current_date + 30, 'received', ${executiveId}
+                     (now() at time zone 'Asia/Kolkata')::date,
+                     (now() at time zone 'Asia/Kolkata')::date + 30, 'received', ${executiveId}
                 from contacts c where c.name = ${reader.person} limit 1`;
     }
   });

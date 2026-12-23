@@ -1,5 +1,5 @@
 {
-  "id": "3977fb71-bd04-46fe-9234-c41067bc0d03",
+  "id": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "prevId": "7fad4fab-612d-4e10-9405-f582c42d61ca",
   "version": "7",
   "dialect": "postgresql",
@@ -408,12 +408,6 @@
         },
         "anonymised_at": {
           "name": "anonymised_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erasure_reached_at": {
-          "name": "erasure_reached_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -20485,6 +20479,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "push_token": {
           "name": "push_token",
           "type": "text",
@@ -23088,7 +23088,7 @@
             "account_id"
           ],
           "onDelete": "no action",
-          "onUpdate": "cascade"
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

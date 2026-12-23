@@ -1,7 +1,9 @@
 import {
   companyStanding,
   deleteCallRecording,
+  deleteVoiceNote,
   dueCallRecordings,
+  dueVoiceNotes,
   executeCommand,
   executeQuery,
   recordProviderCall,
@@ -47,6 +49,8 @@ export interface CallsSweepResult {
   dialsClosed: number;
   /** Recordings past the retention period whose bytes were removed. */
   recordingsRemoved: number;
+  /** Customers' WhatsApp voice notes removed under the same rule. */
+  voiceNotesRemoved: number;
   /** Calls that failed, each logged by its ids and passed by until the next hour. */
   failures: number;
 }
@@ -71,7 +75,10 @@ export function monthsBefore(at: Date, months: number): Date {
  *    deleted from the store (every version it kept), then are recorded deleted
  *    (`calls.recording.delete`), keeping the call and the file's row; a recording the store refuses
  *    is never recorded deleted while its bytes remain, and waits for the next hour. Without a store
- *    the recordings wait.
+ *    the recordings wait;
+ * 3. a customer's voice note on WhatsApp, kept as long as a call recording
+ *    (docs/07-security.md §8), goes the same way at the same age (`messaging.voice_note.delete`),
+ *    and its message keeps what it was.
  */
 export async function sweepCalls(deps: CallsSweepDeps): Promise<CallsSweepResult> {
   const log = deps.logger ?? appLogger;
@@ -82,12 +89,45 @@ export async function sweepCalls(deps: CallsSweepDeps): Promise<CallsSweepResult
     companies: 0,
     dialsClosed: 0,
     recordingsRemoved: 0,
+    voiceNotesRemoved: 0,
     failures: 0,
   };
   const call = (entityId: number) => ({ entityIds: [entityId], requestId: deps.requestId });
   const failed = (event: string, fields: Record<string, unknown>) => {
     result.failures += 1;
     log.log('error', event, { requestId: deps.requestId, ...fields });
+  };
+
+  /** Deletes each recording's bytes, then records it deleted; answers how many went. */
+  const remove = async (
+    entityId: number,
+    due: readonly { fileId: string; bucket: string; key: string }[],
+    command: typeof deleteCallRecording | typeof deleteVoiceNote,
+  ): Promise<number> => {
+    let removed = 0;
+    for (const recording of due) {
+      // A recording kept in another store is that store's to remove.
+      if (recording.bucket !== deps.store?.bucket) continue;
+      try {
+        // The upload the checks replaced too, should its own deletion have failed: a voice note's
+        // original still holds the names and places taken out of the copy.
+        const original = recording.key.replace(/-checked(\.[a-z0-9]+)$/, '$1');
+        for (const key of new Set([recording.key, original])) await deps.store.delete(key);
+        const dropped = await executeCommand(
+          systemWorkersPrincipal(entityId),
+          call(entityId),
+          command,
+          {
+            entityId,
+            fileId: recording.fileId,
+          },
+        );
+        if (dropped.deleted) removed += 1;
+      } catch (error) {
+        failed('calls.sweep_recording_failed', { entityId, fileId: recording.fileId, error });
+      }
+    }
+    return removed;
   };
 
   for (let entityId = 1; !spent(); entityId += 1) {
@@ -127,26 +167,22 @@ export async function sweepCalls(deps: CallsSweepDeps): Promise<CallsSweepResult
     // 2. Recordings past the retention period.
     if (deps.store === undefined) continue;
     const before = monthsBefore(now(), WORKSHOP_DEFAULTS.retention.callRecordingMonths);
-    const due = await executeQuery(
+    const recordings = await executeQuery(
       principal,
       call(entityId),
       (ctx) => dueCallRecordings(ctx, before, PAGE),
       { name: 'calls.sweep.recordings', pool: 'app_user' },
     );
-    for (const recording of due) {
-      // A recording kept in another store is that store's to remove.
-      if (recording.bucket !== deps.store.bucket) continue;
-      try {
-        await deps.store.delete(recording.key);
-        const removed = await executeCommand(principal, call(entityId), deleteCallRecording, {
-          entityId,
-          fileId: recording.fileId,
-        });
-        if (removed.deleted) result.recordingsRemoved += 1;
-      } catch (error) {
-        failed('calls.sweep_recording_failed', { entityId, fileId: recording.fileId, error });
-      }
-    }
+    result.recordingsRemoved += await remove(entityId, recordings, deleteCallRecording);
+
+    // 3. Customers' voice notes, by the same rule.
+    const voiceNotes = await executeQuery(
+      principal,
+      call(entityId),
+      (ctx) => dueVoiceNotes(ctx, before, PAGE),
+      { name: 'calls.sweep.voice_notes', pool: 'app_user' },
+    );
+    result.voiceNotesRemoved += await remove(entityId, voiceNotes, deleteVoiceNote);
   }
   log.log('info', 'calls.sweep_run', { requestId: deps.requestId, ...result });
   return result;

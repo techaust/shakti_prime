@@ -40,7 +40,7 @@ import {
 } from '../../actions/privacy';
 import { PRIVACY_REQUEST_KINDS, PRIVACY_SUBJECT_KINDS } from '../../screens/contract-values';
 import { instantFromLocal } from '../../screens/privacy';
-import { istToday } from '../../screens/audit';
+import { istToday } from '../../screens/ist';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';

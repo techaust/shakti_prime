@@ -1,4 +1,5 @@
 import {
+  CLICK_TO_DIAL_FLAG,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
@@ -22,6 +23,7 @@ import { placeDial, type PlaceDialDeps } from '../../src/calls/place-dial';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
+import { setFeatureFlag } from '../../src/commands/admin/set-feature-flag';
 import { dialCall } from '../../src/commands/calls/dial-call';
 import { logCall } from '../../src/commands/calls/log-call';
 import { playCallRecording } from '../../src/commands/calls/play-recording';
@@ -36,6 +38,7 @@ import { withdrawConsent } from '../../src/commands/crm/consent';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { setEntityChannel } from '../../src/commands/org/channels';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { dialReadiness, toDialReadiness } from '../../src/queries/calls/provider-calls';
 import {
   fakeClickToDial,
   unreachableClickToDial,
@@ -233,6 +236,8 @@ beforeAll(async () => {
   ] as const) {
     await run(exec, setEntityChannel, { entityId: ENTITY, channel, number, verified: true });
   }
+  // A switch an earlier run left is cleared, so calling from the screen starts on.
+  await asMigrator((m) => m`delete from feature_flags where key = ${CLICK_TO_DIAL_FLAG}`);
   // One person per phone in a company: earlier runs' callers let this run's take the suite's.
   await asMigrator(
     (m) => m`update caller_profiles set dial_phone_e164 = null
@@ -574,6 +579,88 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
         select count(*)::int as n from provider_calls where opportunity_id = ${lead.id}`,
     );
     expect(rows[0]?.n).toBe(0);
+  });
+});
+
+describe('click-to-dial turned off for a company', () => {
+  const turn = (who: Principal, entityId: number | null, enabled: boolean) =>
+    run(who, setFeatureFlag, { key: CLICK_TO_DIAL_FLAG, entityId, enabled });
+  const offered = (who: Principal, entityId = ENTITY) =>
+    asPrincipal(who, async (ctx) => toDialReadiness(await dialReadiness(ctx, entityId), true));
+  const clear = () =>
+    asMigrator((m) => m`delete from feature_flags where key = ${CLICK_TO_DIAL_FLAG}`);
+
+  it('is an Executive’s to turn, in a company of the request, and on until they do', async () => {
+    expect(await offered(caller)).toMatchObject({ available: true, switchedOff: false });
+    for (const who of [caller, teamLead, accounts, principalFor('agent:triage', [ENTITY])]) {
+      expect(await failure(turn(who, ENTITY, false))).toMatchObject({ code: 'forbidden' });
+    }
+    expect(await failure(turn(exec, 2, false))).toMatchObject({ code: 'forbidden' });
+    expect(await offered(caller)).toMatchObject({ available: true, switchedOff: false });
+  });
+
+  it('refuses the dial before the provider, only once every calling rule is kept, and audits the switch', async () => {
+    const lead = await leadOf({ source: 'website', consent: true });
+    const requestId = newId();
+    try {
+      await executeCommand(
+        exec,
+        { entityIds: [ENTITY], requestId },
+        setFeatureFlag,
+        { key: CLICK_TO_DIAL_FLAG, entityId: ENTITY, enabled: false },
+        { hosted: false },
+      );
+      const [audited] = await asMigrator(
+        (m) => m<{ command: string; after: unknown; actor: string }[]>`
+          select command, after_json as after, actor_principal_id as actor from audit_logs
+           where request_id = ${requestId}`,
+      );
+      expect(audited).toMatchObject({
+        command: 'admin.flag.set',
+        after: { feature: CLICK_TO_DIAL_FLAG, enabled: false },
+        actor: exec.id,
+      });
+      expect(await offered(caller)).toMatchObject({ available: false, switchedOff: true });
+
+      const port = unreachableClickToDial();
+      expect(await failure(dial(lead, deps(port)))).toEqual({
+        code: 'conflict',
+        reason: 'click_to_dial_off',
+      });
+      // A call the rules refuse says so: nobody is told to dial by hand a number they may not.
+      expect(await failure(dial(lead, deps(port, LATE)))).toEqual({
+        code: 'conflict',
+        reason: 'dial_refused',
+        refusals: ['outside_calling_hours'],
+      });
+      expect(port.calls).toBe(0);
+      const [recorded] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from provider_calls where opportunity_id = ${lead.id}`,
+      );
+      expect(recorded?.n).toBe(0);
+
+      await turn(exec, ENTITY, true);
+      const placed = fakeClickToDial();
+      expect(await dial(lead, deps(placed))).toMatchObject({ status: 'ringing' });
+      expect(placed.placed).toHaveLength(1);
+    } finally {
+      await clear();
+    }
+  });
+
+  it('follows the group’s switch in a company with none of its own', async () => {
+    try {
+      // The group's row serves every company, so only a request for all of them writes it.
+      expect(await failure(turn(exec, null, false))).toMatchObject({ code: 'forbidden' });
+      expect(await offered(caller)).toMatchObject({ available: true, switchedOff: false });
+      await turn({ ...exec, entityIds: [1, 2, 3, 4] }, null, false);
+      expect(await offered(caller)).toMatchObject({ available: false, switchedOff: true });
+      await turn(exec, ENTITY, true);
+      expect(await offered(caller)).toMatchObject({ available: true, switchedOff: false });
+    } finally {
+      await clear();
+    }
   });
 });
 
