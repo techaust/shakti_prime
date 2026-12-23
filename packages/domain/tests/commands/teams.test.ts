@@ -218,10 +218,16 @@ describe('admin.team.create, rename and archive', () => {
     // A team of the whole group was made by hand: no command writes it.
     const group = await createTestTeam(null, 'group team');
     expect(await failed(run(exec, archiveTeam, { teamId: group }))).toEqual(gone);
-    // An archived team is not renamed, nor archived twice.
+    // An archived team takes no new target; it is not renamed, nor archived twice.
     await run(exec, archiveTeam, { teamId: team.id });
     expect(await failed(run(exec, renameTeam, { teamId: team.id, name: 'Again' }))).toEqual(gone);
     expect(await failed(run(exec, archiveTeam, { teamId: team.id }))).toEqual(gone);
+    const target = { scope: 'team', subjectId: team.id, metric: 'calls', period: 'day' };
+    expect(
+      await failed(
+        run(exec, setTarget, { entityId: E, ...target, startsOn: '2031-05-01', value: 5 }),
+      ),
+    ).toMatchObject({ reason: 'target_subject_missing' });
   });
 
   it('refuses a name a live team of the company has, whatever its capitals or spaces', async () => {
