@@ -524,3 +524,64 @@ test.describe('a part of the shell that does not load', () => {
     await expect(page.getByRole('dialog', { name: 'Search or go to a page' })).toBeVisible();
   });
 });
+
+test.describe('the list of the settings', () => {
+  const settings = (page: Page) =>
+    page.getByRole('main').getByRole('region').getByRole('link').locator('span > span:first-child');
+
+  for (const [role, names] of [
+    ['hrAdmin', ['Shifts, leave and holidays', 'Offices', 'Incentive rules']],
+    ['gm', ['Privacy cases', 'Activity log', 'Bring in a file', 'Assistants']],
+    ['accounts', ['Prices and tax', 'Activity log']],
+  ] as const) {
+    test.describe(`as ${role}`, () => {
+      test.use(signedInAs(role));
+
+      test('holds what the role may open, and leads there', async ({ page }) => {
+        await page.goto('/settings');
+        await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+        await expect(settings(page)).toHaveText([...names]);
+        await expectNoAxeViolations(page);
+        await (await hydrated(page.getByRole('main').getByRole('link').first())).click();
+        await expect(page).not.toHaveURL(/\/settings$/);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Go to the home screen' })).toHaveCount(0);
+      });
+    });
+  }
+
+  test.describe('as an Executive', () => {
+    test.use(signedInAs('executive'));
+
+    test('names every group, and stays inside a small phone', async ({ page }) => {
+      await page.goto('/settings');
+      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+        'Company',
+        'Sales',
+        'Projects',
+        'People',
+        'Safety',
+        'Connections',
+      ]);
+      await expect(settings(page)).toHaveCount(21);
+      await expectNoAxeViolations(page);
+      if (!isPhone()) return;
+      // The page itself, not the top bar above it, which the shell's own journeys measure.
+      await page.setViewportSize({ width: 320, height: 640 });
+      const main = await page
+        .getByRole('main')
+        .evaluate((el) => ({ wide: el.scrollWidth, room: el.clientWidth }));
+      expect(main.wide).toBeLessThanOrEqual(main.room);
+    });
+  });
+
+  test.describe('as a tele-caller', () => {
+    test.use(signedInAs('teleCaller'));
+
+    test('is not there for a role with no setting', async ({ page }) => {
+      await page.goto('/settings');
+      await expect(page.getByRole('link', { name: 'Go to the home screen' })).toBeVisible();
+      await expect(page).not.toHaveTitle(/Settings/);
+    });
+  });
+});
