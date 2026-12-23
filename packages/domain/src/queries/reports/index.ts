@@ -26,9 +26,9 @@ export { readIncentiveStatements, readsEveryStatement } from './incentive-statem
 export { readJobCostVariance } from './job-cost-variance';
 // The report pages (docs/runs/phase7/vs-insight.md).
 export { readJobCostsAgainstBudget } from './job-costs-against-budget';
-export { readLeadsAndOrders } from './leads-and-orders';
+export { readLeadsAndOrders, readLeadsAndOrdersBefore } from './leads-and-orders';
 export { reportLibrary } from './library';
-export { readReportPage } from './report-page';
+export { readReportBefore, readReportPage } from './report-page';
 
 type ExportInput = z.output<typeof ExportReportInput>;
 

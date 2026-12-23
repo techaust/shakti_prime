@@ -1,4 +1,5 @@
 import {
+  LeadsAndOrdersBeforeDto,
   LeadsAndOrdersDto,
   LeadsAndOrdersInput,
   REPORT_ROWS_MAX,
@@ -38,54 +39,54 @@ const figuresOf = (r: FiguresRow): LeadsAndOrdersFiguresDto => ({
   ordersValue: r.orders_value,
 });
 
+/** The page's input, checked, with the gate both reports share. */
+function asked(ctx: ReportCtx, raw: unknown) {
+  const input = parseQueryInput(LeadsAndOrdersInput, raw, 'reports.leads_and_orders');
+  requireReport(ctx, input.entityId, 'funnel');
+  requireReport(ctx, input.entityId, 'ad_roi');
+  const { groupBy, segment = null, ...dates } = input.filters;
+  return { entityId: input.entityId, choice: input.period, groupBy, segment, dates };
+}
+
 /**
  * Where leads and orders come from (docs/runs/phase7/vs-insight.md point 3): the funnel's counts and
  * ad ROI's orders over the same leads, by source, campaign, caller or business line, each figure the
  * one its own report gives. The rows and the totals are one statement over the period's leads, read
- * once; `before` is the totals of the matching earlier days (`comparedPeriod()`), under the same
- * viewer in the same transaction. A caller and a business line have no order figures: a lead's
- * orders are told by where the lead came from. Needs both reports' grants (`reports.read` and
- * `crm.lead.read`); row security decides the leads and their orders, so a team lead's page, and its
- * comparison, are their team's.
+ * once. A caller and a business line have no order figures: a lead's orders are told by where the
+ * lead came from. Needs both reports' grants (`reports.read` and `crm.lead.read`); row security
+ * decides the leads and their orders, so a team lead's page is their team's.
  */
 export async function readLeadsAndOrders(
   ctx: ReportCtx,
   raw: unknown,
   now: Date = new Date(),
 ): Promise<LeadsAndOrdersDto> {
-  const input = parseQueryInput(LeadsAndOrdersInput, raw, 'reports.leads_and_orders');
-  requireReport(ctx, input.entityId, 'funnel');
-  requireReport(ctx, input.entityId, 'ad_roi');
-  const { groupBy, segment = null, ...dates } = input.filters;
-  const period = chosenPeriod(input.period, dates, now);
-  const before = comparedPeriod(input.period, period);
+  const { entityId, choice, groupBy, segment, dates } = asked(ctx, raw);
+  const period = chosenPeriod(choice, dates, now);
   const group = LEAD_GROUPS[groupBy];
   const max = REPORT_ROWS_MAX.funnel;
-  const [answered, earlier] = await Promise.all([
-    ctx.tx.execute(sql`
-      with l as materialized (${leadsQuotedWithOrdersSql(input.entityId, period, segment)}),
-      g as (
-        select false as is_total, ${group.key} as key, ${group.name} as name,
-               ${FUNNEL_FIGURES}, ${ORDER_FIGURES}
-          from l ${group.join}
-         group by 2, 3
-         order by count(*) desc, 2 nulls last
-         limit ${max + 1}
-      )
-      select * from g
-      union all
-      select true, null, null, ${FUNNEL_FIGURES}, ${ORDER_FIGURES} from l
-       order by is_total, leads desc, key nulls last`) as unknown as Promise<
-      (FiguresRow & { is_total: boolean; key: string | null; name: string | null })[]
-    >,
-    ctx.tx.execute(sql`
-      with l as materialized (${leadsQuotedWithOrdersSql(input.entityId, before, segment)})
-      select ${FUNNEL_FIGURES}, ${ORDER_FIGURES} from l`) as unknown as Promise<FiguresRow[]>,
-  ]);
+  const answered = (await ctx.tx.execute(sql`
+    with l as materialized (${leadsQuotedWithOrdersSql(entityId, period, segment)}),
+    g as (
+      select false as is_total, ${group.key} as key, ${group.name} as name,
+             ${FUNNEL_FIGURES}, ${ORDER_FIGURES}
+        from l ${group.join}
+       group by 2, 3
+       order by count(*) desc, 2 nulls last
+       limit ${max + 1}
+    )
+    select * from g
+    union all
+    select true, null, null, ${FUNNEL_FIGURES}, ${ORDER_FIGURES} from l
+     order by is_total, leads desc, key nulls last`)) as unknown as (FiguresRow & {
+    is_total: boolean;
+    key: string | null;
+    name: string | null;
+  })[];
   const groups = answered.filter((r) => !r.is_total);
   const withOrders = groupBy === 'source' || groupBy === 'campaign';
   return LeadsAndOrdersDto.parse({
-    entityId: input.entityId,
+    entityId,
     from: period.from,
     to: period.to,
     groupBy,
@@ -98,6 +99,27 @@ export async function readLeadsAndOrders(
     })),
     truncated: groups.length > max,
     totals: figuresOf(answered.find((r) => r.is_total) ?? NOTHING),
-    before: { from: before.from, to: before.to, totals: figuresOf(earlier[0] ?? NOTHING) },
+  });
+}
+
+/**
+ * The same totals for the matching earlier days (`comparedPeriod()`), under the same viewer and for
+ * the same business line. Read by itself, since a year of leads beside a year of leads takes twice
+ * as long as one: the page shows its own days first.
+ */
+export async function readLeadsAndOrdersBefore(
+  ctx: ReportCtx,
+  raw: unknown,
+  now: Date = new Date(),
+): Promise<LeadsAndOrdersBeforeDto> {
+  const { entityId, choice, segment, dates } = asked(ctx, raw);
+  const before = comparedPeriod(choice, chosenPeriod(choice, dates, now));
+  const [totals = NOTHING] = (await ctx.tx.execute(sql`
+    with l as materialized (${leadsQuotedWithOrdersSql(entityId, before, segment)})
+    select ${FUNNEL_FIGURES}, ${ORDER_FIGURES} from l`)) as unknown as FiguresRow[];
+  return LeadsAndOrdersBeforeDto.parse({
+    from: before.from,
+    to: before.to,
+    totals: figuresOf(totals),
   });
 }

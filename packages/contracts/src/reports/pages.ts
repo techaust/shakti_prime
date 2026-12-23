@@ -26,9 +26,9 @@ import { JobCostVarianceDto, JobCostVarianceFilters } from './margins';
 
 /**
  * What the pages of the report library read (docs/runs/phase7/vs-insight.md): the library itself,
- * and each report over a chosen period with the matching earlier days beside it. A page's answer
- * holds the report its download gives, under the same viewer; the downloads (`library.ts`) keep
- * the period asked for and carry no comparison.
+ * and each report over a chosen period. A page's answer is the report its download gives, under the
+ * same viewer. The totals of the matching earlier days are a read of their own, so a page shows the
+ * days asked for without waiting for the days before; a download carries none.
  */
 
 // The library.
@@ -108,7 +108,7 @@ function checkChoice(
 }
 
 /** The earlier days a report is compared with, named so the page can say which they are. */
-const Before = { from: z.iso.date(), to: z.iso.date() };
+const EarlierDays = { from: z.iso.date(), to: z.iso.date() };
 
 // Where leads and orders come from: the funnel and ad ROI as one page.
 
@@ -148,100 +148,88 @@ export const LeadsAndOrdersDto = z
     /** More groups matched than the page keeps; the totals still count every lead. */
     truncated: z.boolean(),
     totals: LeadsAndOrdersFiguresDto,
-    before: z.object({ ...Before, totals: LeadsAndOrdersFiguresDto }).strict(),
   })
   .strict();
 export type LeadsAndOrdersDto = z.infer<typeof LeadsAndOrdersDto>;
 
+/** The same totals for the matching earlier days, asked for with the page's own input. */
+export const LeadsAndOrdersBeforeDto = z
+  .object({ ...EarlierDays, totals: LeadsAndOrdersFiguresDto })
+  .strict();
+export type LeadsAndOrdersBeforeDto = z.infer<typeof LeadsAndOrdersBeforeDto>;
+
 // The other reports over a period.
+
+const asPage = <K extends ReportPageKey, F extends z.ZodType>(report: K, filters: F) =>
+  z
+    .object({ report: z.literal(report), entityId: EntityIdSchema, ...PeriodChoice, filters })
+    .strict();
+type ReportPageKey =
+  | 'quote_to_order'
+  | 'fulfilment'
+  | 'project_cycle'
+  | 'loan_status'
+  | 'subsidy_status';
+
+const QuoteToOrderPage = asPage('quote_to_order', QuoteToOrderFilters);
+const FulfilmentPage = asPage('fulfilment', FulfilmentFilters);
+const ProjectCyclePage = asPage('project_cycle', ProjectCycleFilters);
 
 /** One report over a chosen period, with the filters its download takes. */
 export const ReportPageInput = z
   .discriminatedUnion('report', [
-    z
-      .object({
-        report: z.literal('quote_to_order'),
-        entityId: EntityIdSchema,
-        ...PeriodChoice,
-        filters: QuoteToOrderFilters,
-      })
-      .strict(),
-    z
-      .object({
-        report: z.literal('fulfilment'),
-        entityId: EntityIdSchema,
-        ...PeriodChoice,
-        filters: FulfilmentFilters,
-      })
-      .strict(),
-    z
-      .object({
-        report: z.literal('project_cycle'),
-        entityId: EntityIdSchema,
-        ...PeriodChoice,
-        filters: ProjectCycleFilters,
-      })
-      .strict(),
-    z
-      .object({
-        report: z.literal('loan_status'),
-        entityId: EntityIdSchema,
-        ...PeriodChoice,
-        filters: LoanStatusFilters,
-      })
-      .strict(),
-    z
-      .object({
-        report: z.literal('subsidy_status'),
-        entityId: EntityIdSchema,
-        ...PeriodChoice,
-        filters: SubsidyStatusFilters,
-      })
-      .strict(),
+    QuoteToOrderPage,
+    FulfilmentPage,
+    ProjectCyclePage,
+    asPage('loan_status', LoanStatusFilters),
+    asPage('subsidy_status', SubsidyStatusFilters),
   ])
   .superRefine(checkChoice);
 export type ReportPageInput = z.input<typeof ReportPageInput>;
 
-/**
- * A report and, where it covers what was done in its days, the totals of the matching earlier days.
- * Loans and subsidy applications are counted by where they stand now, and no picture of an earlier
- * day is kept, so they have none.
- */
+/** A report as its page shows it: the one its download gives for the chosen days. */
 export const ReportPageDto = z.discriminatedUnion('report', [
+  QuoteToOrderDto,
+  FulfilmentDto,
+  ProjectCycleDto,
+  LoanStatusDto,
+  SubsidyStatusDto,
+]);
+export type ReportPageDto = z.infer<typeof ReportPageDto>;
+
+/**
+ * The reports that tell what was done in their days, which can be set beside the days before. Loans
+ * and subsidy applications are counted by where they stand now, and no picture of an earlier day is
+ * kept, so they have none.
+ */
+export const ReportBeforeInput = z
+  .discriminatedUnion('report', [QuoteToOrderPage, FulfilmentPage, ProjectCyclePage])
+  .superRefine(checkChoice);
+export type ReportBeforeInput = z.input<typeof ReportBeforeInput>;
+
+/** The totals of the matching earlier days, under the filters the page sent. */
+export const ReportBeforeDto = z.discriminatedUnion('report', [
   z
     .object({
       report: z.literal('quote_to_order'),
-      answer: QuoteToOrderDto,
-      before: z.object({ ...Before, totals: QuoteToOrderFiguresDto }).strict(),
+      ...EarlierDays,
+      totals: QuoteToOrderFiguresDto,
     })
     .strict(),
   z
-    .object({
-      report: z.literal('fulfilment'),
-      answer: FulfilmentDto,
-      before: z.object({ ...Before, totals: FulfilmentFiguresDto }).strict(),
-    })
+    .object({ report: z.literal('fulfilment'), ...EarlierDays, totals: FulfilmentFiguresDto })
     .strict(),
   z
     .object({
       report: z.literal('project_cycle'),
-      answer: ProjectCycleDto,
+      ...EarlierDays,
       /** The projects started in the earlier days, and each of their steps' usual days. */
-      before: z
-        .object({
-          ...Before,
-          projects: count,
-          steps: z.array(ProjectCycleRowDto.pick({ key: true, medianDays: true }).strict()),
-        })
-        .strict(),
+      projects: count,
+      steps: z.array(ProjectCycleRowDto.pick({ key: true, medianDays: true }).strict()),
     })
     .strict(),
-  z.object({ report: z.literal('loan_status'), answer: LoanStatusDto, before: z.null() }).strict(),
-  z
-    .object({ report: z.literal('subsidy_status'), answer: SubsidyStatusDto, before: z.null() })
-    .strict(),
 ]);
-export type ReportPageDto = z.infer<typeof ReportPageDto>;
+export type ReportBeforeDto = z.infer<typeof ReportBeforeDto>;
 
 // Job costs against budget (`finance.cost.read`, people only).
 

@@ -1708,6 +1708,8 @@ export {
   // The report pages and the one library (docs/runs/phase7/vs-insight.md).
   readJobCostsAgainstBudget,
   readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
+  readReportBefore,
   readReportPage,
   reportLibrary,
 } from './queries/reports/index';

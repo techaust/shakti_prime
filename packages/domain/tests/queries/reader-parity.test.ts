@@ -408,6 +408,8 @@ import {
   readJobCostsAgainstBudget,
   readJobCostVariance,
   readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
+  readReportBefore,
   readReportPage,
 } from '../../src/queries/reports/index';
 import {
@@ -804,13 +806,30 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
   // RP1a the report library: each report of company 1 over a year to the clock.
   readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
-  // The report pages: the same reads over a year, with the year before beside them.
+  // The report pages: the same reads over a year, and the year before in a read of its own.
   readLeadsAndOrders: (ctx) =>
     readLeadsAndOrders(ctx, {
       entityId: 1,
       period: 'dates',
       filters: { from: '2025-12-02', to: '2026-12-01', groupBy: 'segment' },
     }),
+  readLeadsAndOrdersBefore: (ctx) =>
+    readLeadsAndOrdersBefore(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2025-12-02', to: '2026-12-01' },
+    }),
+  readReportBefore: (ctx) =>
+    readReportBefore(
+      ctx,
+      {
+        report: 'fulfilment',
+        entityId: 1,
+        period: 'dates',
+        filters: { from: '2025-12-02', to: '2026-12-01' },
+      },
+      new Date(NOW),
+    ),
   readReportPage: (ctx) =>
     readReportPage(
       ctx,

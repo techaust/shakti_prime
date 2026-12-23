@@ -9,7 +9,7 @@ import {
   type LibraryReport,
   type Principal,
   type ProjectCycleKind,
-  type ReportPageInput,
+  type ReportBeforeDto,
   type StaffRoleKey,
 } from '@shakti/contracts';
 import { loadUserGrants } from '@shakti/db/grants';
@@ -39,15 +39,17 @@ import {
   readIncentiveStatements,
   readJobCostsAgainstBudget,
   readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
   readProjectCycle,
   readQuoteToOrder,
+  readReportBefore,
   readReportPage,
   reportLibrary,
 } from '../../src/queries/reports/index';
 import { dayOf, removeReportData, seedReportData, type ReportData } from '../fixtures/report-data';
 
 // The pages of the report library (docs/runs/phase7/vs-insight.md, points 1, 3, 4 and 6): a report
-// and the matching earlier days in one answer, under the viewer's own rights; leads by business
+// and the totals of the matching earlier days, each under the viewer's own rights; leads by business
 // line; the steps of one kind of project in the order of the work; and the library each of the
 // eleven roles is offered, against the grants seeded for it. The rows are the report library's
 // fixture, one month of company 3 in a year no other run uses, and a few more made here.
@@ -138,32 +140,34 @@ describe('last month beside this month (point 4)', () => {
     it(`${role}: the leads and orders of the days compared are the reports' own for those days`, async () => {
       const who = data.people[role];
       const now = monthsAfter(1, 27);
-      const page = await as(who, (c) => readLeadsAndOrders(c, { entityId: E, ...EMPTY_PAGE }, now));
-      expect(page.before.from).toBe(data.from);
-      expect(page.before.to).toBe(`${data.from.slice(0, 8)}27`);
-      const { from, to } = page.before;
+      const input = { entityId: E, ...EMPTY_PAGE };
+      const page = await as(who, (c) => readLeadsAndOrders(c, input, now));
+      const before = await as(who, (c) => readLeadsAndOrdersBefore(c, input, now));
+      expect(before.from).toBe(data.from);
+      expect(before.to).toBe(`${data.from.slice(0, 8)}27`);
+      const { from, to } = before;
       const funnel = await as(who, (c) => readFunnel(c, { entityId: E, from, to }, now));
       const roi = await as(who, (c) => readAdRoi(c, { entityId: E, from, to }, now));
-      expect(page.before.totals).toEqual({
+      expect(before.totals).toEqual({
         ...funnel.totals,
         orders: roi.totals.orders,
         ordersValue: roi.totals.ordersValue,
       });
       // A team lead's comparison is their team's: three of the five leads.
-      expect(page.before.totals.leads).toBe(role === 'sales_team_lead' ? 3 : 5);
-      // Nothing was made in this month, and the answer says so with noughts.
+      expect(before.totals.leads).toBe(role === 'sales_team_lead' ? 3 : 5);
+      // Nothing was made in this month, and the page says so with noughts.
       expect(page.totals.leads).toBe(0);
     });
 
-    it(`${role}: a business line narrows both sides`, async () => {
-      const page = await as(data.people[role], (c) =>
-        readLeadsAndOrders(
+    it(`${role}: a business line narrows the days compared too`, async () => {
+      const before = await as(data.people[role], (c) =>
+        readLeadsAndOrdersBefore(
           c,
           { entityId: E, period: 'this_month', filters: { segment: 'residential_rooftop' } },
           monthsAfter(1, 27),
         ),
       );
-      expect(page.before.totals.leads).toBe(role === 'sales_team_lead' ? 0 : 1);
+      expect(before.totals.leads).toBe(role === 'sales_team_lead' ? 0 : 1);
     });
   }
 
@@ -172,32 +176,32 @@ describe('last month beside this month (point 4)', () => {
     const dates = { from: data.from, to: data.to };
     for (const role of VIEWERS) {
       const who = data.people[role];
-      const page = (input: Pick<ReportPageInput, 'report'>) =>
+      const before = <R extends ReportBeforeDto['report']>(report: R) =>
         as(who, (c) =>
-          readReportPage(c, { ...input, entityId: E, period: 'last_month', filters: {} }, now),
-        );
-      const quotes = await page({ report: 'quote_to_order' });
-      expect(quotes.before).toEqual({
+          readReportBefore(c, { report, entityId: E, period: 'last_month', filters: {} }, now),
+        ) as Promise<Extract<ReportBeforeDto, { report: R }>>;
+      const quotes = await before('quote_to_order');
+      expect(quotes).toEqual({
+        report: 'quote_to_order',
         ...dates,
         totals: (await as(who, (c) => readQuoteToOrder(c, { entityId: E, ...dates }, now))).totals,
       });
-      if (quotes.report !== 'quote_to_order') throw new Error('another report');
-      expect(quotes.before.totals.quotes).toBe(role === 'sales_team_lead' ? 2 : 4);
+      expect(quotes.totals.quotes).toBe(role === 'sales_team_lead' ? 2 : 4);
 
       // A team lead reads no stock and no projects, so neither of the other two.
       if (role === 'sales_team_lead') {
-        await expect(page({ report: 'fulfilment' })).rejects.toMatchObject(forbidden);
-        await expect(page({ report: 'project_cycle' })).rejects.toMatchObject(forbidden);
+        await expect(before('fulfilment')).rejects.toMatchObject(forbidden);
+        await expect(before('project_cycle')).rejects.toMatchObject(forbidden);
         continue;
       }
-      const fulfilment = await page({ report: 'fulfilment' });
-      expect(fulfilment.before).toEqual({
+      expect(await before('fulfilment')).toEqual({
+        report: 'fulfilment',
         ...dates,
         totals: (await as(who, (c) => readFulfilment(c, { entityId: E, ...dates }, now))).totals,
       });
-      const cycle = await page({ report: 'project_cycle' });
       const same = await as(who, (c) => readProjectCycle(c, { entityId: E, ...dates }, now));
-      expect(cycle.before).toEqual({
+      expect(await before('project_cycle')).toEqual({
+        report: 'project_cycle',
         ...dates,
         projects: same.projects,
         steps: same.rows.map((r) => ({ key: r.key, medianDays: r.medianDays })),
@@ -218,7 +222,7 @@ describe('last month beside this month (point 4)', () => {
         now,
       ),
     );
-    expect(page.answer).toEqual(
+    expect(page).toEqual(
       await as(who, (c) => readQuoteToOrder(c, { entityId: E, ...dates, ...filters }, now)),
     );
     expect(ReportPageDto.safeParse(page).success).toBe(true);
@@ -228,17 +232,17 @@ describe('last month beside this month (point 4)', () => {
     const who = data.people.executive;
     const now = monthsAfter(3, 9);
     // Days 13 to 18 hold the four quotes sent; the six days before hold none.
-    const dates = { from: dayOf(data, 13).slice(0, 10), to: dayOf(data, 18).slice(0, 10) };
-    const page = await as(who, (c) =>
-      readReportPage(
-        c,
-        { report: 'quote_to_order', entityId: E, period: 'dates', filters: dates },
-        now,
-      ),
-    );
+    const input = {
+      report: 'quote_to_order',
+      entityId: E,
+      period: 'dates',
+      filters: { from: dayOf(data, 13).slice(0, 10), to: dayOf(data, 18).slice(0, 10) },
+    } as const;
+    const page = await as(who, (c) => readReportPage(c, input, now));
     if (page.report !== 'quote_to_order') throw new Error('another report');
-    expect(page.answer.totals.quotes).toBe(4);
-    expect(page.before).toEqual({
+    expect(page.totals.quotes).toBe(4);
+    expect(await as(who, (c) => readReportBefore(c, input, now))).toEqual({
+      report: 'quote_to_order',
       from: dayOf(data, 7).slice(0, 10),
       to: dayOf(data, 12).slice(0, 10),
       totals: { quotes: 0, accepted: 0, orders: 0, ratePercent: null },
@@ -248,11 +252,12 @@ describe('last month beside this month (point 4)', () => {
   it('has none for the reports of how things stand now', async () => {
     const now = monthsAfter(1, 9);
     for (const report of ['loan_status', 'subsidy_status'] as const) {
-      const page = await as(data.people.executive, (c) =>
-        readReportPage(c, { report, entityId: E, period: 'last_month', filters: {} }, now),
-      );
-      expect(page.before, report).toBeNull();
-      expect(page.answer, report).toMatchObject({ from: data.from, to: data.to });
+      const input = { report, entityId: E, period: 'last_month', filters: {} } as const;
+      const page = await as(data.people.executive, (c) => readReportPage(c, input, now));
+      expect(page, report).toMatchObject({ from: data.from, to: data.to });
+      await expect(
+        as(data.people.executive, (c) => readReportBefore(c, input, now)),
+      ).rejects.toMatchObject({ code: 'validation_failed' });
     }
   });
 
@@ -601,6 +606,54 @@ describe('the library of each role (point 1)', () => {
     ]);
     expect(reportLibrary(people.store_manager.permissions).map((g) => g.group)).toEqual(['stock']);
     expect(reportLibrary(people.tele_caller_cc.permissions)).toEqual([]);
+  });
+
+  it('refuses the days compared to whoever the report refuses, and for another company', async () => {
+    const input = { entityId: E, period: 'last_month', filters: {} } as const;
+    for (const role of ['inventory_manager', 'store_manager', 'tele_caller_cc'] as const) {
+      const who = people[role];
+      await expect(as(who, (c) => readLeadsAndOrdersBefore(c, input))).rejects.toMatchObject(
+        forbidden,
+      );
+      for (const report of ['quote_to_order', 'fulfilment', 'project_cycle'] as const) {
+        await expect(
+          as(who, (c) => readReportBefore(c, { ...input, report })),
+          `${role} ${report}`,
+        ).rejects.toMatchObject(forbidden);
+      }
+    }
+    const { executive } = people;
+    await expect(
+      as(executive, (c) => readLeadsAndOrdersBefore(c, { ...input, entityId: OTHER })),
+    ).rejects.toMatchObject(forbidden);
+    await expect(
+      as(executive, (c) =>
+        readReportBefore(c, { ...input, report: 'quote_to_order', entityId: OTHER }),
+      ),
+    ).rejects.toMatchObject(forbidden);
+  });
+
+  it('tells whoever sends or keeps the goods no price, total or amount of an order', async () => {
+    // Every field of every answer they may read: a stock report counts things and names orders.
+    const MONEY = /price|total|amount|value|rate|cost|margin|tax|paid|due(?!On)/i;
+    const names = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.flatMap(names)
+        : value !== null && typeof value === 'object'
+          ? Object.entries(value).flatMap(([name, held]) => [name, ...names(held)])
+          : [];
+    for (const role of ['inventory_manager', 'store_manager'] as const) {
+      const who = people[role];
+      expect([...listed(who)].sort(), role).toEqual([...STOCK].sort());
+      for (const report of STOCK) {
+        const told = names(await as(who, (c) => READS[report](c, E)));
+        // `withValues` says that values are left out.
+        expect(
+          told.filter((name) => name !== 'withValues' && MONEY.test(name)),
+          `${role} ${report}`,
+        ).toEqual([]);
+      }
+    }
   });
 
   it('names no job cost and no stock value to a role without finance.cost.read', () => {
