@@ -1757,13 +1757,43 @@
   "errorPage": {
     "title": "Something went wrong on our side",
     "body": "Please try again in a minute. If it happens again, tell your manager the reference below.",
+    "bodyNoReference": "Please try again in a minute. If it happens again, tell your manager what you were doing.",
     "retry": "Try again",
     "home": "Go to the home screen"
   },
   "notFound": {
     "title": "We couldn't find this screen",
     "body": "The link may be old or typed wrongly. Start again from the home screen.",
-    "home": "Go to the home screen"
+    "home": "Go to the home screen",
+    "looking": "Looking for this page"
+  },
+  "recordPlace": {
+    "title": {
+      "agentRun": "This agent run belongs to {company}",
+      "customer": "This customer belongs to {company}",
+      "dispatch": "This dispatch belongs to {company}",
+      "employee": "This person works for {company}",
+      "expenseClaim": "This expense claim belongs to {company}",
+      "import": "This import belongs to {company}",
+      "knowledgeFile": "This file belongs to {company}",
+      "lead": "This lead belongs to {company}",
+      "order": "This order belongs to {company}",
+      "privacyCase": "This privacy case belongs to {company}",
+      "privacyIncident": "This incident belongs to {company}",
+      "project": "This project belongs to {company}",
+      "purchaseOrder": "This purchase order belongs to {company}",
+      "quote": "This quote belongs to {company}",
+      "serial": "This item belongs to {company}",
+      "stockCount": "This stock count belongs to {company}",
+      "stockReturn": "This return belongs to {company}",
+      "warrantyClaim": "This warranty claim belongs to {company}"
+    },
+    "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",
+    "bodyNoList": "You are now viewing {chosen}. Go back to {company} to see it.",
+    "bodyAll": "Choose {company} to see it.",
+    "toList": "Go to {screen}",
+    "back": "Back to {company}",
+    "show": "Show {company}"
   },
   "fields": {
     "required": "Please fill this in.",

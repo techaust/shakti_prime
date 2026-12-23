@@ -27,7 +27,9 @@ export default function BosErrorScreen({
   return (
     <Page title={t('title')} width="form">
       <div role="alert" className="flex flex-col gap-2">
-        <p className="text-text-muted">{t('body')}</p>
+        <p className="text-text-muted">
+          {t(error.digest === undefined ? 'bodyNoReference' : 'body')}
+        </p>
         {error.digest === undefined ? null : (
           <p className="text-text-muted tabular-nums">
             {app('reference', { reference: referenceFromDigest(error.digest) })}

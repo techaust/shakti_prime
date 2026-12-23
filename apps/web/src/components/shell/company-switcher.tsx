@@ -7,21 +7,20 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-  toast,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
-import { useTransition } from 'react';
-import { switchEntity } from '../../actions/auth';
-import type { ErrorKey } from '../../i18n/types';
+import { addressAfterSwitch } from '../../screens/company-switch';
 import { CompanyTriggerButton, Dot, focusFirstMenuItem, type CompanyOption } from './menu-triggers';
+import { useCompanySwitch } from './use-company-switch';
 
 const ALL = 'all';
 
 /**
  * The company switcher in the top bar (docs/08-design-system.md §5): All companies or one company the person
  * holds a role in. The choice is a cookie set by `switchEntity`, which brings the person back to
- * the screen they were on, now narrowed to that company.
+ * the screen they were on, now narrowed to that company, with the filters that still make sense
+ * there (`addressAfterSwitch()`). A record of another company says so (`shell-not-found.tsx`).
  */
 export function CompanySwitcher({
   companies,
@@ -37,27 +36,15 @@ export function CompanySwitcher({
   focusFirstItem?: boolean;
 }) {
   const t = useTranslations('auth.home');
-  const errors = useTranslations('errors');
-  const app = useTranslations('app');
   const pathname = usePathname();
-  const [pending, startTransition] = useTransition();
+  const { pending, switchTo } = useCompanySwitch();
   const current = companies.find((c) => c.entityId === active);
 
   function choose(value: string) {
     if (value === (current === undefined ? ALL : String(current.entityId))) return;
-    const form = new FormData();
-    form.set('entityId', value === ALL ? '' : value);
-    form.set('returnTo', pathname);
-    startTransition(async () => {
-      const result = await switchEntity(form);
-      if (result.error === undefined) return;
-      const key = result.error as ErrorKey;
-      toast.error(errors(errors.has(key) ? key : 'internal'), {
-        ...(result.reference === undefined
-          ? {}
-          : { description: app('reference', { reference: result.reference }) }),
-      });
-    });
+    const to = value === ALL ? undefined : Number(value);
+    const here = { pathname, search: window.location.search };
+    switchTo(to, addressAfterSwitch(here, { from: current?.entityId, to }));
   }
 
   return (

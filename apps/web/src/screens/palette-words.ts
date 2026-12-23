@@ -21,7 +21,8 @@ const WORDS: Readonly<Record<string, string>> = {
   targets: 'sales target, goal, monthly target, achievement',
   converters: 'lead sharing, assign leads, who gets leads, handover',
   'leads-new': 'add lead, add customer, new customer, new enquiry, create lead',
-  'leads-walk-in': 'counter customer, shop customer, showroom, visitor, new customer at the counter',
+  'leads-walk-in':
+    'counter customer, shop customer, showroom, visitor, new customer at the counter',
   knowledge: 'document, manual, brochure, datasheet, faq, files',
   'knowledge-playbook': 'rule, policy, instruction, how we work',
   ask: 'question, business question, ask a question, chat with data',

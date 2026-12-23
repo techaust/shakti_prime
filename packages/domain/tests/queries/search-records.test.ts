@@ -549,7 +549,9 @@ describe('searchRecordsAcross: with All companies chosen', () => {
   it('keeps to the limit, and refuses a text of one character', async () => {
     const { found } = await across(lead([1, 2], [1, 2]), TAG, 3);
     expect(found.customers).toHaveLength(3);
-    await expect(across(lead([1, 2], [1, 2]), 'r')).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(across(lead([1, 2], [1, 2]), 'r')).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
   });
 });
 
