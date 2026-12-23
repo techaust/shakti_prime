@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { companyParam, customerHref, dueFromLocal, isOneOf, localFromIso } from './customers';
+import {
+  archivableTags,
+  companyParam,
+  customerHref,
+  dueFromLocal,
+  isOneOf,
+  localFromIso,
+} from './customers';
 
 describe('customer screen helpers', () => {
   it('links Account 360 in the lead’s company', () => {
@@ -28,5 +35,20 @@ describe('customer screen helpers', () => {
   it('tells a known code from any other text', () => {
     expect(isOneOf(['open', 'done'] as const, 'done')).toBe(true);
     expect(isOneOf(['open', 'done'] as const, 'DONE')).toBe(false);
+  });
+
+  it('offers to archive a tag of the whole group only while every company is viewed', () => {
+    const tag = (id: string, entityId: number | null) => ({
+      id,
+      entityId,
+      name: id,
+      archivedAt: null,
+    });
+    const tags = [tag('ours', 1), tag('group', null)];
+    const names = (canManageTags: boolean, canArchiveGroupTags: boolean) =>
+      archivableTags({ tags, canManageTags, canArchiveGroupTags }).map((x) => x.id);
+    expect(names(true, false)).toEqual(['ours']);
+    expect(names(true, true)).toEqual(['ours', 'group']);
+    expect(names(false, false)).toEqual([]);
   });
 });

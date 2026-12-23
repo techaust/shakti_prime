@@ -24,7 +24,7 @@ import {
   type KitComponent,
 } from '../../src/stock/atp';
 import { draftOrder, reservationFixture, type ReservationFixture } from './reservation-fixture';
-import { stockFixture, type StockFixture } from './stock-fixture';
+import { removeHubAtEnd, stockFixture, type StockFixture } from './stock-fixture';
 
 afterAll(async () => {
   // The items go out of the catalogue's lists once the file is done (the suites never clean the
@@ -68,6 +68,7 @@ beforeAll(async () => {
   s = await stockFixture(exec.id);
   f = await reservationFixture(E, lc.id, '302035');
   archivedHub = newId();
+  removeHubAtEnd(archivedHub);
   archivedHubBin = newId();
   stocked = [newId(), newId(), newId(), newId()];
   service = newId();

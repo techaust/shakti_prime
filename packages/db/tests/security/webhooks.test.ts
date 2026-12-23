@@ -601,6 +601,46 @@ describe('Integration Health and Process again', () => {
     expect(reader?.ok).toBe(true);
   });
 
+  it('Process again needs every active company, or the company the delivery was filed under', async () => {
+    const replay = (id: string, companies?: readonly number[]) =>
+      asPrincipal(
+        principalFor('executive', companies),
+        async ({ tx }) =>
+          (await tx.execute(sql`select * from app.webhook_replay(${id}::uuid)`)) as unknown[],
+      );
+    const failed = async (entityId: number | null) => {
+      const id = await delivery('meta_leadgen');
+      const [lease] = await claim(id);
+      await mark(id, lease?.lease ?? '', 'failed', 'payload_unreadable', entityId);
+      return id;
+    };
+    const unfiled = await failed(null);
+    const filed = await failed(2);
+    // What Integration Health says of the two, so it offers the button by the same rule.
+    const offered = (companies?: readonly number[]) =>
+      asPrincipal(principalFor('executive', companies), async ({ tx }) => {
+        const [r] = (await tx.execute(sql`select app.webhook_health(50) as h`)) as unknown as {
+          h: { failed: { items: { inboxId: string; canProcessAgain: boolean }[] } };
+        }[];
+        const items = new Map(r?.h.failed.items.map((i) => [i.inboxId, i.canProcessAgain]));
+        return { unfiled: items.get(unfiled), filed: items.get(filed) };
+      });
+    expect(await offered([1])).toEqual({ unfiled: false, filed: false });
+    expect(await offered([1, 2, 3])).toEqual({ unfiled: false, filed: true });
+    expect(await offered([2])).toEqual({ unfiled: false, filed: true });
+    expect(await offered()).toEqual({ unfiled: true, filed: true });
+    for (const [id, companies] of [
+      [unfiled, [2]],
+      [unfiled, [1, 2, 3]],
+      [filed, [1]],
+    ] as const) {
+      expect(await failure(replay(id, companies))).toMatch(/outside the request/);
+      expect((await row(id))?.failed_at).not.toBeNull();
+    }
+    expect(await replay(filed, [2])).toHaveLength(1);
+    expect(await replay(unfiled)).toHaveLength(1);
+  });
+
   it('Process again clears a failure once; a row that has not failed answers nothing', async () => {
     const id = await delivery('meta_leadgen');
     const [lease] = await claim(id);

@@ -694,6 +694,11 @@ describe('a posted count', () => {
          where m.ref_id = ${count.id} and s.serial_no = ${s2 ?? ''}`,
     );
     expect(note?.note).toBe('Not on the shelf; asked the site team');
+    // The posted count's review says the same: each serial's difference as it was before the post.
+    const after = await review(manager, count.id);
+    const differences = (r: typeof seen) =>
+      r.lines.map((l) => [l.serialNo, l.binCode, l.expectedAtCount, l.counted, l.variance]);
+    expect(differences(after)).toEqual(differences(seen));
   });
 
   it('refuses a faulty serial missing, on the review and at the post, before any movement', async () => {

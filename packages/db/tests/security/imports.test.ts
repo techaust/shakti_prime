@@ -415,7 +415,8 @@ describe('app.import_accounts_in_use: the customers a rollback keeps', () => {
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${newId()}, 2, ${terms}, 50000.00, 30, ${gm2.id})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
-          values (${newId()}, 1, ${outstanding}, 100.00, current_date, ${gm1.id})`;
+          values (${newId()}, 1, ${outstanding}, 100.00,
+                  (now() at time zone 'Asia/Kolkata')::date, ${gm1.id})`;
         await tx`update accounts set updated_by = ${gm2.id} where id = ${changed}`;
         await tx`update accounts set updated_by = ${gm1.id} where id = ${own}`;
       }),
