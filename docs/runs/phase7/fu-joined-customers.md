@@ -90,7 +90,7 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 - At `8b2907aa3`, before the journey and its seed were added: the unit tests, contracts 377, db 208, domain 4,252, web 1,753 (1 skipped).
 - At `56a268e66`: the focused domain suites, 8 files, 204 passed. The db suite, 3,580 of 3,581: `handover-cmc.test.ts` "the daily run" fails here, alone too. Its run reads the first 200 contracts of company 1, and this lane's repeated fixtures have left 323. Not confirmed on a fresh database yet.
 - `check-doc-links.py`: this run file is an orphan, as before.
-- The whole security suite is queued behind the lock for `4b4187fc6`, on the fresh database made at 12:32 UTC; still waiting at 12:51 UTC. Not run yet: the journeys `duplicates`, `privacy` (one new) and `customers`. The build and the JavaScript budget are running.
+- The whole security suite is running or queued for `4b4187fc6`, on the fresh database made at 12:32 UTC; looked at 13:09 UTC. Not run yet: the journeys `duplicates`, `privacy` (one new) and `customers`. The build and the JavaScript budget are running.
 
 Skill loaded: `add-command`, but only after the code was written, to check it against the list. No screenshot was made or looked at. `EXPLAIN` was not run: no list or search was added; the merge card's list gained one join by primary key.
 
