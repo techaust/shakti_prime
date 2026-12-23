@@ -173,11 +173,14 @@ M1 and L1 to L6 are fixed, each with its test. **`pnpm test:security` has not pa
 - Whole journeys (converting, calling, click-to-dial, reports, phase6-reports; three projects), before the suites, on the fresh seed after my single-project runs: with pictures **85 passed, 18 failed, all 18 on a picture**; with `--ignore-snapshots` **103 passed**.
 - `pnpm test:security`: stopped at db, **3,559 passed, 1 failed**; then on their own domain **2,742 passed, 2 failed**, web **750 passed, 3 skipped**. The three are `alert-counts` (its row meets a unique key, `agent_configs_scope_unique`: the seed already set that cap) and two of `attendance-review` (06-10-2026 reads as a holiday, the seed's). They are the same three as in the last lane, which passed on an emptied database; this lane touches none of that code.
 - `pnpm build`: successful. `js-budget`: every page within its budget (137 pages); **`/converting` is at 218.4 of 220** (218.2 before).
-@@CHECKS@@
+- `pnpm typecheck`: 12 tasks successful. Whole-repository `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: clean.
+- Unit tests: domain 4,263 passed; web 1,759 passed, 1 skipped.
+- `check-doc-links.py`: this run file is still the one orphan; the phase's readme is the lead's.
+- `db:docs` and `machines:docs` do not apply, and there is no new `EXPLAIN`: no schema, state machine, list or search changed.
 
 **Pictures** (none remade)
 - The 18 are 6 pictures in 3 projects: `reports-library`, 20 px shorter as already known, and `converting-board`, `calling`, `call-bar-ended`, `sizing-report-kinds` and `orchestrator-report-kinds`, the right size and 1 to 3 % different. I opened the differences of `converting-board` (light, phone), `calling` and `call-bar-ended` (light): only the edges of the text differ, nothing moved.
-- I also took pictures of my own. *Quotes to orders* with 2 quotes left out (the number put into the page's answer, not the database), light and phone: the line wraps to two lines and to five, clear of the table. Converting while another lead loads, light: Call is greyed out, nothing moves. Converting at rest, dark: as before.
+- I also took pictures of my own. *Quotes to orders* with 2 quotes left out (the number put into the page's answer, not the database), light, dark and phone: the line wraps to two lines, five on the phone, clear of the table. Converting while another lead loads, light: Call is greyed out, nothing moves. Converting at rest, dark: as before.
 
 **Assumptions**
 1. L4 names kinds of letter with examples, so I added the whole of each kind.
