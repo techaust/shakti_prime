@@ -126,7 +126,10 @@ export async function mailPurchaseOrder(
       text: t('purchaseOrder.body', {
         name: mail.to.name,
         number: mail.poNo,
-        company: mail.companyName,
+        // Signed by the person who sent it, for the company.
+        signature: [mail.senderName, mail.companyName]
+          .filter((line) => line !== null && line.trim() !== '')
+          .join('\n'),
       }),
       ...(mail.replyTo === null ? {} : { replyTo: mail.replyTo }),
       attachments: [{ fileName: pdf.name, contentType: 'application/pdf', content: pdf.bytes }],

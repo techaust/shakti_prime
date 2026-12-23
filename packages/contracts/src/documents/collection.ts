@@ -285,6 +285,12 @@ export const DocumentQueueDto = z
   .strict();
 export type DocumentQueueDto = z.infer<typeof DocumentQueueDto>;
 
+/** How many documents wait for a person in each company of the request that has any. Strict. */
+export const WaitingDocumentCountsDto = z.array(
+  z.object({ entityId: EntityIdSchema, waiting: z.number().int().min(1) }).strict(),
+);
+export type WaitingDocumentCountsDto = z.infer<typeof WaitingDocumentCountsDto>;
+
 /**
  * What opening a waiting document needs: its masked copy, which the screen signs an address for.
  * Opening an identity or bank paper is audited (`documents.intake.view`), as J3's is.

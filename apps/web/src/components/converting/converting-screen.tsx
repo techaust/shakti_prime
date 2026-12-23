@@ -21,6 +21,7 @@ import {
 } from '../../screens/converting';
 import { Search } from '../calling/calling-parts';
 import { FailureMessage } from '../screens/failure';
+import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 import { KeysHelp } from './keys-help';
 import { NextActions, StageBoard } from './lead-board';
@@ -75,6 +76,11 @@ export function ConvertingScreen({
   const panelRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
+  // The lead asked for and not open yet, and a count of the leads asked for: only the last one's
+  // answer opens, however the answers come in.
+  const [coming, setComing] = useState<string>();
+  const asks = useRef(0);
+
   const boardQuery = useQuery<ConvertingBoardDto>();
   const leadQuery = useQuery<CallLeadDto>();
 
@@ -86,9 +92,18 @@ export function ConvertingScreen({
     (ref: { entityId: number; opportunityId: string }, to: ConvertingPanel = 'calls') => {
       // Only the lead's reference: the input is strict, and a card or a lead carries more.
       const input = { entityId: ref.entityId, opportunityId: ref.opportunityId };
+      const ask = (asks.current += 1);
+      setComing(input.opportunityId);
       leadQuery.load(
-        () => loadCallLead(input),
+        async () => {
+          const answer = await settle(() => loadCallLead(input));
+          // It did not load: the lead still open takes its keys back.
+          if (!answer.ok && asks.current === ask) setComing(undefined);
+          return answer;
+        },
         (loaded) => {
+          if (asks.current !== ask) return;
+          setComing(undefined);
           setLead(loaded);
           setPanel(to);
           setOpened((n) => n + 1);
@@ -110,12 +125,17 @@ export function ConvertingScreen({
     if (lead !== null) {
       leadQuery.load(
         () => loadCallLead({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
-        setLead,
+        // Another lead opened meanwhile stays open: the next outcome must not land on this one.
+        (loaded) => {
+          setLead((open) => (open?.opportunityId === loaded.opportunityId ? loaded : open));
+        },
       );
     }
   }, [refreshBoard, leadQuery, lead]);
 
-  const calling = useCallLogging(lead, changed);
+  // Another lead is on its way: the open one is being left, and nothing more is logged on it.
+  const leaving = coming !== undefined && coming !== lead?.opportunityId;
+  const calling = useCallLogging(lead, leaving, changed);
   const { pick, showNumber, picked } = calling;
 
   const facts: ConvertingLeadDto | undefined =
@@ -152,7 +172,7 @@ export function ConvertingScreen({
         shortcut.kind !== 'help' &&
         shortcut.kind !== 'move' &&
         shortcut.kind !== 'next';
-      if (needsLead && lead === null) return;
+      if (needsLead && (lead === null || leaving)) return;
       if (shortcut.kind === 'outcome' && panel !== 'calls') return;
       event.preventDefault();
       switch (shortcut.kind) {
@@ -206,7 +226,7 @@ export function ConvertingScreen({
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [picked, lead, panel, board.actions, moveTo, openLead, pick, showNumber]);
+  }, [picked, lead, leaving, panel, board.actions, moveTo, openLead, pick, showNumber]);
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">

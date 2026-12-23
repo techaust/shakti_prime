@@ -245,6 +245,8 @@ describe('an upload from a screen, end to end on the development store', () => {
     expect(await fileStatus(slot.fileId)).toMatchObject({ ok: true, data: { status: 'ready' } });
     const opened = await openFile(slot.fileId);
     expect(opened.ok && opened.data.url.startsWith(`${ORIGIN}/api/v1/files/local/`)).toBe(true);
+    // The file's kind comes with its address, so a page knows whether it can draw it.
+    expect(opened.ok && opened.data.contentType).toBe('image/png');
     const branding = await listCompanyBranding();
     expect(branding.ok && branding.data.some((f) => f.id === slot.fileId)).toBe(true);
   });
@@ -872,6 +874,44 @@ describe('the upload routes', () => {
       deps() as never,
     );
     expect(missing.status).toBe(404);
+  });
+
+  it('answers 415 to a body that does not say it is JSON, signing and completing nothing (ASVS 13.1.5)', async () => {
+    const asked: string[] = [];
+    const d = {
+      ...deps(),
+      presign: () => {
+        asked.push('presign');
+        return Promise.reject(new Error('never reached'));
+      },
+      complete: () => {
+        asked.push('complete');
+        return Promise.reject(new Error('never reached'));
+      },
+    };
+    const presign = await presignRoute(
+      post('/files/presign', presignBody, { 'content-type': 'text/plain' }),
+      d as never,
+    );
+    const fileId = '01990000-0000-7000-8000-00000000f415';
+    const complete = await completeRoute(
+      post(
+        `/files/${fileId}/complete`,
+        { purpose: 'signed_quote' },
+        {
+          'content-type': 'multipart/form-data; boundary=x',
+        },
+      ),
+      { id: fileId },
+      d as never,
+    );
+    for (const response of [presign, complete]) {
+      expect(response.status).toBe(415);
+      expect(ErrorEnvelope.parse(await response.json()).error.details).toEqual({
+        reason: 'content_type_not_json',
+      });
+    }
+    expect(asked).toEqual([]);
   });
 
   it('answers a refusal of the purpose as forbidden', async () => {
