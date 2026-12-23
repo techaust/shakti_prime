@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { SNAPSHOT_COMPANY, WHATSAPP } from './support/users';
 import {
   expect,
@@ -14,6 +15,18 @@ import {
 // project's chat waits for a reply with its window open. The journeys' app has no WhatsApp key, so a
 // reply is queued and waits to be sent. The seed hands each chat to the team, which may give it
 // back to the assistant (the Concierge's own journey is concierge.spec.ts).
+
+/** Opens the page of the project's own WhatsApp customer. */
+async function openCustomer(page: Page): Promise<void> {
+  const customer = WHATSAPP.customers[projectName()];
+  await page.goto('/customers');
+  // Found by the phone's last digits, so the customer is listed however many the run has added.
+  const search = page.getByRole('searchbox', { name: 'Find a customer' });
+  await hydrated(search);
+  await search.fill(customer.phone.replace(/\D/g, '').slice(-4));
+  await search.press('Enter');
+  await page.getByRole('link', { name: customer.name }).first().click();
+}
 
 test.describe('as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
@@ -54,15 +67,12 @@ test.describe('as a tele-caller', () => {
   });
 
   test('plays a voice note the customer sent, in the chat', async ({ page }) => {
-    const customer = WHATSAPP.customers[projectName()];
-    await page.goto('/messages');
-    const list = page.getByRole('region', { name: 'Chats waiting for a reply' });
-    const row = list.getByRole('button', { name: new RegExp(customer.name) }).first();
-    await (await hydrated(row)).click();
+    // On the customer's page: a chat already answered is no longer in the waiting list.
+    await openCustomer(page);
     const chat = page.getByRole('region', { name: 'WhatsApp' });
     const label = 'Voice note or sound from the customer';
     const note = chat.getByRole('listitem').filter({ hasText: label }).last();
-    await note.getByRole('button', { name: 'Play' }).click();
+    await (await hydrated(note.getByRole('button', { name: 'Play' }))).click();
     const player = note.getByLabel(label);
     await expect(player).toBeVisible();
     // The browser read the sound itself: it knows how long the one-second tone is.
@@ -74,14 +84,7 @@ test.describe('as a tele-caller', () => {
   });
 
   test('reads the chat on the customer’s page', async ({ page }) => {
-    const customer = WHATSAPP.customers[projectName()];
-    await page.goto('/customers');
-    // Found by the phone's last digits, so the customer is listed however many the run has added.
-    const search = page.getByRole('searchbox', { name: 'Find a customer' });
-    await hydrated(search);
-    await search.fill(customer.phone.replace(/\D/g, '').slice(-4));
-    await search.press('Enter');
-    await page.getByRole('link', { name: customer.name }).first().click();
+    await openCustomer(page);
     const section = page.getByRole('region', { name: 'WhatsApp' });
     await expect(section.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
     await expect(section.getByLabel('Reply')).toBeVisible();

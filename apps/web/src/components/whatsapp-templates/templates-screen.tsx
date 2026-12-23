@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { setWhatsAppMilestone } from '../../actions/whatsapp-templates';
+import { ScrollTable } from '../home/scroll-table';
 import { WHATSAPP_LIVE_MILESTONE_VALUES } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -120,7 +121,10 @@ export function TemplatesScreen({
             {templates.length === 0 ? (
               <EmptyState message={t('noTemplates')} />
             ) : (
-              <div className="overflow-x-auto">
+              <ScrollTable
+                label={t('templatesCaption', { company: company.name })}
+                className="rounded-none border-0 bg-transparent"
+              >
                 <table className="w-full text-sm">
                   <caption className="sr-only">
                     {t('templatesCaption', { company: company.name })}
@@ -165,7 +169,7 @@ export function TemplatesScreen({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollTable>
             )}
           </section>
         );

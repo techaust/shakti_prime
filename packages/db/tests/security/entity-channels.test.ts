@@ -128,7 +128,7 @@ describe('entity_channels', () => {
     }
   });
 
-  it('brings a number back only as it was, by its company’s Executive, and never beside another company’s', async () => {
+  it('brings a number back only as it was, by its company’s Executive, and puts none in use beside another company’s', async () => {
     const back = (who: Principal, change: SQL = sql``) =>
       rows(
         who,
@@ -170,6 +170,10 @@ describe('entity_channels', () => {
     );
     await active(true);
     expect(await failure(back(exec1))).toMatch(/in use in another company/);
+    // Nor put in use here as a new number.
+    const setHere = sql`insert into entity_channels (id, entity_id, channel, number_e164, created_by)
+      select ${newId()}, 1, 'ivr', number_e164, ${exec1.id} from entity_channels where id = ${channels.old}`;
+    expect(await failure(rows(exec1, setHere))).toMatch(/in use in another company/);
     await active(false);
     expect(await back(exec1)).toHaveLength(1);
     await asMigrator(
