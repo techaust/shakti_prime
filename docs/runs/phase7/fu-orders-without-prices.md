@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who reads an order, and what of it |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | built, reported done 23-12-2026 (seat 7) |
-| Next step | the review, then the prep: take `fix/fu-sales-truth` in again, renumber the migration, make the pictures |
+| State | built, reported done 23-12-2026; dealers' orders without prices too, reported 23-12-2026 (seat 7, lane 620) |
+| Next step | the review, then the prep: take `fix/fu-sales-truth` in again, renumber the two migrations, make the pictures |
 
 ## Brief
 The Inventory Manager packs and sends every order, but can open only dealers' orders: one made from a quote is read through its lead, which the role does not read. The lead's advice, told to the owner on 23-12-2026, is that they open every order of their companies, without a price they may not see. Read ADR 0008, SECURITY §3, the policies of `sales_orders` and its lines, and fu-sales-truth's report (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`) first. **Needs:** nothing unmerged; fu-sales-truth merges first.
@@ -96,14 +96,29 @@ Points 1 and 2 are built with their tests. No screen is touched; point 3 waits f
 | Typecheck, whole `pnpm lint` (Node's heap at 9,000 MB), `format:check` | `14192ffca` | 12 of 12 tasks; clean; clean |
 | Unit tests | `14192ffca` | web 1,915 with 1 skipped, db 208, domain 4,273 |
 | `pnpm build`, `js-budget` | `14192ffca` | passed; 137 pages within budget |
-| The journeys | | still to run, on an empty database |
+| `orders-without-prices`, `orders`, `dispatch`, `dispatch-gates`, `loans`, `customers`, `reservations`, `returns`, `leads`, on an empty database, one project after another, no retries | `8d777a80e` | failed, for the reasons below |
+| The same nine files, on an empty database, seeded once, no retries, pictures not compared | `a3a77d4b1` | passed on that database's first run: 74 of 74 in each of 3 projects, 19 of them sign-ins |
+| eslint on `apps/web/e2e`, web typecheck, `format:check` | `a3a77d4b1` | clean |
+| `copy-lint`; `check-doc-links.py` | `a3a77d4b1` | clean; 2 orphans, this run file and fu-sales-truth's |
+
+After `172ba2a9e` only this file and this journey's spec, seed and fixtures changed, so the suite and the build stand.
+
+**The first journey run** had 43 passed, 14 failed and 17 not run in each project. No product code was at fault.
+- 13 of the 14 were pictures, compared on a machine that does not draw them as the Linux image does: `--ignore-snapshots` was left out. The 17 were later steps of journeys that stopped at a picture.
+- One was this journey's check for money, which took the hint for a GST number, a sentence that begins with a digit, for an amount. It now counts a figure only when it stands alone, and still finds the amounts on the General Manager's page.
+- The journey's seed had three faults: the dealer was made after the transaction had taken on a user who may not make one; the order's number was the dispatch journey's; and the order had no payment plan, which the dispatch reads as a payment not in. The order is now paid, and the page is checked to name nothing it waits for.
+
+**The journey now** has 6 tests: beside the four of the entry above, the Inventory Manager opens a dealer's order from the dealer's page, reads no price on either page, in their source or in any answer, and takes it to Send off, where the delivery's value shows; and the General Manager reads the same order and the dealer's page with the total.
 
 **Questions for the owner**
 1. The Inventory Manager reads some amounts that are not an order's, by the policies as they were, since they are read with the customer: a customer's loan amounts (on the customer's page), a dealer's credit limit and outstanding, and WhatsApp messages: a payment reminder writes the amount due, and the answer to a customer who asks for the status writes the total, so an order's figure can be read there. Should any of these close? Nothing was changed.
 2. A dispatch keeps each line's value beside its total. A line's value divided by its quantity is the unit price with GST. Is that to stay, or is the delivery's total enough for the e-way bill?
 
 **For the prep**
-- The migration is `0416` here and moves after `0415`, both after `main`'s last. It redefines `sales_orders_read` and `app.order_search_ids()`: check both against what `main` then holds.
+- The migration is `0416` here and moves after `0415`, both after `main`'s last. It redefines `sales_orders_read` and `app.order_search_ids()`. No migration new on `main` (`0bbcc1b48`) or on `fix/fu-sales-truth` (`94164a7a4`) touches either; check again at the merge.
+- A trial `git merge-tree` with `fix/fu-sales-truth` at `94164a7a4` conflicts in the migration journal, the `0415` and `0416` snapshots, `data-dictionary.md` and `erd.md` only. The merged tree was not tested.
 - **Pictures:** `dispatch-gates-loan` changes, as it loses the link. The journey's seed adds three dealers with an order each to company 1, and their dispatches stay on the road there.
+
+**Unfinished:** nothing of the lane. Skills loaded: none, as no table or command was added.
 
 ## Review
