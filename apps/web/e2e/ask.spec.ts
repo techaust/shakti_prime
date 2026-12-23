@@ -94,13 +94,10 @@ test.describe('as a General Manager', () => {
     await expect(open.getByRole('article')).toContainText(ANSWERED, { timeout: 45_000 });
 
     // The next answer is held back until the person has followed the first one's source.
-    let release = () => {};
-    const left = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const left = Promise.withResolvers<undefined>();
     await page.route('**/api/v1/ask', async (route) => {
       const response = await route.fetch();
-      await left;
+      await left.promise;
       await route.fulfill({ response });
     });
     await box.fill('And again?');
@@ -110,7 +107,7 @@ test.describe('as a General Manager', () => {
     await expect(page).not.toHaveURL(/\/ask/);
     const address = page.url();
     const answered = page.waitForResponse('**/api/v1/ask');
-    release();
+    left.resolve(undefined);
     await (await answered).finished();
     await page.waitForTimeout(1_000);
     expect(page.url()).toBe(address);
