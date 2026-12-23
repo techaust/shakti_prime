@@ -23,9 +23,11 @@ export async function assertImportKindRights(
     case 'items':
       return assertItemImport(ctx);
     case 'vendors':
-      return assertVendorImport(ctx.principal);
+      assertVendorImport(ctx.principal);
+      return;
     case 'installed_base':
-      return assertInstalledBaseImport(ctx.principal);
+      assertInstalledBaseImport(ctx.principal);
+      return;
     case 'opening_stock':
       checkPermission(ctx.principal, 'finance.cost.read', 'entity');
       checkPermission(ctx.principal, 'inventory.stock.adjust', 'entity');
