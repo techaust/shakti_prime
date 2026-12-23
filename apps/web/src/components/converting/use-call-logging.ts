@@ -11,28 +11,31 @@ import { savedMessage } from '../calling/calling-parts';
 import type { OutcomeDetail } from '../calling/outcome-dialog';
 import { useCommand, useQuery } from '../screens/use-command';
 
-/** The call placed from the screen and not saved yet, and how many such calls were saved. */
+/** The open lead's call as the call bar last gave it, and the calls whose log is saved. */
 export interface PlacedCall {
   dialled: DialledCall | undefined;
-  saves: number;
+  saved: readonly string[];
 }
 
 /**
- * After the log of `providerCallId` is saved: that call is done with, and counting it mounts the
- * call bar afresh. A call placed since, on another lead, stays as it is, bar and all.
+ * After the log of `providerCallId` is saved: that call is done with, and the call bar neither
+ * shows it nor gives it again. A call placed since, or on another lead, stays as it is.
  */
-export function afterSave(placed: PlacedCall, providerCallId: string): PlacedCall {
-  return placed.dialled?.providerCallId === providerCallId
-    ? { dialled: undefined, saves: placed.saves + 1 }
-    : placed;
+export function afterSave({ dialled, saved }: PlacedCall, providerCallId: string): PlacedCall {
+  return {
+    dialled: dialled?.providerCallId === providerCallId ? undefined : dialled,
+    saved: [...saved, providerCallId],
+  };
 }
 
 /**
  * Logging a call on the open lead, as the Cold Caller workspace does it (`calls.log`): the number
  * to dial, the outcome picked (with the detail it needs, asked for in a dialog) and the save.
- * `onSaved` runs once a call is saved, so the screen can read the lead and the board again.
+ * `onSaved` runs once a call is saved, so the screen can read the lead and the board again. While
+ * another lead is on its way (`leaving`) nothing is dialled or picked: the person has already
+ * turned to that one, and a saved call cannot be taken back.
  */
-export function useCallLogging(lead: CallLeadDto | null, onSaved: () => void) {
+export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSaved: () => void) {
   const t = useTranslations('calling');
   // The number Dial showed, for which lead and when: that moment is the call's start, which
   // calling hours are checked on (DOM-6), as on the Cold Caller workspace.
@@ -41,19 +44,18 @@ export function useCallLogging(lead: CallLeadDto | null, onSaved: () => void) {
     e164: string;
     dialledAt: string;
   }>();
-  // The outcome waiting for its detail, and the lead it was picked on: another lead opening
-  // meanwhile drops it, so it is never saved on that one.
+  // The outcome waiting for its detail, and the lead it was picked on: asking for another lead
+  // drops it, so it is saved on neither.
   const [asked, setPicked] = useState<{
     opportunityId: string;
     outcome: DispositionDto;
     need: OutcomeNeed;
   }>();
-  const picked = asked?.opportunityId === lead?.opportunityId ? asked : undefined;
+  const picked = !leaving && asked?.opportunityId === lead?.opportunityId ? asked : undefined;
   if (asked !== picked) setPicked(undefined);
   // A call placed from the screen (T3): its log takes the provider call's start and length. The
-  // call bar is mounted afresh after each such log, so a saved call is never sent again with the
-  // next one.
-  const [{ dialled, saves }, setPlaced] = useState<PlacedCall>({ dialled: undefined, saves: 0 });
+  // call bar holds every lead's until it is saved, and gives the open lead's here.
+  const [{ dialled, saved }, setPlaced] = useState<PlacedCall>({ dialled: undefined, saved: [] });
   const onDialled = useCallback((call: DialledCall | undefined) => {
     setPlaced((placed) => ({ ...placed, dialled: call }));
   }, []);
@@ -62,7 +64,7 @@ export function useCallLogging(lead: CallLeadDto | null, onSaved: () => void) {
   const save = useCommand(logCall, lead?.opportunityId);
 
   const showNumber = useCallback(() => {
-    if (lead === null) return;
+    if (lead === null || leaving) return;
     dial.load(
       () => dialNumber({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
       (n) => {
@@ -73,7 +75,7 @@ export function useCallLogging(lead: CallLeadDto | null, onSaved: () => void) {
         });
       },
     );
-  }, [dial, lead]);
+  }, [dial, lead, leaving]);
 
   const saveCall = useCallback(
     (outcome: DispositionDto, detail: OutcomeDetail | Record<string, never> = {}) => {
@@ -117,12 +119,12 @@ export function useCallLogging(lead: CallLeadDto | null, onSaved: () => void) {
 
   const pick = useCallback(
     (outcome: DispositionDto) => {
-      if (lead === null || !lead.canLog || lead.consentWithdrawn || save.pending) return;
+      if (lead === null || leaving || !lead.canLog || lead.consentWithdrawn || save.pending) return;
       const need = outcomeNeeds(outcome.nextAction, lead.state);
       if (need === undefined) saveCall(outcome);
       else setPicked({ opportunityId: lead.opportunityId, outcome, need });
     },
-    [lead, save, saveCall],
+    [lead, leaving, save, saveCall],
   );
 
   return {
@@ -135,6 +137,7 @@ export function useCallLogging(lead: CallLeadDto | null, onSaved: () => void) {
     saveCall,
     save,
     onDialled,
-    barKey: saves,
+    saved,
+    leaving,
   };
 }

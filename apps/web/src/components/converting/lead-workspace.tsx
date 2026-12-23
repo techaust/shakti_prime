@@ -138,7 +138,7 @@ function CallsPanel({
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
       <Outcomes
         lead={lead}
-        pending={save.pending}
+        pending={save.pending || calling.leaving}
         onPick={calling.pick}
         suggestedId={copilot.preselectId}
       />
@@ -299,7 +299,12 @@ export function LeadWorkspace({
         <Summary lead={lead} facts={facts} />
         {/* With the lead, not in a tab, as on the Cold Caller workspace: it stays mounted through a
             change of tab and of lead, and shows a call only on the lead it was placed on. */}
-        <CallBar key={calling.barKey} lead={lead} onCall={calling.onDialled} />
+        <CallBar
+          lead={lead}
+          saved={calling.saved}
+          leaving={calling.leaving}
+          onCall={calling.onDialled}
+        />
       </section>
       <WhatsAppChats key={lead.accountId} entityId={lead.entityId} accountId={lead.accountId} />
 

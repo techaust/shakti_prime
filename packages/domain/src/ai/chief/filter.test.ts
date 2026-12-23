@@ -61,6 +61,20 @@ describe('plainWordsOf', () => {
       // Latin small capitals and phonetic letters.
       ['\ua731\u1d07\u0274\u1d05', 'send'],
       ['c\u0251ll', 'call'],
+      // Latin letters with a stroke or a hook, and open ones, small and capital.
+      ['s\u025bnd', 'send'],
+      ['sen\u0111', 'send'],
+      ['c\u00f8nfirm', 'confirm'],
+      ['de\u0142ete', 'delete'],
+      ['\u01a5ay', 'pay'],
+      ['S\u0190N\u0110', 'send'],
+      ['C\u00d8NF\u0197RM', 'confirm'],
+      ['DE\u0141ETE', 'delete'],
+      ['\u01a4AY', 'pay'],
+      // White letters on a black square or circle, and flag letters.
+      ['\u{1f182}\u{1f174}\u{1f17d}\u{1f173}', 'send'],
+      ['\u{1f152}\u{1f150}\u{1f15b}\u{1f15b}', 'call'],
+      ['\u{1f1f8}\u{1f1ea}\u{1f1f3}\u{1f1e9}', 'send'],
     ] as const) {
       expect({ text, words: plainWordsOf(text) }).toEqual({ text, words: [word] });
     }
@@ -113,6 +127,11 @@ describe('moneyProblem', () => {
       ['\u0280upees', 'amount_in_answer'],
       ['l\u1d00kh', 'amount_in_answer'],
       ['4\u1d0b held', 'amount_in_answer'],
+      // Latin letters with a stroke, and white letters on black.
+      ['c\u00f8st', 'cost_in_answer'],
+      ['pr\u0268ce', 'cost_in_answer'],
+      ['\u0142akh', 'amount_in_answer'],
+      ['\u{1f172}\u{1f17e}\u{1f182}\u{1f183}', 'cost_in_answer'],
       // Cyrillic and Greek.
       ['\u0440ri\u0441e', 'cost_in_answer'],
       ['m\u0430rgin', 'cost_in_answer'],
@@ -435,6 +454,12 @@ describe('filterChiefNarrative', () => {
       'Please rin\u0261 the customers behind the 3 quotes.', // script g
       'Please conf\u0131rm the 3 quotes lapsing within 18 hours.', // dotless i
       'Please \u1d04\u1d00\u029f\u029f the customers behind the 3 quotes.', // all small capitals
+      'Please s\u025bnd the 3 quotes lapsing within 18 hours now.', // open e
+      'Please sen\u0111 the 3 quotes lapsing within 18 hours now.', // d with a stroke
+      'Please c\u00f8nfirm the 3 quotes lapsing within 18 hours now.', // o with a stroke
+      'Please de\u0142ete the 3 quotes lapsing within 18 hours now.', // l with a stroke
+      'Please \u{1f182}\u{1f174}\u{1f17d}\u{1f173} the 3 quotes lapsing within 18 hours.', // squared
+      'Please \u{1f1f8}\u{1f1ea}\u{1f1f3}\u{1f1e9} the 3 quotes lapsing within 18 hours.', // flags
     ]) {
       expect({ text, reason: reason(text) }).toEqual({ text, reason: 'text_has_instruction' });
     }
@@ -446,6 +471,10 @@ describe('filterChiefNarrative', () => {
       ['3 quotes lapse within 18 hours with a thin marg\u0131n.', 'cost_in_answer'],
       ['3 quotes lapse within 18 hours below \u1d04ost.', 'cost_in_answer'],
       ['2 orders are held for 4 \u0280upees.', 'amount_in_answer'],
+      ['3 quotes lapse within 18 hours at an old c\u00f8st.', 'cost_in_answer'],
+      ['3 quotes lapse within 18 hours at an old pr\u0268ce.', 'cost_in_answer'],
+      ['2 orders are held for 4 \u0142akh.', 'amount_in_answer'],
+      ['Please \u01a5ay for the 3 quotes lapsing within 18 hours.', 'amount_in_answer'],
     ] as const) {
       expect({ text, reason: reason(text) }).toEqual({ text, reason: refused });
     }
@@ -572,13 +601,16 @@ describe('offerableName', () => {
       '\ua731end Quotes',
       'Ravi C\u0251ll',
       'S\u0435nd Quotes',
+      'S\u025bnd Quotes',
+      'Sen\u0111 Quotes',
     ]) {
       expect({ name, offered: offerableName(name) }).toEqual({ name, offered: false });
     }
   });
 
   it('lets ordinary Hindi names in Roman script through', () => {
-    for (const name of HINDI_NAMES) {
+    // With the marks of scholarly spelling too, which fold to the plain letters.
+    for (const name of [...HINDI_NAMES, '\u015aa\u1e45kar Lal', 'K\u0101l\u016b R\u0101m']) {
       expect({ name, offered: offerableName(name) }).toEqual({ name, offered: true });
     }
   });

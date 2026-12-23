@@ -179,21 +179,23 @@ describe('afterSave (a call placed from the screen, once its outcome is saved)',
     ended: true,
   };
 
-  it('is done with the saved call and mounts the call bar afresh', () => {
-    expect(afterSave({ dialled: call, saves: 1 }, call.providerCallId)).toEqual({
+  it('is done with the saved call, which the call bar then shows no more', () => {
+    expect(afterSave({ dialled: call, saved: ['earlier'] }, call.providerCallId)).toEqual({
       dialled: undefined,
-      saves: 2,
+      saved: ['earlier', call.providerCallId],
     });
   });
 
-  it('leaves a call placed on another lead while the save was on its way, bar and all', () => {
+  it('leaves a call placed since, or on another lead, while the save was on its way', () => {
     const other = {
       ...call,
       opportunityId: '01990000-0000-7000-8000-00000000c007',
       providerCallId: '01990000-0000-7000-8000-00000000c008',
       ended: false,
     };
-    const placed = { dialled: other, saves: 1 };
-    expect(afterSave(placed, call.providerCallId)).toBe(placed);
+    expect(afterSave({ dialled: other, saved: [] }, call.providerCallId)).toEqual({
+      dialled: other,
+      saved: [call.providerCallId],
+    });
   });
 });

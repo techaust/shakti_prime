@@ -247,8 +247,9 @@ const CLAUSE_BREAK = /[.!?;:()[\]\n–—…/]+|\s-\s/u;
 
 /**
  * Letters that look like a plain Latin one, each with the letter it is read as, as pairs of
- * strings of equal length: Cyrillic, Greek, and the Latin alphabet's own small capitals and
- * phonetic letters, which are Latin script and so pass the other-script check. Capitals are
+ * strings of equal length: Cyrillic, Greek, and the Latin alphabet's own small capitals, phonetic
+ * letters and letters with a stroke or a hook, which are Latin script and so pass the other-script
+ * check, as do the letters drawn white on black and the flag letters. Capitals are
  * listed apart, because a capital and its small letter can look like different letters (the Greek
  * capital eta like H, the small one like n). Letters with a compatibility form (full-width,
  * mathematical) need no entry: NFKD reads them already.
@@ -263,6 +264,14 @@ const LOOK_ALIKES: readonly (readonly [string, string])[] = [
   // Latin.
   ['ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘꞯʀꜱᴛᴜᴠᴡʏᴢ', 'abcdefghijklmnopqrstuvwyz'],
   ['ɑɡıȷ', 'agij'],
+  // Latin letters with a stroke or a hook, and open ones, which NFKD does not take apart.
+  ['ƀɓƈȼđɖɗɛɇɠǥħɦɨƙłɫɱɲŋøɔƥɍɽʂŧƭʈʉʋⱳɏƴƶȥ', 'bbccdddeegghhikllmnnooprrstttuvwyyzz'],
+  ['ɃƁƇȻĐƉƊƐɆƓǤĦꞪƗƘŁⱢⱮƝŊØƆƤɌⱤⱾŦƬƮɄƲⱲɎƳƵȤ', 'bbccdddeegghhikllmnnooprrstttuvwyyzz'],
+  // The alphabet white on a black circle, white on a black square, and as flag letters.
+  ...[0x1f150, 0x1f170, 0x1f1e6].map((first): [string, string] => [
+    String.fromCodePoint(...Array.from({ length: 26 }, (_, i) => first + i)),
+    'abcdefghijklmnopqrstuvwxyz',
+  ]),
 ];
 
 /** Each look-alike letter with the Latin letter it is read as. */
