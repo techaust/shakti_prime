@@ -23,6 +23,3 @@ export async function customerMatches(
       ${SALES_SEARCH_CAP}::integer) as found(id)`)) as unknown as { id: string }[];
   return rows.map((r) => r.id);
 }
-
-/** Ids as one array value, so a search of 200 customers is one parameter and one plan. */
-export const uuidList = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;

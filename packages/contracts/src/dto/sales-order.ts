@@ -144,6 +144,91 @@ export const ListSalesOrdersInput = z
   .strict();
 export type ListSalesOrdersInput = z.input<typeof ListSalesOrdersInput>;
 
+/**
+ * The views of `/orders`. An order needs attention while a person must move it on (`OrderViewWait`);
+ * the others confirmed and not sent whole are on the way; delivered, invoiced and closed orders are
+ * delivered, and a cancelled order is in `all` alone.
+ */
+export const ORDER_VIEWS = ['attention', 'on_the_way', 'delivered', 'all'] as const;
+export const OrderViewSchema = z.enum(ORDER_VIEWS);
+export type OrderView = z.infer<typeof OrderViewSchema>;
+
+/**
+ * What an order waits for, the first that holds: the credit decision, its confirmation, the payment
+ * due before dispatch, the customer's loan, stock, or a dispatch that is ready and has not left.
+ */
+export const OrderViewWaitSchema = z.enum([
+  'credit',
+  'confirmation',
+  'payment',
+  'loan',
+  'stock',
+  'ready',
+]);
+export type OrderViewWait = z.infer<typeof OrderViewWaitSchema>;
+
+/** One row of a view of `/orders`: never a line, a cost, a phone, a lender or a reference. */
+export const OrderViewRowDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    soNo: z.string(),
+    customerName: z.string(),
+    state: SalesOrderStateSchema,
+    wait: OrderViewWaitSchema.nullable(),
+    /**
+     * Since when it waits: held, made, or its dispatch ready; for a payment, a loan or stock the
+     * confirmation's day, since no row keeps when that wait began. Null when it waits for nothing.
+     */
+    since: z.iso.datetime().nullable(),
+    madeByName: z.string().nullable(),
+    /** Null for a reader who sees orders without their prices. */
+    grandTotal: MoneySchema.nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .strict();
+export type OrderViewRowDto = z.infer<typeof OrderViewRowDto>;
+
+/** How many orders each view holds, under the filters of the page. */
+export const OrderViewCountsDto = z.record(OrderViewSchema, z.number().int().min(0));
+export type OrderViewCountsDto = z.infer<typeof OrderViewCountsDto>;
+
+export const OrderViewPageDto = z
+  .object({
+    items: z.array(OrderViewRowDto),
+    nextCursor: z.string().nullable(),
+    /** The search took its most customers or numbers (200), so matches may be left out. */
+    searchCapped: z.boolean(),
+    /** The counts of every view beside the first page; null on the pages after it. */
+    counts: OrderViewCountsDto.nullable(),
+    /**
+     * Whether the payment due before dispatch was looked at: it is not for a reader the payment gate
+     * does not answer, whose view then says nothing of payments.
+     */
+    paymentsKnown: z.boolean(),
+  })
+  .strict();
+export type OrderViewPageDto = z.infer<typeof OrderViewPageDto>;
+
+/** A view of `/orders`, of one company or every company of the request, newest first. */
+export const ListOrderViewInput = z
+  .object({
+    view: OrderViewSchema.default('attention'),
+    entityId: EntityIdSchema.optional(),
+    /** Of one state alone, for the addresses that name one. */
+    state: SalesOrderStateSchema.optional(),
+    /** Only the orders held for credit. */
+    heldForCredit: z.literal(true).optional(),
+    /** A customer, by a name, a village or the last digits of a phone, or any part of a number. */
+    q: SearchTextSchema.optional(),
+    /** The person who made the order. */
+    madeBy: IdSchema.optional(),
+    cursor: z.string().max(512).optional(),
+    limit: z.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+export type ListOrderViewInput = z.input<typeof ListOrderViewInput>;
+
 /** An order the ⌘K search found by its number (RPT-03). */
 export const OrderSearchHitDto = z
   .object({

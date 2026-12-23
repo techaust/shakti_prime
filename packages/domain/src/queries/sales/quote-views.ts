@@ -1,5 +1,4 @@
 import {
-  DomainError,
   ListQuoteViewInput,
   QUOTE_VIEWS,
   type QuoteViewCountsDto,
@@ -28,8 +27,15 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
-import { customerMatches, SALES_SEARCH_CAP, uuidList } from './customer-matches';
+import { SALES_SEARCH_CAP } from './customer-matches';
 import { toQuoteRow } from './quote-dto';
+import {
+  addCounts,
+  matchesCapped,
+  salesMatches,
+  viewFilters,
+  type SalesMatches,
+} from './view-parts';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type Filter = z.output<typeof ListQuoteViewInput>;
@@ -83,49 +89,8 @@ function viewWhere(view: QuoteView, now: Date): SQL {
   }
 }
 
-/**
- * `customerReadIn()` over `q` as a value looked up by key for each quote: written as a join, the
- * planner joins every customer of the company with every quote (1.7 s at 20,000).
- */
-const customerOpens = sql`(select true from account_entities ae
-  where ae.account_id = q.account_id and ae.entity_id = q.entity_id)`;
-
-/** What a typed search found: the customers, and the quotes by their number. */
-export interface SalesMatches {
-  accounts: readonly string[];
-  numbers: readonly string[];
-}
-
-async function quoteMatches(ctx: Ctx, text: string): Promise<SalesMatches> {
-  const accounts = await customerMatches(ctx, text);
-  const numbers = (await ctx.tx.execute(
-    sql`select id from app.quote_search_ids(${text}, ${SALES_SEARCH_CAP}) as found(id)`,
-  )) as unknown as { id: string }[];
-  return { accounts, numbers: numbers.map((n) => n.id) };
-}
-
-/** The filters every view shares: the companies, the maker and the search. */
-function filtersWhere(
-  ctx: Pick<Ctx, 'entityIds'>,
-  input: Filter,
-  matches: SalesMatches | null,
-): SQL {
-  if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
-    throw new DomainError('forbidden', 'entity outside the request scope', {
-      entityId: input.entityId,
-    });
-  }
-  const companies = input.entityId === undefined ? ctx.entityIds : [input.entityId];
-  // A quote whose customer the caller no longer reads (its lead was put away) does not open, so it
-  // is neither listed nor counted.
-  const terms = [sql`q.entity_id = any(${`{${companies.join(',')}}`}::int[])`, customerOpens];
-  if (input.madeBy !== undefined) terms.push(sql`q.created_by = ${input.madeBy}::uuid`);
-  if (matches !== null) {
-    terms.push(sql`(q.account_id = any(${uuidList(matches.accounts)})
-                    or q.id = any(${uuidList(matches.numbers)}))`);
-  }
-  return sql.join(terms, sql` and `);
-}
+/** The quotes by their number, at most the search's cap, as the caller reads them. */
+const byNumber = (text: string) => sql`app.quote_search_ids(${text}, ${SALES_SEARCH_CAP})`;
 
 /**
  * The query of one page of a view, unexecuted, so its plan can be read
@@ -159,7 +124,7 @@ export function quoteViewQuery(ctx: Ctx, input: Filter, matches: SalesMatches | 
     .from(q)
     .where(
       and(
-        filtersWhere(ctx, input, matches),
+        viewFilters(sql`q`, ctx, input, matches),
         viewWhere(input.view, now),
         afterCursor(order, input.cursor),
       ),
@@ -178,14 +143,15 @@ export function quoteViewCountsQuery(
   const counts = QUOTE_VIEWS.map(
     (view) => sql`count(*) filter (where ${viewWhere(view, now)})::int as ${sql.identifier(view)}`,
   );
-  return sql`select ${sql.join(counts, sql`, `)} from quotes q where ${filtersWhere(ctx, input, matches)}`;
+  return sql`select ${sql.join(counts, sql`, `)} from quotes q where ${viewFilters(sql`q`, ctx, input, matches)}`;
 }
 
 /** One request context's page after the cursor and, with the first page, its counts. */
 async function readView(ctx: Ctx, input: Filter, now: Date) {
   checkPerson(ctx.principal, 'sales.quote.views');
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
-  const matches = input.q === undefined ? null : await quoteMatches(ctx, input.q);
+  const matches =
+    input.q === undefined ? null : await salesMatches(ctx, input.q, byNumber(input.q));
   const rows = await quoteViewQuery(ctx, input, matches, now);
   const [counts] =
     input.cursor === undefined
@@ -199,9 +165,7 @@ async function readView(ctx: Ctx, input: Filter, now: Date) {
       .map((row) => ({ row, place: { value: row.sortValue, id: row.id } })),
     more: rows.length > input.limit,
     counts: counts ?? null,
-    capped:
-      matches !== null &&
-      (matches.accounts.length >= SALES_SEARCH_CAP || matches.numbers.length >= SALES_SEARCH_CAP),
+    capped: matchesCapped(matches),
   };
 }
 
@@ -246,14 +210,4 @@ export async function listQuoteView(
           )
         : null,
   });
-}
-
-/** The counts of several reads, one per company, added up. */
-export function addCounts<V extends string>(
-  views: readonly V[],
-  parts: readonly (Readonly<Record<V, number>> | null)[],
-): Record<V, number> {
-  return Object.fromEntries(
-    views.map((view) => [view, parts.reduce((sum, part) => sum + (part?.[view] ?? 0), 0)]),
-  ) as Record<V, number>;
 }
