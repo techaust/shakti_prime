@@ -2,6 +2,7 @@ import { newId, type Principal } from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
 import {
   asMigrator,
+  asPrincipal,
   closeDb,
   createTestPrincipal,
   createTestTeam,
@@ -15,6 +16,7 @@ import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { listSalesOrders, listSalesOrdersAcross } from '../../src/queries/sales/list-orders';
 import { listQuotes, listQuotesAcross } from '../../src/queries/sales/list-quotes';
+import { listOrdersWithoutPrices } from '../../src/queries/sales/orders-without-prices';
 
 // The quotes and orders lists of several companies ("All companies"): a team lead reads their
 // teams' of each company, as each company's own list shows them, and nobody else's list widens. The
@@ -256,10 +258,19 @@ describe('the quotes and orders lists of several companies (All companies)', () 
       expect(await allQuotes(person), role).toEqual([]);
       expect(await allOrders(person), role).toEqual([]);
     }
-    // No lead read: the quotes are refused, the orders are the dealers' own, of the whole company.
+    // No lead read: the quotes are refused, and no order is given with its amounts, a dealer's own
+    // included. The orders come without them, every one of the companies.
     const stock = await createTestPrincipal('inventory_manager', [1, 2], twoTeams());
     await expect(allQuotes(stock)).rejects.toMatchObject({ code: 'forbidden' });
-    expect(await allOrders(stock)).toEqual(['held2', 'heldOther2', 'dealer2', 'dealer1']);
+    expect(await allOrders(stock)).toEqual([]);
+    const plain = await asPrincipal(stock, (ctx) =>
+      listOrdersWithoutPrices(ctx, { q: 'ACROSS/SO/', limit: 100 }),
+    );
+    expect(plain.items.map((o) => o.id)).toEqual(
+      expect.arrayContaining(
+        ['held2', 'heldOther2', 'dealer2', 'dealer1'].map((name) => orders[name]),
+      ),
+    );
     const hr = await createTestPrincipal('hr_admin', [1, 2], twoTeams());
     await expect(allQuotes(hr)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(allOrders(hr)).rejects.toMatchObject({ code: 'forbidden' });

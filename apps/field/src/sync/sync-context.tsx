@@ -14,19 +14,14 @@ export const SyncEngineProvider = SyncContext.Provider;
 /**
  * The sync routes through the person's session: the bearer token kept fresh, one retry after a
  * token the phone's clock thought still good. A call the phone had no token for answers why, so
- * only a reason that ends the sign-in signs the phone out. It lasts for the sign-in it was made in.
+ * only a reason that ends the sign-in signs the phone out.
  */
-export function sessionTransport(
-  api: Api,
-  session: Pick<Session, 'bearerOfThisSignIn'>,
-): SyncTransport {
-  const withBearer = session.bearerOfThisSignIn();
+export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>): SyncTransport {
   return {
     pull: (since, limit, status) =>
-      withBearer((token) => api.syncPull(token, since, limit, status)),
+      session.withBearer((token) => api.syncPull(token, since, limit, status)),
     push: (batchKey, commands) =>
-      // A yes that comes after a sign-out still takes the person's own sent work off the phone.
-      withBearer((token) => api.syncPush(token, batchKey, commands), { yesStands: true }),
+      session.withBearer((token) => api.syncPush(token, batchKey, commands)),
   };
 }
 
