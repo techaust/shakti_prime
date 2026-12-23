@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which customer, across companies |
 | Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads and edits the brief, and answers the questions at its end |
+| State | briefed; every choice confirmed by the lead, 23-12-2026 |
+| Next step | the build lane, once fu-sales-truth, fu-shell-search and fu-scope-null are on `main`: take `main` in first |
 
 ## Brief
 A team belongs to one company. A request for several companies therefore carries no team (`app.team_id` is empty), and the row rules then show a team lead only what is their own. fu-sales-truth mended this for leads, quotes, orders and the customer's page, and fu-shell-search for the search; the same fault stands in the reads below. The worst is not the empty list but the wrong statement: "No customers yet", a merge that "moves nothing", a caller with "0 waiting", and an answer of Ask the Business with a figure that is too low.
@@ -24,7 +24,7 @@ A team belongs to one company. A request for several companies therefore carries
 |---|---|
 | `fix/fu-sales-truth` | `readAcrossCompanies()`, `customerScope()`, `mergeParts()`; it also edits `actions/crm.ts`, `actions/duplicates.ts`, `actions/messaging.ts` and `queries/crm/duplicates.ts` |
 | `fix/fu-shell-search` | `searchRecordsAcross()` and `mergeHits()`; the same helper file, and `queries/crm/customers.ts` |
-| `fix/fu-scope-null` (lead to confirm) | before point 3. Today a team lead under All companies can merge **another team's** customer into their own (tried on `main`: the merge went through). It must be closed before Duplicates shows them more pairs |
+| `fix/fu-scope-null` (the lead confirms it) | before point 3. Today a team lead under All companies can merge **another team's** customer into their own (tried on `main`: the merge went through). It must be closed before Duplicates shows them more pairs |
 
 **Edits the same files, so take it in when it merges:** `fix/fu-joined-customers` (`commands/crm/merges.ts` and the merge definers), `fix/fu-messaging-controls` (`actions/files.ts`, `actions/messaging.ts`, `queries/messaging/whatsapp.ts`, `queries/files/file-queries.ts`), `fix/fu-inbox-knowledge` (`queries/agents/inbox.ts`, `actions/files.ts`), `fix/fu-voice-fallbacks` (`queries/crm/customers.ts`), `fix/fu-page-weight` (`actions/notifications.ts`). **Runs before** `feat/vs-leads` part 2 (`vs-customers`), which redraws Customers and Duplicates and owns the same actions; its R8, R10 and R13 should build on this slice's reads.
 
@@ -55,7 +55,7 @@ Code is cited as `main` has it at `abe37e9fa`; `actions/` is `apps/web/src/actio
 Already mended by the two slices waited for, not touched again: the lists of leads, quotes and orders, the search, the customer's page, that customer's chats and the three writes in a chat.
 
 ### 2. One way to mend them
-1. **Every one goes through `readAcrossCompanies()`** with the permissions its rows are read under (lead to confirm). A person it does not pick out (everyone but the affected reader) keeps today's single read, unchanged and at no cost. For the affected reader each company is read in its own narrowed request, in parallel, and the parts are joined:
+1. **Every one goes through `readAcrossCompanies()`** with the permissions its rows are read under (the lead confirms it). A person it does not pick out (everyone but the affected reader) keeps today's single read, unchanged and at no cost. For the affected reader each company is read in its own narrowed request, in parallel, and the parts are joined:
 
    | Shape | Reads | How the parts join |
    |---|---|---|
@@ -66,10 +66,10 @@ Already mended by the two slices waited for, not touched again: the lists of lea
    | one record by its id | l, p | the first company that answers |
    | one card's company is known | d, e, f, j | no merge: narrowed to that company (`customerScope()`; j passes the address's company) |
 
-2. **Customers by name.** `mergeParts()` refuses a text order on purpose: the database sorts names by its own rules (`en-US`, ICU: "de Souza, Desai, elan, Élan, O Brien, obrien, Zed"), which plain JavaScript does not follow. So each part returns its first `limit + 1` rows, and one small statement on the reader puts the ids in order, reading no table: `select id from unnest($names::text[], $ids::uuid[]) t(name, id) order by name, id`. Never sort names in JavaScript (lead to confirm).
+2. **Customers by name.** `mergeParts()` refuses a text order on purpose: the database sorts names by its own rules (`en-US`, ICU: "de Souza, Desai, elan, Élan, O Brien, obrien, Zed"), which plain JavaScript does not follow. So each part returns its first `limit + 1` rows, and one small statement on the reader puts the ids in order, reading no table: `select id from unnest($names::text[], $ids::uuid[]) t(name, id) order by name, id`. Never sort names in JavaScript (the lead confirms it).
 3. **The cursor stays as it is,** `(name, relationship id)`. A row of this list is a customer's relationship with one company (`account_entities.id`), not the customer. **A customer shared by two companies is therefore two rows, one per company, each with its own id,** exactly as a General Manager sees them today. The parts share no row, so none is listed twice; each part reads after the same cursor, so none is skipped.
    - **Tried:** 20,500 relationships in four companies, 500 customers shared by two of them, names in mixed case and accents, walked in 205 pages of 100: 20,500 rows, each once, in the database's own order.
-4. **With search words** each company looks at its first 200 matches by name. The list says "Showing the first 200 matches" when any company was cut (lead to confirm). A person may then see up to 200 per company; the sentence stays true enough to act on, or the lead asks for another.
+4. **With search words** each company looks at its first 200 matches by name. The list says "Showing the first 200 matches" when any company was cut (the lead confirms it). A person may then see up to 200 per company; the sentence stays true enough to act on, or the lead asks for another.
 5. **The cost, measured** on the slot (four companies of 5,000 customers and 500 shared, page of 50, reader pool, 40 runs, 20 for the search, while other agents used the VM):
 
    | Read | p50 | p95 |
@@ -83,16 +83,16 @@ Already mended by the two slices waited for, not touched again: the lists of lea
    Each such page view holds up to four of the reader pool's ten connections for that time, as Home's sections already do. The other lists' cost is reasoned, not measured: one more read per company, only for this reader. The inbox count is in every page's frame, so measure it: it may become four small counts where there was one.
 
 ### 3. Duplicates
-1. **The list is the companies' parts and today's whole request, joined by card id** (lead to confirm). A pair can span companies, one customer in each; the per-company reads miss it, and today's read shows it when both are the person's own (tried). Leaving out the whole request would hide a pair people see today. It is ordered by `(confidence, created_at, id)`, three values where `mergeParts()` knows one, so extend `mergeParts()` rather than write a second merge.
+1. **The list is the companies' parts and today's whole request, joined by card id** (the lead confirms it). A pair can span companies, one customer in each; the per-company reads miss it, and today's read shows it when both are the person's own (tried). Leaving out the whole request would hide a pair people see today. It is ordered by `(confidence, created_at, id)`, three values where `mergeParts()` knows one, so extend `mergeParts()` rather than write a second merge.
 2. **Each side's companies** (and fu-sales-truth's counts of orders, quotes and projects held) are read per company: join them over the parts, so a card says the same as in its company, and a shared customer names both.
-3. **The scope of a write follows the pair** (lead to confirm): when both customers are only with the card's company, as read company by company, the preview, merge, undo and dismiss run narrowed to it; otherwise the whole request, as today. Two leads are always one company's. The merge definer decides either way, so the scope never adds a right.
+3. **The scope of a write follows the pair** (the lead confirms it): when both customers are only with the card's company, as read company by company, the preview, merge, undo and dismiss run narrowed to it; otherwise the whole request, as today. Two leads are always one company's. The merge definer decides either way, so the scope never adds a right.
 4. **A pair with a customer shared by both of the lead's companies stays a manager's work.** Narrowed, it is refused with "Switch to all companies, or ask someone who works for both", which sends this person in a circle; on the whole request it fails with a database refusal (both tried; after fu-scope-null the second should become the "looked after by a colleague" refusal, read only). Give it its own sentence in `en.json` that says to ask a General Manager or an Executive, and do not offer Merge on such a card.
 
 ### 4. Ask the Business
-The lookups change where they read, in `tools.ts` only: the team lead's rows are read per company and added up, and the three lists use the `…Across` queries. The prompt, the lookups' names, inputs and descriptions, the models and the eval sets do not change, so no *Agent evals* run is needed (`EVAL_PATHS` in `automerge.yml` does not name `tools.ts`). The stop trigger below on an agent's files does not cover `tools.ts` for this point (lead to confirm; if not, points o and p become a slice of their own, soon, since a wrong figure is stated as fact).
+The lookups change where they read, in `tools.ts` only: the team lead's rows are read per company and added up, and the three lists use the `…Across` queries. The prompt, the lookups' names, inputs and descriptions, the models and the eval sets do not change, so no *Agent evals* run is needed (`EVAL_PATHS` in `automerge.yml` does not name `tools.ts`). The stop trigger below on an agent's files does not cover `tools.ts` for this point (the lead confirms it).
 
 ### 5. A guard, so the next one is seen
-A test reads the code for every `executeQuery()` and `withRequestContext()` in `apps/web/src` and `packages/domain/src/ai` whose scope is not one company, and holds a list of them with a word each: `across`, `narrowed`, `own rows`, `no team rule`, `system`. A call that is not on the list fails until someone decides (lead to confirm). fu-group-writes' `shared-writes.ts` is the pattern.
+A test reads the code for every `executeQuery()` and `withRequestContext()` in `apps/web/src` and `packages/domain/src/ai` whose scope is not one company, and holds a list of them with a word each: `across`, `narrowed`, `own rows`, `no team rule`, `system`. A call that is not on the list fails until someone decides (the lead confirms it). fu-group-writes' `shared-writes.ts` is the pattern.
 
 ### 6. What stays one read, and why
 | Read | Why the team does not matter |
@@ -166,7 +166,7 @@ A has a lead, a sent quote with its PDF, an order, a chat waiting, an inbox item
 - Repeat the search of point 7 on the branch: nothing affected is left out.
 
 ### Questions for the lead
-1. **Mend the reads, or the rule in the database?** A policy could know all the person's teams of the request (`app.team_ids()`), so that one read, native order and one page would mend every row above and the pairs across companies too. It changes some 15 security functions and policies that four queued slices also touch, widens what a team lead may **write** under All companies, and goes against the documented rule. This brief keeps the documented rule and mends the reads. **(lead to confirm)**
+1. **Mend the reads, or the rule in the database?** A policy could know all the person's teams of the request (`app.team_ids()`), so that one read, native order and one page would mend every row above and the pairs across companies too. It changes some 15 security functions and policies that four queued slices also touch, widens what a team lead may **write** under All companies, and goes against the documented rule. This brief keeps the documented rule and mends the reads. **(the lead confirms it)**
 2. **Is `fu-scope-null` a hard wait?** The brief says yes, for point 3.
 3. **Ask the Business here or on its own?** The brief says here, as the last commit.
 4. **One lane or two?** The early check, then the rest, is one lane by the count of files; if it runs long, points k to p can follow in a second.
