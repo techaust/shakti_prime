@@ -136,7 +136,7 @@ No band of the new form, in these or in the seven cases left out (orders written
 ### 23-12-2026, seat 3 (lane 616): first of the two Tier A reviews, the right by data
 Reviewed at `3f3eb2173` (code of `b9d8814cb`), Opus 5.6 at high. The other review was not read.
 
-**Verdict: in progress; nothing critical, high or medium so far.**
+**Verdict: ready to merge once it has taken `main` and its second review is in.** Nothing critical, high or medium. The mend is right at the root, closes a live fault on `main`, and takes nothing from anybody over their own rows. Findings 1 and 2 are a few words and one test case; the prep can take them.
 
 | # | Severity | Where | What is wrong | How it fails | Fix | Mark |
 |---|---|---|---|---|---|---|
@@ -195,7 +195,7 @@ It needs rows that have a team, and nothing in the product makes a team yet, onl
 | The team compared directly (`contact_phone_status`, `caller_profile_manages`, `caller_profile_people`, `target_actuals`, `order_loan_gate`, the four searches) | Inside `exists`, or tested for null first: refuses |
 | `incentive_caller()`, `recon_caller()` compared with `<>` | Answer a word or raise, never null |
 | `not (v_row.entity_id = any (...))` after a read | Every one asks `not found` first, and every such column takes no null |
-| `not (p_entity = any (...))` with a null company argument | **Passes**, as the report says. No command sends one. Called so on the slot's nearly empty database, none returned a company's row; what holds beyond that is the report's reading, that they match `entity_id` on it again |
+| `not (p_entity = any (...))` with a null company argument | **Passes**, as the report says. No command sends one. Called so on the slot's database, empty and again with the suites' rows in it, none returned a company's row; what holds beyond that is the report's reading, that they match `entity_id` on it again |
 | `order_dispatch_payment_gate()` null, compared with `= 'open'` in `dispatch_gate()` | Would pass; the loan gate after it reads a null as pending and refuses |
 | `payment_milestone_loan_held()` | False when the order cannot be read; its two callers are the platform's, which reads every order of the company |
 | `app.user_id() is not null and ...` | Skipped with no person: the 11 triggers of the report, and `user_grants()`, which the report does not name. That one reads any person's grants with no person set, as sign-in needs; a request always has one |
@@ -208,6 +208,14 @@ It needs rows that have a team, and nothing in the product makes a team yet, onl
 
 **Still to come, not counted as missing**
 - The second review, and `main`: it has a migration 0415 of its own since (`0415_fu_check_in_without_place`), so this one moves after it with its snapshot, journal line and `docs/data`. A trial merge conflicts in those four files only.
-- One whole security suite with exit 0, which the report says it never had.
+- The security suite again on the merged tree, by the prep.
 
-**Run here:** the security suite waits for the lock.
+**Run here** (slot database 54331, migrated and seeded first)
+- `pnpm test:security` in one run, every task successful, no suite from the cache: db 3,573 (112 files), domain 2,744 (180), web 779 with 3 skipped (70). This is the single whole run the report lacked.
+- With `main`'s text of the function put back: `right-deciders.test.ts` and `scope-without-team.test.ts` fail in 13 of 18 cases, the catalogue's test naming `app.scope_ok` 20 times and nothing else, and the new case of `duplicates.test.ts` fails. The slice's text was then put back.
+- The probes were scripts outside the repository, each in a transaction rolled back.
+
+**Not run**
+- The journeys: this session cannot sign in to them. By reading, one meets the change, `duplicates.spec.ts` "finds a customer typed in twice, merges the two and undoes the merge", as a team lead of two companies under All companies, on their own customers, which merge and undo as before (by data). `handover.spec.ts`, `leads.spec.ts` and `calling.spec.ts` sign in as the same lead and were not read through.
+- The report's timings on 50,000 leads were not repeated; I checked the inlining, the estimate and the function's own time only.
+- Typecheck, lint and the unit tests, which the report gives: no code changed since.
