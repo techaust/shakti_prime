@@ -1210,6 +1210,7 @@ export {
   readAskConversation,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
+export { listChats } from './queries/messaging/chats';
 export {
   listAccountThreads,
   listWaitingThreads,

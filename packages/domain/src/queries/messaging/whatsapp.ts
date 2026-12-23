@@ -28,6 +28,7 @@ import { conciergeAnswersChats } from '../../ai/concierge/availability';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
+/** Where a page of chats or messages ended: the row's time as Postgres writes it, and its id. */
 const Cursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
@@ -43,7 +44,7 @@ const iso = (v: Date | string | null): string | null =>
 
 const entityList = (ids: readonly number[]): string => `{${ids.join(',')}}`;
 
-interface ThreadRow extends Record<string, unknown> {
+export interface ThreadRow extends Record<string, unknown> {
   id: string;
   entity_id: number;
   wa_id: string | null;
@@ -63,14 +64,14 @@ interface ThreadRow extends Record<string, unknown> {
 }
 
 /** The thread columns every read answers, over the alias `t`. */
-const THREAD_COLUMNS = sql`
+export const THREAD_COLUMNS = sql`
   t.id, t.entity_id, t.wa_id, t.account_id, t.opportunity_id, t.assignee_id, t.window_open_until,
   coalesce(t.window_open_until > now(), false) as window_open,
   app.whatsapp_thread_opted_out(t.id) as opted_out, t.handled_by, t.handoff_reason,
   t.handed_off_at, t.last_inbound_at, t.last_inbound_at::text as last_text, t.needs_reply,
   (select a.name from accounts a where a.id = t.account_id) as customer_name`;
 
-function toThread(row: ThreadRow): WaitingThreadDto {
+export function toThread(row: ThreadRow): WaitingThreadDto {
   return WaitingThreadDto.parse({
     id: row.id,
     entityId: row.entity_id,
@@ -257,10 +258,13 @@ function fileKind(type: string, sticker: boolean | null): WhatsAppFileKind {
 }
 
 /**
- * What each file on a page of messages is, and whether it opens, for the files the reader sees. A query of its own, and
- * none for a page without files: planning the row rules of `files` costs more than the chat's read.
+ * What each file on a page of messages is, and whether it opens, for the files the reader sees. A
+ * query of its own, and none for a page without files: planning the row rules of `files` costs more than the chat's read.
  */
-async function shownFiles(ctx: Ctx, rows: MessageRow[]): Promise<Map<string, ShownFile>> {
+export async function shownFiles(
+  ctx: Ctx,
+  rows: readonly { file_id: string | null }[],
+): Promise<Map<string, ShownFile>> {
   const ids = rows.flatMap((row) => row.file_id ?? []);
   if (ids.length === 0) return new Map();
   const files = (await ctx.tx.execute(sql`
