@@ -158,7 +158,7 @@ async function main() {
     await m`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
       select gen_random_uuid(), ${E}, a.id, 5000, (now() at time zone 'Asia/Kolkata')::date, ${exec.id} from accounts a where a.name like 'EXPLT account %' and a.type = 'dealer'`;
     await m`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
-      select gen_random_uuid(), ${E}, 'caller', (${ids}::uuid[])[1 + g % 25], ${team}, (array['calls','qualified','orders','kw'])[1 + g % 4],
+      select app.uuid_v7(), ${E}, 'caller', (${ids}::uuid[])[1 + g % 25], ${team}, (array['calls','qualified','orders','kw'])[1 + g % 4],
              'day', date '2026-01-01' + (g % 150), 10 + g % 50, ${exec.id}
         from generate_series(1, 600) g`;
     await m`analyze`;

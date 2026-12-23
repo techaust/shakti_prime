@@ -407,6 +407,66 @@ async function main(): Promise<void> {
     );
   }
 
+  // The same year a second time, a year earlier, for the two reports whose parts together come near
+  // the limit: 50,000 leads and 15,000 quotes on each side of the comparison, 100,000 leads held.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`create temp table earlier on commit drop as
+        select o.id as old_id, gen_random_uuid() as new_id from opportunities o
+          join accounts a on a.id = o.account_id where a.name like ${`${MARK} %`}`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, team_id,
+                                          source_id, campaign_json, state, qualified_at, created_by, created_at)
+        select e.new_id, o.entity_id, o.account_id, o.pipeline_id, o.stage_id, o.owner_id, o.team_id, o.source_id,
+               o.campaign_json, o.state, o.qualified_at, o.created_by, o.created_at - interval '365 days'
+          from earlier e join opportunities o on o.id = e.old_id`;
+      await tx`create temp table earlier_quotes on commit drop as
+        select q.id as old_id, gen_random_uuid() as new_id from quotes q where q.quote_no like ${`${MARK}/%`}`;
+      await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id, price_list_id, scheme,
+                  place_of_supply_state, supply_kind, valid_until, state, accepted_via, subtotal, cgst, sgst, igst, tax_total,
+                  round_off, grand_total, created_by, created_at, sent_at)
+        select eq.new_id, q.entity_id, q.quote_no || '-E', '2097-98', e.new_id, q.account_id, q.tier_id, q.price_list_id,
+               q.scheme, q.place_of_supply_state, q.supply_kind, q.valid_until, q.state, q.accepted_via, q.subtotal, q.cgst,
+               q.sgst, q.igst, q.tax_total, q.round_off, q.grand_total, q.created_by, q.created_at - interval '365 days',
+               q.sent_at - interval '365 days'
+          from earlier_quotes eq join quotes q on q.id = eq.old_id join earlier e on e.old_id = q.opportunity_id`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type, tier_id,
+                  place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by, subtotal, cgst, sgst, igst, tax_total,
+                  round_off, grand_total, created_by, created_at)
+        select gen_random_uuid(), so.entity_id, so.so_no || '-E', '2097-98', eq.new_id, e.new_id, so.account_id,
+               so.account_type, so.tier_id, so.place_of_supply_state, so.supply_kind, so.state,
+               so.confirmed_at - interval '365 days', so.confirmed_by, so.subtotal, so.cgst, so.sgst, so.igst, so.tax_total,
+               so.round_off, so.grand_total, so.created_by, so.created_at - interval '365 days'
+          from sales_orders so join earlier_quotes eq on eq.old_id = so.quote_id
+          join earlier e on e.old_id = so.opportunity_id where so.confirmed_at is not null`;
+    }),
+  );
+  await asMigrator((m) => m`analyze`);
+  for (const [who, name] of [
+    [exec, 'Executive'],
+    [lead, 'team lead'],
+    [accounts, 'Accounts'],
+  ] as const) {
+    await page(`page: leads and orders by source, two full years, the ${name}`, who, (c) =>
+      readLeadsAndOrders(c, { entityId: E, period: 'dates', filters: lastYear }, NOW),
+    );
+    await page(`page: leads and orders by source, two times 3 months, the ${name}`, who, (c) =>
+      readLeadsAndOrders(c, { entityId: E, period: 'last_3_months', filters: {} }, NOW),
+    );
+    await page(`page: quote to order by caller, two full years, the ${name}`, who, (c) =>
+      readReportPage(
+        c,
+        {
+          report: 'quote_to_order',
+          entityId: E,
+          period: 'dates',
+          filters: { ...lastYear, groupBy: 'caller' },
+        },
+        NOW,
+      ),
+    );
+  }
+
   await explained('sales by segment this month, the Executive', exec, (c) =>
     homeSalesBySegment(c, NOW),
   );
