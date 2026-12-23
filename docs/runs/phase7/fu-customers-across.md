@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which customer, across companies |
 | Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice confirmed by the lead, 23-12-2026 |
-| Next step | the build lane, once fu-sales-truth, fu-shell-search and fu-scope-null are on `main`: take `main` in first |
+| State | being built to the early check on seat 16 (lane 691), Opus 5.6 at high, 23-12-2026 |
+| Next step | the early check: the reads of section 1 and the writes of section 3 below the screens |
 
 ## Brief
 A team belongs to one company. A request for several companies therefore carries no team (`app.team_id` is empty), and the row rules then show a team lead only what is their own. fu-sales-truth mended this for leads, quotes, orders and the customer's page, and fu-shell-search for the search; the same fault stands in the reads below. The worst is not the empty list but the wrong statement: "No customers yet", a merge that "moves nothing", a caller with "0 waiting", and an answer of Ask the Business with a figure that is too low.
@@ -187,5 +187,17 @@ A has a lead, a sent quote with its PDF, an order, a chat waiting, an inbox item
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 16 (lane 691): early check, in progress
+
+**The base.** Three branches taken in, each by a merge commit, none of their migrations changed but in its number:
+
+| Branch, commit | Merge | Its migrations here |
+|---|---|---|
+| `fix/fu-money-confirm`, `16adcd644` (holds `main` at `dbef41625`) | `10441a124` | 0429 to 0436, unmoved |
+| `fix/fu-shell-search`, `dadfc60f3` | `1fd5fc2b8` | 0429, 0430 to **0437, 0438** |
+| `fix/fu-scope-null`, `7586cf696` | `ca8251b31` | 0422 to **0439** |
+
+`pnpm db:generate` reports no changes. No function or constraint is redefined by two of the three.
 
 ## Review
