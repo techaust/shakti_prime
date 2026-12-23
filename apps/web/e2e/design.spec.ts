@@ -440,22 +440,29 @@ test('the search finds, chooses and says so, by the keyboard alone', async ({ pa
   await expect(box).toBeFocused();
 });
 
-test('Tab goes on from the search to the next field, past a list that scrolls', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 380 });
-  await openMore(page);
-  const panel = light(page);
-  const box = panel.getByRole('combobox', { name: 'Add an item' });
-  await box.fill('pump');
-  const list = page.getByRole('listbox', { name: 'Items' });
-  await expect(list.getByRole('option')).toHaveCount(6);
-  await box.press('ArrowDown');
-  expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
-  await page.keyboard.press('Tab');
-  await expect(panel.getByRole('button', { name: /^Chomu/ })).toBeFocused();
-  await expect(list).toBeHidden();
-});
+for (const [height, scrolls] of [
+  [290, 'the list alone scrolls'],
+  [230, 'its last line scrolls with it'],
+] as const) {
+  test(`Tab goes on from the search to the next field where ${scrolls}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height });
+    await openMore(page);
+    const panel = light(page);
+    const box = panel.getByRole('combobox', { name: 'Add an item' });
+    await box.fill('pump');
+    const list = page.getByRole('listbox', { name: 'Items' });
+    await expect(list.getByRole('option')).toHaveCount(6);
+    await box.press('ArrowDown');
+    expect(
+      await list.evaluate((el) =>
+        [el, el.closest('[popover]')].some((part) => part && part.scrollHeight > part.clientHeight),
+      ),
+    ).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('button', { name: /^Chomu/ })).toBeFocused();
+    await expect(list).toBeHidden();
+  });
+}
 
 test('with large text and little room the first suggestion can still be read', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 380 });
@@ -489,6 +496,7 @@ test('the marked suggestion can be read in each of the four themes', async ({ pa
     const panel = page.getByRole('region', { name, exact: true });
     const box = panel.getByRole('combobox', { name: 'Add an item' });
     await box.fill('pump');
+    await expect(panel.getByRole('option')).toHaveCount(6);
     await box.press('ArrowDown');
     await expect(panel.getByRole('option', { selected: true })).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="listbox"]' });
