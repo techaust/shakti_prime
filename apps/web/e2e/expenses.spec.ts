@@ -3,6 +3,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
@@ -130,8 +131,12 @@ test.describe('My expenses', () => {
       await expect(question).toHaveCount(0);
       await expect(spent).toHaveValue('Tea for the office');
     }
-    const home = page.locator('a[href="/home"]').filter({ visible: true }).first();
-    await home.click();
+    // A phone's links are in its menu, which closes as the question opens.
+    const goHome = async () => {
+      if (projectName() === 'phone') await page.getByRole('button', { name: 'Open menu' }).click();
+      await page.locator('a[href="/home"]').filter({ visible: true }).first().click();
+    };
+    await goHome();
     await expect(question).toBeVisible();
     await keep.click();
     await expect(page).toHaveURL(/\/expenses$/);
@@ -147,9 +152,10 @@ test.describe('My expenses', () => {
     await start.click();
     await expect(spent).toHaveValue('');
     await spent.fill('Tea for the office');
-    await home.click();
+    await goHome();
     await leave.click();
     await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.goto('/expenses');
     await expect(page.getByRole('heading', { name: 'Your claims' })).toBeVisible();
     await expect(page.getByText('Tea for the office')).toHaveCount(0);

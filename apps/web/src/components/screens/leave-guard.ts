@@ -64,9 +64,9 @@ export function useLeaveGuard(unsaved: boolean, onAsk: (href: string | undefined
         new URL(window.location.href),
       );
       if (href === undefined) return;
-      // Before the link's own handler, so the page does not change until the person has answered.
+      // Before the link's own handler, which then changes no page until the person has answered; it
+      // still runs, so a menu that closes on a press closes, on a phone too.
       e.preventDefault();
-      e.stopPropagation();
       ask.current(href);
     };
     const unload = (e: BeforeUnloadEvent) => {
