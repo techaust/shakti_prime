@@ -89,6 +89,8 @@ import { ensureWarrantyJourneys } from './warranty';
 import { ensurePrivacyJourneys } from './privacy';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
+// VS Home
+import { ensureHomeJourney } from './home';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -146,6 +148,7 @@ import {
   fieldPhoneOwnerKey,
   E2E_PASSWORD,
   emailFor,
+  HOME_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
   PROJECTS,
@@ -1493,8 +1496,26 @@ progress(
 // After the delivery, which can make the agents' last runs.
 await datePicturedAgentRuns();
 
+progress('Home’s day');
+const homeAt = await ensureHomeJourney({
+  caller: ids.homeCaller ?? '',
+  converter: ids.homeConverter ?? '',
+  lead: ids.homeLead ?? '',
+  manager: ids.homeManager ?? '',
+  executive: ids.homeExecutive ?? '',
+  quiet: ids.homeQuiet ?? '',
+  failing: ids.homeFailing ?? '',
+  second: await ensureUser(emailFor('home-second'), HOME_JOURNEY.people.second, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+  third: await ensureUser(emailFor('home-third'), HOME_JOURNEY.people.third, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+});
+
 mkdirSync(AUTH_DIR, { recursive: true });
 const seeded: SeededUsers = {
+  homeAt,
   totpSecrets,
   setPasswordLinks,
   enrolEmails,
