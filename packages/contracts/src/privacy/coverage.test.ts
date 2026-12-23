@@ -100,8 +100,12 @@ describe('PRIVACY_COVERAGE', () => {
       sides().flatMap(({ side }) => (side.fate === 'kept' ? [side.reason] : [])),
     );
     // `handover_proof` names the signatures; `job_costs` the costs; all are used, but the one an
-    // answer gives for a customer that has other people, which is no table's fate.
-    expect([...PRIVACY_KEPT_REASONS].filter((r) => !reasons.has(r))).toEqual(['other_people']);
+    // answer gives for a customer that has other people, and the one for a record the handler kept
+    // as nothing showed whose it is, neither of which is a table's fate.
+    expect([...PRIVACY_KEPT_REASONS].filter((r) => !reasons.has(r))).toEqual([
+      'other_people',
+      'may_be_others',
+    ]);
   });
 
   it('erases the staff side of nothing', () => {

@@ -668,16 +668,16 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   { table: 'privacy_incidents', holds: 'the privacy incident register, in the staff’s words' },
   {
+    // fu-erase-own: what an erasure request asked about or waits for, by id.
+    table: 'privacy_request_items',
+    holds: 'the choices made on an erasure request and what waits for an order: ids and codes only',
+  },
+  {
     table: 'privacy_requests',
     customer: kept('privacy_requests', 'audit_trail', out('work_record'), {
       note: 'the person’s earlier requests and the answers given',
     }),
     staff: kept('privacy_requests', 'audit_trail', out('work_record')),
-  },
-  {
-    // fu-erase-own: what an erasure request asked about or waits for, by id.
-    table: 'privacy_request_items',
-    holds: 'the choices made on an erasure request and what waits for an order: ids and codes only',
   },
   { table: 'proforma_lines', holds: 'the items and prices of a proforma' },
   { table: 'proformas', customer: kept('proformas', 'tax_records', out('no_personal_value')) },

@@ -749,26 +749,32 @@ describe('at the same time', () => {
 });
 
 describe('the choice', () => {
+  const listed = (who: Principal, requestId: string) =>
+    asPrincipal(who, (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId }));
+  const codeOf = (promise: Promise<unknown>) =>
+    promise.then(
+      () => 'done',
+      (e: unknown) => (e as { code?: string }).code ?? String(e),
+    );
+
   it('is made by who may erase and open the record, about a record the request asks about', async () => {
     const first = await customer();
     await addPerson(first.account);
     const free = await note(first.account, 'Gate is on the left');
     const requestId = await inHand('erasure', contact(first.person));
     const input = { entityId: 1, requestId, kind: 'note', recordId: free, choice: 'erase' };
-    const gm = await createTestPrincipal('general_manager');
-    expect(await reasonOf(run(gm, choosePrivacyItem, input))).toMatch(/forbidden|privacy.write/);
-    expect(
-      await asPrincipal(gm, (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId })).then(
-        () => 'read',
-        () => 'refused',
-      ),
-    ).toBe('refused');
+    for (const role of ['general_manager', 'sales_team_lead', 'system:workers'] as const) {
+      const who = await createTestPrincipal(role, [1]);
+      expect(await codeOf(run(who, choosePrivacyItem, input)), role).toBe('forbidden');
+      expect(await codeOf(listed(who, requestId)), role).toBe('forbidden');
+    }
     // Another company's request, or a company outside the caller's.
     expect(await reasonOf(run(exec, choosePrivacyItem, { ...input, entityId: 2 }))).toBe(
       'privacy_request_missing',
     );
     const outside = await createTestPrincipal('executive', [2]);
-    expect(await reasonOf(run(outside, choosePrivacyItem, input))).toBeDefined();
+    expect(await codeOf(run(outside, choosePrivacyItem, input))).toBe('forbidden');
+    expect(await codeOf(listed(outside, requestId))).toBe('forbidden');
     // Only what is asked: not a record shown to be someone's, nor one of another kind.
     for (const wrong of [
       { kind: 'lead', recordId: first.lead },
@@ -809,9 +815,7 @@ describe('the choice', () => {
     );
     const requestId = await inHand('erasure', contact(first.person));
     const here = await createTestPrincipal('executive', [1]);
-    const { items } = await asPrincipal(here, (ctx) =>
-      listPrivacyItems(ctx, { entityId: 1, requestId }),
-    );
+    const { items } = await listed(here, requestId);
     expect(items).toMatchObject([
       { kind: 'note', recordId: away, entityId: 2, visible: false, text: null, detail: null },
     ]);

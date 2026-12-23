@@ -247,9 +247,10 @@ begin
        and (s.address is not null or s.village is not null or s.pin is not null
             or s.lat is not null or s.technical_json <> '{}'::jsonb)),
   found as (
+    -- One erased before holds nothing to ask about, and is still nobody else's.
     select 'lead' as kind, l.id, l.entity_id, l.account_id, l.created_at as at, l.w, null::text as words
       from lead l
-      join public.opportunities o on o.id = l.id where o.anonymised_at is null
+      join public.opportunities o on o.id = l.id where o.anonymised_at is null or l.w = 'other'
     union all
     select 'site', s.id, null, s.account_id, s.created_at,
            case when s.w = 'other' then 'other' when s.held then 'held'
@@ -269,11 +270,11 @@ begin
       from public.tasks k where k.account_id = any (p_accounts) and k.title is not null
     union all
     -- A paper of a project stays with the project, for the reason the answer gives.
-    select 'document', d.id, d.entity_id, d.account_id, d.created_at,
+    select 'document', d.id, d.entity_id, d.account_id, d.filed_at,
            coalesce((select x.w from public.document_intakes i join thread x on x.id = i.thread_id
                       where i.document_id = d.id limit 1),
                     app.privacy_whose(app.privacy_people_on(
-                      app.customer_of_record(d.account_id, 'documents', d.id), d.created_at), p_people)),
+                      app.customer_of_record(d.account_id, 'documents', d.id), d.filed_at), p_people)),
            f.name
       from public.documents d join public.files f on f.id = d.file_id
      where d.account_id = any (p_accounts) and d.project_id is null
@@ -444,6 +445,12 @@ begin
                   where x.kind = p_kind and x.record_id = p_record) then
     raise exception 'privacy request % does not ask about it', p_request
       using errcode = 'check_violation', constraint = 'privacy_item_not_asked';
+  end if;
+  -- One of a company the caller does not act for is chosen by someone who does.
+  if exists (select 1 from app.privacy_erasure_items(p_entity, p_request) x
+              where x.kind = p_kind and x.record_id = p_record
+                and not (x.entity_id = any (app.entity_ids()))) then
+    raise exception 'the record is of a company outside the request' using errcode = '42501';
   end if;
   insert into public.privacy_request_items (id, entity_id, request_id, kind, record_id, choice, created_by)
   values (pg_catalog.gen_random_uuid(), p_entity, p_request, p_kind, p_record, p_choice, app.user_id())
@@ -1371,6 +1378,13 @@ begin
           from pg_catalog.jsonb_array_elements(v_parts) p,
                pg_catalog.jsonb_each(p.value -> 'erased') e);
 
+  -- One line for each record and reason.
+  v_kept := (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                      'record', l.record, 'count', l.n, 'reason', l.reason) order by l.at), '[]'::jsonb)
+               from (select k.value ->> 'record' as record, k.value ->> 'reason' as reason,
+                            pg_catalog.sum((k.value ->> 'count')::integer) as n, pg_catalog.min(k.at) as at
+                       from pg_catalog.jsonb_array_elements(v_kept) with ordinality k(value, at)
+                      group by 1, 2) l);
   v_waiting := app.privacy_waiting(p_request);
   v_result := pg_catalog.jsonb_build_object('erased', v_counts, 'kept', v_kept, 'waiting', v_waiting,
     'files', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
