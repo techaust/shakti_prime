@@ -488,7 +488,7 @@ function LiveTalk({
                 key={c.id}
                 className={cn(
                   'max-w-prose rounded-md px-3 py-2 break-words',
-                  c.speaker === 'person' ? 'bg-surface-muted self-end' : 'border-border border',
+                  c.speaker === 'person' ? 'bg-surface-2 self-end' : 'border-border border',
                 )}
               >
                 <span className="text-text-muted block text-xs">

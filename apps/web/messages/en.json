@@ -82,6 +82,7 @@
     "knowledge_upload_unfinished": "This file has not finished uploading. Wait for it to finish, then add it.",
     "knowledge_upload_not_ready": "This file is still being checked. Try again in a minute.",
     "knowledge_file_missing": "We could not find this file in the Knowledge Vault. It may have been archived. Refresh the page.",
+    "knowledge_file_archived": "This file is archived, and it was added from a company you are not looking at now. Choose All companies at the top, or ask someone in that company to open it.",
     "knowledge_file_taken": "This file is already in the Knowledge Vault.",
     "knowledge_search_cap_reached": "Search has reached its limit for today. It works again tomorrow.",
     "knowledge_file_rejected": "This file did not pass its checks, so it cannot be read. Upload another copy.",
@@ -2628,6 +2629,7 @@
       "knowledgeFileAdd": "Knowledge Vault file added",
       "knowledgeFileReindex": "Knowledge Vault file read again",
       "knowledgeFileArchive": "Knowledge Vault file archived",
+      "knowledgeFileView": "Knowledge Vault file opened",
       "knowledgeFileIndexed": "Knowledge Vault file read for search",
       "quoteAccept": "Quote accepted with the signed copy",
       "orderCreate": "Dealer order made",
@@ -6993,7 +6995,7 @@
       "intro": "Suggestions from the agents and enquiries passed to you, waiting for you. Nothing changes until you act on one.",
       "caption": "Suggestions waiting for a decision",
       "empty": "Nothing is waiting for you.",
-      "keys": "Keys: J and K move between suggestions. A approves, E opens Edit and R rejects a suggestion that needs approval. O opens the customer and D dismisses a suggestion for you to act on yourself or marks an enquiry passed to you as done.",
+      "keys": "Keys: J and K move between suggestions. On a suggestion that needs approval, A approves, E opens Edit and R rejects. On one for you to act on yourself, O opens the customer and D dismisses it. On an enquiry passed to you, D marks it as done. A, R and D ask you first.",
       "actYourself": "For you to act on yourself. Nothing is carried out from here.",
       "summary": {
         "assigneeId": "Task for",
@@ -7027,6 +7029,19 @@
       "noValue": "Not set",
       "dueHelper": "Date and time in India.",
       "titleHelper": "Up to {max} characters. Leave it empty for no note.",
+      "bodyHelper": "The customer gets these words on WhatsApp. Up to {max} characters.",
+      "answers": "Customer wrote",
+      "answersFile": "A picture or file",
+      "ask": {
+        "approveTitle": "Approve this suggestion?",
+        "approveIntro": "{suggestion}. It is carried out as soon as you approve.",
+        "rejectTitle": "Reject this suggestion?",
+        "rejectIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
+        "dismissTitle": "Dismiss this suggestion?",
+        "dismissIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
+        "doneTitle": "Mark this as done?",
+        "doneIntro": "{work}. It leaves your inbox."
+      },
       "routedFrom": "Enquiry passed to you",
       "routedFor": "{customer} asked again",
       "routedUnknown": "A customer you look after asked again",
@@ -7555,6 +7570,8 @@
       "title": "Knowledge Vault file",
       "back": "Back to Knowledge",
       "about": "About this file",
+      "open": "Open file",
+      "download": "Download file",
       "recording": "Recording",
       "player": "Play the recording {title}",
       "cannotPlay": "This recording cannot be played here. Ask your administrator to check file storage.",
@@ -8399,7 +8416,7 @@
     "review": {
       "heading": "Review",
       "nothingChosen": "Choose a rule to review it.",
-      "keys": "Keys: J for the next rule, K for the one before, A to approve.",
+      "keys": "Keys: J for the next rule, K for the one before, A to approve. A asks you first.",
       "source": "Where it comes from",
       "sourceFile": "From the Knowledge Vault file {title}",
       "sourceGone": "This part of the file is no longer in the Knowledge Vault.",
@@ -8446,6 +8463,10 @@
       "everyCompany": "Every company",
       "save": "Save",
       "cancel": "Cancel"
+    },
+    "approveDialog": {
+      "title": "Approve this rule?",
+      "intro": "Staff and the assistants follow {title} as soon as you approve."
     },
     "retireDialog": {
       "title": "Retire this rule",

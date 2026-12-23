@@ -3060,6 +3060,13 @@
       "when": 1798017627731,
       "tag": "0436_fu_money_expense_receipts_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 437,
+      "version": "7",
+      "when": 1798017628731,
+      "tag": "0437_fu_knowledge_group_upload",
+      "breakpoints": true
     }
   ]
 }
