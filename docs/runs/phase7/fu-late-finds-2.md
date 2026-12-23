@@ -208,6 +208,7 @@ The commit is the branch's head when it was read, on 23-12-2026 between 14:18 an
 - Two slices are the limit, so slice 1 holds faults of five screens. They have one thing in common: a person decides without a fact the server has, or the screen acts on something else than what they pressed (lead to confirm).
 - "Goes to a visual slice" holds what changes how a page looks or moves, as in the first brief. The one-press keys went there because the box they act in is drawn again.
 - The checks that fail by chance stand with slice 2 because its builder works in the suites anyway. They harm no person.
+- **Last look:** 23-12-2026, 14:26 UTC. No new Report or Review entry since the commits above; `fix/fu-close-out-ci` had only taken `main` in (`596dd7e55`). The fix reports of lanes 677, 663, 658, 669, 630, 674 and 672 were still to come: what they leave is not sorted here.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
