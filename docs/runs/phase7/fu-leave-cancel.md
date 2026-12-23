@@ -5,9 +5,9 @@
 | Branch | `fix/fu-leave-cancel` on GitHub, from `main` `5500b49a2`; the build starts by taking `main` in, once fu-hr-leave is on it |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
-| Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026 |
-| State | early check: points 1 to 6a built below the screens, 23-12-2026 |
-| Next step | the lead reads the early check; then the screens (points 5 and 7) |
+| Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026; the screens on seat 19 (lane 733), Opus 5.6 at high, 23-12-2026 |
+| State | screens and the lead's points built on `main` `809114a64`; the full suite and the journeys on fresh databases still to run, 23-12-2026 |
+| Next step | the full security suite, then the whole journeys, each on a fresh database |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.
