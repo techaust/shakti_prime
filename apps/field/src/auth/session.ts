@@ -551,10 +551,10 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       // A sign-in forgets the sign-out before it, so one still owed beside a token means the app
       // was closed while it signed out. It goes on from there, with the token the phone holds: a
       // refresh answered as it signed out may have replaced the one written down.
-      const leaving = token !== null && (await store.owedSignOut()) !== null;
-      if (leaving) await oweSignOut();
-      if (leaving || token === null) {
-        // Closed halfway, it can have left the PIN or the person's name behind.
+      const closedHalfway = token !== null && (await store.owedSignOut()) !== null;
+      if (closedHalfway) await oweSignOut();
+      if (closedHalfway || token === null) {
+        // An app closed as it signed out can have left the PIN or the person's name behind.
         await store.clear();
         setState({ status: 'signedOut' });
         return;

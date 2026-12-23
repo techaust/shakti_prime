@@ -59,7 +59,7 @@
     "signingOut": "Signing out…",
     "newer": "Version {version} of Shakti Field is on the Play Store. This version keeps working.",
     "openStore": "Open the Play Store",
-    "unsaved": "Not saved yet: {work}. It stays on this phone, and only you can see it, if you sign in here again within 30 days. Open it and save it, or sign out anyway.",
+    "unsaved": "Not saved yet: {work}. This phone keeps it for you for 30 days after you sign out, and nobody else can see it. Open it and save it, or sign out anyway.",
     "stay": "Stay signed in"
   },
   "update": {
