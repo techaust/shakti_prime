@@ -8,6 +8,7 @@ import {
   type NoticeBatchDto,
   type Principal,
   type ScheduleSlotDto,
+  type VisitsToComeDto,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -42,6 +43,7 @@ import {
 import { cancelSubsidy, creditSubsidy } from '../../src/commands/projects/subsidy-flow';
 import { bookVisit } from '../../src/commands/projects/visit-book';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { visitsToCome } from '../../src/queries/projects/project-visits';
 import { heldCommand, meets } from '../held-command';
 
 // The end of a project cancels its visits still to come (docs/runs/phase7/fu-visits-end.md point
@@ -259,7 +261,7 @@ const WAYS: readonly {
   name: string;
   command: string;
   make: () => Promise<Project>;
-  end: (project: Project) => Promise<unknown>;
+  end: (project: Project, seenVisits?: VisitsToComeDto) => Promise<unknown>;
   by: () => Principal;
   state: 'cancelled' | 'completed';
 }[] = [
@@ -267,7 +269,8 @@ const WAYS: readonly {
     name: 'a standard project cancelled',
     command: 'projects.project.cancel',
     make: () => makeProject(),
-    end: (p) => run(manager, cancelProject, { ...ref(p), reason: 'The customer left' }),
+    end: (p, seenVisits) =>
+      run(manager, cancelProject, { ...ref(p), reason: 'The customer left', seenVisits }),
     by: () => manager,
     state: 'cancelled',
   },
@@ -279,7 +282,8 @@ const WAYS: readonly {
       await run(manager, holdProject, { ...ref(p), reason: 'Waiting for the roof' });
       return p;
     },
-    end: (p) => run(manager, cancelProject, { ...ref(p), reason: 'The customer left' }),
+    end: (p, seenVisits) =>
+      run(manager, cancelProject, { ...ref(p), reason: 'The customer left', seenVisits }),
     by: () => manager,
     state: 'cancelled',
   },
@@ -287,7 +291,7 @@ const WAYS: readonly {
     name: 'a standard project completed',
     command: 'projects.project.complete',
     make: () => makeProject({ stepsDone: true }),
-    end: (p) => run(manager, completeProject, ref(p)),
+    end: (p, seenVisits) => run(manager, completeProject, { ...ref(p), seenVisits }),
     by: () => manager,
     state: 'completed',
   },
@@ -295,7 +299,8 @@ const WAYS: readonly {
     name: 'a PM Surya Ghar project cancelled',
     command: 'projects.subsidy.cancel',
     make: () => makeProject({ flow: 'surya_ghar' }),
-    end: (p) => run(manager, cancelSubsidy, { ...ref(p), reason: 'The customer left' }),
+    end: (p, seenVisits) =>
+      run(manager, cancelSubsidy, { ...ref(p), reason: 'The customer left', seenVisits }),
     by: () => manager,
     state: 'cancelled',
   },
@@ -303,7 +308,8 @@ const WAYS: readonly {
     name: 'a PM Surya Ghar project whose subsidy was credited',
     command: 'projects.subsidy.credit',
     make: () => makeProject({ flow: 'surya_ghar', stage: 'dbt_tracking' }),
-    end: (p) => run(manager, creditSubsidy, { ...ref(p), creditedOn: '2026-11-29' }),
+    end: (p, seenVisits) =>
+      run(manager, creditSubsidy, { ...ref(p), creditedOn: '2026-11-29', seenVisits }),
     by: () => manager,
     state: 'completed',
   },
@@ -499,6 +505,90 @@ describe('every way a project ends cancels its visits still to come', () => {
         where agent = 'agent:orchestrator' and entity_id = ${E} and action_type = ${visit}`,
     );
     expect(setting?.autonomy).toBe('automatic');
+  });
+});
+
+/** What the question before an end says of the project's visits, as `who` reads it now. */
+const question = (project: Project, who: Principal = manager, entityId = E) =>
+  asPrincipal(who, (context) => visitsToCome(context, { entityId, projectId: project.projectId }));
+
+describe('the question before an end names the visits it cancels', () => {
+  const people = WAYS.filter((way) => way.command !== 'projects.project.cancel_for_order');
+
+  it.each(people)('$name: with none, then with every kind', async (way) => {
+    const project = await way.make();
+    const engineer = await person('field_engineer');
+    const at = { engineerId: engineer.id };
+    // Not one of these is still to come.
+    await makeSlot(project, at, 'done', -3 * DAY_MS);
+    await makeSlot(project, at, 'cancelled', 230 * DAY_MS);
+    await makeSlot(project, at, 'confirmed', -30 * 60_000);
+    await makeSlot(project, at, 'proposed', -DAY_MS);
+    await makeSlot(await makeProject(), at, 'confirmed', 231 * DAY_MS);
+    expect(await question(project)).toEqual({ toCome: 0, told: 0 });
+
+    const slots = [
+      await makeSlot(project, at, 'proposed', 232 * DAY_MS),
+      await makeSlot(project, at, 'confirmed', 233 * DAY_MS),
+      await makeSlot(project, { crewId: (await makeCrew()).crewId }, 'confirmed', 234 * DAY_MS),
+    ];
+    const seen = await question(project);
+    expect(seen).toEqual({ toCome: 3, told: 2 });
+    await way.end(project, seen);
+    expect(await projectState(project)).toBe(way.state);
+    for (const id of slots) expect((await slotNow(id))?.state).toBe('cancelled');
+    expect(await cancelledEvents(slots)).toHaveLength(seen.told);
+  });
+
+  it.each(people)('$name: refused once the visits changed, nothing saved', async (way) => {
+    const project = await way.make();
+    const engineer = await person('field_engineer');
+    const at = { engineerId: engineer.id };
+    const first = await makeSlot(project, at, 'proposed', 235 * DAY_MS);
+    const before = await projectState(project);
+    const refusal = async (seen: VisitsToComeDto) => {
+      await expect(way.end(project, seen)).rejects.toMatchObject({
+        code: 'conflict',
+        details: { reason: 'project_visits_changed' },
+      });
+      expect(await projectState(project)).toBe(before);
+    };
+    // The visit is confirmed while the question is open: as many visits, one more person told.
+    const proposed = await question(project);
+    await run(manager, confirmSlot, { entityId: E, slotId: first }).catch(async () => {
+      // A project on hold takes no confirmation; the visit is confirmed in the records instead.
+      await asMigrator(
+        (m) => m`update schedule_slots set state = 'confirmed', confirmed_at = now(),
+                        confirmed_by = ${manager.id} where id = ${first}`,
+      );
+    });
+    await refusal(proposed);
+    // One more is proposed.
+    const confirmed = await question(project);
+    const second = await makeSlot(project, at, 'proposed', 236 * DAY_MS);
+    await refusal(confirmed);
+    expect((await slotNow(first))?.state).toBe('confirmed');
+    expect((await slotNow(second))?.state).toBe('proposed');
+    expect(await cancelledEvents([first, second])).toEqual([]);
+    expect(await endAudits(first, way.command)).toEqual([]);
+    // Read again, the question says what is so, and its answer goes through.
+    const now = await question(project);
+    expect(now).toEqual({ toCome: 2, told: 1 });
+    await way.end(project, now);
+    expect(await projectState(project)).toBe(way.state);
+  });
+
+  it('is for a person who reads the company’s projects', async () => {
+    const project = await makeProject();
+    await expect(question(project, await person('field_engineer'))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(question(project, manager, 2)).rejects.toMatchObject({ code: 'forbidden' });
+    const missing = { projectId: newId(), orderId: newId(), stepId: null };
+    await expect(question(missing)).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'project_missing' },
+    });
   });
 });
 

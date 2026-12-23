@@ -1,5 +1,7 @@
 import {
+  CancelProjectInput,
   CompleteMilestoneInput,
+  CompleteProjectInput,
   DomainError,
   ProjectDto,
   ProjectReasonInput,
@@ -217,7 +219,7 @@ export const completeProject = defineCommand({
   permission: 'projects.write',
   minScope: 'entity',
   peopleOnly: true,
-  input: ProjectRefInput,
+  input: CompleteProjectInput,
   output: ProjectDto,
   auditFields: [...MOVE_AUDIT_FIELDS, ...ENDED_VISIT_AUDIT_FIELDS],
   async handler(ctx, input) {
@@ -226,6 +228,7 @@ export const completeProject = defineCommand({
       ctx,
       { id: row.id, entityId: row.entityId, endedAs: 'completed' },
       personActor(ctx),
+      input.seenVisits,
     );
     ctx.emit({
       type: 'projects.project.completed',
@@ -249,7 +252,7 @@ export const cancelProject = defineCommand({
   permission: 'projects.write',
   minScope: 'entity',
   peopleOnly: true,
-  input: ProjectReasonInput,
+  input: CancelProjectInput,
   output: ProjectDto,
   auditFields: [...MOVE_AUDIT_FIELDS, ...ENDED_VISIT_AUDIT_FIELDS],
   async handler(ctx, input) {
@@ -258,6 +261,7 @@ export const cancelProject = defineCommand({
       ctx,
       { id: row.id, entityId: row.entityId, endedAs: 'cancelled' },
       personActor(ctx),
+      input.seenVisits,
     );
     ctx.emit({
       type: 'projects.project.cancelled',

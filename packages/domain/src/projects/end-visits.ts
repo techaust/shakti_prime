@@ -1,4 +1,4 @@
-import { PROJECT_ENDED_VISIT_REASONS } from '@shakti/contracts';
+import { DomainError, PROJECT_ENDED_VISIT_REASONS, type VisitsToComeDto } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 import { transition, type Actor } from '../state-machines/define-machine';
@@ -25,14 +25,17 @@ interface EndedVisitRow {
  * need not schedule visits and the platform reads none; each then goes through the `schedule_slot`
  * machine. Each has its audit row, whose command says why, and the people on a confirmed one are
  * told, as when a person cancels it. A visit whose time has come stays as it is. It is no correction
- * of the agent that proposed a visit, so nothing here records a reversal (`recordReversal()`). It
- * lives outside `commands/` because it emits for the commands that call it
+ * of the agent that proposed a visit, so nothing here records a reversal (`recordReversal()`).
+ *
+ * `seen` is what the person's question said would be cancelled and told of (`visitsToCome()`); when
+ * that is no longer so, the end is refused and nothing is changed. The function lives outside `commands/` because it emits for the commands that call it
  * (`event-emitters.test.ts`).
  */
 export async function cancelVisitsToCome(
   ctx: CommandContext,
   project: { id: string; entityId: number; endedAs: keyof typeof PROJECT_ENDED_VISIT_REASONS },
   actor: Actor,
+  seen: VisitsToComeDto | null = null,
 ): Promise<void> {
   const visits = (await ctx.tx.execute(
     sql`select slot_id::text as slot_id, state_before, starts_at, confirmed_at,
@@ -40,6 +43,12 @@ export async function cancelVisitsToCome(
           from app.cancel_visits_of_ended_project(${project.entityId}::smallint,
                                                   ${project.id}::uuid)`,
   )) as unknown as EndedVisitRow[];
+  const told = visits.filter((visit) => visit.state_before === 'confirmed').length;
+  if (seen !== null && (seen.toCome !== visits.length || seen.told !== told)) {
+    throw new DomainError('conflict', 'the visits still to come changed', {
+      reason: 'project_visits_changed',
+    });
+  }
   const reason = PROJECT_ENDED_VISIT_REASONS[project.endedAs];
   for (const visit of visits) {
     const moved = transition(

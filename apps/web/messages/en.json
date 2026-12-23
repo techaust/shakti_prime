@@ -696,6 +696,7 @@
     "slot_project_not_active": "Visits can only be booked for a project in progress. Resume the project first.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
+    "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
     "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
     "slot_not_started": "A visit can be marked done only once it has started.",
     "schedule_slot_transition_not_allowed": "This visit can't do that in its current status. Refresh the board to see where it stands.",
@@ -9997,7 +9998,7 @@
       "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
       "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
       "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
-      "visitEnded": "This project has ended, but its visits stay until they are cancelled on the visit schedule.",
+      "visitEnded": "{count, plural, one {This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going.} other {This project has ended, but these visits are still on the visit schedule. Cancel them there if nobody is going.}}",
       "visitNone": "No visit is booked.",
       "visitSomeone": "someone"
     },
@@ -10040,13 +10041,13 @@
     },
     "dialogs": {
       "holdTitle": "Put {projectNo} on hold",
-      "holdIntro": "Say why the work is waiting. Everyone on the project sees it.",
+      "holdIntro": "Say why the work is waiting. Everyone on the project sees it. The project keeps its visits while it is on hold.",
       "reason": "Reason",
       "reasonHelper": "Up to 300 characters.",
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project.",
       "cancelSubmit": "Cancel project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
@@ -10058,6 +10059,14 @@
       "people": "People on the project",
       "assignSubmit": "Save people",
       "keep": "Keep the project"
+    },
+    "endVisits": {
+      "reading": "Checking which visits are still to come.",
+      "none": "The project has no visits still to come.",
+      "allTold": "{count, plural, one {The one visit still to come is cancelled, and its engineer or crew is told.} other {The # visits still to come are cancelled, and their engineers and crews are told.}}",
+      "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and its engineer or crew is told.} other {# are confirmed, and their engineers and crews are told.}}",
+      "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
+      "unknown": "Visits still to come are cancelled, and the engineers and crews of the confirmed ones are told."
     },
     "account": {
       "sectionTitle": "Projects",
@@ -12464,7 +12473,7 @@
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again.",
       "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },

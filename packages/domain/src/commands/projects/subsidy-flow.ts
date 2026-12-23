@@ -510,6 +510,7 @@ export const creditSubsidy = defineCommand({
       ctx,
       { id: input.projectId, entityId: input.entityId, endedAs: 'completed' },
       personActor(ctx),
+      input.seenVisits,
     );
     ctx.emit({ type: 'projects.project.completed', ...moved.ended });
     return moved.flow;
@@ -533,6 +534,7 @@ export const cancelSubsidy = defineCommand({
       ctx,
       { id: input.projectId, entityId: input.entityId, endedAs: 'cancelled' },
       personActor(ctx),
+      input.seenVisits,
     );
     ctx.emit({ type: 'projects.project.cancelled', ...moved.ended });
     return moved.flow;
