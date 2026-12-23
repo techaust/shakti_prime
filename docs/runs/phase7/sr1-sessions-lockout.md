@@ -6,8 +6,8 @@
 | Runs on | the PC, worktree `D:/shakti-wt/sr1-sessions-lockout`, Postgres on 54333, the app on 3013 (a PC day, 22-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the sign-in lock, how long a website session and a phone's sign-in last, the second factor on the phone, and a column only the auth module writes |
 | Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC; build Opus 5.5 high, 5h 5→2 (the window reset at 19:10 IST), 22-12-2026 10:57 to 14:16 UTC; fix round Opus 5.6 high on seat 3, 22-12-2026 (VM clock) 21:00 to 21:50 UTC |
-| State | prepped by seat 14 (lane 495) on `main` `6c3badf55`: every part, the journeys and the baselines pass, no picture changed; the triage's points A to J are fixed, K is accepted and L is another slice's |
-| Next step | both reviewers' second look at the fixes (a fix lane follows if they find something), then the lead integrates and adds the phase 7 index line |
+| State | reviewed twice, fixed, checked again by both reviewers and prepared; in the merge queue |
+| Next step | `fu-phone-signout` once this merges |
 
 ## Brief
 Build the owner's decisions of 01-12-2026 on two findings of SR1 part one, with two follow-ups of SR1 part two:
