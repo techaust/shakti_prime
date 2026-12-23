@@ -5,8 +5,8 @@
 | Branch | `fix/fu-visits-end` on GitHub, from `main` once fu-projects-truth is on it |
 | Tier | A: a definer the workers call, and two AI agents' visits |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; early check built by seat 16 (lane 635) and the rest by the same seat (lane 661), Opus 5.6 at high, 23-12-2026; reviewed by seats 8 (lane 713) and 10 (lane 703); fixes by seat 16 (lane 728), Opus 5.6 at high, 23-12-2026 |
-| State | the fix round is applied; its last checks are running |
-| Next step | its review |
+| State | the fix round is done; the full suite passed at `29c9b0880`, before #474 |
+| Next step | integration: the full suite on the code with #474 |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -217,7 +217,7 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 - Skills: none loaded with the Skill tool (the brief names none).
 
 ### 23-12-2026, seat 16 (lane 728): fixes
-In the cloud, on 54332 and 3032 (slot 2, a new database). No skill was loaded. Every finding the lead marked is applied. `main` was taken in twice: at `1d9eade01` as asked, and again at `809114a64`, because #470 merged during the work with its migrations at 0444 and 0445. **The migration is therefore 0446, not 0444**, its journal time after 0445's.
+In the cloud, on 54332 and 3032 (slot 2, a new database). No skill was loaded. Every finding the lead marked is applied. `main` was taken in three times: at `1d9eade01` as asked, at `809114a64` (#470, with its migrations at 0444 and 0445) and at `e5d2ea37d` (#472, with one at 0446), since both merged during the work; the lead then took in #474 (`24e87d782`). **The migration is therefore 0452, not 0444**, its journal time after 0451's; its text is the same in both, and no migration after 0418, 0330 and 0321 redefines a function it redefines. #472 changed the Agent Inbox beside this slice; the five overlaps keep both sides: a rejection asks `assertDecidable()` and then records what overtook the suggestion, a page of the inbox reads the customer's message and the ended visits, and the keys leave Approve and Edit out for a reply of an ended project.
 
 #### What changed
 | Finding | Fix |
@@ -249,10 +249,23 @@ In the Linux image, at `6c91ae099`, before `main` was taken in the second time. 
 
 #### Checks
 - At `a0d37492a`: `db:generate` without changes, typecheck 12 of 12, the whole lint, format, copy-lint, the unit suites (web 2,553 and 1 skipped, domain 4,311, contracts 382, db 240, ui 216, tokens 209, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20), build, and js-budget (137 pages within budget).
-- **The first full security suite, there, failed on two sweeps**, both for this slice's definers, and rightly. `main` had made `phase4-sweep` stricter with #470's line: a control must be answered a row or refused past its check, and three of the definers were only named. `right-deciders` had no line for `app.hold_visit_reply_project()`. db 116 files passed and 2 failed; domain and web did not run.
-- **What that changed:** the three have real controls (a cancelled project and the assistant's reply in `sweep-records.ts`). With them the sweep showed that `app.visit_replies_of_ended_projects()` answered **a person's voice session** which project-ended replies there were; it refuses one now. `app.hold_visit_project()` answers whether the company has the project, where it answered nothing.
-- After that change: `db:generate`, typecheck and the whole lint again, clean; the full security suite: running when this was pushed.
-- **Document links: one orphan**, `docs/runs/phase7/vs-kit.md`, which is `main`'s and not this slice's; left alone.
+- **The first full security suite, also there, failed on two sweeps**, both for this slice's definers, and rightly. `main` had made `phase4-sweep` stricter with #470's line: a control must be answered a row or refused past its check, and three of the definers were only named. `right-deciders` had no line for `app.hold_visit_reply_project()`. db 116 files passed and 2 failed; domain and web did not run.
+- **What changed because of it:**
+  - The three have real controls: a cancelled project and the assistant's reply, in `sweep-records.ts`.
+  - With them the sweep showed that `app.visit_replies_of_ended_projects()` told **a person's voice session** which replies were of ended projects. It refuses one now. No voice tool reads the inbox, so nothing loses an answer.
+  - `app.hold_visit_project()` answers whether the company has the project; it answered nothing.
+  - `right-deciders` lists `app.hold_visit_reply_project()` among those that refuse a caller they do not know.
+- **Who in `packages/domain` relies on the new answers: nobody.** `holdVisitProject()` in `schedule-shared.ts` is the only caller of the hold and ignores the yes or no: `requireOpenStep()` reads the project next, as before. `repliesOfEndedVisits()` is the only caller of the other, for the inbox and the chat's draft, both a signed-in person's.
+- **The slot's own database (54332) does not have this version.** It holds the migration as it stood for the journeys (0444 then) and none of `main`'s since, and its record of applied migrations no longer matches. How it got there: the migrator applied the first 0444; when that file changed before the journeys, its new statements were run there by hand with `psql`, in one transaction, and its recorded hash was updated. The later changes were not applied and nothing ran on it after the journeys, so it has to be made anew. Every later run used a throwaway database built from the migrations, or 54340, where the project's own migrator applied them.
+- **On the merged code before #474** (`f15206917` to `29c9b0880`, the documents alone between them):
+  - `db:generate`, typecheck 12 of 12, the whole lint, format, copy-lint, the unit suites, build, and js-budget (137 pages within budget): clean.
+  - Journeys with their pictures compared, in the Linux image, each project on a throwaway database of its own: `projects`, `visits`, `project-visits`, `orchestrator`, `concierge` and `agents`: desktop-light 45 passed, desktop-dark and phone 43 passed and 2 skipped each. No picture needed remaking on #472's look. `subsidy`, `schedule`, `project-handover` and `field-notices` did not run again after the first journeys.
+  - **The full security suite passed in one clean run at `29c9b0880`** (54340, `INTEGRATION PARTIAL (security dbverify)`): db 118 files, 3,859 passed; domain 195 files, 3,166 passed; web 75 files, 831 passed and 3 skipped; `db:verify` clean. A run before it was stopped by me in its first minutes, when `main` moved.
+- **On the code with #474 in it, the full security suite, build, js-budget, the whole lint and the journeys did not run.** What ran there (`7b480ed12`, `0497c490f`):
+  - `db:generate` without changes, typecheck 12 of 12, eslint on this slice's 71 files, format, copy-lint: clean. `db:docs` changed two lines of the data dictionary (the migration's number), committed.
+  - The slice's own security files, on a throwaway database: db 6 files, 651 passed; domain 8 files, 233 passed; web 3 files, 16 passed; `db:verify` clean.
+  - The unit suites: domain 4,408, web 2,775 and 1 skipped, contracts 382, ui 253, db 240, tokens 209, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20.
+- **Document links: two of `main`'s are wrong**, both left alone. `docs/runs/phase7/vs-kit.md` was named by no document (naming it here is what quiets the check), and since #474 `fu-label-files.md` names a dated status file that is not in `docs`.
 
 #### Plans
 On 45,000 offers in a throwaway database, rolled back: the hold reads `visit_offers` by a bitmap of `visit_offers_action_idx` and `visit_offers_thanks_action_idx` (0.08 ms); a page of 50 cards the same way, then `projects_entity_state_updated_idx` (0.7 ms).

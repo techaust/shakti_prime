@@ -97,6 +97,7 @@ import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureAttendanceJourneys } from './attendance';
 // HR4 the monthly sheet for the CA
 import { ensureSalarySheetJourneys } from './salary-sheet';
+import { ensurePlainOrderJourneys } from './orders-without-prices';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -1100,6 +1101,13 @@ await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.acco
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
+
+// The quotes' orders the Inventory Manager opens without their prices, after the hub and its bins.
+progress('the orders without prices');
+await ensurePlainOrderJourneys({
+  executive: ids.executive ?? '',
+  converter: ids.converter ?? '',
+});
 
 // J7: the asks for documents and the papers waiting for a person, after the WhatsApp journeys.
 progress('the WhatsApp document journeys');

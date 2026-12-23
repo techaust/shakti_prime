@@ -100,6 +100,8 @@ export const SWEEP_RECORDS = {
   voiceNoteFile: at(0x64),
   voiceNote: at(0x65),
   video: at(0x66),
+  /** A sheet of package labels past its days, its bytes still to delete. */
+  labelSheet: at(0x67),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -344,6 +346,10 @@ export async function addSweepRecords(): Promise<void> {
             ${'f'.repeat(64)}, ${status}, ${reason === null ? null : tx.json({ rejectReason: reason })},
             '1989-12-01', '1989-12-01', ${owner})`;
       }
+      await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
+          created_at, updated_at, created_by)
+        values (${R.labelSheet}, 1, 'package_label_sheet', 'matrix', ${`1/package_label_sheet/${R.labelSheet}.pdf`},
+          'matrix file', 'application/pdf', 1, ${'f'.repeat(64)}, 'ready', '1989-12-01', '1989-12-01', ${owner})`;
       await tx`insert into vendors (id, name, created_by)
         values (${R.importedVendor}, 'matrix imported vendor', ${owner})`;
       await tx`insert into import_jobs (id, entity_id, kind, file_id, format, columns_json, state, created_by)
