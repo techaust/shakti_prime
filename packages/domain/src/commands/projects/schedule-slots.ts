@@ -66,8 +66,9 @@ async function assignVisitPeople(
 }
 
 /**
- * `projects.slot.propose`: a visit to an open step of a project in progress, by an engineer of
- * the company or one of its crews. Nothing is booked until a person confirms it.
+ * `projects.slot.propose`: a visit to an open step of a project in progress (for a PM Surya Ghar
+ * project, a stage of its subsidy flow with work at the site), by an engineer of the company or
+ * one of its crews. Nothing is booked until a person confirms it.
  */
 export const proposeSlot = defineCommand({
   name: 'projects.slot.propose',
@@ -85,7 +86,7 @@ export const proposeSlot = defineCommand({
       now: ctx.now,
       params: { startsAt },
     });
-    await requireOpenStep(ctx.tx, input.entityId, input.projectId, input.milestoneId);
+    await requireOpenStep(ctx.tx, input.entityId, input.projectId, input);
     const id = newId();
     const { conflicts, travelMin } = await checkVisit(ctx, {
       slotId: id,
@@ -104,6 +105,7 @@ export const proposeSlot = defineCommand({
         entityId: input.entityId,
         projectId: input.projectId,
         milestoneId: input.milestoneId,
+        subsidyStage: input.subsidyStage,
         engineerId: input.engineerId,
         crewId: input.crewId,
         startsAt,
@@ -125,6 +127,7 @@ export const proposeSlot = defineCommand({
         ...slotAudit(row, conflicts),
         projectId: row.projectId,
         milestoneId: row.milestoneId,
+        ...(row.subsidyStage === null ? {} : { subsidyStage: row.subsidyStage }),
       },
     });
     return slotDto(row, conflicts);
@@ -151,7 +154,7 @@ export const confirmSlot = defineCommand({
       'confirm',
       { actor: slotActor(ctx), now: ctx.now, params: {} },
     );
-    await requireOpenStep(ctx.tx, row.entityId, row.projectId, row.milestoneId);
+    await requireOpenStep(ctx.tx, row.entityId, row.projectId, row);
     const { conflicts } = await checkVisit(ctx, { ...row, slotId: row.id });
     const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
     const written = await writeSlot(ctx, row, {
@@ -206,7 +209,7 @@ export const moveSlot = defineCommand({
       'move',
       { actor: slotActor(ctx), now: ctx.now, params: { startsAt } },
     );
-    await requireOpenStep(ctx.tx, row.entityId, row.projectId, row.milestoneId);
+    await requireOpenStep(ctx.tx, row.entityId, row.projectId, row);
     const { conflicts, travelMin } = await checkVisit(ctx, {
       slotId: row.id,
       entityId: row.entityId,

@@ -4,18 +4,23 @@ import { useSession, useSessionState } from '../auth/session-context';
 import { Body, Button, Notice, Screen } from '../components/ui';
 import { appVersion, STORE_URL } from '../config';
 import { t } from '../i18n';
+import { unsavedWork } from '../jobs/unsaved-work';
 import { AlertsPanel } from '../push/alerts-panel';
+import { useMaybeSyncEngine } from '../sync/sync-context';
 import { SyncStatusPanel } from '../sync/sync-status-panel';
 import { UploadPanel } from '../uploads/upload-panel';
 
 /**
  * Who is signed in, the app's version (F5: and a newer one on the Play Store, which never blocks),
- * what waits to be sent, the photos and the alerts (F5), and signing this phone out.
+ * what waits to be sent, the photos and the alerts (F5), and signing this phone out, which first
+ * names what is typed and not saved: someone else's sign-in takes it off the phone.
  */
 export function SettingsScreen() {
   const session = useSession();
   const state = useSessionState();
   const [pending, setPending] = useState(false);
+  const engine = useMaybeSyncEngine();
+  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
   const person = state.status === 'ready' ? state.person : null;
   const newer = state.status === 'ready' ? state.newerVersion : undefined;
   return (
@@ -36,6 +41,17 @@ export function SettingsScreen() {
       <SyncStatusPanel />
       <UploadPanel />
       <AlertsPanel />
+      {unsaved.length === 0 ? null : (
+        <>
+          <Notice>{t('settings.unsaved', { work: unsaved.join('; ') })}</Notice>
+          <Button
+            label={t('settings.stay')}
+            onPress={() => {
+              setUnsaved([]);
+            }}
+          />
+        </>
+      )}
       <Body muted>{t('settings.signOutConfirm')}</Body>
       <Button
         variant="secondary"
@@ -43,7 +59,17 @@ export function SettingsScreen() {
         pending={pending}
         onPress={() => {
           setPending(true);
-          void session.signOut();
+          void (async () => {
+            // Work that cannot be read cannot be named, and never keeps the person signed in.
+            const work = engine === undefined ? [] : await unsavedWork(engine).catch(() => []);
+            // Named already, and nothing more typed since: the person has chosen.
+            if (work.every((name) => unsaved.includes(name))) {
+              await session.signOut();
+              return;
+            }
+            setUnsaved(work);
+            setPending(false);
+          })();
         }}
       />
     </Screen>
