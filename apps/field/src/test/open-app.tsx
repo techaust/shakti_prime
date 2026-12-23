@@ -45,7 +45,6 @@ export function officeApi(office: FakeOffice) {
 
 async function typePin(): Promise<void> {
   await fireEvent.changeText(await screen.findByLabelText(t('unlock.pin')), PIN);
-  await fireEvent.press(screen.getByRole('button', { name: t('unlock.submit') }));
 }
 
 /** Opens the app of a person signed in on this phone and types their PIN. */
@@ -67,7 +66,7 @@ export async function openApp() {
   // The router's own helper starts Jest's fake timers; the store and the sync need real ones.
   jest.useRealTimers();
   await typePin();
-  await screen.findByText(t('today.visitsTitle'));
+  await screen.findByText(t('today.otherJobs'));
 
   const appState = (next: AppStateStatus) => {
     for (const listener of listeners) listener(next);

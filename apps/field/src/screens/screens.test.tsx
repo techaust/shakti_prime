@@ -252,20 +252,17 @@ describe('the unlock screen', () => {
     await render(wrap(<UnlockScreen hasPin={false} biometrics={noBiometrics} />));
     expect(screen.getByText(t('unlock.chooseTitle'))).toBeTruthy();
     const pin = () => screen.getByLabelText(t('unlock.pin'));
-    const next = () => fireEvent.press(screen.getByRole('button', { name: t('unlock.submit') }));
+    // The fourth digit goes on by itself; the keyboard's own key before it says what is missing.
     await fireEvent.changeText(pin(), '12');
-    await next();
+    expect(screen.getByText(t('unlock.typed', { count: 2 }))).toBeTruthy();
+    await fireEvent(pin(), 'submitEditing');
     expect(screen.getByText(t('unlock.pinLength'))).toBeTruthy();
     await fireEvent.changeText(pin(), '2468');
-    await next();
     expect(screen.getByText(t('unlock.confirmTitle'))).toBeTruthy();
     await fireEvent.changeText(pin(), '2469');
-    await next();
     expect(screen.getByText(t('unlock.mismatch'))).toBeTruthy();
     await fireEvent.changeText(pin(), '2468');
-    await next();
     await fireEvent.changeText(pin(), '2468');
-    await next();
     await waitFor(() => {
       expect(session.getState()).toMatchObject({ status: 'ready' });
     });
@@ -284,7 +281,6 @@ describe('the unlock screen', () => {
       ),
     );
     await fireEvent.changeText(screen.getByLabelText(t('unlock.pin')), '1111');
-    await fireEvent.press(screen.getByRole('button', { name: t('unlock.submit') }));
     expect(await screen.findByText(t('unlock.wrong', { count: 4 }))).toBeTruthy();
     await fireEvent.press(await screen.findByRole('button', { name: t('unlock.biometric') }));
     await waitFor(() => {

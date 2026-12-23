@@ -118,7 +118,7 @@ const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('butto
 
 /** From wherever the app is, by its Back buttons to Today, then the job and the work. */
 async function fromToday(job: Job, work: string): Promise<void> {
-  for (let i = 0; i < 4 && screen.queryByText(t('today.visitsTitle')) === null; i += 1) {
+  for (let i = 0; i < 4 && screen.queryByText(t('today.otherJobs')) === null; i += 1) {
     await press(t('jobs.back'));
   }
   await openJob(job, work);
@@ -133,7 +133,7 @@ async function openJob(job: Job, work: string): Promise<void> {
 const WAYS: Record<string, (opened: Opened, job: Job, work: string) => Promise<void>> = {
   'Back and another job': (_opened, job, work) => fromToday(job, work),
   "the phone's own Back": async ({ phone }, job, work) => {
-    for (let i = 0; i < 4 && screen.queryByText(t('today.visitsTitle')) === null; i += 1) {
+    for (let i = 0; i < 4 && screen.queryByText(t('today.otherJobs')) === null; i += 1) {
       await phone.phoneBack();
     }
     await openJob(job, work);
@@ -378,7 +378,7 @@ describe("a job's work", () => {
         // From the job, Back is Today, both ways.
         if (job === a) await press(t('jobs.back'));
         else await phone.phoneBack();
-        expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+        expect(await screen.findByText(t('today.otherJobs'))).toBeTruthy();
       }
     },
     TEST_MS,

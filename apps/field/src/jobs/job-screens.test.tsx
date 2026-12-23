@@ -112,10 +112,11 @@ describe('the Today screen', () => {
           />
         </SyncEngineProvider>,
       );
-      expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+      expect(await screen.findByLabelText(t('today.visitsTitle'))).toBeTruthy();
       // The visit, and the other job of the same customer.
-      expect(screen.getAllByText('Bhanwar Lal, Kishangarh')).toHaveLength(2);
-      expect(screen.getAllByText(t('jobs.stepNames.survey')).length).toBeGreaterThan(0);
+      expect(screen.getByText(`${t('jobs.stepNames.survey')}, Kishangarh`)).toBeTruthy();
+      expect(screen.getByText('Bhanwar Lal')).toBeTruthy();
+      expect(screen.getByText('Bhanwar Lal, Kishangarh')).toBeTruthy();
       expect(screen.getByText('SS/PRJ/2026-27/0002')).toBeTruthy();
       await fireEvent.press(screen.getAllByRole('button')[0] as never);
       expect(opened).toEqual([job.projectId]);
@@ -147,7 +148,7 @@ describe('the Today screen', () => {
           <TodayScreen onOpenJob={() => undefined} now={() => new Date(office.now())} />
         </SyncEngineProvider>,
       );
-      expect(await screen.findByText(t('jobs.stageNames.net_metering'))).toBeTruthy();
+      expect(await screen.findByText(`${t('jobs.stageNames.net_metering')}, Kishangarh`)).toBeTruthy();
     },
     COLD_START_MS,
   );
@@ -184,7 +185,7 @@ describe('the Today screen', () => {
     await act(() => {
       release();
     });
-    expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+    expect(await screen.findByLabelText(t('today.visitsTitle'))).toBeTruthy();
     expect(screen.queryByText(t('today.reading'))).toBeNull();
   });
 

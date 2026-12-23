@@ -78,7 +78,6 @@ async function signInAgain(email: string): Promise<void> {
   for (const title of ['unlock.chooseTitle', 'unlock.confirmTitle'] as const) {
     await screen.findByText(t(title));
     await fireEvent.changeText(screen.getByLabelText(t('unlock.pin')), '2468');
-    await fireEvent.press(screen.getByRole('button', { name: t('unlock.submit') }));
   }
   await screen.findByText(t('tabs.checkIn'));
 }

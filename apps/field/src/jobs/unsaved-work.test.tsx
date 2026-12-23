@@ -219,7 +219,7 @@ describe('work typed and not saved', () => {
     );
     // Nobody else hears of it.
     const theirs = await render(today(other));
-    await screen.findByText(t('today.visitsTitle'));
+    await screen.findByText(t('today.otherJobs'));
     expect(screen.queryByText(t('drafts.lost'))).toBeNull();
     await theirs.unmount();
     // The app was never closed, and what it held in memory is gone too.
@@ -230,7 +230,7 @@ describe('work typed and not saved', () => {
     expect(screen.queryByText(t('drafts.lost'))).toBeNull();
     await back.unmount();
     const again = await render(today(await open()));
-    await screen.findByText(t('today.visitsTitle'));
+    await screen.findByText(t('today.otherJobs'));
     expect(screen.queryByText(t('drafts.lost'))).toBeNull();
     await again.unmount();
     await render(survey(engine, a));
