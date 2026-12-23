@@ -57,16 +57,27 @@ const type = (size: 'h1' | 'h3' | 'body', color: ColorToken, weight: 400 | 600 =
   return `font-size:${String(px)}px;line-height:${(line / px).toFixed(2)};color:${light(color)};font-weight:${String(weight)};`;
 };
 
+/**
+ * The words with every date and number that has dashes in it kept whole: it moves to the next line
+ * rather than break at a dash, and still breaks where it is wider than the screen.
+ */
+const words = (text: string): Html[] =>
+  text
+    .split(/([\p{L}\d/]*\d-\d[\p{L}\d/-]*)/u)
+    .map((part, i) =>
+      i % 2 === 1 ? html`<span style="display:inline-block;">${part}</span>` : html`${part}`,
+    );
+
 const FACES = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const PLAIN_TABLE = 'border-collapse:separate;border-spacing:0;';
 
 function htmlForm(letter: Letter, subject: string): string {
   const { from, heading, message, action, more = [], signed, foot } = letter;
   const paragraph = (text: string, style = type('h3', 'text')): Html =>
-    html`<p style="margin:0 0 16px;${style}">${text}</p>`;
+    html`<p style="margin:0 0 16px;${style}">${words(text)}</p>`;
   const list = (lines: readonly string[]): Html =>
     html`<ul style="margin:0 0 16px;padding:0 0 0 20px;${type('h3', 'text')}">
-      ${lines.map((line) => html`<li style="margin:0 0 4px;">${line}</li>`)}
+      ${lines.map((line) => html`<li style="margin:0 0 4px;">${words(line)}</li>`)}
     </ul>`;
   const button =
     action &&
@@ -93,8 +104,8 @@ function htmlForm(letter: Letter, subject: string): string {
       ${paragraph(action.note, type('body', 'text-muted'))}`;
   const questions = more.map(
     ({ when, answer }) =>
-      html`<h2 style="margin:16px 0 2px;${type('h3', 'text', 600)}">${when}</h2>
-        <p style="margin:0;${type('h3', 'text')}">${answer}</p>`,
+      html`<h2 style="margin:16px 0 2px;${type('h3', 'text', 600)}">${words(when)}</h2>
+        <p style="margin:0;${type('h3', 'text')}">${words(answer)}</p>`,
   );
   return html`<!doctype html>
     <html lang="en">
@@ -131,7 +142,7 @@ function htmlForm(letter: Letter, subject: string): string {
                     style="text-align:left;font-family:${FACES};overflow-wrap:anywhere;word-break:break-word;"
                   >
                     ${paragraph(from, type('h3', 'text', 600))}
-                    <h1 style="margin:0 0 16px;${type('h1', 'text', 600)}">${heading}</h1>
+                    <h1 style="margin:0 0 16px;${type('h1', 'text', 600)}">${words(heading)}</h1>
                     ${message.map((part) => (typeof part === 'string' ? paragraph(part) : list(part)))}
                     ${button} ${questions}
                     ${signed && html`<p style="margin:0;${type('h3', 'text')}">${signed.map((line, i) => html`${i > 0 && html`<br />`}${line}`)}</p>`}

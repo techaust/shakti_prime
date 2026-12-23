@@ -17,7 +17,7 @@ describe('a letter’s two forms', () => {
   it('say the same words and hold the same one address', () => {
     expectSameLetter(letterForms(letter, 'A subject', SITE), `${SITE}/do?a=1&b=2`);
     const { from, heading, message } = letter;
-    expectSameLetter(letterForms({ from, heading, message }, 'A subject', SITE));
+    expectSameLetter(letterForms({ from, heading, message }, 'A subject'));
   });
 
   it('is plain text that is complete on its own', () => {
@@ -40,12 +40,33 @@ Ask your manager.
 Sent by Shakti Prime.`);
   });
 
+  it('is signed on lines of their own, before the last line', () => {
+    const { from, heading, message, foot } = letter;
+    const signed = { from, heading, message, foot, signed: ['Asha Verma', 'Shakti Supreme'] };
+    const mail = letterForms(signed, 'A subject');
+    expect(mail.text).toMatch(/\n\nAsha Verma\nShakti Supreme\n\nSent by Shakti Prime\.$/);
+    expect(mail.html).toMatch(/Asha Verma<br \/>Shakti Supreme<\/p>/);
+    expectSameLetter(mail);
+  });
+
+  it('keeps a date and a paper’s number whole, and leaves every other dash alone', () => {
+    const says = 'SS/PO/2026-27/0007 of 23-12-2026, from Om-Prakash.';
+    const mail = letterForms({ from: 'Shakti Prime', heading: 'A heading', message: [says] }, 'A');
+    const whole = (part: string) => `<span style="display:inline-block;">${part}</span>`;
+    expect(mail.html).toContain(
+      `${whole('SS/PO/2026-27/0007')} of ${whole('23-12-2026')}, from Om-Prakash.</p>`,
+    );
+    expect(mail.text).toContain(says);
+    expectSameLetter(mail);
+  });
+
   it('opens the app’s own site only', () => {
     for (const url of ['https://elsewhere.example/do', 'http://bos.shakti.test/do']) {
       expect(() =>
         letterForms({ ...letter, action: { text: 'Do it', url, note: '' } }, 'A subject', SITE),
       ).toThrow('own site only');
     }
+    expect(() => letterForms(letter, 'A subject')).toThrow('own site only');
   });
 
   it('keeps markup in any of its words as text', () => {
