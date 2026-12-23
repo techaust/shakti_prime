@@ -266,10 +266,10 @@ test.describe('labels as Chromium prints them (INV-07)', () => {
           const read = jsQR(dots.pixels, dots.width, dots.height);
           expect.soft(read?.data, name).toBe(label.qrPayload);
           // 4 dots of the printer to a module of the code; a package's has 9.9 (1.24 mm).
-          const module = label.kind === 'package' ? 9.9 : 4;
+          const perModule = label.kind === 'package' ? 9.9 : 4;
           const { topLeftCorner: from, topRightCorner: to } = read?.location ?? {};
           const across = (to?.x ?? 0) - (from?.x ?? 0);
-          expect.soft(Math.abs(across / 29 - module), `${name}, its module`).toBeLessThan(0.1);
+          expect.soft(Math.abs(across / 29 - perModule), `${name}, its module`).toBeLessThan(0.1);
           // Half a millimetre stays white, so nothing was cut at the paper's edge.
           expect.soft(dotsAtTheEdge(dots, 4), `${name}, at its edge`).toBe(0);
         }
