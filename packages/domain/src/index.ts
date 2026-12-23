@@ -1585,6 +1585,7 @@ export {
 export {
   projectVisits,
   projectVisitsQuery,
+  visitCancelCheck,
   visitContact,
   visitsToCome,
 } from './queries/projects/project-visits';

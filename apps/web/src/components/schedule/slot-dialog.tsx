@@ -34,6 +34,7 @@ import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { CustomerToldLine } from '../projects/customer-told';
 import { ConflictList } from './conflict-list';
 import { useVisitStepName } from './use-visit-step-name';
 
@@ -44,7 +45,8 @@ type Asking = 'confirm' | 'cancel' | 'done' | undefined;
  * person who may read it, place, time and who does it, its
  * conflicts as they stand, and what a scheduler may do with it: confirm a proposal (its conflicts
  * checked again, a reason asked to book over them), move it (the visit form, the keyboard's way to
- * every move a drag makes), cancel it with a reason, or record it done once it has started.
+ * every move a drag makes), cancel it with a reason, which says whether the customer of a booked
+ * visit still to come is told, or record it done once it has started.
  */
 export function SlotDialog({
   slot,
@@ -230,6 +232,9 @@ export function SlotDialog({
             )}
           </dl>
           <ConflictList conflicts={conflicts ?? slot.conflicts} nameOf={nameOf} />
+          {asking === 'cancel' && slot.state === 'confirmed' && !started ? (
+            <CustomerToldLine entityId={entityId} projectId={slot.projectId} />
+          ) : null}
           {asksText ? (
             <Field
               id="slot-text"

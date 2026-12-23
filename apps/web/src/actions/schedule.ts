@@ -24,6 +24,7 @@ import {
   type SlotSuggestionsDto,
   type UnavailabilityDto,
   type UnavailabilityListDto,
+  type VisitCancelCheckDto,
   type VisitCheckDto,
   type VisitContactDto,
   type VisitsToComeDto,
@@ -47,6 +48,7 @@ import {
   scheduleBoard as scheduleBoardQuery,
   scheduleQueue as scheduleQueueQuery,
   suggestScheduleSlots as suggestScheduleSlotsQuery,
+  visitCancelCheck as visitCancelCheckQuery,
   visitContact as visitContactQuery,
   visitsToCome as visitsToComeQuery,
   type AnyCommand,
@@ -132,6 +134,23 @@ export async function visitsToCome(rawInput: unknown): Promise<ActionResult<Visi
       { entityIds: [input.entityId], requestId },
       (context) => visitsToComeQuery(context, input),
       { name: 'visitsToCome' },
+    );
+  });
+}
+
+/** Whether the customer would be told of a visit cancelled now, for the question before a cancel. */
+export async function visitCancelCheck(
+  rawInput: unknown,
+): Promise<ActionResult<VisitCancelCheckDto>> {
+  return toResult('visitCancelCheck', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitCancelCheckQuery(context, input),
+      { name: 'visitCancelCheck' },
     );
   });
 }

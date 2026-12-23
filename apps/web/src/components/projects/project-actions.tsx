@@ -227,7 +227,7 @@ function CancelDialog({ project, onClose, onDone }: DialogProps) {
         run({ ...ref, reason, seenVisits: visits.seen }, onDone);
       }}
     >
-      <VisitsToComeLine visits={visits} />
+      <VisitsToComeLine visits={visits} project={ref} />
     </ReasonDialog>
   );
 }
@@ -320,7 +320,7 @@ function CompleteDialog({ project, onClose, onDone }: DialogProps) {
         <DialogTitle>{t('completeTitle', { projectNo: project.projectNo })}</DialogTitle>
         <DialogDescription>{t('completeIntro')}</DialogDescription>
       </DialogHeader>
-      <VisitsToComeLine visits={visits} />
+      <VisitsToComeLine visits={visits} project={ref} />
       <PaperGaps
         paper={{ paper: 'handover_kit', entityId: project.entityId, projectId: project.id }}
       />

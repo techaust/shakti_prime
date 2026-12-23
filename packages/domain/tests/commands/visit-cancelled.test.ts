@@ -26,6 +26,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   sendWhatsAppMilestone,
@@ -38,6 +39,7 @@ import { cancelForOrder } from '../../src/commands/projects/cancel-for-order';
 import { cancelProject } from '../../src/commands/projects/move-project';
 import { cancelSlot } from '../../src/commands/projects/schedule-slots';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import { heldCommand, meets } from '../held-command';
 
 // What a cancelled visit gives its customer's message (docs/runs/phase7/fu-visit-cancelled.md), on
@@ -435,6 +437,39 @@ describe('the check before a visit is cancelled', () => {
         cause: { code: '42501' },
       });
     }
+  });
+
+  it('says so in the question, on both pools, to one who only books visits too', async () => {
+    const said = (who: Principal, projectId: string, entityId = E) =>
+      Promise.all(
+        (['reader', 'app_user'] as const).map((pool) =>
+          executeQuery(who, {}, (ctx) => visitCancelCheck(ctx, { entityId, projectId }), {
+            name: 'visitCancelCheck',
+            pool,
+          }),
+        ),
+      );
+    const told = await projectOf((await customer()).accountId);
+    const noChat = await projectOf((await customer({ chat: false })).accountId);
+    // Neither the project's own right nor the customer's: the answer names nobody.
+    const booker: Principal = {
+      ...manager,
+      permissions: [{ key: 'projects.schedule.write', scope: 'entity' }],
+    };
+    for (const who of [manager, booker]) {
+      expect(await said(who, told.projectId)).toEqual([{ answer: 'queued' }, { answer: 'queued' }]);
+      expect(await said(who, noChat.projectId)).toEqual([
+        { answer: 'no_chat' },
+        { answer: 'no_chat' },
+      ]);
+    }
+    for (const refused of [engineer, caller, workers()]) {
+      await expect(said(refused, told.projectId)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(said(otherManager, told.projectId, OTHER)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(said(manager, told.projectId, OTHER)).rejects.toMatchObject({ code: 'forbidden' });
   });
 
   it('answers nothing for another company’s project, or one there is not', async () => {

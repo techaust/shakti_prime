@@ -5,6 +5,7 @@ import {
   ProjectVisitsInput,
   SUBSIDY_VISIT_STAGES,
   SubsidyVisitStageSchema,
+  VisitCancelCheckDto,
   VisitContactDto,
   VisitsToComeDto,
   type ProjectVisitDto,
@@ -179,6 +180,33 @@ export async function visitsToCome(
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
   }
   return VisitsToComeDto.parse(row);
+}
+
+/**
+ * Whether the customer would be told on WhatsApp of a visit of the project cancelled now: what the
+ * question before a cancel says, by the queue's own rules (`app.visit_cancel_check()`). For a person
+ * who books the company's visits or runs its projects, never an agent; it names no customer and no
+ * number, so it asks for neither right. A project of another company is not found.
+ */
+export async function visitCancelCheck(
+  ctx: VisitReadContext,
+  rawInput: unknown,
+): Promise<VisitCancelCheckDto> {
+  const input = parseQueryInput(ProjectVisitsInput, rawInput, 'projects.visits.cancel_check');
+  if (isAgent(ctx.principal)) {
+    throw new DomainError('forbidden', 'a visit is cancelled by people, not agents');
+  }
+  if (!hasGrant(ctx.principal.permissions, 'projects.schedule.write', 'entity')) {
+    checkPermission(ctx.principal, 'projects.write', 'entity');
+  }
+  requireCompany(ctx, input.entityId);
+  const [row] = (await ctx.tx.execute(
+    sql`select app.visit_cancel_check(${input.entityId}::smallint, ${input.projectId}::uuid) as answer`,
+  )) as unknown as { answer: string | null }[];
+  if (row?.answer == null) {
+    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  }
+  return VisitCancelCheckDto.parse(row);
 }
 
 /**

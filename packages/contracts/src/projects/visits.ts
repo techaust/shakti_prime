@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { WhatsAppMilestoneOutcomeSchema } from '../whatsapp';
 import { ProposeSlotInput } from './schedule';
 
 /**
@@ -175,3 +176,20 @@ export const VisitCancelledPayload = z
   })
   .strict();
 export type VisitCancelledPayload = z.infer<typeof VisitCancelledPayload>;
+
+/**
+ * Whether the customer would be told on WhatsApp of a project's confirmed visit cancelled now, as
+ * the queue would answer (`app.visit_cancel_check()`): `queued`, or why not, and nothing else of
+ * them. What the question before a cancel says.
+ */
+export const VisitCancelAnswerSchema = WhatsAppMilestoneOutcomeSchema.extract([
+  'queued',
+  'not_mapped',
+  'held',
+  'no_chat',
+  'opted_out',
+  'no_consent',
+]);
+export type VisitCancelAnswer = z.infer<typeof VisitCancelAnswerSchema>;
+export const VisitCancelCheckDto = z.object({ answer: VisitCancelAnswerSchema }).strict();
+export type VisitCancelCheckDto = z.infer<typeof VisitCancelCheckDto>;
