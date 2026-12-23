@@ -476,5 +476,6 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | The phone's journeys, whole, on a fresh seed | 528 passed, 38 skipped (other sizes' own), 10 failed: 9 of `leave-guard` and 1 of `shell`, all in how the test went, not in the app. Mended; both files pass whole |
 | The desktop-light journeys, whole, on the fresh seed before, on `4c5742eee` | 559 passed, 11 skipped, 6 failed; each mended and passed since, `/leads` among them on the fresh seed |
 | The dispatch journeys the seat asked about | pass on a fresh seed, on desktop light and the phone |
+| `pnpm test:security`, the web part again, on `744b4c0aa` (the database the phone's journeys had used) | 832 passed, 3 skipped. The db and domain parts were not run again: nothing under `packages/db`, `packages/domain` or `packages/contracts` changed after their run |
 
 ## Review
