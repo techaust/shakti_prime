@@ -3,7 +3,12 @@
 // amounts arrive computed by the tax engine (`getPurchaseOrder`), and are only placed and formatted.
 
 import type { StatusTone } from '@shakti/ui';
-import type { PurchaseOrderApprovalHold, PurchaseOrderState } from '@shakti/contracts';
+import type {
+  PurchaseOrderApprovalHold,
+  PurchaseOrderDto,
+  PurchaseOrderState,
+  PurchaseOrderWithRatesDto,
+} from '@shakti/contracts';
 import { PURCHASE_ORDER_PRINTED_STATES } from './contract-values';
 
 /** The badge tone of each state. */
@@ -55,18 +60,19 @@ export interface OrderActions {
 
 /**
  * The actions the order sheet offers: each also checked again by its command. Approve is offered
- * only when nothing in `holds` (the approval's own refusals) keeps the person from it.
+ * only when `holds` (the approval's own refusals) was answered and names nothing; it is undefined
+ * for a reader of the order without its rates, who could be told no total.
  */
 export function orderActions(
   state: PurchaseOrderState,
   powers: OrderPowers,
   approvedAt: string | null = null,
-  holds: readonly PurchaseOrderApprovalHold[] = [],
+  holds?: readonly PurchaseOrderApprovalHold[],
 ): OrderActions {
   return {
     pdf: purchaseOrderPrints(state, approvedAt) && powers.readsRates,
     edit: state === 'draft' && powers.canWrite,
-    approve: state === 'draft' && powers.canApprove && holds.length === 0,
+    approve: state === 'draft' && powers.canApprove && holds?.length === 0,
     send: state === 'approved' && powers.canWrite,
     receive: (state === 'sent' || state === 'partially_received') && powers.canReceive,
     cancel: (state === 'draft' || state === 'approved' || state === 'sent') && powers.canWrite,
@@ -85,16 +91,36 @@ export type ApprovalNote = 'needsRates' | 'needsOther' | 'needsExecutive' | 'nee
 export function approvalNotes(
   state: PurchaseOrderState,
   powers: Pick<OrderPowers, 'canWrite' | 'canApprove'>,
-  holds: readonly PurchaseOrderApprovalHold[],
+  holds: readonly PurchaseOrderApprovalHold[] | undefined,
 ): ApprovalNote[] {
   if (state !== 'draft') return [];
-  if (!powers.canApprove) return powers.canWrite ? ['needsApprover'] : [];
+  if (!powers.canApprove || holds === undefined) return powers.canWrite ? ['needsApprover'] : [];
   const notes: ApprovalNote[] = [];
   if (holds.includes('po_lines_incomplete')) notes.push('needsRates');
   // Above the limit only an Executive approves, whoever drafted it.
   if (holds.includes('po_approval_limit')) notes.push('needsExecutive');
   else if (holds.includes('po_self_approval')) notes.push('needsOther');
   return notes;
+}
+
+/** What the question before Approve or Mark sent names; the total is null for no reader of rates. */
+export interface OrderQuestion {
+  vendorName: string;
+  total: string | null;
+}
+
+/** The question for the order as it was just read; undefined when it can no longer be done. */
+export function orderQuestion(
+  kind: 'approve' | 'sent',
+  order: PurchaseOrderDto | PurchaseOrderWithRatesDto,
+): OrderQuestion | undefined {
+  const rated = 'totals' in order ? order : undefined;
+  const open =
+    kind === 'sent'
+      ? order.state === 'approved'
+      : order.state === 'draft' && rated?.approvalHolds.length === 0;
+  if (!open) return undefined;
+  return { vendorName: order.vendorName, total: rated?.totals?.grandTotal ?? null };
 }
 
 const THOUSANDTHS = /^(\d{1,9})(?:\.(\d{1,3}))?$/;

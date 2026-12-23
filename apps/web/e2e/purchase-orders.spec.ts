@@ -5,6 +5,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  showCompany,
   signedInAs,
   snap,
   test,
@@ -243,8 +244,34 @@ test.describe('as the Executive of every company', () => {
     await asked.getByRole('button', { name: 'Not now' }).click();
     await expect(approve).toBeFocused();
     await expect(page.getByText('Draft', { exact: true })).toBeVisible();
-    // A double press approves once: the second finds the button held.
+    // The order changes in another tab while this one is open: the question names what it is now.
+    const other = await page.context().newPage();
+    await other.goto(`${new URL(page.url()).pathname}/edit`);
+    await (await hydrated(other.getByLabel('Quantity'))).fill('400');
+    await other.getByRole('button', { name: 'Save changes' }).click();
+    await expect(other.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+    await other.close();
     await approve.click();
+    await expect(asked.getByText('for ₹34,220.00 with GST')).toBeVisible();
+    await expect(asked.getByText('The order changed while this page was open.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await asked.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByRole('main')).toContainText('₹34,220.00');
+
+    // A refusal whose answer never comes is not shown again as a new one.
+    await approve.click();
+    await expect(asked.getByText('The order changed while this page was open.')).toHaveCount(0);
+    await page.route('**/procurement/orders/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    );
+    await asked.getByRole('button', { name: 'Approve order' }).click();
+    await expect(asked.getByRole('alert')).toBeVisible();
+    await asked.getByRole('button', { name: 'Not now' }).click();
+    await page.unroute('**/procurement/orders/**');
+    await approve.click();
+    await expect(asked.getByText('for ₹34,220.00 with GST')).toBeVisible();
+    await expect(asked.getByRole('alert')).toHaveCount(0);
+    // A double press approves once: the second finds the button held.
     await asked.getByRole('button', { name: 'Approve order' }).dblclick();
     await expect(asked).toHaveCount(0);
     await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
@@ -253,7 +280,7 @@ test.describe('as the Executive of every company', () => {
     await sent.click();
     const marking = page.getByRole('dialog', { name: /^Mark purchase order .* sent$/ });
     await expect(marking.getByText(SNAPSHOT_VENDORS.cables)).toBeVisible();
-    await expect(marking.getByText('₹8,555.00')).toBeVisible();
+    await expect(marking.getByText('₹34,220.00')).toBeVisible();
     await expectNoAxeViolations(page);
     await marking.getByRole('button', { name: 'Mark sent' }).dblclick();
     await expect(marking).toHaveCount(0);
@@ -263,6 +290,55 @@ test.describe('as the Executive of every company', () => {
     await expect(
       page.getByRole('group', { name: /^Actions for purchase order / }).locator(':focus'),
     ).toHaveCount(1);
+  });
+});
+
+test.describe('as the Executive who narrows the top bar while writing an order', () => {
+  test.use(signedInAs('executive'));
+
+  test('saves it once for the company the top bar shows, and is told when it has moved on', async ({
+    page,
+  }) => {
+    await page.goto('/procurement/orders/new');
+    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
+    await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
+    await page.getByLabel('Quantity').fill('10');
+    await page.getByLabel('Rate before GST').fill('72.50');
+    await showCompany(page, 'Shakti Supreme');
+    await expect(page.getByLabel('Company', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Quantity')).toHaveValue('10');
+
+    // The order's sheet is slow to open: Save stays held, so a second press makes no second draft.
+    let open: () => void = () => undefined;
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    await page.route(/\/procurement\/orders\/[0-9a-f-]{36}/, async (route) => {
+      await opened;
+      await route.continue();
+    });
+    const save = page.getByRole('button', { name: 'Save draft' });
+    await save.click();
+    await expect(page.getByText(/^Purchase order .* saved as a draft\.$/)).toBeVisible();
+    await expect(save).toBeDisabled();
+    open();
+    await expect(page.getByRole('heading', { name: /^Purchase order SS\// })).toBeVisible();
+
+    // Approved in another tab meanwhile: no question is asked, and the sheet shows where it stands.
+    const approve = await hydrated(page.getByRole('button', { name: 'Approve', exact: true }));
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await (await hydrated(other.getByRole('button', { name: 'Approve', exact: true }))).click();
+    await other.getByRole('dialog').getByRole('button', { name: 'Approve order' }).click();
+    await expect(other.getByText('Approved', { exact: true }).first()).toBeVisible();
+    await other.close();
+    await approve.click();
+    await expect(page.getByText('This order changed while the page was open.')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
+    await expect(approve).toHaveCount(0);
   });
 });
 

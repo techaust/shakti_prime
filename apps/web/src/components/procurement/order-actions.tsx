@@ -14,26 +14,34 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import type { PurchaseOrderDto, PurchaseOrderWithRatesDto } from '@shakti/contracts';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import {
-  approvePurchaseOrder,
   cancelPurchaseOrder,
   closePurchaseOrder,
+  getPurchaseOrder,
   requestPurchaseOrderPdf,
   sendPurchaseOrder,
 } from '../../actions/purchase-orders';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { waitForFile } from '../files/wait-for-file';
-import { formatRupees } from '../../screens/format';
-import type { ApprovalNote, OrderActions as Allowed } from '../../screens/purchase-orders';
+import {
+  orderQuestion,
+  type ApprovalNote,
+  type OrderActions as Allowed,
+} from '../../screens/purchase-orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
-import { ConfirmDialog } from './confirm-dialog';
+import { useCommand, useQuery } from '../screens/use-command';
+import type { AskedOrder } from './order-confirm';
+
+/** Loads when it first asks, so the sheet carries none of its code until then. */
+const OrderConfirm = dynamic(() => import('./order-confirm').then((m) => m.OrderConfirm));
 
 /** One of the vendor's people with an email address, whom the order may be emailed to. */
 export interface EmailContact {
@@ -47,7 +55,7 @@ export interface EmailContact {
  * one of the vendor's people (the PDF goes by the mailer) or mark sent by hand, receive
  * goods, cancel or close with a reason, change a draft; and, for a reader of rates, download its
  * PDF once it prints (from its approval on), as the render worker stored it. Approve and Mark sent
- * ask first, naming the vendor and, to a reader of rates, the total; a draft the person may not
+ * read the order again and ask first, naming the vendor and, to a reader of rates, the total; a draft the person may not
  * approve says who can. Each command checks again; the screen reloads with what the order now is.
  */
 export function OrderActionsBar({
@@ -72,11 +80,11 @@ export function OrderActionsBar({
 }) {
   const t = useTranslations('procurement.orderActions');
   const router = useRouter();
-  const approve = useCommand(approvePurchaseOrder);
-  const send = useCommand(sendPurchaseOrder);
   const [reasonFor, setReasonFor] = useState<'cancel' | 'close' | undefined>();
   const [emailing, setEmailing] = useState(false);
-  const [confirming, setConfirming] = useState<'approve' | 'sent' | undefined>();
+  const [confirming, setConfirming] = useState<AskedOrder | undefined>();
+  const reread = useQuery<PurchaseOrderDto | PurchaseOrderWithRatesDto>();
+  const [askingFor, setAskingFor] = useState<'approve' | 'sent' | undefined>();
   const { bar, acted } = useKeptPlace(allowed);
   const approveButton = useRef<HTMLButtonElement>(null);
   const sentButton = useRef<HTMLButtonElement>(null);
@@ -93,7 +101,6 @@ export function OrderActionsBar({
       mounted.current = false;
     };
   }, []);
-  const confirmed = confirming === 'approve' ? approve : send;
 
   /**
    * Download PDF: the render worker prints the order's PDF on approval, so it is usually stored
@@ -125,23 +132,28 @@ export function OrderActionsBar({
     });
   }
 
-  const done = (message: string) => () => {
-    toast.success(message);
-    acted();
-    setConfirming(undefined);
-    router.refresh();
-  };
-
-  function confirm() {
-    if (confirming === 'approve') {
-      approve.run({ purchaseOrderId: orderId }, done(t('approved', { number: poNo })));
-    } else {
-      send.run({ purchaseOrderId: orderId, via: 'by_hand' }, done(t('sent', { number: poNo })));
-    }
+  /**
+   * Reads the order again before it asks, so the question names the present vendor and total. An
+   * order that can no longer be approved or sent is shown as it stands, with no question.
+   */
+  function ask(kind: 'approve' | 'sent') {
+    setAskingFor(kind);
+    reread.load(
+      () => getPurchaseOrder({ purchaseOrderId: orderId }),
+      (order) => {
+        const question = orderQuestion(kind, order);
+        if (question === undefined) {
+          toast.error(t('movedOn'));
+          acted();
+          router.refresh();
+          return;
+        }
+        const changed = question.vendorName !== vendorName || question.total !== total;
+        setConfirming({ ...question, kind, changed });
+        if (changed) router.refresh();
+      },
+    );
   }
-
-  // The total is named only to a person who reads rates; anyone else is named the vendor alone.
-  const about = { vendor: vendorName, total: total === null ? '' : formatRupees(total) };
 
   return (
     <div className="flex flex-col gap-3">
@@ -155,8 +167,9 @@ export function OrderActionsBar({
         {allowed.approve ? (
           <Button
             ref={approveButton}
+            pending={reread.pending && askingFor === 'approve'}
             onClick={() => {
-              setConfirming('approve');
+              ask('approve');
             }}
           >
             {t('approve')}
@@ -176,8 +189,9 @@ export function OrderActionsBar({
           <Button
             variant={emailContacts.length > 0 ? 'secondary' : 'primary'}
             ref={sentButton}
+            pending={reread.pending && askingFor === 'sent'}
             onClick={() => {
-              setConfirming('sent');
+              ask('sent');
             }}
           >
             {t('markSent')}
@@ -232,6 +246,7 @@ export function OrderActionsBar({
           {t(note)}
         </p>
       ))}
+      <FailureMessage failure={reread.failure} />
       {pdf.failure === undefined ? null : <FailureMessage failure={pdf.failure} />}
       {pdfSlow ? (
         <p role="status" className="text-text-muted text-sm">
@@ -239,25 +254,20 @@ export function OrderActionsBar({
         </p>
       ) : null}
       {confirming === undefined ? null : (
-        <ConfirmDialog
-          title={t(confirming === 'approve' ? 'approveTitle' : 'sentTitle', { number: poNo })}
-          intro={t(
-            confirming === 'approve'
-              ? 'approveIntro'
-              : total === null
-                ? 'sentIntro'
-                : 'sentIntroTotal',
-            about,
-          )}
-          confirm={t(confirming === 'approve' ? 'approveConfirm' : 'markSent')}
-          pending={confirmed.pending}
-          failure={confirmed.failure}
+        <OrderConfirm
+          orderId={orderId}
+          poNo={poNo}
+          asked={confirming}
           returnFocusTo={() => [
-            confirming === 'approve' ? approveButton.current : sentButton.current,
+            confirming.kind === 'approve' ? approveButton.current : sentButton.current,
           ]}
-          onConfirm={confirm}
           onClose={() => {
             setConfirming(undefined);
+          }}
+          onDone={() => {
+            acted();
+            setConfirming(undefined);
+            router.refresh();
           }}
         />
       )}

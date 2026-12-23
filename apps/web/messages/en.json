@@ -667,7 +667,7 @@
     "po_self_approval": "You drafted this purchase order, so someone else must approve it.",
     "po_lines_incomplete": "Every line needs its rate, and its item a GST rate, before the order is approved.",
     "po_lines_missing": "Add at least one line to the purchase order.",
-    "po_approval_limit": "This order’s total with GST is above your approval limit. An Executive must approve it.",
+    "po_approval_limit": "This order’s total with GST is at or above your approval limit. An Executive must approve it.",
     "goods_receipt_line_unknown": "One of the lines is not on this purchase order. Refresh the page and try again.",
     "goods_receipt_over_order": "More is entered than the order still expects. Check the quantity received.",
     "goods_receipt_bin_unusable": "Choose a receiving, storage or quarantine bin at the order’s hub.",
@@ -9068,9 +9068,11 @@
       "sentIntroTotal": "This order is to {vendor}, for {total} with GST. Mark it sent once the vendor has it. No email goes from here.",
       "needsRates": "Every line needs its rate, and its item a GST rate, before this order can be approved.",
       "needsOther": "You drafted this order, so someone else must approve it: an Executive, or another person who may approve purchase orders.",
-      "needsExecutive": "This order’s total with GST is above your approval limit, so an Executive must approve it.",
+      "needsExecutive": "This order’s total with GST is at or above your approval limit, so an Executive must approve it.",
       "needsApprover": "An Executive, or another person who may approve purchase orders, must approve this order before it goes to the vendor.",
-      "bar": "Actions for purchase order {number}"
+      "bar": "Actions for purchase order {number}",
+      "changed": "The order changed while this page was open. Check its lines before you go on.",
+      "movedOn": "This order changed while the page was open. The page now shows where it stands."
     },
     "orderForm": {
       "createTitle": "New purchase order",
@@ -9653,7 +9655,7 @@
         "cancel": {
           "open": "Cancel count",
           "title": "Cancel this count",
-          "intro": "Nothing will move. Counters can no longer count it.",
+          "intro": "Nothing will move. Counters can no longer count it, and anything already counted is lost.",
           "reason": "Reason",
           "reasonHelper": "3 to 300 characters.",
           "reasonInvalid": "Write 3 to 300 characters.",
@@ -9662,7 +9664,8 @@
         }
       },
       "cancelCount": "Cancel count",
-      "cancelFor": "Cancel count: {hub}"
+      "cancelFor": "Cancel count: {hub}",
+      "cancelMovedOn": "This count is no longer waiting to start. The list now shows where it stands."
     }
   },
   "warranty": {

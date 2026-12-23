@@ -4,6 +4,7 @@ import type {
   HubDto,
   ItemDto,
   StockCountPageDto,
+  StockCountReviewDto,
   StockCountRowDto,
   StockCountScope,
   StockCountState,
@@ -31,7 +32,11 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
-import { listStockCounts, startStockCount } from '../../../actions/stock-counts';
+import {
+  getStockCountReview,
+  listStockCounts,
+  startStockCount,
+} from '../../../actions/stock-counts';
 import { STOCK_COUNT_SCOPES, STOCK_COUNT_STATES } from '../../../screens/contract-values';
 import { formatDateTime } from '../../../screens/format';
 import { countHref, countReviewHref, countStateTone } from '../../../screens/stock-counts';
@@ -75,6 +80,8 @@ export function CountsScreen({
   const startButton = useRef<HTMLButtonElement>(null);
   const [cancelling, setCancelling] = useState<StockCountRowDto | undefined>();
   const cancelButtons = useFocusTargets<string>();
+  const reread = useQuery<StockCountReviewDto>();
+  const [checking, setChecking] = useState<string | undefined>();
   const { load, pending, failure } = useQuery<StockCountPageDto>();
   const ids = Object.keys(companies).map(Number);
 
@@ -100,6 +107,23 @@ export function CountsScreen({
       (page) => {
         setRows((current) => [...current, ...page.items]);
         setNextCursor(page.nextCursor);
+      },
+    );
+  }
+
+  /** Reads the count again before it asks: one that has started since is shown so, not cancelled. */
+  function askToCancel(row: StockCountRowDto) {
+    setChecking(row.id);
+    reread.load(
+      () => getStockCountReview(row.entityId, { countId: row.id }),
+      ({ count }) => {
+        if (count.state === 'open') {
+          setCancelling(row);
+          return;
+        }
+        setRows((current) => current.map((r) => (r.id === row.id ? count : r)));
+        toast.error(t('cancelMovedOn'));
+        startButton.current?.focus();
       },
     );
   }
@@ -160,8 +184,9 @@ export function CountsScreen({
               size="sm"
               variant="secondary"
               aria-label={t('cancelFor', { hub: r.hubName })}
+              pending={reread.pending && checking === r.id}
               onClick={() => {
-                setCancelling(r);
+                askToCancel(r);
               }}
             >
               {t('cancelCount')}
@@ -216,7 +241,7 @@ export function CountsScreen({
           </Button>
         </div>
       </form>
-      <FailureMessage failure={failure} />
+      <FailureMessage failure={failure ?? reread.failure} />
       <DataGrid
         caption={t('caption')}
         columns={columns}
