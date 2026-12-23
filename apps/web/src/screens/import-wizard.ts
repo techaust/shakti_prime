@@ -34,6 +34,7 @@ export const JOB_STATE_TONE: Record<ImportJobState, StatusTone> = {
   committed: 'success',
   rolled_back: 'neutral',
   failed: 'danger',
+  discarded: 'neutral',
 };
 
 /** How a row's state looks in the check step's grid. */
@@ -578,7 +579,7 @@ export function initialRowView(
 ): RowView {
   if (job.state === 'failed') return 'valid';
   if (job.state === 'committed') return 'committed';
-  if (job.state === 'rolled_back') return 'all';
+  if (job.state === 'rolled_back' || job.state === 'discarded') return 'all';
   return job.invalidRows > 0 ? 'attention' : 'all';
 }
 

@@ -672,6 +672,7 @@
     "purchase_order_not_draft": "Only a draft purchase order can be changed.",
     "purchase_order_not_open": "Goods can be received only against a purchase order that has been sent.",
     "purchase_order_transition_not_allowed": "This purchase order cannot do that now. Refresh the page to see where it stands.",
+    "import_job_transition_not_allowed": "This import cannot do that now. Refresh the page to see where it stands.",
     "purchase_order_number_taken": "That purchase order number was just taken. Try again.",
     "po_self_approval": "You drafted this purchase order, so someone else must approve it.",
     "po_lines_incomplete": "Every line needs its rate, and its item a GST rate, before the order is approved.",
@@ -2998,6 +2999,7 @@
       "importCommit": "Import started",
       "importCommitBatch": "Import rows added",
       "importRollback": "Import undone",
+      "importDiscard": "Import thrown away",
       "importFail": "Import stopped after its last try",
       "deadLetterReplay": "Held update sent again",
       "viewSave": "Saved a list view",
@@ -3448,6 +3450,7 @@
       "importCommitted": "Import finished",
       "importFailed": "Import stopped",
       "importRolledBack": "Import undone",
+      "importDiscarded": "Import thrown away",
       "deliveryCheckRequested": "Delivery check sent",
       "fileUploaded": "File uploaded",
       "priceListCreated": "Price list started",
@@ -3652,6 +3655,7 @@
       "committedRows": "Rows added",
       "batches": "Groups of rows",
       "rolledBackRows": "Rows undone",
+      "clearedRows": "Rows cleared",
       "archived": "Leads removed",
       "kept": "Customers kept because they are in use",
       "failedBatch": "Group that stopped",
@@ -5195,7 +5199,8 @@
       "committing": "Adding",
       "committed": "Added",
       "rolled_back": "Undone",
-      "failed": "Stopped"
+      "failed": "Stopped",
+      "discarded": "Thrown away"
     },
     "formerMember": "A former team member",
     "fileSize": {
@@ -5366,6 +5371,8 @@
       "intro": "{kind, select, leads {{count, plural, one {{shown} lead was added from this file.} other {{shown} leads were added from this file.}}} accounts {{count, plural, one {{shown} customer was added from this file, or matched to a customer already in your list.} other {{shown} customers were added from this file, or matched to customers already in your list.}}} installed_base {{count, plural, one {{shown} serial was added to its customer from this file.} other {{shown} serials were added to their customers from this file.}}} items {{count, plural, one {{shown} item was added or changed from this file.} other {{shown} items were added or changed from this file.}}} pin_codes {{count, plural, one {{shown} post office was added or corrected from this file.} other {{shown} post offices were added or corrected from this file.}}} vendors {{count, plural, one {{shown} vendor was added or updated from this file.} other {{shown} vendors were added or updated from this file.}}} opening_stock {{count, plural, one {Stock was added from {shown} row of this file.} other {Stock was added from {shown} rows of this file.}}} other {{count, plural, one {{shown} row was added from this file.} other {{shown} rows were added from this file.}}}}",
       "rolledBackTitle": "Import undone",
       "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay. The vendors it updated have their earlier details back, except any changed or archived since.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
+      "discardedTitle": "Import thrown away",
+      "discardedIntro": "Nothing was added from this file, so no list changed. The details in its rows are cleared, and the uploaded copy of the file is deleted soon after. Your own file stays on your computer.",
       "another": "Start another import",
       "rollback": "Undo this import",
       "viewAdded": "{kind, select, leads {See the leads} accounts {See the customers} vendors {See the vendors} opening_stock {See the stock} installed_base {See the customers} items {See the catalogue} pin_codes {See the PIN codes} other {See what was added}}"

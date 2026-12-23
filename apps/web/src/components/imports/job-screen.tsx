@@ -73,7 +73,8 @@ export function JobScreen({
     (job.state === 'uploaded' || job.state === 'mapped' || job.state === 'previewed');
   const suggested = reconciliation?.suggested ?? 0;
   // Nothing has happened to a row until adding starts: the check step shows its counts only.
-  const happened = job.state !== 'previewed' && !isCommitting(job.state);
+  const happened =
+    job.state !== 'previewed' && job.state !== 'discarded' && !isCommitting(job.state);
   const mapping = !purgedOpen && (job.state === 'uploaded' || remapping);
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -89,7 +90,9 @@ export function JobScreen({
             })}
           </p>
         </div>
-        <ImportSteps state={mapping ? 'uploaded' : job.state} />
+        {job.state === 'discarded' ? null : (
+          <ImportSteps state={mapping ? 'uploaded' : job.state} />
+        )}
       </div>
 
       <PrivacyNotes job={job} />

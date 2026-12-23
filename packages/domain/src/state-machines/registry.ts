@@ -43,6 +43,8 @@ import { incentiveAccrualMachine } from './machines/incentive-accrual';
 import { voiceCommandMachine } from './machines/voice-command';
 // J11 handover, warranty and the CMC register
 import { cmcMachine } from './machines/cmc';
+// vs-buying: throwing an import away
+import { importJobMachine } from './machines/import-job';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -99,6 +101,8 @@ export const MACHINES: readonly AnyMachine[] = [
   stockReturnMachine,
   // J11 handover, warranty and the CMC register
   cmcMachine,
+  // vs-buying: throwing an import away
+  importJobMachine,
 ];
 
 /**
@@ -165,6 +169,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'cmc',
   // F3 field jobs in the app
   'survey',
+  // vs-buying: throwing an import away
+  'import_job',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

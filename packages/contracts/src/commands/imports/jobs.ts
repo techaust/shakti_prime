@@ -355,6 +355,13 @@ export type CommitImportBatchInput = z.infer<typeof CommitImportBatchInput>;
 export const RollbackImportJobInput = z.object(JobRef).strict();
 export type RollbackImportJobInput = z.infer<typeof RollbackImportJobInput>;
 
+/**
+ * `imports.job.discard` (vs-buying): an import nothing was added from yet is thrown away, and what
+ * its rows said is cleared in the same transaction.
+ */
+export const DiscardImportJobInput = z.object(JobRef).strict();
+export type DiscardImportJobInput = z.infer<typeof DiscardImportJobInput>;
+
 /** Reads for the import screens. */
 export const GetImportJobInput = z.object(JobRef).strict();
 export type GetImportJobInput = z.infer<typeof GetImportJobInput>;

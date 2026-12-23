@@ -534,6 +534,7 @@ export {
   SET_BASED_MIN_MS,
 } from './commands/imports/commit-job';
 export { rollbackImportJob } from './commands/imports/rollback-job';
+export { discardImportJob } from './commands/imports/discard';
 export { failImportJob } from './commands/imports/fail-job';
 export { maskImportIdentity, recordImportPurgeFailure } from './commands/imports/mask-identity';
 export { purgeImportRows, recordImportFilesDeleted } from './commands/imports/purge';

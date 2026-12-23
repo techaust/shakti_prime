@@ -311,7 +311,7 @@ export function ProgressPanel({
   );
 }
 
-/** A finished job: added, stopped part way, or undone; with the undo where it is allowed. */
+/** A finished job: added, stopped part way, undone or thrown away; with the undo where it is allowed. */
 export function OutcomePanel({
   job,
   batchSize,
@@ -334,6 +334,8 @@ export function OutcomePanel({
       ? t('failed.title')
       : job.state === 'rolled_back'
         ? t('done.rolledBackTitle')
+        : job.state === 'discarded'
+          ? t('done.discardedTitle')
         : t('done.title', { kind });
   const intro =
     job.state === 'failed' ? (
@@ -347,13 +349,19 @@ export function OutcomePanel({
       </>
     ) : job.state === 'rolled_back' ? (
       t('done.rolledBackIntro', { kind })
+    ) : job.state === 'discarded' ? (
+      t('done.discardedIntro')
     ) : (
       t('done.intro', { count: job.committedRows, shown: formatCount(job.committedRows), kind })
     );
 
   return (
     <Panel title={title} intro={intro}>
-      {job.state === 'failed' ? <Progress job={job} /> : <Counts job={job} added />}
+      {job.state === 'failed' ? (
+        <Progress job={job} />
+      ) : job.state === 'discarded' ? null : (
+        <Counts job={job} added />
+      )}
       <Actions>
         {canRollBack(job.state) ? (
           <Button

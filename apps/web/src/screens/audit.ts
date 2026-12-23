@@ -199,6 +199,8 @@ const ACTIONS = {
   'imports.job.commit': 'importCommit',
   'imports.job.commit_batch': 'importCommitBatch',
   'imports.job.rollback': 'importRollback',
+  // vs-buying
+  'imports.job.discard': 'importDiscard',
   'imports.job.fail': 'importFail',
   'imports.job.mask_identity': 'importIdentityCheck',
   'imports.purge.record_failure': 'importPurgeFailed',
@@ -618,6 +620,8 @@ const EVENT_NAMES = {
   'imports.job.committed': 'importCommitted',
   'imports.job.failed': 'importFailed',
   'imports.job.rolled_back': 'importRolledBack',
+  // vs-buying
+  'imports.job.discarded': 'importDiscarded',
   'platform.probe.requested': 'deliveryCheckRequested',
   'files.file.uploaded': 'fileUploaded',
   'print.document.requested': 'documentRequested',
@@ -1230,6 +1234,8 @@ const FIELD_KINDS = [
   ['committedRows', 'number'],
   ['batches', 'number'],
   ['rolledBackRows', 'number'],
+  // vs-buying
+  ['clearedRows', 'number'],
   ['archived', 'number'],
   ['kept', 'number'],
   ['failedBatch', 'number'],
