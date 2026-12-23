@@ -156,6 +156,7 @@ import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
 import { loadConvertingTeam } from '../../src/queries/crm/converting-team';
 import { listChats } from '../../src/queries/messaging/chats';
+import { listLeadPeople } from '../../src/queries/crm/lead-people';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import { openLeadsByPerson, openLeadsByStage } from '../../src/queries/crm/open-leads';
 import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
@@ -836,6 +837,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // WhatsApp (W1): /messages, a customer's chats, one chat, Integration Health's counts and the
   // messaging worker's facts (the platform's definer).
   listWaitingThreads: (ctx) => listWaitingThreads(ctx, { limit: 25 }),
+  listLeadPeople: (ctx) => listLeadPeople(ctx, { entityId: ctx.entityIds[0] ?? 1 }),
   // Every chat, with how many wait: the widest of the list's three views.
   listChats: (ctx) =>
     listChats(ctx.principal, (_, read) => read(ctx), { view: 'all' }, new Date(NOW)),
