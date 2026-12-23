@@ -65,7 +65,6 @@ export function useLeaveGuard(unsaved: boolean): {
     const address = () => window.location.href.split('#')[0];
     const page = address();
     let home = place();
-    let away = false;
     const listeners = new AbortController();
     const { signal } = listeners;
 
@@ -73,15 +72,13 @@ export function useLeaveGuard(unsaved: boolean): {
       HISTORY_MOVE,
       (event) => {
         if (part.givenUp || event.defaultPrevented) return;
+        event.preventDefault();
         if (address() === page) {
-          // Returned: the router never heard that the page was left. Or a jump within the page.
-          if (away) event.preventDefault();
-          else home = place();
-          away = false;
+          // Returned, which the router need not hear, as it never heard the page was left; or moved
+          // to another place on it.
+          home = place();
           return;
         }
-        event.preventDefault();
-        away = true;
         // Without the Navigation API Forward cannot be told from Back, so it is taken for it.
         const by = place() - home || -1;
         window.history.go(-by);
