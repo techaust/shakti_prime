@@ -5,9 +5,9 @@
 | Branch | `feat/vs-assistants` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; cut out of vs-insight on seat 12 (lane 742) |
-| State | brief confirmed, not started |
-| Next step | the lead opens the early check once the slices of "Needs" are on `main`; one question stays with the owner (point 16) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; cut out of vs-insight on seat 12 (lane 742); the early check on seat 14 (lane 767), Opus 5.6 at high |
+| State | early check being built (lane 767, seat 14, 23-12-2026) |
+| Next step | the reads of the early check, then the lead reads them; one question stays with the owner (point 16) |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings the Agent Inbox, Ask, Talk to Shakti, Files and the Playbook to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js`, `pages/insight.css` and `pages/rest.js` (its Talk, recording and Add a file pages) with the reports of the lanes `insight` and `rest`, and the audit's `home` and `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F, `public-knowledge` PK). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -120,6 +120,35 @@ The owner approved the design on 23-12-2026. This slice brings the Agent Inbox, 
 - `vs-sales`: quotes and orders, the quote form too;
 - `vs-settings`: the assistants' plain names, switches and limits (its part `vs-settings-systems` writes the names with its early check, and owns its own functions of `actions/agents.ts`, whose names stay: borders 12 and 20);
 - `vs-public`, `vs-print`, `vs-field`: nothing shared but `en.json`.
+
+## The reads this area needs (worked out before building, 23-12-2026, seat 14)
+Each point from 10 to 21 was checked against the code at 10fe7acdd. Every read runs under the caller's own sign-in and the read policies that exist; none is a definer, and none joins one company's rows to another's, so the slice stays Tier B. "Today" is what the code has.
+
+| # | Read | Serves | Today | Who may see | Cost |
+|---|---|---|---|---|---|
+| 1 | `listInbox` with a kind (`kind`: an action type, or `routed_work`), a company (`entityId`) and one item (`itemId`) | 11: the filters; the item the address names, when it is past the first 50 | filters by subject and by agent only | unchanged: the item's scope and `decidable()` | three conditions in the same statement |
+| 2 | `listInbox`: what a suggestion would do (`details`) for the two kinds whose card says nothing of it today: the customer details to be saved, and the two leads that may be one | 11: "what will happen", shown as read | `action-types.ts` gives both kinds an empty `summary` | who is offered the item **and** reads the lead; each lead under its own policy | the details from the row already read; the leads by primary key, one statement a page and none without that kind |
+| 3 | `countInboxWaiting`: the open items by company and kind | 11: the groups, the filters and the tab's count | only `countInbox`, which stops at 100 | as the list | one grouped statement over open items |
+| 4 | `listInboxDecided`: the last 30 days | 13 | nothing | the inbox's own scope, and of it what the caller may decide or decided themselves; never another company's or team's | keyset by `done_at`; an index only if the measure asks for one |
+| 5 | `listKnowledgeFiles` by name, kind and company | 18: the filters, and the first of the two groups of the search | the cursor only | unchanged: `knowledge_files_read` | conditions in the same statement |
+| 6 | `readKnowledgeFileText`: a file's passages in order, from a place, without the words each repeats | 18: a file's page, opened at the place found; 15: where a source opens | nothing for a screen; `playbookSourcePassages` is the drafting's | who reads the file, by its company and sensitivity; an archived file gives nothing to anybody | the unique index of file and position |
+| 7 | `getKnowledgeFile` with who added it | 18: the page's facts | the name is not read | a name only to who may change the vault, as the drawing has it; null to everyone else | one more join, by primary key |
+| 8 | `listRulesFromFile`: the Playbook's rules made from a file | 18: "Rules that come from it" | nothing | who may draft rules, of a file they read; each rule under its own policy | the index of the source file |
+| 9 | `countPlaybook`: the rules by state, with the list's type and company | 21: the tabs' counts; how many rules are in force of a kind | nothing | who may draft rules; each rule under its own policy | one grouped count |
+| 10 | `loadPlaybookPeople`: who wrote and who approved one rule | 21: the chosen rule | the screen has ids only | as 9 | two names by primary key |
+| 11 | `listVoiceCommandLinks`: the lead, the customer and the task of the caller's own confirmed requests | 16: Done, with a link to what changed | the card has the lead's id and no customer, and a lead opens on its customer's page; the card's contract is a path of `EVAL_PATHS`, so this is a read of its own | the speaker alone (`voice_commands`' policy); the customer only while they read the lead | by primary key, 20 at most |
+
+**Needs no read:** 10 (names in the catalogue), 12 (`use-held.ts`), 14 (a call's `summary` holds the person it is for, and its item the company), 17, 19 (`getKnowledgeFile` has the text), 20.
+
+**Cannot be read, so the screens must do without:**
+- **Why it is suggested** (11): no agent keeps a reason. What exists is the message a reply answers, the days a step is late, the papers missing and the refusal of an automatic try, all on the card today.
+- **The words of a template to send** (11): `whatsapp_templates` keeps its name, label and blanks, never its text. The card says the template's label.
+- **An Ask source opened at its passage** (15): a stored source is a kind and an id. The position is known only to the tool, and a tool of an agent is not this slice's. The file opens at its start.
+- **A page for an item, a rule or a stage** (15): a source of these opens the list that exists; a rule opens for those who read the Playbook.
+- **Who can approve a rule** (21): the product's words name the Executive already (`knowledge.playbook.intro`), and the seeded grant is theirs. No list of people is read for it.
+- **Read the files again, only those of a filter** (18): `recheckKnowledgeFiles` is an action of the present screen; it takes no filter and is left to the screens stage.
+
+**fix/fu-told-before** adds `visitEnded` to an inbox item and `threadId` and `wroteAgainAt` to the message it answers (read at 70165e936, not finished). Read 1 and 2 keep to other fields and other lines.
 
 ## Report
 
