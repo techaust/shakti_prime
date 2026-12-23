@@ -118,8 +118,8 @@ type Opened = Awaited<ReturnType<typeof twoJobs>>;
 
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 
-/** Back from a job's work, to its job, and from the job, to Today, by their whole names. */
-const BACK = new RegExp(`^${t('jobs.backTo', { place: '' })}`);
+/** The way back above the title, to the job by its customer, and from the job to Today. */
+const BACK = new RegExp(`^${t('jobs.backTo', { place: '(Bhanwar|Kamla|Today)' })}`);
 const back = () => fireEvent.press(screen.getByRole('button', { name: BACK }));
 
 /** Opens a piece of a job's work: under its step when it stands there, else from More. */
