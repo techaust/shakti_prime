@@ -35,27 +35,30 @@ export function PhoneSort({
     (order) => order.columnId === sort?.columnId && order.direction === sort.direction,
   );
   return (
-    <div className="flex min-w-0 items-center gap-2 md:hidden">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:hidden">
       <label htmlFor={id} className="text-text-muted text-body shrink-0 font-medium">
         {label}
       </label>
-      <Select
-        id={id}
-        value={chosen}
-        onChange={(event) => {
-          const order = orders[Number(event.target.value)];
-          onSortChange(
-            order === undefined ? null : { columnId: order.columnId, direction: order.direction },
-          );
-        }}
-      >
-        <option value={-1}>{ownOrder}</option>
-        {orders.map((order, i) => (
-          <option key={`${order.columnId}-${order.direction}`} value={i}>
-            {order.text}
-          </option>
-        ))}
-      </Select>
+      {/* With large text on a small phone the box goes under its name. */}
+      <div className="min-w-0 grow basis-40">
+        <Select
+          id={id}
+          value={chosen}
+          onChange={(event) => {
+            const order = orders[Number(event.target.value)];
+            onSortChange(
+              order === undefined ? null : { columnId: order.columnId, direction: order.direction },
+            );
+          }}
+        >
+          <option value={-1}>{ownOrder}</option>
+          {orders.map((order, i) => (
+            <option key={`${order.columnId}-${order.direction}`} value={i}>
+              {order.text}
+            </option>
+          ))}
+        </Select>
+      </div>
     </div>
   );
 }

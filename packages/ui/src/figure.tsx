@@ -70,7 +70,7 @@ export function Figure({ label, value, comparison, action }: FigureProps) {
 /**
  * Figures side by side, as many to a row as fit; on a phone, one under another. Each is a
  * container, by whose width its number knows when it has to be smaller, and wide enough for
- * thousands of crores at full size.
+ * hundreds of crores at full size.
  */
 export function Figures({ children }: { children: ReactNode }) {
   return (
