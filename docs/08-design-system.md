@@ -129,6 +129,8 @@ The dark values serve the dark high-contrast variant too. Neighbours look differ
 
 ## 5. Layout
 - **App shell:** 240 px sidebar (collapsible to 56 px icons), 48 px top bar with entity switcher, ⌘K search, notifications, Agent Inbox, Talk to Shakti mic, profile. The Agent Inbox is in the top bar (built with the agent runtime, slice AI0); the notifications arrive in Phase 1 with the notification centre (slice N1) and the Talk to Shakti mic in Phase 2 with live voice.
+- **Where a screen stands:** `apps/web/src/nav.ts` lists the screens with their grants, and `apps/web/src/menu.ts` gives each one place: Home, an entry of an area, Reports, the top bar, My work, a line of the settings, or an action. `staffMenu()` cuts it to a person's grants, on the server: at most nine entries make one list, the role's pins first; more stand in areas under the pins. `menu.test.ts` holds the menu each role gets.
+- **Settings:** `/settings` lists what the person's grants open, grouped by what it is about, each line with what it is for; a person with none gets the not-found screen.
 - **Content widths:** forms max 720 px; detail pages max 1200 px; grids and boards full width.
 - **Breakpoints:** `sm` 640, `md` 768, `lg` 1024, `xl` 1280. Below `md` the sidebar becomes a sheet and tables become card lists.
 - **Density modes:** `comfortable` (default) and `compact` (queues, grids). Row heights 40 / 32 px.
