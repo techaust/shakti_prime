@@ -41,12 +41,23 @@ export interface PlainTableFoot {
 }
 
 /** The caller's link or button with the heading's words and the sign of the order. */
-function SortHeading({ header, sort }: { header: ReactNode; sort: ColumnSort }) {
+function SortHeading({
+  header,
+  sort,
+  atEnd,
+}: {
+  header: ReactNode;
+  sort: ColumnSort;
+  atEnd: boolean;
+}) {
   const { by, now } = sort;
   const Sign = now === undefined ? SortableIcon : now.order === 'asc' ? RisingIcon : OpenDownIcon;
   return cloneElement(by, {
     className: join(
-      'hover:text-text inline-flex min-h-6 items-center gap-1 rounded-sm text-left',
+      // High enough to press, and level with the headings that sort nothing.
+      'hover:text-text -my-1 inline-flex min-h-6 items-center gap-1 rounded-sm text-left',
+      // The words stay over their figures.
+      atEnd && 'flex-row-reverse text-right',
       now !== undefined && 'text-text font-semibold',
     ),
     children: (
@@ -86,19 +97,23 @@ function CardOrders<T>({
           key: id,
           'aria-current': now === undefined ? undefined : 'true',
           className: join(
-            'min-h-control-phone inline-flex min-w-0 items-center gap-1 rounded-md border px-3 py-1.5 text-left',
+            'min-h-control-phone min-w-0 rounded-md border px-3 py-1.5 text-left break-words',
             now === undefined
               ? 'border-border-strong bg-surface'
               : 'border-accent bg-accent-soft text-accent-text font-medium',
           ),
           children: (
             <>
-              <span className="min-w-0 break-words">
-                {header}
-                {now === undefined ? null : `, ${now.text}`}
-              </span>
+              {header}
               {now === undefined ? null : (
-                <Sign aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} />
+                <>
+                  {`, ${now.text} `}
+                  {/* In the line of the words, so that large text keeps the button's whole width. */}
+                  <Sign
+                    aria-hidden
+                    className={join(ICON_SIZE.inline, 'inline align-text-bottom')}
+                  />
+                </>
               )}
             </>
           ),
@@ -188,7 +203,7 @@ export function PlainTable<T>({
                   {c.sort === undefined ? (
                     c.header
                   ) : (
-                    <SortHeading header={c.header} sort={c.sort} />
+                    <SortHeading header={c.header} sort={c.sort} atEnd={c.align === 'end'} />
                   )}
                 </th>
               ))}

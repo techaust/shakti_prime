@@ -41,7 +41,7 @@ test('the shared parts in the four themes', async ({ page }) => {
   // Every part in four themes gives axe much to read, as the design preview does.
   test.slow();
   await page.goto('/design?view=parts');
-  await expect(page.getByRole('link', { name: 'Shared parts' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Shared parts', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -399,6 +399,7 @@ test('the search shows the answer to the last words alone, and what to do withou
   ).toBeVisible();
   await box.fill('lost');
   const again = light(page).locator('[popover]').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
   await box.press('Tab');
   await expect(again).toBeFocused();
   await again.press('Enter');
@@ -534,7 +535,7 @@ test('a fold opens by its name and for a link to what is inside', async ({ page 
   await expect(july).toBeHidden();
   await panel.getByRole('link', { name: 'See July 2025' }).press('Enter');
   await expect(july).toBeInViewport();
-  await panel.getByText('Earlier rates').press('Enter');
+  await panel.locator('summary', { hasText: 'Earlier rates' }).press('Enter');
   await expect(july).toBeHidden();
 });
 

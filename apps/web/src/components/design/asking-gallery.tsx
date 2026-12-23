@@ -4,6 +4,7 @@ import { Button, Field, Input } from '@shakti/ui';
 import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { HeldNotice } from '@shakti/ui/held-notice';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
+import { join, roomForButtons } from '@shakti/ui/join';
 import { ListBeside } from '@shakti/ui/list-beside';
 import { PlainTable, type ColumnSort } from '@shakti/ui/plain-table';
 import { Question } from '@shakti/ui/question';
@@ -189,7 +190,7 @@ function HeldReply({ copy }: { copy: AskingCopy }) {
           button.current?.focus();
         }}
       />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={join('flex flex-wrap items-center gap-3', roomForButtons)}>
         <Button
           ref={button}
           variant="secondary"
@@ -218,7 +219,7 @@ function AskingOneThing({ copy }: { copy: AskingCopy }) {
     setAsked(null);
   };
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={join('flex flex-wrap items-center gap-2', roomForButtons)}>
       <Button
         variant="secondary"
         onClick={() => {

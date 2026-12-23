@@ -47,6 +47,8 @@ export function limitBarLayout(values: readonly number[], against: number) {
 }
 
 const percent = (value: number) => `${value.toFixed(2)}%`;
+// An amount broken between its digits reads as another one, so with large text in a small place
+// it gets smaller, by the bar's own width (`cqi`).
 const PART = ['bg-chart-1', 'bg-chart-2'] as const;
 
 /**
@@ -66,10 +68,15 @@ export function LimitBar(props: LimitBarProps) {
   const over = props.limit !== undefined && layout.total > props.limit;
   const met = props.goal !== undefined && layout.total >= props.goal;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="@container flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <span className="min-w-0 font-medium break-words">{label}</span>
-        <span className="text-text-muted text-body-dense min-w-0 tabular-nums">{text}</span>
+        <span
+          className="text-text-muted text-body-dense min-w-0 tabular-nums"
+          style={{ fontSize: 'min(var(--font-body-dense-size), 11cqi)' }}
+        >
+          {text}
+        </span>
       </div>
       <div aria-hidden className="relative forced-color-adjust-none py-0.5">
         <div className="bg-surface-3 relative flex h-2 gap-0.5 overflow-hidden rounded-full">
@@ -95,7 +102,10 @@ export function LimitBar(props: LimitBarProps) {
         ) : null}
       </div>
       {parts === undefined || parts.length < 2 ? null : (
-        <ul className="text-body-dense flex flex-wrap gap-x-4 gap-y-0.5">
+        <ul
+          className="text-body-dense flex flex-wrap gap-x-4 gap-y-0.5"
+          style={{ fontSize: 'min(var(--font-body-dense-size), 9cqi)' }}
+        >
           {parts.map((part, i) => (
             <li key={part.id} className="flex min-w-0 items-baseline gap-1.5">
               <span
