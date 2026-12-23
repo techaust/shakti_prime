@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { SubsidyVisitStageSchema } from './subsidy';
 
 /**
  * The field scheduling board (J5, docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04): crews,
@@ -63,6 +64,15 @@ const assignee = {
   crewId: IdSchema.nullable().default(null),
 };
 
+/**
+ * What a visit is for: a step of the project (`milestoneId`), or, for a PM Surya Ghar project,
+ * which has stages in place of steps, a stage of its subsidy flow (`subsidyStage`). One of the two.
+ */
+const purpose = {
+  milestoneId: IdSchema.nullable().default(null),
+  subsidyStage: SubsidyVisitStageSchema.nullable().default(null),
+};
+
 /** When a visit is: a start before its end, at most `SCHEDULE_SLOT_MAX_HOURS` long. */
 const when = { startsAt: z.iso.datetime(), endsAt: z.iso.datetime() };
 
@@ -83,20 +93,25 @@ function checkVisit(
 }
 
 /**
- * `projects.slot.propose`: a visit to a project's step, by an engineer or a crew. A person or the
- * Orchestrator proposes; nothing is booked until a person confirms (PRJ-04).
+ * `projects.slot.propose`: a visit to a project's step or stage, by an engineer or a crew. A person
+ * or the Orchestrator proposes; nothing is booked until a person confirms (PRJ-04).
  */
 export const ProposeSlotInput = z
   .object({
     entityId: EntityIdSchema,
     projectId: IdSchema,
-    milestoneId: IdSchema,
+    ...purpose,
     ...assignee,
     ...when,
     ...override,
   })
   .strict()
-  .superRefine(checkVisit);
+  .superRefine((v, ctx) => {
+    if ((v.milestoneId === null) === (v.subsidyStage === null)) {
+      ctx.addIssue({ code: 'custom', path: ['milestoneId'], message: 'slot_step_required' });
+    }
+    checkVisit(v, ctx);
+  });
 export type ProposeSlotInput = z.input<typeof ProposeSlotInput>;
 
 /** `projects.slot.confirm`: a proposed visit, checked again for conflicts as it is confirmed. */
@@ -136,7 +151,9 @@ export const ScheduleSlotDto = z
     id: IdSchema,
     entityId: EntityIdSchema,
     projectId: IdSchema,
-    milestoneId: IdSchema,
+    /** The step the visit is for; null when it is for a stage of the subsidy flow. */
+    milestoneId: IdSchema.nullable(),
+    subsidyStage: SubsidyVisitStageSchema.nullable(),
     engineerId: IdSchema.nullable(),
     crewId: IdSchema.nullable(),
     startsAt: z.iso.datetime(),
@@ -300,8 +317,11 @@ export const BoardSlotDto = z
   .object({
     id: IdSchema,
     projectId: IdSchema,
-    milestoneId: IdSchema,
+    milestoneId: IdSchema.nullable(),
+    /** The stage of the subsidy flow the visit is for; null for a step's visit. */
+    subsidyStage: SubsidyVisitStageSchema.nullable(),
     projectNo: z.string(),
+    /** The step's key, or the stage's (`subsidyStage`). */
     stepKey: z.string(),
     /** The Executive's words, or null for a default step (named from the catalogue). */
     stepTitle: z.string().nullable(),
@@ -362,7 +382,10 @@ export const ScheduleBoardDto = z
   .strict();
 export type ScheduleBoardDto = z.infer<typeof ScheduleBoardDto>;
 
-/** The steps waiting for a visit: each project in progress whose current step has none. */
+/**
+ * The steps waiting for a visit: each project in progress whose current step has none, and each
+ * PM Surya Ghar project at a stage with work at the site that has none.
+ */
 export const ScheduleQueueInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScheduleQueueInput = z.input<typeof ScheduleQueueInput>;
 
@@ -370,12 +393,18 @@ export const QueueItemDto = z
   .object({
     projectId: IdSchema,
     projectNo: z.string(),
-    milestoneId: IdSchema,
+    milestoneId: IdSchema.nullable(),
+    /** The stage of the subsidy flow that waits; null when a step does. */
+    subsidyStage: SubsidyVisitStageSchema.nullable(),
+    /** The step's key, or the stage's (`subsidyStage`). */
     stepKey: z.string(),
     stepTitle: z.string().nullable(),
     customerName: z.string().nullable(),
     village: z.string().nullable(),
-    /** When the project last changed: the queue's order, longest waiting first. */
+    /**
+     * When the project last changed, or a PM Surya Ghar project reached its stage: the queue's
+     * order, longest waiting first.
+     */
     waitingSince: z.iso.datetime(),
   })
   .strict();
@@ -449,3 +478,75 @@ export const SlotSuggestionsDto = z
   })
   .strict();
 export type SlotSuggestionsDto = z.infer<typeof SlotSuggestionsDto>;
+
+/**
+ * A project's visits, for its page: what Book a visit is for next, and the visits not cancelled.
+ * Read by whoever reads the project; a person on it alone reads the visits row security lets them.
+ */
+export const ProjectVisitsInput = z
+  .object({ entityId: EntityIdSchema, projectId: IdSchema })
+  .strict();
+export type ProjectVisitsInput = z.input<typeof ProjectVisitsInput>;
+
+export const ProjectVisitDto = z
+  .object({
+    id: IdSchema,
+    subsidyStage: SubsidyVisitStageSchema.nullable(),
+    /** The step's key, or the stage's (`subsidyStage`). */
+    stepKey: z.string(),
+    stepTitle: z.string().nullable(),
+    /** The engineer's or the crew's name; null when the caller does not read it. */
+    who: z.string().nullable(),
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    state: z.enum(['proposed', 'confirmed', 'done']),
+  })
+  .strict();
+export type ProjectVisitDto = z.infer<typeof ProjectVisitDto>;
+
+export const ProjectVisitsDto = z
+  .object({
+    projectId: IdSchema,
+    projectNo: z.string(),
+    /**
+     * What a visit booked now is for: the first open step, or, for a PM Surya Ghar project, its
+     * stage or the next one with work at the site. Null when the project is not in progress or
+     * nothing is left to visit it for. A step already visited is still named: it can be visited again.
+     */
+    next: z
+      .object({
+        milestoneId: IdSchema.nullable(),
+        subsidyStage: SubsidyVisitStageSchema.nullable(),
+        stepKey: z.string(),
+        stepTitle: z.string().nullable(),
+      })
+      .strict()
+      .nullable(),
+    /** The visits proposed or booked whose time has not ended, soonest first. */
+    open: z.array(ProjectVisitDto),
+    /** The visits proposed or booked whose time ended with nothing recorded, oldest first. */
+    passed: z.array(ProjectVisitDto),
+    /** The newest visit recorded as done. */
+    lastDone: ProjectVisitDto.nullable(),
+  })
+  .strict();
+export type ProjectVisitsDto = z.infer<typeof ProjectVisitsDto>;
+
+/**
+ * The customer's main number, for a visit's details: null for a caller who does not read the
+ * project's customer (`crm.account.read`), and `phone` null when no number is saved.
+ */
+export const VisitContactDto = z
+  .object({
+    phone: z
+      .object({
+        e164: z.string(),
+        /** False for a number on the do-not-disturb list, or a customer who asked for no calls. */
+        mayCall: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+  .nullable();
+export type VisitContactDto = z.infer<typeof VisitContactDto>;

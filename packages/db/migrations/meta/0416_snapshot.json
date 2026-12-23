@@ -1,6 +1,6 @@
 {
-  "id": "909d9c70-ca6a-45fe-bc71-10d748a15a77",
-  "prevId": "b269320c-4be0-4c64-a17d-949b69db0ce6",
+  "id": "6a9a2467-2d5d-4e54-8990-1636452f0124",
+  "prevId": "10cd3547-ffe6-4480-a7ad-ada7138e3821",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2534,19 +2534,19 @@
           "name": "lat",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "lng": {
           "name": "lng",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "accuracy_m": {
           "name": "accuracy_m",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "attendance_site_id": {
           "name": "attendance_site_id",
@@ -2850,6 +2850,10 @@
         "attendance_events_accuracy_check": {
           "name": "attendance_events_accuracy_check",
           "value": "\"attendance_events\".\"accuracy_m\" between 0 and 10000"
+        },
+        "attendance_events_geo_check": {
+          "name": "attendance_events_geo_check",
+          "value": "(\"attendance_events\".\"lat\" is not null and \"attendance_events\".\"lng\" is not null and \"attendance_events\".\"accuracy_m\" is not null)\n          or (\"attendance_events\".\"lat\" is null and \"attendance_events\".\"lng\" is null and \"attendance_events\".\"accuracy_m\" is null\n              and \"attendance_events\".\"distance_m\" is null and \"attendance_events\".\"attendance_site_id\" is null)"
         },
         "attendance_events_distance_check": {
           "name": "attendance_events_distance_check",
@@ -42919,12 +42923,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "leave_request_id": {
-          "name": "leave_request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -42953,28 +42951,6 @@
         }
       },
       "indexes": {
-        "unavailability_leave_starts_unique": {
-          "name": "unavailability_leave_starts_unique",
-          "columns": [
-            {
-              "expression": "leave_request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"unavailability\".\"leave_request_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "unavailability_person_starts_idx": {
           "name": "unavailability_person_starts_idx",
           "columns": [
@@ -43070,21 +43046,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "unavailability_leave_request_fk": {
-          "name": "unavailability_leave_request_fk",
-          "tableFrom": "unavailability",
-          "tableTo": "leave_requests",
-          "columnsFrom": [
-            "leave_request_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -43098,10 +43059,6 @@
         "unavailability_time_check": {
           "name": "unavailability_time_check",
           "value": "\"unavailability\".\"ends_at\" > \"unavailability\".\"starts_at\" and \"unavailability\".\"ends_at\" - \"unavailability\".\"starts_at\" <= interval '90 days'"
-        },
-        "unavailability_leave_check": {
-          "name": "unavailability_leave_check",
-          "value": "\"unavailability\".\"leave_request_id\" is null or \"unavailability\".\"kind\" = 'leave'"
         }
       },
       "isRLSEnabled": false

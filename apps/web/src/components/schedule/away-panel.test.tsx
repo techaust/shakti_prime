@@ -1,14 +1,30 @@
 import type { UnavailabilityDto } from '@shakti/contracts';
+import type * as Ui from '@shakti/ui';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { AwayPanel } from './away-panel';
+import { AwayPanel, RemoveDialog } from './away-panel';
 
 vi.mock('../../actions/schedule', () => ({
   recordUnavailability: vi.fn(),
   removeUnavailability: vi.fn(),
 }));
+
+// The dialog's parts draw only inside an open dialog in a browser, so its words are drawn plain here.
+vi.mock('@shakti/ui', async (original) => {
+  const plain = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  return {
+    ...(await original<typeof Ui>()),
+    Dialog: plain,
+    DialogContent: plain,
+    DialogHeader: plain,
+    DialogTitle: plain,
+    DialogDescription: plain,
+    DialogFooter: plain,
+  };
+});
 
 // The list of time away, rendered with the catalogue: that of an approved leave is named so, reads
 // to the end of its last day and has no Remove, while a scheduler's own keeps it.
@@ -57,5 +73,22 @@ describe('the list of time away', () => {
     expect(html).toContain('>Leave</td>');
     expect(html).toContain('>08-04-2036 23:59</time>');
     expect(html).toContain(REMOVE);
+  });
+});
+
+describe('the question before a time away is removed', () => {
+  it('reads to the last day of one that ends at midnight', () => {
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+        <RemoveDialog
+          entityId={1}
+          item={away({ approvedLeave: false })}
+          person="Ravi Meena"
+          onClose={() => undefined}
+          onDone={() => undefined}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(html).toContain('Leave from 07-04-2036 00:00 to 08-04-2036 23:59.');
   });
 });

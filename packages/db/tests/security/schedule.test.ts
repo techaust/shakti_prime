@@ -311,6 +311,53 @@ describe('writes', () => {
     }
   });
 
+  it('a visit is for one step or one stage, and only a PM Surya Ghar project has stages', async () => {
+    const visit = (at: { project: string; step: string | null; stage: string | null }) => sql`
+      insert into schedule_slots (id, entity_id, project_id, milestone_id, subsidy_stage, engineer_id,
+        starts_at, ends_at, proposed_by, created_by)
+      values (${newId()}, 1, ${at.project}, ${at.step}, ${at.stage}, ${engineerA.id},
+        '2098-08-01T04:00:00Z', '2098-08-01T05:00:00Z', ${manager.id}, ${manager.id}) returning id`;
+    // The matrix fixture's subsidy project of company 1, and company 2's.
+    const [subsidy, otherCompany] = await Promise.all(
+      [1, 2].map(async (e) => {
+        const [row] = await asMigrator(
+          (m) => m<{ id: string }[]>`select project_id as id from subsidy_applications
+                   where entity_id = ${e} and project_id::text like ${`${ENTITY_MATRIX_FIXTURE_PREFIX}%`}`,
+        );
+        if (!row) throw new Error('no subsidy project in the fixture');
+        return row.id;
+      }),
+    );
+    if (subsidy === undefined || otherCompany === undefined) throw new Error('unreachable');
+    expect(await trial(manager, [visit({ project: subsidy, step: null, stage: 'survey' })])).toBe(
+      1,
+    );
+    const refusals: [SQL, string][] = [
+      [visit({ project: subsidy, step: null, stage: null }), 'schedule_slots_purpose_check'],
+      [
+        visit({ project: project(1), step: step(1), stage: 'survey' }),
+        // The guard runs before the checks: the project has a step, not a stage.
+        'schedule_slot_stage_outside',
+      ],
+      [
+        visit({ project: subsidy, step: null, stage: 'feasibility' }),
+        'schedule_slots_subsidy_stage_check',
+      ],
+      [visit({ project: project(1), step: null, stage: 'survey' }), 'schedule_slot_stage_outside'],
+      // Another company's subsidy project.
+      [
+        visit({ project: otherCompany, step: null, stage: 'survey' }),
+        'schedule_slot_stage_outside',
+      ],
+    ];
+    for (const [statement, constraint] of refusals) {
+      expect({
+        constraint,
+        got: causeOf(await trial(manager, [statement])).constraint_name,
+      }).toEqual({ constraint, got: constraint });
+    }
+  });
+
   it('an engineer records no time away and no crew', async () => {
     for (const statement of [
       sql`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, created_by)

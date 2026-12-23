@@ -1,4 +1,11 @@
-import { DomainError, ScheduleSlotDto, type ScheduleConflictDto } from '@shakti/contracts';
+import {
+  DomainError,
+  ScheduleSlotDto,
+  SUBSIDY_STAGES,
+  type ScheduleConflictDto,
+  SubsidyVisitStageSchema,
+  type SubsidyVisitStage,
+} from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
@@ -28,6 +35,7 @@ export type SlotRow = typeof schema.scheduleSlots.$inferSelect;
 /** Every key a visit command's audit row records besides ids (`apps/web/src/screens/audit.ts`). */
 export const SLOT_AUDIT_FIELDS = [
   'slotState',
+  'subsidyStage',
   'startsAt',
   'endsAt',
   'travelMin',
@@ -98,6 +106,7 @@ export function slotDto(
     entityId: row.entityId,
     projectId: row.projectId,
     milestoneId: row.milestoneId,
+    subsidyStage: row.subsidyStage,
     engineerId: row.engineerId,
     crewId: row.crewId,
     startsAt: row.startsAt.toISOString(),
@@ -116,25 +125,62 @@ export function slotDto(
   });
 }
 
+/** What a visit is for: a step of its project, or a stage of its subsidy flow. */
+export interface VisitPurpose {
+  milestoneId: string | null;
+  subsidyStage: string | null;
+}
+
+/** Whether a stage of the subsidy flow is still to be finished, for a flow now at `current`. */
+export function subsidyVisitOpen(current: string, stage: SubsidyVisitStage): boolean {
+  const at = SUBSIDY_STAGES.findIndex((s) => s === current);
+  return at !== -1 && at <= SUBSIDY_STAGES.indexOf(stage);
+}
+
+/** The visit's project and step or stage, as the caller reads them; undefined when not found. */
+async function purposeFacts(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+  purpose: VisitPurpose,
+): Promise<{ projectState: string; open: boolean } | undefined> {
+  const p = schema.projects;
+  if (purpose.milestoneId !== null) {
+    const m = schema.projectMilestones;
+    const [step] = await tx
+      .select({ projectState: p.state, state: m.state })
+      .from(m)
+      .innerJoin(p, eq(p.id, m.projectId))
+      .where(
+        and(eq(m.id, purpose.milestoneId), eq(m.projectId, projectId), eq(p.entityId, entityId)),
+      )
+      .limit(1);
+    return step && { projectState: step.projectState, open: step.state === 'open' };
+  }
+  const stage = SubsidyVisitStageSchema.parse(purpose.subsidyStage);
+  const a = schema.subsidyApplications;
+  const [flow] = await tx
+    .select({ projectState: p.state, state: a.state })
+    .from(a)
+    .innerJoin(p, eq(p.id, a.projectId))
+    .where(and(eq(a.projectId, projectId), eq(p.entityId, entityId)))
+    .limit(1);
+  return flow && { projectState: flow.projectState, open: subsidyVisitOpen(flow.state, stage) };
+}
+
 /**
  * The visit's step and project as they stand: a visit is proposed, confirmed or moved only for an
- * open step of a project in progress, so an engineer is never sent to a project on hold,
- * completed or cancelled, nor for a step already done.
+ * open step of a project in progress, or for a stage its subsidy flow has not passed, so an
+ * engineer is never sent to a project on hold, completed or cancelled, nor for a step already
+ * done.
  */
 export async function requireOpenStep(
   tx: RequestTx,
   entityId: number,
   projectId: string,
-  milestoneId: string,
+  purpose: VisitPurpose,
 ): Promise<void> {
-  const p = schema.projects;
-  const m = schema.projectMilestones;
-  const [step] = await tx
-    .select({ projectState: p.state, milestoneState: m.state })
-    .from(m)
-    .innerJoin(p, eq(p.id, m.projectId))
-    .where(and(eq(m.id, milestoneId), eq(m.projectId, projectId), eq(p.entityId, entityId)))
-    .limit(1);
+  const step = await purposeFacts(tx, entityId, projectId, purpose);
   if (!step) {
     throw new DomainError('not_found', 'step not found', { reason: 'milestone_missing' });
   }
@@ -143,7 +189,7 @@ export async function requireOpenStep(
       reason: 'slot_project_not_active',
     });
   }
-  if (step.milestoneState !== 'open') {
+  if (!step.open) {
     throw new DomainError('conflict', 'the step is closed', { reason: 'slot_step_closed' });
   }
 }

@@ -3,6 +3,8 @@ import {
   addDays,
   boardColumns,
   boardDays,
+  bookVisitHref,
+  dayInWords,
   dayPoints,
   isDay,
   istInstant,
@@ -49,6 +51,11 @@ describe('the board days and columns', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   });
 
+  it('says a day in words, with its date', () => {
+    expect(dayInWords('2098-06-02')).toBe('Monday, 2 June 2098');
+    expect(dayInWords('2027-01-01')).toBe('Friday, 1 January 2027');
+  });
+
   it('shows the hours 08:00 to 19:00 for a day', () => {
     const hours = boardColumns('2026-12-03', 'day');
     expect(hours[0]).toBe('2026-12-03T08');
@@ -69,6 +76,9 @@ describe('the board days and columns', () => {
     expect(
       scheduleHref({ entityId: 2, tab: 'away', day: '2026-12-03', range: 'day', view: 'crew' }),
     ).toBe('/projects/schedule?company=2&tab=away&day=2026-12-03&range=day&view=crew');
+    expect(bookVisitHref(2, 'the-project')).toBe(
+      '/projects/schedule?company=2&tab=queue&project=the-project',
+    );
   });
 });
 
@@ -255,6 +265,7 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       entityId: 2,
       projectId: 'project-9',
       milestoneId: 'step-9',
+      subsidyStage: null,
       label: 'PRJ/0009',
     };
     const plan = targetPlan(propose, '2026-12-01');
@@ -267,8 +278,13 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       entityId: 2,
       projectId: 'project-9',
       milestoneId: 'step-9',
+      subsidyStage: null,
       ...visit,
       overrideReason: 'reason',
     });
+    // A PM Surya Ghar project's visit names its stage and no step.
+    expect(
+      saveInputOf({ ...propose, milestoneId: null, subsidyStage: 'installation' }, visit, null),
+    ).toMatchObject({ milestoneId: null, subsidyStage: 'installation' });
   });
 });
