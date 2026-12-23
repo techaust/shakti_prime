@@ -5,9 +5,9 @@
 | Branch | `fix/fu-sales-assistants` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a report's figures and an assistant's safety filter |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026 |
-| State | done reported; `pnpm test:security` passed whole on a fresh database |
-| Next step | the review |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026; reviewed by seat 2 and fixed by seat 16, Opus 5.6 at high, 23-12-2026 |
+| State | fixes reported; `pnpm test:security` still to pass whole on an emptied database after them |
+| Next step | that run, then the prep |
 
 ## Brief
 Three small gaps. Read the S3, RP1a, AG3 and G6 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -141,6 +141,53 @@ All four points are built, and the money words. `pnpm test:security` passed whol
 - Two web suites, `orchestrator-scan` and `stock-audit-rehearsal`, failed on a database the db and domain suites had not used first (see Checks): a follow-up for whoever wants to run the parts apart.
 - The calling screen, not this slice's to change, reads the lead again after a save and keeps a picked outcome in the way Converting did. It may need the same two guards.
 - `main` has moved since the branch was cut and is not merged in.
+
+### Fixes, 23-12-2026, seat 16 (cloud VM, Postgres 54332, app 3032)
+M1 and L1 to L6 are fixed, each with its test. **`pnpm test:security` has not passed whole in this lane**: three cases fail on rows the journeys' seed leaves, as in the last lane (see Checks), so it needs one run on an emptied database. No skill was loaded: the brief names none.
+
+**What changed**
+- **M1** (`converting-screen.tsx`, `use-call-logging.ts`): only the last lead asked for opens. While it is on its way, the open lead's outcomes and Call are greyed out, and every key that acts on the open lead (`1` to `9`, `C`, `D`, `L`, `S`, `Q`) does nothing. An outcome waiting for its detail is dropped. A load that fails gives the keys back.
+- **L1** (`call-bar.tsx`, `use-call-logging.ts`): Converting no longer builds the bar afresh after a save. It names the saved calls, and the bar stops showing those.
+- **L2** (`call-bar.tsx`): an answer about a call counts only while the bar still holds that call.
+- **L3** (`call-bar.tsx`): it was the bar's own state and no more. The bar holds each lead's unsaved call, so going back to a lead shows it and logs it with its recording.
+- **L4** (`filter.ts`): Latin letters with a stroke or a hook, and open ones, small and capital (the review's six and the rest of those kinds, 36 pairs); letters white on a black circle or square; flag letters. No word or threshold changed. SECURITY now says which letters are read, and that any other look-alike symbol is not.
+- **L5** (`en.json`): "At least 2 quotes made in the period were sent before sending dates were kept, so they are not counted here. Quotes from that time that have since expired or been withdrawn may have been sent too, and are not in this number."
+- **L6**: `report-screen.test.tsx` draws the page with 0, 1, 2 and 1,234 quotes left out.
+- The records in phase 2 and phase 6 follow. `calling-screen.tsx` is unchanged.
+
+**Tests, and each one failing without its fix**
+
+| Finding | Test | Without the fix |
+|---|---|---|
+| M1 | journey "saves nothing on the lead being left while another is on its way" (new) | Run on the old build: the outcome was saved on the lead being left; and, in a run without that step, a lead asked for and then passed over still opened. The step where a load fails was not reached on the old build |
+| L1 | journey "keeps each lead's unsaved call, and a call placed while the last one is being saved" (new); `call-bar.test.ts` | Old build, with the second lead's call taken out so the step is reached: the bar showed nothing of the new call. The unit case fails with the check for saved calls taken out |
+| L2 | `call-bar.test.ts`, "drops a late answer about a call another has taken the place of" | Fails with the check taken out. No journey can show it (below) |
+| L3 | the same new journey; `call-bar.test.ts` | Old build: the first lead's ended call was gone. Two unit cases fail with one call held |
+| L4 | `filter.test.ts`, new cases in 5 tests | All 5 fail on the old filter |
+| L5, L6 | `report-screen.test.tsx`, 3 (new file) | 2 fail on the old sentence; 2 fail with the line never drawn, 1 with it always drawn |
+
+- `converting.test.tsx`: the two `afterSave()` tests follow its new form. `call-bar.test.ts` gains 4 tests.
+- **How far M1 and L2 reach today:** Next.js 16.5.3 sends a page's server actions one at a time (`app-router-instance.js`), which the review's jsdom run did not have. So two leads' answers cannot come back in the other order, nor a slow status read after a later dial. What did happen in the real app is what the journeys show: the outcome saved on the lead being left, and L1 on a single lead (press the outcome, then Call before the save answers).
+
+**Checks**
+- Whole journeys (converting, calling, click-to-dial, reports, phase6-reports; three projects), before the suites, on the fresh seed after my single-project runs: with pictures **85 passed, 18 failed, all 18 on a picture**; with `--ignore-snapshots` **103 passed**.
+- `pnpm test:security`: stopped at db, **3,559 passed, 1 failed**; then on their own domain **2,742 passed, 2 failed**, web **750 passed, 3 skipped**. The three are `alert-counts` (its row meets a unique key, `agent_configs_scope_unique`: the seed already set that cap) and two of `attendance-review` (06-10-2026 reads as a holiday, the seed's). They are the same three as in the last lane, which passed on an emptied database; this lane touches none of that code.
+- `pnpm build`: successful. `js-budget`: every page within its budget (137 pages); **`/converting` is at 218.4 of 220** (218.2 before).
+@@CHECKS@@
+
+**Pictures** (none remade)
+- The 18 are 6 pictures in 3 projects: `reports-library`, 20 px shorter as already known, and `converting-board`, `calling`, `call-bar-ended`, `sizing-report-kinds` and `orchestrator-report-kinds`, the right size and 1 to 3 % different. I opened the differences of `converting-board` (light, phone), `calling` and `call-bar-ended` (light): only the edges of the text differ, nothing moved.
+- I also took pictures of my own. *Quotes to orders* with 2 quotes left out (the number put into the page's answer, not the database), light and phone: the line wraps to two lines and to five, clear of the table. Converting while another lead loads, light: Call is greyed out, nothing moves. Converting at rest, dark: as before.
+
+**Assumptions**
+1. L4 names kinds of letter with examples, so I added the whole of each kind.
+2. Call waits too while another lead is on its way, since it would ring the customer being left.
+
+**For the lead**
+- **The calling screen** (not this slice's) now keeps each lead's unsaved call as well, since the bar holds them. It still builds the bar afresh after a save, which drops the others' calls, and it still has M1 and L1. The bar's `saved` and `leaving` are there for it to use.
+- **The Co-pilot's `A` and `R` keys** still act on the open lead's suggestion while another lead loads, on both screens. The review does not name them, so I left them.
+- `/converting` has 1.6 kB left.
+- `main` is not merged in.
 
 ## Review
 
