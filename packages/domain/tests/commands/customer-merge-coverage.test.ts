@@ -8,7 +8,6 @@ import {
   testPhone,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
-import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -62,7 +61,9 @@ const CUSTOMER_COLUMNS: Record<string, Decision> = {
   'customer_merges.kept_account_id': stays('the merge’s own record, which undoes it'),
   'customer_merges.merged_account_id': stays('the merge’s own record, which undoes it'),
   'customer_sites.account_id': moves('where the customer’s work is'),
-  'dealer_outstanding.account_id': movesUnlessOwn('the kept dealer’s own figure is the current one'),
+  'dealer_outstanding.account_id': movesUnlessOwn(
+    'the kept dealer’s own figure is the current one',
+  ),
   'dealer_terms.account_id': movesUnlessOwn('the kept dealer’s own terms are the current ones'),
   'document_intakes.account_id': moves('a paper the customer sent, still to be filed'),
   'document_requests.account_id': moves('what the customer sends next is matched to it'),
@@ -147,6 +148,8 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
 /** The writers of these hold the customer themselves (`app.hold_customer()` and its like). */
 const WRITERS_HOLD = new Set(['account_contacts', 'account_entities', 'customer_sites']);
 
+/** The owner's connection, as `asMigrator()` hands it over. */
+type Migrator = Parameters<Parameters<typeof asMigrator>[0]>[0];
 type Pair = Awaited<ReturnType<typeof seedCustomerPair>>;
 
 let exec: Principal;
@@ -186,7 +189,7 @@ async function undo(mergeId: string): Promise<void> {
 }
 
 /** Every table's columns that can hold an id: uuid, a list of them, text and json. */
-async function idColumns(m: postgres.Sql): Promise<Map<string, string[]>> {
+async function idColumns(m: Migrator): Promise<Map<string, string[]>> {
   const rows = await m<{ table: string; columns: string[] }[]>`
     select c.relname as table, array_agg(a.attname::text order by a.attnum) as columns
       from pg_class c
@@ -238,9 +241,11 @@ async function owners(pair: Pair): Promise<Record<string, string>> {
       for (const { row } of rows) {
         // The two rows a merge and its undoing add to the timeline are theirs, not the customer's.
         if (row.type === 'customers_merged' || row.type === 'customer_unmerged') continue;
-        const { [column]: owner, updated_at: _at, updated_by: _by, ...rest } = row;
-        const key = `${name} ${JSON.stringify(rest)}`;
-        found[key] = owner === pair.kept.accountId ? 'kept' : 'merged';
+        const rest = Object.entries(row).filter(
+          ([key]) => key !== column && key !== 'updated_at' && key !== 'updated_by',
+        );
+        found[`${name} ${JSON.stringify(rest)}`] =
+          row[column] === pair.kept.accountId ? 'kept' : 'merged';
       }
     }
     return found;
@@ -610,14 +615,17 @@ describe('what never changes otherwise', () => {
       ['warranty_claims', '23514'],
     ] as const) {
       expect(
-        await change(`update ${table} set account_id = '${other}' where id = '${id(table)}'`, false),
+        await change(
+          `update ${table} set account_id = '${other}' where id = '${id(table)}'`,
+          false,
+        ),
         table,
       ).toBe(code);
     }
     // In one, nothing but the customer.
-    expect(await change(`update payments set amount = 2 where id = '${id('payments')}'`, true)).toBe(
-      '42501',
-    );
+    expect(
+      await change(`update payments set amount = 2 where id = '${id('payments')}'`, true),
+    ).toBe('42501');
     expect(
       await change(
         `update payment_reminders set amount_due = 2 where id = '${id('payment_reminders')}'`,
@@ -826,20 +834,20 @@ describe('a merge during another write', () => {
   }
 
   /** Runs `first` in a transaction held open until `second` waits on it, then commits both. */
-  async function crossing<A, B>(
+  async function crossing<B>(
     first: (principal: Principal) => { command: AnyCommand; input: unknown },
     second: () => Promise<B>,
-  ): Promise<{ first: A; second: B }> {
+  ): Promise<{ first: unknown; second: B }> {
     let holding!: (pid: number) => void;
     let release!: () => void;
     const held = new Promise<number>((resolve) => (holding = resolve));
     const released = new Promise<void>((resolve) => (release = resolve));
     const { command, input } = first(exec);
     const one = asPrincipal(exec, async (context) => {
-      const done = (await runCommand(command, { context, audit, outbox }, input)) as A;
-      const [me] = (await context.tx.execute(
-        sql`select pg_backend_pid() as pid`,
-      )) as unknown as { pid: number }[];
+      const done: unknown = await runCommand(command, { context, audit, outbox }, input);
+      const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
+        pid: number;
+      }[];
       holding(me?.pid ?? 0);
       await released;
       return done;
@@ -875,16 +883,17 @@ describe('a merge during another write', () => {
 
   it('takes a paper that was being uploaded with it', async () => {
     const pair = await seedCustomerPair();
-    const { first } = await crossing<{ fileId: string }, unknown>(
+    const { first } = await crossing(
       () => ({ command: beginUpload, input: uploadFor(pair.merged.accountId) }),
       () => run(exec, mergeCustomers, mergeOf(pair)),
     );
-    expect(await accountOf('files', first.fileId)).toBe(pair.kept.accountId);
+    const { fileId } = first as { fileId: string };
+    expect(await accountOf('files', fileId)).toBe(pair.kept.accountId);
   });
 
   it('gives a paper that comes just after it to the kept customer', async () => {
     const pair = await seedCustomerPair();
-    const { second } = await crossing<unknown, { fileId: string }>(
+    const { second } = await crossing(
       () => ({ command: mergeCustomers, input: mergeOf(pair) }),
       () => run<{ fileId: string }>(exec, beginUpload, uploadFor(pair.merged.accountId)),
     );
