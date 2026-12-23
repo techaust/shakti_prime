@@ -40,6 +40,19 @@ describe('leavesFor', () => {
     expect(leavesFor({ ...press, defaultPrevented: true }, link('/leads'), PAGE)).toBeUndefined();
   });
 
+  it("counts a change of the page's query as leaving, and a place on it with the same one as not", () => {
+    const claims = new URL('http://localhost:3031/expenses?company=1');
+    expect(leavesFor(press, link('/expenses?company=2', { target: '_self' }), claims)).toBe(
+      '/expenses?company=2',
+    );
+    expect(leavesFor(press, link('/expenses?company=1#main'), claims)).toBeUndefined();
+  });
+
+  it('stays for an address the browser cannot read, whose parts are empty', () => {
+    const unread = { ...link('/leads'), origin: '', pathname: '', search: '', hash: '' };
+    expect(leavesFor(press, unread, PAGE)).toBeUndefined();
+  });
+
   it('leaves another site to the browser, which asks by itself', () => {
     expect(leavesFor(press, link('https://example.com/admin/roles'), PAGE)).toBeUndefined();
     expect(leavesFor(press, link('mailto:help@example.com'), PAGE)).toBeUndefined();

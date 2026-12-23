@@ -41,7 +41,7 @@ export function Field({
   return (
     <FieldContext.Provider value={{ id, describedBy, invalid: hasError }}>
       <div className={cn('flex flex-col gap-1.5', className)}>
-        <label htmlFor={id} className="text-text-muted text-sm font-medium">
+        <label htmlFor={id} className="text-text-muted text-body font-medium">
           {label}
         </label>
         {actions === undefined ? (
@@ -53,12 +53,12 @@ export function Field({
           </div>
         )}
         {helper === undefined ? null : (
-          <p id={ids.helper} className="text-text-subtle text-xs">
+          <p id={ids.helper} className="text-text-subtle text-caption">
             {helper}
           </p>
         )}
         {hasError ? (
-          <p id={ids.error} className="text-danger flex items-start gap-1.5 text-sm">
+          <p id={ids.error} className="text-danger flex items-start gap-1.5 text-body">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </p>

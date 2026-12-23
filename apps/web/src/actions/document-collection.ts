@@ -11,6 +11,7 @@ import {
   SetDocumentTrialInput,
   type DocumentIntakeMoved,
   type DocumentQueueDto,
+  type WaitingDocumentCountsDto,
   type DocumentSettingsDto,
   type DocumentRequestDto,
   type ProjectDocumentAsksDto,
@@ -21,6 +22,7 @@ import {
   fileDocumentIntake,
   getStoredFile,
   listDocumentQueue,
+  waitingDocumentCounts,
   readDocumentSettings,
   readProjectDocumentAsks,
   rejectDocumentIntake,
@@ -88,6 +90,17 @@ export async function loadDocumentQueue(
       (ctx) => listDocumentQueue(ctx, input),
       { name: 'loadDocumentQueue' },
     );
+  });
+}
+
+/** How many documents wait in each of the person's companies, so one company's queue names the others. */
+export async function loadWaitingDocumentCounts(): Promise<ActionResult<WaitingDocumentCountsDto>> {
+  return toResult('loadWaitingDocumentCounts', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => waitingDocumentCounts(ctx), {
+      name: 'loadWaitingDocumentCounts',
+    });
   });
 }
 

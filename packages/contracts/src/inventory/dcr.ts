@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LoanGateAnswerSchema, LoanGateReasonSchema, CustomerLoanStateSchema } from '../crm/loans';
+import { DispatchPaymentGateSchema } from '../finance/milestones';
 import { EntityIdSchema, IdSchema } from '../ids';
 
 /**
@@ -82,28 +83,71 @@ export const DcrProblemsDto = z
   .strict();
 export type DcrProblemsDto = z.infer<typeof DcrProblemsDto>;
 
+/** Why the e-way bill holds a dispatch ready to leave, each a refusal of the dispatch machine. */
+export const DISPATCH_EWAY_HOLDS = [
+  'eway_bill_required',
+  'vehicle_required',
+  'eway_bill_not_yet_valid',
+  'eway_bill_expired',
+] as const;
+export const DispatchEwayHoldSchema = z.enum(DISPATCH_EWAY_HOLDS);
+export type DispatchEwayHold = z.infer<typeof DispatchEwayHoldSchema>;
+
+/** The loan gate's answer and the loan's state only: never an amount, a lender or a reference. */
+const LoanGateAnswerDto = z
+  .object({
+    dispatch: LoanGateAnswerSchema,
+    loanState: CustomerLoanStateSchema.nullable(),
+    reason: LoanGateReasonSchema.nullable(),
+  })
+  .strict();
+
 /**
- * The dispatch sheet's Gates section: the loan gate's answer and the loan's state only (never an
- * amount, a lender or a reference), null for a transfer or a reader the loan gate does not answer;
- * and whether the panels are checked, with their problems.
+ * Everything a dispatch waits for, as the dispatch sheet names it before Send off: the e-way bill,
+ * a payment due before dispatch (whether one is open, never an amount), the customer's loan and
+ * the panels. A check is null where it does not apply, or where the reader may not have its answer.
  */
 export const DispatchGatesDto = z
   .object({
     dispatchId: IdSchema,
     salesOrderId: IdSchema.nullable(),
-    loan: z
-      .object({
-        dispatch: LoanGateAnswerSchema,
-        loanState: CustomerLoanStateSchema.nullable(),
-        reason: LoanGateReasonSchema.nullable(),
-      })
-      .strict()
-      .nullable(),
+    /**
+     * Whether the reader may open the dispatch's order: a warehouse dispatches every order of its
+     * company, and an order made from a quote is read with its lead.
+     */
+    orderReadable: z.boolean(),
+    /**
+     * The e-way bill of a dispatch marked ready, `hold` null when it lets the dispatch go; null
+     * before (the value is not known yet) and once it has left or is cancelled.
+     */
+    eway: z.object({ hold: DispatchEwayHoldSchema.nullable() }).strict().nullable(),
+    /**
+     * `open` while a payment due before dispatch is not in, for a dispatcher or a reader of the
+     * order's payments; null for a transfer and once the dispatch has left or is cancelled.
+     */
+    payment: DispatchPaymentGateSchema.nullable(),
+    loan: LoanGateAnswerDto.nullable(),
     /** The panels, for a reader of the dispatch's stock or its dispatcher; null otherwise. */
     dcr: DcrProblemsDto.nullable(),
   })
   .strict();
 export type DispatchGatesDto = z.infer<typeof DispatchGatesDto>;
+
+/**
+ * What an order's next dispatch waits for, known before one is made: a payment due before dispatch
+ * and the customer's loan, each `open` or `pending` and never an amount. Both null for an order
+ * with nothing left to send; the e-way bill and the panels depend on what is picked, so each
+ * dispatch names its own.
+ */
+export const OrderDispatchGatesDto = z
+  .object({
+    entityId: EntityIdSchema,
+    orderId: IdSchema,
+    payment: DispatchPaymentGateSchema.nullable(),
+    loan: LoanGateAnswerDto.nullable(),
+  })
+  .strict();
+export type OrderDispatchGatesDto = z.infer<typeof OrderDispatchGatesDto>;
 
 export const ReadDispatchGatesInput = z
   .object({ entityId: EntityIdSchema, dispatchId: IdSchema })

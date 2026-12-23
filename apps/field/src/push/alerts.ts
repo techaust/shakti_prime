@@ -34,8 +34,8 @@ export type AlertsState =
 
 /** What the alerts need of the app: the office's route, through the person's session. */
 export interface AlertsDeps {
-  /** `POST /auth/mobile/push-token` with the bearer; undefined when the phone was signed out. */
-  sendToken(pushToken: string | null): Promise<ApiResult<{ registered: boolean }> | undefined>;
+  /** `POST /auth/mobile/push-token` with the bearer, or why the phone has none. */
+  sendToken(pushToken: string | null): Promise<ApiResult<{ registered: boolean }>>;
 }
 
 /** The permission was asked once already (Android asks no more than twice in any case). */
@@ -68,7 +68,7 @@ export async function setUpAlertChannel(): Promise<void> {
 async function register(deps: AlertsDeps, token: string): Promise<boolean> {
   if ((await tokenStore.sentAlertToken()) === token) return true;
   const answer = await deps.sendToken(token);
-  if (answer?.ok !== true) return false;
+  if (!answer.ok) return false;
   await tokenStore.saveSentAlertToken(token);
   return true;
 }
@@ -77,7 +77,7 @@ async function register(deps: AlertsDeps, token: string): Promise<boolean> {
 async function unregister(deps: AlertsDeps): Promise<void> {
   if ((await tokenStore.sentAlertToken()) === null) return;
   const answer = await deps.sendToken(null);
-  if (answer?.ok === true) await tokenStore.forgetSentAlertToken();
+  if (answer.ok) await tokenStore.forgetSentAlertToken();
 }
 
 /** The phone's FCM token, or undefined when the build has no Firebase project (or it failed). */

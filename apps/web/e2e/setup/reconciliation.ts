@@ -13,7 +13,7 @@ const COMPANY = 1;
 /** The Tally company the journeys' receipts come from, as Tally names it. */
 const TALLY_COMPANY = 'Shakti Supreme journeys';
 /** The journeys' own connector, a principal of its own, which sends nothing. */
-const CONNECTOR_ID = '01990000-0000-7000-8000-00000000c301';
+export const CONNECTOR_ID = '01990000-0000-7000-8000-00000000c301';
 
 // Orders 9121 to 9123: FN3's collections journeys hold 9111 to 9113 in the same company
 // (`e2e/setup/collections.ts`), and FN1's finance journeys 9101 to 9106.

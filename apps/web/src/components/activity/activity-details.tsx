@@ -19,14 +19,13 @@ import {
   auditChanges,
   CONFIRM_METHODS,
   eventNameKey,
-  oneOf,
   SIGN_IN_DETAILS,
-  wordsOf,
   type ChangeRow,
   type ChangeValue,
   type CodeGroup,
   WEEKDAY_CODES,
 } from '../../screens/audit';
+import { oneOf, wordsOf } from '../../screens/words';
 import {
   COMMISSION_BASES,
   DISPOSITION_NEXT_ACTIONS,
@@ -52,6 +51,7 @@ import {
   INGEST_OUTCOMES,
   INGEST_SOURCE_PROVIDERS,
   CALL_PURPOSE_VALUES,
+  CALL_TRANSCRIPT_FAILURE_VALUES,
   PROVIDER_CALL_STATUS_VALUES,
   COPILOT_NOTE_KIND_VALUES,
   TEMPLATE_OCCASION_VALUES,
@@ -59,6 +59,7 @@ import {
   VOICE_SESSION_MODE_VALUES,
   WHATSAPP_HANDOFF_REASONS,
   WHATSAPP_MESSAGE_KINDS,
+  CLICK_TO_DIAL_FLAG,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_PURPOSES,
   WHATSAPP_MILESTONES,
@@ -584,6 +585,8 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(WHATSAPP_HANDOFF_REASONS, value)
           ? t(`values.whatsappHandoffReason.${value}`)
           : wordsOf(value);
+      case 'feature':
+        return value === CLICK_TO_DIAL_FLAG ? t('values.feature.clickToDial') : wordsOf(value);
       case 'whatsappTemplateCategory':
         return oneOf(WHATSAPP_TEMPLATE_CATEGORIES, value)
           ? t(`values.whatsappTemplateCategory.${value}`)
@@ -623,6 +626,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'callStatus':
         return oneOf(PROVIDER_CALL_STATUS_VALUES, value)
           ? t(`values.callStatus.${value}`)
+          : wordsOf(value);
+      case 'transcriptFailure':
+        return oneOf(CALL_TRANSCRIPT_FAILURE_VALUES, value)
+          ? t(`values.transcriptFailure.${value}`)
           : wordsOf(value);
       case 'copilotNoteKind':
         return oneOf(COPILOT_NOTE_KIND_VALUES, value)

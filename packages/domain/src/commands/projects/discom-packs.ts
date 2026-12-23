@@ -35,7 +35,7 @@ const PACK_CONSTRAINT_REASONS = {
  * `projects.subsidy.pack.prepare`: a new pack of a gate at its project's stage, in any state of
  * the gate: one to send before the gate is recorded as sent, one after a render that failed, or
  * one after the records were corrected. A pack is never refused for a fact the records lack: it
- * prints "Not recorded yet" and lists what is missing on its cover.
+ * prints "Not recorded yet", and the screen says what is missing before it is made.
  */
 export const prepareDiscomPack = defineCommand({
   name: 'projects.subsidy.pack.prepare',

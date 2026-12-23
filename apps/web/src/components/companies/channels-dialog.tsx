@@ -16,8 +16,15 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type SyntheticEvent } from 'react';
-import { archiveEntityChannel, listEntityChannels, setEntityChannel } from '../../actions/org';
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
+import {
+  archiveEntityChannel,
+  loadCompanyNumbers,
+  restoreEntityChannel,
+  setClickToDial,
+  setEntityChannel,
+  type CompanyNumbers,
+} from '../../actions/org';
 import { ENTITY_CHANNEL_KINDS } from '../../screens/contract-values';
 import { formatPhone } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -31,7 +38,8 @@ const CALLING: ReadonlySet<EntityChannelKind> = new Set(['call_promo_140', 'call
  * Settings › Companies › Channels (docs/03-roadmap-appendix/phase2.md §5.2): a company's WhatsApp,
  * 140-series, 160-series, incoming-calls and missed-call numbers, whether each was checked, and
  * plainly when a calling number is not of its series (every call on it is refused). An Executive
- * adds, changes or takes a number out of use; the numbers are the client's, entered here.
+ * adds or changes a number, takes one out of use or brings it back, and turns calling from the
+ * screen on or off for the company; the numbers are the client's, entered here.
  */
 export function ChannelsDialog({
   company,
@@ -45,20 +53,15 @@ export function ChannelsDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('companies.channels');
-  const { load, failure: readFailure } = useQuery<EntityChannelDto[]>();
-  const [channels, setChannels] = useState<EntityChannelDto[] | undefined>();
+  const { load, failure: readFailure } = useQuery<CompanyNumbers>();
+  const [numbers, setNumbers] = useState<CompanyNumbers | undefined>();
   const [editing, setEditing] = useState<EntityChannelKind | undefined>();
 
-  useEffect(() => {
-    load(() => listEntityChannels({ entityId: company.id }), setChannels);
+  // Read again after each change: the server decides which numbers may be brought back.
+  const reload = useCallback(() => {
+    load(() => loadCompanyNumbers({ entityId: company.id }), setNumbers);
   }, [company.id, load]);
-
-  const replace = (saved: EntityChannelDto) => {
-    setChannels((all) => [
-      ...(all ?? []).filter((c) => c.channel !== saved.channel),
-      ...(saved.isActive ? [saved] : []),
-    ]);
-  };
+  useEffect(reload, [reload]);
 
   return (
     <Dialog
@@ -72,7 +75,7 @@ export function ChannelsDialog({
           <DialogTitle>{t('title', { name: company.legalName })}</DialogTitle>
           <DialogDescription>{t('intro')}</DialogDescription>
         </DialogHeader>
-        {channels === undefined ? (
+        {numbers === undefined ? (
           readFailure === undefined ? (
             <p className="text-text-muted text-sm" role="status">
               {t('loading')}
@@ -81,19 +84,24 @@ export function ChannelsDialog({
             <FailureMessage failure={readFailure} />
           )
         ) : editing === undefined ? (
-          <ChannelList
-            company={company}
-            channels={channels}
-            onEdit={setEditing}
-            onArchived={replace}
-          />
+          <div className="flex flex-col gap-6">
+            <ChannelList
+              company={company}
+              channels={numbers.inUse}
+              onEdit={setEditing}
+              onArchived={reload}
+            />
+            <OutOfUse company={company} channels={numbers.outOfUse} onRestored={reload} />
+            <ClickToDialSwitch company={company} on={numbers.clickToDial} onChanged={reload} />
+            <FailureMessage failure={readFailure} />
+          </div>
         ) : (
           <ChannelForm
             company={company}
             kind={editing}
-            current={channels.find((c) => c.channel === editing)}
-            onSaved={(saved) => {
-              replace(saved);
+            current={numbers.inUse.find((c) => c.channel === editing)}
+            onSaved={() => {
+              reload();
               setEditing(undefined);
             }}
             onCancel={() => {
@@ -115,7 +123,7 @@ function ChannelList({
   company: EntityDto;
   channels: readonly EntityChannelDto[];
   onEdit: (kind: EntityChannelKind) => void;
-  onArchived: (channel: EntityChannelDto) => void;
+  onArchived: () => void;
 }) {
   const t = useTranslations('companies.channels');
   const common = useTranslations('common');
@@ -167,8 +175,8 @@ function ChannelList({
                     pending={archive.pending}
                     aria-label={t('archiveLabel', { kind: t(`kind.${kind}`) })}
                     onClick={() => {
-                      archive.run({ entityId: company.id, channelId: channel.id }, (done) => {
-                        onArchived(done);
+                      archive.run({ entityId: company.id, channelId: channel.id }, () => {
+                        onArchived();
                         toast.success(t('archived', { kind: t(`kind.${kind}`) }));
                       });
                     }}
@@ -183,6 +191,100 @@ function ChannelList({
       </ul>
       <FailureMessage failure={archive.failure} />
     </div>
+  );
+}
+
+/** The numbers taken out of use, each brought back as it was with one press. */
+function OutOfUse({
+  company,
+  channels,
+  onRestored,
+}: {
+  company: EntityDto;
+  channels: readonly EntityChannelDto[];
+  onRestored: () => void;
+}) {
+  const t = useTranslations('companies.channels');
+  const restore = useCommand(restoreEntityChannel);
+  if (channels.length === 0) return null;
+  return (
+    <section aria-labelledby="numbers-out-of-use" className="flex flex-col gap-2">
+      <h3 id="numbers-out-of-use" className="font-semibold">
+        {t('outOfUse')}
+      </h3>
+      <p className="text-text-muted text-sm">{t('outOfUseIntro')}</p>
+      <ul className="divide-border flex flex-col divide-y" aria-labelledby="numbers-out-of-use">
+        {channels.map((channel) => {
+          const number = formatPhone(channel.numberE164);
+          return (
+            <li key={channel.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div className="flex min-w-0 flex-col">
+                <span className="tabular-nums">{number}</span>
+                <span className="text-text-muted text-sm">{t(`kind.${channel.channel}`)}</span>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                pending={restore.pending}
+                aria-label={t('restoreLabel', { number })}
+                onClick={() => {
+                  restore.run({ entityId: company.id, channelId: channel.id }, () => {
+                    onRestored();
+                    toast.success(t('restored', { number }));
+                  });
+                }}
+              >
+                {t('restore')}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <FailureMessage failure={restore.failure} />
+    </section>
+  );
+}
+
+/** Whether the company's callers call from the screen, or dial every call by hand. */
+function ClickToDialSwitch({
+  company,
+  on,
+  onChanged,
+}: {
+  company: EntityDto;
+  on: boolean;
+  onChanged: () => void;
+}) {
+  const t = useTranslations('companies.channels.clickToDial');
+  const { run, pending, failure } = useCommand(
+    setClickToDial,
+    `${String(company.id)}:${String(on)}`,
+  );
+  return (
+    <section aria-labelledby="click-to-dial" className="flex flex-col gap-2">
+      <h3 id="click-to-dial" className="font-semibold">
+        {t('heading')}
+      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StatusBadge tone={on ? 'success' : 'warning'}>{on ? t('on') : t('off')}</StatusBadge>
+        <Button
+          variant="secondary"
+          size="sm"
+          pending={pending}
+          aria-label={on ? t('turnOffLabel') : t('turnOnLabel')}
+          onClick={() => {
+            run({ entityId: company.id, enabled: !on }, (saved) => {
+              onChanged();
+              toast.success(saved.enabled ? t('turnedOn') : t('turnedOff'));
+            });
+          }}
+        >
+          {on ? t('turnOff') : t('turnOn')}
+        </Button>
+      </div>
+      <p className="text-text-muted text-sm">{on ? t('onNote') : t('offNote')}</p>
+      <FailureMessage failure={failure} />
+    </section>
   );
 }
 

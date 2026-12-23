@@ -1,5 +1,6 @@
-import type { FeatureFlagKey } from '@shakti/contracts';
+import { CLICK_TO_DIAL_FLAG, type FeatureFlagKey } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
+import { and, eq, isNull, or } from 'drizzle-orm';
 
 /** One row of `feature_flags` as the resolution reads it. */
 export interface FeatureFlagRow {
@@ -46,4 +47,22 @@ export async function readFeatureFlags(
     .select({ key: f.key, entityId: f.entityId, enabled: f.enabled })
     .from(f);
   return resolveFeatureFlags(rows, ctx.entityIds);
+}
+
+/**
+ * Whether calling from the screen is on in one company (`CLICK_TO_DIAL_FLAG`): the company's own
+ * row, else the group's, else on, since calling works until an Executive turns it off. Read under
+ * the caller's own policies, which show every principal the rows of its request's companies.
+ */
+export async function clickToDialOn(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+): Promise<boolean> {
+  const f = schema.featureFlags;
+  const rows = await ctx.tx
+    .select({ entityId: f.entityId, enabled: f.enabled })
+    .from(f)
+    .where(and(eq(f.key, CLICK_TO_DIAL_FLAG), or(eq(f.entityId, entityId), isNull(f.entityId))));
+  const row = rows.find((r) => r.entityId !== null) ?? rows[0];
+  return row?.enabled ?? true;
 }
