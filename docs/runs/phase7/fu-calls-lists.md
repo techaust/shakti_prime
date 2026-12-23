@@ -181,4 +181,10 @@ The one failure was this slice's: `enum-sync.test.ts` lists every check that nam
 | `imports.spec.ts` | 1 new journey | not run on the old code: it follows the two messages above |
 | `messages.spec.ts` | the wait for the answered chat cut from 30 to 5 seconds, less than the 15 between two reads | not run on the old code |
 
+**The first full security run on the merged tree** (empty database, `main` at `809114a64`): db 3,799 passed (117 files); domain 3,050 passed, 1 failed of 3,051 (190 files), and the run stopped there. Web, started by hand after it on the same database: 822 passed, 3 skipped (74 files).
+
+The failure was this slice's, on a list that came with `main`: `shared-writes.test.ts` wants every command that writes a record several companies use filed under its rule, and `catalogue.item.restore` was not. It is filed under the catalogue's group rule, which it already followed. The same suite then asked that a call for every company go on to look for the record. The command refused a call outside an import before looking, so that check now comes after the look and before the change. A test shows the refusal on an item an undo did take out; with the guard taken out it failed.
+
+**Whole-repository lint:** ESLint prints nothing when it finds nothing, so the log of a clean `pnpm lint` is one line and holds no success line to quote. I ran `tools/lint/run.mjs` again with ESLint's JSON output: all seven parts ended with a complete list, 3,859 files, 0 errors, 0 warnings, and an empty error log (no "heap out of memory"). That was before the change above; the folders of the change were linted again, clean.
+
 ## Review

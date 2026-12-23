@@ -344,6 +344,10 @@ describe('items imports: rows checked, added and changed', () => {
     ];
     await committed(gm, await checkedJob(lines(12))).then(undo);
     const ids = [(await itemBySku(one))?.id, (await itemBySku(two))?.id];
+    // Only an import's row brings one back, never a call of its own.
+    await expect(run(gm, restoreItem, { itemId: String(ids[0]) })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
     expect(await archived([one, two])).toEqual([true, true]);
 
     // The corrected file: both rows are ready, and add the same two items again.
@@ -470,13 +474,17 @@ describe('catalogue.item.restore', () => {
     });
   });
 
-  it('is refused outside an import, and to an item no undo took out of sale', async () => {
+  it('is refused to an item no undo took out of sale, in an import or outside one', async () => {
     const itemId = await takenOut();
-    await expect(run(gm, restoreItem, { itemId })).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(run(gm, asImportRow, { itemId })).rejects.toMatchObject({
-      code: 'not_found',
-      details: { reason: 'catalogue_item_missing' },
-    });
+    for (const attempt of [
+      () => run(gm, restoreItem, { itemId }),
+      () => run(gm, asImportRow, { itemId }),
+    ]) {
+      await expect(attempt()).rejects.toMatchObject({
+        code: 'not_found',
+        details: { reason: 'catalogue_item_missing' },
+      });
+    }
     const [row] = await asMigrator(
       (m) =>
         m<

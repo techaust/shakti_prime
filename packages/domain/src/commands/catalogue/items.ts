@@ -296,9 +296,6 @@ export const restoreItem = defineCommand({
   auditFields: ['isActive'],
   async handler(ctx, input) {
     await assertCatalogueGroupScope(ctx);
-    if (ctx.inImportBatch !== true) {
-      throw new DomainError('forbidden', 'an item comes back only through an import of its code');
-    }
     const i = schema.items;
     const [before] = await ctx.tx
       .select({ id: i.id, isActive: i.isActive })
@@ -310,6 +307,9 @@ export const restoreItem = defineCommand({
       throw new DomainError('not_found', `no undo took item ${input.itemId} out of sale`, {
         reason: 'catalogue_item_missing',
       });
+    }
+    if (ctx.inImportBatch !== true) {
+      throw new DomainError('forbidden', 'an item comes back only through an import of its code');
     }
     const [row] = await ctx.tx
       .update(i)

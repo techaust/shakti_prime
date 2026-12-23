@@ -19,6 +19,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     commands: [
       'catalogue.item.archive',
       'catalogue.item.create',
+      'catalogue.item.restore',
       'catalogue.item.update',
       'catalogue.kit.archive',
       'catalogue.kit.create',
