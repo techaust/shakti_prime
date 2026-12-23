@@ -20,9 +20,14 @@ test.describe('a failed call transcript, as the tele-caller', () => {
   test('says why on the call, and Try again asks for it again', async ({ page }) => {
     await page.goto('/calling');
     const search = await hydrated(page.getByRole('searchbox', { name: /Find a lead/ }));
-    await search.fill(TRANSCRIPT_LEADS[projectName()]);
+    const name = TRANSCRIPT_LEADS[projectName()];
+    await search.fill(name);
     await search.press('Enter');
-    await page.getByRole('list', { name: 'Leads found' }).getByRole('button').first().click();
+    await page
+      .getByRole('list', { name: 'Leads found' })
+      .getByRole('button', { name: new RegExp(name) })
+      .click();
+    await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
     const customer = page.getByRole('link', { name: 'Open customer' });
     await expect(customer).toBeVisible();
     await page.goto((await customer.getAttribute('href')) ?? '/customers');
