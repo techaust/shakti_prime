@@ -943,6 +943,78 @@ test.describe("the person's menu", () => {
   });
 });
 
+test.describe('changes nobody has saved, as an Executive', () => {
+  test.use(signedInAs('executive'));
+
+  test('are asked about before the shell leaves the page, and stay when it does not', async ({
+    page,
+  }) => {
+    test.slow();
+    await page.goto('/admin/roles/store_manager');
+    const seeLeads = await hydrated(page.getByLabel('See leads'));
+    const before = await seeLeads.inputValue();
+    const other = before === 'none' ? 'own' : 'none';
+    await seeLeads.selectOption(other);
+    const address = page.url();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    const company = page.getByRole('button', { name: /Choose a company$/ });
+    const keep = async (back: Locator) => {
+      await expect(question).toBeVisible();
+      await question.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(question).toHaveCount(0);
+      await expect(back).toBeFocused();
+      await expect(seeLeads).toHaveValue(other);
+      expect(page.url()).toBe(address);
+    };
+    const choose = async () => {
+      await company.click();
+      await page.getByRole('menuitemradio', { name: 'RCREF' }).click();
+    };
+
+    await choose();
+    await expect(question).toBeVisible();
+    await expectNoAxeViolations(page);
+    await keep(company);
+    await expect(company).toContainText('All companies');
+
+    const search = await hydrated(page.getByRole('button', { name: /^Search or go to/ }));
+    await search.click();
+    await page.getByRole('combobox').fill('payments due');
+    await page.getByRole('option', { name: 'Payments due' }).click();
+    await keep(search);
+
+    // On a phone the menu's sheet closes for the question, and the focus goes to what opened it.
+    const inMenu = page.getByRole('button', { name: 'Menu', exact: true });
+    const account = await accountButton(page);
+    await account.click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await keep(isPhone() ? inMenu : account);
+    if (isPhone()) {
+      const sheet = await openPhoneMenu(page);
+      await sheet.getByRole('link', { name: 'Orders' }).click();
+      await expect(question).toBeVisible();
+      await question.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(seeLeads).toHaveValue(other);
+    }
+
+    // With no signal the page and its changes stay, and the next try asks again.
+    const lose = (route: Route) =>
+      route.request().method() === 'POST' ? route.abort() : route.fallback();
+    await page.route('**/admin/roles/**', lose);
+    await choose();
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'went wrong' })).toBeVisible();
+    await expect(seeLeads).toHaveValue(other);
+    await page.unroute('**/admin/roles/**', lose);
+    await choose();
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(company).toContainText('RCREF');
+    await expect(page.getByLabel('See leads')).toHaveValue(before);
+    await showCompany(page, 'All companies');
+  });
+});
+
 test.describe("a page's header", () => {
   test.describe('of the leads', () => {
     test.use(signedInAs('executive'));

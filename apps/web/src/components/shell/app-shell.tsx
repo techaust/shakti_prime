@@ -85,12 +85,12 @@ function InboxLink({ count }: { count: number | null }) {
 }
 
 /** Talk to Shakti, for whoever may use the voice; in the phone's sheet it stands with its words. */
-function TalkLink({ href, words = false }: { href: Route; words?: boolean }) {
+function TalkLink({ href, onNavigate }: { href: Route; onNavigate?: () => void }) {
   const t = useTranslations('shell');
-  if (words) {
+  if (onNavigate !== undefined) {
     return (
       <Button asChild variant="ghost" className={sheetRow}>
-        <Link href={href}>
+        <Link href={href} onClick={onNavigate}>
           <TalkIcon aria-hidden />
           {t('talk')}
         </Link>
@@ -307,7 +307,7 @@ export function AppShell({
           <>
             <SideMenu menu={menu} iconSprite={iconSprite} onNavigate={closeSheet} />
             <div className="border-border mx-2.5 mt-1 flex flex-col gap-0.5 border-t pt-2">
-              {talk === undefined ? null : <TalkLink href={talk} words />}
+              {talk === undefined ? null : <TalkLink href={talk} onNavigate={closeSheet} />}
               <Button
                 variant="ghost"
                 className={sheetRow}
@@ -319,7 +319,7 @@ export function AppShell({
                 <HelpIcon aria-hidden />
                 {t('helpForScreen')}
               </Button>
-              <DeferredProfileMenu person={person} companies={inView} />
+              <DeferredProfileMenu person={person} companies={inView} onNavigate={closeSheet} />
             </div>
           </>
         ),

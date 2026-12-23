@@ -1,9 +1,11 @@
 'use client';
 
 import type { Theme } from '@shakti/contracts';
-import { DeferredMenu } from '@shakti/ui';
+import { DeferredMenu, toast } from '@shakti/ui';
 import { CompanyIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
+import { useTranslations } from 'next-intl';
+import { unstable_rethrow } from 'next/navigation';
 import {
   useRef,
   useState,
@@ -13,6 +15,7 @@ import {
   type RefObject,
 } from 'react';
 import { signOut } from '../../actions/auth';
+import { leavePage } from './leave-page';
 import { CompanyTriggerButton, PersonTriggerButton, type CompanyOption } from './menu-triggers';
 import { PartBoundary, usePartFailure, type ShellPartName } from './shell-part';
 import { useCompanySwitch, useFocusAfterSwitch } from './use-company-switch';
@@ -122,18 +125,32 @@ export function DeferredProfileMenu({
   person,
   companies,
   collapsed = false,
+  onNavigate,
 }: {
   person: ShellPerson;
   /** The companies in view. */
   companies: readonly CompanyOption[];
   collapsed?: boolean;
+  /** Closes the phone's sheet this stands in, when a line of the menu leads elsewhere. */
+  onNavigate?: () => void;
 }) {
+  const errors = useTranslations('errors');
   const [signingOut, startSignOut] = useTransition();
   const button = useRef<HTMLButtonElement>(null);
-  const leave = () => {
-    startSignOut(async () => {
-      await signOut();
-    });
+  const leave = (forgetTheme: () => void) => {
+    leavePage((stayed) => {
+      startSignOut(async () => {
+        // The next person at a shared desk starts from the device's own theme.
+        forgetTheme();
+        try {
+          await signOut();
+        } catch (error) {
+          unstable_rethrow(error);
+          toast.error(errors('internal'));
+          stayed();
+        }
+      });
+    }, onNavigate);
   };
   return (
     <DeferredItems
@@ -148,7 +165,7 @@ export function DeferredProfileMenu({
       }
       button={button}
       load={loadProfileItems}
-      items={{ ...person, companies, onSignOut: leave }}
+      items={{ ...person, companies, onNavigate, onSignOut: leave }}
       pending={signingOut}
       align="start"
       // On a short screen the menu scrolls inside itself.

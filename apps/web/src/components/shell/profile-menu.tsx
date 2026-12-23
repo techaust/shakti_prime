@@ -99,6 +99,7 @@ export function ProfileItems({
   takesLeads,
   myWork,
   theme,
+  onNavigate,
   onSignOut,
 }: {
   name: string;
@@ -110,7 +111,10 @@ export function ProfileItems({
   /** Where the person's own screens start; undefined for a person with none. */
   myWork: Route | undefined;
   theme: Theme;
-  onSignOut: () => void;
+  /** Closes the phone's sheet when a line leads elsewhere. */
+  onNavigate: (() => void) | undefined;
+  /** Signs out, once the person has agreed to; it is handed what takes their theme off this device. */
+  onSignOut: (forgetTheme: () => void) => void;
 }) {
   const t = useTranslations('shell');
   const person = useTranslations('shell.person');
@@ -151,20 +155,20 @@ export function ProfileItems({
         </>
       ) : null}
       {myWork === undefined ? null : (
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild onSelect={onNavigate}>
           <Link href={myWork}>
             <CalendarCheck aria-hidden />
             {t('menu.myWork')}
           </Link>
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem asChild>
+      <DropdownMenuItem asChild onSelect={onNavigate}>
         <Link href="/settings/notifications">
           <NotificationsIcon aria-hidden />
           {t('notificationSettings')}
         </Link>
       </DropdownMenuItem>
-      <DropdownMenuItem asChild>
+      <DropdownMenuItem asChild onSelect={onNavigate}>
         <Link href="/settings/profile">
           <NotYoursIcon aria-hidden />
           {person('password')}
@@ -202,9 +206,7 @@ export function ProfileItems({
       <DropdownMenuSeparator />
       <DropdownMenuItem
         onSelect={() => {
-          // The next person at a shared desk starts from the device's own theme.
-          forgetTheme();
-          onSignOut();
+          onSignOut(forgetTheme);
         }}
       >
         <SignOutIcon aria-hidden />
