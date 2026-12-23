@@ -54,9 +54,10 @@ test.describe('as a tele-caller', () => {
     await chat.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('Your message is on its way.')).toBeVisible();
     await expect(chat.getByText(reply)).toBeVisible();
-    // The answered chat leaves the waiting list on its own, and stays open beside it.
+    // The answered chat leaves the waiting list with the answer, before the list is read again (every
+    // 15 seconds), and stays open beside it.
     await expect(list.getByRole('button', { name: new RegExp(customer.name) })).toHaveCount(0, {
-      timeout: 30_000,
+      timeout: 5_000,
     });
     await expect(chat.getByText(reply)).toBeVisible();
 
