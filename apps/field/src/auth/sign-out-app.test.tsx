@@ -2,9 +2,7 @@ import type { Database } from '@nozbe/watermelondb';
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { recordCheckIn } from '../capture/capture';
 import { noteDraftsOf } from '../capture/draft-people';
-import type * as device from '../capture/device';
 import { t } from '../i18n';
 import { createSyncEngine } from '../sync/engine';
 import type { OutboxModel } from '../sync/models';
@@ -13,7 +11,6 @@ import { no, ok, tokenPair } from '../test/fake-api';
 import { fakeCapture } from '../test/fake-capture';
 import {
   companyRecord,
-  ENTITY,
   fakeOffice,
   officeId,
   PERSON,
@@ -122,20 +119,19 @@ describe('a sign-out in the whole app', () => {
       const { api, database } = phone();
       await openApp();
       await signOutInSettings();
-      // A colleague signs in and loses the signal before the PIN.
+      // A colleague signs in, and the signal is lost before the PIN and back just after.
       const colleague = officeId();
       api.signIn.mockImplementation(() => ok({ ...tokenPair(5), userId: colleague }));
       const offline = jest.fn(() => no('offline'));
-      Object.assign(api, { me: offline, refresh: offline, syncPull: offline, syncPush: offline });
+      Object.assign(api, { me: offline, syncPush: offline });
       await signInAgain('sunita.rao@shaktisupreme.in');
       await act(() => {
         router.navigate('/check-in');
       });
-      await fireEvent.press(
-        await screen.findByRole('radio', { name: t('checkIn.types.office_in') }),
-      );
-      await fireEvent.press(screen.getByRole('button', { name: t('checkIn.takeSelfie') }));
+      await fireEvent.press(await screen.findByRole('button', { name: t('checkIn.takeSelfie') }));
       await fireEvent.press(await screen.findByRole('button', { name: 'shutter' }));
+      await screen.findByText(t('checkIn.selfieTaken'));
+      await fireEvent.press(screen.getByRole('button', { name: t('checkIn.checkIn') }));
       await waitFor(async () => {
         const rows = await database.get<OutboxModel>(SYNC_TABLES.outbox).query().fetch();
         expect(rows.map((row) => row.owner)).toEqual([colleague]);

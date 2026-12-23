@@ -340,12 +340,16 @@ describe('a sign-out the office has not heard of', () => {
 
   it('ends the access token too: no call goes out under it', async () => {
     const s = await open(fakeApi());
-    const send = jest.fn((token: string) => ok(token));
+    const calls: string[] = [];
+    const send = (token: string) => {
+      calls.push(token);
+      return ok(token);
+    };
     expect(await s.withBearer(send)).toMatchObject({ ok: true });
     await s.signOut();
     expect(await s.withBearer(send)).toMatchObject({ ok: false });
     expect(await s.accessToken()).toBeUndefined();
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
   });
 
   it('never gives a call made before a sign-in the next person’s token', async () => {
@@ -364,13 +368,17 @@ describe('a sign-out the office has not heard of', () => {
       });
       return tokenStore.refreshToken();
     };
-    const send = jest.fn((token: string) => ok(token));
+    const calls: string[] = [];
+    const send = (token: string) => {
+      calls.push(token);
+      return ok(token);
+    };
     const late = s.withBearer(send);
     await settle();
     await s.signIn('sunita.rao@shaktisupreme.in', PASSWORD);
     read();
     expect(await late).toEqual({ ok: false, reason: 'sign_in_gone' });
-    expect(send).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
     expect(api.refresh).not.toHaveBeenCalled();
   });
 

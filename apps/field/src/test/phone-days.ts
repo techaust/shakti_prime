@@ -117,8 +117,6 @@ function createOffice(
   let made = 0;
   const access = new Map<string, { signIn: number; until: number }>();
   const usedCodes = new Set<string>();
-  /** The sign-ins whose sign-out came with a token replaced over 120 seconds before. */
-  const tooLate = new Set<number>();
 
   const pairOf = (held: SignedIn): ApiResult<MobileTokenResponse> => {
     const accessToken = `access-${String((made += 1))}`;
@@ -183,19 +181,19 @@ function createOffice(
       return rotate(held);
     },
     me: (token: string): ApiResult<MeResponse> => refusedBearer(token) ?? { ok: true, data: me() },
-    /** The phone's own refresh token ends its sign-in; any other gets the refresh's answer only. */
+    /**
+     * The phone's own refresh token ends its sign-in, one replaced long ago too, which gets the
+     * refresh's answer; a token of another sign-in gets that answer and ends nothing.
+     */
     revoke(token: string): ApiResult<unknown> {
       if (row === undefined || row.ended) return { ok: false, reason: 'device_revoked' };
-      const retried = token === row.previous && now() - row.rotatedAt <= RETRY_WINDOW;
-      if (token !== row.live && !retried) {
-        if (signInOf(token) === row.number) tooLate.add(row.number);
-        return { ok: false, reason: 'refresh_reused' };
-      }
+      if (signInOf(token) !== row.number) return { ok: false, reason: 'refresh_reused' };
+      const own =
+        token === row.live || (token === row.previous && now() - row.rotatedAt <= RETRY_WINDOW);
       row.ended = true;
       onSignOut(row.number);
-      return { ok: true, data: {} };
+      return own ? { ok: true, data: {} } : { ok: false, reason: 'refresh_reused' };
     },
-    signedOutTooLate: (number: number) => tooLate.has(number),
   };
 }
 
@@ -242,7 +240,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     (mine: number) =>
     <V>(value: V): V | Promise<never> =>
       life === mine ? value : never();
-  /** The sign-ins whose sign-out the phone wrote down for the office. */
+  /** The sign-ins that ended on the phone while the office still had them. */
   const owed = new Set<number>();
   let last: Promise<unknown> = Promise.resolve();
   const stored = <T>(run: () => T): Promise<T> => {
@@ -265,8 +263,6 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   native.setItemAsync.mockImplementation((key: string, value: string) =>
     stored(() => {
       kept.set(key, value);
-      if (key !== 'shakti.owed_sign_out') return;
-      owed.add(signInOf((JSON.parse(value) as { refreshToken: string }).refreshToken));
     }),
   );
   native.deleteItemAsync.mockImplementation((key: string) => stored(() => void kept.delete(key)));
@@ -360,6 +356,8 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     if (after === 'signedOut') {
       closedAt = taps += 1;
       const live = holds !== undefined && office.signedIn() === holds;
+      // Whoever ended it, by any button or by wrong PINs, the office is to hear.
+      if (holds !== undefined) owed.add(holds);
       if (live && !asked.has(holds ?? 0) && wrongPins < PIN_TRIES && before !== 'loading') {
         broken('signed out though nobody asked and the office has it signed in');
       }
@@ -557,7 +555,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     act('sync');
     await clock.pass();
     const live = office.signedIn();
-    if (live !== undefined && owed.has(live) && !office.signedOutTooLate(live)) {
+    if (live !== undefined && owed.has(live)) {
       broken('the office never heard of a sign-out', String(live));
     }
     const left = [...kept].filter(([key]) => /refresh_token$|owed_sign_out/.test(key));
