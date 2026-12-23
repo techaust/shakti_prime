@@ -5,9 +5,9 @@
 | Branch | `fix/fu-visit-cancelled` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: a message to customers ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high |
-| State | brief drafted |
-| Next step | the lead reads and confirms it; the build waits for `fix/fu-visits-end` on `main` |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high |
+| State | early check: points 1 to 5 and the check of point 6 are built, no screen |
+| Next step | the lead reads the early check and starts the screens; `fix/fu-visits-end` goes to `main` first |
 
 ## Brief
 **The owner, 23-12-2026:** a customer is told by WhatsApp when a confirmed visit of theirs is cancelled.
@@ -218,5 +218,84 @@ Same files on other branches, on 23-12-2026. Take `main` in before you start.
 ### 23-12-2026, the lead's answers
 
 Every mark (lead to confirm) stands as recommended. The outline's two lines were wrong and are struck out: a hold cancels nothing and tells nobody; the message goes at once. In short: `projects.visit.cancelled` gains `cancelledBy` and `visits`; at most three days are named, then "and 2 more"; a booking or reminder that is no longer true is not sent, with `visit_changed`; the notice `visit_cancel_not_told`; one fixed sentence in the order's question; a completed project's customer is told too; and a customer whose booking message was never made is told anyway. The template's proposed words go into the client's pack beside the others, in English, for Meta's approval. The build opens when `fix/fu-visits-end` has reported its fixes.
+
+### 23-12-2026, seat 10 (lane 741): early check
+In the cloud, on 54331. Points 1 to 5, and the check of point 6 with its tests. No screen, and nothing of an agent's prompt, facts, evals or settings. Skill: the checklist of `add-command`, read as a file.
+
+**It stands on** `fix/fu-visits-end` at `ed84f86ec` (its fixes, with its report still a draft: "checks still running") and on `fix/fu-phone-signout` at `b71ceea69`.
+
+#### Migrations
+| Number here | What | Undo |
+|---|---|---|
+| 0447 | `fu_visits_end`, 0446 on its own branch, the same SQL byte for byte | take its own number back |
+| 0448 | `fu_visit_cancelled`: the new values of five checks, added `NOT VALID` | move after `main`'s last with `renumber-migrations.mjs` |
+| 0449 | `fu_visit_cancelled_rls`: validates them; the functions | the same |
+
+- **Not 0451, as the lane said:** `assertAllApplied()` (`packages/db/src/migrate.ts`) refuses a gap in the numbers ("idx 451 should be 448"), so mine follow the last one. Journal times are in order.
+- **Redefined:** `app.whatsapp_queue_milestone()` from 0380 and `app.whatsapp_send_extras()` from 0296, the last definition of each in the tree. No migration from 0444 to 0447 redefines a function or a check that these two do.
+
+#### What was built
+| Point | Where |
+|---|---|
+| 1, the milestone | `packages/contracts/src/whatsapp.ts`, `packages/db/src/schema/whatsapp-milestones.ts`, 0449. The queue and the check ask the same internal functions, closed to every login role: `app.whatsapp_milestone_template()`, `app.whatsapp_customer_chat()`, `app.visit_time_taken()`, `app.whatsapp_milestone_repeat()` |
+| 2, the event's two fields | `VisitCancelledPayload` in `packages/contracts/src/projects/visits.ts`; `schedule-slots.ts`, `end-visits.ts` |
+| 3, the handler and the days | `handleVisitCancelled()` in `workers/messaging/milestones.ts`, `workers/events/registry.ts`, `workers/qstash.ts`; `cancelledVisitWords()` in `packages/domain/src/projects/visits.ts` |
+| 4, a message no longer true | `visitMessageStands()` beside it, `messaging/send-checks.ts`, `workers/messaging/send.ts`; the refusal `visit_changed`, decided right after the STOP |
+| 5, the notice | `visit_cancel_not_told`: `notifications.ts`, `notify.ts`, `screens/notices.ts`, `en.json`; `tellNotReached()` in `send.ts` takes the place of `tellQuoteSender()` and does the same for quotes |
+| 6, the check only | `app.visit_cancel_check()`; no query, action or screen reads it yet |
+
+Documents: DATABASE, API §6, SECURITY §11, phase 2, phase 4 §8.2, INCIDENTS §23, `docs/data`.
+
+#### Tests
+| Suite | Tests | On the old code |
+|---|---|---|
+| `packages/domain/tests/commands/visit-cancelled.test.ts` | 19: each act's events, the milestone's rules, the check against the queue for each reason, who may ask, the notice, the races with two transactions really open | 19 failed |
+| `apps/web/tests/visit-cancelled.test.ts` | 22: through the workers, from the event to the sent message or the notice | 20 failed; 2 passed and must stay so (a visit whose time has come; a time booked again first) |
+| `send-checks.test.ts`, `projects/visits.test.ts` | 1 and 8 new units; the days are run through the text filter and the masking for 1,500 starts | written with the code |
+
+One of the 19 failed at first for a wrong reason (my own set-up met the visit guard); I rewrote it before the build. Existing tests that name the event's whole payload or the message's extras follow the new fields (`schedule`, `project-end-visits`, `whatsapp-quotes`), and the sweep and the grants list hold the new functions.
+
+#### Plans
+As the migrator, on 20,000 made-up customers, 40,000 visits, 40,000 message records and 20,000 messages, rolled back.
+
+| Read | First | Again |
+|---|---|---|
+| `app.visit_cancel_check()` | 6.4 ms | 1.2 ms, 89 buffers |
+| `app.whatsapp_send_extras()` | 6.1 ms | 2.7 ms, 71 buffers |
+| inside it: `whatsapp_milestone_sends_message_idx`, then `schedule_slots_project_idx` | | 0.07 ms |
+| a visit at the same start: `schedule_slots_project_idx` | | 0.02 ms |
+
+#### Checks, on the final tree
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 |
+| lint | clean: `packages/contracts`, `packages/db`, `packages/domain`, `apps/web`; the web folders changed after that run were linted again |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| unit tests | contracts 382, db 240, domain 4,329, web 2,652 and 1 skipped, field 300; none failed |
+| `pnpm db:generate`, `db:docs`, `machines:docs` | nothing left to write |
+| `pnpm test:security` | **not green: three tests failed, none by this slice's code (below).** db 3,857 passed, 2 failed. That stopped the run, so I ran the other two parts by themselves: domain 3,144 passed, 1 failed; web 884 passed, 3 skipped |
+| `pnpm build`, `pnpm --filter web js-budget` | passed; 137 pages within budget |
+| `check-doc-links.py` | one orphan, `docs/runs/phase7/vs-kit.md`, which came with the line |
+
+**The three failures**
+
+| Test | Cause | Who |
+|---|---|---|
+| `phase4-sweep.test.ts` "answers its control" | `app.hold_visit_project()`, `app.hold_visit_reply_project()` and `app.visit_replies_of_ended_projects()` stand in the sweep without a control that gets an answer | `fu-visits-end`. Its branch has the same entries, and its own full suite was still running when I looked |
+| `right-deciders.test.ts` "is really asked" | `app.hold_visit_reply_project()` refuses a stranger and is not in `REFUSES_A_STRANGER` | `fu-visits-end`, the same |
+| `domain/tests/security/shared-writes.test.ts` | `agents.inbox.reject` and `.dismiss` are missing from the list. A probe finds the same with the line's own `inbox.ts` | the line at `b71ceea69`; mended on `main` since, in `cf4c09d00` |
+
+`tax.test.ts` did not fail. Not run: journeys and pictures, since there is no screen yet.
+
+**`main` has moved since:** it holds #471 and #472, ends at 0446, and took the phone's sign-out back out (`e77d556f6`). This branch still holds the sign-out from `fix/fu-phone-signout`, so the prep must look at that when it takes `main` in.
+
+#### Choices the brief did not settle
+- **STOP goes before `visit_changed`:** a waiting cancellation whose customer stopped messages brings the notice, even when somebody comes at that time after all.
+- **A cancellation is compared with the last visit it names only.** Several are named only when a project ended, and an ended project takes no new visit.
+- **A renamed or changed person makes a waiting booking message stale too,** since the message names them. The visit's next event sends the right one, but a mere change of the engineer's name sends none.
+- **The log line** `messaging.quote_refusal_notice_failed` is now `messaging.refusal_notice_failed`, since it serves both. Nothing else read it.
+
+#### Left for the next stage
+The sentences in the questions (point 6), the order's fixed sentence, the help pages, the client's pack with the template's words, and the journeys.
 
 ## Review
