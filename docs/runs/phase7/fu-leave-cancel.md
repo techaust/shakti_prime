@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
 | Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026; the screens on seat 19 (lane 733), Opus 5.6 at high, 23-12-2026 |
-| State | screens and the lead's points built on `main` `809114a64`; the `domain` and `web` security suites passed; the `db` one after its test fix and the journeys still to run, each on a fresh database, 23-12-2026 |
-| Next step | the `db` security suite, then the journeys and the Linux pictures, each on a fresh database |
+| State | built, 23-12-2026, on `main` `809114a64`: the security suites, the unit suites and the slice's journeys passed; `main` has moved to #474 since |
+| Next step | the review; then the prep, which starts with "What the prep owes" in the Report |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.
@@ -319,7 +319,7 @@ On a used database and outside the Linux image, desktop-light, three pictures di
 | Fonts | The cause for `hr-people`, and the likely one for `salary-sheet-check-person`. The VM's `/etc/fonts/conf.d/12-unhinted-grayscale.conf` turns off the coloured edge smoothing of letters that the image has. The browser build is the same (156.0.8078.4). The words of `hr-people` drawn alone here: the names in the table equal the picture, the line under the heading differs in 1,676 pixels, and with the smoothing turned on for that one run in 0 |
 | Rows on the used database | The likely cause for most of `hr-shifts`, beside the fonts: HR's list shows every company's shifts, and a try that stops at the picture leaves its own shift unarchived, which fits the larger second number. The rows are gone with that database, so this is not proved |
 
-The verdict is the Linux image's, on a fresh database.
+The verdict is the Linux image's, on a fresh database: every one of them matches (below).
 
 #### The full security suite, and what it found
 | Package | Commit | Database | Result |
@@ -330,12 +330,76 @@ The verdict is the Linux image's, on a fresh database.
 | `@shakti/db` | `b93ab1318` | the same, after `domain` and `web` | **2 files failed**, 115 passed: see below |
 | `hr`, `fail-closed` and `right-deciders` of `@shakti/db` | `65fd02672` | the same | 415 passed |
 
-No migration and no product code changed after `36f0c7ac3`: the fixes are in `hr.test.ts` and `right-deciders.test.ts`. The whole `@shakti/db` suite has not passed on one commit yet; it is owed on a fresh database.
+No migration and no product code changed after `36f0c7ac3`: the fixes are in `hr.test.ts` and `right-deciders.test.ts`. The whole `@shakti/db` suite then passed on `9d409b6c1`, on a fresh database (below).
 
 - **`right-deciders.test.ts`**: the function refuses a leave it cannot place, so it joins that test's list, and `hr.test.ts` now asks it on real leaves. Refused (42501): no context, a person without the right, HR or an Executive of another company, an agent, an id that names nothing, and a request that lacks its person, its companies or its permissions. False: every approver who is no Executive in that company by the database's own roles, an agent given the right by hand, and an Executive while someone else may. It never answers null. Only a wrong `true` (or a null) would let someone approve what they typed; after a refusal or a false the approval itself changed nothing in every case. Its `true` is proved in `leave-withdrawal.test.ts`.
 - **`fail-closed.test.ts`** counts the agents, and the first form of the new test added two on each run. It now acts as the seed's own agent. The six rows it had left were deleted from the slot's database before the last run in the table.
 - **`lead-anonymise.test.ts`** is not this slice's: it deletes its price list first, and the `domain` suite had put quotes on that list. So `@shakti/db` cannot be run a second time on a database where `domain` has run.
 
 `pnpm build` and `js-budget` on `65fd02672`: both 0; `/hr/people/[id]` 201.8 of 210 kB, `/hr/leave` 200.7 of 210 kB.
+
+#### What was built in this part
+- **The line and `main` taken in** by merge commits: `d15c0d4ce` (the line at `009aca3c9`, with `main` `1d9eade01`) and `8311225de` (`main` `809114a64`, #470). The migrations are `0446_fu_leave_cancel` and `0447_fu_leave_cancel_rls`.
+- **The lead's point 1.** `app.goes_on_visits()` is also true for whoever has a visit of the company ahead, by name or in a crew, whatever their role, and after they leave the company. Proposing, moving, cancelling and finishing a visit, and crew changes, raise `projects.visit_people.changed` (`packages/domain/src/projects/visit-people.ts`). A visit that only passes raises nothing, so the daily reminders run (12:30 UTC) takes that leave off through a new command, `projects.unavailability.settle_leave`.
+- **The lead's point 2.** A crew saved with a new member goes through the same event and worker. Its limit: the save itself cannot name leave the board does not hold yet; the clash shows once the event has run, seconds later.
+- **The older case** of `salary-sheets.test.ts` reads every page.
+- **Screens** (`components/hr`): Cancel leave and Take back on a person's page (`cancel-leave-dialog.tsx`, `take-back-dialog.tsx`, both loaded when asked for), what cancelling does shown before it is done, the months with a sheet afterwards; no Approve on `/hr/leave` for whoever typed the request, with who can approve it. Words, four help pages, the Activity log's words.
+- **Documents:** DATABASE, API, SECURITY, the phase 5 design §6.4, `docs/data` and `docs/state-machines`.
+
+**Skills loaded:** `add-command`, `web-design-guidelines`, `vercel-react-best-practices`, `writing-guidelines` (the guideline pages the last ones fetch were not read, since a slice reaches no outside site; DESIGN was used). `vercel-composition-patterns` was not loaded.
+
+**Tests added:** domain `schedule.test.ts` 4, `leave-withdrawal.test.ts` 2; db `hr.test.ts` 2 more than before (three on who may approve alone in place of one) and a refusal in `schedule.test.ts`; web `person-screen.test.tsx` 5, `leave-screen.test.tsx` 2 (new); 3 journeys: HR cuts leave short and the Executive cancels the rest, HR takes back a request, HR cancels a day after the salary sheet.
+
+#### Checks of the whole
+Code is `36f0c7ac3`; after it only `hr.test.ts`, `right-deciders.test.ts`, the two journey files, their pictures and this file changed.
+
+| Check | Commit | Result |
+|---|---|---|
+| Security suite, `domain` and `web` | `861ed658a`, fresh database | passed: 3,038, and 825 with 3 skipped |
+| Security suite, `db` | `9d409b6c1`, fresh database (run by the seat session) | passed: 3,812 in 117 files |
+| Typecheck (12 of 12), lint of the whole repository, format, copy-lint | `36f0c7ac3` | passed |
+| Lint of `packages/db`, typecheck of `@shakti/db` | `65fd02672` | passed |
+| Lint of `apps/web/e2e`, typecheck of `web`, `e2e/support` unit tests (46) | `8172ec07d` | passed |
+| Unit suites, all packages | `36f0c7ac3` | passed: domain 4,317, web 2,548 with 1 skipped, contracts 382, db 240, ui 216, tokens 209, tally-connector 148 with 1 skipped, voice-agent 71, voice 51, copy-lint 20 |
+| `pnpm build`, page budgets | `65fd02672` | passed |
+| Document links | `8172ec07d` | **1 bad**, `main`'s own: no document links vs-kit's run file |
+
+#### Journeys and pictures, in the Linux image
+`hr.spec.ts` (7) and `salary-sheet.spec.ts` (5), with 19 sign-ins, so 31 in each project; the build of `65fd02672`; one database, fresh before the first pass, each project by itself.
+
+| Pass | Commit | desktop-light, desktop-dark, phone |
+|---|---|---|
+| Compared, nothing updated, before any new picture | `9d409b6c1` | 31, 31, 31 passed: **every older picture matches**, so the differences above came from this VM and its database, not from the slice |
+| The missing pictures made | the change committed as `8172ec07d` | 31, 31, 31 passed; 15 pictures written, none changed |
+| Compared, nothing updated | `8172ec07d` | 31, 31, 31 passed |
+
+New pictures, five in each project, each looked at: `leave-asked-by-approver`, `leave-cancel-dialog`, `leave-take-back-dialog`, `person-leave-cut-short`, `leave-cancelled-sheets-dialog`. In the first, on the desktop, the sentence is narrower than on the page: the picture helper sets the columns' widths.
+
+A weakness found while making them: `hr.spec.ts` ran its tests side by side, and two of them change and compare one person's balance of one leave type. It had not failed yet. The file's tests now run in order.
+
+#### Failed runs of this part
+1. The sweep tests of `main` on the merged tree: two definers were not listed and three did not answer their control. Listed, with the fixture they need.
+2. Unit suites on `8311225de`: 3 failed in `domain` (which commands raise an event, twice; a command with no refusal test). Put right in `36f0c7ac3`.
+3. Journeys, before `1e1e89804`: the accessibility check failed the leave buttons, whose names did not hold the words they show. Put right.
+4. A new schedule case could not write a visit in the past, and one asked for a wrong audit column. Both were the tests' own.
+5. The `db` suite twice, on `861ed658a` and `b93ab1318`, and the first form of the new leave cases (two on one day): above.
+
+**`EXPLAIN (ANALYZE)`**, 400 people, 20,000 visits, 4,000 stretches of time away, as the table owner, so without the policies: a person's visit ahead 0.06 ms (`schedule_slots_engineer_starts_idx`), through a crew 0.08 ms (`schedule_slots_crew_starts_idx`); the daily run's list 13.3 ms; `app.leave_sole_approver()` for 20 requests 14 ms.
+
+#### What did not run
+- The other journeys and their pictures: only the two files this slice changes ran. No picture on a fresh database for each project, as CI has it.
+- Anything on `main` after `809114a64`.
+
+#### What the prep owes
+1. **Take `main` in** (`e3b147768`, #474, when this was written; its last migration is 0451), and renumber the two migrations after its last. They were edited after their last move, so the script's second argument is this branch's head, not the older premerge file. A trial merge conflicts in `en.json`, `docs/data` (two files), the migrations' journal and snapshots, `sweep-records.ts` and `copy-lint.config.json`.
+2. **`app.privacy_export_records()`: a clash the merge does not show.** `main`'s 0451 redefines it, and this slice's migration, moved after it, would put the older text back and drop what #474 added for joined customers. Take the text of 0451 and add this slice's one change to it: in the leave requests, after `'askedAt', l.created_at`, the keys `'approvedToDate', l.approved_to_date, 'cancelledAt', l.withdrawn_at, 'cancelReason', l.withdraw_reason`. By name it is the only function, policy or constraint that both sides redefine.
+3. **fu-teams** is not on `main`. It rewrites `set-user-roles.ts`; whichever comes second keeps this slice's `projects.visit_people.changed` after `admin.user.roles_changed`.
+4. Every check again on the merged tree, the whole journey set and its pictures included.
+
+#### Decisions taken, for the lead to confirm
+1. A visit, not only the role, puts a person's leave on the board, so it also counts for somebody who is no Field Engineer.
+2. Visits that have passed are settled once a day, not at the minute they end.
+3. After a cancellation that touches a salary sheet, the answer stays open with a link to each month, in place of a passing notice.
+4. The assumptions of the early check stand as the lead answered them; whoever typed a request may still turn it down.
 
 ## Review
