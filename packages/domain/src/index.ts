@@ -275,6 +275,20 @@ export {
   readPickBins,
 } from './queries/inventory/dispatch-work';
 export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export {
+  listReturnSources,
+  listReturnWork,
+  readReturnTabs,
+  readReturnWaiters,
+} from './queries/inventory/return-work';
+export { listLeftovers } from './queries/inventory/leftovers';
+export {
+  listClaimWork,
+  listCustomerProducts,
+  readClaimLog,
+  readClaimTabs,
+} from './queries/inventory/claim-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {

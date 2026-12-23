@@ -153,6 +153,42 @@ function readsCustomers(ctx: Ctx): boolean {
   );
 }
 
+/** The order a dispatch serves, as a row names it. */
+export interface DispatchOrder {
+  soNo: string;
+  customerName: string;
+  /** The site's village and district. */
+  place: string | null;
+}
+
+/** The orders these dispatches serve, for a person who may read a dispatch's customer. */
+export async function dispatchOrders(
+  ctx: Ctx,
+  dispatchIds: readonly string[],
+): Promise<Map<string, DispatchOrder>> {
+  const ids = [...new Set(dispatchIds)];
+  if (ids.length === 0 || !readsCustomers(ctx)) return new Map();
+  const rows = (await ctx.tx.execute(sql`
+    select dispatch_id as id, so_no as "soNo", customer_name as "customerName", village, district
+      from app.dispatch_order_facts(${uuids(ids)}::uuid[])`)) as unknown as {
+    id: string;
+    soNo: string;
+    customerName: string;
+    village: string | null;
+    district: string | null;
+  }[];
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        soNo: r.soNo,
+        customerName: r.customerName,
+        place: [r.village, r.district].filter((p) => p !== null && p !== '').join(', ') || null,
+      },
+    ]),
+  );
+}
+
 interface SheetFacts extends RowFacts {
   reason: string;
   cancelReason: string | null;
@@ -226,27 +262,18 @@ export async function readReturnSheet(ctx: Ctx, rawInput: unknown): Promise<Retu
        where l.return_id = ${row.id}`)) as unknown as { value: string | null }[];
     value = v?.value ?? null;
   }
-  let facts:
-    | { so_no: string; customer_name: string; village: string | null; district: string | null }
-    | undefined;
-  if (row.dispatchId !== null && readsCustomers(ctx)) {
-    [facts] = (await ctx.tx.execute(
-      sql`select so_no, customer_name, village, district
-            from app.dispatch_order_facts(${uuids([row.dispatchId])}::uuid[])`,
-    )) as unknown as NonNullable<typeof facts>[];
-  }
-  const place =
-    facts === undefined
-      ? null
-      : [facts.village, facts.district].filter((p) => p !== null && p !== '').join(', ') || null;
+  const order =
+    row.dispatchId === null
+      ? undefined
+      : (await dispatchOrders(ctx, [row.dispatchId])).get(row.dispatchId);
   return ReturnSheetDto.parse({
     ...rowOf(row),
     reason: row.reason,
     cancelReason: row.cancelReason,
     salesOrderId: row.salesOrderId,
-    soNo: facts?.so_no ?? null,
-    customerName: facts?.customer_name ?? null,
-    place,
+    soNo: order?.soNo ?? null,
+    customerName: order?.customerName ?? null,
+    place: order?.place ?? null,
     purchaseOrderId: row.purchaseOrderId,
     poNo: row.poNo,
     vendorName: row.vendorName,
@@ -261,6 +288,19 @@ export async function readReturnSheet(ctx: Ctx, rawInput: unknown): Promise<Retu
     storageBins: bins,
   });
 }
+
+/** What may still come back on the dispatch line over the alias `l`; `readReturnSource()` says why. */
+export const DISPATCH_LINE_LEFT = sql`greatest(0, least(
+               l.qty_picked - coalesce((select sum(rl.qty) from stock_return_lines rl
+                                          join stock_returns r on r.id = rl.return_id
+                                         where rl.dispatch_line_id = l.id and r.state <> 'cancelled'), 0),
+               app.customer_item_left(null, l.dispatch_id, l.item_id)))`;
+
+/** What may still go back to the vendor on the receipt line over the alias `l`. */
+export const RECEIPT_LINE_LEFT = sql`greatest(0, l.stock_qty - coalesce((
+               select sum(rl.qty) from stock_return_lines rl
+                 join stock_returns r on r.id = rl.return_id
+                where rl.goods_receipt_line_id = l.id and r.state <> 'cancelled'), 0))`;
 
 /**
  * `inventory.return.source`: what a new return may take back. A customer return: a delivered
@@ -296,12 +336,7 @@ export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<Ret
     const lines = (await ctx.tx.execute(sql`
       select l.id as "sourceLineId", l.item_id as "itemId", i.sku, i.name as "itemName",
              i.is_serial_tracked as tracked,
-             greatest(0, least(
-               l.qty_picked - coalesce((select sum(rl.qty) from stock_return_lines rl
-                                          join stock_returns r on r.id = rl.return_id
-                                         where rl.dispatch_line_id = l.id and r.state <> 'cancelled'), 0),
-               app.customer_item_left(null, l.dispatch_id, l.item_id)
-             ))::numeric(12, 3)::text as available,
+             ${DISPATCH_LINE_LEFT}::numeric(12, 3)::text as available,
              coalesce((select array_agg(s.serial_no order by s.serial_no)
                          from dispatch_serials ds join serials s on s.id = ds.serial_id
                         where ds.dispatch_line_id = l.id and s.state = 'with_customer'
@@ -345,11 +380,7 @@ export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<Ret
   const lines = (await ctx.tx.execute(sql`
     select l.id as "sourceLineId", l.item_id as "itemId", i.sku, i.name as "itemName",
            i.is_serial_tracked as tracked,
-           greatest(0, l.stock_qty - coalesce((select sum(rl.qty) from stock_return_lines rl
-                                                 join stock_returns r on r.id = rl.return_id
-                                                where rl.goods_receipt_line_id = l.id
-                                                  and r.state <> 'cancelled'), 0))::numeric(12, 3)::text
-             as available,
+           ${RECEIPT_LINE_LEFT}::numeric(12, 3)::text as available,
            coalesce((select array_agg(s.serial_no order by s.serial_no)
                        from serials s join bins b on b.id = s.bin_id
                       where s.receipt_line_id = l.id and s.state = 'in_stock'
