@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each role can find, across companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest (lane 531) built by seat 2, Opus 5.6 at high, 22 and 23-12-2026 |
-| State | done reported: the box and points 1 to 8, not yet reviewed |
-| Next step | review; at integration, the pictures in the Playwright image and the whole domain suite again |
+| State | reviewed by seat 10; its twelve findings mended by seat 2 (lane 644) |
+| Next step | prep: the whole security suite, every journey, and the pictures in the Playwright image |
 
 ## Brief
 Search opens the wrong thing, cannot find a customer, and one failed download replaces the whole app. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`. **Needs:** nothing unmerged.
@@ -153,6 +153,48 @@ The box and points 2 to 8 are built. No skill was loaded; the brief names none. 
 - A failing part speaks through the toast the app already has, not a new component.
 
 **Edits outside the owned list**, each needed by a point: `packages/ui` (command palette, toast), Team members and Vendors (page and screen), `list-users`, `session-gate.ts`, `actions/auth.ts`, `app/error.tsx`, `global-error`, the Help button, the bell (not the panel's content), the design board, `screens/help.ts`, `screens/notices.ts`, and `copy-lint.config.json` (four new button keys).
+
+### 23-12-2026, seat 2: fixes (cloud worktree, lane 644)
+All twelve findings of seat 10's review are mended, and each was found to be right when tested. No skill was loaded; the brief names none. No migration was added.
+
+**Merged first:** `fix/fu-ci-journeys` (it holds `fu-page-weight`; no conflict; this slice's migrations stay 0422 and 0423, after its 0421) and `fix/fu-sales-truth` (three conflicts: the leads board's card menu, the price list dialogs' imports, the domain's exports). `across-companies.ts` is that branch's file, byte for byte. Neither branch brought a migration, `pnpm db:generate` reports no changes, and `en.json` holds no key twice.
+
+**By finding.** "Before" is the test run on the code before its fix: for the journeys, a production build of the merged branch, with `customerScope()` taken out of `loadAccount360` for finding 1 alone.
+
+| No. | What changed | Test | Before | After |
+|---|---|---|---|---|
+| 1 | `fix/fu-sales-truth`'s `customerScope()`, by the merge | `shell.spec.ts`, a Sales Team Lead of two companies opens a teammate's customer with All companies chosen | the customer's page never came | passes |
+| 2 | cmdk holds the choice itself again; the palette only sends it to its first item when the best match changes | `shell.spec.ts`, the browser's accessibility tree read at every press: 8 presses on pages and 8 on records, and before and after the records come | wrong at all 21 looks: nothing said on opening, then one item behind | the same item at every look |
+| 2 | the same cause also scrolled to the item chosen before, so the chosen one could be out of sight | `shell.spec.ts`, 15 presses down, the choice in view each time | cut off on desktop, out of view on phone | in view |
+| 3 | a move counts only when something is listed | `shell.spec.ts`, the pointer, and an arrow, before the answer | nothing chosen, both | Enter opens the customer, both |
+| 4 | on a phone the words beside a result take at most three tenths of the row and are cut there | `shell.spec.ts` on phone, every purchase order shown, and one with very long words | the number cut by 129 px | whole, at 390 px in the test and at 320 px by eye |
+| 5 | an archived customer or lead is nowhere (`record-place.ts`) | `record-place.test.ts`, 2 | "here", both | "not here", both |
+| 6 | closing a vendor's sheet takes the vendor off the address; a vendor found while the list is open opens without the list starting afresh | `shell.spec.ts`, closed and found again twice, with a filter typed in the list | the address kept `?vendor=` | opens each time, filter kept |
+| 7 | the first 80 characters are searched for | `palette.test.ts` | the text was refused | accepted |
+| 8 | orders are searched for with `crm.account.read` alone | `search-records.test.ts` | 2 orders found | none |
+| 9 | the focus goes to the switcher once the company chosen is shown, unless the person is already on something else | `shell.spec.ts`: from a list, from Back to on a record, and with the keyboard alone | focus on the page's body | on the switcher |
+| 10 | one region from "Looking for this page" to the answer; the not-found answer is now read out too | `shell.spec.ts`, for a record of another company and for one that is not there; `shell-part.test.tsx` | no region while looking | the same region holds the answer |
+| 11 | the order search asks that the customer is read in the order's own company, a few lines; quotes had the same fault and got the same line | `search-records.test.ts` | the quote and the order found, their pages `not_found` | neither found; both again once the lead is back in use |
+| 12 | the sentence in `lists.md` | none: text | | |
+
+**Where I left the review's suggestion:** in 4 it proposed holding the name at 70 % of the row. That would cut a long name beside a short word such as "Dealer", which is whole today, so the limit is on the words instead.
+
+**Journeys:** waiting for a fresh database.
+
+**Other checks**
+- Security suite files, on the database the journeys had used: domain 15 files, 269 passed (`record-place`, `search*`, `reader-parity`, `sales-lists-across`, `list-leads-scope`, `lead-board`, `catalogue-queries`, `duplicates`, `dcr-loan-gates`, `orders`, `quotes`, `phase3-isolation`); db 5 files, 917 passed (`record-search-candidates`, `lead-search-candidates`, `grants`, `phase4-sweep`, `fail-closed`); web 3 files, 60 passed (`record-place`, `actions`, `orchestrator-scan`). `phase4-sweep` passed, so the review's one failure there did not come back.
+- Unit tests: contracts 378, ui 125, domain 4,282, voice-agent 62, web 2,144 passed and 1 skipped.
+- `pnpm typecheck`: 12 of 12. `pnpm lint` in full found one error, in `shell.spec.ts`; that file is mended and lints clean, and the full run was not repeated.
+- `pnpm build`, then `js-budget`: "Every page is within its budget (137 pages)"; the pages grow by about 0.1 kB. No limit was changed.
+- `pnpm format:check` and `pnpm copy-lint`: clean. `pnpm db:docs`: no change.
+- `check-doc-links.py`: **fails**, `bad 1`: no document links `fu-sales-truth.md`, which came with the merge.
+- **Plans and times** (`records-explain.ts`, the same volume): with the line of finding 11 a document number takes an Executive 98 ms at the 95th percentile, and 114 ms through `searchRecordsAcross()`; it was 128 and 112. An Executive's "Ra" is at 293 and 309 ms, so it still stands at the 300 ms target, as `lists.md` says. That query was not changed.
+
+**The voice-agent timing test of lane 622** (`turn-timing.test.ts`): it failed there with "expected 96 to be greater than or equal to 97". Alone it passed 15 times of 15, and in the whole workspace once. It compares the median of three totals with the sum of three medians, which need not agree, and allows 3 ms; a busy machine can pass that. This slice changes nothing it runs, so I left it. The lead may want it to compare turn by turn.
+
+**Not run, for the prep:** the security suite in full, the other journeys, and the pictures in the pinned image. No real screen reader was used; the accessibility tree is what the browser hands to one.
+
+**Not built:** asking before a changed form is left (finding 9) is the visual build's, as the lead's note says. The orders and quotes lists can still show the row of finding 11 with All companies chosen; only the search's reads were in this round.
 
 ## Review
 

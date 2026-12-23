@@ -411,7 +411,7 @@ test.describe('changing company', () => {
       const spoken = await region.elementHandle();
       answer();
       await expect(page.getByRole('heading', { name: says, level: 1 })).toBeVisible();
-      expect(await spoken?.evaluate((el) => (el.isConnected ? el.textContent : 'gone'))).toContain(
+      expect(await spoken.evaluate((el) => (el.isConnected ? el.textContent : 'gone'))).toContain(
         says,
       );
       await expectNoAxeViolations(page);
