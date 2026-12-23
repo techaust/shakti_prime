@@ -479,19 +479,96 @@ describe('approved leave cancelled by HR, straight through the table', () => {
     expect(states.map((r) => r.state)).toEqual(['approved', 'approved', 'cancelled', 'requested']);
   });
 
-  it('who may approve alone is answered only to an approver, for a leave of their company', async () => {
-    const asked = await waitingRequest(callerEmployee, '2034-03-13', exec.id);
-    const sole = (who: Principal) =>
-      asPrincipal(who, async ({ tx }) => {
-        const [row] = (await tx.execute(
-          sql`select app.leave_sole_approver(${asked}::uuid) as sole`,
-        )) as unknown as { sole: boolean }[];
-        return row?.sole;
+  // `right-deciders.test.ts` asks this function with ids that name nothing, so it meets only the
+  // refusal; these ask on a real row. The approval's guard reads it as `and not (the answer)`: only
+  // `true` lets someone approve what they typed, and so would a null; a false or a refusal does not.
+  describe('whether somebody may approve alone', () => {
+    const sole = async (who: Principal, id: string, set: Record<string, string> = {}) => {
+      try {
+        return await asPrincipal(who, async ({ tx }) => {
+          for (const [name, value] of Object.entries(set))
+            await tx.execute(sql`select set_config(${name}, ${value}, true)`);
+          const [row] = (await tx.execute(
+            sql`select app.leave_sole_approver(${id}::uuid) as sole`,
+          )) as unknown as { sole: boolean | null }[];
+          return String(row?.sole);
+        });
+      } catch (e) {
+        return (await failure(Promise.reject(e as Error))).code;
+      }
+    };
+    /** What approving the request itself does: the refusal's code, or how many rows it changed. */
+    const approving = async (who: Principal, id: string) => {
+      try {
+        return ((await decide(who, id, 'approved')) as unknown as unknown[]).length;
+      } catch (e) {
+        return (await failure(Promise.reject(e as Error))).code;
+      }
+    };
+    const stateOf = async (id: string) => {
+      const [row] = await asMigrator(
+        (m) => m<{ state: string }[]>`select state from leave_requests where id = ${id}`,
+      );
+      return row?.state;
+    };
+
+    it('is refused to whoever may not ask, who approves nothing either', async () => {
+      const agent = await createTestPrincipal('agent:chief', [E]);
+      const strangers: Record<string, Principal> = {
+        'a person without the right': caller,
+        'HR acting for another company': await createTestPrincipal('hr_admin', [1], { id: hr.id }),
+        'an Executive of another company': await createTestPrincipal('executive', [1]),
+        'an agent': agent,
+      };
+      for (const [i, [who, principal]] of Object.entries(strangers).entries()) {
+        const asked = await waitingRequest(callerEmployee, `2034-04-1${String(i)}`, principal.id);
+        expect({ who, answer: await sole(principal, asked) }).toEqual({ who, answer: '42501' });
+        const done = await approving(principal, asked);
+        expect({ who, approved: done === '42501' || done === 0 ? 'nothing' : done }).toEqual({
+          who,
+          approved: 'nothing',
+        });
+        expect(await stateOf(asked)).toBe('requested');
+      }
+      const asked = await waitingRequest(callerEmployee, '2034-03-14', exec.id);
+      expect(
+        await refused(withoutContext(sql`select app.leave_sole_approver(${asked}::uuid)`)),
+      ).toBe('42501');
+      // A request that is not there is refused as one of another company is.
+      expect(await sole(exec, newId())).toBe('42501');
+    });
+
+    it('is no while someone else may, and for anyone who is no Executive there', async () => {
+      const agent = await createTestPrincipal('agent:chief', [E], {
+        permissions: gm.permissions,
       });
-    expect(await refused(sole(caller))).toBe('42501');
-    const elsewhere = await createTestPrincipal('hr_admin', [1], { id: hr.id });
-    expect(await refused(sole(elsewhere))).toBe('42501');
-    expect(await sole(exec)).toBe(false);
-    expect(await sole(hr)).toBe(false);
+      // An Executive's settings without the role in this company, as the database holds it.
+      const inName = await createTestPrincipal('executive', [E]);
+      for (const [i, who] of [exec, hr, gm, lead, inName, agent].entries()) {
+        const asked = await waitingRequest(callerEmployee, `2034-05-1${String(i)}`, who.id);
+        expect({ who: who.roleKey, answer: await sole(who, asked) }).toEqual({
+          who: who.roleKey,
+          answer: 'false',
+        });
+        expect({ who: who.roleKey, code: await approving(who, asked) }).toEqual({
+          who: who.roleKey,
+          code: '42501',
+        });
+        expect(await stateOf(asked)).toBe('requested');
+      }
+    });
+
+    it('is never left open, whatever the request lacks', async () => {
+      const asked = await waitingRequest(callerEmployee, '2034-03-16', exec.id);
+      const answers = {
+        'app.team_id': 'false',
+        'app.role': 'false',
+        'app.user_id': '42501',
+        'app.entity_ids': '42501',
+        'app.permissions': '42501',
+      };
+      for (const [name, answer] of Object.entries(answers))
+        expect({ name, answer: await sole(exec, asked, { [name]: '' }) }).toEqual({ name, answer });
+    });
   });
 });
