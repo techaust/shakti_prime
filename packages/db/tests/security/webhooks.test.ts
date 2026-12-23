@@ -611,8 +611,7 @@ describe('Integration Health and Process again', () => {
     const failed = async (entityId: number | null) => {
       const id = await delivery('meta_leadgen');
       const [lease] = await claim(id);
-      await mark(id, lease?.lease ?? '', 'failed', 'payload_unreadable');
-      await asMigrator((m) => m`update webhook_inbox set entity_id = ${entityId} where id = ${id}`);
+      await mark(id, lease?.lease ?? '', 'failed', 'payload_unreadable', entityId);
       return id;
     };
     const unfiled = await failed(null);
