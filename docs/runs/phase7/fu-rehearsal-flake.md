@@ -69,9 +69,60 @@
 
 ## Review
 
-### 23-12-2026, seat 12: the mend of the count's review (570e4e124), first notes
+### 23-12-2026, seat 12: the mend of the count's review (570e4e124)
 
-In progress; the verdict follows in the last commit.
-- Old and new text side by side over 9,000 random serials (144,000 lines, three fixed seeds): every line of the new text is the true one; the old text is wrong on 2,597, exactly those lines where the first movement since the count was of a pair whose movement in has the lower id; no other line and no other column differs, nor the order of the lines.
-- The two test files the commit touches pass (14 and 16).
-- Grants, owner, `security definer`, `stable` and the empty `search_path` are those of the old text.
+**Verdict: ready. Nothing blocks.** No critical, high or medium finding; three low ones, none of them made by this commit.
+
+| # | Severity | Where | What | Failure | Fix |
+|---|---|---|---|---|---|
+| 1 | Low, *confirmed*, older than this slice | `packages/domain/src/queries/inventory/stock.ts:240` and `:303`, `queries/inventory/reports.ts:361`, `queries/inventory/counts.ts:428` | The stock card, a serial's history, the movements report and a count's list of movements order by `moved_at desc, id desc`, and `app.stock_move()` makes the ids with `app.uuid_v7()`, random within a millisecond | A serial found in another bin can show "out of A1" as its newest line, above "into B1", while the serial's panel says B1. By data: on 16 of the 123 serials in my database the newest line was the one out though the serial was in stock (the ids of most of these were set by hand). No quantity, value or decision is read from it, and paging neither loses nor repeats a line | Follow-up: `app.stock_move()` gives a batch its ids in rising order |
+| 2 | Low, *confirmed*, as designed since H3 | `packages/domain/src/commands/inventory/counts-plan.ts:169-189` with `queries/inventory/counts.ts:350` | A serial found that the ledger has in a bin outside the count (another hub, or a bin not chosen) posts two movements, but the review and the sheet have a line for the bin of the find only | In my two-hub case the finding hub's review and sheet both say `+1` and `+1,250.50`, while its two movements net to nothing for the company; the other hub's sheet shows 0, so no sheet shows the unit leaving. Bin by bin all is right | None here. For the lead: say on the sheet, in a later slice, that the unit came from another bin |
+| 3 | Low, *confirmed*, a rule already kept for quantities | `0437_fu_rehearsal_flake_count_review.sql:40` | When a movement's transaction began before a line's count and was written after a later movement of the same serial, the line reads by the movements' times, not by the order they were written in | By data (3,000 serials, seed 0.33, times of neighbouring movements swapped): on lines counted between the two, the new text differs from the order of writing on 3,847 of 7,059 and the old on 2,540; on all other lines the new is wrong on 0 of 28,941 and the old on 2,535. Every line where the new one differs is marked as moved since its count, so one with a difference is refused until it is counted again; none posts | None. It needs two movements of one serial overlapping within the moment of its count |
+
+**The old text beside the new, over random histories.** 0303's text installed as `app.stock_count_review_old()` in the session, both read over the same rows, and both compared with the place the history itself gives. Each run: 3,000 serials, up to 8 steps each over 4 bins and "nowhere", moves in one row or as out and in at one time, ids in both orders, out and back within one transaction, every state a serial can have, 4 counts (one live, three posted, one of them recounted), each line counted at a random moment.
+
+| Seed | Movements | Lines | New wrong | Old wrong | Lines that differ | Of those, order never in doubt | Other columns that differ | Sum: true / new / old |
+|---|---|---|---|---|---|---|---|---|
+| 0.1111 | 15,746 | 48,000 | 0 | 829 | 829 | 0 | 0 | 9,609 / 9,609 / 8,780 |
+| 0.42 | 16,055 | 48,000 | 0 | 852 | 852 | 0 | 0 | 9,555 / 9,555 / 8,703 |
+| -0.7 | 16,008 | 48,000 | 0 | 916 | 916 | 0 | 0 | 9,754 / 9,754 / 8,838 |
+
+The lines that differ are exactly those of the old bin where the first movement since the count is a pair whose movement in has the lower id. The order of the lines is the same.
+
+**The named cases, through the real commands**, each read twice, with the pair's ids set in both orders after the post. For every posted count the sum of the review's differences, the sum on the printed sheet (its HTML rendered and read back) and the sum of the count's own movements in its lines' bins were equal, line by line and in value too (at 1,250.50 a unit):
+
+| Case | Difference: review = sheet = posted |
+|---|---|
+| Found in another bin, found in its own bin, missing, and one written off before and found again, in one count | 0 (`-1`, `+1` for the find, `-1` missing, `+1` brought back) |
+| The same count after its serials moved on (moved and back, written off and gained again, damaged) | 0, every line as before |
+| Moved out and back, scrapped, and dispatched, each after its line was counted | no difference, no refusal |
+| Missing, then moved out and back since its count | `-1`, refused (`stock_count_serial_moved`) until counted again; recounted and posted: `-1` |
+| Two hubs, the first missed it before the second's find was posted | the first's line says expected 1, counted 0, refused as moved; recounted and posted: 0. The second: `+1` |
+| Two hubs, the first counts after the find was posted | 0, and `+1` |
+| Two hubs post at the same moment, 12 times | one posts and the other is refused every time (`stock_serial_not_in_bin`); the serial is in one bin or none, never two |
+
+The dispatch was written by rows, since a command needs an order; so was the order of the ids, which no command sets.
+
+**The tests prove what they say.** With 0303's text put back in the database, both new tests of `packages/db/tests/security/stock-counts.test.ts` fail (2 of 16), the added assertion in `packages/domain/tests/commands/stock-counts.test.ts` failed in that run (1 of 14; its ids are left to chance, so it does not fail each time), and 2 of my 4 named tests fail. With the mend back in place they pass: 16 and 14, and the rehearsal's own test (5).
+
+**Who may call it, and the plan.**
+- Signature, owner, `security definer`, `stable`, the empty `search_path`, the check of `inventory.stock.adjust` for the count's company, and the grants (`app_user`, `app_reader`; not `public`, not `readonly_reporter`) are as in 0303.
+- 16,000 lines over 21,591 movements: 160 to 174 ms, the old text 160 to 165 ms; both read `stock_movements_serial_idx` once a line (80,648 pages against 74,572).
+
+**Is there another reading that orders one transaction's movements by their ids?** None that works out a figure. I searched the 639 `app` functions as migrated and `packages/domain/src` for a time with an id as its tie-break, `distinct on`, `max(id)`, `min(id)`, windows and comparisons of ids. Two facts decide each: ids made by the commands (`newId()`) rise within one process (500,000 in a row, none out of order), and ids made by the database (`app.uuid_v7()`) do not (9,995 of 20,000 neighbours out of order). So only rows a definer writes several of at once are in doubt:
+
+| Reading | Can one transaction write two such rows? | What a wrong order would do |
+|---|---|---|
+| The four lists of finding 1 | yes | the two lines of one moment change places, nothing else |
+| `app.stock_return_receive()`, the last movement a dispatch sent a serial out by (`order by m.id desc limit 1`) | no: a serial leaves once on a dispatch | nothing |
+| `app.goods_receipt_unpost()`, an id above the receipt's, or of its millisecond | yes | sound: the tie refuses |
+| `app.goods_receipt_unpost()` and `reverseOpeningStock()`, the order the reversals are made in | yes | the quantities are the same in any order; I did not measure the average cost left when an item goes to nothing |
+| `app.surplus_pool_mirror()`, `listSurplusSuggestions`, the oldest leftover lots first | yes | lots of one moment are equally old and at zero value |
+| `app.dispatch_pick()`, `app.surplus_reuse()`, reservations of one line by `created_at, id` | yes | which of the line's own bins is picked or released first; the quantity is the same |
+| `app.fill_backorders()`, needs by `queued_at, id` | yes, an order's lines of one item | which line of the same order is filled first |
+| `app.incentive_order_settlement()`, the last payment | yes, a reconciliation batch | sound: `app.recon_link()` takes its payments' ids from the command |
+| The rest (messages, tasks, sizings, targets, e-way bills, document requests, exports, notices, sync pages) | judged from which definers write several rows of a table at once, not path by path | the order of a list |
+
+**For the merge:** 0437 follows 0428 on this branch, its snapshot's `prevId` is right, and no `fix/` branch fetched in this clone but the builder's own redefines the function (searched). The number is the prep's to set, and `docs/05-database.md` names it once. `check-doc-links.py` reports this run file as an orphan until the lead's index names it.
+
+**Not run:** the full suites, lint and typecheck (the builder's); the journeys, since this session cannot sign in. I read `apps/web/e2e/stock-counts.spec.ts`: it posts a count with a serial missing and none found in another bin, so no journey covers this mend, and no screen or baseline changes with it. All my data was made in this lane's own database.
