@@ -5,9 +5,9 @@
 | Branch | `fix/fu-money-confirm` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payments, Tally checks and claims |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 12, Opus 5.6 at high |
-| State | early check reported; the security suite needs a clean run on a fresh database |
-| Next step | the lead's early check, then a new lane with the note `continue` |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12, Opus 5.6 at high |
+| State | built and reported done |
+| Next step | the review lane; the lead decides the two known gaps in the report |
 
 ## Brief
 One press does large things, and a person cannot reopen what they sent. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-finance-hr:docs/14-reviews/2026-12-ux-audit/finance-hr.md`. **Needs:** nothing unmerged.
@@ -49,6 +49,60 @@ One press does large things, and a person cannot reopen what they sent. The poin
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 12: done (points 2, 3, 5 to 9)
+Opus 5.6 at high, cloud VM, lanes 534 and its continuation. All nine points are built. `pnpm test:security` passes in full on the final code and a fresh database, which settles what the early check below left open.
+
+**Built** (points 1 and 4 are in the early check below)
+- **Point 2, Reconciliation** (`apps/web/src/components/finance/reconciliation-screen.tsx`, `reconciliation-dialogs.tsx`): Unlink asks first, naming the payment, the order and what is taken back. Link on a suggested order asks first, naming the record, the order and the customer.
+- **Point 3, Holidays and Offices** (`components/hr/holidays-screen.tsx`, `offices-screen.tsx`): removing a holiday and archiving an office ask first, saying whose days change. Add a holiday starts with no company chosen and says so when none is.
+- **Point 5, an unsaved claim** (`components/expenses/claim-editor.tsx`, `components/screens/leave-guard.ts`): Back to your claims, any link of the app and the browser's Back ask first; closing or reloading the page gets the browser's own question. Nothing is asked when nothing changed since the last save.
+- **Point 6, India's day:** nothing was left to fix in the folders this slice owns; a test holds that a new spend starts on India's day. The claim's own date was fixed in the early check.
+- **Point 7, one word for one state** (`expense-claims-screen.tsx`, `en.json`): approvers read the words the claim's person reads, which the Activity log and the phone app already used. Waiting for me adds "Your turn, as the manager" or "Your turn, for Accounts". Reject is now Turn down on this screen.
+- **Point 8, a failed search** (`components/hr/people-screen.tsx`): the list goes and Try again is offered. Two more places had the same fault and are fixed: another year on Holidays, and the order search in Reconciliation.
+- **Point 9, the keyboard:** after Remove on a holiday or a spend it goes to the next one, and after a link or an unlink to that list's heading.
+- **Shared:** `components/screens/confirm-dialog.tsx`, made of the dialog parts in use, holds the questions of points 1, 2, 3 and 5.
+- **Documents:** `docs/03-roadmap-appendix/phase5.md`; the help pages `finance-expenses.md` and `my-expenses.md`.
+
+**Known gaps, for the lead to decide**
+- **Leaving a claim through the search palette, or by switching company, does not ask first.** Neither is a link, so the guard does not see them.
+- **An order found by typing its number links in one press.** The person named that order; only a suggested one asks.
+
+**The security suite, both full runs of this lane.** Each on a fresh, empty database before any journey, with no row edited by hand.
+
+| Commit | db | domain | web |
+|---|---|---|---|
+| `43a528ae0` | 3,555 passed | 2,749 passed | 750 passed, 3 skipped |
+| `2dccf56e4`, the final code | 3,555 passed | 2,749 passed | 750 passed, 3 skipped |
+
+- It ran twice because two faults in this slice were fixed in `apps/web/src` after the first run: the leave question's corner button had the same name as Keep editing (a journey failed on it), and a phone's menu would have stayed open behind the question (seen in the code while correcting the phone journey).
+- **`inventory-home`, `sync` and `shadow-pack` pass in both runs.** They failed only on the aged database of the early check.
+
+**Tests added:** 12 unit tests in web (`leave-guard.test.ts`, `claim-lines.test.ts`, `expense-words.test.tsx` and `confirm-questions.test.ts`, 3 each), two journeys in `expenses.spec.ts`, and new steps in `reconciliation`, `hr`, `attendance` and `expense-approval`.
+
+**Red before the fix**
+- Against the screens of `707f47971`, the 7 new or changed journeys fail on desktop-light, each at the new behaviour.
+- Of the 6 word and question tests, 5 fail against the old text and list. The sixth covers the phone app, whose words were already right.
+- `leave-guard.test.ts` and the unsaved-claim cases test functions that did not exist before; the India's day case guards what was already right.
+
+**Checks on `2dccf56e4`**
+- `pnpm build` and `pnpm --filter web js-budget`: pass, no budget raised (`/expenses` 235.9 of 247, `/finance/reconciliation` 237.2 of 241, `/hr/holidays` 245.4 of 246, `/hr/offices` 244.8 of 245).
+- Journeys, six specs (`expenses`, `expense-approval`, `reconciliation`, `tally`, `hr`, `attendance`) together on desktop-light, desktop-dark and phone: 95 passed, 2 skipped, none flaky. The skip is `main`'s own: the connector set-up journey runs on desktop-light alone. They ran with `--ignore-snapshots`.
+- Whole-repository `pnpm lint`, `pnpm typecheck` (12 of 12 tasks), `pnpm test` (12 of 12; web 1,764 passed, 1 skipped) and `pnpm copy-lint`: pass on `fd9934bb5`. After it only a code comment changed, and that folder was linted again.
+- `pnpm format:check`: passes, with this report.
+- `check-doc-links.py`: one finding, this run file named by no document, left to the lead.
+- No query changed in this lane; the early check's `EXPLAIN` figures stand.
+
+**Pictures for the prep lane,** each on all three projects
+- **New:** `tally-check-confirm`, `expense-claim-turned-down`.
+- **To remake:** `tally-checks-empty`, `expense-claims-waiting`, `expense-claim-waiting`, `holiday-add-dialog`.
+- **Should not change, to verify:** `expenses-new-claim`, `expense-payments`, `reconciliation-waiting-receipt`, `reconciliation-find-order`, `hr-people`, `attendance-office-dialog`. No picture was compared in this lane, so the prep lane's run decides.
+
+**Assumptions**
+- "Link names what it links" is read as a question before the link, for a suggestion only.
+- The person's words win over the approver's, since the Activity log and the phone app used them already.
+- Existing sentences of `en.json` changed for point 7, though the shared lists are append-only.
+- Using an archived office again does not ask, as the brief names only archiving.
 
 ### 23-12-2026, seat 12: early check (points 1 and 4)
 Opus 5.6 at high, cloud VM. Points 1 and 4 are built with their tests and screens. **`pnpm test:security` has not passed in full: two tests still fail on this slot's database, which the journeys have aged. The slice needs a fresh database and one clean run before it counts as verified** (see "The security suite, run by run").
