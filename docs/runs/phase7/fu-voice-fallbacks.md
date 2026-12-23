@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 15, Opus 5.6 at high (lanes 455 and 502 to the early check, lane 536 to done) |
-| State | review findings fixed (seat 10, lane 639); the journeys still to run |
-| Next step | the journeys on a fresh database, then prep (the two pictures named in the report) |
+| State | review findings fixed (seat 10, lane 639) |
+| Next step | the lead rules on the two points at the end of the fixes report, then prep (its warnings and the pictures are named there) |
 
 ## Brief
 When live voice, speech or transcription fails, the screen blames the network or says nothing. Read the V1, V2, VC1 and A2 run files and INCIDENTS §17 and §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -73,9 +73,15 @@ All nine findings are fixed and the spoken line is in. Two things are left for t
 - The 2 failures are one journey, `leads.spec.ts` "within its weight", in `desktop-dark` and `phone`: the tele-caller's `/leads` page was 58.9 kB against a budget of 55. Each project adds leads to her list, so the later projects meet a longer one; CI gives each project its own database.
 - **Part of it was this slice's.** The three leads its seed gave her added 0.7 kB to a page already at its limit (54.9 kB without them, 55.6 with them, on the list as `desktop-light` met it). They now belong to the Lead Converter, whose calls are the ones transcribed. No budget was raised.
 - After that change: `call-transcript` in the three projects, then `voice`, `voice-command`, `agents` and the converter's own (`converting`, `finance`, `help`, `incentives`, `reservations`, `sizing-agent`) passed. Typecheck, the lint of `apps/web/e2e` and Prettier passed. Only journey files changed, so no suite was run again.
-- LEADSLINE
+- **`desktop-light` alone on a fresh database, seeded once, as CI runs it: 419 passed, 2 skipped, none failed or flaky.** `/leads` measured 54.2 kB of its 55 kB there. `desktop-dark` and `phone` were not run alone on a fresh database after the change; by the code they get the same page from the same seed.
 
 **Pictures to make again (prep lane):** `admin-agents` and `integration-health`, in all three projects, as named before; both are taken at one company, so both also gain the new sentence. No other picture should change: no picture shows a Command talk's text box.
+
+**Warnings for the prep lane**
+- **`/leads` has 0.8 kB left** of its 55 kB document budget on this branch (54.2 kB, above). Every staff page carries the shell's words and the error sentences, so taking `main` in may push it over. The journey that checks it is `e2e/leads.spec.ts`.
+- **`/voice` has 0.1 kB left** of its 206 kB of JavaScript.
+- **Name a journey by its path** (`e2e/voice.spec.ts`). Playwright matches a name against the whole path, so the bare word `voice` also matches a worktree folder called `fu-voice-fallbacks` and runs every journey.
+- Two questions for the lead stand at the end of this entry; the second decides whether the `voice-command` pictures change.
 
 **Migrations:** this branch's `0415_fu_voice_fallbacks_rls` was edited in place, since it is not on `main`; the numbers are as they were. All migrations applied to an empty database.
 
@@ -84,7 +90,7 @@ All nine findings are fixed and the spoken line is in. Two things are left for t
 - The brief's checklist line on typed commands was corrected to the ruling, as the review asked.
 
 **Left open, for the lead to rule on before the prep lane**
-1. **The stop switch can still meet another talk's journey.** It is on for one page load. A talk's journey that ends a talk in that moment reads its minutes again and would be told that talks are stopped, so its next start would be missing. Not seen in two runs. To close it, the stop-switch journey would have to run apart from the others. The other choice is to accept it.
+1. **The stop switch can still meet another talk's journey.** It is on for one page load. A talk's journey that ends a talk in that moment reads its minutes again and would be told that talks are stopped, so its next start would be missing. Not seen in three runs. To close it, the stop-switch journey would have to run apart from the others. The other choice is to accept it.
 2. **The Command cards' heading says "from what you said" for typed words too** ("Shakti set these up from what you said. Nothing is done until you tap Confirm."). "From what you said or typed" would be exact. It changes the three `voice-command` pictures in each project, so it is best settled before the pictures are made.
 
 ### 23-12-2026, seat 15: done (lane 536)
