@@ -20,6 +20,7 @@ import {
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCustomerLoan } from '../../src/commands/crm/loans-create';
+import { rejectCustomerLoan } from '../../src/commands/crm/loans-reject';
 import {
   createDispatch,
   departDispatch,
@@ -521,6 +522,64 @@ describe('the bins to pick from', () => {
     await expect(bins(manager, ids.toPick)).rejects.toMatchObject({ code: 'forbidden' });
     const caller = principalFor('tele_caller_lc', [ONE], { id: worldOf(ONE).lc.id });
     await expect(bins(caller, ids.toPick)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('the holds that take a loan turned down, panels not checked or a day gone by', () => {
+  it('are on the list as on the sheet, each for who may know of it', async () => {
+    const [refused, refusedOrder] = await readied(ONE, '1000.00');
+    const loan = await run<{ id: string }>(exec, createCustomerLoan, {
+      entityId: ONE,
+      orderId: refusedOrder,
+      lenderId,
+      amount: '900.00',
+    });
+    await run(exec, rejectCustomerLoan, {
+      entityId: ONE,
+      loanId: loan.id,
+      reason: 'Income papers short',
+    });
+    // Panels of a subsidised job with no serial number, which nobody can have checked.
+    const [panels, panelsOrder] = await readied(ONE, '1000.00');
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update items set category = 'solar_module' where id in
+                   (select item_id from dispatch_lines where dispatch_id = ${panels})`;
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                                       scheme, flow, owner_id, created_by)
+          values (${newId()}, ${ONE}, ${`W/${worldOf(ONE).f.tag}`}, '2098-99', ${panelsOrder},
+                  ${worldOf(ONE).f.account}, 'residential_rooftop', 'pm_surya_ghar', 'surya_ghar',
+                  ${exec.id}, ${exec.id})`;
+      }),
+    );
+    const [lapsed] = await readied(ONE, '75000.00');
+    await bill(ONE, lapsed, 24);
+    const tomorrow = new Date(Date.now() + 25 * HOUR);
+
+    const expected: Record<string, Record<string, string[]>> = {
+      inventory_manager: {
+        [refused]: ['loan_rejected'],
+        [panels]: ['dcr_serials_unvalidated'],
+        [lapsed]: ['eway_bill_expired'],
+      },
+      // He reads no loan; the bill and the panels are the store's own work.
+      store_manager: {
+        [refused]: [],
+        [panels]: ['dcr_serials_unvalidated'],
+        [lapsed]: ['eway_bill_expired'],
+      },
+    };
+    for (const role of ['inventory_manager', 'store_manager'] as const) {
+      const who = principalFor(role, [ONE], { id: exec.id });
+      const { items } = await list(who, { view: 'to_do', kind: 'ready' }, tomorrow);
+      for (const [dispatchId, holds] of Object.entries(expected[role] ?? {})) {
+        const sheet = await asPrincipal(who, (ctx) =>
+          readDispatchHolds(ctx, { entityId: ONE, dispatchId }, tomorrow),
+        );
+        expect(items.find((r) => r.id === dispatchId)?.holds, role).toEqual(holds);
+        expect(sheet.holds, role).toEqual(holds);
+      }
+    }
   });
 });
 
