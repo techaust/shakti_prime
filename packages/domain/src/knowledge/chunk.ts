@@ -118,3 +118,7 @@ export function chunkText(text: string, options: ChunkingOptions = KNOWLEDGE_CHU
     return before === '' ? body : `${before} ${body}`;
   });
 }
+
+export function ownTexts(..._: unknown[]): string[] {
+  throw new Error('not built');
+}
