@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Branch | `feat/vs-kit` on GitHub, from `main` |
-| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Runs on | seat 18 of the push from 23-12-2026 (seats protocol v2.2), in the cloud |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every screen stands on these parts |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, Opus 5.6 at high |
+| State | early check: the tokens are built, the list of parts waits for the lead |
+| Next step | the lead's answers, then the parts (points 2 to 6) |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds what every later one uses: the colours, and the parts the kit lacks. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), [the design system](../../08-design-system.md) whole, the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing's `kit.css`, `app.js` and `pages/system.js` with the report of the lane `system`. **Needs:** nothing unmerged.
@@ -46,5 +46,93 @@ The owner approved the design on 23-12-2026. This slice builds what every later 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 18, in the cloud
+Point 1 is built with its tests. The parts of point 2 are listed below and not built. Three questions stand at the end; none stops the parts that do not depend on it.
+
+#### 1. The tokens, as built
+| Token | Light | Dark | Light, high contrast | Dark, high contrast |
+|---|---|---|---|---|
+| `ground` | `#F4F4F7` | `#08090A`, the base | `#F4F4F7` | `#08090A` |
+| `chart-1` | `#5E6AD2` | `#7C86EA` | as light | as dark |
+| `chart-2` | `#E07A1F` | `#D97B22` | `#B75C00` | as dark |
+| `chart-3` | `#0E9384` | `#1FA08F` | `#008476` | as dark |
+| `chart-4` | `#A67C00` | `#B98B14` | `#956F00` | as dark |
+| `chart-5` | `#C4407F` | `#D65A95` | as light | as dark |
+| `sun` | `#F2A61C` | `#F2A61C` | `#A06A00` | `#F2A61C` |
+
+- **Files:** `packages/tokens/src/generate.ts` (the ground), `tokens.ts` (the chart colours, the sun, `chartColors`), `distance.ts` (new: how far apart two colours look), `contrast.ts`, the generated `tokens.css` and `tailwind.css`; `docs/08-design-system.md` §2.2, §2.4 and §2.5.
+- **The high-contrast values are the generator's own:** each hue is moved until it reaches 4.5:1. I measured them; they keep the distances, so no value was chosen by hand.
+- **The field app** gets every new token through `colors` and `resolve()`, which its theme already reads; no file of it changed.
+- **The distance test** (`chart-colors.test.ts`) gives the drawing's own numbers for the closest neighbours: 17.4 light and 18.3 dark for full sight, 11.8 and 12.6 for red-green colour-blind sight. In light at high contrast they are 16.2 and 11.2. The least accepted is 15 and 8. The first three colours pass in any order in all four variants; the third and fifth, and the second and fourth, do not, so the chart parts always write the names.
+- **The sun** is 2.05:1 on white, under the 3:1 of a sign that stands alone. It keeps the drawing's value because the day line says the hour in words beside it; at high contrast it reaches 4.5:1. Two source tests refuse it anywhere but `packages/ui/src/day-line.tsx`.
+- **`/design`** shows the new colours, five chart bars and the new contrast pairs. Its word lists did not change.
+
+**What looks different on a screen:** `/design`, and the pump curve on a catalogue item, in dark only (`chart-1` was `#5E6AD2` there). `chart-6` is gone; nothing used it. The prep remakes those pictures.
+
+**For `vs-shell`:** on the ground a box needs a white fill of its own, since `border-strong` is 2.93:1 there, and `theme-color` in `app/layout.tsx` should follow the ground once the top bar stands on it.
+
+#### 2. The parts to build, with their props
+Every word comes from the caller, already final. "Loads" says whether a page gets it at once or only when used. All are plain files in `packages/ui/src`; the four that load when used get their own entry in the package's `exports`, as `password-input` has.
+
+| Part (file) | Props | The kit today | Loads |
+|---|---|---|---|
+| `PageTabs`, `PageTab` (`page-tabs`) | `PageTabs`: `label`, children. `PageTab`: `current`, `count?`, `urgentText?` ("4 need you", read out beside the red count), `asChild` for the app's link | New | At once |
+| `WaitBand` (`wait-band`) | `tone`: `you`, `others` or `failed`; `title`, `detail?`, `who?` ("An Executive decides"), `action?` | New; `failed` is read out as an alert | At once |
+| `Section` (`section`) | `title`, `note?`, `link?`, `level?` (2 or 3), children | New | At once |
+| `Facts` (`facts`) | `items`: `CardField[]`, `layout?`: `line` or `stacked` | Extends `CardList`: one type, and its cards then draw their lines with it | At once |
+| `Figure`, `Figures` (`figure`) | `label`, `value`, then `comparison` with `sense` (`better`, `worse`, `same`) or `action`: the type asks for one of the two | New; an arrow and the words say it, not the colour | At once |
+| `TodoList`, `TodoItem` (`todo-list`) | `TodoList`: `label`. `TodoItem`: `icon`, `title`, `detail?`, `lateText?`, `action?` (one) | New | At once |
+| `MoreMenu` (`more-menu`) | `label`, `items`: `id`, `label`, `icon?`, `onSelect` or `href`, `serious?`, `unavailableBecause?` | Extends `DropdownMenu`, whose item gets a serious look; serious ones always come last, under a line | The button at once, the menu on pointer, focus or press |
+| `Question` (`question`) | `open`, `onOpenChange`, `title`, `detail`, `confirmLabel`, `keepLabel`, `serious?`, `pending?`, `error?`, `onConfirm(reason)`, `reason?` (`label`, `helper?`, `required`, `maxLength`, `missingText`), `returnFocusTo?` | Extends `Dialog`, with the `alertdialog` role and focus first on the button that keeps things as they are | When opened |
+| `Checkbox`, `CheckField` (`checkbox`) | The native input's own; `CheckField` adds `label`, `detail?`, `error?` | New; `DataGrid`'s tick boxes take it, with a 24 px target and 44 px on a phone | At once |
+| `RadioField` (`radio-field`) | `legend`, `name`, `value`, `onValueChange`, `options`: `value`, `label`, `detail?`; `look?`: `list` or `chips`; `error?` | New | At once |
+| `Switch` (`switch`) | `label`, `detail?`, `checked`, `onCheckedChange`, `pending?` | New | At once |
+| `FilterToggle` (`filter-toggle`) | `on`, `onChange`, children, `count?` | New; a tick shows it is on, so it never looks like the main button | At once |
+| `NumberStepper` (`number-stepper`) | `value`, `onValueChange`, `min?`, `max?`, `step?`, `unit?`, `lessLabel`, `moreLabel` | Extends `Input`, inside a `Field` | At once |
+| `PlainTable` (`plain-table`) | `caption`, `columns`: `id`, `header`, `cell`, `align?`, `numeric?`, `primary?`, `hideOnPhone?`; `rows`, `rowKey`, `actions?`, `foot?` | Extends `CardList`, which is its phone form; the columns are `DataGrid`'s own, less sorting | At once; no script of its own |
+| `LineChart` (`line-chart`) | `caption`, `summary` (the figures in words), `steps` (the names along the foot), `lines`: 1 to 3 of `name`, `points` (`value`, `text`); `before?`, one grey line; `tableLabel` | New | Its own entry |
+| `BarChart` (`bar-chart`) | `caption`, `summary`, `bars`: `name`, `value`, `text`, `before?`; `tableLabel` | New | Its own entry |
+| `DayLine` (`day-line`) | `label`, `from`, `to`, `now?` with `nowText`, `lanes`: `id`, `name`, `items` (`id`, `text`, `from`, `to`, `state`, `stateText`, `timeText`, `href?`); `emptyText` | New; lanes side by side from `md`, one list down the hours on a phone | Its own entry |
+| `EmptyState` (`empty-state`) | Adds `title?`; `message`, `action?`, `icon?` stay | Extended; without a title it looks as it does now | At once |
+| `FailedState` (`failed-state`) | `title`, `detail`, `retryLabel`, `onRetry`, `pending?`, `reference?` | New, on `EmptyState`'s layout | At once |
+| `ListSkeleton`, `RecordSkeleton`, `FormSkeleton`, `BoardSkeleton` (`skeletons`) | `label` ("Getting your calls"), and `rows?`, `fields?` or `columns?` | Extends `Skeleton`; the web app's `ScreenSkeleton` can stand on the first | At once |
+| `DataGrid` on a phone | `phoneSort?`: `label` and the names of its orders | Extended: a box above the cards sorts them (S10) | At once |
+| Icons (`icons`) | One name per thing, such as `StockIcon`; sizes `menu` 18 and `inline` 16 | New; single exports, so a page loads only the ones it draws | At once |
+
+- **No package is missing:** the tick box, radio buttons and switch are the browser's own controls, drawn from the tokens.
+- **`fu-page-weight`** changes how the grid's Columns menu loads and gives `cn()` a table of the classes in use. `MoreMenu` should share its way of loading, and new classes may need adding to that table: I take both in when it merges.
+- **Icons, as I propose to settle them:** Stock, area and screen, `Boxes`; items `Package`; Visit schedule `CalendarRange`; Leave `TreePalm`; Attendance `UserRoundCheck`. So only one of the three keeps a calendar.
+
+#### 3. Tests and checks
+| Check | Result |
+|---|---|
+| New tests | 59: 12 for the chart colours, 47 contrast cases (44 pairs, 3 for the ground and the sun); and 4 for where the sun may stand (3 in `packages/ui`, 1 in `web`). The old check that no two chart colours are equal, 4 cases, is now part of the stricter one |
+| `@shakti/tokens` | 4 files, 201 passed |
+| `@shakti/ui` | 12 files, 113 passed |
+| `web`, all unit tests | 229 files, 1,748 passed, 1 skipped (none of mine); run before a last change of one type import in the page of `/design` |
+| `@shakti/field` | 25 suites, 151 passed |
+| `pnpm typecheck` | 12 tasks, all passed |
+| ESLint on the folders touched; `pnpm format:check` | Clean |
+| `pnpm build`, `js-budget` | Passed; 137 pages within their limits, `/design` 245.3 of 246 kB |
+| The journey of `/design`, on a fresh seed, in light, dark and phone | Its axe check passes in all three. Its picture check fails in all three, as it must until the pictures are remade: the page is longer by the new rows. I looked at the new light and dark pictures |
+| `check-doc-links.py` | One line: this run file is not listed in the index `docs/runs/phase7/readme.md` or in `visual-build.md`, which are the lead's |
+| `test:security`, `copy-lint` | Not run: no schema, command, query or copy changed |
+
+- **One tool fault, repaired as the runbook says:** the first `pnpm typecheck` stopped with "Exec format error" (pnpm's own install was cut short). `repair_pnpm_self_install` ([hybrid](../../runbooks/hybrid.md)) mended it, and every check above ran after it or did not need it.
+- **`/design` is 0.7 kB under its limit,** so the new parts load on that page as they are scrolled to, or it waits for `fu-page-weight`, whose early check expects to free 14 kB there. No limit rises.
+- **Skills loaded:** `dataviz` (its colour check gave the same numbers as the new test) and `vercel-composition-patterns`.
+
+#### 4. Questions for the lead
+1. **Corners and three type sizes.** The drawing also changes the corners (4, 6, 8, 12 become 5, 7, 12, 16), the page title on a phone (22 / 28) and adds a figure (26 / 32) and a question (18 / 26). The brief names none of them. I propose to take all of them in this slice, in one commit: the parts are drawn with them, and changing them later remakes every picture again. Without an answer I add only the figure's size, which no role of today fits.
+2. **Pictures on a phone.** Point 3 makes the kit's labels, small buttons and table text 15 px on a phone in place of 14, on every screen. That is what the brief asks, but it touches almost every phone picture. Is it right to remake them here, or should the commit wait for `vs-shell`, which remakes them anyway? I propose here.
+3. **The menu's icons.** One table for the menu and the parts means changing the `icon` of the entries in `nav.ts`, and only the `design` entry is this slice's. I propose that I make the table and change those icons in `nav.ts` here (the pictures mask the menu, so none moves), unless `vs-shell` rewrites that list first.
+
+#### Assumptions
+- A chart colour is a colour of its own, no longer another name for a status colour. `rose` stays, for the fourth company's dot, until `vs-shell` takes the dots away.
+- "The period before" is drawn in `text-subtle`; it needs no token.
+- Some dark greys of the drawing (`muted`, `subtle`, `surface-3`, `accent-text`) differ by a shade from the app's. The drawing marks as new only the ground, the sun and the chart colours, so the app's greys stay.
+- The button that confirms a serious question keeps today's filled red `danger`; the drawing shows red words. The words of the button stay the same either way.
+- `apps/web/src/design/contrast-pairs.ts` and one case in `apps/web/src/style-rules.test.ts` were changed though the brief does not list them: the first serves `/design` alone, the second is the rule of point 3's kind for the web app.
 
 ## Review
