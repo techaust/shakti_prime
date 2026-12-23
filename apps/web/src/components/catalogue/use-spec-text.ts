@@ -2,7 +2,7 @@
 
 import type { ItemCategory, ItemUnit } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import { oneOf, wordsOf } from '../../screens/audit';
+import { oneOf, wordsOf } from '../../screens/words';
 import {
   NUMERIC_SPEC_KEYS,
   SPEC_KEYS,

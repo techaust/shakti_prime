@@ -28,6 +28,20 @@ export const SubsidyStageSchema = z.enum(SUBSIDY_STAGES);
 export type SubsidyStage = z.infer<typeof SubsidyStageSchema>;
 
 /**
+ * `schedule_slots.subsidy_stage`: the stages with work at the site, each open to a visit: the
+ * survey, the installation, the quality check and the net meter with its joint inspection. The
+ * others are papers and approvals.
+ */
+export const SUBSIDY_VISIT_STAGES = [
+  'survey',
+  'installation',
+  'qc',
+  'net_metering',
+] as const satisfies readonly SubsidyStage[];
+export const SubsidyVisitStageSchema = z.enum(SUBSIDY_VISIT_STAGES);
+export type SubsidyVisitStage = z.infer<typeof SubsidyVisitStageSchema>;
+
+/**
  * The stages that wait for the portal's or the DISCOM's approval, each with one gate
  * (`subsidy_gates.gate`), in order. A gate's documents are its stage's requirements (J3).
  */

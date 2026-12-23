@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
-import { BELL_POLL_MS } from '../../screens/notices';
+import { BELL_POLL_MS } from '../../screens/bell';
 
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */
 const NotificationPanel = dynamic(() =>

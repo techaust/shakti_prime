@@ -43,7 +43,7 @@ The review of fu-sales-truth found (its finding 6, reproduced) that a team lead 
 
 ### 23-12-2026, seat 8: early check (all four points)
 
-**In short.** `app.scope_ok()` now answers true or false, never null, through one migration (`0415_fu_scope_never_null.sql`, the function's text wrapped in `(...) is true`). It closes seven definers, not six: `app.hand_over_customer()` had the same hole and the finding did not name it. Over the whole catalogue nothing else lets somebody through. The plans of the four reads are word for word the same. One consequence needs the lead's eye (Open question 1).
+**In short.** `app.scope_ok()` now answers true or false, never null, through one migration (`0422_fu_scope_never_null.sql`, built as 0415, the function's text wrapped in `(...) is true`). It closes seven definers, not six: `app.hand_over_customer()` had the same hole and the finding did not name it. Over the whole catalogue nothing else lets somebody through. The plans of the four reads are word for word the same. One consequence needs the lead's eye (Open question 1).
 
 **Point 1, the proof.** `packages/db/tests/security/scope-without-team.test.ts` (15 cases), written before the change. A Sales Team Lead of companies 1 and 2 under All companies, each time on a row of another team of company 1. On the old function:
 
