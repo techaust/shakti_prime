@@ -103,15 +103,18 @@ test.describe('as an Executive', () => {
     const left = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let held = false;
+    let delivered = false;
     await page.route('**/api/v1/ask', async (route) => {
       const response = await route.fetch();
+      held = true;
       await left;
       await route.fulfill({ response });
+      delivered = true;
     });
     await page.goto('/ask');
     const box = await hydrated(page.getByLabel('Your question'));
     await box.fill(`Which stages have open leads, ${projectName()}?`);
-    const answered = page.waitForResponse('**/api/v1/ask');
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     // Through the search box, which goes there without loading the page anew.
     await page
@@ -121,8 +124,9 @@ test.describe('as an Executive', () => {
     await page.getByRole('combobox').fill('Knowledge');
     await page.getByRole('option', { name: 'Knowledge', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
+    await expect.poll(() => held, { timeout: 45_000 }).toBe(true);
     release();
-    await (await answered).finished();
+    await expect.poll(() => delivered).toBe(true);
     await page.waitForTimeout(1_000);
     await expect(page).toHaveURL(/\/knowledge$/);
   });
