@@ -951,6 +951,7 @@ export const API_FIXTURES: Record<
               attempts: 1,
               receivedAt: '2026-09-27T04:58:10.000Z',
               failedAt: '2026-09-27T04:58:11.000Z',
+              canProcessAgain: true,
             },
           ],
         },
