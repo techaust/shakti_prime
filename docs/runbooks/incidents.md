@@ -495,7 +495,7 @@ A receipt, sale or credit note from Tally is linked to an order on its own only 
 A connector's key lets whoever holds it send records from Tally as that connector, for the companies linked to it; it reads nothing from Shakti Prime. It is shown once when made, and kept on the office computer sealed to the service's Windows account. The steps every secret shares are in §5; these are the connector's own.
 - **What it looks like:** the key was seen on a screen, sent in a message, or the office computer was lost or broken into; **Admin › Activity log** shows "Records received from Tally" at a time the office computer was off.
 - **Who acts:** an Executive (Admin › Tally connector), with the office computer's IT person.
-1. **Admin › Tally connector** › the connector › **Make a new key**. Copy the number and the new key; the old key still works until it is turned off.
+1. Choose **All companies** at the top first: with one company chosen, a new key, turning a key or the connector off, and setting up a connector are all refused, because a connector serves the whole group. Then **Admin › Tally connector** › the connector › **Make a new key**. Copy the number and the new key; the old key still works until it is turned off.
 2. On the office computer, run the setup again under the service's account with the new key (the README's step 5), then restart **Shakti Tally Connector** in **Services**.
 3. When "Last checked in on …" moves, press **Turn old key off** ("The old key is turned off. Only the new key works now.").
 4. If the office computer itself is not trusted any more, press **Turn off** instead: every key of the connector stops at once and its Tally companies are freed. Set up a new connector on a clean computer and link the companies again.

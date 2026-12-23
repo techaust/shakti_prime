@@ -45,6 +45,15 @@ const tag = testTag(6).toUpperCase();
 let seq = 0;
 const code = (prefix: string) => `${prefix}${tag}${String((seq += 1))}`;
 
+/**
+ * Has a hub this file made removed at its end: about 130 a run, and a transit hub holds a bin for
+ * every pair of them. Kept apart from `run()`, which would otherwise name `createHub` for every
+ * case that calls it, and `refusal-coverage.test.ts` reads the commands a case names there.
+ */
+function removeIfHub(command: AnyCommand, answer: unknown): void {
+  if (command === createHub) removeHubAtEnd((answer as { id: string }).id);
+}
+
 async function run<T = Record<string, unknown>>(
   principal: Principal,
   command: AnyCommand,
@@ -55,8 +64,7 @@ async function run<T = Record<string, unknown>>(
   const answer: unknown = await asPrincipal(who, (context) =>
     runCommand(command, { context, audit, outbox }, input),
   );
-  // About 130 hubs a run, and a transit hub holds a bin for every pair of them.
-  if (command === createHub) removeHubAtEnd((answer as { id: string }).id);
+  removeIfHub(command, answer);
   return answer as T;
 }
 
