@@ -22,12 +22,15 @@ test.describe.configure({ mode: 'serial' });
 
 const orderPath = () => `/orders/${String(j.entityId)}/${j.orders[projectName()]}`;
 
-/** A figure as the database, the screen or a number would write it. */
-const written = (figure: string): string[] => [
-  figure,
-  figure.replace(/^(\d)(\d{3})/, '$1,$2'),
-  figure.slice(0, -3),
-];
+/** A figure as the database writes it, and as the screen does. */
+const written = (figure: string): string[] => [figure, figure.replace(/^(\d)(\d{3})/, '$1,$2')];
+
+/** A figure's whole rupees. */
+const rupees = (figure: string): string => figure.slice(0, -3);
+
+/** Whether a text holds the number by itself: a record's random id may hold the same digits. */
+const standsAlone = (text: string, number: string): boolean =>
+  new RegExp(`(?<![\\w-])${number}(?![\\w-])`).test(text);
 
 /**
  * A field of money with a figure in it, in an answer or in the data a page carries, where its quotes
@@ -39,12 +42,14 @@ const MONEY_FIELD =
 /** What of the order's price, its quote or its lead a text holds. */
 function leaks(text: string): string[] {
   const project = projectName();
+  const figures = [j.total, j.unitPrice, j.due];
   const secrets = [
-    ...[j.total, j.unitPrice, j.due].flatMap(written),
+    ...figures.flatMap(written),
     j.quotes[project],
     j.quoteNo[project],
     j.leads[project],
   ].filter((secret) => text.includes(secret));
+  secrets.push(...figures.map(rupees).filter((number) => standsAlone(text, number)));
   return [...secrets, ...[...text.matchAll(MONEY_FIELD)].map(([, field]) => field ?? '')];
 }
 
@@ -123,6 +128,8 @@ test.describe('as the Inventory Manager', () => {
     await page.goto(orderPath());
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     expect(leaks(await page.content())).toEqual([]);
+    // An answer still on its way is waited for, so none goes unread.
+    await page.unrouteAll({ behavior: 'wait' });
     for (const kind of ['document', 'fetch', 'action']) {
       expect(
         answers.some((a) => a.kind === kind && a.text.includes(soNo)),
@@ -154,13 +161,15 @@ test.describe('as the Inventory Manager', () => {
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
     await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
     await page.getByRole('link', { name: 'Back to the dispatch' }).click();
-    await expect(page.getByRole('heading', { name: /^Dispatch \d+$/ })).toBeVisible();
+    const title = page.getByRole('heading', { name: /^Dispatch \d+$/ });
+    await expect(title).toBeVisible();
+    const made = await title.innerText();
     await expectNoAxeViolations(page);
     const sheet = page.url();
 
     await page.locator('main').getByRole('link', { name: soNo, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
-    await expect(tab.getByRole('link', { name: /^Dispatch \d+$/ })).toBeVisible();
+    await expect(tab.getByRole('link', { name: made, exact: true })).toBeVisible();
     await expect(page.locator('main')).not.toContainText('₹');
 
     await page.goto(sheet);
@@ -183,7 +192,7 @@ test.describe('as the General Manager', () => {
     await expect(page.locator('main')).toContainText('₹7,531.29');
     // The journey's own check sees the figures and the quote where they are.
     const found = leaks(await page.content());
-    for (const secret of [j.total, 'grandTotal', j.quotes[projectName()]]) {
+    for (const secret of [j.total, rupees(j.total), 'grandTotal', j.quotes[projectName()]]) {
       expect(found).toContain(secret);
     }
   });
