@@ -1,11 +1,6 @@
 'use client';
 
-import type {
-  DocumentFlow,
-  DocumentKind,
-  DocumentRequirementDto,
-  DocumentRequirementKey,
-} from '@shakti/contracts';
+import type { DocumentFlow, DocumentKind, DocumentRequirementDto } from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -26,12 +21,14 @@ import { useState, type SyntheticEvent } from 'react';
 import { listDocumentRequirements, setDocumentRequirement } from '../../actions/documents';
 import {
   DOCUMENT_KINDS,
-  DOCUMENT_REQUIREMENT_KEYS,
   DOCUMENT_STEP_KEYS,
+  requirementsToAdd,
 } from '../../screens/document-values';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
+import { ListWait } from '../screens/list-wait';
+import { useCommand } from '../screens/use-command';
+import { useScopedList } from '../screens/use-scoped-list';
 import { FlowChoice } from './flow-choice';
 
 type Editing =
@@ -40,7 +37,9 @@ type Editing =
 /**
  * Settings › Document requirements (an Executive, docs/03-roadmap-appendix/phase4.md §6.3): for
  * each company, flow and step, the documents a project needs, whether each must be filed, the kinds
- * it takes and its place. A requirement is turned off rather than removed.
+ * it takes and its place. A requirement is turned off rather than removed. Add offers only the
+ * documents a step does not list; one it lists is changed with Edit. While a company's list is
+ * read, and when it does not load, nothing is shown or changed.
  */
 export function RequirementsScreen({
   companies,
@@ -51,21 +50,20 @@ export function RequirementsScreen({
 }) {
   const t = useTranslations('documents.settings');
   const docs = useTranslations('documents');
-  const [entityId, setEntityId] = useState(initial.entityId);
-  const [requirements, setRequirements] = useState(initial.requirements);
+  const list = useScopedList(initial.entityId, initial.requirements, (company: number) =>
+    listDocumentRequirements({ entityId: company }),
+  );
+  const { scope: entityId, data: requirements } = list;
   const [flow, setFlow] = useState<DocumentFlow>('standard');
   const [editing, setEditing] = useState<Editing | undefined>();
-  const read = useQuery<DocumentRequirementDto[]>();
-
-  function reload(company: number) {
-    read.load(() => listDocumentRequirements({ entityId: company }), setRequirements);
-  }
 
   const steps = DOCUMENT_STEP_KEYS[flow].map((stepKey) => ({
     stepKey,
-    rows: requirements
+    rows: (requirements ?? [])
       .filter((r) => r.flow === flow && r.stepKey === stepKey)
-      .sort((a, b) => a.position - b.position),
+      .sort(
+        (a, b) => a.position - b.position || a.requirementKey.localeCompare(b.requirementKey, 'en'),
+      ),
   }));
 
   return (
@@ -75,9 +73,7 @@ export function RequirementsScreen({
           <Select
             value={String(entityId)}
             onChange={(e) => {
-              const next = Number(e.currentTarget.value);
-              setEntityId(next);
-              reload(next);
+              list.choose(Number(e.currentTarget.value));
             }}
           >
             {companies.map((c) => (
@@ -91,6 +87,7 @@ export function RequirementsScreen({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <FlowChoice flow={flow} onFlow={setFlow} label={t('flow')} />
         <Button
+          disabled={requirements === undefined}
           onClick={() => {
             setEditing({ kind: 'add', flow });
           }}
@@ -98,8 +95,16 @@ export function RequirementsScreen({
           {t('addRequirement')}
         </Button>
       </div>
-      <FailureMessage failure={read.failure} />
-      {steps.map(({ stepKey, rows }) => (
+      {requirements === undefined ? (
+        <ListWait
+          failure={list.failure}
+          boxId="requirements-company"
+          onRetry={() => {
+            list.choose(entityId);
+          }}
+        />
+      ) : null}
+      {(requirements === undefined ? [] : steps).map(({ stepKey, rows }) => (
         <section
           key={stepKey}
           aria-labelledby={`step-${stepKey}`}
@@ -148,13 +153,15 @@ export function RequirementsScreen({
           )}
         </section>
       ))}
-      {editing === undefined ? null : (
+      {editing === undefined || requirements === undefined ? null : (
         <RequirementDialog
           entityId={entityId}
           editing={editing}
-          onDone={() => {
+          requirements={requirements}
+          onDone={(saved) => {
             setEditing(undefined);
-            reload(entityId);
+            // The row as it was saved, in the company it was saved for.
+            list.update(saved.entityId, (all) => [...all.filter((r) => r.id !== saved.id), saved]);
           }}
           onCancel={() => {
             setEditing(undefined);
@@ -168,12 +175,15 @@ export function RequirementsScreen({
 function RequirementDialog({
   entityId,
   editing,
+  requirements,
   onDone,
   onCancel,
 }: {
   entityId: number;
   editing: Editing;
-  onDone: () => void;
+  /** The company's requirements, which Add leaves out of what it offers. */
+  requirements: readonly DocumentRequirementDto[];
+  onDone: (saved: DocumentRequirementDto) => void;
   onCancel: () => void;
 }) {
   const t = useTranslations('documents.settings');
@@ -181,6 +191,8 @@ function RequirementDialog({
   const common = useTranslations('common');
   const current = editing.kind === 'edit' ? editing.requirement : undefined;
   const flow = current?.flow ?? (editing.kind === 'add' ? editing.flow : 'standard');
+  const [stepKey, setStepKey] = useState<string>(current?.stepKey ?? DOCUMENT_STEP_KEYS[flow][0]);
+  const offered = requirementsToAdd(requirements, flow, stepKey);
   const [kinds, setKinds] = useState<ReadonlySet<DocumentKind>>(
     new Set(current?.acceptedKinds ?? []),
   );
@@ -196,23 +208,21 @@ function RequirementDialog({
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
-    const requirementKey = DOCUMENT_REQUIREMENT_KEYS.find(
-      (k) => k === (current?.requirementKey ?? formText(data, 'requirementKey')),
-    );
     run(
       {
         entityId,
+        mode: current === undefined ? 'add' : 'change',
         flow,
-        stepKey: current?.stepKey ?? formText(data, 'stepKey'),
-        requirementKey: requirementKey ?? '',
+        stepKey,
+        requirementKey: current?.requirementKey ?? formText(data, 'requirementKey'),
         mandatory: data.get('mandatory') === 'on',
         acceptedKinds: DOCUMENT_KINDS.filter((k) => kinds.has(k)),
         position: Number(formText(data, 'position')),
         active: data.get('active') === 'on',
       },
-      () => {
+      (saved) => {
         toast.success(t('savedToast'));
-        onDone();
+        onDone(saved);
       },
     );
   }
@@ -237,7 +247,12 @@ function RequirementDialog({
           {current === undefined ? (
             <>
               <Field id="requirement-step" label={t('step')} error={fieldError('stepKey')}>
-                <Select name="stepKey" defaultValue={DOCUMENT_STEP_KEYS[flow][0]}>
+                <Select
+                  value={stepKey}
+                  onChange={(e) => {
+                    setStepKey(e.currentTarget.value);
+                  }}
+                >
                   {DOCUMENT_STEP_KEYS[flow].map((s) => (
                     <option key={s} value={s}>
                       {docs(`step.${s}`)}
@@ -248,10 +263,11 @@ function RequirementDialog({
               <Field
                 id="requirement-key"
                 label={t('requirement')}
+                helper={t(offered.length === 0 ? 'stepListsAll' : 'requirementHelper')}
                 error={fieldError('requirementKey')}
               >
-                <Select name="requirementKey" defaultValue={DOCUMENT_REQUIREMENT_KEYS[0]}>
-                  {DOCUMENT_REQUIREMENT_KEYS.map((k: DocumentRequirementKey) => (
+                <Select key={stepKey} name="requirementKey" disabled={offered.length === 0}>
+                  {offered.map((k) => (
                     <option key={k} value={k}>
                       {docs(`requirement.${k}`)}
                     </option>
@@ -318,7 +334,11 @@ function RequirementDialog({
             <Button variant="secondary" onClick={onCancel}>
               {common('cancel')}
             </Button>
-            <Button type="submit" pending={pending}>
+            <Button
+              type="submit"
+              pending={pending}
+              disabled={current === undefined && offered.length === 0}
+            >
               {t('submitRequirement')}
             </Button>
           </DialogFooter>

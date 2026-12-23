@@ -25,7 +25,6 @@ import { shellNav } from '../../../components/shell/nav-entries';
 import type { ShellNavEntry } from '../../../components/shell/nav-entry';
 import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
-import { navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { spikeLabels, spikeQuote } from '../../../print/fixtures/spike-documents';
 import { renderLabelsHtml } from '../../../print/label-template';
@@ -35,7 +34,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('design');
-  return screenTitle(navRequires('design'), t('title'));
+  return screenTitle(undefined, t('title'));
 }
 
 const TYPE_ROLES = [
@@ -43,6 +42,7 @@ const TYPE_ROLES = [
   'figure',
   'h1',
   'h2',
+  'question',
   'h3',
   'body',
   'body-dense',
@@ -82,13 +82,12 @@ export default async function DesignPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal } = await screenAccess(navRequires('design'));
+  const { principal } = await screenAccess();
   const t = await getTranslations('design');
   const copy: DesignCopy = (await getMessages()).design;
   const { view, reply, sort } = await searchParams;
   const one = (value: typeof reply) => (typeof value === 'string' ? value : undefined);
   const shown = view === 'parts' || view === 'more' ? view : 'tokens';
-  const screens = shellNav(principal.permissions);
   const tabs = (
     <PageTabs label={t('views')}>
       <PageTab current={shown === 'tokens'} asChild>
@@ -114,6 +113,7 @@ export default async function DesignPage({
       </Page>
     );
   }
+  const screens = shellNav(principal.permissions);
   // The print spike's quotation lines and label, rendered by the real templates, with no invented
   // person, phone number or company identifier (docs/08-design-system.md §11.1 rule 3): the customer is a place,
   // and company details the workshop has not supplied read as not recorded. The screen's own font

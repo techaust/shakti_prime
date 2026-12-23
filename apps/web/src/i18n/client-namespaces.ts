@@ -18,7 +18,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['auth', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -51,6 +51,8 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    // The question before a role's changes are left unsaved.
+    'unsaved',
     'users',
   ],
   '/ask': ['ask'],
@@ -89,8 +91,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   '/hr': ['common', 'hr', 'incentives'],
-  // F4: My expenses, with the receipt uploader's words.
-  '/expenses': ['expenses', 'files'],
+  // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
+  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -173,6 +175,8 @@ export const CLIENT_SCOPES = {
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
+    // The profile page's change of password.
+    'auth',
     'activity',
     // J6: Settings › Checklists.
     'checklists',
@@ -183,12 +187,15 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'leadSources',
+    // A company's list being read, or not read, and the question before unsaved changes are left.
+    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
     'projects',
     'taxSettings',
+    'unsaved',
     'whatsappTemplates',
   ],
   '/targets': ['targets'],
@@ -197,3 +204,15 @@ export const CLIENT_SCOPES = {
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;
+
+/**
+ * Words of a scope that one page alone shows. Its layout leaves them out and the page adds them
+ * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB).
+ */
+export const PAGE_WORDS = {
+  '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
+  '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
+  '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },
+} as const satisfies Record<string, { scope: ClientScope; group: Namespace; part: string }>;
+
+export type PageWithWords = keyof typeof PAGE_WORDS;
