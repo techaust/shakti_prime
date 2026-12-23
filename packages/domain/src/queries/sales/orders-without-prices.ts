@@ -227,6 +227,14 @@ export async function getOrderWithoutPrices(
   });
 }
 
+/** Whether an order is of the request's companies, for a dispatcher (`recordIsHere()`). */
+export async function orderIsHereWithoutPrices(ctx: Ctx, orderId: string): Promise<boolean> {
+  checkDispatcher(ctx.principal, 'sales.order.place_without_prices');
+  const rows = await ctx.tx.execute(sql`
+    select 1 from app.orders_without_prices(array[${orderId}]::uuid[])`);
+  return rows.length > 0;
+}
+
 /**
  * Why the order is not on its way. A draft waits to be confirmed, or for the customer's credit; an
  * order with goods still to send, for the payment and the loan its dispatch would be refused for

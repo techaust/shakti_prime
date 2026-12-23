@@ -449,6 +449,7 @@
     "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "recipient_on_dnd": "This number is on the do-not-disturb list, so a sales call to it is not allowed.",
     "webhook_not_failed": "This message is not on the failed list, so there is nothing to process again. Refresh the page to see where it stands.",
+    "webhook_needs_all_companies": "This message is not filed under the company you are viewing. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
     "payload_unreadable": "The message from the other system could not be read, so it was set aside.",
     "handler_failed": "The message from the other system could not be handled after several tries.",
     "no_handler": "The message from the other system was kept. Nothing handles this kind of message yet.",
@@ -570,6 +571,7 @@
     "hub_holds_stock": "This hub still holds stock. Move or adjust the stock out of its bins first.",
     "hub_kind_fixed": "A hub's kind can't be changed after it is set up.",
     "hub_missing": "We couldn't find that hub. Refresh the page to see the current list.",
+    "hub_needs_all_companies": "Hubs and bins are shared by every company in the group. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
     "hub_archived": "This hub is no longer in use, so it can't be changed.",
     "bin_code_taken": "This hub already has a bin with that code. Choose a different code.",
     "bin_holds_stock": "This bin still holds stock. Move or adjust the stock out of it first.",
@@ -595,6 +597,7 @@
     "lender_name_taken": "This company already has a lender with this name.",
     "lender_missing": "We couldn't find this lender. Refresh the page and try again.",
     "device_missing": "This phone is already signed out.",
+    "device_outside_scope": "This person works in a company you are not viewing. Choose All companies at the top of the screen and try again. If you do not work in their company, ask an Executive who does.",
     "app_update_required": "This version of the field app is too old. Update it from the Play Store to carry on.",
     "invalid_credentials": "That email and password don't match. Check them and try again.",
     "totp_invalid": "That code didn't work. Check the authenticator app and type the new code.",
@@ -1192,9 +1195,10 @@
     "paletteSearching": "Looking for matches",
     "paletteSearchFailed": "We couldn't search just now. Please try again in a minute.",
     "paletteFound": "{count, plural, =0 {No matches found} one {{shown} match found} other {{shown} matches found}}",
-    "paletteLeadAt": "Lead in {village}",
-    "paletteLead": "Lead",
-    "palettePerson": "Team member",
+    "paletteInputRecords": "Type a name, a number or a page",
+    "paletteInputPages": "Type the name of a page",
+    "paletteEmptyPages": "No page matches that. Try another word for it.",
+    "paletteMore": "Other pages",
     "actions": {
       "newLead": "New lead",
       "newImport": "New import",
@@ -1205,13 +1209,11 @@
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",
-    "paletteQuote": "Quote for {name}",
     "inbox": "Agent Inbox",
     "inboxWaiting": "{count, plural, one {Agent Inbox, # waiting} other {Agent Inbox, # waiting}}",
     "inboxMore": "99+",
     "inboxMoreLabel": "Agent Inbox, more than 99 waiting",
     "notificationSettings": "Notification settings",
-    "paletteOrder": "Order for {name}",
     "incomingCall": {
       "title": "Incoming call",
       "company": "For {company}",
@@ -1229,7 +1231,9 @@
       "closeLabel": "Close the incoming call"
     },
     "helpForScreen": "Help for this screen",
-    "paletteSerial": "Serial of {item}"
+    "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
+    "partRetry": "Try again",
+    "partClose": "Close"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -2056,13 +2060,58 @@
   "errorPage": {
     "title": "Something went wrong on our side",
     "body": "Please try again in a minute. If it happens again, tell your manager the reference below.",
+    "bodyNoReference": "Please try again in a minute. If it happens again, tell your manager what you were doing.",
     "retry": "Try again",
     "home": "Go to the home screen"
   },
   "notFound": {
     "title": "We couldn't find this screen",
     "body": "The link may be old or typed wrongly. Start again from the home screen.",
-    "home": "Go to the home screen"
+    "home": "Go to the home screen",
+    "looking": "Looking for this page"
+  },
+  "recordPlace": {
+    "title": {
+      "agentRun": "This agent run belongs to {company}",
+      "customer": "This customer belongs to {company}",
+      "dispatch": "This dispatch belongs to {company}",
+      "employee": "This person works for {company}",
+      "expenseClaim": "This expense claim belongs to {company}",
+      "import": "This import belongs to {company}",
+      "knowledgeFile": "This file belongs to {company}",
+      "lead": "This lead belongs to {company}",
+      "order": "This order belongs to {company}",
+      "privacyCase": "This privacy case belongs to {company}",
+      "privacyIncident": "This incident belongs to {company}",
+      "project": "This project belongs to {company}",
+      "purchaseOrder": "This purchase order belongs to {company}",
+      "quote": "This quote belongs to {company}",
+      "serial": "This item belongs to {company}",
+      "stockCount": "This stock count belongs to {company}",
+      "stockReturn": "This return belongs to {company}",
+      "warrantyClaim": "This warranty claim belongs to {company}"
+    },
+    "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",
+    "bodyNoList": "You are now viewing {chosen}. Go back to {company} to see it.",
+    "bodyAll": "Choose {company} to see it.",
+    "toList": "Go to {screen}",
+    "back": "Back to {company}",
+    "show": "Show {company}"
+  },
+  "paletteFound": {
+    "customer": "{type, select, dealer {Dealer} other {Customer}}",
+    "customerIn": "{type, select, dealer {Dealer in {village}} other {Customer in {village}}}",
+    "person": "Team member",
+    "quote": "Quote for {name}",
+    "order": "Order for {name}",
+    "project": "Project",
+    "projectFor": "Project for {name}",
+    "dispatch": "Dispatch {number}",
+    "dispatchFor": "{known, select, both {{challan} for {name}} challan {{challan} between hubs} name {For {name}} other {Between hubs}}",
+    "purchaseOrder": "Purchase order to {name}",
+    "vendor": "Vendor",
+    "vendorIn": "Vendor in {city}",
+    "serial": "Serial of {item}"
   },
   "fields": {
     "required": "Please fill this in.",
@@ -2620,7 +2669,10 @@
     "intro": "Everyone who can sign in, their role in each company and how they sign in.",
     "invite": "Invite a person",
     "caption": "Team members",
+    "groupNote": "Some people here also work in a company you are not viewing. To change their roles, suspend them, reset their authenticator app or end their sign-ins, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
     "empty": "No one else is on the team yet. Invite the first person.",
+    "onlyEmpty": "This person has no role in the company you are viewing. Show everyone, or change the company at the top of the screen.",
+    "everyone": "Show everyone",
     "columns": {
       "name": "Name",
       "email": "Email",
@@ -5783,6 +5835,7 @@
       },
       "failedHeading": "Messages that failed",
       "failedIntro": "Process a message again once the cause is fixed. Each one is handled only once.",
+      "groupNote": "Some of these messages are not filed under the company you are viewing. To process them again, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
       "failedCaption": "Messages from other systems that failed, newest first",
       "empty": "No messages from other systems have failed.",
       "total": "{count, plural, one {# message failed} other {# messages failed}}",
@@ -9847,6 +9900,7 @@
     "hubs": {
       "title": "Hubs and bins",
       "intro": "The group's hubs and the bins in each. Every company's stock is kept in these bins.",
+      "groupNote": "Hubs and bins are shared by every company in the group. To add or change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
       "empty": "No hubs are set up yet.",
       "addHub": "Add hub",
       "hubTitle": "{name} ({code})",
