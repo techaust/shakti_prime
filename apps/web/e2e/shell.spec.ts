@@ -994,6 +994,15 @@ test.describe('changes nobody has saved, as an Executive', () => {
     await account.click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await keep(isPhone() ? inMenu : account);
+    // So do the three lines of the person's menu that lead elsewhere: it closes for the question.
+    const theirs = page.getByRole('menu');
+    for (const line of ['My work', 'Notification settings', 'Password and devices']) {
+      await (await accountButton(page)).click();
+      await theirs.getByRole('menuitem', { name: line }).click();
+      await expect(question).toBeVisible();
+      await expect(theirs).toHaveCount(0);
+      await keep(isPhone() ? inMenu : account);
+    }
     if (isPhone()) {
       const sheet = await openPhoneMenu(page);
       await sheet.getByRole('link', { name: 'Orders' }).click();
@@ -1108,6 +1117,45 @@ test.describe('the search box and filters of a list', () => {
     await expect(page).toHaveURL(/\/design\?view=parts$/, { timeout: 30_000 });
     await expect(box).toHaveValue('');
     await expect(row.getByRole('button', { name: 'My orders', pressed: false })).toBeVisible();
+    // The button pressed is gone, so the keyboard's place is the row's first box.
+    await expect(box).toBeFocused();
+  });
+
+  test('keep the last choice, when it takes back one still on its way', async ({ page }) => {
+    await page.goto('/design?view=parts');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const box = await hydrated(row.getByRole('searchbox', { name: 'Find an order' }));
+    const mine = row.getByRole('button', { name: 'My orders' });
+    // Every read of the page takes this long, as over a weak signal.
+    const slow = 800;
+    await page.route(/[?&]_rsc=/, async (route) => {
+      await page.waitForTimeout(slow);
+      await route.continue();
+    });
+    const settled = () => page.waitForTimeout(3 * slow);
+    const untouched = async () => {
+      await settled();
+      await expect(page).toHaveURL(/\/design\?view=parts$/);
+      await expect(box).toHaveValue('');
+      await expect(mine).toHaveAttribute('aria-pressed', 'false');
+    };
+
+    await mine.click();
+    await expect(mine).toHaveAttribute('aria-pressed', 'true');
+    await mine.click();
+    await expect(mine).toHaveAttribute('aria-pressed', 'false');
+    await untouched();
+
+    // The typing rests for a third of a second before the list is searched.
+    await box.fill('marudhar');
+    await page.waitForTimeout(500);
+    await box.fill('');
+    await untouched();
+
+    await box.fill('marudhar');
+    await page.waitForTimeout(500);
+    await row.getByRole('button', { name: 'Clear them' }).click();
+    await untouched();
   });
 });
 

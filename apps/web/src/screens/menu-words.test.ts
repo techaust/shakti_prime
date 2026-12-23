@@ -45,10 +45,15 @@ describe('the names of screens and lines a staff page sends', () => {
     expect([menu, menuAreas, phoneBar].every((group) => Object.keys(group).length > 0)).toBe(true);
   });
 
-  it('are every screen for whoever reads the Activity log or the feedback', () => {
-    for (const role of ['executive', 'general_manager', 'accounts'] as const) {
-      expect(kept(role).nav, role).toEqual(en.nav);
+  it('name no screen a person may not open, whoever reads of others in the Activity log', () => {
+    for (const role of STAFF_ROLE_KEYS) {
+      const { grants, nav } = kept(role);
+      const open = visibleNav(grants).map((item) => item.label);
+      expect(Object.keys(nav).sort(), role).toEqual([...open].sort());
     }
+    expect(Object.keys(kept('general_manager').nav).length).toBeLessThan(
+      Object.keys(en.nav).length,
+    );
   });
 
   it('leave a sentence as the build compiled it, in a group that is cut and beside one', () => {
