@@ -23,15 +23,10 @@ export function formatDateTime(value: Date | string): string {
   return `${formatDate(date)} ${IST_TIME.format(date)}`;
 }
 
-/**
- * An Indian number in E.164 as people read it: a mobile in fives (`+91 98123 45678`), as is a
- * calling number of the 140 or 160 series, and an office line (`+91 1412345678`) with no space
- * after the country's code, since its area code can be two, three or four digits long.
- */
+/** An Indian mobile in E.164 (`+919812345678`) as people read it: `+91 98123 45678`. */
 export function formatPhone(e164: string): string {
-  return e164.replace(/^\+91(\d{5})(\d{5})$/, (_, first: string, last: string) =>
-    /^([6-9]|1[46]0)/.test(first) ? `+91 ${first} ${last}` : `+91 ${first}${last}`,
-  );
+  const india = /^\+91(\d{5})(\d{5})$/.exec(e164);
+  return india ? `+91 ${india[1] ?? ''} ${india[2] ?? ''}` : e164;
 }
 
 const MONEY_TYPED = /^(\d{1,12})(?:\.(\d{1,2}))?$/;

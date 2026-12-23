@@ -16,8 +16,8 @@ import {
 import { useTranslations } from 'next-intl';
 import type { SyntheticEvent } from 'react';
 import { updateEntity } from '../../actions/org';
+import { formatCompanyPhone } from '../../print/company-phone';
 import { COMPANY_FIELDS, companyChanges, type CompanyField } from '../../screens/companies';
-import { formatPhone } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -211,7 +211,7 @@ function EditCompanyForm({
             name="phone"
             type="tel"
             inputMode="tel"
-            defaultValue={company.phone === null ? '' : formatPhone(company.phone)}
+            defaultValue={company.phone === null ? '' : formatCompanyPhone(company.phone)}
             maxLength={20}
             autoComplete="off"
           />

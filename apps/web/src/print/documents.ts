@@ -50,6 +50,7 @@ import {
 import { guideHelp } from '../help/content';
 import { renderChallan } from './challan-template';
 import type { CompanyPrint, PrintImage } from './company';
+import { formatCompanyPhone } from './company-phone';
 import {
   renderHandoverKit,
   type HandoverKitCertificate,
@@ -58,7 +59,6 @@ import {
 import { renderPdfPages } from '../workers/files/pdf-pages';
 import { printCopy, type PrintCopy } from './copy';
 import { renderDiscomPack, type DiscomPackPrint } from './discom-pack-template';
-import { formatPhone } from '../screens/format';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
 import { guideFileName, renderGuide, type GuidePrint } from './guide-template';
@@ -196,7 +196,7 @@ export async function companyPrintOf(
       (line): line is string => line !== null && line !== '',
     ),
     gstin: entity.gstin,
-    phone: entity.phone === null ? null : formatPhone(entity.phone),
+    phone: entity.phone === null ? null : formatCompanyPhone(entity.phone),
     email: entity.email,
     website: entity.website,
     logo: await inlineImage(read.logo, ctx.store),
