@@ -103,12 +103,8 @@ describe('the single-line diagram', () => {
     ).value;
     // The inverter box is the second one; its lines are centred in it.
     const box = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)][1];
-    const [left, top, width, height] = (box ?? []).slice(1).map(Number) as number[] as [
-      number,
-      number,
-      number,
-      number,
-    ];
+    const [left = 0, top = 0, width = 0, height = 0] = (box ?? []).slice(1).map(Number);
+    expect(height).toBeGreaterThan(0);
     const inverterLines = [
       ...svg.matchAll(/<text x="(\d+)" y="(\d+)" class="sld-detail">\s*([^<]*?)\s*<\/text>/g),
     ]

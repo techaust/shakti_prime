@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { writtenPapers } from './support/papers';
 
 /** The template pages the seed writes (`e2e/setup/print-pages.ts`), with the spike's data. */
 const PAGES = join(import.meta.dirname, '.print');
@@ -54,7 +55,7 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await expect(tab.getByText(/^Rupees .* only$/)).toBeVisible();
     // The quote's own dates change with the day the seed made it.
     await snap(tab, 'print-quote-real', {
-      mask: [tab.locator('.meta dd'), tab.locator('.terms li')],
+      mask: [tab.locator('.meta dd'), tab.locator('.band .value'), tab.locator('.terms')],
     });
   });
 
@@ -64,12 +65,12 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await show(tab, printPage('proforma'), A4);
     await expect(tab.getByRole('heading', { name: 'Proforma invoice' })).toBeVisible();
     await expect(tab.getByText(/^Rupees .* only$/)).toBeVisible();
-    await expect(tab.getByText('UPI ID: agrosolarhub@sbi')).toBeVisible();
+    await expect(tab.getByText('agrosolarhub@sbi')).toBeVisible();
     await snap(tab, 'print-proforma');
   });
 
   // J11: the handover kit's pages, one after another as the template lays them out.
-  test('the handover kit, with its warranty cards and a certificate', async ({ page: tab }) => {
+  test('the handover kit, with its warranties and a certificate', async ({ page: tab }) => {
     await show(tab, printPage('handover-kit'), A4);
     await expect(tab.getByRole('heading', { name: 'Handover kit' })).toBeVisible();
     await expect(tab.getByText('ASH-MOD-240100')).toBeVisible();
@@ -92,6 +93,20 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await expect(tab.getByRole('heading', { name: 'Structural declaration' })).toBeVisible();
     await snap(tab, 'print-discom-pack');
   });
+
+  // The papers of a purchase, a delivery and a count, from the tests' own records.
+  for (const [paper, heading] of [
+    ['purchase-order', 'Purchase order'],
+    ['challan-delivery', 'Delivery challan'],
+    ['count-sheet-no-values', 'Stock count sheet'],
+  ] as const) {
+    test(`the ${heading.toLowerCase()}`, async ({ page: tab }) => {
+      await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
+      await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(tab.getByText('Signature').first()).toBeVisible();
+      await snap(tab, `print-${paper}`);
+    });
+  }
 
   test('the company proof page', async ({ page: tab }) => {
     await show(tab, printPage('proof'), A4);

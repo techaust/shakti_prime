@@ -577,6 +577,30 @@ const packOf = (over: Partial<DiscomPackForPrint> = {}, panels = 25): DiscomPack
   ...over,
 });
 
+/**
+ * The four papers of lines at every length that comes to the end of a page, each with the code of
+ * its last line: what closes a paper never stands on a page without that line.
+ */
+export async function papersByLength(
+  images: PaperImages,
+): Promise<{ last: string; paper: PrintDocument }[]> {
+  const company = companyOf('full', images);
+  const all: { last: string; paper: PrintDocument }[] = [];
+  for (let count = 5; count <= 30; count++) {
+    const sold = many(count);
+    const last = sold.at(-1)?.sku ?? '';
+    const invoice = proformaPrintOf(proforma(sold, [DUE, WAITS]), company, UPI, TODAY);
+    const goods = challan({}, count);
+    all.push(
+      { last, paper: await renderQuote(quotePrintOf(quote(sold), company)) },
+      { last, paper: await renderProforma(invoice) },
+      { last, paper: renderPurchaseOrder(purchaseOrder({}, sold), company, TODAY) },
+      { last: goods.lines.at(-1)?.sku ?? '', paper: renderChallan(goods, company, TODAY) },
+    );
+  }
+  return all;
+}
+
 /** Every paper, by a name that says its kind and its case. */
 export function papers(images: PaperImages): Record<string, () => Promise<PrintDocument>> {
   const quotation =

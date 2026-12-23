@@ -46,8 +46,9 @@ export async function renderLetterheadProof(
   const t = printCopy();
   const { company, upiId } = proof;
   const bank = company.bank;
+  // The payee's name as a proforma's code writes it.
   const code =
-    upiId === null ? null : await qrSvg(upiPayeeLink({ upiId, name: company.legalName }));
+    upiId === null ? null : await qrSvg(upiPayeeLink({ upiId, name: company.brandName }));
   const upi =
     code === null
       ? null
@@ -89,7 +90,7 @@ export async function renderLetterheadProof(
     ${bankBlock(company, t)}`;
   return paperDocument(
     {
-      title: t('proof.title', { name: company.legalName }),
+      title: t('proof.title', { name: company.brandName }),
       css,
       body,
       foot: `${company.brandName} · ${t('proof.heading')} · ${printedOn}`,
