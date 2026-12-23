@@ -323,6 +323,30 @@ Five tests fail without the two: three of `main`'s as they stood, and two new on
 
 **For the prep:** the Inventory Manager's pictures change (the menu loses Price lists; the dispatch sheet its values column; the customer's page two sections). None was made here.
 
+### Pictures, 23-12-2026, seat 7, lane 775 (cloud VM, Opus 5.6 at high)
+
+**Code pictured:** `a7b950f7c`, built after removing a `.next` older than it. `84a143c20`, taken in by a fast-forward, adds pictures and one line of the data dictionary, no code. Only `orders-without-prices`, `dispatch-gates` and `dispatch` were run, in the Linux image, each run on a fresh database.
+
+| Project | Update (`changed`), at `a7b950f7c` | Verify with the lead's pictures of `84a143c20` and the new one | Verify as committed (`b1a7d7dc3`) |
+|---|---|---|---|
+| desktop-light | 37 passed | 1 failed, 1 flaky, 2 not run, 33 passed | 37 passed |
+| desktop-dark | 37 passed | 1 failed, 1 flaky, 2 not run, 33 passed | 37 passed |
+| phone | 37 passed | 1 failed, 1 flaky, 2 not run, 33 passed | 37 passed |
+
+37 is the project's 18 journeys and 19 sign-ins. The one failure in each project is `dispatch-gates-panels`, still the old picture (10,716 and 10,784 pixels; on the phone 1,793 against 1,737 pixels high). The flaky one is the loan's journey: it passed first, then the retry of the file could not make its dispatch a second time.
+
+| Picture, in the 3 projects | Whose stands | What changed and why |
+|---|---|---|
+| `order-without-prices` | this lane's, new | the order opened by the Inventory Manager: state, customer, site, what it waits for, items, holds, Dispatch; no amount |
+| `dispatch-gates-panels` | this lane's | the order's number is a link; the lines lose "Value with GST"; on desktop the menu's mask is one entry shorter (Price lists) |
+| `dispatch-gates-loan` | the lead's; this lane's came out the same, pixel for pixel | the same three, and "Open the order's loan" is gone |
+| `dispatch-sheet` | the lead's; this lane's came out the same, pixel for pixel | the same three |
+| `dispatch-list`, `dispatch-picking`, `serial-dcr` | the old ones | nothing changed |
+
+Each new or changed picture was opened beside its old one. The three dispatch sheets still show the delivery's total, "Value with GST", as the lead's answer to finding 3 keeps it.
+
+**Seen, not changed:** in `order-without-prices` on desktop, the buttons of a hold (Extend, Move, Release) take two lines and touch the row's edges. The panel is `main`'s and the slice did not touch its layout. The picture lays a table with a masked date out in equal columns (`e2e/support/snap.css`), which makes the buttons wrap; by their widths they fit on one line in the browser at this size, which I did not look at. A cell of the shared grid has no space above and below, so on a narrower screen they could touch there too.
+
 ## Review
 
 ### Review 1 (seat 15, lane 709)
