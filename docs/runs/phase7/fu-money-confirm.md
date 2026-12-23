@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payments, Tally checks and claims |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12, Opus 5.6 at high |
-| State | built and reported done |
-| Next step | the review lane; the lead decides the two known gaps in the report |
+| State | built, reviewed, and the review's fixes made |
+| Next step | the prep lane; findings 6, 7, 8 and 10 are left, as the fix round says |
 
 ## Brief
 One press does large things, and a person cannot reopen what they sent. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-finance-hr:docs/14-reviews/2026-12-ux-audit/finance-hr.md`. **Needs:** nothing unmerged.
@@ -49,6 +49,59 @@ One press does large things, and a person cannot reopen what they sent. The poin
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 9: the fix round (lane 601)
+**Findings 1 to 5, 11, 12 and 13 and the order found by its number are fixed, each with a test; 9 is documented.** 6, 7, 8 and 10 are left, with the reason. Every finding held when checked against the code. `pnpm test:security` passes in full, and the slice's six journey specs pass on all three layouts.
+
+**The findings** (`web` is `apps/web/src/components`)
+
+| # | Done | Test |
+|---|---|---|
+| 1 High | An unlink names the link the person was shown (`linkId`, `packages/contracts/src/finance/reconciliation.ts:79`), and the command answers `concurrent_change` when another link, or none, is live (`packages/domain/src/commands/finance/reconciliation.ts:794`). The question then says somebody else changed the link and nothing was unlinked; both lists are read again (`web/finance/reconciliation-screen.tsx:119`) | Two people in `packages/domain/tests/commands/reconciliation.test.ts`, seen to fail first (the stale unlink was accepted); a journey with two windows in `reconciliation.spec.ts` |
+| 2 | Confirm counts again before it asks (`web/tally/tally-checks-screen.tsx:85`). The records' page answers `recordsMarked`, the records the check would mark now (`packages/domain/src/queries/tally/connector.ts:379`) | `reconciliation.test.ts` (a receipt linked and a record read again since: 24 marked and 3 payments undone, as the confirmation then did), seen to fail first; `tally.test.ts`; `tally.spec.ts`, red against the old screen |
+| 3 | A late answer changes only the claim it is about (`web/expenses/my-expenses-screen.tsx:166`) | `expenses.spec.ts`, red against the old line |
+| 4 | The question is part of the form's own code, so nothing is fetched when it is asked (`web/expenses/claim-editor.tsx:27`) | `expenses.spec.ts` with the network off, and `confirm-questions.test.ts`; both red against the old file |
+| 5 | A claim turned down whose receipts are on another claim shows that claim, with Open that claim, in place of the copy (`web/expenses/claim-view.tsx:145`, `claim-lines.ts:56`). The refusal now says each bill is paid once and to take the spend off (`en.json:816`) | `my-expenses.test.tsx` (2); `expense-approval.spec.ts` with two windows, red without it |
+| 6 | **Left for vs-shell**, below | None |
+| 7, 8 | **Left for the second to merge**, below: more than a few lines | None |
+| 9 | Said in the guard's comment (`web/screens/leave-guard.ts:40`) and in the help page `my-expenses.md` | None: words only, and not tried on an iPhone |
+| 10 | **Left.** Naming the spend needs the command to say which line, the shared `actions/result.ts` to pass it on (it passes a field for input problems only) and the form to show it | None |
+| 11 | While a step runs, Cancel, the corner button and Escape do nothing (`web/screens/confirm-dialog.tsx:61`), so no other question can be open when it answers. An office brought back has no question of its own, so its answer now closes only its own (`web/hr/offices-screen.tsx:92`) | `reconciliation.spec.ts` and `attendance.spec.ts`, each red without its fix |
+| 12 | `loading: () => null` on the six questions still fetched; the seventh is finding 4's | `confirm-questions.test.ts`, red against the old Tally, Holidays and Offices screens; its Reconciliation case was not run against the old file |
+| 13 | The question says the day stays off when the whole group has it too, and, for a group holiday, in which companies it stays off (`web/hr/holidays-screen.tsx:99`, `holiday-days.ts`) | `holiday-days.test.ts` (3), `confirm-questions.test.ts` (1); `hr.spec.ts`, red against the old screen |
+| An order found by its number | Link in the search opens the same question as a suggestion (`reconciliation-screen.tsx:398`); Cancel gives the keyboard back to Find the order | `reconciliation.spec.ts`, red without it |
+
+**Callers of the unlink.** `linkId` is required, with no fallback for an older caller, because there is none: the only one is the web action `unlinkVoucher`. It is not in `/api/v1` or the field app, and agents are refused it. A page left open over the release is told to check its entries, and works after a refresh. The tests that unlink (`reconciliation`, `incentives`, the agent refusal inputs) now name the link; no journey's set-up calls it.
+
+**For vs-shell (finding 6).** `profile-menu.tsx` signs out through a server action, which no guard sees; its branch still does. The shell needs a way to ask the open screen before it signs out, switches company or leaves through the search palette. The last two are the gaps already ruled on.
+
+**For the second to merge** (beside the review's own list)
+- **7:** hold a step back of two entries. The Navigation API does it where it exists; `leave-guard.ts:53` returns as soon as the path differs.
+- **8:** after a reload, take out the guard's leftover history entry, or do not add one, as the Navigation API allows.
+- **Keep in the one `ConfirmDialog`:** the hold while a step runs, and the leave question as part of its form's own code. fu-settings-safety fetches its three, so it has finding 4 too.
+
+**Open for the lead:** whether an unsaved claim is also kept as a draft on the device (9), and whether 10 is worth its change to the shared file.
+
+**Checks**
+- **`pnpm test:security` in full,** before any journey: db 3,555, domain 2,750, web 750 passed and 3 skipped. This lane's own domain test files had run on that database first. Only journey specs changed after it.
+- **`pnpm test`,** forced: 12 of 12 tasks; web 1,775 passed and 1 skipped, domain 4,252, contracts 377, db 208.
+- **Clean:** `pnpm lint` (whole repository), `pnpm typecheck` (12 of 12), `pnpm format:check`, `pnpm copy-lint`; `pnpm db:docs` changed nothing. After these only `reconciliation.spec.ts` changed; it was linted, formatted and typechecked again.
+- **`pnpm build` and `js-budget`:** pass, no budget raised (`/expenses` 236.0 of 247, `/finance/reconciliation` 237.3 of 241, `/hr/holidays` 245.6 of 246, `/hr/offices` 244.8 of 245, `/tally-checks` 235.5 of 236).
+- **Journeys:** this session could sign in. `expenses`, `expense-approval`, `reconciliation`, `tally`, `hr` and `attendance`, on desktop-light, desktop-dark and phone: 104 passed, 2 skipped (`main`'s own skip), none flaky. They ran on a re-seeded database, not a fresh one, with `--ignore-snapshots`.
+- **Two faults of the new journeys, fixed on the way:** the holiday one read the list before its year had answered, and the unlink one checked colours while a notice faded, which failed one full run on desktop-dark. Repeated one at a time afterwards, they passed 12 of 12 and 9 of 9.
+- **`check-doc-links.py`:** the one known finding, this run file named by no document.
+- **`EXPLAIN (ANALYZE)`,** `finance-explain` spike, a held check of 7,000 records with 3,500 paying receipts: `app_user` p50 131.9 ms, p95 134.7; `app_reader` p50 130.9, p95 136.1 (target 300 ms). The new count adds no statement.
+
+**Not run or not looked at:** the other journey specs; any picture comparison; an iPhone. Of the changed screens I looked only at the refused unlink, in dark.
+
+**Pictures for the prep:** nothing is added to the `done` report's lists. This round changes no pictured part on purpose; `tally-check-confirm`, `expense-claim-turned-down` and `reconciliation-find-order` are taken before the new steps of their journeys.
+
+**Assumptions**
+- A purchase the viewer cannot read counts as still marked, so for a role that confirms checks without seeing supplier rates the count can be too high by those read again. Accounts and the Executive read both.
+- A refused link or unlink refreshes both lists, unless the answer never came.
+- A claim turned down points to the other claim when any one receipt is there, even if the copy left some spends out; those are claimed on a new claim.
+
+**Database:** it now holds journey rows. Use a fresh one for the prep and the pictures.
 
 ### 23-12-2026, seat 12: done (points 2, 3, 5 to 9)
 Opus 5.6 at high, cloud VM, lanes 534 and its continuation. All nine points are built. `pnpm test:security` passes in full on the final code and a fresh database, which settles what the early check below left open.
