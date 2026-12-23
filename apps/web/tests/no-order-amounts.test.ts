@@ -16,10 +16,6 @@ import {
 } from '@shakti/db/testing';
 import { upiIntentLink, visitMilestoneValues, type MilestoneSubject } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  reminderCustomer,
-  type ReminderCustomer,
-} from '../../../packages/db/src/testing/reminder-fixture';
 import { statusAnswer } from '../src/workers/messaging/answers';
 import { milestoneValues } from '../src/workers/messaging/milestones';
 import { reminderValues } from '../src/workers/payment-reminders';
@@ -122,11 +118,11 @@ beforeAll(async () => {
         await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
                    template_params, status, sent_by)
           values (${newId()}, ${E}, ${customer.threadId}, 'outbound', 'template', ${name},
-                  ${tx.json(sentValues[name])}, 'sent', ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
+                  ${tx.json(sentValues[name])}, 'queued', ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
       }
       await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
-        values (${newId()}, ${E}, ${customer.threadId}, 'outbound', 'text', ${answer}, 'sent', ${SYSTEM_WORKERS_PRINCIPAL_ID}),
-               (${newId()}, ${E}, ${customer.threadId}, 'outbound', 'text', ${COLLEAGUE}, 'sent', ${customer.owner.id})`;
+        values (${newId()}, ${E}, ${customer.threadId}, 'outbound', 'text', ${answer}, 'queued', ${SYSTEM_WORKERS_PRINCIPAL_ID}),
+               (${newId()}, ${E}, ${customer.threadId}, 'outbound', 'text', ${COLLEAGUE}, 'queued', ${customer.owner.id})`;
       await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id)
         values (${newId()}, ${E}, ${customer.threadId}, 'inbound', 'text', ${WROTE}, ${`wamid.amounts.${newId()}`})`;
     }),

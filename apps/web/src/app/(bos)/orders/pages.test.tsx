@@ -16,6 +16,7 @@ const reads = vi.hoisted(() => ({
   getOrder: vi.fn(),
   getOrderWithoutPrices: vi.fn(),
 }));
+const availability = vi.hoisted(() => ({ getLineAvailability: vi.fn() }));
 const forbidden = vi.hoisted(() => () => Promise.resolve({ ok: false, error: 'forbidden' }));
 
 vi.mock('next/navigation', () => ({
@@ -48,7 +49,7 @@ vi.mock('../../../actions/inventory', () => ({
   listHubs: () => Promise.resolve({ ok: true, data: { hubs: [] } }),
 }));
 vi.mock('../../../actions/reservations', () => ({
-  getLineAvailability: forbidden,
+  getLineAvailability: availability.getLineAvailability,
   listReservations: () => Promise.resolve({ ok: true, data: { items: [], more: false } }),
 }));
 vi.mock('../../../actions/returns', () => ({ listSurplusSuggestions: forbidden }));
@@ -67,11 +68,11 @@ const DISPATCH = [
   grant('inventory.stock.read'),
 ];
 
-function as(permissions: PermissionGrant[]): void {
+function as(permissions: PermissionGrant[], entityIds = [1]): void {
   caller.principal = {
     id: newId(),
     kind: 'user',
-    entityIds: [1],
+    entityIds,
     permissions,
   };
 }
@@ -102,6 +103,7 @@ const list = () => OrdersPage({ searchParams: Promise.resolve({ show: 'held' }) 
 const page = () => OrderPage({ params: Promise.resolve({ entityId: '1', orderId }) });
 
 beforeEach(() => {
+  availability.getLineAvailability.mockReset().mockResolvedValue({ ok: false, error: 'forbidden' });
   reads.listOrders.mockReset().mockResolvedValue({ ok: true, data: { items: [full] } });
   reads.listOrdersWithoutPrices.mockReset().mockResolvedValue({ ok: true, data: { items: [] } });
   reads.getOrder.mockReset().mockResolvedValue({ ok: false, error: 'order_missing' });
@@ -129,7 +131,37 @@ describe('the orders list', () => {
   });
 });
 
+describe('several companies whose roles share no read of orders', () => {
+  const shared = [grant('crm.account.read'), grant('finance.read')];
+  const picks = async () => find(await list(), OrdersScreen)?.props.pickCompany;
+
+  it('says to pick one company, and in one company or with orders to read does not', async () => {
+    as(shared, [1, 2]);
+    expect(await picks()).toBe(true);
+    as(shared);
+    expect(await picks()).toBe(false);
+    as([...shared, grant('crm.lead.read')], [1, 2]);
+    expect(await picks()).toBe(false);
+    as(DISPATCH, [1, 2]);
+    expect(await picks()).toBe(false);
+  });
+});
+
 describe('the order page', () => {
+  it('shows no stock for a cancelled order, whose lines have no answer', async () => {
+    const answer = { lines: [] };
+    availability.getLineAvailability.mockResolvedValue({ ok: true, data: answer });
+    as(DISPATCH);
+    expect(find(await page(), OrderWithoutPricesScreen)?.props.availability).toEqual(answer);
+    reads.getOrderWithoutPrices.mockResolvedValue({
+      ok: true,
+      data: { ...without, state: 'cancelled' },
+    });
+    expect(find(await page(), OrderWithoutPricesScreen)?.props.availability).toBeUndefined();
+    reads.getOrder.mockResolvedValue({ ok: true, data: { ...full, state: 'cancelled' } });
+    expect(find(await page(), OrderScreen)?.props.availability).toBeUndefined();
+  });
+
   it('opens without prices when the full read gives none, and hands on that read alone', async () => {
     as(DISPATCH);
     const tree = await page();

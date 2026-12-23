@@ -229,8 +229,8 @@ describe('money beside the orders', () => {
         await tx`insert into price_tiers (id, code, name) values (${tier}, ${`none_${tier.slice(-8)}`}, 'No amounts')`;
         await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from)
           values (${list}, ${tier}, ${E}, 1, '2026-04-01')`;
-        await tx`insert into price_list_items (id, price_list_id, item_id, price)
-          values (${newId()}, ${list}, ${item}, ${LIMIT})`;
+        await tx`insert into price_list_items (id, price_list_id, item_id, price, created_by)
+          values (${newId()}, ${list}, ${item}, ${LIMIT}, ${exec.id})`;
       }),
     );
     for (const pool of SWEEP_POOLS) {

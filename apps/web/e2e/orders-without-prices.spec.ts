@@ -196,6 +196,13 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
     await page.goto(`/customers/${j.dealer.accounts[project]}?company=${String(j.entityId)}`);
     const orders = page.getByRole('region', { name: 'Orders', exact: true });
     await expect(orders).toContainText(/Made on /);
+    // They read no lead: its leads and quotes are left out, which are not "none".
+    for (const name of ['Leads', 'Quotes']) {
+      await expect(page.getByRole('region', { name, exact: true })).toHaveCount(0);
+    }
+    await expect(
+      page.getByText('You can see this customer but not change', { exact: false }),
+    ).toBeVisible();
     await expect(orders).not.toContainText('₹');
     await expectNoAxeViolations(page);
     await orders.getByRole('link', { name: soNo }).click();
@@ -230,11 +237,27 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
       await expect(dialog).toBeHidden();
     }
     await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
-    // The delivery's value stays on its own sheet: the e-way bill needs it.
-    await expect(main).toContainText('₹6,284.37');
+    // The delivery's value stays on its own sheet, once: the e-way bill needs it. No line has one.
+    await expect(main.getByText('₹6,284.37')).toHaveCount(1);
+    await expect(main.getByRole('columnheader', { name: 'Value with GST' })).toHaveCount(0);
     await main.getByRole('link', { name: soNo, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     await expect(main).not.toContainText('₹');
+  });
+});
+
+test.describe('as the Inventory Manager, the prices', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('are not in the menu nor at their address, and the catalogue still opens', async ({
+    page,
+  }) => {
+    await page.goto('/catalogue');
+    await expect(page.getByRole('heading', { name: 'Catalogue', level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('₹');
+    await page.goto('/price-master');
+    await expect(page.getByRole('heading', { name: 'Price lists', level: 1 })).toHaveCount(0);
   });
 });
 
