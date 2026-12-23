@@ -13,7 +13,7 @@
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
 
-**Read first:** `visual-build.md` of this folder (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); [the design system](../../08-design-system.md) §2 to §7 and §11; [SECURITY](../../07-security.md) §2; the audit `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`, F26 to F29 and F46 to F52; the drawing's `pages/public.js` and `pages/public.css`, the entries `landing`, `signin`, `signin-forgot`, `signin-code`, `signin-setup`, `signin-password` and `privacy-notice`; and the report of the lane `public` in `design-proposal.md`. The drawing's papers, labels and emails are `vs-print`'s.
+**Read first:** [visual-build.md](visual-build.md) of this folder; [the design system](../../08-design-system.md) §2 to §7 and §11; [SECURITY](../../07-security.md) §2; the audit `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`, F26 to F29 and F46 to F52; the drawing's `pages/public.js` and `pages/public.css`, the entries `landing`, `signin`, `signin-forgot`, `signin-code`, `signin-setup`, `signin-password` and `privacy-notice`; and the report of the lane `public` in `design-proposal.md`. The drawing's papers, labels and emails are `vs-print`'s.
 
 **Skills:** `vercel-react-best-practices`, `web-design-guidelines`.
 
@@ -297,6 +297,22 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 | On a tablet the way in stands under the headline, not beside it | Kept: beside it, the headline at its size would break into three lines and the sentence would stand in 300 px; under it, both read as on a computer |
 | The day on a phone is a list down the hours, about 700 px longer than the drawn picture | Kept: the Brief asks for the kit's day line, which runs down on a phone and can be read there without moving the page sideways |
 | A refusal has a triangle, the drawing a circle | Kept: it is the sign of the kit's notice band, the same on every page of the app |
+
+**The checklist again, page by page** (y: met)
+
+| Point | Landing | Sign in | Forgotten password | New password | The code | The set-up | Privacy notice |
+|---|---|---|---|---|---|---|---|
+| 1 Tokens and shared parts | y | y | y | y | y | y, three small bars drawn in the page | y |
+| 2 The layout of its kind | y (P3, P8 closed) | y | y (P4 closed) | y | y | y | y (P6 closed) |
+| 3 One place for actions, one main one | y | y | y, no main one after sending, as drawn | y | y | y | y |
+| 4 The way in and back | y | y (S1 to S3 closed) | y (S2 closed) | y | y (S1, S3 closed) | y (S4 closed) | y |
+| 5 Plain words; empty, waiting and failed states | y | y | y | y (P2 closed) | y | y | **no: P10, the adviser's** |
+| 6 axe, WCAG 2.2 AA, targets, focus | y (P5 closed) | y | y (P1, P9 closed) | y | y | y (P7 closed) | y (P7 closed) |
+| 7 Inside its weight; Lighthouse | WEIGHTS | | | | | | |
+| 8 Journeys in three looks, pictures opened | JOURNEYS | | | | | | |
+| 9 Beside the drawing, differences named | y | y | y | y | y | y | y |
+| 10 Design critique, mine | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
+| What keeps it from 10 | The state of each mark said nine times on a phone (the lead's point 2, the kit's); no officer named yet | The robot check's look on the real widget is not proven | The first step is longer than drawn, as it names both emails | A leaked password is told only after sending | A lost phone with lost codes needs an Executive | Three things on step 3, the price of never losing the codes | P10; the wording and its day wait for the adviser |
 
 ## Review
 
