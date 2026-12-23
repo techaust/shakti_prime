@@ -1217,6 +1217,10 @@ describe('a merge during another write', () => {
   it('puts no work on the closed customer, whoever writes it', async () => {
     const pair = await seedCustomerPair();
     const caller = await createTestPrincipal('tele_caller_lc', [1]);
+    await asMigrator(
+      (m) => m`update account_entities set owner_id = ${pair.owner}
+                where account_id = ${pair.merged.accountId} and entity_id = 1`,
+    );
     // A customer picked from the list and merged away meanwhile is not found any more.
     const { second } = await crossing(
       () => ({ command: mergeCustomers, input: mergeOf(pair) }),

@@ -369,6 +369,25 @@ export function RefuseDialog(props: DialogProps & { entityId: number; requestId:
 }
 
 /**
+ * What an erasure does, before it is confirmed. `joined`: the customers merged into the person's,
+ * how many of them are erased too and how many merges it reaches.
+ */
+export function ErasePoints({ joined }: { joined: PrivacyJoinedCustomers | null }) {
+  const t = useTranslations('privacy.dialogs');
+  return (
+    <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
+      <li>{t('eraseRemoves')}</li>
+      {joined !== null && joined.erased > 0 ? (
+        <li>{t('eraseJoined', { count: joined.erased })}</li>
+      ) : null}
+      {joined !== null && joined.reached > 0 ? <li>{t('eraseJoinedFirst')}</li> : null}
+      <li>{t('eraseKeeps')}</li>
+      <li>{t('eraseFinal')}</li>
+    </ul>
+  );
+}
+
+/**
  * The erasure's confirmation: what is erased, how many customers merged into the person's go with
  * it, what a law keeps, and that it cannot be undone, nor a merge it reached; the Executive ticks that they understand before the button erases.
  */
@@ -384,7 +403,6 @@ export function EraseDialog({
   entityId: number;
   requestId: string;
   person: string;
-  /** The customers merged into the person's: how many are erased too, how many merges it reaches. */
   joined: PrivacyJoinedCustomers | null;
 }) {
   const t = useTranslations('privacy.dialogs');
@@ -413,15 +431,7 @@ export function EraseDialog({
           <DialogTitle>{t('eraseTitle')}</DialogTitle>
           <DialogDescription>{t('eraseIntro', { person })}</DialogDescription>
         </DialogHeader>
-        <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
-          <li>{t('eraseRemoves')}</li>
-          {joined !== null && joined.erased > 0 ? (
-            <li>{t('eraseJoined', { count: joined.erased })}</li>
-          ) : null}
-          {joined !== null && joined.reached > 0 ? <li>{t('eraseJoinedFirst')}</li> : null}
-          <li>{t('eraseKeeps')}</li>
-          <li>{t('eraseFinal')}</li>
-        </ul>
+        <ErasePoints joined={joined} />
         <Field
           id="erase-understood"
           label={t('eraseConfirmLabel')}
