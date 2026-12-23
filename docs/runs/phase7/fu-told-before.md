@@ -121,7 +121,7 @@ The five of the inbox: nothing since the draft (a message of the same moment cou
 - `check-doc-links.py`: `bad 2`: no document links this run file, nor fu-inbox-knowledge's. The lead's to settle. The three links here to headings the file does not have are now plain words.
 - No journey ran: no screen changed.
 
-**Red: `packages/ui/src/source-rules.test.ts`,** "names no colour or type class a token does not make". The queue's `cn-classes.ts` names tailwind-merge's kinds of class (`outline-style`), and fu-inbox-knowledge's new rule reads them as classes. `main` has the answer already, a line that passes over that one file (vs-kit, #465). It comes with the next merge of `main`; I did not add an exception to a check in another slice's file.
+**Red: `packages/ui/src/source-rules.test.ts`,** "names no colour or type class a token does not make". The queue's `cn-classes.ts` names tailwind-merge's kinds of class (`outline-style`), and fu-inbox-knowledge's new rule reads them as classes. `main` has neither the rule nor an answer to it. fu-inbox-knowledge's own prep met the same clash and passes over that one file, in its merge of `main` (`0e249082d`, not in this branch), so it comes with that branch's prepped tip. I did not add an exception to a check in another slice's file; the lead decides whether that line stands.
 
 **Assumptions**
 - A draft with no message before it shows nothing of the chat, as before, so it cannot be marked. The assistant drafts only after a message.
