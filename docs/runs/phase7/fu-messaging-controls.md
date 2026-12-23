@@ -191,6 +191,10 @@ Every finding marked to fix is fixed: H1, M1 to M5, L1 to L8, and M6 in the caut
 - Still not tried on a real WhatsApp file; AMR not on any real file.
 - I ran `docker ps` once, against the brief. It only listed the containers and changed nothing.
 
+### 23-12-2026, the lead's answer on M6
+
+**Whoever may read the chat may play its voice notes.** A voice note is a message the customer sent to the person answering, not a recording made of them: a tele-caller who cannot hear it cannot answer. What stays from a call recording's rules is the audit of every listen, the 12 months, and the removal once the customer is anonymised. So `app.whatsapp_listen_scope_ok()` and `voice-notes.ts` follow the rule by which the chat's messages are read, a chat with no team included, and the sentence for a person who may not play goes where nobody meets it any more. No agent plays or reads one. Agents, workers and a caller of another team stay refused, each by a test. The Team Lead's journey runs as a tele-caller on their own chat.
+
 ## Review
 
 ### 23-12-2026, seat 11 (cloud, lane 526): review of `6d94e4b5b`
