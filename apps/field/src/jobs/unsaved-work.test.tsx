@@ -46,7 +46,7 @@ function phone() {
   office.put('checklists', officeId(), checklistRecord(officeId(), 'install'));
   n += 1;
   const database = memoryDatabase(`unsaved-${String(n)}`);
-  const open = async (owner = OWNER, options: EngineOptions = {}): Promise<SyncEngine> => {
+  const open = async (owner = OWNER, options: Partial<EngineOptions> = {}): Promise<SyncEngine> => {
     const engine = createSyncEngine(database, office.transport(PERSON), {
       now: office.now,
       owner,
@@ -375,7 +375,7 @@ describe('the work named before a sign-out', () => {
     const colleague = createSyncEngine(
       memoryDatabase(`colleague-${String(n)}`),
       office.transport(officeId()),
-      { now: office.now },
+      { owner: PERSON, now: office.now },
     );
     const surveyId = colleague.newRecordId();
     const answers = Object.fromEntries(
@@ -430,7 +430,6 @@ describe('the app closed between keeping a change and clearing its draft', () =>
         signerName: 'Bhanwar Lal',
         position: undefined,
         at: new Date(office.now()).toISOString(),
-        owner: OWNER,
       },
     );
     const surveyId = engine.newRecordId();

@@ -43,7 +43,10 @@ async function synced(office: FakeOffice): Promise<SyncEngine> {
   const transport = office.transport(PERSON);
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   const engine = withUploads(
-    createSyncEngine(memoryDatabase(`capture-screen-${String(n)}`), transport, { now: office.now }),
+    createSyncEngine(memoryDatabase(`capture-screen-${String(n)}`), transport, {
+      owner: PERSON,
+      now: office.now,
+    }),
     transport.photos,
     { now: office.now },
   );

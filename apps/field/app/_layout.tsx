@@ -74,7 +74,7 @@ function Gate() {
 
 /** The sign-in screen, while the phone does what a sign-out still asks of it. */
 function SignedOut({ notice }: { notice: MessageKey | undefined }) {
-  useSignedOutWork(phoneDatabase());
+  useSignedOutWork(phoneDatabase(), devicePhotoFiles);
   return <SignInScreen notice={notice} />;
 }
 
@@ -85,8 +85,8 @@ function SignedOut({ notice }: { notice: MessageKey | undefined }) {
  * app first opened, shows the code screen alone.
  */
 function OpenApp({ state }: { state: Extract<SessionState, { status: 'ready' | 'codeDue' }> }) {
-  const [opened, setOpened] = useState<{ owner: string | undefined } | null>(null);
-  if (state.status === 'ready' && opened === null) setOpened({ owner: state.person?.email });
+  const [opened, setOpened] = useState<{ owner: string } | null>(null);
+  if (state.status === 'ready' && opened === null) setOpened({ owner: state.userId });
   const codeDue = state.status === 'codeDue';
   return (
     <View className="flex-1 bg-bg">
@@ -114,7 +114,7 @@ function OpenApp({ state }: { state: Extract<SessionState, { status: 'ready' | '
  * is emptied before the first sync. The uploader is the app's one for the person (`appUploader`),
  * kept across a lock, and sends nothing while the app is not open.
  */
-function ReadyApp({ owner }: { owner: string | undefined }) {
+function ReadyApp({ owner }: { owner: string }) {
   const session = useSession();
   const [parts] = useState(() => {
     const api = createApi();
@@ -122,7 +122,7 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
     // F5: a photo kept starts the uploader at once (its loop hands back `kick` when it starts).
     let kick: (force?: boolean) => void = () => undefined;
     const engine = createSyncEngine(phoneDatabase(), sessionTransport(api, session), {
-      ...(owner === undefined || owner === '' ? {} : { owner }),
+      owner,
       // F3: photos kept in the app's documents folder until the office has them.
       files: devicePhotoFiles,
       blocked,
@@ -139,7 +139,7 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
     // F5: the photos go beside the engine; one landing nudges this opening's sync so its command
     // goes. A lock or a sign-out stops a run going at its next step.
     const uploader = appUploader(
-      owner ?? '',
+      owner,
       () => {
         void engine.syncOnce().then((outcome) => {
           if (outcome.kind === 'refused') void session.refused(outcome.reason);
@@ -147,7 +147,7 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
       },
       (onLanded) =>
         createUploader(phoneDatabase(), sessionPhotoTransport(api, session), {
-          owner: owner ?? '',
+          owner,
           files: devicePhotoFiles,
           blocked: () => session.getState().status !== 'ready',
           endsSession,

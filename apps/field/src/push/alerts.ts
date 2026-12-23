@@ -111,6 +111,14 @@ export function dropAlertToken(): Promise<boolean> {
 }
 
 /**
+ * Takes down the alerts the phone still shows, once signed out: they were the person's. One that
+ * cannot be taken down says only a fixed sentence, so nothing waits for it.
+ */
+export async function clearShownAlerts(): Promise<void> {
+  await Notifications.dismissAllNotificationsAsync();
+}
+
+/**
  * Whether the phone may fetch a token for the person signed in: not while it holds one fetched for
  * someone else, whose alerts would arrive with theirs.
  */

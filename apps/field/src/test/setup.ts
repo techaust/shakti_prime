@@ -164,6 +164,8 @@ jest.mock('expo-notifications', () => {
     lastResponse: null as unknown,
     /** Tokens dropped at Firebase; `dropFails` (an error's code) refuses the next ones. */
     dropped: 0,
+    /** How many alerts the phone's tray shows. */
+    shown: 0,
     dropFails: undefined as string | undefined,
     /** Set by a test: Firebase answers once this has. */
     dropAfter: undefined as Promise<void> | undefined,
@@ -191,6 +193,10 @@ jest.mock('expo-notifications', () => {
         ? Promise.reject(new Error('Default FirebaseApp is not initialized'))
         : Promise.resolve({ type: 'android', data: alerts.token }),
     ),
+    dismissAllNotificationsAsync: jest.fn(() => {
+      alerts.shown = 0;
+      return Promise.resolve();
+    }),
     unregisterForNotificationsAsync: jest.fn(async () => {
       await alerts.dropAfter;
       if (alerts.dropFails !== undefined) {

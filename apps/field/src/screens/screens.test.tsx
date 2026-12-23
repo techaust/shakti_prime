@@ -15,7 +15,7 @@ import { recordCheckIn } from '../capture/capture';
 import { PHOTO_MISSING } from '../auth/api';
 import { createSyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
-import { ENTITY, fakeOffice } from '../test/fake-office';
+import { PERSON, ENTITY, fakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import { keptOnPhone, UpdateScreen } from './update-screen';
 
@@ -307,7 +307,9 @@ describe('the update gate', () => {
   });
 
   it('says what is kept on the phone and that it is sent after the update (F5)', async () => {
-    const engine = createSyncEngine(memoryDatabase('update-gate'), fakeOffice().transport(), {});
+    const engine = createSyncEngine(memoryDatabase('update-gate'), fakeOffice().transport(), {
+      owner: PERSON,
+    });
     await recordCheckIn(engine, {
       type: 'office_in',
       entityId: ENTITY,
@@ -326,11 +328,9 @@ describe('the update gate', () => {
   });
 
   it('counts only what is sent after the update: not To check, not a photo gone (F5)', async () => {
-    const engine = createSyncEngine(
-      memoryDatabase('update-gate-sent'),
-      fakeOffice().transport(),
-      {},
-    );
+    const engine = createSyncEngine(memoryDatabase('update-gate-sent'), fakeOffice().transport(), {
+      owner: PERSON,
+    });
     for (const [name, at] of [
       ['first', '2026-12-04T05:00:00.000Z'],
       ['second', '2026-12-04T06:00:00.000Z'],
