@@ -1,6 +1,6 @@
 import { SetUserRolesInput, type UserDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { entityRolesFrom, roleChoicesOf, userActions } from './user-roles';
+import { entityRolesFrom, needsEveryCompany, roleChoicesOf, userActions } from './user-roles';
 
 const companies = [{ id: 1 }, { id: 2 }, { id: 3 }];
 const team = '01990000-0000-7000-8000-00000000a001';
@@ -56,6 +56,7 @@ describe('row actions', () => {
     twoFactorEnabled: true,
     lastLoginAt: null,
     entityRoles: [],
+    canChangeAccess: true,
     updatedAt: '2026-09-27T00:00:00.000Z',
     ...over,
   });
@@ -69,6 +70,27 @@ describe('row actions', () => {
       false,
       false,
     ]);
+  });
+
+  it('offers no change to the access of a person who also works in a company not being viewed', () => {
+    for (const status of ['active', 'suspended'] as const) {
+      expect(userActions(user({ status, canChangeAccess: false }), 'me')).toMatchObject({
+        changeRoles: false,
+        suspend: false,
+        reactivate: false,
+        resetAuthenticator: false,
+        // A lock on the sign-in screen is lifted from any company they work in.
+        liftLock: true,
+      });
+    }
+  });
+
+  it('says so for such a person, never for oneself or a person who left', () => {
+    const elsewhere = { canChangeAccess: false } as const;
+    expect(needsEveryCompany(user(elsewhere), 'me')).toBe(true);
+    expect(needsEveryCompany(user({}), 'me')).toBe(false);
+    expect(needsEveryCompany(user({ ...elsewhere, id: 'me' }), 'me')).toBe(false);
+    expect(needsEveryCompany(user({ ...elsewhere, status: 'offboarded' }), 'me')).toBe(false);
   });
 
   it('offers reactivation only to a suspended person, and a reset only when an app is set up', () => {

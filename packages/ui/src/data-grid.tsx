@@ -20,16 +20,7 @@ import {
   type GridDensity,
   type GridSort,
 } from './data-grid-state';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from './dropdown-menu';
+import { DeferredMenu } from './deferred-menu';
 import { Skeleton } from './skeleton';
 
 export interface DataGridColumn<T> extends GridColumnShape<T> {
@@ -62,6 +53,8 @@ export interface ColumnChooser {
   label: string;
   hidden: readonly string[];
   onHiddenChange: (hidden: string[]) => void;
+  /** Said when the menu's code, loaded on first use, cannot be fetched. */
+  failed: string;
 }
 
 /** Row height in the column chooser's menu (docs/08-design-system.md §5: 40 or 32 px rows). */
@@ -70,6 +63,8 @@ export interface DensityChoice {
   comfortable: string;
   compact: string;
   onChange: (density: GridDensity) => void;
+  /** As the column chooser's `failed`: the two share one menu. */
+  failed: string;
 }
 
 /**
@@ -187,60 +182,67 @@ function ChooserMenu<T>({
   densityChoice: DensityChoice | undefined;
 }) {
   const label = chooser?.label ?? densityChoice?.label ?? '';
+  const failed = chooser?.failed ?? densityChoice?.failed ?? '';
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <DeferredMenu
+      failed={failed}
+      trigger={
         <Button variant="secondary" size="sm">
           <Columns3 aria-hidden />
           {label}
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {chooser === undefined ? null : (
-          <>
-            <DropdownMenuLabel>{chooser.label}</DropdownMenuLabel>
-            {columns.map((c) => {
-              const name = columnLabel(c);
-              if (name === undefined) return null;
-              const hideable = canHideColumn(c, columns);
-              return (
-                <DropdownMenuCheckboxItem
-                  key={c.id}
-                  checked={!hideable || !chooser.hidden.includes(c.id)}
-                  disabled={!hideable}
-                  // Stays open, so several columns can be changed in one go.
-                  onSelect={(e) => {
-                    e.preventDefault();
-                  }}
-                  onCheckedChange={() => {
-                    chooser.onHiddenChange(toggleColumn(columns, chooser.hidden, c.id));
-                  }}
-                >
-                  {name}
-                </DropdownMenuCheckboxItem>
-              );
-            })}
-          </>
-        )}
-        {densityChoice === undefined ? null : (
-          <>
-            {chooser === undefined ? null : <DropdownMenuSeparator />}
-            <DropdownMenuLabel>{densityChoice.label}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={density}
-              onValueChange={(value) => {
-                densityChoice.onChange(value === 'compact' ? 'compact' : 'comfortable');
-              }}
-            >
-              <DropdownMenuRadioItem value="comfortable">
-                {densityChoice.comfortable}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="compact">{densityChoice.compact}</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      {(menu) => (
+        <>
+          {chooser === undefined ? null : (
+            <>
+              <menu.DropdownMenuLabel>{chooser.label}</menu.DropdownMenuLabel>
+              {columns.map((c) => {
+                const name = columnLabel(c);
+                if (name === undefined) return null;
+                const hideable = canHideColumn(c, columns);
+                return (
+                  <menu.DropdownMenuCheckboxItem
+                    key={c.id}
+                    checked={!hideable || !chooser.hidden.includes(c.id)}
+                    disabled={!hideable}
+                    // Stays open, so several columns can be changed in one go.
+                    onSelect={(e) => {
+                      e.preventDefault();
+                    }}
+                    onCheckedChange={() => {
+                      chooser.onHiddenChange(toggleColumn(columns, chooser.hidden, c.id));
+                    }}
+                  >
+                    {name}
+                  </menu.DropdownMenuCheckboxItem>
+                );
+              })}
+            </>
+          )}
+          {densityChoice === undefined ? null : (
+            <>
+              {chooser === undefined ? null : <menu.DropdownMenuSeparator />}
+              <menu.DropdownMenuLabel>{densityChoice.label}</menu.DropdownMenuLabel>
+              <menu.DropdownMenuRadioGroup
+                value={density}
+                onValueChange={(value) => {
+                  densityChoice.onChange(value === 'compact' ? 'compact' : 'comfortable');
+                }}
+              >
+                <menu.DropdownMenuRadioItem value="comfortable">
+                  {densityChoice.comfortable}
+                </menu.DropdownMenuRadioItem>
+                <menu.DropdownMenuRadioItem value="compact">
+                  {densityChoice.compact}
+                </menu.DropdownMenuRadioItem>
+              </menu.DropdownMenuRadioGroup>
+            </>
+          )}
+        </>
+      )}
+    </DeferredMenu>
   );
 }
 
@@ -320,13 +322,13 @@ export function DataGrid<T>({
       {hasToolbar ? (
         <div className="flex flex-wrap items-center gap-2">
           {selectable === undefined ? null : (
-            <label className="inline-flex items-center gap-2 text-sm md:hidden">
+            <label className="inline-flex items-center gap-2 text-body md:hidden">
               {selectAll}
               {selectable.selectAllLabel}
             </label>
           )}
           {selectable === undefined ? null : (
-            <p className="text-text-muted text-sm tabular-nums" aria-live="polite">
+            <p className="text-text-muted text-body tabular-nums" aria-live="polite">
               {tickedCount > 0 ? selectable.summary(tickedCount) : null}
             </p>
           )}
@@ -372,7 +374,7 @@ export function DataGrid<T>({
                     scope="col"
                     aria-sort={ariaSort(sortable, sort, c.id)}
                     className={cn(
-                      'bg-surface-2 text-text-muted border-border sticky top-0 z-10 h-9 border-b px-3 text-xs font-medium whitespace-nowrap',
+                      'bg-surface-2 text-text-muted border-border sticky top-0 z-10 h-9 border-b px-3 text-caption font-medium whitespace-nowrap',
                       alignClass(c.align),
                       c.className,
                     )}
@@ -462,7 +464,13 @@ export function DataGrid<T>({
                 >
                   {primary === undefined && selectable === undefined ? null : (
                     <div className="flex items-start gap-3">
-                      {selectRow(row, key)}
+                      {selectable === undefined ? null : (
+                        // The box keeps its place; the margin of the card around it can be
+                        // pressed too, 44 px each way (docs/08-design-system.md §9).
+                        <label className="-my-3.5 -mr-3 -ml-4 flex cursor-pointer py-3.5 pr-3 pl-4">
+                          {selectRow(row, key)}
+                        </label>
+                      )}
                       {primary === undefined ? null : (
                         <div className="min-w-0 font-medium">{primary.cell(row)}</div>
                       )}
@@ -473,7 +481,7 @@ export function DataGrid<T>({
                       .filter((c) => c !== primary && c.hideOnPhone !== true)
                       .map((c) => (
                         <div key={c.id} className="contents">
-                          <dt className="text-text-muted text-sm">{c.header}</dt>
+                          <dt className="text-text-muted text-body">{c.header}</dt>
                           <dd className={cn('min-w-0 break-words', c.numeric && 'tabular-nums')}>
                             {c.cell(row)}
                           </dd>

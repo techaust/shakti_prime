@@ -19,6 +19,8 @@ import {
 const SEALED = { v: 1, keyId: 'local', ciphertext: 'current' };
 const connector = newId();
 const revoked = newId();
+/** Every active company: a release serves the whole group (ADR 0016). */
+const ALL = [1, 2, 3, 4];
 const owner = newId();
 const published: string[] = [];
 let exec: Principal;
@@ -114,16 +116,16 @@ afterAll(async () => {
 
 describe('publishing a release', () => {
   it('an Executive in person publishes, newer than every release before it', async () => {
-    await run(exec, [1], publish(version(0)));
-    expect(await failure(run(exec, [1], publish(version(0))))).toEqual({
+    await run(exec, ALL, publish(version(0)));
+    expect(await failure(run(exec, ALL, publish(version(0))))).toEqual({
       code: '23505',
       constraint: 'tally_release_not_newer',
     });
-    expect(await failure(run(exec, [1], publish(version(-1))))).toEqual({
+    expect(await failure(run(exec, ALL, publish(version(-1))))).toEqual({
       code: '23505',
       constraint: 'tally_release_not_newer',
     });
-    await run(exec, [1], publish(version(1)));
+    await run(exec, ALL, publish(version(1)));
     const [row] = await asMigrator(
       (m) => m<{ n: number; by: string }[]>`
         select count(*)::int as n, min(published_by::text) as by
@@ -139,7 +141,7 @@ describe('publishing a release', () => {
       url(version(3)),
       url(v).replace('https://', 'http://'),
     ]) {
-      expect(await failure(run(exec, [1], publish(v, address)))).toEqual({
+      expect(await failure(run(exec, ALL, publish(v, address)))).toEqual({
         code: '23514',
         constraint: 'tally_connector_releases_url_check',
       });
@@ -148,32 +150,44 @@ describe('publishing a release', () => {
       await failure(
         run(
           exec,
-          [1],
+          ALL,
           sql`select app.tally_release_publish(${newId()}::uuid, ${v}::text, ${url(v)}::text,
                                                ${'AB'.repeat(32)}::text, ${SIGNATURE}::text)`,
         ),
       ),
     ).toMatchObject({ code: '23514', constraint: 'tally_connector_releases_sha256_check' });
-    expect(await failure(run(exec, [1], publish('1.2', url('1.2'))))).toMatchObject({
+    expect(await failure(run(exec, ALL, publish('1.2', url('1.2'))))).toMatchObject({
       code: '23514',
     });
   });
 
   it('refuses everyone else: other roles, agents, the workers and a connector', async () => {
     const others: Principal[] = [
-      principalFor('general_manager', [1]),
-      principalFor('accounts', [1]),
-      principalFor('agent:chief', [1]),
-      principalFor('system:workers', [1]),
-      connectorPrincipal(connector, [1]),
+      principalFor('general_manager', ALL),
+      principalFor('accounts', ALL),
+      principalFor('agent:chief', ALL),
+      principalFor('system:workers', ALL),
+      connectorPrincipal(connector, ALL),
       // The Executive's grants on an agent.
-      { ...principalFor('executive', [1]), kind: 'agent', roleKey: 'agent:chief' },
+      { ...principalFor('executive', ALL), kind: 'agent', roleKey: 'agent:chief' },
     ];
     for (const principal of others) {
-      expect(await failure(run(principal, [1], publish(version(4))))).toMatchObject({
+      expect(await failure(run(principal, ALL, publish(version(4))))).toMatchObject({
         code: '42501',
       });
     }
+  });
+
+  it('refuses an Executive acting in one company, and leaves no release', async () => {
+    const v = version(4);
+    for (const entityIds of [[1], [2], [1, 2, 3]]) {
+      expect(await failure(run(exec, entityIds, publish(v)))).toMatchObject({ code: '42501' });
+    }
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from tally_connector_releases where version = ${v}`,
+    );
+    expect(row).toEqual({ n: 0 });
   });
 
   it('no request role writes a release, or an update report, directly', async () => {

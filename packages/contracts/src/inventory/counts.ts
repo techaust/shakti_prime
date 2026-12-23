@@ -134,11 +134,14 @@ const CountNote = z.string().trim().min(3).max(300);
 
 /**
  * Post a reviewed count (`inventory.stock.adjust`): each variance becomes a `count` movement with
- * the note; a serial not found may carry its own reason.
+ * the note; a serial not found may carry its own reason. `seenChanges` is how many lines the person
+ * was told would change stock: a count that would change another number is not posted
+ * (`concurrent_change`).
  */
 export const PostStockCountInput = z
   .object({
     countId: IdSchema,
+    seenChanges: z.number().int().min(0),
     note: CountNote,
     serialNotes: z
       .array(z.object({ lineId: IdSchema, note: CountNote }).strict())

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { useSession } from '../auth/session-context';
+import type { RefusalWords } from '../auth/session';
 import { t, type MessageKey } from '../i18n';
 
 /**
@@ -13,7 +14,7 @@ export function SignInScreen({ notice }: { notice?: MessageKey | undefined }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [needsCode, setNeedsCode] = useState(false);
-  const [error, setError] = useState<MessageKey | undefined>(undefined);
+  const [error, setError] = useState<RefusalWords | undefined>(undefined);
   const [pending, setPending] = useState(false);
 
   async function submit() {
@@ -26,7 +27,7 @@ export function SignInScreen({ notice }: { notice?: MessageKey | undefined }) {
     );
     setPending(false);
     if (!outcome.ok) {
-      setError(outcome.error);
+      setError(outcome);
       if (outcome.needsCode) setNeedsCode(true);
     }
   }
@@ -37,7 +38,7 @@ export function SignInScreen({ notice }: { notice?: MessageKey | undefined }) {
       {notice === undefined || error !== undefined ? null : (
         <Notice tone="info">{t(notice)}</Notice>
       )}
-      {error === undefined ? null : <Notice>{t(error)}</Notice>}
+      {error === undefined ? null : <Notice>{t(error.error, error.values)}</Notice>}
       <Field
         label={t('signIn.email')}
         value={email}

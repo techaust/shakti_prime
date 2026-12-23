@@ -76,8 +76,14 @@ describe('feature flags', () => {
     expect(await rowsAs(principalFor('executive', [1]), insert(2))).toBeInstanceOf(Error);
     expect(await rowsAs(principalFor('executive', [1]), update(ids.two))).toEqual([]);
     expect(await rowsAs(principalFor('executive', [1]), insert(1))).toHaveLength(1);
-    expect(await rowsAs(principalFor('executive', [1]), insert(null))).toHaveLength(1);
-    expect(await rowsAs(principalFor('executive', [1]), update(ids.group))).toEqual([ids.group]);
+    // The group's row is every company's setting: only a request for all of them writes it.
+    for (const some of [[1], [1, 2, 3]]) {
+      expect(await rowsAs(principalFor('executive', some), insert(null))).toBeInstanceOf(Error);
+      expect(await rowsAs(principalFor('executive', some), update(ids.group))).toEqual([]);
+    }
+    const everywhere = principalFor('executive', [1, 2, 3, 4]);
+    expect(await rowsAs(everywhere, insert(null))).toHaveLength(1);
+    expect(await rowsAs(everywhere, update(ids.group))).toEqual([ids.group]);
   });
 
   it('keep one row per key and company, the group counting as one', async () => {

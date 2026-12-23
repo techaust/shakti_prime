@@ -37,6 +37,7 @@ import {
   MobilePushTokenResponse,
   MobileRevokeRequest,
   MobileRevokeResponse,
+  MobileSecondFactorRequest,
   MobileTokenRequest,
   MobileTokenResponse,
 } from './mobile-auth';
@@ -96,6 +97,8 @@ export type ApiAuth =
   | 'credentials'
   | 'refresh_token'
   | 'bearer'
+  /** The bearer, or the phone's own refresh token in the body when it has none (sign-out). */
+  | 'bearer_or_refresh_token'
   | 'session_or_bearer'
   | 'session'
   /** The screen-pop's ticket in `x-ringing-ticket`, then the session when a call is waiting. */
@@ -181,10 +184,26 @@ export const API_ENDPOINTS = {
       'integration_unavailable',
     ],
   },
+  // SR1-M1: the authenticator code again, every 12 hours, for a person with an app.
+  'auth.mobile.second_factor': {
+    method: 'POST',
+    path: '/auth/mobile/second-factor',
+    auth: 'refresh_token',
+    idempotencyKey: false,
+    request: MobileSecondFactorRequest,
+    response: MobileTokenResponse,
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
+  },
   'auth.mobile.revoke': {
     method: 'POST',
     path: '/auth/mobile/revoke',
-    auth: 'bearer',
+    auth: 'bearer_or_refresh_token',
     idempotencyKey: false,
     request: MobileRevokeRequest,
     response: MobileRevokeResponse,

@@ -26,6 +26,7 @@ export const API_HEADERS = {
 export const API_ERROR_REASONS = [
   'app_update_required',
   'voice_cap_reached',
+  'voice_stopped',
   // Live voice (docs/03-roadmap-appendix/phase2.md §7.5): not set up here, or the session is over.
   'voice_unavailable',
   'voice_session_ended',

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { listItems } from '../../../actions/catalogue';
-import { readCoversAllCompanies } from '../../../actions/pricing';
+import { listItems, readCatalogueWrite } from '../../../actions/catalogue';
 import { CatalogueTabs } from '../../../components/catalogue/catalogue-tabs';
 import { ItemsScreen } from '../../../components/catalogue/items-screen';
 import { FailureMessage } from '../../../components/screens/failure';
@@ -27,9 +26,8 @@ export default async function CataloguePage() {
 
   const first = await listItems({ limit: 50 });
   // Products are shared: changes are offered only while the person acts for every company.
-  const covers = await readCoversAllCompanies();
-  const holdsWrite = can('catalogue.write', 'entity');
-  const canWrite = holdsWrite && covers.ok && covers.data;
+  const write = await readCatalogueWrite();
+  const canWrite = write.ok && write.data === 'now';
   // An items file goes through the imports, which need `imports.write` as well (C5).
   const canImport = canWrite && can('imports.write', 'entity');
   return (
@@ -40,9 +38,9 @@ export default async function CataloguePage() {
         items={t('itemsTab')}
         kits={t('kitsTab')}
       />
-      {holdsWrite && !canWrite ? (
+      {write.ok && (write.data === 'all_companies' || write.data === 'executive') ? (
         <p role="note" className="bg-info-soft border-border rounded-md border px-4 py-3">
-          {t('groupNote')}
+          {write.data === 'all_companies' ? t('groupNote') : t('groupNoteAsk')}
         </p>
       ) : null}
       {first.ok ? (
