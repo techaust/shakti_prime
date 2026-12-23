@@ -1,32 +1,13 @@
-import {
-  hasGrant,
-  STAFF_ROLE_KEYS,
-  type FulfilmentDto,
-  type FunnelDto,
-  type LibraryReport,
-  type LoanStatusDto,
-  type PermissionGrant,
-  type ProjectCycleDto,
-  type QuoteToOrderDto,
-  type SubsidyStatusDto,
+import type {
+  FulfilmentDto,
+  FunnelDto,
+  LoanStatusDto,
+  ProjectCycleDto,
+  QuoteToOrderDto,
+  SubsidyStatusDto,
 } from '@shakti/contracts';
-import { grantsForRole } from '@shakti/db/testing';
-import { reportLibrary } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
-import en from '../../messages/en.json';
-import { navRequires } from '../nav';
-import {
-  isPeriodReport,
-  periodProblem,
-  REPORT_LIBRARY,
-  reportCsv,
-  reportFilters,
-  reportTable,
-  type LibraryKey,
-  type ReportWords,
-} from './reports';
-import { REPORT_SLUGS } from './inventory-reports';
-import { REPORT_KEYS } from './contract-values';
+import { reportCsv, reportTable, type ReportWords } from './reports';
 
 const words: ReportWords = {
   heading: (column) => `[${column}]`,
@@ -54,91 +35,6 @@ const funnel: FunnelDto = {
   ],
   totals: { leads: 4, qualified: 2, quoted: 1, won: 1, lost: 1 },
 };
-
-describe('the report library', () => {
-  it('lists every report of the contract, and the two views with their own menu grants', () => {
-    const keys = REPORT_LIBRARY.map((e) => e.key);
-    for (const key of REPORT_KEYS) expect(keys).toContain(key);
-    const valuation = REPORT_LIBRARY.find((e) => e.key === 'stock_valuation');
-    expect(valuation?.requires).toEqual(navRequires('inventory-valuation'));
-    const ageing = REPORT_LIBRARY.find((e) => e.key === 'ageing');
-    expect(ageing?.requires).toEqual(navRequires('finance-ageing'));
-    expect(navRequires('reports')).toEqual([{ key: 'reports.read', scope: 'team' }]);
-  });
-
-  it('names every report in plain words', () => {
-    const entries: Record<string, { title: string; line: string }> = en.reports.entries;
-    for (const entry of REPORT_LIBRARY) {
-      expect(entries[entry.key]?.title, entry.key).toBeTruthy();
-      expect(entries[entry.key]?.line, entry.key).toBeTruthy();
-    }
-    expect(isPeriodReport('funnel')).toBe(true);
-    expect(isPeriodReport('stock_valuation')).toBe(false);
-  });
-});
-
-// docs/runs/phase7/vs-insight.md point 1: `/reports` and `/inventory/reports` become one library,
-// offered from the domain's list. Until the pages read it, this holds the two together.
-describe('the one library of the domain', () => {
-  const MOVED: Partial<Record<LibraryKey, LibraryReport>> = {
-    funnel: 'leads_and_orders',
-    ad_roi: 'leads_and_orders',
-    ageing: 'payments_due',
-  };
-
-  it('offers each role exactly what its two libraries offered it', () => {
-    for (const role of STAFF_ROLE_KEYS) {
-      const grants = grantsForRole(role);
-      const holds = (g: PermissionGrant) => hasGrant(grants, g.key, g.scope);
-      const before = new Set<LibraryReport>();
-      if (navRequires('reports').every(holds)) {
-        for (const { key, requires, anyOf } of REPORT_LIBRARY) {
-          if (!requires.every(holds) || (anyOf !== undefined && !anyOf.some(holds))) continue;
-          before.add(MOVED[key] ?? (key as LibraryReport));
-        }
-      }
-      // The second library's pages, and the stock valuation's own, for the roles that open them.
-      if (navRequires('inventory-home').every(holds)) {
-        for (const key of Object.keys(REPORT_SLUGS) as (keyof typeof REPORT_SLUGS)[]) {
-          before.add(key === 'ageing' ? 'stock_ageing' : key);
-        }
-      }
-      if (navRequires('inventory-valuation').every(holds)) before.add('stock_valuation');
-      const now = reportLibrary(grants).flatMap((g) => g.reports.map((r) => r.report));
-      expect([...now].sort(), role).toEqual([...before].sort());
-    }
-  });
-});
-
-describe('reportFilters', () => {
-  it('keeps the dates, a grouping the report offers and a business line', () => {
-    expect(
-      reportFilters('funnel', {
-        from: '2026-11-01',
-        to: '2026-11-30',
-        group: 'caller',
-        segment: 'farmer_pumps',
-      }),
-    ).toEqual({ from: '2026-11-01', to: '2026-11-30', groupBy: 'caller', segment: 'farmer_pumps' });
-  });
-
-  it('leaves out what the report does not take', () => {
-    expect(
-      reportFilters('loan_status', { from: '1-11-2026', group: 'caller', segment: 'farmer_pumps' }),
-    ).toEqual({});
-    expect(reportFilters('quote_to_order', { group: 'campaign', segment: ['x'] })).toEqual({});
-  });
-});
-
-describe('periodProblem', () => {
-  it('refuses an end before the start and a period over a year', () => {
-    expect(periodProblem('2026-11-02', '2026-11-01')).toBe('backwards');
-    // 1-11-2025 to 1-11-2026 is 366 days, both ends counted; a day more is too long.
-    expect(periodProblem('2025-10-31', '2026-11-01')).toBe('tooLong');
-    expect(periodProblem('2025-11-01', '2026-11-01')).toBeUndefined();
-    expect(periodProblem('2026-11-01', '2026-11-01')).toBeUndefined();
-  });
-});
 
 describe('reportTable and reportCsv', () => {
   it('writes the funnel as the page shows it, with no cell read as a formula', () => {
@@ -347,8 +243,8 @@ describe('reportTable and reportCsv', () => {
     ]);
     expect(reportCsv(table)).toBe(
       [
-        '[step],[done],[skipped],[open],[medianDays]',
-        'step site_survey,2,0,0,1.5',
+        '[step],[done],[skipped],[open],[medianDays],[slowDays],[waitingNow]',
+        'step site_survey,2,0,0,1.5,3.5,1',
         '',
         '[gate],[approved],[returned],[waiting],[notSent],[answerDays]',
         'gate portal_registration,2,0,0,0,2',

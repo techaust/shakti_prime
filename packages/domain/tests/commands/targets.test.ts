@@ -625,6 +625,13 @@ describe('the grid of the Targets page', () => {
       behind: false,
     });
     expect(dto.history[0]).toMatchObject({ setByName: 'Grid Lead' });
+    // Each change with what it replaced: May's 10 for April's 8, and the first ones nothing.
+    expect(dto.history.map((h) => [h.subjectName, h.startsOn, h.was, h.value]).sort()).toEqual([
+      ['Grid Ahead', APRIL, null, 8],
+      ['Grid Ahead', MAY, 8, 10],
+      ['Grid Slow', APRIL, null, 40],
+      ['grid team', MAY, null, 50],
+    ]);
   });
 
   it('agrees with the leaderboard on every figure', async () => {

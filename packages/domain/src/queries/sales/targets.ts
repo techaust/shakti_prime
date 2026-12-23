@@ -350,28 +350,39 @@ interface HistoryRow extends Record<string, unknown> {
   value: string;
   set_at: Date | string;
   set_by_name: string | null;
+  /** The value it replaced; null for none. */
+  was: string | null;
 }
 
 /**
- * The newest targets set in a company, newest first, with who they are for and who set them. RLS
- * decides which rows the reader sees. Exported for the plan to be read.
+ * The newest targets set in a company, newest first, with who they are for, who set them and what
+ * each replaced: the target that stood before it for the same subject, measure and length of period
+ * (`effectiveTargetsSql()`'s order). RLS decides which rows the reader sees. Exported for the plan
+ * to be read.
  */
 export function targetHistorySql(entityId: number, limit: number) {
   return sql`
     select t.id, t.entity_id, t.scope, t.subject_id,
            case when t.scope = 'team' then tm.name else sp.display_name end as subject_name,
            t.team_id, t.metric, t.period, t.starts_on::text as starts_on, t.value::text as value,
-           t.set_at, bp.display_name as set_by_name
+           t.set_at, bp.display_name as set_by_name, before.value::text as was
       from targets t
       left join teams tm on t.scope = 'team' and tm.id = t.subject_id
       left join principals sp on t.scope = 'caller' and sp.id = t.subject_id
       left join principals bp on bp.id = t.set_by
+      left join lateral (
+        select b.value from targets b
+         where b.entity_id = t.entity_id and b.scope = t.scope and b.subject_id = t.subject_id
+           and b.metric = t.metric and b.period = t.period
+           and (b.starts_on, b.set_at, b.id) < (t.starts_on, t.set_at, t.id)
+         order by b.starts_on desc, b.set_at desc, b.id desc
+         limit 1) before on true
      where t.entity_id = ${entityId}
      order by t.set_at desc, t.id desc
      limit ${limit}`;
 }
 
-const toDto = (r: HistoryRow) => ({
+const toDto = (r: Omit<HistoryRow, 'was'>) => ({
   id: r.id,
   entityId: r.entity_id,
   scope: r.scope,
@@ -623,7 +634,11 @@ export async function targetsGrid(
       };
     }),
     truncated,
-    history: historyRows.map(toDto),
+    history: historyRows.map((r) => ({
+      ...toDto(r),
+      // A target of 0 was one taken away.
+      was: r.was === null || Number(r.was) === 0 ? null : Number(r.was),
+    })),
   });
 }
 

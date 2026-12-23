@@ -52,6 +52,13 @@ export const TargetsGridRowDto = TargetSubjectDto.extend({
 }).strict();
 export type TargetsGridRowDto = z.infer<typeof TargetsGridRowDto>;
 
+/**
+ * A target as it was set, with the one it replaced for the same subject, measure and length of
+ * period: `was` is null when there was none, or it had been taken away.
+ */
+export const TargetChangeDto = TargetDto.extend({ was: z.number().nullable() }).strict();
+export type TargetChangeDto = z.infer<typeof TargetChangeDto>;
+
 export const TargetsGridDto = z
   .object({
     entityId: EntityIdSchema,
@@ -67,7 +74,7 @@ export const TargetsGridDto = z
     /** The company has more callers than the grid lists. */
     truncated: z.boolean(),
     /** The newest targets set, newest first. */
-    history: z.array(TargetDto),
+    history: z.array(TargetChangeDto),
   })
   .strict();
 export type TargetsGridDto = z.infer<typeof TargetsGridDto>;

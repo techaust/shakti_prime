@@ -13064,85 +13064,11 @@
   },
   "reports": {
     "title": "Reports",
-    "intro": "Figures for one company over a period, counted from the records you can see.",
-    "library": "Reports you can open",
-    "libraryEmpty": "None of the reports covers the work your role sees. Ask an Executive if you need one.",
-    "entries": {
-      "funnel": {
-        "title": "Leads by source, campaign and caller",
-        "line": "Leads that came in during the period, and how many were qualified, quoted, won and lost."
-      },
-      "ad_roi": {
-        "title": "Results by source and campaign",
-        "line": "Leads from each source and campaign, those won, and the orders confirmed from them."
-      },
-      "quote_to_order": {
-        "title": "Quotes to orders",
-        "line": "Quotes sent to customers in the period (replaced quotes left out), those accepted, and the orders confirmed from them."
-      },
-      "fulfilment": {
-        "title": "Time to deliver orders",
-        "line": "Orders confirmed in the period, the days from confirming each to its last delivery, and how long the open ones have waited."
-      },
-      "project_cycle": {
-        "title": "Days per project step",
-        "line": "For projects started in the period, how many days each step took after the step before it, and how long each subsidy approval took to be answered."
-      },
-      "loan_status": {
-        "title": "Customer loans by status",
-        "line": "Loans applied for in the period, where each stands now, and how long the oldest has waited there."
-      },
-      "subsidy_status": {
-        "title": "Subsidy applications by stage",
-        "line": "PM Surya Ghar applications opened in the period, the stage each is at now, and how long the oldest has waited there."
-      },
-      "stock_valuation": {
-        "title": "Stock value",
-        "line": "What one company's stock is worth at the close of a date, per hub and category."
-      },
-      "ageing": {
-        "title": "Payments due by age",
-        "line": "What each customer still owes, by how long ago it fell due."
-      },
-      "job_cost_variance": {
-        "title": "Job costs against budget",
-        "line": "Each job's material against its budget, its other costs, what was invoiced in Tally without GST, and the margin, for orders confirmed in the period."
-      },
-      "incentive_statements": {
-        "title": "Incentive statements",
-        "line": "What each person and referral partner earned in a closed month, and how much is released, waiting or taken back."
-      }
-    },
-    "noSpend": "Spending on adverts is not kept here, so this report shows where leads and orders came from, not what they cost.",
-    "filters": "Choose the company, dates and grouping",
-    "company": "Company",
-    "from": "From",
-    "to": "To",
-    "groupBy": "Group by",
-    "segment": "Business line",
-    "allSegments": "All business lines",
-    "apply": "Show report",
     "download": "Download file",
     "downloaded": "The file is saved in your downloads.",
     "fileName": "{report} {from} to {to}.csv",
-    "dateMissing": "Enter the date as DD-MM-YYYY.",
-    "periodBackwards": "The end date is before the start date.",
-    "periodTooLong": "A report covers at most one year. Choose a shorter period.",
     "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
-    "empty": "Nothing to show for this period.",
-    "projectsStarted": "Projects started in the period: {count}",
     "totals": "All",
-    "totalOf": "{column}, all",
-    "caption": {
-      "funnel": "Leads by group",
-      "ad_roi": "Leads and orders by source and campaign",
-      "quote_to_order": "Quotes and orders by group",
-      "fulfilment": "Orders and days to deliver by business line",
-      "project_cycle": "Days per project step",
-      "subsidyGates": "Days for each subsidy approval",
-      "loan_status": "Customer loans by status",
-      "subsidy_status": "Subsidy applications by stage"
-    },
     "groups": {
       "source": "Source",
       "campaign": "Campaign",
@@ -13164,7 +13090,7 @@
       "leads": "Leads",
       "qualified": "Qualified",
       "quoted": "Quoted",
-      "won": "Won",
+      "won": "Leads that ordered",
       "lost": "Lost",
       "source": "Source",
       "campaign": "Campaign",
@@ -13178,8 +13104,8 @@
       "done": "Done",
       "skipped": "Skipped",
       "open": "Still open",
-      "medianDays": "Usual days (median)",
-      "p90Days": "Days for 9 in 10 orders",
+      "medianDays": "Usual days",
+      "p90Days": "Days 9 in 10 orders took up to",
       "state": "Status",
       "loans": "Loans",
       "oldestDays": "Days the oldest has waited",
@@ -13192,26 +13118,13 @@
       "returned": "Returned",
       "waiting": "Waiting for approval",
       "notSent": "Not sent yet",
-      "answerDays": "Usual days from sending to answer (median)"
+      "answerDays": "Usual days from sending to an answer",
+      "slowDays": "Days 9 in 10 projects took up to",
+      "waitingNow": "Waiting there now"
     },
     "jobCostVariance": {
-      "filters": "Choose the company, dates and what to show",
-      "view": "Show",
-      "views": {
-        "job": "Each job",
-        "segment": "Totals by business line",
-        "engineer": "Totals by engineer"
-      },
-      "allSegments": "All business lines",
       "noSegment": "No business line",
       "noEngineer": "No engineer visited",
-      "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs.",
-      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
-      "caption": {
-        "job": "Jobs confirmed in the period, newest first",
-        "segment": "Jobs added up by business line",
-        "engineer": "Jobs added up by engineer"
-      },
       "totalsTitle": "Every job in the period",
       "hidden": "Not shown to you",
       "columns": {
@@ -14966,37 +14879,6 @@
     "inventoryView": "Inventory"
   },
   "inventoryReports": {
-    "title": "Stock reports",
-    "intro": "Stock, movements, ageing, backorders and purchase orders, one company at a time.",
-    "library": "Reports",
-    "entries": {
-      "stock_on_hand": {
-        "title": "Stock on hand",
-        "line": "What each hub holds of each item, by category, with what is free and in quarantine."
-      },
-      "movements": {
-        "title": "Stock movements",
-        "line": "How much moved for each reason in a period, and each movement of one reason."
-      },
-      "ageing": {
-        "title": "Stock ageing",
-        "line": "Each item held, with its last movement and the days since, oldest first."
-      },
-      "backorders": {
-        "title": "Backorders",
-        "line": "What confirmed orders still wait for, oldest first, with the date stock is expected."
-      },
-      "purchase_orders": {
-        "title": "Purchase orders and receipts",
-        "line": "Orders made in a period against what was received, for each vendor, and the orders and receipts the overview counts."
-      },
-      "valuation": {
-        "title": "Stock value",
-        "line": "What the stock was worth at the end of a day, at its own costs."
-      }
-    },
-    "filters": "Filters",
-    "company": "Company",
     "hub": "Hub",
     "allHubs": "All hubs",
     "category": "Category",
@@ -15007,8 +14889,6 @@
     "allItems": "All items",
     "belowReorderOnly": "Below reorder level only",
     "noMovementOnly": "No movement in {days} days only",
-    "from": "From",
-    "to": "To",
     "reason": "Kind of movement",
     "allReasons": "Each kind, counted",
     "view": "Show",
@@ -15019,7 +14899,6 @@
       "awaiting_approval": "Waiting for approval",
       "received_today": "Goods received today"
     },
-    "apply": "Show report",
     "columns": {
       "code": "Code",
       "item": "Item",
@@ -15069,7 +14948,6 @@
       "posted": "In stock",
       "reversed": "Reversed"
     },
-    "period": "From {from} to {to}",
     "empty": "Nothing matches these filters.",
     "firstPage": "First page",
     "nextPage": "Next page",
