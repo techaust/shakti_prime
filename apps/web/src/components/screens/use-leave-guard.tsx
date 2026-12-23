@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { LeaveQuestion } from './confirm-dialog';
 import { HISTORY_MOVE } from './history-first';
 import { leavesFor } from './leaving';
-import { askBeforeLeaving, holdUnsaved, type UnsavedPart } from './unsaved';
+import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 
 /** The part of the browser's Navigation API this uses; an older browser has no `navigation`. */
 interface BrowserNavigation {
@@ -58,10 +58,10 @@ export function useLeaveGuard(unsaved: boolean): {
       },
       givenUp: false,
     };
-    const release = holdUnsaved(part);
+    unsavedParts.add(part);
 
     const { navigation } = window as { navigation?: BrowserNavigation };
-    const place = () => navigation?.currentEntry?.index;
+    const place = () => navigation?.currentEntry?.index ?? 0;
     const address = () => window.location.href.split('#')[0];
     const page = address();
     let home = place();
@@ -83,7 +83,7 @@ export function useLeaveGuard(unsaved: boolean): {
         event.preventDefault();
         away = true;
         // Without the Navigation API Forward cannot be told from Back, so it is taken for it.
-        const by = (place() ?? 0) - (home ?? 1);
+        const by = place() - home || -1;
         window.history.go(-by);
         askBeforeLeaving(() => {
           window.history.go(by);
@@ -115,7 +115,7 @@ export function useLeaveGuard(unsaved: boolean): {
     );
     return () => {
       listeners.abort();
-      release();
+      unsavedParts.delete(part);
       setLeaving(undefined);
     };
   }, [unsaved, router]);
@@ -126,7 +126,7 @@ export function useLeaveGuard(unsaved: boolean): {
       else then();
     },
     question:
-      leaving === undefined || Question === undefined ? null : (
+      leaving && Question ? (
         <Question
           onStay={stay}
           onLeave={() => {
@@ -134,6 +134,6 @@ export function useLeaveGuard(unsaved: boolean): {
             leaving();
           }}
         />
-      ),
+      ) : null,
   };
 }

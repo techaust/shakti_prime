@@ -11,8 +11,13 @@
  *
  * It runs at once when nothing is unsaved. Otherwise the screen shows its question, and it runs
  * only when the person presses Leave; on Keep editing it never runs, so the caller changes
- * nothing before then. A caller whose step can fail and leave the person on the page returns its
- * promise, and what is unsaved is asked about again once that has settled.
+ * nothing before then. A step that can fail and leave the person on the page calls the function it
+ * is given when it did, so that what is still unsaved is asked about again:
+ *
+ *     askBeforeLeaving(async (stayed) => {
+ *       const result = await switchEntity(form);
+ *       if (result.error !== undefined) stayed();
+ *     });
  *
  * This file has no React in it and nothing else to load, so the shell can import it on every page.
  */
@@ -25,34 +30,22 @@ export interface UnsavedPart {
   givenUp: boolean;
 }
 
-const parts = new Set<UnsavedPart>();
-
-/** Registers a part while it holds unsaved changes; the answer takes it off again. */
-export function holdUnsaved(part: UnsavedPart): () => void {
-  parts.add(part);
-  return () => {
-    parts.delete(part);
-  };
-}
+/** The parts with unsaved changes now; `useLeaveGuard` adds and takes off its own. */
+export const unsavedParts = new Set<UnsavedPart>();
 
 /** Runs `go`, which leaves the page, once nothing unsaved is lost by it or the person agrees. */
-export function askBeforeLeaving(go: () => unknown): void {
-  // One question for the page, however many of its parts hold changes.
-  const asker = [...parts].find((part) => !part.givenUp);
-  if (asker === undefined) {
-    go();
-    return;
-  }
-  asker.ask(() => {
-    const mark = (givenUp: boolean) => {
-      for (const part of parts) part.givenUp = givenUp;
-    };
+export function askBeforeLeaving(go: (stayed: () => void) => void): void {
+  const mark = (givenUp: boolean) => {
+    for (const part of unsavedParts) part.givenUp = givenUp;
+  };
+  const leave = () => {
     mark(true);
-    const going = go();
-    if (!(going instanceof Promise)) return;
-    const settled = () => {
+    go(() => {
       mark(false);
-    };
-    going.then(settled, settled);
-  });
+    });
+  };
+  // One question for the page, however many of its parts hold changes.
+  const asker = [...unsavedParts].find((part) => !part.givenUp);
+  if (asker) asker.ask(leave);
+  else leave();
 }

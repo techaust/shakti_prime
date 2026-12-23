@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askBeforeLeaving, holdUnsaved, type UnsavedPart } from './unsaved';
+import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 
 // What the shell relies on when it switches the company, signs out or goes to a screen.
-
-let releases: (() => void)[] = [];
 
 /** A part of the page with unsaved changes; `press` answers its question with Leave. */
 function part() {
@@ -14,14 +12,12 @@ function part() {
     }),
     givenUp: false,
   };
-  const release = holdUnsaved(held);
-  releases.push(release);
-  return { held, release, press: () => leave?.() };
+  unsavedParts.add(held);
+  return { held, press: () => leave?.() };
 }
 
 afterEach(() => {
-  for (const release of releases) release();
-  releases = [];
+  unsavedParts.clear();
 });
 
 describe('askBeforeLeaving', () => {
@@ -30,8 +26,8 @@ describe('askBeforeLeaving', () => {
     askBeforeLeaving(go);
     expect(go).toHaveBeenCalledTimes(1);
 
-    const { held, release } = part();
-    release();
+    const { held } = part();
+    unsavedParts.delete(held);
     askBeforeLeaving(go);
     expect(go).toHaveBeenCalledTimes(2);
     expect(held.ask).not.toHaveBeenCalled();
@@ -71,18 +67,17 @@ describe('askBeforeLeaving', () => {
     expect(go).not.toHaveBeenCalled();
   });
 
-  it('asks again when the step did not leave the page after all', async () => {
-    for (const step of [Promise.resolve(), Promise.reject(new Error('no signal'))]) {
-      const { held, release, press } = part();
-      askBeforeLeaving(() => step);
-      press();
-      expect(held.givenUp).toBe(true);
-      await step.catch(() => undefined);
-      await Promise.resolve();
-      expect(held.givenUp).toBe(false);
-      askBeforeLeaving(vi.fn());
-      expect(held.ask).toHaveBeenCalledTimes(2);
-      release();
-    }
+  it('asks again when the step says the person stayed on the page', () => {
+    const { held, press } = part();
+    let stayed: () => void = () => undefined;
+    askBeforeLeaving((stay) => {
+      stayed = stay;
+    });
+    press();
+    expect(held.givenUp).toBe(true);
+    stayed();
+    expect(held.givenUp).toBe(false);
+    askBeforeLeaving(vi.fn());
+    expect(held.ask).toHaveBeenCalledTimes(2);
   });
 });
