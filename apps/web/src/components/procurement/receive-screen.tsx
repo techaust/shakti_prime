@@ -4,10 +4,18 @@ import type { GoodsReceiptRefDto, ReceiveGoodsDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Select, toast } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type SyntheticEvent } from 'react';
+import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { postGoodsReceipt } from '../../actions/purchase-orders';
 import { outstanding, plainQty, unitsToScan } from '../../screens/purchase-orders';
+import {
+  readReceipt,
+  type LineEntry,
+  type ReceiptLine,
+  type ReceiptProblem,
+  type ShortLine,
+} from '../../screens/receive-goods';
 import { ScanField } from '../../screens/scan/scan-field';
 import { newSerialResolver } from '../../screens/scan/scan-state';
 import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
@@ -15,12 +23,18 @@ import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
-interface LineEntry {
-  qty: string;
-  binId: string;
-  serials: string[];
-  /** J8: a DCR item's certificate number, scanned or typed, for every serial of the line. */
-  certificate: string[];
+/** Loads when it first asks, so the page carries none of its code until then. */
+const ConfirmDialog = dynamic(() => import('./confirm-dialog').then((m) => m.ConfirmDialog));
+
+/** A receipt read from the form, waiting for the person to accept what is short. */
+interface Checked {
+  receipt: {
+    purchaseOrderId: string;
+    vendorInvoiceNo: string | null;
+    vendorInvoiceDate: string | null;
+    lines: ReceiptLine[];
+  };
+  short: ShortLine[];
 }
 
 // J8: a certificate number is checked against its shape as it is scanned or typed.
@@ -30,8 +44,9 @@ const certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN);
  * Receive goods against a sent purchase order (docs/03-roadmap-appendix/phase3.md §7.2, INV-04):
  * line by line, the quantity in the purchase unit and the bin (the hub's receiving bin unless
  * another is chosen); every serial of a tracked item scanned with a handheld scanner or the
- * camera, or typed, until the count matches. No rate is on this screen: the receipt takes the
- * order's rate on the server.
+ * camera, or typed, until the count matches. The count starts empty with what is still to come
+ * beside it, and a receipt that is short says so before it is saved. No rate is on this screen:
+ * the receipt takes the order's rate on the server.
  */
 export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   const t = useTranslations('procurement.receive');
@@ -46,7 +61,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
       open.map((l) => [
         l.id,
         {
-          qty: outstanding(l.qty, l.qtyReceived),
+          qty: '',
           binId: receivingBin,
           serials: [],
           certificate: [],
@@ -54,13 +69,19 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
       ]),
     ),
   );
-  const [problem, setProblem] = useState<string | undefined>();
+  const [problem, setProblem] = useState<ReceiptProblem | undefined>();
+  const [checked, setChecked] = useState<Checked | undefined>();
+  const saveButton = useRef<HTMLButtonElement>(null);
+  // Once saved, the buttons stay held until the order's sheet opens, so nothing is received twice.
+  const [saved, setSaved] = useState(false);
   const resolvers = useMemo(
     () => Object.fromEntries(order.lines.map((l) => [l.id, newSerialResolver(l.serialPattern)])),
     [order.lines],
   );
 
   function setEntry(lineId: string, change: Partial<LineEntry>) {
+    // A count put right is no longer over or missing; saving says what still is.
+    setProblem(undefined);
     setEntries((current) => {
       const entry = current[lineId];
       return entry === undefined ? current : { ...current, [lineId]: { ...entry, ...change } };
@@ -70,47 +91,39 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const lines = [];
-    for (const line of open) {
-      const entry = entries[line.id];
-      if (entry === undefined || entry.qty.trim() === '' || Number(entry.qty) === 0) continue;
-      const count = unitsToScan(entry.qty, line.unitFactor);
-      if (line.isSerialTracked && (count === undefined || entry.serials.length !== count)) {
-        setProblem(t('serialsShort', { item: line.itemName }));
-        return;
-      }
-      lines.push({
-        poLineId: line.id,
-        qty: entry.qty.trim(),
-        binId: entry.binId === '' ? null : entry.binId,
-        ...(line.isSerialTracked ? { serialNos: entry.serials } : {}),
-        // J8: the line's DCR certificate number, when one was given.
-        ...(line.isDcr && line.isSerialTracked && entry.certificate[0] !== undefined
-          ? { dcrCertificateNo: entry.certificate[0] }
-          : {}),
-      });
-    }
-    if (lines.length === 0) {
-      setProblem(t('nothing'));
-      return;
-    }
-    setProblem(undefined);
+    const read = readReceipt(open, entries);
+    setProblem(read.ok ? undefined : read.problem);
+    if (!read.ok) return;
     const invoiceNo = formText(data, 'vendorInvoiceNo');
     const invoiceDate = formText(data, 'vendorInvoiceDate');
-    post.run(
-      {
-        purchaseOrderId: order.id,
-        vendorInvoiceNo: invoiceNo === '' ? null : invoiceNo,
-        vendorInvoiceDate: invoiceDate === '' ? null : invoiceDate,
-        lines,
-      },
-      (receipt: GoodsReceiptRefDto) => {
-        toast.success(t('posted', { number: receipt.grnNo }));
-        router.push(`/procurement/orders/${order.id}` as Route);
-        router.refresh();
-      },
-    );
+    const receipt = {
+      purchaseOrderId: order.id,
+      vendorInvoiceNo: invoiceNo === '' ? null : invoiceNo,
+      vendorInvoiceDate: invoiceDate === '' ? null : invoiceDate,
+      lines: read.lines,
+    };
+    if (read.short.length > 0) setChecked({ receipt, short: read.short });
+    else save(receipt);
   }
+
+  function save(receipt: Checked['receipt']) {
+    if (saved) return;
+    post.run(receipt, (ref: GoodsReceiptRefDto) => {
+      setSaved(true);
+      toast.success(t('posted', { number: ref.grnNo }));
+      router.push(`/procurement/orders/${order.id}` as Route);
+      router.refresh();
+    });
+  }
+
+  const problemText =
+    problem === undefined
+      ? undefined
+      : problem.key === 'over'
+        ? t('over', { item: problem.item, over: problem.over })
+        : problem.key === 'nothing'
+          ? t('nothing')
+          : t(problem.key, { item: problem.item });
 
   return (
     <form onSubmit={submit} className="flex max-w-4xl flex-col gap-5" noValidate>
@@ -144,9 +157,14 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
                 <Field
                   id={`receive-qty-${line.id}`}
                   label={t('qty', { unit: units(line.purchaseUnit) })}
+                  helper={t('toCome', {
+                    left: outstanding(line.qty, line.qtyReceived),
+                    ordered: plainQty(line.qty),
+                  })}
                 >
                   <Input
                     inputMode="decimal"
+                    autoComplete="off"
                     value={entry.qty}
                     onChange={(e) => {
                       setEntry(line.id, { qty: e.target.value });
@@ -172,7 +190,13 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
                 <ScanField
                   id={`receive-serials-${line.id}`}
                   label={t('serials')}
-                  helper={count === undefined ? t('wholeUnits') : t('serialsHelper', { count })}
+                  helper={
+                    entry.qty.trim() === ''
+                      ? t('countFirst')
+                      : count === undefined
+                        ? t('wholeUnits')
+                        : t('serialsHelper', { count })
+                  }
                   codes={entry.serials}
                   onCodesChange={(serials) => {
                     setEntry(line.id, { serials });
@@ -200,14 +224,16 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
           );
         })}
       </ul>
-      {problem === undefined ? null : (
+      {problemText === undefined ? null : (
         <p role="alert" className="text-danger text-sm">
-          {problem}
+          {problemText}
         </p>
       )}
-      {post.failure === undefined ? null : <FailureMessage failure={post.failure} />}
+      {post.failure === undefined || checked !== undefined ? null : (
+        <FailureMessage failure={post.failure} />
+      )}
       <div className="flex gap-2">
-        <Button type="submit" pending={post.pending}>
+        <Button ref={saveButton} type="submit" pending={post.pending || saved}>
           {t('submit')}
         </Button>
         <Button
@@ -219,6 +245,35 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
           {t('back')}
         </Button>
       </div>
+      {checked === undefined ? null : (
+        <ConfirmDialog
+          title={t('shortTitle')}
+          intro={t('shortIntro')}
+          confirm={t('submit')}
+          pending={post.pending || saved}
+          failure={post.failure}
+          returnFocusTo={() => [saveButton.current]}
+          onConfirm={() => {
+            save(checked.receipt);
+          }}
+          onClose={() => {
+            setChecked(undefined);
+          }}
+        >
+          <ul className="flex flex-col gap-1 text-sm">
+            {checked.short.map((s) => (
+              <li key={s.id}>
+                {t('shortLine', {
+                  item: s.item,
+                  came: s.came,
+                  expected: s.expected,
+                  short: s.short,
+                })}
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
     </form>
   );
 }

@@ -162,7 +162,7 @@ function CertificateDialog({
           {record.failure === undefined ? null : <FailureMessage failure={record.failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button type="submit" pending={record.pending} disabled={chosen.length === 0}>
               {t('submit')}
