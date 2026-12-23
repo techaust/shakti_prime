@@ -135,7 +135,7 @@ export interface KnownVendor {
   isActive: boolean;
   /**
    * Archived by the rollback of an earlier import that added it (review M4): an import of its
-   * GSTIN brings it back, where any other archived vendor is refused.
+   * GSTIN brings it back, where one a person archived is refused.
    */
   archivedByRollback: boolean;
 }
@@ -149,10 +149,7 @@ export async function vendorsByGstin(
   for (const gstin of new Set(gstins)) {
     const [row] = (await tx.execute(sql`
       select v.id, v.is_active as "isActive",
-             (not v.is_active and exists (
-               select 1 from import_rows r
-                where r.created_type = 'vendor' and r.created_id = v.id
-                  and r.state = 'rolled_back')) as "archivedByRollback"
+             (not v.is_active and v.archived_by_import is not null) as "archivedByRollback"
         from vendors v where v.gstin = ${gstin} limit 1`)) as unknown as KnownVendor[];
     if (row) found.set(gstin, row);
   }
@@ -198,7 +195,7 @@ export async function commitVendorRow(
       // archives it again.
       await tx
         .update(schema.vendors)
-        .set({ isActive: true, updatedBy: ctx.principal.id })
+        .set({ isActive: true, archivedByImport: null, updatedBy: ctx.principal.id })
         .where(eq(schema.vendors.id, existing.id));
     }
     const [current] = await tx

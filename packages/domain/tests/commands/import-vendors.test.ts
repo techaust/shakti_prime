@@ -302,6 +302,59 @@ describe('the vendors import kind', () => {
     expect(named?.name).toBe(`Rollback used ${tag} two`);
   });
 
+  describe('a vendor a person archived', () => {
+    /** A vendor of an undone file that something names, so the undo archives it. */
+    async function addedAndUsed(gstin: string, name: string) {
+      const job = await committedJob(`Supplier,GSTIN,City\n${name},${gstin},Jaipur`);
+      const id = (await vendorId(gstin)) ?? '';
+      const item = newId();
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`insert into items (id, sku, name, category, hsn, unit)
+                   values (${item}, ${`T-${gstin}`}, ${`Item of ${name}`}, 'cable', '8544', 'metre')`;
+          await tx`insert into item_vendors (id, item_id, vendor_id, created_by)
+                   values (${newId()}, ${item}, ${id}, ${executive.id})`;
+        }),
+      );
+      return { id, undo: { entityId: 1, jobId: job.id } };
+    }
+
+    /** What the check says of the file sent again. */
+    async function checkedAgain(gstin: string, name: string) {
+      const job = await startedJob(executive, `Supplier,GSTIN,City\n${name},${gstin},Kota`);
+      const ref = { entityId: 1, jobId: job.id };
+      const columns = { vendorName: 'Supplier', gstin: 'GSTIN', city: 'City' };
+      await run(executive, mapImportJob, { ...ref, mapping: { columns } });
+      await run(executive, previewImportJob, ref);
+      const page = await asPrincipal(executive, (ctx) =>
+        listImportRows(ctx, { ...ref, limit: 50 }),
+      );
+      return page.rows.map((r) => r.errors);
+    }
+    const refused = [[{ field: 'gstin', code: 'vendor_archived' }]];
+
+    it('stays archived when the person archived it before the undo', async () => {
+      const gstin = fresh();
+      const name = `Person before ${tag}`;
+      const vendor = await addedAndUsed(gstin, name);
+      await run(executive, archiveVendor, { vendorId: vendor.id });
+      await run(executive, rollbackImportJob, vendor.undo);
+      expect(await checkedAgain(gstin, `${name} again`)).toEqual(refused);
+    });
+
+    it('stays archived when the person archived it after a later file brought it back', async () => {
+      const gstin = fresh();
+      const name = `Person after ${tag}`;
+      const vendor = await addedAndUsed(gstin, name);
+      await run(executive, rollbackImportJob, vendor.undo);
+      expect(await activeOf(gstin)).toBe(false);
+      await committedJob(`Supplier,GSTIN,City\n${name} two,${gstin},Kota`);
+      expect(await activeOf(gstin)).toBe(true);
+      await run(executive, archiveVendor, { vendorId: vendor.id });
+      expect(await checkedAgain(gstin, `${name} three`)).toEqual(refused);
+    });
+  });
+
   it('archives on rollback a vendor an order, a serial or a claim of any company names', async () => {
     const [free, ordered, supplied, claimed] = [fresh(), fresh(), fresh(), fresh()];
     const job = await committedJob(
