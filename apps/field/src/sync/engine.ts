@@ -72,6 +72,10 @@ const COLLECTION_TABLES = {
   },
   // F4 attendance and expense capture.
   attendance_sites: { table: SYNC_TABLES.attendanceSites, columns: () => ({}) },
+  attendance_events: {
+    table: SYNC_TABLES.attendanceEvents,
+    columns: (r: Record<string, unknown>) => ({ occurred_at: String(r.occurredAt) }),
+  },
   expense_claims: {
     table: SYNC_TABLES.expenseClaims,
     columns: (r: Record<string, unknown>) => ({ state: String(r.state) }),
@@ -328,15 +332,84 @@ export interface EngineOptions {
   photosWaiting?: () => Promise<{ waiting: number; oldestTakenAt: string | null }>;
 }
 
-type Choice = 'mine' | 'theirs';
+/**
+ * The person's choice on a change: the office's, theirs, or, for an edit whose fields someone else
+ * changed later, theirs for the fields named and the office's for the rest.
+ */
+export type Choice = 'mine' | 'theirs' | { mine: readonly string[] };
+
+/** The fields of an edit that the person keeps: those chosen, of the ones the office kept. */
+function chosenFields(row: OutboxModel, choice: Choice): readonly string[] {
+  if (choice === 'theirs') return [];
+  const edited = Object.keys((row.input.editedAt ?? {}) as Record<string, unknown>);
+  const asked = edited.filter((field) => row.kept.length === 0 || row.kept.includes(field));
+  return choice === 'mine' ? asked : asked.filter((field) => choice.mine.includes(field));
+}
+
+/**
+ * An edit with the fields chosen and no other of the person's, each changed at `clientTime`. What
+ * the edit carries unnamed (its record, a site's required type) stays as it was.
+ */
+function onlyFields(
+  input: Record<string, unknown>,
+  fields: readonly string[],
+  clientTime: string,
+): Record<string, unknown> {
+  const left = Object.keys(input.editedAt as Record<string, unknown>).filter(
+    (field) => !fields.includes(field) && field !== 'type',
+  );
+  const without = (values: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(values).filter(([field]) => !left.includes(field)));
+  const { answers } = input;
+  return {
+    ...without(input),
+    ...(typeof answers === 'object' && answers !== null
+      ? { answers: without(answers as Record<string, unknown>) }
+      : {}),
+    editedAt: Object.fromEntries(fields.map((field) => [field, clientTime])),
+  };
+}
 
 /** How often each store was emptied since the app started, so a pull on its way can tell. */
 const timesEmptied = new WeakMap<Database, number>();
 const emptiedSoFar = (database: Database) => timesEmptied.get(database) ?? 0;
 
+/** Who marked a step done and who changed an answer, as an office's record names them. */
+const COLLEAGUES = ['doneByName', 'answeredBy'] as const;
+
+/** The office's record without the colleagues it names. */
+const unnamed = (server: Record<string, unknown> | null) =>
+  server === null
+    ? null
+    : Object.fromEntries(
+        Object.entries(server).filter(
+          ([name]) => !(COLLEAGUES as readonly string[]).includes(name),
+        ),
+      );
+
 /**
- * The records leave the phone, with the cursor that brought them and the rows of photos the office
- * has and no work here names any more; inside a write of the store. The person they were pulled for
+ * A change waiting for the person's choice holds the office's record, and stays when they sign out:
+ * the colleagues named in it do not. The next pull brings the record, with its names, again.
+ */
+async function withoutColleagues(database: Database): Promise<Model[]> {
+  const waiting = await database
+    .get<OutboxModel>(SYNC_TABLES.outbox)
+    .query(Q.where('status', 'conflict'))
+    .fetch();
+  return waiting.flatMap((row) => {
+    const { server } = row;
+    if (server === null || !COLLEAGUES.some((name) => name in server)) return [];
+    return [
+      row.prepareUpdate((r) => {
+        r._setRaw('server', JSON.stringify(unnamed(server)));
+      }),
+    ];
+  });
+}
+
+/**
+ * The records leave the phone, with the cursor that brought them, the rows of photos the office
+ * has and no work here names any more, and the colleagues' names in the changes to check; inside a write of the store. The person they were pulled for
  * is noted as having left at `at`, from when their unsaved forms wait 30 days for them.
  */
 async function emptyRecords(database: Database, at: number): Promise<void> {
@@ -358,6 +431,7 @@ async function emptyRecords(database: Database, at: number): Promise<void> {
       operations.push(photo.prepareDestroyPermanently());
     }
   }
+  operations.push(...(await withoutColleagues(database)));
   await database.batch(...operations);
   await forgetSignerNames(database);
 }
@@ -611,11 +685,14 @@ export function createSyncEngine(
             operations.push(own.prepareDestroyPermanently());
           }
         } else if (result.status === 'conflict') {
+          // Signed out while the answer was on its way: the change stays, its colleagues' names not.
+          const signedOut = emptiedSoFar(database) !== emptiedAtStart;
+          const server = signedOut ? unnamed(result.server) : result.server;
           operations.push(
             row.prepareUpdate((r) => {
               r._setRaw('status', 'conflict');
               r._setRaw('reason', result.reason);
-              r._setRaw('server', JSON.stringify(result.server));
+              r._setRaw('server', JSON.stringify(server));
               r._setRaw('kept', JSON.stringify(result.fields ?? []));
             }),
           );
@@ -954,25 +1031,21 @@ export function createSyncEngine(
     /**
      * The person's choice on a conflict or a refusal: `theirs` keeps what the office holds and
      * removes the command, which they have now seen; `mine` (an edit whose fields someone else
-     * changed later) sends it again as a new command, made now, so it is the later change: every
-     * field it dates is dated now.
+     * changed later) sends the fields the office kept again, or those of them the person names, as
+     * a new command made now, so each is the later change. The edit's other fields went in the
+     * first time: they are left out, so no change the office made since is written over.
      */
     async resolve(outboxId: string, choice: Choice): Promise<void> {
       const row = await outbox.find(outboxId);
       if (row.owner !== owner) return;
       const clientTime = await officeNow();
       const input = row.input;
-      const editedAt = input.editedAt;
-      const redated =
-        typeof editedAt === 'object' && editedAt !== null
-          ? {
-              ...input,
-              editedAt: Object.fromEntries(Object.keys(editedAt).map((f) => [f, clientTime])),
-            }
-          : input;
+      const merges = typeof input.editedAt === 'object' && input.editedAt !== null;
+      const fields = merges ? chosenFields(row, choice) : [];
+      const again = merges ? onlyFields(input, fields, clientTime) : input;
       const own = await keptUntilSent(row);
       await database.write(async () => {
-        if (choice === 'theirs' || row.status === 'rejected') {
+        if (choice === 'theirs' || row.status === 'rejected' || (merges && fields.length === 0)) {
           await database.batch(
             row.prepareDestroyPermanently(),
             ...own.map((r) => r.prepareDestroyPermanently()),
@@ -985,7 +1058,7 @@ export function createSyncEngine(
           r._setRaw('reason', null);
           r._setRaw('server', null);
           r._setRaw('kept', null);
-          r._setRaw('input', JSON.stringify(redated));
+          r._setRaw('input', JSON.stringify(again));
           r._setRaw('idempotency_key', randomUUID());
           r._setRaw('client_time', clientTime);
         });

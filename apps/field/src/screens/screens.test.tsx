@@ -11,7 +11,7 @@ import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
 import { CodeAgainScreen } from './code-again-screen';
 import { SignInScreen } from './sign-in-screen';
 import { UnlockScreen } from './unlock-screen';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { PHOTO_MISSING } from '../auth/api';
 import { createSyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';

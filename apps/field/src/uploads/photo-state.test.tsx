@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { t } from '../i18n';
 import { createSyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';

@@ -6,6 +6,7 @@ import type { SyncEngine } from '../sync/engine';
  * photo kept on the phone and a command in the outbox that names it; the outbox holds the command
  * until the photo is uploaded, then sends it with the office's file id. The screens call these;
  * the office decides, and a check-in outside the geofence is recorded for review, never refused.
+ * The check-in itself is made in `check-in.ts`.
  */
 
 export type CheckInType = 'office_in' | 'office_out' | 'site_in' | 'site_out';
@@ -78,64 +79,8 @@ export function measure(point: Position, places: readonly Place[]): Measured {
   };
 }
 
-const extension = (contentType: string) =>
+export const extension = (contentType: string) =>
   contentType === 'image/png' ? 'png' : contentType === 'application/pdf' ? 'pdf' : 'jpg';
-
-/**
- * A check-in made now: the selfie kept on the phone with the place and time, and the command
- * queued with it. A site check-in names the visit's project and site. With location off there is
- * no place: the check-in goes without one and the office marks it for review.
- */
-export async function recordCheckIn(
-  engine: SyncEngine,
-  args: {
-    type: CheckInType;
-    entityId: number;
-    photo: TakenPhoto;
-    position: Position | undefined;
-    at: string;
-    visit?: { projectId: string; siteId: string };
-  },
-): Promise<string> {
-  const photoId = await engine.addPhoto({
-    purpose: 'attendance_selfie',
-    entityId: args.entityId,
-    uri: args.photo.uri,
-    name: `check-in-${args.at.slice(0, 10)}.${extension(args.photo.contentType)}`,
-    contentType: args.photo.contentType,
-    size: args.photo.size,
-    sha256: args.photo.sha256,
-    takenAt: args.at,
-    ...(args.position === undefined ? {} : { lat: args.position.lat, lng: args.position.lng }),
-  });
-  const id = engine.newRecordId();
-  await engine.enqueue({
-    recordId: id,
-    collection: 'attendance_sites',
-    name: 'hr.attendance.check_in',
-    input: {
-      id,
-      entityId: args.entityId,
-      type: args.type,
-      at: args.at,
-      ...(args.position === undefined
-        ? {}
-        : {
-            geo: {
-              lat: args.position.lat,
-              lng: args.position.lng,
-              accuracyM: Math.min(10_000, Math.max(0, args.position.accuracyM)),
-            },
-          }),
-      selfieFileId: photoId,
-      ...(args.visit === undefined
-        ? {}
-        : { projectId: args.visit.projectId, siteId: args.visit.siteId }),
-    },
-    photos: [photoId],
-  });
-  return id;
-}
 
 /** A receipt photo kept on the phone for a line; its local id stands for the file until upload. */
 export function keepReceipt(
@@ -212,6 +157,24 @@ export function rupees(amount: string): string {
   const [whole = '', paise = '00'] = amount.split('.');
   const lakhs = whole.slice(0, -3).replace(/\B(?=(?:\d\d)+$)/g, ',');
   return `${lakhs === '' ? '' : `${lakhs},`}${whole.slice(-3)}.${paise}`;
+}
+
+/** Sent, and neither paid back nor turned down yet. */
+const OWED: ReadonlySet<string> = new Set(['submitted', 'manager_approved', 'approved']);
+
+/** An amount in the contract's form (`640.50`) in paise. */
+const paiseOf = (amount: string) => Number(amount.replace('.', ''));
+
+/**
+ * What is to be paid back to the person, in rupees with paise: the sum of the claims the office has
+ * and has neither paid back nor turned down, of those on the phone, counted in paise so that no
+ * paisa is lost. A draft is not sent, so it is no part of it.
+ */
+export function toBePaidBack(claims: readonly { state: string; total: string }[]): string {
+  const paise = claims
+    .filter(({ state }) => OWED.has(state))
+    .reduce((sum, { total }) => sum + paiseOf(total), 0);
+  return `${String(Math.floor(paise / 100))}.${String(paise % 100).padStart(2, '0')}`;
 }
 
 /** The first problem of a draft to save (`submit` false) or send for approval. */

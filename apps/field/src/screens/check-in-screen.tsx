@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Choice, Notice, Screen } from '../components/ui';
-import { measure, recordCheckIn, type TakenPhoto } from '../capture/capture';
+import { measure, type TakenPhoto } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { deviceCapture, type Capture } from '../capture/device';
 import { usePosition } from '../capture/position';
 import { useCaptureRecords, type CaptureRecords } from '../capture/records';
@@ -58,19 +59,16 @@ export function CheckInScreen({
     const at = capture.now();
     const type =
       visit === undefined ? (out ? 'office_out' : 'office_in') : out ? 'site_out' : 'site_in';
-    void here()
-      .then((now) =>
-        recordCheckIn(engine, {
-          type,
-          entityId: target,
-          photo,
-          position: now,
-          at: at.toISOString(),
-          ...(visit === undefined
-            ? {}
-            : { visit: { projectId: visit.projectId, siteId: visit.siteId } }),
-        }),
-      )
+    void recordCheckIn(engine, {
+      type,
+      entityId: target,
+      photo,
+      position: here(),
+      at: at.toISOString(),
+      ...(visit === undefined
+        ? {}
+        : { visit: { projectId: visit.projectId, siteId: visit.siteId } }),
+    })
       .then(() => {
         setDone({ out, at });
         setPhoto(undefined);

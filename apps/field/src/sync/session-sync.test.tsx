@@ -5,7 +5,7 @@ import type { Api } from '../auth/api';
 import { createSession, endsSession, REFRESH_BEFORE_EXPIRY_MS } from '../auth/session';
 import { SessionProvider } from '../auth/session-context';
 import { tokenStore } from '../auth/token-store';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
 import { ENTITY, fakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';

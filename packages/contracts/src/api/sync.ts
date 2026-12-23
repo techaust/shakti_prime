@@ -25,6 +25,7 @@ export const SYNC_COLLECTIONS = [
   'qc_inspections',
   'material_issues',
   'attendance_sites',
+  'attendance_events',
   'expense_claims',
   'items',
   'reference',

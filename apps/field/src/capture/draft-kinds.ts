@@ -1,6 +1,6 @@
 import type { ChecklistAnswer } from '../jobs/job-actions';
 import type { Stroke } from '../jobs/png';
-import { claimLines, type ClaimWork } from './capture';
+import { claimLines, type CheckInType, type ClaimWork } from './capture';
 
 /**
  * What each screen keeps of work not saved yet (`drafts.ts`), and what is left of it once a
@@ -32,6 +32,34 @@ export interface SignatureDraft {
 
 /** The photos taken of deliveries not recorded as arrived yet, by delivery: the local ids. */
 export type ArrivalDraft = Record<string, string>;
+
+/**
+ * A check-in from the shutter until its command is kept: the phone is still finding the place. It
+ * holds all but the place, so an app closed meanwhile sends it with none (`check-in.ts`).
+ */
+export interface CheckInDraft {
+  id: string;
+  type: CheckInType;
+  entityId: number;
+  /** When the photo was taken. */
+  at: string;
+  /** The photo's local id. */
+  photoId: string;
+  visit?: { projectId: string; siteId: string };
+}
+
+/** Each claim being filled is kept apart, under its own id. */
+export const claimKind = (claimId: string) => `claim:${claimId}`;
+
+/**
+ * The draft as this version keeps it: the app kept one claim at a time under the kind `claim`, and
+ * that one goes on under its own id. One of no claim (left as it was closed) holds nothing.
+ */
+export function carriedOver<T extends { kind: string; value: unknown }>(draft: T): T | undefined {
+  if (draft.kind !== 'claim') return draft;
+  const { claim } = draft.value as ClaimWork;
+  return claim === null ? undefined : { ...draft, kind: claimKind(claim.id) };
+}
 
 /** The survey's fields answered by a choice, with their values. */
 export const SURVEY_CHOICES: Readonly<Record<string, readonly string[]>> = {
@@ -112,6 +140,11 @@ export function leftUnsaved(
       const left = Object.entries(draft.value as ArrivalDraft).filter(([, id]) => !sent.has(id));
       return left.length === 0 ? undefined : Object.fromEntries(left);
     }
+    // The command has the check-in's own id, so it is the same one, however late the app was closed.
+    case 'check-in':
+      return waiting.some((w) => w.input.id === (draft.value as CheckInDraft).id)
+        ? undefined
+        : draft.value;
     case 'claim':
       return leftOfClaim(draft.value as ClaimWork, waiting);
     default:

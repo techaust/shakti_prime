@@ -15,11 +15,11 @@ import {
   draftProblem,
   measure,
   moneyText,
-  recordCheckIn,
   keepReceipt,
   saveClaim,
   type DraftClaim,
 } from './capture';
+import { recordCheckIn } from './check-in';
 
 // F4 on the phone (docs/03-roadmap-appendix/phase4.md §8.5, PRD FLD-01 and HR-01): a check-in and
 // an expense claim made with no signal are kept on the phone with their photos, wait in the outbox

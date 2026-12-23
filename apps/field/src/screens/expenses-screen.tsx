@@ -9,12 +9,14 @@ import {
   NO_CLAIM,
   rupees,
   saveClaim,
+  type ClaimWork,
   type DraftLine,
   type DraftProblem,
   type OpenClaim,
 } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
-import { useDraft } from '../capture/drafts';
+import { claimKind } from '../capture/draft-kinds';
+import { changeDraft, useDraft, useDraftsOf } from '../capture/drafts';
 import { NotKept } from '../capture/not-kept';
 import { useCaptureRecords } from '../capture/records';
 import { Body, Button, Choice, Field, Notice, Screen } from '../components/ui';
@@ -54,7 +56,10 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
   const [version, setVersion] = useState(0);
   const records = useCaptureRecords(engine, version);
   const status = useSyncStatus(engine);
-  const work = useDraft(engine, 'claim', null, NO_CLAIM);
+  // Each claim is kept under its own id; the one not left yet opens again after a lock.
+  const [openId, setOpenId] = useState<string | undefined>(undefined);
+  const kept = useDraftsOf<ClaimWork>(engine, 'claim').values;
+  const work = useDraft(engine, claimKind(openId ?? kept[0]?.claim?.id ?? ''), null, NO_CLAIM);
   const { claim: draft, localPhotos } = work.value;
   const [leaving, setLeaving] = useState(false);
   const [cameraFor, setCameraFor] = useState<string | undefined>(undefined);
@@ -87,11 +92,17 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
     setSaved(undefined);
     setProblem(undefined);
     setLeaving(false);
-    work.change(() => ({ claim, saved: claim, localPhotos: [] }));
+    setOpenId(claim.id);
+    changeDraft<ClaimWork>(engine, { kind: claimKind(claim.id), projectId: null }, () => ({
+      claim,
+      saved: claim,
+      localPhotos: [],
+    }));
   };
   const leave = () => {
     setLeaving(false);
     setProblem(undefined);
+    setOpenId(undefined);
     work.clear();
   };
 
@@ -106,7 +117,10 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
     void saveClaim(engine, claim, { submit, localPhotos: new Set(localPhotos) })
       .then(() => {
         setSaved(submit ? 'sent' : 'draft');
-        if (submit) work.clear();
+        if (submit) {
+          work.clear();
+          setOpenId(undefined);
+        }
         else {
           // What was typed again while it was being saved stays, and is not saved yet.
           work.change((now) => ({

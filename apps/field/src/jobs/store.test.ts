@@ -3,7 +3,7 @@ import LokiJSAdapter from '@nozbe/watermelondb/adapters/lokijs';
 import { appSchema, tableSchema } from '@nozbe/watermelondb/Schema';
 import { schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { createDatabase } from '../sync/database';
 import { createSyncEngine } from '../sync/engine';
 import { fieldMigrations } from '../sync/migrations';
