@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   CONVERTING_ITEM,
   CONVERTING_LEADS,
@@ -14,6 +14,7 @@ import {
   test,
 } from './support/fixtures';
 import { callingHours, setClocks } from './support/clock';
+import { heldSends } from './support/held-sends';
 import { signInThroughScreens } from './support/sign-in';
 import { emailFor } from './support/users';
 
@@ -399,48 +400,6 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     }).toPass({ timeout: 60_000 });
   }
 
-  /**
-   * Holds some of what the page sends to the server, until released or dropped. Every outcome sent
-   * is kept, held or not. The page sends one thing at a time, so whatever follows waits too.
-   */
-  async function heldSends(page: Page) {
-    let matches: ((body: string) => boolean) | undefined;
-    let waiting: Route[] = [];
-    // The lead named by the page's last send: the open one, once its parts are read.
-    let latest = '';
-    const logs: string[] = [];
-    await page.route('**/converting*', async (route) => {
-      const body = route.request().method() === 'POST' ? (route.request().postData() ?? '') : '';
-      if (body.includes('"dispositionId"')) logs.push(body);
-      latest = /"opportunityId":"([^"]+)"/.exec(body)?.[1] ?? latest;
-      if (matches?.(body) === true) waiting.push(route);
-      else await route.continue();
-    });
-    const end = async (each: (route: Route) => Promise<void>) => {
-      matches = undefined;
-      const held = waiting;
-      waiting = [];
-      await Promise.all(held.map(each));
-    };
-    return {
-      /** The outcomes sent to be saved. */
-      logs,
-      /** Holds the outcomes sent from now on. */
-      holdLogs: () => {
-        matches = (body) => body.includes('"dispositionId"');
-      },
-      /** Holds what is sent for any lead but the open one. */
-      holdOtherLeads: () => {
-        const open = latest;
-        matches = (body) => body.includes('"opportunityId"') && !body.includes(open);
-      },
-      /** Waits until a send is held. */
-      held: () => expect.poll(() => waiting.length).toBeGreaterThan(0),
-      release: () => end((route) => route.continue()),
-      drop: () => end((route) => route.abort()),
-    };
-  }
-
   test('saves nothing on the lead being left while another is on its way', async ({
     page,
     context,
@@ -452,7 +411,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     const third = await addLead(page, 'Chhotu Ram Saini');
     await page.goto('/converting');
     await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
-    const sends = await heldSends(page);
+    const sends = await heldSends(page, '/converting');
     const heading = (lead: string) => page.getByRole('heading', { name: lead, level: 2 });
     const outcome = page
       .getByRole('region', { name: 'How did the call go?' })
@@ -478,7 +437,9 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await press(page, 'd', async () => {
       await expect(numberShown).toBeVisible({ timeout: 1_000 });
     });
-    expect(sends.logs).toEqual([]);
+    expect(sends.outcomes()).toEqual([]);
+    // One lead's number was asked for: the second's, and not the first's while it was being left.
+    expect(await sends.numbers()).toHaveLength(1);
 
     // Two leads asked for one after the other: only the last one opens.
     const opened: string[] = [];
@@ -510,7 +471,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await page.keyboard.press('3');
     await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     await expect(heading(third)).toBeVisible();
-    expect(sends.logs).toHaveLength(1);
+    expect(sends.outcomes()).toHaveLength(1);
     await expectNoAxeViolations(page);
   });
 
@@ -526,7 +487,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     const second = await addLead(page, 'Parvati Devi Jat');
     await page.goto('/converting');
     await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
-    const sends = await heldSends(page);
+    const sends = await heldSends(page, '/converting');
     const bar = page.getByRole('region', { name: 'Call from the screen' });
     const status = bar.getByRole('status');
     const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
@@ -550,7 +511,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     const firstCustomer = await customer();
     await expect(ended).toBeVisible();
     await expect(outcome).toBeEnabled();
-    sends.holdLogs();
+    sends.holdOutcomes();
     await page.keyboard.press('3');
     await sends.held();
     await bar.getByRole('button', { name: /^Call/ }).click();
