@@ -89,8 +89,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   '/hr': ['common', 'hr', 'incentives'],
-  // F4: My expenses, with the receipt uploader's words.
-  '/expenses': ['expenses', 'files'],
+  // F4: My expenses, with the receipt uploader's words and the question before unsaved changes go.
+  '/expenses': ['common', 'expenses', 'files'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',

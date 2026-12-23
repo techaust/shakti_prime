@@ -43,7 +43,7 @@ export function signInAfter(error: string, pathname: string): string | undefined
 }
 
 /** Leaves for sign-in when the answer says the person's sign-in has ended. */
-function leaveIfSignedOut(error: string): void {
+export function leaveIfSignedOut(error: string): void {
   const to = signInAfter(error, window.location.pathname);
   if (to !== undefined) window.location.assign(to);
 }

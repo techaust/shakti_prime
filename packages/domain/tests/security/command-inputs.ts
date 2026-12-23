@@ -28,7 +28,7 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
   'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
-  'tally.connector.retire_key': { connectorId: newId() },
+  'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
   'tally.release.publish': {
@@ -140,6 +140,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'admin.session.revoke': { sessionId: newId() },
   // F1: the feature flags.
   'admin.flag.set': { key: 'field.refusal_sweep', entityId: null, enabled: true },
+  'voice.stop.set': { stopped: true },
   'admin.user.lock.clear': { userId: newId() },
   'admin.user.invite': {
     email: 'agent-refusal@shakti.test',
@@ -242,6 +243,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     verified: false,
   },
   'org.channel.archive': { entityId: 1, channelId: newId() },
+  'org.channel.restore': { entityId: 1, channelId: newId() },
   // The WhatsApp template registry decides what the platform may send in a company's name
   // (docs/03-roadmap-appendix/phase2.md §4): an Executive's, never an agent's.
   'messaging.template.register': {
@@ -502,6 +504,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
+  'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
   'profile.session.end': { sessionId: newId() },
@@ -624,6 +627,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   // The Caller Co-pilot's brief on demand: a person asks for it, never an agent (A2).
   'agents.brief.request': { entityId: 1, opportunityId: newId() },
+  // A person's retry of a call's failed transcript, never an agent's.
+  'calls.transcript.retry': { entityId: 1, providerCallId: newId() },
   // The WhatsApp template the Co-pilot proposes: only the person approving it queues it (A2).
   'messaging.template.request': {
     entityId: 1,
@@ -697,9 +702,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'calls.call.log': { entityId: 1, opportunityId: newId(), dispositionId: newId() },
   // Click-to-dial, a caller's own dial phone and listening to a recording (phase 2 design §6.3):
-  // no agent holds calls.dial or calls.recording.listen, and only people may use them.
+  // no agent holds calls.dial or calls.recording.listen, and only people may use them. A chat's
+  // voice note is heard by whoever reads the chat, and only people too (docs/07-security.md §8).
   'calls.call.dial': { entityId: 1, opportunityId: newId() },
   'calls.recording.play': { entityId: 1, providerCallId: newId() },
+  'messaging.voice_note.play': { entityId: 1, messageId: newId() },
   'crm.caller_profile.set_dial_phone': { entityId: 1, phone: '+919800000000' },
   // The Knowledge Vault's files are added, read again and archived by people (docs/03-roadmap-appendix/phase1.md §8.4).
   'knowledge.file.add': {
@@ -803,6 +810,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'documents.requirement.set': {
     entityId: 1,
+    mode: 'change',
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
@@ -905,7 +913,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     refType: 'sales_order',
     refId: newId(),
   },
-  'finance.recon.unlink': { entityId: 1, voucherId: newId() },
+  'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // H4: a stock report's audited download.
@@ -1259,6 +1267,18 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     sha256: 'a'.repeat(64),
   },
   'calls.recording.delete': { entityId: 1, fileId: newId() },
+  'calls.summary.hold': {
+    entityId: 1,
+    providerCallId: newId(),
+    claimId: newId(),
+    hold: true,
+  },
+  'calls.transcript.record_failure': {
+    entityId: 1,
+    providerCallId: newId(),
+    failure: 'unreadable',
+  },
+  'messaging.voice_note.delete': { entityId: 1, fileId: newId() },
   'calls.transcript.reserve': {
     entityId: 1,
     providerCallId: newId(),
@@ -1347,6 +1367,8 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     intakeId: newId(),
     answer: { kind: 'electricity_bill', confidence: 0.9 },
   },
+  // Approved leave written on the visit schedule, the platform's alone.
+  'projects.unavailability.record_leave': { entityId: 1, leaveRequestId: newId() },
   // J9: the visit reminders the day before, the platform's alone.
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.

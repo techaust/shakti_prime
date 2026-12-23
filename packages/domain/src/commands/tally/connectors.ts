@@ -3,6 +3,7 @@ import {
   MapTallyCompanyInput,
   newId,
   RegisterTallyConnectorInput,
+  RetireTallyConnectorKeyInput,
   RotateTallyConnectorInput,
   TallyConnectorDto,
   TallyConnectorIdInput,
@@ -14,12 +15,14 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { sealConnectorKey } from '../../tally/connector-key';
 import { assertEntityInScope } from '../imports/shared';
+import { assertTallyGroupScope } from './group-scope';
 
 // TC2 Admin › Integrations › Tally (docs/03-roadmap-appendix/phase5.md §6.3): an Executive
 // (`admin.integrations.write`, a person) registers a connector as a principal of its own, maps its
 // Tally companies, rotates its key and revokes it, through the definers of the TC2 migration. The
 // action makes each key (`newConnectorKey()`) and shows it once; the command seals it with the
-// field cipher before it is stored, and no audit row, log or answer holds it.
+// field cipher before it is stored, and no audit row, log or answer holds it. A connector serves
+// the whole group, so every change but a mapping needs a request for every company (ADR 0016).
 
 const c = schema.tallyConnectors;
 const m = schema.tallyConnectorCompanies;
@@ -105,6 +108,7 @@ export const registerTallyConnector = defineCommand({
   auditInput: (input) => ({ name: input.name, keyHint: input.key.slice(-4) }),
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
+    await assertTallyGroupScope(ctx);
     const id = newId();
     // Sealed before any row is written: the key service is a network call.
     const sealed = await sealConnectorKey(cipherOf(ctx), id, input.key);
@@ -200,6 +204,7 @@ export const rotateTallyConnectorKey = defineCommand({
   auditInput: (input) => ({ connectorId: input.connectorId, keyHint: input.key.slice(-4) }),
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
+    await assertTallyGroupScope(ctx);
     const sealed = await sealConnectorKey(cipherOf(ctx), input.connectorId, input.key);
     const before = await readTallyConnector(ctx, input.connectorId);
     const keyHint = input.key.slice(-4);
@@ -217,20 +222,32 @@ export const rotateTallyConnectorKey = defineCommand({
   },
 });
 
-/** `tally.connector.retire_key`: the new key becomes the only one; the old stops working. */
+/**
+ * `tally.connector.retire_key`: the new key becomes the only one; the old stops working. A key
+ * turned off cannot be turned on again, so it is refused when the keys are no longer the two the
+ * person was shown.
+ */
 export const retireTallyConnectorKey = defineCommand({
   name: 'tally.connector.retire_key',
   permission: 'admin.integrations.write',
   minScope: 'all',
   peopleOnly: true,
-  input: TallyConnectorIdInput,
+  input: RetireTallyConnectorKeyInput,
   output: TallyConnectorDto,
   auditFields: ['keyHint', 'nextKeyHint'],
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
+    await assertTallyGroupScope(ctx);
     const before = await readTallyConnector(ctx, input.connectorId);
     await ctx.tx.execute(sql`select app.tally_connector_retire_key(${input.connectorId}::uuid)`);
+    // The definer has locked the row, so the key it put in place is the one compared: a key made or
+    // turned off since the first read shows here, and refusing takes the whole change back.
     const after = await readTallyConnector(ctx, input.connectorId);
+    if (before.keyHint !== input.keyHint || after.keyHint !== input.nextKeyHint) {
+      throw new DomainError('conflict', 'the connector has other keys than the ones shown', {
+        reason: 'concurrent_change',
+      });
+    }
     ctx.audit({
       aggregateType: 'tally_connector',
       aggregateId: input.connectorId,
@@ -253,6 +270,7 @@ export const revokeTallyConnector = defineCommand({
   auditFields: ['revokedAt'],
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
+    await assertTallyGroupScope(ctx);
     await ctx.tx.execute(sql`select app.tally_connector_revoke(${input.connectorId}::uuid)`);
     const after = await readTallyConnector(ctx, input.connectorId);
     ctx.audit({

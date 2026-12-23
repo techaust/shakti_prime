@@ -48,6 +48,8 @@ import {
   loadSizingShadowReport,
 } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readVoiceSpend } from '../../src/queries/voice/spend';
+import { readVoiceStopped } from '../../src/queries/voice/stop';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';
 import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
@@ -189,7 +191,10 @@ import {
 } from '../../src/queries/crm/loans';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
-import { listEntityChannels } from '../../src/queries/org/list-channels';
+import {
+  listEntityChannels,
+  listOutOfUseEntityChannels,
+} from '../../src/queries/org/list-channels';
 import { dialFacts } from '../../src/queries/calls/dial-plan';
 import {
   listIngestSources,
@@ -603,6 +608,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listImportTemplates: (ctx) => listImportTemplates(ctx, { entityId: 1, kind: 'leads' }),
   listEntities: (ctx) => listEntities(ctx),
   listEntityChannels: (ctx) => listEntityChannels(ctx, { entityId: 1 }),
+  listOutOfUseEntityChannels: (ctx) => listOutOfUseEntityChannels(ctx, { entityId: 1 }),
   // Settings › Lead sources, Integration health's leads with no owner and the qualification card (I1).
   listIngestSources: (ctx) => listIngestSources(ctx, { entityId: 1 }),
   listUnownedIngestLeads: (ctx) => listUnownedIngestLeads(ctx),
@@ -678,6 +684,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadOrchestratorSample: (ctx) =>
     loadOrchestratorSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
+  readVoiceSpend: (ctx) => readVoiceSpend(ctx, new Date(NOW)),
+  readVoiceStopped: (ctx) => readVoiceStopped(ctx),
   readTriageFacts: (ctx) =>
     readTriageFacts(
       ctx.tx,

@@ -347,13 +347,13 @@ const eventCatalogue = {
       })
       .strict(),
   },
-  // HR1 people and leave: the seam where J5's unavailability takes approved leave
-  // (docs/03-roadmap-appendix/phase5.md §14).
+  // HR1 people and leave: approved leave becomes the person's time away on J5's schedule
+  // (docs/03-roadmap-appendix/phase5.md §6.4).
   'hr.leave.approved': {
     meaning:
       "A person's leave was approved: the request, the person on the staff and the first and last day, both included.",
     emittedBy: ['hr.leave.approve'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         leaveRequestId: IdSchema,
@@ -954,6 +954,18 @@ const eventCatalogue = {
         durationSeconds: z.number().int().min(0).nullable(),
       })
       .strict(),
+  },
+  /**
+   * A person who reads a call asked for its transcript again after it failed
+   * (`calls.transcript.retry`); the summary worker transcribes and summarises it as it does an
+   * ended dial. The aggregate is the provider call.
+   */
+  'calls.transcript.requested': {
+    meaning:
+      "A person asked for a recorded call's transcript again after it failed; the Caller Co-pilot's summary worker tries again.",
+    emittedBy: ['calls.transcript.retry'],
+    subscribed: true,
+    payload: z.object({ requestedById: IdSchema }).strict(),
   },
   'calls.inbound.ringing': {
     meaning:

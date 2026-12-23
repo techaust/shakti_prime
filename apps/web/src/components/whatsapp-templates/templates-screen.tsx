@@ -7,12 +7,18 @@ import type {
 } from '@shakti/contracts';
 import { Button, EmptyState, Field, Select, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { setWhatsAppMilestone } from '../../actions/whatsapp-templates';
+import { ScrollTable } from '../home/scroll-table';
 import { WHATSAPP_LIVE_MILESTONE_VALUES } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+
+// Loaded when the form is opened: the page is read far more often than a template is registered.
+const RegisterDialog = dynamic(() => import('./register-dialog').then((m) => m.RegisterDialog));
 
 type LiveMilestone = keyof typeof WHATSAPP_LIVE_MILESTONE_VALUES;
 const LIVE_MILESTONES = Object.keys(WHATSAPP_LIVE_MILESTONE_VALUES) as LiveMilestone[];
@@ -43,7 +49,8 @@ function fitFor(
  * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1): each company's
  * registered templates with their review state and use, and the customer updates its number sends,
  * each mapped to one of its templates. An update whose template is not approved is held, not
- * sent (WA-01). Only those who may change templates get the form; others read the map.
+ * sent (WA-01). Only those who may change templates get the forms, one to register a template and
+ * one per update; others read the map.
  */
 export function TemplatesScreen({
   companies,
@@ -56,7 +63,10 @@ export function TemplatesScreen({
 }) {
   const t = useTranslations('whatsappTemplates');
   const values = useTranslations('activity.values');
+  const router = useRouter();
   const [milestones, setMilestones] = useState(initial.milestones);
+  const [registering, setRegistering] = useState<{ id: number; name: string }>();
+  const registerButtons = useRef(new Map<number, HTMLButtonElement>());
   return (
     <div className="flex flex-col gap-8">
       {companies.map((company) => {
@@ -89,11 +99,32 @@ export function TemplatesScreen({
                 />
               ))}
             </div>
-            <h3 className="font-medium">{t('templatesHeading')}</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-medium">{t('templatesHeading')}</h3>
+              {canChange ? (
+                <Button
+                  ref={(button) => {
+                    if (button === null) registerButtons.current.delete(company.id);
+                    else registerButtons.current.set(company.id, button);
+                  }}
+                  variant="secondary"
+                  size="sm"
+                  aria-label={t('register.openLabel', { company: company.name })}
+                  onClick={() => {
+                    setRegistering(company);
+                  }}
+                >
+                  {t('register.open')}
+                </Button>
+              ) : null}
+            </div>
             {templates.length === 0 ? (
               <EmptyState message={t('noTemplates')} />
             ) : (
-              <div className="overflow-x-auto">
+              <ScrollTable
+                label={t('templatesCaption', { company: company.name })}
+                className="rounded-none border-0 bg-transparent"
+              >
                 <table className="w-full text-sm">
                   <caption className="sr-only">
                     {t('templatesCaption', { company: company.name })}
@@ -138,11 +169,26 @@ export function TemplatesScreen({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollTable>
             )}
           </section>
         );
       })}
+      {registering === undefined ? null : (
+        <RegisterDialog
+          company={registering}
+          registered={initial.templates.filter((tpl) => tpl.entityId === registering.id)}
+          returnFocusTo={() => [registerButtons.current.get(registering.id)]}
+          onClose={() => {
+            setRegistering(undefined);
+          }}
+          onSaved={() => {
+            setRegistering(undefined);
+            // The server lists it, with the updates it fits.
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -168,13 +214,18 @@ function MilestoneRow({
   const id = `milestone-${String(entityId)}-${milestone}`;
   const label = values(`whatsappMilestone.${milestone}`);
   const chosen = templates.find((tpl) => tpl.id === current?.templateId);
+  const [missing, setMissing] = useState(false);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const form = new FormData(e.currentTarget);
     const templateId = formText(form, 'templateId');
-    if (templateId === '') return;
+    if (templateId === '') {
+      setMissing(true);
+      document.getElementById(id)?.focus();
+      return;
+    }
     run({ entityId, milestone, templateId, isActive: form.get('isActive') === 'on' }, (saved) => {
       onSaved(saved);
       toast.success(t('saved', { update: label }));
@@ -199,6 +250,7 @@ function MilestoneRow({
         id={id}
         label={label}
         helper={templates.length === 0 ? t('noFit') : t(`helper.${milestone}`)}
+        error={missing ? t('noTemplate') : undefined}
         actions={
           <Button
             type="submit"
@@ -210,7 +262,14 @@ function MilestoneRow({
           </Button>
         }
       >
-        <Select name="templateId" defaultValue={current?.templateId ?? ''} required>
+        <Select
+          name="templateId"
+          defaultValue={current?.templateId ?? ''}
+          required
+          onChange={() => {
+            setMissing(false);
+          }}
+        >
           <option value="" disabled>
             {t('choose')}
           </option>
