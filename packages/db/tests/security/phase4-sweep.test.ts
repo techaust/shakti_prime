@@ -593,6 +593,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrderProject) }),
   },
+  'app.cancel_visits_of_ended_project(smallint,uuid)': {
+    of: 'fu-visits-end',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /the project has not ended/ },
+    },
+  },
   'app.cmc_reminders_run(smallint,date,integer,uuid,integer)': {
     of: 'J11',
     control: { by: 'system:workers' },
@@ -823,6 +830,16 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /a standard project has no subsidy flow/ },
     },
   },
+  'app.hold_visit_project(smallint,uuid)': {
+    of: 'fu-visits-end',
+    control: { by: 'owner:project_manager' },
+  },
+  'app.hold_visit_reply_project(uuid)': {
+    of: 'fu-visits-end',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.endedReply) }),
+  },
   'app.order_cancelled_project(smallint,uuid)': {
     of: 'J1',
     control: { by: 'system:workers' },
@@ -996,6 +1013,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /the offer is not of the chat/ },
     },
   },
+  'app.visit_pick_bind(uuid,uuid)': {
+    of: 'fu-visits-end',
+    control: {
+      by: 'agent:concierge',
+      refused: { code: '23514', message: /not the assistant's on this chat/ },
+    },
+  },
   'app.visit_project_open(uuid,uuid)': {
     of: 'J9',
     control: { by: 'agent:concierge', onChat: true },
@@ -1006,6 +1030,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J9',
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`null::timestamptz`, 2: sql`null::uuid`, 3: sql`50` }),
+  },
+  'app.visit_replies_of_ended_projects(uuid[])': {
+    of: 'fu-visits-end',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.endedReply)}]` }),
   },
   'app.voice_notes_due(timestamp with time zone,integer)': {
     of: 'the voice notes’ hourly sweep',

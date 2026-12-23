@@ -47,6 +47,7 @@ function task(n: number, customer: string, over: Partial<InboxItemDto> = {}): In
     accountId: id(n + 60),
     assigneeId: null,
     refusalReason: null,
+    visitEnded: false,
     project: null,
     answers: null,
     summary: [],

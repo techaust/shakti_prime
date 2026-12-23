@@ -68,6 +68,13 @@ export interface ConciergeVerdicts {
   callback: ConciergeDecision;
   /** J9: what the visit tool does; it is the run's own step, not a proposal for a person. */
   visit: ConciergeVisitAsk;
+  /**
+   * Whether the answer asked for a visit the run does not carry on: a project or a place the run
+   * did not list (an offer that lapsed, or a time of it already picked, before the customer's
+   * message), or a pick in a chat that goes to people. Its words may thank the customer for a time
+   * nobody keeps, so the run treats it as a refused pick.
+   */
+  visitUnkept: boolean;
   /** The model's handoff, or its low confidence: the worker hands the thread to people. */
   handoff: ConciergeHandoffCause | null;
 }
@@ -440,7 +447,8 @@ function qualification(answer: Answer, facts: ConciergeFilterFacts): ConciergeDe
 /**
  * J9: the visit tool's step, held to what the run read: an offer for a project the run listed for
  * the chat (by its label), or a pick of a place (1 to 3) of the chat's open offer, as that time's
- * own id. Anything else asks nothing. The answer is ignored when the chat goes to people.
+ * own id. Anything else asks nothing (`visitUnkept()` says so of a well-formed ask). The answer is
+ * ignored when the chat goes to people.
  */
 function visit(answer: Answer, facts: ConciergeFilterFacts): ConciergeVisitAsk {
   const v = answer.visit;
@@ -453,6 +461,14 @@ function visit(answer: Answer, facts: ConciergeFilterFacts): ConciergeVisitAsk {
   }
   const picked = facts.openOffer.find((o) => o.position === v.pick);
   return picked === undefined ? null : { kind: 'pick', offerId: picked.offerId };
+}
+
+/** Whether the answer asked for a visit that `visit()` could not name, or a pick it left aside. */
+function visitUnkept(answer: Answer, asked: ConciergeVisitAsk): boolean {
+  const v = answer.visit;
+  if (v === null || v === undefined || asked !== null) return false;
+  // An offer left aside promises nothing: the times would have come from the tool.
+  return 'pick' in v || (answer.handoff === null && answer.confidence !== 'low');
 }
 
 /** Whether an uncited reply is the fixed form it names: short, in a sentence or two. */
@@ -548,6 +564,7 @@ export function filterConciergeAnswer(
       callback: unreadable,
       handoff: null,
       visit: null,
+      visitUnkept: false,
     };
   }
   const at = callbackAt(answer, facts, rules);
@@ -558,5 +575,6 @@ export function filterConciergeAnswer(
     callback: callback(at, facts),
     handoff: handoff(answer),
     visit: asked,
+    visitUnkept: visitUnkept(answer, asked),
   };
 }
