@@ -9,7 +9,7 @@ import {
   test,
   showCompany,
 } from './support/fixtures';
-import { SNAPSHOT_COMPANY, SNAPSHOT_IMPORT_FILE, SNAPSHOT_VENDORS } from './support/users';
+import { SNAPSHOT_COMPANY, SNAPSHOT_IMPORT_FILE } from './support/users';
 
 /** A mobile number no earlier run used, so each run's file differs and is taken again. */
 const freshMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
@@ -211,14 +211,23 @@ test.describe('as an Executive', () => {
     test.slow();
     const run = freshMobile().slice(-6);
     const twice = `Journey twin ${run}`;
+    const known = `Journey known ${run}`;
+    await page.goto('/procurement/vendors');
+    await (await hydrated(page.getByRole('button', { name: 'Add vendor' }))).click();
+    const form = page.getByRole('dialog', { name: 'Add a vendor' });
+    await form.getByLabel('Vendor name').fill(known);
+    await form.getByLabel('Town or city').fill('Bikaner');
+    await form.getByRole('button', { name: 'Save vendor' }).click();
+    await expect(page.getByRole('dialog', { name: known })).toBeVisible();
+
     await page.goto('/imports/new');
     await page.getByLabel('Company', { exact: true }).selectOption({ label: 'Shakti Supreme' });
     await page.getByLabel('What the file holds').selectOption({ label: 'Vendors' });
     await uploadImport(page, 'vendors.csv', [
       'Vendor,GSTIN,Town,Remarks',
       `${twice},,Ajmer,"=2+2"`,
-      // A supplier of the seed, written in capitals.
-      `${SNAPSHOT_VENDORS.cables.toUpperCase()},,Bikaner,`,
+      // The vendor added above, written in capitals.
+      `${known.toUpperCase()},,Bikaner,`,
       `${twice.toUpperCase()},,Beawar,`,
       `,,Kota,"=1+1, run ${run}"`,
     ]);
@@ -257,12 +266,12 @@ test.describe('as an Executive', () => {
     await expect(
       page.getByText('3 rows ready to add may already be on your list.', { exact: false }),
     ).toBeVisible();
-    await page.getByLabel('Show').selectOption({ label: 'Rows that may already be on your list' });
+    await page
+      .getByLabel('Show', { exact: true })
+      .selectOption({ label: 'Rows that may already be on your list' });
     const found = (text: string) =>
       page.getByText(text, { exact: false }).filter({ visible: true });
-    await expect(
-      found(`Same name as a vendor on your list: ${SNAPSHOT_VENDORS.cables}`),
-    ).toBeVisible();
+    await expect(found(`Same name as a vendor on your list: ${known}, Bikaner.`)).toBeVisible();
     await expect(found('Same name as row 3, and no GSTIN here.')).toBeVisible();
     await expect(found('Same name as row 1, and no GSTIN here.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -280,7 +289,7 @@ test.describe('as an Executive', () => {
       '/procurement/vendors',
     );
 
-    // The undo says what it takes back, and leaves the seed's vendor list as it was.
+    // The undo says what it takes back, and takes the file's vendors off the list again.
     await page.getByRole('button', { name: 'Undo this import' }).click();
     const undo = page.getByRole('dialog', { name: 'Undo this import?' });
     await expect(
