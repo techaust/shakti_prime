@@ -16,3 +16,5 @@ DECISIONS row at the day's end: a package label's file is deleted 30 days after 
 Later slice: Sign out and empty, for a phone reported lost (fu-phone-signout)
 Owner: fu-leave-cancel questions 1 to 4 (who, until when, days back, the day itself); advice: HR Admin and the Executive; any day; yes; HR chooses the last day kept
 For vs-shell: leaving an unsaved claim or settings through the search palette or the company switch asks first (leave-guard.ts, fu-money-confirm)
+For vs-field: survey remarks cannot be emptied once saved; a checklist number refuses a decimal comma (jobs/checklist-screen.tsx:122) (fu-field-jobs)
+Owner: lost phone (fu-phone-empty): 1 General and Project Managers open Phones for their companies (advice yes); 2 a lost phone goes into the privacy incidents register (advice yes); 3 a phone empties itself without contact (advice no)
