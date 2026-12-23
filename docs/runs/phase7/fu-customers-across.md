@@ -303,4 +303,17 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
   - `chief-briefing.spec.ts:54`: its notice was written once, by the first seed run, and 34 newer notices of possible duplicates had pushed it off the centre's first page.
 - Not run: every journey on desktop dark and the phone, and any of them on a database made for that project alone, as CI does.
 
+**Main taken in.** Three merges: `454de48a4` (#467), `1d9eade01` (#468) and `809114a64` (#470, fu-shell-search and fu-group-writes).
+- The branch now has no migration of its own: `git diff origin/main -- packages/db/migrations` is empty. Its copies of the scope change and of the record search were compared with main's, found the same, and removed with their journal entries and snapshots. `db:generate` reports no change.
+- The guard's list needed no new entry: its six tests pass on the merged code as it was.
+- The database on 54331 was seeded before #468 and #470. Their migrations (0441 to 0443) were put into it by hand, each file's own SQL, so that the reset could be saved. The suite's database is made new.
+
+**Each new test, seen failing without its change:** the card's sentence (unit), and the three journeys as above. The two card tests beside it (Merge offered; neither shown to someone who merges nothing) guard what must not change, and pass on both. `queueInput()` is new code, so its three tests have no earlier version to fail on; the queue journey shows the fault.
+
+**For the lead**
+1. **The card's sentence ends "Ask a General Manager or an Executive to do this."** It was written as the answer to a press of Merge. On a card with no Merge button, the only button near it is "Not the same", so "this" may be read as that. I kept the wording you decided. If you want it plainer on the card, "Ask a General Manager or an Executive to merge them." fits, as a key of its own, since the undo uses the present one.
+2. **On a 400 px phone the company switcher runs into the search button** when it says "All companies": its arrows lie under the search icon. It is the shell's, not this slice's, and no picture shows it, because every phone picture is of one company.
+3. **A team lead of every company cannot take a group tag off the list from a customer's page.** #470 offers it only when the page was read for all companies (`canArchiveGroupTags`), while main reads that page in one company for such a person (`customerScope()`). The command itself would allow it. It is safe, only not offered. Both halves are on main; read in the code, not tried.
+4. `check-doc-links.py` reports one orphan, `docs/runs/phase7/vs-kit.md`, which is on main and not this slice's.
+
 ## Review
