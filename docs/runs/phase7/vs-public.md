@@ -248,7 +248,18 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 
 ### The fix round, 23-12-2026, seat 12 (lane 743), cloud
 
-**State, being filled in as the checks end:** `main` merged; every finding settled as the table says. On the code as it stands: typecheck of `web`, lint of the folders changed and 2,566 unit tests of `web` (4 of this round's own new cases were wrong, mended, then 138 of 138 in their folders); production build; every page inside its limit, the sign-in page itself 5.8 kB of 6. The pages that need no sign-in were looked at again on the production build. The security suite in full, before any `e2e:seed`: db 117 files, 3,799 passed; domain 189, 2,992; web 74, 823 passed and 3 skipped; 4 of 4 tasks. To come: the pages behind a sign-in and the journeys.
+**Checks, on the final code** (`93f74e324` and later commits of tests and documents only; the slot's own database, 54331; the heavy-command lock)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck`, `pnpm lint`, `format:check`, `copy-lint`, document links | LAST |
+| Unit tests | UNITS |
+| `pnpm build`, `js-budget` | passes; `/` and `/privacy` 153.7 kB of 160, `/sign-in` 161.7 of 170, `/forgot-password` 161.1 of 167, `/set-password` 159.6 of 168, `/two-factor` 161.8 of 169; the sign-in page itself 5.8 kB of 6. No limit raised |
+| `pnpm test:security`, before any `e2e:seed` | db 117 files, 3,799 passed; domain 189 files, 2,992 passed; web 74 files, 823 passed and 3 skipped; 4 of 4 tasks. After it only the place of Sign out on step 3, the journeys and this document changed |
+| The eight journey files on the fresh database, pictures not compared: `public`, `privacy`, `session`, `sign-ins`, `profile`, `copilot`, `converting`, `screen-pop` | desktop light 63 passed, desktop dark 63, phone 63 (44 journeys and the 19 of the set-up in each), none retried |
+| Lighthouse | not run: not installed here; CI runs it on `/` and `/sign-in` |
+
+A first run of the new journeys failed twice on one of them, "a form pressed again and again": the stand-in was answered before the page had drawn it, and Playwright's own `click()` waits for a busy button. Both were the journey's; the form had gone once each time. The journey was mended, not loosened, and the database was seeded again (`e2e:seed`) before the final run, since that run uses up its links and codes.
 
 `main` is in by a merge commit (two conflicts, both sides kept; no other clash found in `actions/auth.ts`, `en.json` or the tests). Every finding of the review below, and the lead's two points:
 
@@ -308,8 +319,8 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 | 4 The way in and back | y | y (S1 to S3 closed) | y (S2 closed) | y | y (S1, S3 closed) | y (S4 closed) | y |
 | 5 Plain words; empty, waiting and failed states | y | y | y | y (P2 closed) | y | y | **no: P10, the adviser's** |
 | 6 axe, WCAG 2.2 AA, targets, focus | y (P5 closed) | y | y (P1, P9 closed) | y | y | y (P7 closed) | y (P7 closed) |
-| 7 Inside its weight; Lighthouse | WEIGHTS | | | | | | |
-| 8 Journeys in three looks, pictures opened | JOURNEYS | | | | | | |
+| 7 Inside its weight; Lighthouse | 153.7 of 160 kB; Lighthouse is CI's | 161.7 of 170; Lighthouse is CI's | 161.1 of 167 | 159.6 of 168 | 161.8 of 169 | 161.8 of 169 | 153.7 of 160 |
+| 8 Journeys in three looks, pictures opened | journeys y; the baselines wait for the prep lane | the same | the same | the same | the same | the same | the same |
 | 9 Beside the drawing, differences named | y | y | y | y | y | y | y |
 | 10 Design critique, mine | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
 | What keeps it from 10 | The state of each mark said nine times on a phone (the lead's point 2, the kit's); no officer named yet | The robot check's look on the real widget is not proven | The first step is longer than drawn, as it names both emails | A leaked password is told only after sending | A lost phone with lost codes needs an Executive | Three things on step 3, the price of never losing the codes | P10; the wording and its day wait for the adviser |
