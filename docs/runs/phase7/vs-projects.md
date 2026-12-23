@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts (confirmed: borders §2, projects 2) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026 |
-| State | part one's early check being built; no screen yet |
-| Next step | the lead reads the early check; the screens wait for `vs-shell` |
+| State | part one's early check built; the full security suite waits for a fresh database; no screen yet |
+| Next step | the full security suite on an empty database, then the lead reads the early check; the screens wait for `vs-shell` |
 
 ## Brief
 Drafted 23-12-2026 from the drawing, the audit and the code as the fix slices leave it. A choice the drafter made is marked **(lead to confirm)**; in this file each mark now carries the row of [visual-borders.md](visual-borders.md) that answers it, and none of part one is left open. A function that is new in the drawing is marked **NEW**.
@@ -180,5 +180,75 @@ Its brief is the run file [vs-visits](vs-visits.md), on the branch `feat/vs-visi
 None stops the build. PROJ-6 (the days a step may wait) decides whether a rooftop ever reads "Late"; PROJ-1 (the papers asked for at each step) stays the workshop's list until answered.
 
 ## Report
+### 23-12-2026 (UTC), seat 2, lane 732: early check, needs a fresh database
+In a cloud VM, in the worktree `vs-projects`, Postgres on 54331. Skill loaded: `add-command`; the three about screens wait for the screens. No screen, no menu entry. New in `en.json`: one Activity log label, "Papers handed in on".
+
+**Not yet run: `pnpm test:security` in full.** It waits for an empty database, and the suite files below were run one at a time.
+
+**Taken in,** each by a merge commit: `fix/fu-shell-search` (`009aca3c9`), then `feat/vs-shared` as it stood at `4ab094e28`. One conflict, in the copy-lint word list, where both sides' words stay. `vs-shared` had not committed its fix report when this was written, so its five later commits are not in. This branch's migrations are 0446 and 0447, and `pnpm db:generate` finds nothing to change.
+
+**Built**
+
+| Part | Files | Proof |
+|---|---|---|
+| The rule of point 1 | `packages/domain/src/projects/waiting.ts` | 40 unit tests |
+| Its facts, for one project or all of the companies chosen, in one statement; people are named for the page shown only | `packages/domain/src/queries/projects/project-facts.ts` | through the reads below |
+| Needs attention, Going on with those on hold, the counts, By step; the band's wait; the people of the filter; Finished; Maintenance contracts | `project-board.ts`, `handover.ts` | `tests/queries/project-board.test.ts`, 26 tests with the two rows below: by role and company, as the owner, someone put on the project and a stranger |
+| A project's papers | `project-papers.ts` | the same file |
+| People on the project | `project-staff.ts` | the same file |
+| `app.projects_missing_documents()`, `app.projects_goods()`, the village in `app.project_search_ids()` | migration 0447 | 4 tests in `packages/db/tests/security/projects.test.ts`; `grants.test.ts` and `phase4-sweep.test.ts` list both new ones; `search-records.test.ts` finds by village |
+| Handed in on | `subsidy_gates.handed_in_on` (0446), its guard (0447), `projects.subsidy.gate.submit` and `.resubmit` | with the next row, 3 tests in `tests/commands/subsidy.test.ts`, and 1 of the guard in the db suite |
+| The day and the load with an approval | `projects.subsidy.gate.approve`, which runs `projects.subsidy.application.update` | the same |
+| Sign off and close the step | `projects.qc.signoff` (`closeStep`), which runs `projects.milestone.complete` | 6 tests in `tests/commands/project-qc-costs.test.ts` |
+
+The seven exported reads are in `reader-parity.test.ts`. No new command, so the denied, wrong-company and happy-path tests of the four changed ones stand, with the new cases beside them. No cost or purchase figure is in any of these reads.
+
+**Plans at volume** (`packages/domain/tests/spike/project-board-explain.ts`: 10,000 projects over four companies, 8,500 of them going on or on hold, with visits, checks, papers and dispatches; third run; the whole table is in [lists.md](../../04-architecture-appendix/lists.md#project-screens-at-volume))
+
+| Read | `EXPLAIN (ANALYZE)` | Whole read |
+|---|---|---|
+| The facts, an Executive over four companies | 319 ms | 472 ms |
+| The facts, a Project Manager of one company (3,400 projects) | 123 ms | 230 ms |
+| The facts, a Field Engineer's own | 8 ms | 26 ms |
+| The facts, found by a village | 31 ms | 83 ms |
+| One project's band | 2 ms | 14 ms |
+| Papers missing, 8,000 projects (aim: under 50) | 39 ms | |
+| Finished, a page, and its count | 0.8 ms and 0.4 ms | 16 ms |
+| Maintenance contracts | | 26 ms |
+| The people of the filter; people on the project | 56 ms; 22 ms | |
+| A project's papers | 0.2 ms | 20 ms |
+
+**The 200 ms of the brief is passed** by an Executive at this size, after two rounds that brought the statement down from 866 ms. "The rows first, the counts after them" does not help here: the rows are ordered by the same facts the counts are made of. The time follows the projects going on (about 0.05 ms each), so 200 ms is reached at some 3,000 to 4,000 of them. The page should draw its shape first and stream the list.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole | not run yet |
+| Suite files, run one at a time | db: `projects`, `record-search-candidates`, `subsidy`, `phase4-sweep`, `grants` passed; domain: `subsidy`, `project-qc-costs` (23), `project-handover`, `search-records`, `project-board` with `reader-parity` (34) passed |
+| Unit tests | contracts 382; db 240; copy-lint 20; web 2,657 (1 skipped); domain 4,429 of 4,430: `event-emitters.test.ts` failed because the catalogue did not name `projects.qc.signoff` for the step's event. It does now, and the 247 tests of `src/command` pass; the whole domain run was not repeated |
+| `pnpm typecheck` | contracts, db and domain clean; **`web` fails** on two lines of `vs-shared`: `components/files/picture-frame.tsx` 58 and `picture-viewer.test.tsx` 230. Its later commits change the first line and the helper behind the second |
+| `pnpm build` | **fails** at its type check, on the same two lines; so `js-budget` was not run |
+| ESLint on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/actions` and `src/screens`; `pnpm copy-lint` | clean |
+| `pnpm format:check` | one file, `use-held.test.tsx` of `vs-shared`, which its later commit formats |
+| `pnpm db:docs` | three files of `docs/data` made again and committed |
+| `check-doc-links.py` | one finding, not of this slice: no page links to `vs-kit.md` |
+
+**For the lead to decide: the load allowed.** Point 13 has the approval take the load the electricity company allows. The database holds the load still while the feasibility approval waits, so that the approver locks the load that was sent (SECURITY, PM Surya Ghar), and point 13 also says nothing of the machine changes. So an approval takes a load only when it equals the one recorded; another is refused with `sanctioned_load_under_review` and nothing is saved. If the company allows a different load, the approval is sent back and sent again, as today. To let the approver enter it, `app.subsidy_applications_guard()` needs one exception: the feasibility gate approved in this same transaction by this person, the load not locked yet. That changes a security rule, so it was not made.
+
+**Assumptions**
+- Four kinds were added to the table of point 1: a check to fill in, a rooftop whose subsidy steps have not begun, a project on hold, and a project ready to complete. The load raise is ours.
+- A confirmed visit whose time has passed counts as made; a proposed one that has passed asks for a new booking.
+- A project whose customer was asked for papers today, by an ask that has not gone out, stays ours without a second ask.
+- The dispatch step asks for a visit or its closing only once the goods have arrived.
+- With the electricity company or the portal: the read names *Record the answer*; the list leaves the button out, as the table says.
+- The counts of the tabs follow the filters. A search answers at most 200 projects, the definer's limit.
+- Finished is ordered by the last change, on the index that is there.
+- A Field Engineer opens only papers of customers they own (today's policy), so the others read as filed.
+- The day of an answer is not compared with the day the papers were handed in. A load sent with another gate than feasibility is refused.
+- The measures are in a spike of their own, not in `projects-explain.ts` and `subsidy-explain.ts`, because they need rows of every kind in one seed.
+- The marks "(lead to confirm)" of part two stay in [vs-visits](vs-visits.md) for its builder.
+
+**Left for the screens:** every page, the actions that call these reads, the copy, the journeys and the addresses in `js-budget.json`.
 
 ## Review
