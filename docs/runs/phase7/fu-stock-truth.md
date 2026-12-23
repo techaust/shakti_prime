@@ -217,6 +217,45 @@ Earlier runs, not counted as the pass: dark and phone, 135 passed, on `27034d76a
 - A count above what is still to come is stopped, not asked about: the command refuses it too.
 - A reader without supplier rates is told nothing of what holds an approval, only that an Executive or another approver must give it.
 
+### 23-12-2026, seat 11: the fix round
+
+Lane 663, Opus 5.6 at high, on the review of seat 16. Each finding was checked against the code first. No command, gate, ledger, definer or permission is changed, and there is no migration.
+
+| # | Outcome | What changed | Seen to fail on the old code (`c34bfc994`) |
+|---|---|---|---|
+| 1 | **Not reached in the app**; its line is in | Changing the top bar's company builds the form afresh. On the old build and on this one, driven in a browser, from All companies to one, one to another, and one to All: the `form` element is a new one, and the vendor, hub, notes and lines are empty each time. So no order is sent for the earlier company. The form now sends the page's company as before this slice, in case that ever changes | It cannot fail there: the switch empties the form. `purchase-orders.spec` chooses one company, narrows to another and saves for the second |
+| 2 | Fixed, its first half | Approve and Mark sent read the order again at the press. The dialog names the present vendor and total, says when they changed, and the page behind follows. An order that can no longer be approved or sent opens no dialog: a notice says it changed, and the sheet shows where it stands | `purchase-orders.spec` (₹8,555.00 named for an order of ₹34,220.00); `orderQuestion` in `purchase-orders.test.ts` |
+| 3 | Fixed, both ways | Cancel count on the list reads the count again at the press: one that has started is shown so in its row, with a notice and no dialog. The dialog now says that anything already counted is lost | `stock-counts.spec`, a count started and one line counted while the list is open |
+| 4 | **Not so in the app**; nothing built | Save draft stays held until the order's page opens: React keeps the action pending while the page it asked for loads. On the old build, with that page held back, the button was still held after the save and a forced second press saved nothing more | The journey now checks it, and passes on the old code too |
+| 5 | Reported, more than a few lines | See below | |
+| 6 | Fixed for Approve | Approve is offered only when `approvalHolds` was answered; otherwise the sheet says who can approve | `purchase-orders.test.ts` |
+| 7 | Fixed | The question is drawn afresh each time, so an earlier refusal is not in it | On the old build by a script: 1 alert in the question opened again, 0 now. `purchase-orders.spec` checks it, but stops earlier on the old code |
+| 8 | Fixed | Both sentences say "at or above" | `purchase-orders.test.ts` |
+
+**Also mended, in the journey only:** the Executive's journey looked for the form's Company box while the list, which has a Company of its own, could still be on show. It failed once that way and now waits for the form's page.
+
+**Question for the lead (finding 2, the second half): shall Approve refuse an order that changed after the question was read?** Between the press on Approve and the press on Approve order, the drafter can still change a line. The approver's own limit is checked on the real total either way.
+- **What it takes:** `ApprovePurchaseOrderInput` gains the total seen; `approvePurchaseOrder` compares it with the total it already works out under its lock and refuses with a new reason; a sentence for that reason in `en.json`; `order-confirm.tsx` sends the total it names. No migration, permission or event.
+- **Tests:** two cases in `commands/purchase-orders.test.ts` (a changed total is refused and nothing moves; the same total passes), a step in the journey, and the 19 lines in the suites that approve with the order's id alone, if the total is required.
+- **Size:** about 40 lines of code, the test edits, and the whole security suite again.
+- **Recommendation:** yes, with the total and as a required field, in a small change of its own. The total is what the person is told. `updated_at` would also catch a change that leaves the total alone, but the order's answer does not carry it today.
+
+**Reported, not built**
+- **Finding 5, Post count's number of lines.** `review-screen.tsx` would read the review again at the press and compare state and differences. If anything differs it would refresh the page and ask for another look, since the notes on missing serials may no longer fit. About 25 lines, a helper with its unit test, one sentence, and a journey step with a recount in a second tab. The page has 0.5 kB left (246.5 of 247).
+- **Finding 6, Send off under All companies.** The sheet decides from the grants in the dispatch's company, while the holds are read with the grants of the companies on show. The payment hold can go untold to a person whose grants differ. Its fix belongs with how grants are read under All companies; Send off's command checks the gate.
+- **Changing the top bar's company empties a part-filled order without asking.** Found while checking finding 1. The leave question covers links, Back and closing the tab, and the switch is none of them. The top bar is not this slice's.
+- **Receive goods:** the first time it asks about a short receipt, the page may give way to its loading state while the question's code comes, because its `dynamic()` has no empty `loading` (`receive-screen.tsx`, near line 27). Read in the code, not seen. One line: `{ loading: () => null }`.
+
+**For the prep: when the one leave guard is on `main`.** Read at `f387a1a28` of `fix/fu-settings-safety`, which is still being changed, so check its interface again. Today it is `useLeaveGuard(unsaved)`, answering `{ asking, stay, leave }`, in `components/screens/use-leave-guard.ts`, with `LeaveQuestion({ onStay, onLeave })` in `components/screens/confirm-dialog.tsx`.
+1. **Delete** `components/procurement/leave-guard.ts` and `leave-guard.test.ts`. The other slice's `leaving.test.ts` covers `leavesFor`; compare the two lists of cases first.
+2. **`order-form.tsx`:** call `const guard = useLeaveGuard(touched)`. Take out the `import('./leave-guard')` and `guardLeaving` call; the effect then loads only `./order-form-asks`. Take the `leave` kind out of `Asking`, and `leave()` with it. Show `LeaveQuestion` with `onStay={guard.stay}` and `onLeave={guard.leave}` while `guard.asking`, loaded with `dynamic(..., { loading: () => null })` as that slice does. `setTouched(false)` after a save stays.
+3. **The form's own Back button** calls `router.back()`. The guard asks about that by itself where the browser lets a page hold Back. Where it does not, the button would leave at once, while today it asks. Keep a local question for that button, or have the hook offer an `ask`.
+4. **`order-form-asks.tsx`:** keep the vendor question only; drop `kind` and the leave words.
+5. **Copy:** `leaveTitle`, `leaveIntro` and `leaveConfirm` of `procurement.orderForm` fall away, and `leaveConfirm` from `tools/copy-lint/copy-lint.config.json`. `vendorTitle`, `vendorIntro` and `vendorConfirm` stay.
+6. **`purchase-orders.spec.ts`:** in the leave dialog, `Not now` becomes `Keep editing` (three presses). The dialog's name still matches. A step for the browser's Back can be added.
+7. **Page budgets:** `/procurement/orders/new` stands at 202.6 of 203 kB and `/edit` at 202.9, so a guard imported outright may not fit.
+8. Two files are then called `confirm-dialog.tsx`, in `procurement` and in `screens`. They differ in their way out (Not now, and Cancel); joining them is the lead's choice.
+
 ## Review
 
 ### 23-12-2026, seat 16 (lane 649): the review
