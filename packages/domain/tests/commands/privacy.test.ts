@@ -37,6 +37,7 @@ import {
 } from '../../src/commands/privacy/incidents';
 import {
   answerPrivacyRequest,
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -45,6 +46,7 @@ import {
   startPrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { listPrivacyItems } from '../../src/queries/privacy/items';
 
 afterAll(closeDb);
 
@@ -701,12 +703,33 @@ describe('privacy.request.erase', () => {
       }),
     );
     const requestId = await inHand({ kind: 'contact', id: ids.person });
+    // What nothing shows to be theirs is asked about first (fu-erase-own); here it all stays.
+    const { items } = await asPrincipal(exec, (ctx) =>
+      listPrivacyItems(ctx, { entityId: 1, requestId }),
+    );
+    expect(items.map((i) => i.kind)).toEqual(['note']);
+    for (const item of items) {
+      await run(exec, choosePrivacyItem, {
+        entityId: 1,
+        requestId,
+        kind: item.kind,
+        recordId: item.recordId,
+        choice: 'keep',
+      });
+    }
     const done = await run<{ erasure: { erased: Record<string, number> } }>(
       exec,
       erasePrivacyRequest,
       { entityId: 1, requestId, confirm: true },
     );
-    expect(done.erasure.erased).toMatchObject({ people: 1, phones: 1, customers: 0, leads: 0 });
+    // The enquiry was saved in one step with the person: it is theirs, and goes with them.
+    expect(done.erasure.erased).toMatchObject({
+      people: 1,
+      phones: 1,
+      customers: 0,
+      leads: 1,
+      notes: 0,
+    });
     const [row] = await asMigrator(
       (m) => m<{ name: string; person: string; other: string; linked: string[] }[]>`
         select a.name, (select name from contacts where id = ${ids.person}) as person,

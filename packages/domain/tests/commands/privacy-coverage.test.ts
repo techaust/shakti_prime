@@ -28,6 +28,7 @@ import { runCommand } from '../../src/command/run-command';
 import { mergeCustomers } from '../../src/commands/crm/merges';
 import { privacyExportRecords, recordPrivacyExport } from '../../src/commands/privacy/export';
 import {
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -35,6 +36,7 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { PRIVACY_EXPORT_COLUMNS } from '../../src/privacy/export';
+import { listPrivacyItems } from '../../src/queries/privacy/items';
 
 afterAll(closeDb);
 
@@ -620,6 +622,20 @@ describe('one person of a customer with others', () => {
     );
     const before = await snapshot(tables);
     const requestId = await inHand('erasure', { kind: 'contact', id: shared.customer.contactId });
+    // What nothing shows to be either's is asked about, and kept here (fu-erase-own).
+    const { items } = await asPrincipal(exec, (ctx) =>
+      listPrivacyItems(ctx, { entityId: 1, requestId }),
+    );
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      await run(exec, choosePrivacyItem, {
+        entityId: 1,
+        requestId,
+        kind: item.kind,
+        recordId: item.recordId,
+        choice: 'keep',
+      });
+    }
     await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
     expect(await snapshot(tables)).toEqual(before);
   });
