@@ -248,7 +248,19 @@ The guard adds about 1 kB to a page's first load, where fu-stock-truth fetched i
 
 **Not a finding, not changed:** *Turn off* a website key and *Disconnect* a form also leave the old row after a refusal, as finding 10 describes for Tally. `ConfirmCommand` now has `onRefused` for it.
 
-**Checks:** the final runs are going on; their results follow here.
+**Seen in light, dark and at 400 px:** the leave question and the old key's question, at rest and while it runs, on a role's page and Tally connector, and the Pipelines page. Nothing overlaps, is cut off or is wider than the screen, and the console shows no error.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| **Security suite, whole, one run on the empty database on 54336** | green, no rerun: db 3,554 passed (110 files), domain 2,751 (180), web 750 and 3 skipped (70). After it only two journey files and this report changed |
+| `pnpm typecheck` | 12 of 12 tasks |
+| `pnpm lint` (whole repository), `format:check`, `copy-lint` | clean; the touched folders linted again at the end |
+| Unit tests | contracts 377, db 208, domain 4,252, web 1,766 passed and 1 skipped |
+| `pnpm build`, `js-budget` | pass, 137 pages, no limit raised |
+| Journeys, no retries, pictures not compared | @JOURNEYS@ |
+| `check-doc-links.py` | 1 problem: this run file is linked from no document, as before |
 
 ## Review
 
