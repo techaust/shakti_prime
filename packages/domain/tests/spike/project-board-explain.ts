@@ -84,7 +84,7 @@ async function fill(tx: Tx, engineer: string, manager: string): Promise<void> {
   await tx`create temp table plan on commit drop as
     select app.uuid_v7() as id, app.uuid_v7() as account_id, app.uuid_v7() as site_id,
            app.uuid_v7() as order_id, app.uuid_v7() as application_id, c.entity_id, g,
-           case when g % 5 < 2 then 'surya_ghar' else 'standard' end as flow,
+           case when (g / 3) % 5 < 2 then 'surya_ghar' else 'standard' end as flow,
            case when g % 20 = 0 then 'on_hold' when g % 20 = 1 then 'cancelled'
                 when g % 20 in (2, 3) then 'completed' else 'active' end as state,
            (abs(hashtext((c.entity_id * 100000 + g)::text)) % 5)::int as done,

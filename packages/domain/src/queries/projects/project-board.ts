@@ -25,6 +25,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { cmcRegisterCountsAcross, cmcRegisterPage } from './handover';
 import { customersOf, ownProjectIds, type CustomerFacts } from './list-projects';
 import {
+  nameProjectFacts,
   projectScopeSql,
   readProjectFacts,
   ROOFTOP_STAGES,
@@ -131,6 +132,28 @@ function pageOf(
     page,
     next: rest.length > limit && last !== undefined ? encodeCursor(placeOf(last)) : null,
   };
+}
+
+/** The page's rows as they are shown: their people named, their customers read. */
+async function toRows(
+  ctx: BoardContext,
+  shown: readonly Waited[],
+  now: Date,
+): Promise<ProjectBoardRowDto[]> {
+  if (shown.length === 0) return [];
+  const named = waited(
+    ctx,
+    await nameProjectFacts(
+      ctx,
+      shown.map((r) => r.row),
+    ),
+    now,
+  );
+  const customers = await customersOf(
+    ctx,
+    named.map((r) => r.row.id),
+  );
+  return named.map((r) => toRow(r, customers, now));
 }
 
 function toRow(
@@ -248,10 +271,7 @@ export async function readProjectBoard(
     input.view === 'going' && input.cursor === undefined
       ? pageOf(held, undefined, PROJECT_HELD_FIRST)
       : none;
-  const customers = await customersOf(
-    ctx,
-    [...main.page, ...beside.page].map((r) => r.row.id),
-  );
+  const shown = await toRows(ctx, [...main.page, ...beside.page], now);
   const [finished] = nothing
     ? [{ n: 0 }]
     : ((await ctx.tx.execute(finishedCountQuery(scope))) as unknown as { n: number }[]);
@@ -259,9 +279,9 @@ export async function readProjectBoard(
     ? await cmcRegisterCountsAcross(ctx.tx, companies(ctx, input.entityId))
     : null;
   return ProjectBoardDto.parse({
-    rows: main.page.map((r) => toRow(r, customers, now)),
+    rows: shown.slice(0, main.page.length),
     nextCursor: main.next,
-    held: beside.page.map((r) => toRow(r, customers, now)),
+    held: shown.slice(main.page.length),
     heldCursor: beside.next,
     counts: {
       attention: attention.length,
@@ -303,7 +323,8 @@ export async function readProjectWait(
     }
     return null;
   }
-  return toRow(row, await customersOf(ctx, [row.row.id]), now);
+  const [shown] = await toRows(ctx, [row], now);
+  return shown ?? null;
 }
 
 /** The people the lists can be narrowed to: who runs or is on a project not finished, by name. */

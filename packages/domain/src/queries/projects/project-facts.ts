@@ -50,13 +50,16 @@ export interface ProjectFactsRow {
   segment: string;
   scheme: string;
   flow: ProjectFlow;
+  /** Null until `nameProjectFacts()` reads the names of the rows a page shows. */
   ownerName: string | null;
   place: ProjectStepPlaceDto;
   /** The step's place in its own checklist, for the order of the lanes. */
   position: number;
   /** The reader runs the project or is on it. */
   mine: boolean;
+  /** Its people by id only, until they are named. */
   facts: ProjectFacts;
+  raw: RawFacts;
 }
 
 const list = (values: readonly (string | number)[]) => `{${values.join(',')}}`;
@@ -118,19 +121,11 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
         from subsidy_applications a
        where a.project_id in (select p.id from p where p.flow = 'surya_ghar')
     ),
-    gates as (
-      select g.application_id, g.gate, g.state, g.state_changed_at, g.submitted_at, g.submitted_by,
-             g.handed_in_on, g.rejection_reason
-        from subsidy_gates g
-        join apps a on a.id = g.application_id and a.state = g.gate
-    ),
     visits as (
       select s.project_id,
-             jsonb_agg(jsonb_build_object(
-               'id', s.id, 'milestone', s.milestone_id, 'stage', s.subsidy_stage, 'state', s.state,
-               'startsAt', s.starts_at, 'endsAt', s.ends_at,
-               'who', coalesce((select e.display_name from principals e where e.id = s.engineer_id),
-                               (select c.name from crews c where c.id = s.crew_id)))) as rows
+             json_agg(json_build_array(
+               s.id, s.milestone_id, s.subsidy_stage, s.state, s.starts_at, s.ends_at,
+               coalesce(s.engineer_id, s.crew_id))) as rows
         from schedule_slots s
        where s.project_id in (select p.id from p) and s.state <> 'cancelled'
          -- Those to come, and those of the step or stage the project stands at.
@@ -145,6 +140,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
         from (select distinct on (i.milestone_id) i.project_id, i.state, i.submitted_at,
                      i.submitted_by, i.decided_at, i.reject_reason, s.position
                 from qc_inspections i join steps s on s.id = i.milestone_id and s.state = 'open'
+               where i.project_id in (select p.id from p where p.flow = 'standard')
                order by i.milestone_id, i.submitted_at desc, i.id desc) c
        where c.state in ('submitted', 'rejected')
        order by c.project_id, c.state, c.position
@@ -184,7 +180,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
     )
     select p.id::text as id, p.entity_id, p.project_no, p.segment, p.scheme, p.flow, p.state,
            p.hold_reason, p.created_at, p.state_changed_at,
-           (select o.display_name from principals o where o.id = p.owner_id) as owner_name,
+           p.owner_id::text as owner_id,
            (p.owner_id is not distinct from ${viewerId}::uuid or p.id in (
              select pa.project_id from project_assignments pa
               where pa.person_id = ${viewerId}::uuid)) as mine,
@@ -195,13 +191,9 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
            g.state as gate_state, g.state_changed_at as gate_changed_at, g.submitted_at,
            g.submitted_by::text as submitted_by, g.handed_in_on::text as handed_in_on,
            g.rejection_reason,
-           (select w.display_name from principals w where w.id = g.submitted_by)
-             as gate_submitter,
            c.state as check_state, c.submitted_at as check_submitted_at,
            c.submitted_by::text as check_submitted_by, c.decided_at as check_decided_at,
            c.reject_reason,
-           (select w.display_name from principals w where w.id = c.submitted_by)
-             as check_submitter,
            (coalesce(l.asks, false) and not exists (
              select 1 from qc_inspections q
               where q.milestone_id = h.id and q.state = 'signed_off')) as check_owed,
@@ -212,7 +204,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
       left join counted n on n.project_id = p.id
       left join here h on h.project_id = p.id
       left join apps a on a.project_id = p.id
-      left join gates g on g.application_id = a.id
+      left join subsidy_gates g on g.application_id = a.id and g.gate = a.state
       left join checks c on c.project_id = p.id
       left join checklists_now l
         on l.entity_id = p.entity_id and l.segment = p.segment and l.step_key = h.key
@@ -236,7 +228,7 @@ interface RawFacts {
   hold_reason: string | null;
   created_at: Time;
   state_changed_at: Time;
-  owner_name: string | null;
+  owner_id: string | null;
   mine: boolean;
   total: number | null;
   closed: number | null;
@@ -253,13 +245,11 @@ interface RawFacts {
   submitted_by: string | null;
   handed_in_on: string | null;
   rejection_reason: string | null;
-  gate_submitter: string | null;
   check_state: 'submitted' | 'rejected' | null;
   check_submitted_at: Time | null;
   check_submitted_by: string | null;
   check_decided_at: Time | null;
   reject_reason: string | null;
-  check_submitter: string | null;
   check_owed: boolean;
   to_file: number | null;
   to_file_since: Time | null;
@@ -267,16 +257,17 @@ interface RawFacts {
   send_outcome: DocumentRequestSendOutcome | null;
   missing: DocumentRequirementKey[] | null;
   goods: ProjectGoods | null;
+  /** Id, step, stage, state, start, end, and the engineer or the crew. */
   visits:
-    | {
-        id: string;
-        milestone: string | null;
-        stage: string | null;
-        state: 'proposed' | 'confirmed' | 'done';
-        startsAt: string;
-        endsAt: string;
-        who: string | null;
-      }[]
+    | [
+        string,
+        string | null,
+        string | null,
+        'proposed' | 'confirmed' | 'done',
+        string,
+        string,
+        string,
+      ][]
     | null;
 }
 
@@ -304,7 +295,10 @@ function placeOf(row: RawFacts): { place: ProjectStepPlaceDto; position: number 
   };
 }
 
-function toFacts(row: RawFacts): ProjectFacts {
+type Names = ReadonlyMap<string, string>;
+
+function toFacts(row: RawFacts, names: Names): ProjectFacts {
+  const nameOf = (id: string | null) => (id === null ? null : (names.get(id) ?? null));
   return {
     state: row.state,
     flow: row.flow,
@@ -329,7 +323,7 @@ function toFacts(row: RawFacts): ProjectFacts {
             changedAt: at(row.gate_changed_at),
             submittedAt: atOrNull(row.submitted_at),
             submittedBy: row.submitted_by,
-            submittedByName: row.gate_submitter,
+            submittedByName: nameOf(row.submitted_by),
             handedInOn: row.handed_in_on,
             rejectionReason: row.rejection_reason,
           },
@@ -340,7 +334,7 @@ function toFacts(row: RawFacts): ProjectFacts {
             state: row.check_state,
             submittedAt: at(row.check_submitted_at),
             submittedBy: row.check_submitted_by,
-            submittedByName: row.check_submitter,
+            submittedByName: nameOf(row.check_submitted_by),
             decidedAt: atOrNull(row.check_decided_at),
             rejectReason: row.reject_reason,
           },
@@ -351,19 +345,41 @@ function toFacts(row: RawFacts): ProjectFacts {
         : { count: row.to_file, since: at(row.to_file_since) },
     missingPapers: row.missing ?? [],
     askedToday: row.asked_at === null ? null : { at: at(row.asked_at), outcome: row.send_outcome },
-    visits: (row.visits ?? []).map((v) => ({
-      id: v.id,
-      who: v.who,
-      startsAt: at(v.startsAt),
-      endsAt: at(v.endsAt),
-      state: v.state,
-      forStep: v.milestone === null ? v.stage === row.stage : v.milestone === row.step_id,
+    visits: (row.visits ?? []).map(([id, milestone, stage, state, startsAt, endsAt, who]) => ({
+      id,
+      who: nameOf(who),
+      startsAt: at(startsAt),
+      endsAt: at(endsAt),
+      state,
+      forStep: milestone === null ? stage === row.stage : milestone === row.step_id,
     })),
     goods: row.goods,
   };
 }
 
-/** The facts of the scope's projects in progress and on hold, as the caller reads them. */
+const NO_NAMES: Names = new Map();
+
+function toRow(raw: RawFacts, names: Names): ProjectFactsRow {
+  return {
+    id: raw.id,
+    entityId: raw.entity_id,
+    projectNo: raw.project_no,
+    segment: raw.segment,
+    scheme: raw.scheme,
+    flow: raw.flow,
+    ownerName: raw.owner_id === null ? null : (names.get(raw.owner_id) ?? null),
+    ...placeOf(raw),
+    mine: raw.mine,
+    facts: toFacts(raw, names),
+    raw,
+  };
+}
+
+/**
+ * The facts of the scope's projects in progress and on hold, as the caller reads them. Their people
+ * are not named: a list reads every project to order them and shows a page of them, whose names
+ * `nameProjectFacts()` reads.
+ */
 export async function readProjectFacts(
   ctx: FactsContext,
   scope: ProjectScope,
@@ -371,18 +387,32 @@ export async function readProjectFacts(
   const rows = (await ctx.tx.execute(
     projectFactsQuery(scope, ctx.principal.id),
   )) as unknown as RawFacts[];
-  return rows.map((row) => ({
-    id: row.id,
-    entityId: row.entity_id,
-    projectNo: row.project_no,
-    segment: row.segment,
-    scheme: row.scheme,
-    flow: row.flow,
-    ownerName: row.owner_name,
-    ...placeOf(row),
-    mine: row.mine,
-    facts: toFacts(row),
-  }));
+  return rows.map((row) => toRow(row, NO_NAMES));
+}
+
+/** The rows a page shows with their people's and crews' names. */
+export async function nameProjectFacts(
+  ctx: FactsContext,
+  rows: readonly ProjectFactsRow[],
+): Promise<ProjectFactsRow[]> {
+  const ids = new Set<string>();
+  for (const { raw } of rows) {
+    for (const id of [raw.owner_id, raw.submitted_by, raw.check_submitted_by]) {
+      if (id !== null) ids.add(id);
+    }
+    for (const visit of raw.visits ?? []) ids.add(visit[6]);
+  }
+  if (ids.size === 0) return [...rows];
+  const found = (await ctx.tx.execute(sql`
+    select w.id::text as id, w.display_name as name from principals w
+     where w.id = any(${list([...ids])}::uuid[])
+    union all
+    select c.id::text, c.name from crews c where c.id = any(${list([...ids])}::uuid[])`)) as unknown as {
+    id: string;
+    name: string;
+  }[];
+  const names: Names = new Map(found.map((r) => [r.id, r.name]));
+  return rows.map((row) => toRow(row.raw, names));
 }
 
 /** What the caller may do in a project they run or are on (`mine`), or in one they only read. */
