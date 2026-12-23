@@ -368,17 +368,16 @@ describe('the customer hears of a cancelled visit once', () => {
   it('of every confirmed visit still to come of a project that ended, in one message', async () => {
     const c = await customer();
     const project = await projectOf(c);
-    const visits = [
-      await visitOf(project, 5 * DAY_MS),
-      await visitOf(project, 2 * DAY_MS),
-      await visitOf(project, 9 * DAY_MS),
-    ];
+    const second = await visitOf(project, 5 * DAY_MS);
+    const first = await visitOf(project, 2 * DAY_MS);
+    const third = await visitOf(project, 9 * DAY_MS);
+    const visits = [second, first, third];
     const proposed = await visitOf(project, 12 * DAY_MS, 'proposed');
     const past = await visitOf(project, -DAY_MS);
     await endProject(project);
     await deliver(await eventsOf([...visits, proposed, past]), 2);
 
-    const days = [visits[1], visits[0], visits[2]].map((v) => visitTimeWords(v!.startsAt));
+    const days = [first, second, third].map((v) => visitTimeWords(v.startsAt));
     const told = await cancellations(project);
     expect(told.map((m) => m.template_params)).toEqual([
       [`${days[0] ?? ''}, ${days[1] ?? ''} and ${days[2] ?? ''}`],

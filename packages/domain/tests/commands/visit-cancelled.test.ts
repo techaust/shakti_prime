@@ -505,9 +505,10 @@ describe('two things at the same moment', () => {
     ]);
     // The end first: the person's cancel waits and is refused, and the end names both.
     const two = await projectOf((await customer()).accountId);
-    const both = [await visitOf(two, 3 * DAY_MS), await visitOf(two, 5 * DAY_MS)];
+    const nearer = await visitOf(two, 3 * DAY_MS);
+    const both = [nearer, await visitOf(two, 5 * DAY_MS)];
     const second = await meets(await heldCommand(exec, cancelProject, theEnd(two)), () =>
-      run(manager, cancelSlot, byHand(both[0]!)),
+      run(manager, cancelSlot, byHand(nearer)),
     );
     expect(second.waited).toBe(true);
     expect(second.refused).toBeDefined();
