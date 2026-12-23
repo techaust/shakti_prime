@@ -2,7 +2,7 @@
 
 The owner approved the direction of the design proposal on 23-12-2026 ([DECISIONS](../../11-decisions.md)). This page holds what every visual slice shares; each slice's own brief is `docs/runs/phase7/vs-<area>.md`.
 
-**The drawing** is on the branch `docs/design-proposal`, in the folder `design-proposal` of the client packs, and stays there: it is a picture, never copied into the app. Read a file of it with `git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/pages/<lane>.js`, or check the branch out in a second folder, serve it from the repository's root and open it. Each lane's report, in `design-proposal.md` of this folder on that branch, names the findings it answers and what is new.
+**The drawing** is on the proposal's own branch (its name is in the command below), in the folder `design-proposal` of the client packs, and stays there: it is a picture, never copied into the app. Read a file of it with `git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/pages/<lane>.js`, or check the branch out in a second folder, serve it from the repository's root and open it. Each lane's report, in `design-proposal.md` of this folder on that branch, names the findings it answers and what is new.
 
 ## The language
 1. **The day comes first.** The one bold thing is the day line on Home. No second decoration, no gradient, no shadow under a card.
