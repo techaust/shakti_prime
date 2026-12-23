@@ -301,6 +301,8 @@ Reviewed at `56eb032b1`. The review is not finished; "Still to run" lists what i
 
 **Checked:** the db suite on the slice's code, 110 files and 3,564 passed, as reported.
 
-**Still to run:** India's day on both sides of 18:30 UTC, the stock fixture's leftovers, the commands' own refusals, points 5 and 6 under load, the case names before and after, and the domain and web suites.
+**India's day:** the five db files (279 cases) pass at 07:42 UTC, where the server's day is India's, and again with the database's sessions set to UTC-12, where the server's day was one behind India's, as it is after 18:30 UTC.
+
+**Still to run:** the stock fixture's leftovers, the commands' own refusals, points 5 and 6 under load, the case names before and after, and the domain and web suites.
 
 **Journeys not run:** `tally.spec.ts`, `tally-releases.spec.ts` and `tally-read-again.spec.ts` use the changed commands. By reading, their Executive holds all four companies and picks none, so acts for the whole group.
