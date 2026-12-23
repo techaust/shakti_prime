@@ -1,0 +1,1 @@
+ALTER TABLE "subsidy_gates" ADD COLUMN "handed_in_on" date;
