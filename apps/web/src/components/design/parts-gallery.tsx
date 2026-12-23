@@ -1,11 +1,14 @@
 import { EmptyState } from '@shakti/ui';
 import { BarChart } from '@shakti/ui/bar-chart';
+import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { DayLine } from '@shakti/ui/day-line';
 import { FailedState } from '@shakti/ui/failed-state';
 import { Facts } from '@shakti/ui/facts';
 import { Figure, Figures } from '@shakti/ui/figure';
+import { Fold } from '@shakti/ui/fold';
 import {
   AttendanceIcon,
+  BackIcon,
   CallIcon,
   DispatchIcon,
   DoneIcon,
@@ -22,6 +25,7 @@ import {
   WaitsIcon,
   WentWrongIcon,
 } from '@shakti/ui/icons';
+import { LimitBar } from '@shakti/ui/limit-bar';
 import { LineChart, type ChartLine } from '@shakti/ui/line-chart';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
@@ -32,8 +36,10 @@ import { StepLine } from '@shakti/ui/step-line';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { getTranslations } from 'next-intl/server';
-import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { ActionLook } from './action-look';
+import { BesidePreview } from './beside-preview';
+import { Shelf } from './shelf';
 
 const ICONS = [
   ['stock', StockIcon],
@@ -51,17 +57,6 @@ const ICONS = [
 ] as const;
 const MONTHS = ['jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
 const at = (hour: number, minute = 0) => hour * 60 + minute;
-
-function Shelf({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <h3 className="text-text-muted text-body font-semibold">{title}</h3>
-      <div className="bg-surface border-border flex min-w-0 flex-col gap-6 rounded-lg border p-4">
-        {children}
-      </div>
-    </div>
-  );
-}
 
 /** The line of steps and the day line, which take another form where they have less room. */
 async function StepsAndDay({ here }: { here: string }) {
@@ -184,8 +179,59 @@ async function StepsAndDay({ here }: { here: string }) {
   );
 }
 
-/** The two parts whose full form needs the width of a page, below the panels, in the viewer's theme. */
-export async function WideParts() {
+/** The rows and the replies of the list beside its chosen item, the same wherever it is drawn. */
+const REPLIES = ['chomu', 'bassi', 'dudu'] as const;
+
+/** Each opened by its own address, as a screen does it, so the browser's Back closes it. */
+async function RepliesByAddress({ item }: { item: string | undefined }) {
+  const t = await getTranslations('design.parts');
+  const open = REPLIES.find((id) => id === item);
+  const address = '/design?view=parts';
+  return (
+    <Shelf title={t('beside')}>
+      <BesidePreview
+        listLabel={t('besideRow.list')}
+        list={
+          <BesideRows label={t('besideRow.list')}>
+            {REPLIES.map((id) => (
+              <BesideRow key={id} id={id} chosen={id === open}>
+                <Link href={`${address}&reply=${id}`}>
+                  <span className="font-medium">{t(`besideRow.${id}`)}</span>
+                  <span className="text-text-muted">{t(`besideRow.${id}Asks`)}</span>
+                </Link>
+              </BesideRow>
+            ))}
+          </BesideRows>
+        }
+        chosen={
+          open === undefined
+            ? null
+            : {
+                id: open,
+                label: t('besideRow.label', { village: t(`besideRow.${open}`) }),
+                body: (
+                  <>
+                    <h4 className="text-h3">{t(`besideRow.${open}`)}</h4>
+                    <p className="text-text-muted">{t(`besideRow.${open}Asks`)}</p>
+                    <p>{t(`besideRow.${open}Reply`)}</p>
+                  </>
+                ),
+              }
+        }
+        back={
+          <Link href={address}>
+            <BackIcon aria-hidden className={ICON_SIZE.inline} />
+            {t('besideRow.back')}
+          </Link>
+        }
+        nothing={<p className="text-text-muted">{t('besideRow.nothing')}</p>}
+      />
+    </Shelf>
+  );
+}
+
+/** The parts whose full form needs the width of a page, above the panels, in the viewer's theme. */
+export async function WideParts({ reply }: { reply: string | undefined }) {
   const t = await getTranslations('design.parts');
   return (
     <section aria-labelledby="design-wide" className="flex min-w-0 flex-col gap-6">
@@ -193,6 +239,7 @@ export async function WideParts() {
         {t('wide')}
       </h2>
       <StepsAndDay here="#design-wide" />
+      <RepliesByAddress item={reply} />
     </section>
   );
 }
@@ -419,6 +466,62 @@ export async function PartsGallery({ panel }: { panel: string }) {
             before: { value: before, text: t('bar.before', { value: before }) },
           }))}
         />
+      </Shelf>
+
+      <Shelf title={t('limits')}>
+        <LimitBar
+          label={t('limit.credit')}
+          text={t('limit.creditText')}
+          value={[
+            { id: 'owes', name: t('limit.owes'), value: 300_000, text: t('limit.owesText') },
+            { id: 'since', name: t('limit.since'), value: 120_000, text: t('limit.sinceText') },
+          ]}
+          limit={500_000}
+          overText=""
+        />
+        <LimitBar
+          label={t('limit.travel')}
+          text={t('limit.travelText')}
+          value={11_500}
+          limit={10_000}
+          overText={t('limit.travelOver')}
+        />
+        <LimitBar
+          label={t('limit.calls')}
+          text={t('limit.callsText')}
+          value={12}
+          goal={30}
+          metText={t('limit.visitsMet')}
+        />
+        <LimitBar
+          label={t('limit.visits')}
+          text={t('limit.visitsText')}
+          value={9}
+          goal={8}
+          metText={t('limit.visitsMet')}
+        />
+      </Shelf>
+
+      <Shelf title={t('folds')}>
+        <p>
+          <a
+            href={`#fold-${panel}`}
+            className="text-accent-text font-medium underline underline-offset-4"
+          >
+            {t('fold.link')}
+          </a>
+        </p>
+        <Fold title={t('fold.rates')} count={t('fold.count')}>
+          <ul className="flex flex-col gap-1">
+            <li id={`fold-${panel}`} className="scroll-mt-20">
+              {t('fold.july')}
+            </li>
+            <li>{t('fold.april')}</li>
+          </ul>
+        </Fold>
+        <Fold title={t('fold.open')} open>
+          <p>{t('fold.openDetail')}</p>
+        </Fold>
       </Shelf>
 
       <Shelf title={t('states')}>

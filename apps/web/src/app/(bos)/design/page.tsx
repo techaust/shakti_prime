@@ -81,7 +81,8 @@ export default async function DesignPage({
   const { principal } = await screenAccess(navRequires('design'));
   const t = await getTranslations('design');
   const copy: DesignCopy = (await getMessages()).design;
-  const parts = (await searchParams).view === 'parts';
+  const { view, reply } = await searchParams;
+  const parts = view === 'parts';
   const tabs = (
     <PageTabs label={t('views')}>
       <PageTab current={!parts} asChild>
@@ -96,7 +97,7 @@ export default async function DesignPage({
     return (
       <Page title={t('title')} description={t('parts.intro')}>
         {tabs}
-        <PartsView />
+        <PartsView reply={typeof reply === 'string' ? reply : undefined} />
       </Page>
     );
   }
