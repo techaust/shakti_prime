@@ -66,7 +66,7 @@ Read first: [SECURITY §3](../../07-security.md), [DATABASE](../../05-database.m
 | `imports/commit-leads.ts:58`, `:225`, `:288`; `imports/commit-accounts.ts:111-147` | Writes the importer's team | Writes none; Move all leads then writes the new owner's, if they have one by then | A |
 | `commands/crm/assign-opportunity.ts:57-148`, `tasks.ts:66-168`, `reassign-all.ts` (through `app.handover_candidates()`) | The new owner's team | A team lead can hand work to nobody else | A |
 | `commands/sales/set-target.ts:39-128` | The person's team | Refuses everybody: `target_caller_no_team` | A |
-| `commands/crm/call-tasks.ts:73`, `customer.ts:629` | Whether the caller covers the task's or the lead's team | A team lead cannot act on a caller's callbacks or customer sites | B |
+| `commands/crm/call-tasks.ts:73`, `customer.ts:629` | Whether the caller covers the task's or the lead's team | A team lead cannot act on a caller's callbacks, or add a note to a caller's lead | B |
 | `commands/agents/record-run.ts:433-456` | Writes the assignee's team on the suggestion | Writes none | B |
 | `commands/crm/route-enquiry.ts:12-83`, `crm/repeat-enquiry.ts:104`, `ingest-lead.ts:388`, `hand-over-lead.ts` | The holder's or the new owner's team | Work without it; the item carries no team | C |
 | `queries/crm/list-leads.ts:47`, `customers.ts:569`, `loans.ts:165-173`, `queries/agents/inbox.ts:47` | The team scope of a list | Own rows only | A |
