@@ -636,8 +636,9 @@ begin
     raise exception 'a person holding crm.lead.merge is required' using errcode = '42501';
   end if;
   select * into m from public.customer_merges cm where cm.id = p_merge for update;
+  -- A merge of a company the caller is not acting in is answered as one that does not exist.
   if not found or not (m.entity_id = any (v_entities)) then
-    return jsonb_build_object('status', 'missing');
+    return null;
   end if;
   if m.undone_at is not null then
     return jsonb_build_object('status', 'undone_already');
