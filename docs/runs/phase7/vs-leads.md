@@ -17,7 +17,7 @@ These are the screens a caller, a converter and their team lead work in all day.
 | Part | Slice | Screens | Merges |
 |---|---|---|---|
 | 1 | `vs-leads` | Calling, Converting, Messages, and a lead's own page | first |
-| 2 | `vs-customers` | the leads list and board, New lead, the customers list, the customer's page, the pair that may be one | after part 1, whose lead page it links to and whose questions it uses |
+| 2 | `vs-customers` | the leads list and board, New lead, Lead converters, the customers list, the customer's page, the pair that may be one | after part 1, whose lead page it links to and whose questions it uses |
 
 Part 1 is the fuller half. If its early check shows more than a day of screens, Messages (point 5) goes to a slice of its own: only the chat component joins it to the rest.
 
@@ -33,20 +33,21 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 - **Address:** `/leads/[entityId]/[opportunityId]`, as orders and quotes have (`app/(bos)/quotes/[entityId]/[quoteId]/page.tsx`), under `navRequires('leads')`; the tab is in the address (`?tab=calls`). A lead the caller may not read shows not found, never a refusal that says it exists. One helper `leadPageHref()` makes the address, and only it.
 - **The page, from the top:** the way back, Leads; the customer's name with the village, the kind of work and the company; the actions; the stages with the day each was reached; the band that says what the lead waits for; the tabs Size, Calls and Messages with counts; at the side This lead (with, wants, quote, next call, came from, speaks, score) and Last contact.
 - **Who sees it:** everyone with `crm.lead.read`. Accounts and the Project Manager hold that and not `calls.log` or `crm.lead.write` (`role-permissions.ts:24`, `:34`, `:76`), so they read the page with no action on it.
-- **It cannot use `loadCallLead`**, which asks `calls.log` (`queries/calls/call-queue.ts:67`, `:331`): it needs read R1 below.
-- **Parts:** page header, band, tabs, label-and-value list, More, the loading shape of a record. The stage line is not among vs-kit's parts: build it here as `components/leads/stage-line.tsx`, and say so to the lead (lead to confirm).
+- **It cannot use `loadCallLead`**, which asks `calls.log` (`queries/calls/call-queue.ts:67`, `:331`): it needs read R1 below. That right does not change.
+- **Parts:** vs-shell's page header (`back`, `badge`, `primary`, `secondary`, `more`, `tabs`), and vs-kit's band, tabs, label-and-value list, More, the loading shape of a record. The stage line is not among vs-kit's parts: build it here as `components/leads/stage-line.tsx`, and say so to the lead (lead to confirm).
 
 **2. One body for a lead, used twice.** Converting shows the same body as the lead's page, beside its queue. Build it once as `components/leads/lead-body.tsx`, from `components/converting/lead-workspace.tsx` as fu-sales-assistants leaves it.
 - **Actions:** Make a quote is the main one for a person who may quote, with Call beside it; for the others Call is main, with Message beside it. Under More: Send a message, Open the customer, Set a call back, Move to another stage, Give to someone else (`crm.lead.assign`), Follow up later, Close as lost, and Mark as won.
 - **Mark as won** is not drawn. It stays, only where the lead is sold, as fu-sales-truth's `sold` says (B2).
 - **Reopen** is not drawn either. A lost lead's one action is Open it again, within the days `WORKSHOP_DEFAULTS.opportunity.reopenWindowDays` allows.
-- **Make a quote opens the quote builder's own page**, as the customer's page does today, in place of the Quote tab (`components/converting/quote-panel.tsx`) (lead to confirm). The builder is vs-sales's; ask of it only that its way back is the lead. The lead's quotes stand at the side with their state in words (V5).
+- **Make a quote opens the builder in place,** under the band where the tabs were, as `components/converting/quote-panel.tsx` does now. The drawing sends the person to the builder's own page; PRD TEL-03 asks for the board, the sizing, the quote builder and the next actions on one screen, worked from the keyboard, so that wins. The builder itself is vs-sales's. A quote that is made shows its number with a link, and the lead's quotes stand at the side with their state in words (V5).
+- **Move to another stage** offers every open stage, Quoted among them. The drawing says that Quoted comes by itself with the quote; no command moves a lead there. Making that so would change what a command does: not in this slice.
 - **Size** keeps the qualification card and the sizing panel as they work now.
 - **The call bar must stay mounted** through a change of tab and of lead, with `key={calling.barKey}` (`lead-workspace.tsx:302` on `fix/fu-sales-assistants`): a call in progress is lost to the person otherwise. Its Call button moves to the page's header; the notice, the call in progress and the recording stay in the body, above the tabs. The journeys of that branch hold this.
 - **The chats leave their place above the tabs** (V3) and become the tab Messages. Where the customer has no chat, the tab says so.
 
 **3. Calling: one lead at a time.** Built on `components/calling/calling-screen.tsx`.
-- **The queue** stands beside the lead, with its true count (K9, read R2), the views Now and Later today, a search with a button and a sentence for one letter (K10), and groups from the reason each row already carries: asked for a call, new and not called, did not answer before. On a phone it folds to one line: how many calls, and who is next (K4).
+- **The queue** stands beside the lead, with its true count (K9, read R2), the views Now and Later today, a search with a button and a sentence for one letter (K10), and groups from what each row already carries (`reason` and `attempts`): asked for a call, new and not called, did not answer before. A retry is a call that is due too, so `attempts` tells it from a call back the customer asked for. On a phone it folds to one line: how many calls, and who is next (K4).
 - **Under the name, one line on whether the person may call,** from the call plan that is read today (`call-plan.tsx`). When a call is not allowed every reason stands there in full, and Call is not offered.
 - **The band** says why this lead is first. "Within 30 minutes" is not copied: the limit is `pipelines.first_contact_sla_minutes`, not set by default, and then the band names only when the enquiry came.
 - **How did the call go?** The outcomes, their order, words and keys are the company's own list for that kind of work (`CallLeadDto.dispositions`), not the eight drawn. Under each stands what it does, worked out on the server for this lead: after the last try a lead goes to Follow up later, so "Calls again tomorrow, 09:00" is not always true. `afterUnanswered()` in `packages/domain/src/telecom/call-schedule.ts` decides it; add its answer to the lead's read (R1), never a copy of the rule in the browser.
@@ -61,18 +62,18 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 **4. Undo, and the number keys (new).**
 - **Undo holds the answer before it is sent; nothing is reversed.** No command takes a call back, and a saved one may already have moved the stage, set tasks and started a handover. vs-insight plans the same hold for its decisions.
 - **Only an outcome that saves on one press is held:** those whose next step is a retry or Qualified. The others ask a question first, and their button is the consent.
-- **The hold lasts ten seconds,** as vs-insight's (lead to confirm). The next lead opens at once; the line says "Saved in 10 seconds" in final words, with Undo, which opens the lead again with nothing recorded.
+- **The hold lasts ten seconds,** as vs-insight's (lead to confirm). The next lead opens at once. Until the server has answered, the line says that the answer goes in ten seconds, never that it is saved, and Undo opens the lead again with nothing recorded. A held lead is left out of the queue the page shows, though the server still counts it.
 - **It is sent at once** when the ten seconds end, another outcome is pressed, the person leaves the page, or the tab is hidden or closed. The idempotency key and `startedAt` are made at the press, so a second send saves nothing twice and calling hours are judged by when the call was made (`logGraceMinutes`). A close while the send is under way asks the browser's own question.
 - **A refusal that comes after the hold** turns the line into a warning that names the customer, says the call is not saved and has one button, which opens that lead with the outcome chosen.
 - **Undo never hides behind time alone:** the line can be reached by keyboard, and pointing at it or focusing it stops the clock (WCAG 2.2.1).
 - One hook, `components/screens/use-held.ts`, with its unit tests for each way out. Whichever of this slice and vs-insight merges first owns it (lead to confirm).
-- **The number keys can be turned off** by the tick beside the question (K3, WCAG 2.1.4), kept in this browser. It covers the letter keys too. No hints show on a phone (K11).
-- **One key for a call:** `D` in both workspaces, and `C` in neither for a call. Today `C` calls in Calling and sets a call back in Converting (K7; `call-bar.tsx:202`, `screens/converting.ts:51`). The design system says `D` already. In Converting `C` keeps its call back.
+- **The number keys can be turned off** by the tick beside the question (K3, WCAG 2.1.4), kept in this browser (lead to confirm: not on the person's account, which would be a new column). It covers the letter keys too. No hints show on a phone (K11).
+- **One key for a call:** `D` in both workspaces, and `C` in neither for a call. Today `C` calls in Calling and sets a call back in Converting (K7; `call-bar.tsx:202`, `screens/converting.ts:51`), and `D` shows the number in both. With one Call button, `D` presses it: it dials where there is a line and shows the number where there is none, as the design system has it (§6). In Converting `C` keeps its call back.
 
 **5. Messages.** On `screens/messaging/messages-screen.tsx` and `whatsapp-thread.tsx`, as fu-sales-truth and fu-messaging-controls leave them.
 - **Three views:** Waiting for us, with its count, the longest wait first; Answered today (new); All chats. Each row has the customer's name, their last words and how long ago they wrote (M3, M5; reads R5 and R6).
 - **Turning the order round touches fu-sales-truth's re-read** (`screens/messaging/waiting.ts`: `refreshed`, `refreshInput`, `withNextPage`), which rests on newest first. Its tests change with it, and its behaviour stays: the list is read again every 15 seconds while in view, and the open chat stays open.
-- **One reply box** (M6). The assistant's draft is already in it, and says so. Sent unchanged it is `approveSuggestion`; changed, `editSuggestion`; Clear is `rejectSuggestion` (`screens/concierge/draft-line.tsx`). An edited draft may hold 600 characters and a person's own reply 4,096: past 600, say so before Send, or send it as the person's own and set the draft aside (lead to confirm the second). Where the assistant only suggests and its draft cannot be decided here, it stays above an empty box as it is today, with the link to the inbox. No agent file changes.
+- **One reply box** (M6). The assistant's draft is already in it, and says so. Sent unchanged it is `approveSuggestion`; changed, `editSuggestion`; Clear is `rejectSuggestion` (`actions/agents.ts:130`, used by `screens/concierge/draft-line.tsx`). An edited draft may hold 600 characters and a person's own reply 4,096: past 600, say so before Send, or send it as the person's own and set the draft aside (lead to confirm the second). Where the assistant only suggests and its draft cannot be decided here, it stays above an empty box as it is today, with the link to the inbox. No agent file changes.
 - **Outside the 24 hours** only Choose a ready message shows, with why.
 - **The customer's name opens the customer** (M4). Under More: Open the customer, Send a ready message, Answer without the assistant, or give it back to the assistant.
 - **On a phone a chat is its own screen** with a way back to Messages (M2); `?thread=` and `?company=` stay, since notices link to them. A chat that loads shows its shape (M7).
@@ -81,13 +82,13 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 - **The queue** is What to do next, grouped by its rule, with the views To do and All (V1). The name has a line of its own; the reason stands under it.
 - **It opens on the first lead with something to do** (V2), as Calling does. With nothing to do it opens the first of All, and says so.
 - **Ready for a quote (new rule):** a lead at Qualified or past it, sized by today's engine, with no live quote. Add it to `packages/domain/src/crm/next-best-action.ts` as `quote_ready`, between `order_held` and `sizing_missing`, with its tests and its line in PRD TEL-03 (lead to confirm the rule and its place).
-- **The board by stage goes from this screen:** All holds the same leads grouped by stage, and the leads board stays for the rest.
+- **All is the converter's board:** the same leads, grouped by stage in the queue, so TEL-03's board stays on the screen. The keys for moving through it stay (`J`, `K`, `N`, `L`, `S`, `Q`).
 - After a call is saved here the same lead stays open: a converter goes on to the size and the quote.
 
 **7. The team, for Calling and Converting.** A person with `calls.log` for a team opens on the team, a table with the person most behind first; a press opens that person's queue (`?caller=`, `?owner=`), with the way back. A lead who also makes calls has My calls in the header (lead to confirm: the drawing has no way to it, and `?view=` exists today).
 - **Calling:** caller, behind (how many and since when), to call, calls today. "6 of 40" and its meter show only where a daily target of calls is set (Targets has the metric `calls` by day, `contracts/src/commands/sales/targets.ts:13`); else the count alone. Leads that nobody has stand above, with Give them out, which opens the leads list on that view.
 - **Converting:** converter, behind, quotes that run out this week, leads they hold, of the limit where one is set (V4). It lists the people who are converters in their profile (`caller_profiles.is_converter`), not everybody.
-- **Away today** is the person's own presence, `present` or `away` (`contracts/src/commands/crm/handover.ts:9`). It has no date, so the word is "Away", never "Away today", and no sentence says that their leads wait or go to others.
+- **Away today** is the person's own presence, `present` or `away` (`contracts/src/commands/crm/handover.ts:9`). It has no date, so the word is "Away", never "Away today". For a converter it may say that new leads go to the others, as the handover passes over a person who is away (PRD TEL-02); for a caller it says nothing more.
 
 **8. The questions of a lead,** once for both parts, from `components/leads/board-dialogs.tsx`, moved to `components/leads/lead-questions.tsx`: give, move, close, follow up later, call back, open again.
 - **Give to someone else** shows who is present and how many open leads each has, of the limit (B6, R3; read R7).
@@ -98,8 +99,8 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 
 | | Read | What serves it | Cost |
 |---|---|---|---|
-| R1 | The lead's page, under `crm.lead.read`: stages with days, what it waits for, sizes, quotes, held order, next call, last contact, counts, what each outcome does | the parts of `loadCallLead` that need no `calls.log`, taken out and shared; `sizings_opportunity_kind_latest_idx`, `quotes_opportunity_idx`, `sales_orders_opportunity_idx`, `calls_opportunity_started_idx`, `activities_opportunity_created_idx` | small: one lead's few rows each. `loadCallLead` takes 38 to 56 ms at p95 ([calling](../../04-architecture-appendix/calling.md)); expect up to twice that. The days of the stages come from the timeline's stage rows: check that every move writes one, the first stage included |
-| R2 | A caller's queue: how many now, how many later today, and the later page | `rankedQueue()`; "later" is its rows with no bucket whose next call falls before the end of the day in India | the same scan as the queue's page (57 to 83 ms p95 at 2,000 leads). Count in the same statement as the page, not in a second scan |
+| R1 | The lead's page, under `crm.lead.read`: stages with days, what it waits for, sizes, quotes, held order, next call, last contact, counts, what each outcome does | the parts of `loadCallLead` that need no `calls.log`, taken out and shared; `sizings_opportunity_kind_latest_idx`, `quotes_opportunity_idx`, `sales_orders_opportunity_idx`, `calls_opportunity_started_idx`, `activities_opportunity_created_idx` | small: one lead's few rows each. `loadCallLead` takes 38 to 56 ms at p95 ([calling](../../04-architecture-appendix/calling.md)); expect up to twice that. The days of the stages come from the timeline (`lead_created`, `stage_moved`, `won`, `lost`, `reopened`); a stage nobody recorded has no day, and the line shows none |
+| R2 | A caller's queue: how many now, how many later today, and the later page | `rankedQueue()`; "later" is its rows with no bucket whose next call falls before the end of the day in India | the same scan as the queue's page (57 to 94 ms p95 at 2,000 leads). Count in the same statement as the page, not in a second scan |
 | R3 | Calling's team: since when the oldest is late, presence, the daily target, how many leads nobody has | one more aggregate in `teamQueueCountsSql`; `caller_profiles` (the policy already lets a manager read them); `teamProgress`; `opportunities_entity_owner_idx` for no owner | **the one to watch:** the team view is 127 to 316 ms p95 with 10 callers and 20,000 leads. Add no second pass over the leads; read the rest beside it |
 | R4 | Converting's team: per converter what is late, held or unsized, quotes that lapse in seven days, open leads and the limit | the board's facts, aggregated by owner; `quotes_open_valid_until_idx`; `caller_profile_people()` | medium: every open lead of every converter. Aggregate in SQL; never call the board once per person |
 | R5 | Waiting chats, longest first, with the last words and the count | the waiting index read backwards; the last message off `whatsapp_messages_thread_created_idx`, one row a chat | small for 50 rows, but the messages are partitioned by month: prove that the plan stops early. Show the masked body only (`body_masked`), and a word for a photo or a sound |
@@ -116,11 +117,11 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 | Send a photo or paper in a chat | a person sends text or a ready message only | leave the entry out |
 | 40 calls, 40 leads, 30 minutes, until 21:00 | invented, or the workshop's | the value that is set, or not shown |
 | "Neha is away today, 5 calls wait until tomorrow" | presence has no date, and no rule holds calls back | "Away" |
-| A converter's words "Pumps and rooftop" | the profile's kinds of work | those, where set |
+| Quoted comes by itself with the quote | no command moves the stage | it stays a move by hand |
 
 **Journeys and pictures of part 1.** Change `calling`, `click-to-dial`, `copilot`, `screen-pop`, `converting`, `messages`, `concierge`, `whatsapp-quotes`, `sizing-agent` and `visits` where a screen moved; no check in them is dropped. New: a call saved, the next lead open, Undo, the hold sent by leaving the page, a refusal after the hold; the keys off; a refused call seen without scrolling at 1280 × 800; a lead opened from its address by a caller, by Accounts (read-only) and by a stranger (not found); the team opened first by its lead; a chat answered and found under Answered today; a chat on a phone and back. Pictures in light, dark and phone: Calling (a lead, the team, a refusal), Converting (a lead, the team), Messages (the list, a chat, a chat outside 24 hours), a lead's page (each tab). They show seed rows only. Times and waits are masked.
 
-**Weight of part 1.** fu-page-weight sets each page's limit: Calling 199 kB, Converting 202, Messages 195 (gzip), each with about 9 kB of room. The questions, More, the sizing panel, the reply box's templates and the assistant's parts load when used; each has its own placeholder. The lead's page is a new line in `js-budget.json`, at what it measures plus 5 %. That file needs the owner's `checks-ok`.
+**Weight of part 1.** fu-page-weight sets each page's limit: Calling 199 kB, Converting 202, Messages 195 (gzip), each about 5 % over what it measures on that branch. The questions, More, the sizing panel, the reply box's templates and the assistant's parts load when used; each has its own placeholder. The lead's page is a new line in `js-budget.json`, at what it measures plus 5 %. That file needs the owner's `checks-ok`.
 
 **Early check of part 1:** R1 to R7 with their tests and plans, the index's migration, `quote_ready`, `use-held.ts` with its tests, `leadPageHref()` and the prop list of `lead-body.tsx` and `lead-questions.tsx`. No screen yet. Part 2 builds on those names.
 
@@ -137,9 +138,9 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 
 ### Part 2: vs-customers
 
-**9. The leads list.** On `components/leads/leads-screen.tsx` as fu-sales-truth and fu-page-weight leave it.
+**9. The leads list.** With vs-shell's filter row (`components/shell/list-filters.tsx`), on `components/leads/leads-screen.tsx` as fu-sales-truth and fu-page-weight leave it.
 - **Views with counts.** For a team: Needs attention, Nobody has them, All open, Follow up later, Closed. For a caller: To call, All my leads, Follow up later, Closed. **Needs attention** is a late call, a late first call where a limit is set, or nobody to call (lead to confirm).
-- **One row** of search and filters by person, stage and kind of work, applied at once and kept in the address (new, L2). Saved views stay, under More.
+- **One row** of search and filters by person, stage and kind of work, applied at once and kept in the address (new, L2). Saved views stay, under More. The addresses are asked for by others: vs-home links to the leads with nobody and to late first calls, vs-settings sends its Leads without an owner here, and vs-insight opens a report's row by source or campaign (a filter that only the address sets, unless it is cheap to show; lead to confirm).
 - **Columns:** customer with village and need, what it waits for, with, stage, since. The status that says Open and the score of 50 go from the row (L4, L6); the score is on the lead's page. A press opens the lead's page.
 - **One button a row:** Give out where nobody has it and the reader may assign, else Call. A number that may not be called has no button, and the row says why. On a phone a row is three lines (L5).
 - **List and Board** are one switch, in the filter row (L7).
@@ -158,22 +159,22 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 **13. A customer's page.** `account-screen.tsx` (949 lines) becomes a header, a band and five views in the address (C2), each reading only its own part.
 - **Header:** the way back (C5), the name, kind, village and who looks after them. Call is main and Make a quote beside it (C1). Under More: New lead for this customer (new screen, no new command: `CreateLeadInput` takes `existingAccountId`), Add a task, Write a note, Add a paper, Edit details, Change the price list, Start a warranty claim, each by the right it has today.
 - **Open now:** leads, orders, projects and tasks that wait, each a line that opens its own page, with who to call and where beside them.
-- **Quotes and orders;** for a reader without quotes, Orders. **Papers:** `customer-documents.tsx`, with what is missing first; Remind him only where a live project's step asks for a paper, since `askForDocuments` takes a project and a step (`contracts/src/documents/collection.ts:41`). The three small choices of flow are a filter, not a main button (C11).
+- **Quotes and orders;** for a reader without quotes, Orders. **Papers:** `customer-documents.tsx`, with what is missing first; The reminder button only for who may send one: it asks for a live project's step, needs `projects.write` (an Executive, the General Manager, the Project Manager and the project's own engineer; no caller or converter), and goes once a step a day (`commands/documents/request.ts`). The three small choices of flow are a filter, not a main button (C11).
 - **People and places:** people with Add a person (new write, below), places with Open map (C10), what they agreed to, and details such as the GST number.
 - **History:** the timeline, with a filter by kind and a search (new, R11).
-- **Kept, though not drawn:** loans (under Quotes and orders), tags (in the details, removed by a control of 24 px that asks, C7; no tag question where the company has no tags, C8), the possible pair, the chats, and Accounts' credit terms where shown today. A section that is empty is left out or says one sentence, never two styles (C9).
+- **Kept, though not drawn:** loans (under Quotes and orders), tags (in the details, removed by a control of 24 px that asks, C7; no tag question where the company has no tags, C8), the possible pair and the chats. A section that is empty is left out or says one sentence, never two styles (C9).
 
-**14. Two records that may be one.** `/duplicates` becomes a view of Customers and a page for one pair, `/duplicates/[entityId]/[candidateId]`, with Pair 1 of 3 and the next one after each answer (D4, D5). The old address opens the view.
+**14. Two records that may be one.** `/duplicates` becomes a view of Customers, as drawn (vs-shell's table has it under Leads: tell the lead, one line of `nav.ts`), and a page for one pair, `/duplicates/[entityId]/[candidateId]`, with Pair 1 of 3 and the next one after each answer (D4, D5). The old address opens the view.
 - **Side by side,** what differs on top: added when and by whom, village, phone, company, and leads, quotes and orders, all of which fu-sales-truth's read gives (D1, D2); papers, last contact and who looks after a customer are added.
 - **Join them** and **Not the same** each ask first and say what happens (D3). The first uses the real counts of `countMergeMoves`; "Join" replaces "Merge" in every sentence.
 - **Pairs of leads** are in the same queue, though not drawn: the page has both kinds.
-- **"The papers of the other one move to him" is not true today.** Nothing moves the rows of `documents` or `projects`: `app.merge_customers()` names neither (`0185_whatsapp_handler.sql`), and their customer has no cascade (`schema/documents.ts:95`, `schema/projects.ts`). Read from the code, not run. If a test confirms it, a joined customer's papers stay on a record nobody can open: a fault for a fix slice, not for this one (question Q3). Until then the question does not speak of papers.
+- **"The papers of the other one move to him" is not true today.** Nothing moves the rows of `documents` or `projects`: `app.merge_customers()` names neither (its latest version is in the WhatsApp handler's migration), and their customer has no cascade (`schema/documents.ts:95`, `schema/projects.ts`). Read from the code, not run. If a test confirms it, a joined customer's papers stay on a record nobody can open: a fault for a fix slice, not for this one (question Q3). Until then the question does not speak of papers.
 - **"You can still find it under Set aside" is not built:** no list of pairs set aside exists. The sentence says that we do not ask again.
 
-**15. Lead converters.** vs-shell takes the entry out of the menu (R1). The screen under Settings, Who takes leads, belongs to **vs-settings**, with R2 to R5 (lead to confirm). Its route and its rights stay until then, and part 2 does not touch it.
+**15. Lead converters** (`/converters`). No lane drew it, and vs-settings and vs-shell both leave it with the leads: vs-shell makes it a tab of Leads for those who may open it, so it is out of the daily menu (R1). Keep it small. Those who take leads stand first and the rest are folded (R2); each has "holds 12 of 40", from R7, beside a limit that says it is one (R3); the words are those of the leads' screens (R4); on a phone only what is set shows (R5). Moving a person's leads uses `MoveLeadsForm` and `useMoveLeadsNotice` from `components/users/user-dialogs.tsx`, which is vs-settings's: use them, do not change them.
 
 **The new write of part 2:** `crm.contact.add`, a second person on a customer: name, role, number, language. Follow the skill `add-command`.
-- `crm.account.write` at own scope, people only, audited, one timeline row. The policies on `contacts`, `account_contacts` and `contact_phones` already allow it (`0016`, `0018`), as New lead does; expect no migration.
+- `crm.account.write` at own scope, people only, audited, one timeline row. The policies on `contacts`, `account_contacts` and `contact_phones` already allow it, as they do for New lead; expect no migration.
 - The number is checked by `app.contact_phone_status()`, as `crm.contact.update` does (`commands/crm/customer.ts:263`): one that belongs to a customer a colleague looks after is refused in the same words. A second Owner is refused: a customer has one, and the lists join on it.
 - Tests: denied, wrong company, a customer a colleague holds, a number already there, happy path.
 
@@ -181,7 +182,7 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 
 | | Read | What serves it | Cost |
 |---|---|---|---|
-| R8 | The leads list by view, person, stage, kind and search, with what it waits for | `listLeadsAcross` (fu-sales-truth) with more conditions; `opportunities_queue_idx`, `_entity_owner_idx`, `_pipeline_stage_idx`; search through `app.lead_search_ids()`, at most 200 | today 23 to 46 ms p95 at 50,000 leads ([lists](../../04-architecture-appendix/lists.md)). Needs attention joins the tasks, off `tasks_open_calls_due_idx` and `tasks_opportunity_idx`: start from the late tasks, not from the leads |
+| R8 | The leads list by view, person, stage, kind and search, with what it waits for | `listLeadsAcross` (fu-sales-truth) with more conditions; `opportunities_queue_idx`, `_entity_owner_idx`, `_pipeline_stage_idx`; search through `app.lead_search_ids()`, at most 200 | today 18 to 46 ms p95 for a first page at 50,000 leads ([lists](../../04-architecture-appendix/lists.md)). Needs attention joins the tasks, off `tasks_open_calls_due_idx` and `tasks_opportunity_idx`: start from the late tasks, not from the leads |
 | R9 | The views' counts, for list and board | one grouped read, company by company for a team | medium, and the one to watch for an Executive: it touches every open lead. Count Closed only up to a limit, or show none |
 | R10 | Customers by view, kind and person, with what is open, last contact and call facts | `account_entities_entity_owner_idx`, `accounts_dealer_name_idx`; the facts for the 50 on the page only | the list is 85 to 108 ms p95 at 5,000 customers ([account360](../../04-architecture-appendix/account360.md)). **With open work** has no index and orders by urgency: start from open leads, orders and projects, and measure at 50,000 before promising its count |
 | R11 | The history by kind and by words | `activities_account_created_idx`, one customer's rows | small for one customer; the words are searched in that customer's rows only, and never in text the reader may not see |
@@ -194,21 +195,21 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 |---|---|---|
 | Set aside, a list of pairs answered No | no such read or command to open one again | a true sentence; the lead decides if it is wanted |
 | Papers move when two are joined | nothing moves them | see point 14 |
-| Remind him, from any missing paper | only a live project's step can ask | the button only there |
+| Remind him, for callers and converters and any missing paper | only a live project's step can ask, with `projects.write`, once a day | the button only there; for the others, what is missing and Message |
 | Aadhaar, land and pump facts filled in | the drawing's own data | what is recorded, masked as today |
 
 **Journeys and pictures of part 2.** Change `leads`, `walk-in`, `customers`, `documents`, `loans`, `duplicates`, `handover`, `triage`, `document-collection` and `uat`. New: a lead nobody has given out from its row; each filter and view kept through Back; the board opened on a kind with leads; every wrong box marked at once; a saved lead opened; a second person added, and one refused; New lead for a customer without a second record; each of the five views by a caller, a Field Engineer and Accounts; a pair joined and a pair answered No. Pictures in light, dark and phone: the list for a caller and for a team, the board, the form with its errors, the customers, the five views, the pair.
 
-**Weight of part 2.** Limits by fu-page-weight: leads 194 kB, board 193, New lead and walk-in 188, customers 193, the customer 193, duplicates 188. **The document of `/leads` is the tight one:** 55 kB of HTML, measured at 54.1 kB on a database with many leads (fu-sales-truth's report). Rows get more words here, so cut the page to 25 leads, or send less per row, before asking for more room. The customer's page loads one view at a time.
+**Weight of part 2.** Limits by fu-page-weight: leads 194 kB, board 193, New lead and walk-in 188, customers 193, the customer 193, duplicates 188, converters 210. **The document of `/leads` is the tight one:** 55 kB of HTML, measured at 54.1 kB on a database with many leads (fu-sales-truth's report). Rows get more words here, so cut the page to 25 leads, or send less per row, before asking for more room. The customer's page loads one view at a time.
 
 **Early check of part 2:** R8 to R13 with tests and plans, `crm.contact.add`, and the table of the two lead forms' fields.
 
 **Files owned by part 2**
-- `app/(bos)/leads/page.tsx`, `leads/board`, `leads/new`, `leads/walk-in`, `customers`, `duplicates`
-- `components/leads` but for part 1's files, `components/customers`, `components/duplicates`, `components/documents/customer-documents.tsx`, `flow-choice.tsx` and `documents-dialogs.tsx`
+- `app/(bos)/leads/page.tsx`, `leads/board`, `leads/new`, `leads/walk-in`, `customers`, `duplicates`, `converters`
+- `components/leads` but for part 1's files, `components/customers`, `components/duplicates`, `components/converters`, `components/documents/customer-documents.tsx`, `documents-dialogs.tsx` and `flow-choice.tsx` (its look only: the requirements page uses it too)
 - `screens/lead-board.ts`, `lead-form.ts`, `walk-in.ts`, `customers.ts`; `actions/crm.ts`, `actions/duplicates.ts`
 - `domain/src/queries/crm`: the leads list, the board, customers, duplicates; `commands/crm/customer.ts` and the new command, with its registry line
-- the words under `leads`, `walkIn`, `customers`, `duplicates` and `qualification`
+- the words under `leads`, `customers`, `duplicates`, `converters` and `qualification`
 
 ---
 
@@ -216,24 +217,28 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 
 | File or thing | Whose |
 |---|---|
-| `packages/ui`, `packages/tokens`, `nav.ts`, the shell, the page header, the filter row, `screens/palette.ts` (`leadHref` opens the board today and should open the lead's page) and `screens/notices.ts` | vs-kit, vs-shell. A missing part is reported to the lead |
+| `packages/ui`, `packages/tokens`, `nav.ts`, the shell, the page header, the filter row, `screens/palette.ts` and `screens/notices.ts` | vs-kit, vs-shell. A missing part is reported to the lead; for one line of `palette.ts` see question Q5 |
 | `components/quotes`, `components/orders`, `/quotes/new`, the prices | vs-sales |
-| `components/projects`, visits, the order of the subsidy's papers | vs-projects |
-| `components/documents/requirements-screen.tsx`, `components/lead-sources`, `components/converters`, `/converters` | vs-settings |
+| `components/projects` (its Papers tab uses the filing dialog of `documents-dialogs.tsx`: keep that dialog's props), visits | vs-projects |
+| `components/documents/requirements-screen.tsx`, `components/lead-sources`, `components/integrations/unowned-leads.tsx`, `components/users`, `queries/crm/pipeline-settings.ts` | vs-settings. It also takes the count by stage out of `list-board-leads.ts` as a function: whichever merges second takes the other's file in |
 | `components/home`: who is behind on Home | vs-home, which may use R3 |
-| `actions/concierge.ts`, `actions/copilot.ts` and every agent's prompt, tool, default or eval set | nobody here; vs-insight has the inbox |
-| `components/inventory` and the warranty form the customer's page opens | vs-stock |
+| `actions/agents.ts`, `actions/concierge.ts`, `actions/copilot.ts` and every agent's prompt, tool, default or eval set | nobody here; vs-insight has the inbox |
+| `components/inventory` and its button Raise a claim, which the customer's page shows | vs-stock |
+| `components/targets`, `queries/sales/targets.ts` | vs-insight; part 1 reads a target, and changes nothing of it |
+| `queries/crm/caller-profiles.ts` and the presence switch | vs-shell |
 | the calling rules (`telecom`), the dial and log commands, `app.merge_customers()` | nobody here |
 
 **Where the two parts and the others meet:** `en.json` (each its own areas of words), `js-budget.json` (one line each), `i18n/client-namespaces.ts`, the command registry and `contract-values-by-area` (append only). `account-projects.tsx` is changed by fu-page-weight and drawn by the customer's page: part 2 uses it as it is. `components/sizing` and `qualification-card` are also on the customer's page and, for its words, in the survey: part 1 changes no prop of theirs. fu-shell-search changes two lines of `queries/crm/customers.ts`; fu-voice-fallbacks and fu-inbox-knowledge change the call summaries and the inbox's read behind these screens, not the screens. Take them in if they merged, and wait for neither.
 
-**Built beside you:** vs-home, vs-sales, vs-stock, vs-projects, vs-money, vs-insight and vs-settings, side by side, each merging after the one before. Their briefs were being drafted with this one and only their outlines were read, so the table above is compared with them again before the build.
+**Built beside you:** vs-home, vs-sales, vs-stock, vs-projects, vs-money, vs-insight and vs-settings, side by side, each merging after the one before. The drafts of vs-home, vs-shell, vs-settings, vs-insight, vs-stock, vs-money and vs-projects were searched on 23-12-2026 for these screens, and the table above holds what they say; vs-sales was still an outline. Where they differ from this brief it is said in points 14 and 15 and in the questions. vs-insight's decisions wait ten seconds in the page by the same rules as point 4.
 
 **Questions for the lead**
 - **Q1. Both parts or one builder?** Part 2 can start after part 1's early check, on another seat, and merges second.
 - **Q2. "Customer asked for no more calls" cannot always be recorded.** `crm.consent.withdraw` ends a consent that is on record (`commands/crm/consent.ts:181`); a customer with none has nothing to end, and no person may mark a number as do-not-disturb. The drafter's proposal: offer the entry where a consent to calls is on record, and elsewhere open the lead's Close as lost, which stops our calls on that lead alone, with a sentence that says so. Recording a refusal without an earlier consent is a new write on personal data, for the owner to decide.
 - **Q3. The papers and projects of a joined customer** (point 14): who tests it, and in which fix slice.
 - **Q4. The daily target and the first call's limit** are the client's. Both screens are right without them.
+- **Q5. A lead found by search opens the board** (`leadHref`, `screens/palette.ts:70`), and so will links elsewhere. vs-shell merges first and the lead's page does not exist then. The drafter's proposal: part 1 may change that one function, and nothing else of the shell.
+- **Q6. PRD TEL-03 and the drawing differ** on where a quote is made and on the converter's board. Points 2 and 6 follow the PRD.
 
 **Review checklist, both parts**
 - The ten points of `visual-build.md`, for every screen and every role that opens it.
