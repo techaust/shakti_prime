@@ -105,8 +105,14 @@ async function fileIsIdentityPaper(ctx: CommandContext, file: FileRow): Promise<
   return rows[0]?.sensitive === true;
 }
 
-/** A kind the requirement accepts in some step of the company, while the requirement is on. */
-async function assertKindAccepted(ctx: CommandContext, input: FileDocumentInput): Promise<void> {
+/**
+ * A kind the requirement accepts in some step of the company, while the requirement is on; the
+ * refusal is about what the document is filed as (`requirementKey`), the field a form marks.
+ */
+export async function assertKindAccepted(
+  ctx: CommandContext,
+  input: Pick<FileDocumentInput, 'entityId' | 'kind' | 'requirementKey'>,
+): Promise<void> {
   if (input.requirementKey === null) return;
   const r = schema.documentRequirements;
   const [accepted] = await ctx.tx
@@ -124,6 +130,7 @@ async function assertKindAccepted(ctx: CommandContext, input: FileDocumentInput)
   if (!accepted) {
     throw new DomainError('validation_failed', 'the requirement does not take this kind', {
       reason: 'document_kind_not_accepted',
+      issues: [{ path: 'requirementKey', message: 'document_kind_not_accepted' }],
     });
   }
 }

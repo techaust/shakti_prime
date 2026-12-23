@@ -1,3 +1,4 @@
+import type { SyncScheduleSlotRecord } from '@shakti/contracts';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
@@ -11,6 +12,14 @@ export function stepName(step: { key: string; title: string | null } | undefined
   const key = `jobs.stepNames.${step.key}` as MessageKey;
   const named = t(key);
   return named === key ? step.key : named;
+}
+
+/** What a visit is for: its step's name, or the subsidy stage's for a PM Surya Ghar project. */
+function visitName(
+  slot: Pick<SyncScheduleSlotRecord, 'subsidyStage'>,
+  step: { key: string; title: string | null } | undefined,
+): string {
+  return slot.subsidyStage === null ? stepName(step) : t(`jobs.stageNames.${slot.subsidyStage}`);
 }
 
 /** A job's place, as the person reads it: the customer's village, or the project number. */
@@ -67,7 +76,7 @@ export function TodayScreen({
             <JobRow
               key={slot.id}
               title={`${t('today.visitTime', { start: istTime(slot.startsAt), end: istTime(slot.endsAt) })} · ${project?.projectNo ?? ''}`}
-              lines={[place(records, slot.projectId), stepName(step)]}
+              lines={[place(records, slot.projectId), visitName(slot, step)]}
               badge={done ? t('today.visitDone') : undefined}
               onPress={() => {
                 onOpenJob(slot.projectId);
