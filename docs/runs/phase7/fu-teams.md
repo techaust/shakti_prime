@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
-| State | everything of the brief built by seat 4, 23-12-2026; **the database suite has not run on the last merge**: it cannot start on the slot's used database |
-| Next step | a fresh database for the slot, then the whole `pnpm test:security` and the journeys named in the report, then `done` |
+| State | everything of the brief built by seat 4, 23-12-2026; the whole `pnpm test:security` passed from an empty database; **not reported done**: the last whole `pnpm test` was cut short for the fix round |
+| Next step | lane 704, the fix round for the two reviews, on fresh databases; then what the last report lists as not run |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
@@ -363,5 +363,55 @@ No new index is needed. One run each on this VM; the command was timed with the 
 - `app.cutover_counts()`: a line "people with a role that needs a team and none", beside team members.
 
 **Skills loaded:** `add-command`, `add-table`, `web-design-guidelines` (its list is on a site outside the registries, so the design guide was used instead), `vercel-react-best-practices`. One run of mine ended on its time limit and left its server; I stopped it by its process ids. None is running.
+
+### 23-12-2026, seat 4 (cloud, Opus 5.6 at high): the state before the fix round
+
+**The whole security suite passed from an empty database, and every journey passed but one, the weight of `/leads` in the third run on one database. The last whole `pnpm test` was stopped on the lead's word before `packages/domain`, `web` and the field app had finished, so the slice is not reported done.** Where this differs from the report above, this one holds. Nothing further was taken in. The one change of code is in `teams.spec.ts` (`9c8fe1fbd`).
+
+**`pnpm test:security`, whole, on 54331, empty before it: passed, no failure.**
+
+| Suite | Files | Tests |
+|---|---|---|
+| `packages/db` | 113 | 3,727 passed |
+| `packages/domain` | 186 | 2,871 passed |
+| `web` | 71 | 801 passed, 3 skipped (as at the early check) |
+
+- **From nothing:** its own migrate took all 429 files, 0000 to 0428, in one run, then the seed. 0425 to 0428 are proven from an empty database.
+- The failures of the table above, `tax`, `attendance-review`, `inventory-home`, `sizing` and `tally-connector`, are all gone here.
+
+**The journeys, on 54332, empty before the seed, the app on 3031.** The eighteen files of the earlier run, one project after another **on the same database**, with `--ignore-snapshots`, so no picture was compared.
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| desktop-light | 129 | 0 | 1 |
+| desktop-dark | 128 | 0 | 2 |
+| phone | 127 | 1 | 2 |
+
+- **They used 54332:** the journeys' people stood there after the seed and never on 54331. While they ran, 54332 had the app's connections and 54331 had none.
+- `teams`, `admin`, `handover` and `leads` passed on the first two projects, and all but the failure below on the phone. The earlier failures of `handover` and `admin` did not come back.
+- **The one failure:** `leads.spec.ts:66` on the phone, twice: `/leads` weighs 55.6 kB, limit 55.
+- The skips are the specs' own, for a screen size or a colour they do not apply to.
+
+**Axe on Rename and Archive:** now in the journey, which also renames the team; the archive form is checked before and after its refusal. No violations on any project.
+
+**The weight of `/leads`, gzip, limit 55 kB, not raised.** The second figure takes this slice's words out of the same HTML and compresses it again; no build without the slice was made.
+
+| When | Leads on the page | As it is | Without this slice |
+|---|---|---|---|
+| After the seed | 16 | 49.6 | 49.4 |
+| After desktop-light | 23 | 52.1 | 52.0 |
+| After desktop-dark | 30 | 54.0 | 53.8 |
+| After the phone | 37 | 55.6 | 55.4 |
+
+- **On a fresh database it is within the limit**, and this slice adds 0.13 kB. Each project of CI has a database of its own.
+- The failure comes from the leads that three projects leave behind, and by this reckoning it would fail without this slice too. The phone alone on a fresh database was not run.
+- **For the lead:** a lead costs about 0.29 kB, so the page passes the limit at about 35 leads and weighs about 59 with a full first page of 50 (58.9 measured earlier). The reason in `js-budget.json` says the limit leaves room for 50. It does not, with this slice or without.
+
+**Cut short or not run**
+- **The whole `pnpm test`,** stopped after about half a minute. Finished and passed: tokens, copy-lint, voice, voice-agent, contracts (378), db (239), ui and tally-connector. **Not finished: `packages/domain`, `web` and the field app**; no failure had shown.
+- **The comparison of pictures** for `teams`, `admin`, `targets` and `field-phones` was queued and never started, so the list for the prep above is still from reading, not from a run.
+- After the change to `teams.spec.ts`: `web`'s typecheck and the file's lint passed. The whole lint, typecheck, build and `js-budget` were not run again; no code of the app has changed since they passed.
+
+Both databases are used now. No server or run of mine is left, and the heavy-command lock is free.
 
 ## Review
