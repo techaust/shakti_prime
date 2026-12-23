@@ -7,6 +7,7 @@ import { requireEnv } from '../../src/env';
 import {
   asMigrator,
   asPrincipal,
+  clearTeamChanges,
   AUTH_TABLES,
   closeDb,
   createTestUser,
@@ -398,6 +399,7 @@ describe('the application role and the identity tables', () => {
     expect(new Set(rows.map((r) => r.entity_id))).toEqual(new Set([1]));
     await asMigrator(async (m) => {
       await m`delete from user_entity_roles where entity_id = ${archived}`;
+      await m.begin((tx) => clearTeamChanges(tx, tx`entity_id = ${archived}`));
       await m`delete from entities where id = ${archived}`;
     });
   });
