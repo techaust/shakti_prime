@@ -327,7 +327,7 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 | `pnpm build`; `js-budget` | passed; 137 pages within budget |
 | `team-lead-across` on desktop light and the phone, after the last merge | 6 of 6 |
 | `db:generate`; `db:docs` | no change |
-| `check-doc-links.py` | 1, the orphan of point 4 |
+| `check-doc-links.py` | 0; it was 1, the orphan of point 4, until this report named that file |
 | `pnpm typecheck`, not from the cache | 12 of 12 |
 | The full security suite, on a new database on 54340 | db 117 files, 3,799 tests; domain 191, 3,042; web 75, 830 passed and 3 skipped; none failed |
 | `db:verify`, on the same database | passed |
