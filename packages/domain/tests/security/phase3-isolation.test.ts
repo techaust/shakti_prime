@@ -701,6 +701,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readDispatchGates: (ctx) =>
     dispatchGates.readDispatchGates(ctx, { entityId: E, dispatchId: ids.transfer }),
+  readOrderDispatchGates: (ctx) =>
+    dispatchGates.readOrderDispatchGates(ctx, { entityId: E, orderId: ids.order }),
   loadChallanForPrint: (ctx) => dispatchPrint.loadChallanForPrint(ctx, ids.challan),
   readJobDispatches: (ctx) => jobDispatches.readJobDispatches(ctx.tx, [ids.project]),
   readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: E, dispatchId: ids.transfer }),
@@ -740,6 +742,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     warranty.readWarrantyClaimCosts(ctx, { entityId: E, claimId: ids.claim }),
   // U1
   listVendors: (ctx) => vendorQueries.listVendors(ctx, { limit: 100, includeArchived: true }),
+  findVendorsNamed: (ctx) =>
+    vendorQueries.findVendorsNamed(ctx, { name: `Sweep vendor ${w.f.tag}` }),
   getVendor: (ctx) => vendorQueries.getVendor(ctx, { vendorId: w.vendor }),
   readQuoteComparison: (ctx) => vendorQueries.readQuoteComparison(ctx, { entityId: E }),
   // U2

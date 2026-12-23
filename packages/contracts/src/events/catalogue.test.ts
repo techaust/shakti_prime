@@ -148,6 +148,8 @@ describe('the event catalogue', () => {
         'finance.order.paid',
         'finance.order.unpaid',
         'sales.commission.accrued',
+        // HR1's approved leave written on J5's schedule as time away.
+        'hr.leave.approved',
       ].sort(),
     );
     expect(isSubscribed('crm.lead.vanished')).toBe(false);

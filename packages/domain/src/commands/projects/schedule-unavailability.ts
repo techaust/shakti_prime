@@ -87,7 +87,10 @@ export const recordUnavailability = defineCommand({
   },
 });
 
-/** `projects.unavailability.remove`: a time away recorded in error, or no longer taken. */
+/**
+ * `projects.unavailability.remove`: a time away recorded in error, or no longer taken. That of an
+ * approved leave is refused by the database (`app.unavailability_guard()`): it follows HR's record.
+ */
 export const removeUnavailability = defineCommand({
   name: 'projects.unavailability.remove',
   permission: 'projects.schedule.write',
@@ -96,6 +99,7 @@ export const removeUnavailability = defineCommand({
   input: RemoveUnavailabilityInput,
   output: UnavailabilityDto,
   auditFields: [...UNAVAILABILITY_AUDIT_FIELDS],
+  constraintReasons: { unavailability_approved_leave: 'unavailability_approved_leave' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const u = schema.unavailability;
