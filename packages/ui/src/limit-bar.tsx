@@ -73,7 +73,7 @@ export function LimitBar(props: LimitBarProps) {
         <span className="min-w-0 font-medium break-words">{label}</span>
         <span
           className="text-text-muted text-body-dense min-w-0 tabular-nums"
-          style={{ fontSize: 'min(var(--font-body-dense-size), 11cqi)' }}
+          style={{ fontSize: 'min(var(--font-body-dense-size), 13cqi)' }}
         >
           {text}
         </span>
@@ -104,7 +104,7 @@ export function LimitBar(props: LimitBarProps) {
       {parts === undefined || parts.length < 2 ? null : (
         <ul
           className="text-body-dense flex flex-wrap gap-x-4 gap-y-0.5"
-          style={{ fontSize: 'min(var(--font-body-dense-size), 9cqi)' }}
+          style={{ fontSize: 'min(var(--font-body-dense-size), 11cqi)' }}
         >
           {parts.map((part, i) => (
             <li key={part.id} className="flex min-w-0 items-baseline gap-1.5">

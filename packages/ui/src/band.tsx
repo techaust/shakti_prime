@@ -10,13 +10,11 @@ import {
 import { join, roomForButtons } from './join';
 
 /** The look that `NoticeBand` and `WaitBand` share; the two say what each one means. */
-export type BandLook = 'you' | 'others' | 'held' | 'plain' | 'done' | 'failed';
+export type BandLook = 'you' | 'others' | 'plain' | 'done' | 'failed';
 
 const LOOK = {
   you: { box: 'bg-accent-soft', icon: 'text-accent-text', Icon: NeedsYouIcon },
   others: { box: 'bg-warning-soft', icon: 'text-warning', Icon: WaitsIcon },
-  // Something of the person's own that goes by itself in a moment: no colour calls for them.
-  held: { box: 'bg-surface-2', icon: 'text-text-muted', Icon: WaitsIcon },
   plain: { box: 'bg-surface-2', icon: 'text-text-muted', Icon: GoodToKnowIcon },
   done: { box: 'bg-success-soft', icon: 'text-success', Icon: DoneIcon },
   failed: { box: 'bg-danger-soft', icon: 'text-danger', Icon: WentWrongIcon },

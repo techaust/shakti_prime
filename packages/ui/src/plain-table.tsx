@@ -55,7 +55,7 @@ function SortHeading({
   return cloneElement(by, {
     className: join(
       // High enough to press, and level with the headings that sort nothing.
-      'hover:text-text -my-1 inline-flex min-h-6 items-center gap-1 rounded-sm text-left',
+      'hover:text-text -my-1 inline-flex min-h-6 items-center align-middle gap-1 rounded-sm text-left',
       // The words stay over their figures.
       atEnd && 'flex-row-reverse text-right',
       now !== undefined && 'text-text font-semibold',

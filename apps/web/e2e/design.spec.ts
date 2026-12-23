@@ -333,6 +333,14 @@ test('a small table sorts by its headings, and by the same choice above its card
     return;
   }
   const heading = wide.getByRole('columnheader', { name: 'Late calls' });
+  // The words that sort stand level with those that do not.
+  const middle = async (words: string) => {
+    const place = await wide.locator('thead').getByText(words, { exact: true }).boundingBox();
+    return (place?.y ?? 0) + (place?.height ?? 0) / 2;
+  };
+  const plain = await middle('Calls made');
+  expect(Math.abs((await middle('Late calls')) - plain)).toBeLessThanOrEqual(1.5);
+  expect(Math.abs((await middle('Caller')) - plain)).toBeLessThanOrEqual(1.5);
   await expect(heading).toHaveAttribute('aria-sort', 'descending');
   await expect(wide.getByRole('columnheader', { name: 'Caller' })).toHaveAttribute(
     'aria-sort',

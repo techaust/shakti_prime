@@ -72,7 +72,7 @@ function Counting({
   return (
     <div ref={box} {...pauseProps}>
       <Band
-        look="held"
+        look="plain"
         // The seconds are for the eye; what is read out is said once, beside the notice.
         title={
           <span id={id} aria-hidden className="tabular-nums">
