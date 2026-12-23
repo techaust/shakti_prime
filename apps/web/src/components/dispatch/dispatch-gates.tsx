@@ -86,11 +86,11 @@ export async function OrderDispatchChecks({
  * reason Send off would refuse it: the e-way bill and the payment due before dispatch while either
  * holds it (never an amount); the customer's loan, as `app.order_loan_gate()` answers it (its state
  * only, never an amount or a lender), with a way to the order's Loan section for a person who may
- * open that order; and the made-in-India (DCR) panels where the order's project or quote is under a DCR scheme, each item
- * or serial that would hold the dispatch with its reason. A holder of `inventory.stock.adjust`
- * records a certificate number on the serials missing one. Send off stays offered: the command
- * refuses with the catalogue's sentence. A transfer has only the e-way bill's check, and a dispatch
- * nothing holds shows no section.
+ * open that order; and the made-in-India (DCR) panels where the order's project or quote is under a
+ * DCR scheme, each item or serial that would hold the dispatch with its reason. A holder of
+ * `inventory.stock.adjust` records a certificate number on the serials missing one. Send off stays
+ * offered: the command refuses with the catalogue's sentence. A transfer has only the e-way bill's
+ * check, and a dispatch nothing holds shows no section.
  */
 export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }) {
   const t = await getTranslations('dispatch.gates');
