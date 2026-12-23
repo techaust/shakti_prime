@@ -236,7 +236,7 @@ That comparison ran without seeding again, and four other cases failed in it. Al
 
 ### 24-12-2026, the lead: a text the secret scan takes for a key
 
-`{ key: 'ward1234567890', … }` in `import-names.test.ts:68` (7568db1a7) fails the secret scan on every branch, because it follows the word `key`. The lead asks the owner for the exception for that one commit. **Change the line on this branch now, in your next commit,** so that it is not added again anywhere: name the field `same` (or anything but key, token, secret, password, auth, credential, api), and never write a new line with such a word before a long text of letters and digits. Do not rebase or rewrite the commit.
+A made-up village name in a field called key in `import-names.test.ts:68` (7568db1a7) fails the secret scan on every branch, because it follows the word `key`. The lead asks the owner for the exception for that one commit. **Change the line on this branch now, in your next commit,** so that it is not added again anywhere: name the field `same` (or anything but key, token, secret, password, auth, credential, api), and never write a new line with such a word before a long text of letters and digits. Do not rebase or rewrite the commit.
 
 ## Review
 
