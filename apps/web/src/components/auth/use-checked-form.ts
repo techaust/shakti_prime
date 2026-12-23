@@ -41,7 +41,8 @@ function leaves(event: Event, pathname: string): boolean {
  * is decided by the server alone.
  *
  * A form sent before the page's scripts have arrived is kept by React, which gives it to `action`
- * without a submit event; it waits like the others and then goes with what was typed.
+ * without a submit event, once for every press. The last press is the form that is remembered; it
+ * waits like the others and goes, and the presses before it are dropped.
  */
 export function useCheckedForm(
   call: (previous: SetPasswordState, form: FormData) => Promise<SetPasswordState>,
@@ -49,25 +50,14 @@ export function useCheckedForm(
   const container = useRef<HTMLDivElement>(null);
   /** Stops the wait that is on; undefined when none is. */
   const stop = useRef<(() => void) | undefined>(undefined);
-  /** The next form given to the action has done its waiting. */
-  const ready = useRef(false);
+  /** A submit event has let its form pass; React gives that form to `action` in the same event. */
+  const passed = useRef(false);
+  /** The form sent before the scripts arrived; null once it is on its way. */
+  const early = useRef<FormData | null | undefined>(undefined);
   const [waiting, setWaiting] = useState(false);
   const [slow, setSlow] = useState(false);
-  const [state, action, sending] = useActionState<SetPasswordState, FormData>(
-    async (previous, form) => {
-      if (!ready.current) {
-        wait((answer) => {
-          if (answer !== undefined) form.set(ANSWER_FIELD, answer);
-          ready.current = true;
-          startTransition(() => {
-            action(form);
-          });
-        });
-        return previous;
-      }
-      ready.current = false;
-      return settleForm(() => call(previous, form));
-    },
+  const [state, send, sending] = useActionState<SetPasswordState, FormData>(
+    (previous, form) => settleForm(() => call(previous, form)),
     {},
   );
   // A page that is gone waits for nothing.
@@ -106,22 +96,43 @@ export function useCheckedForm(
     });
   }
 
+  function action(form: FormData) {
+    if (passed.current) {
+      passed.current = false;
+      send(form);
+      return;
+    }
+    if (early.current === null) return;
+    const first = early.current === undefined;
+    early.current = form;
+    if (!first) return;
+    wait((given) => {
+      const kept = early.current;
+      early.current = null;
+      if (kept === null || kept === undefined) return;
+      if (given !== undefined) kept.set(ANSWER_FIELD, given);
+      startTransition(() => {
+        send(kept);
+      });
+    });
+  }
+
   function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
     if (sending || stop.current !== undefined) {
       event.preventDefault();
       return;
     }
-    if (ready.current || (answer() ?? '') !== '') {
-      ready.current = true;
+    if (passed.current || (answer() ?? '') !== '') {
+      passed.current = true;
       return;
     }
     event.preventDefault();
     const form = event.currentTarget;
     wait(() => {
-      ready.current = true;
+      passed.current = true;
       // The browser looks at the boxes again: one emptied meanwhile is said, and nothing goes.
       form.requestSubmit();
-      ready.current = false;
+      passed.current = false;
     });
   }
 

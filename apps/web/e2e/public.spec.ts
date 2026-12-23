@@ -11,7 +11,7 @@ import {
 import { expectDocumentWithinBudget } from './support/document-weight';
 import { submitCode, submitSignIn, waitForBotCheck } from './support/sign-in';
 import { totpCode } from './support/totp';
-import { answerTurnstile, standInForTurnstile } from './support/turnstile';
+import { answerTurnstile, standInForTurnstile, takeEachAnswerOnce } from './support/turnstile';
 import { E2E_PASSWORD, emailFor, seededUsers } from './support/users';
 
 test.use(signedOut);
@@ -53,6 +53,8 @@ test('the keyboard goes past the top of a public page first', async ({ page }) =
 test('on paper the privacy notice is light, whatever the theme', async ({ page }) => {
   const looks = async (colorScheme: 'light' | 'dark', media: 'screen' | 'print') => {
     await page.emulateMedia({ colorScheme, media });
+    // The app's theme script marks the page a moment after the device's theme changes.
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
     return page.evaluate(() => {
       const of = (selector: string) => {
         const { color, backgroundColor } = getComputedStyle(
@@ -198,7 +200,8 @@ test('a form pressed again and again while it waits goes once', async ({ page, c
   expect(sent).toHaveLength(1);
 });
 
-test('a form sent before the page has its scripts is kept, and goes once', async ({ page }) => {
+/** Opens sign-in with its scripts held back until the answer is called. */
+async function signInWithoutScripts(page: Page): Promise<() => void> {
   let arrive = (): void => undefined;
   const scripts = new Promise<void>((resolve) => {
     arrive = resolve;
@@ -207,16 +210,42 @@ test('a form sent before the page has its scripts is kept, and goes once', async
     await scripts;
     await route.continue();
   });
-  const sent = formsSent(page);
   await page.goto('/sign-in', { waitUntil: 'commit' });
+  return arrive;
+}
+
+test('a form pressed four times before the page has its scripts is kept, and goes once', async ({
+  page,
+}) => {
+  await takeEachAnswerOnce(page);
+  const arrive = await signInWithoutScripts(page);
+  const sent = formsSent(page);
   await page.getByLabel('Email').fill(emailFor('teleCaller'));
   const password = page.getByLabel('Password', { exact: true });
   await password.fill(E2E_PASSWORD);
-  await password.press('Enter');
+  for (let press = 0; press < 4; press += 1) await password.press('Enter');
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(sent).toEqual([]);
   arrive();
   await page.waitForURL('**/home');
+  expect(sent).toHaveLength(1);
+});
+
+test('a wrong password pressed four times before the scripts is told as one', async ({ page }) => {
+  await takeEachAnswerOnce(page);
+  const arrive = await signInWithoutScripts(page);
+  const sent = formsSent(page);
+  await page.getByLabel('Email').fill(emailFor('teleCaller'));
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('not the right password at all');
+  for (let press = 0; press < 4; press += 1) await password.press('Enter');
+  arrive();
+  await expect(page.getByRole('alert').filter({ hasText: /./ })).toBeVisible();
+  // Any other form would be on its way by now, and its answer would take the place of the first.
+  await page.waitForTimeout(1_500);
+  await expect(
+    page.getByRole('alert').filter({ hasText: "That email and password don't match" }),
+  ).toBeVisible();
   expect(sent).toHaveLength(1);
 });
 

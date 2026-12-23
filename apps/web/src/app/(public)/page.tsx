@@ -124,7 +124,7 @@ export default async function LandingPage() {
           <GrievanceContactList
             companies={companies}
             role={allNamed ? undefined : t('officerRole')}
-            className="grid gap-x-8 gap-y-6 pt-2 sm:grid-cols-2 lg:grid-cols-4"
+            className="grid gap-x-8 gap-y-6 pt-2 sm:grid-cols-2 xl:grid-cols-4"
           />
         </Section>
       </div>

@@ -58,3 +58,25 @@ export async function answerTurnstile(page: Page): Promise<void> {
     (window as unknown as { e2eAnswerTurnstile: () => void }).e2eAnswerTurnstile();
   });
 }
+
+/** The robot check's answer in a form as the browser sends it. */
+const ANSWER_SENT = /(name="[^"]*cf-turnstile-response"\r\n\r\n)([^\r]*)/;
+
+/**
+ * Lets each answer count once, as the vendor does and its test secret does not: a form that brings
+ * an answer another form has brought reaches the server without one, which refuses it.
+ */
+export async function takeEachAnswerOnce(page: Page): Promise<void> {
+  const taken = new Set<string>();
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const sent = request.method() === 'POST' ? request.postData() : null;
+    const answer = sent === null ? undefined : ANSWER_SENT.exec(sent)?.[2];
+    if (sent === null || answer === undefined || answer === '') return route.fallback();
+    if (!taken.has(answer)) {
+      taken.add(answer);
+      return route.fallback();
+    }
+    return route.fallback({ postData: sent.replace(ANSWER_SENT, '$1') });
+  });
+}
