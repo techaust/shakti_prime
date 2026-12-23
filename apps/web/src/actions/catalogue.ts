@@ -196,12 +196,20 @@ export async function archiveKit(
   });
 }
 
+/**
+ * The catalogue's reads ask for what opens its screen: a reader of prices, or whoever keeps the
+ * catalogue (docs/07-security.md §3.2). Items and kits carry no price.
+ */
+function checkCatalogueReader(principal: Principal): void {
+  if (hasGrant(principal.permissions, 'catalogue.write', 'entity')) return;
+  checkPermission(principal, 'pricing.read', 'entity');
+}
+
 /** Catalogue › Items: a page of the catalogue, sorted and filtered on the server. */
 export async function listItems(rawInput: unknown): Promise<ActionResult<ItemPageDto>> {
   return toResult('listItems', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const input = parseInput(ListItemsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => listItemsQuery(context, input), {
@@ -214,8 +222,7 @@ export async function listItems(rawInput: unknown): Promise<ActionResult<ItemPag
 export async function listKits(rawInput: unknown): Promise<ActionResult<KitPageDto>> {
   return toResult('listKits', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => listKitsQuery(context, rawInput), {
       name: 'listKits',
@@ -227,8 +234,7 @@ export async function listKits(rawInput: unknown): Promise<ActionResult<KitPageD
 export async function getItem(rawInput: unknown): Promise<ActionResult<ItemDetailDto>> {
   return toResult('getItem', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => getItemQuery(context, rawInput), {
       name: 'getItem',
@@ -240,8 +246,7 @@ export async function getItem(rawInput: unknown): Promise<ActionResult<ItemDetai
 export async function getKit(rawInput: unknown): Promise<ActionResult<KitDetailDto>> {
   return toResult('getKit', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => getKitQuery(context, rawInput), {
       name: 'getKit',

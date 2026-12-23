@@ -1,5 +1,5 @@
 {
-  "id": "3539c349-72bc-4234-b807-af8bd1eff1c4",
+  "id": "e78e4589-6f77-404a-95b4-58b4fc4d267b",
   "prevId": "1f0b1f98-9c40-4c5a-8687-333fd6825652",
   "version": "7",
   "dialect": "postgresql",
@@ -924,6 +924,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "overtaken_by": {
+          "name": "overtaken_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reversed_at": {
           "name": "reversed_at",
           "type": "timestamp with time zone",
@@ -1286,6 +1292,14 @@
         "agent_actions_refusal_check": {
           "name": "agent_actions_refusal_check",
           "value": "\"agent_actions\".\"refusal_reason\" is null or (\"agent_actions\".\"autonomy\" <> 'shadow' and \"agent_actions\".\"autonomy\" <> 'suggest' and \"agent_actions\".\"autonomy\" <> 'automatic' and \"agent_actions\".\"refusal_reason\" ~ '^[a-z_]{1,64}$')"
+        },
+        "agent_actions_overtaken_by_check": {
+          "name": "agent_actions_overtaken_by_check",
+          "value": "\"agent_actions\".\"overtaken_by\" in ('step_visit', 'project_end')"
+        },
+        "agent_actions_overtaken_check": {
+          "name": "agent_actions_overtaken_check",
+          "value": "\"agent_actions\".\"overtaken_by\" is null or (\"agent_actions\".\"autonomy\" <> 'suggest' and \"agent_actions\".\"state\" <> 'proposed' and \"agent_actions\".\"state\" <> 'shadowed' and \"agent_actions\".\"state\" <> 'executed' and \"agent_actions\".\"state\" <> 'approved' and \"agent_actions\".\"state\" <> 'dismissed')"
         }
       },
       "isRLSEnabled": false
@@ -25682,201 +25696,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.privacy_request_items": {
-      "name": "privacy_request_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "record_id": {
-          "name": "record_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "choice": {
-          "name": "choice",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "order_id": {
-          "name": "order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "done_at": {
-          "name": "done_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "privacy_request_items_order_idx": {
-          "name": "privacy_request_items_order_idx",
-          "columns": [
-            {
-              "expression": "order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"privacy_request_items\".\"order_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "privacy_request_items_entity_id_entities_id_fk": {
-          "name": "privacy_request_items_entity_id_entities_id_fk",
-          "tableFrom": "privacy_request_items",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_request_items_order_id_sales_orders_id_fk": {
-          "name": "privacy_request_items_order_id_sales_orders_id_fk",
-          "tableFrom": "privacy_request_items",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_request_items_created_by_principals_id_fk": {
-          "name": "privacy_request_items_created_by_principals_id_fk",
-          "tableFrom": "privacy_request_items",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_request_items_updated_by_principals_id_fk": {
-          "name": "privacy_request_items_updated_by_principals_id_fk",
-          "tableFrom": "privacy_request_items",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_request_items_request_fk": {
-          "name": "privacy_request_items_request_fk",
-          "tableFrom": "privacy_request_items",
-          "tableTo": "privacy_requests",
-          "columnsFrom": [
-            "request_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "privacy_request_items_record_unique": {
-          "name": "privacy_request_items_record_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "request_id",
-            "kind",
-            "record_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "privacy_request_items_kind_check": {
-          "name": "privacy_request_items_kind_check",
-          "value": "\"privacy_request_items\".\"kind\" in ('customer', 'lead', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call', 'enquiry_note', 'quote')"
-        },
-        "privacy_request_items_choice_check": {
-          "name": "privacy_request_items_choice_check",
-          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep')"
-        },
-        "privacy_request_items_why_check": {
-          "name": "privacy_request_items_why_check",
-          "value": "(\"privacy_request_items\".\"choice\" is not null or \"privacy_request_items\".\"order_id\" is not null)\n          and (\"privacy_request_items\".\"done_at\" is null or \"privacy_request_items\".\"order_id\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.privacy_requests": {
       "name": "privacy_requests",
       "schema": "",
@@ -44790,6 +44609,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "thanks_action_id": {
+          "name": "thanks_action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -44901,6 +44726,21 @@
           "method": "btree",
           "with": {}
         },
+        "visit_offers_thanks_action_idx": {
+          "name": "visit_offers_thanks_action_idx",
+          "columns": [
+            {
+              "expression": "thanks_action_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "visit_offers_batch_chosen_unique": {
           "name": "visit_offers_batch_chosen_unique",
           "columns": [
@@ -44984,6 +44824,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "visit_offers_thanks_action_id_agent_actions_id_fk": {
+          "name": "visit_offers_thanks_action_id_agent_actions_id_fk",
+          "tableFrom": "visit_offers",
+          "tableTo": "agent_actions",
+          "columnsFrom": [
+            "thanks_action_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "visit_offers_created_by_principals_id_fk": {
           "name": "visit_offers_created_by_principals_id_fk",
           "tableFrom": "visit_offers",
@@ -45056,6 +44909,10 @@
         "visit_offers_chosen_check": {
           "name": "visit_offers_chosen_check",
           "value": "(\"visit_offers\".\"chosen_at\" is null) = (\"visit_offers\".\"slot_id\" is null)"
+        },
+        "visit_offers_thanks_check": {
+          "name": "visit_offers_thanks_check",
+          "value": "\"visit_offers\".\"thanks_action_id\" is null or \"visit_offers\".\"chosen_at\" is not null"
         }
       },
       "isRLSEnabled": false

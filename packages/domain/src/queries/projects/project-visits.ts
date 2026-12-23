@@ -6,10 +6,11 @@ import {
   SUBSIDY_VISIT_STAGES,
   SubsidyVisitStageSchema,
   VisitContactDto,
+  VisitsToComeDto,
   type ProjectVisitDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { subsidyVisitOpen } from '../../commands/projects/schedule-shared';
 import { callOptOut } from '../calls/consent';
@@ -131,6 +132,53 @@ export async function projectVisits(
     passed: undone.filter(ended),
     lastDone: visits.find((v) => v.state === 'done') ?? null,
   });
+}
+
+/** The visits still to come of one project, counted (`schedule_slots_project_idx`). */
+export function visitsToComeQuery(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+  projectId: string,
+) {
+  const p = schema.projects;
+  const s = schema.scheduleSlots;
+  return ctx.tx
+    .select({
+      toCome: sql<number>`count(${s.id})::int`,
+      told: sql<number>`(count(${s.id}) filter (where ${s.state} = 'confirmed'))::int`,
+    })
+    .from(p)
+    .leftJoin(
+      s,
+      and(
+        eq(s.projectId, p.id),
+        eq(s.entityId, p.entityId),
+        inArray(s.state, ['proposed', 'confirmed']),
+        gt(s.startsAt, sql`now()`),
+      ),
+    )
+    .where(and(eq(p.id, projectId), eq(p.entityId, entityId)))
+    .groupBy(p.id);
+}
+
+/**
+ * How many visits still to come the end of the project would cancel now, and how many of them are
+ * confirmed, whose engineers or crews are told: what the question before it says, read when it opens
+ * (docs/03-roadmap-appendix/phase4.md §7.2). It counts what `app.cancel_visits_of_ended_project()`
+ * cancels, so it is for a person who reads every visit of the company.
+ */
+export async function visitsToCome(
+  ctx: VisitReadContext,
+  rawInput: unknown,
+): Promise<VisitsToComeDto> {
+  const input = parseQueryInput(ProjectVisitsInput, rawInput, 'projects.visits.to_come');
+  checkPermission(ctx.principal, 'projects.read', 'entity');
+  requireCompany(ctx, input.entityId);
+  const [row] = await visitsToComeQuery(ctx, input.entityId, input.projectId);
+  if (!row) {
+    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  }
+  return VisitsToComeDto.parse(row);
 }
 
 /**
