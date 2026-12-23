@@ -5,7 +5,7 @@
 | Branch | `fix/fu-close-out-ci` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lane 597), Opus 5.6 at high |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lanes 597 and 613), Opus 5.6 at high |
 | State | built |
 | Next step | the review, then the owner's `checks-ok` |
 
@@ -37,6 +37,42 @@ Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package fro
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 12 (lane 613): the other names
+Built in the cloud VM of seat 12, on `main` at `fc61968fd`, taken in by a merge commit without a conflict. Skills loaded: none. This entry closes gaps 1, 3, 4 and 5 of the entry below, but for the lockfile.
+
+**One part of point 3 is not built, and the lead decides it: `default-model.ts` is in `CHECKS_PATH` only, not in `EVAL_PATHS` or `agent-evals.yml`.** `agent-evals.yml` is itself an eval path, so a pull request that changes it merges only after a passed *Agent evals* run, and that run stops without the owner's `ANTHROPIC_API_KEY`. Run with `main`'s own rule: this branch's files need no live run; the same files with `agent-evals.yml` do. So the glob would hold this whole pull request until the key exists. The brief of `feat/ai-held` says the same in 1c ("the other two lists must stay equal and wait here"), and that branch waits for the key anyway. Until then nobody changes the default model without the owner's label, but no live run is asked for. The three lists of eval paths are untouched and equal, and `agent-evals-workflow.test.ts` pins no glob. To have it here after all: one line in each of the two lists.
+
+**What was built** (`automerge.yml`)
+- `CHECKS_PATH` gains `jest.config.*` (`.js`, `.ts`, `.mjs`, `.cjs`, `.mts`, `.cts` and `.json`, the endings the installed jest reads), `vite.config.*` (the installed vitest reads it where a package has no `vitest.config`), anything under a `node_modules/`, `.gitattributes`, `.node-version`, and `default-model.ts`. Like the vitest names, `jest.unit.config.js` counts too.
+- **Capitals:** the list compares the path in small letters (`ascii_downcase`, one word for the whole list). A `package.json` in other capitals has its `scripts` judged as well: a flag on that name in the two places that look for it. One of them is in `OWN_CHECKS`; it only adds files to what is judged after the label.
+- Documents: `CLAUDE.md`, `AGENTS.md` §8, TESTING §6 (with the link to this file) and slice-integration §8.
+
+**Tests:** 59 more in `merge-workflows.test.ts` (255 in the file), and one more path in a case of `merge-evals-gate.test.ts`.
+- Each of the six names added, changed, deleted and renamed to, with and without the label, one look a case (48), and a push after the label (6).
+- The names against ordinary ones; the capitals; a `Package.JSON` before and after the label.
+- Nine faults put in one at a time (each name out, the small letters out, each flag out): each failed at least one case.
+
+**The attack, again,** with twelve names: 182 throwaway cases, none merged a change to one of them unread, in capitals too.
+
+**Ordinary pull requests.** Over 6,112 paths (every tracked file and every path in the commits since 01-10-2026, with what `main` brought) the list picks 76, against 72 before. The four new ones are `.gitattributes`, `.node-version`, `apps/field/jest.config.js` and `default-model.ts`, all asked for. Capitals alone add none. Of the 63 merges into `main` this clone holds since then, one more would have waited: #449, which changed the field app's jest config.
+
+**Recorded, not built**
+- `packageManager`, `devEngines` and `engines` of a `package.json` choose the pnpm and Node that run the checks, and change without the label. Waiting on them needs those keys judged one by one, as `scripts` are. A `jest` key in a `package.json` is the same kind; the repository has none.
+- The lockfile stays ordinary: every dependency bump changes it.
+
+**Checks**, on the final code
+- `pnpm typecheck`: 12 successful, 12 total. `eslint --max-warnings 0 apps/web/src`: clean.
+- `pnpm --filter web test`: test files 230 passed (230), tests 1997 passed | 1 skipped (1998). The three workflow test files alone: 265 passed (265).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page is within its budget (137 pages).
+- `check-doc-links.py`: no orphan, none bad. `pnpm format:check`, last: clean.
+- Not run: `pnpm test:security` and the journeys (nothing they cover changed). `EXPLAIN` does not apply. Nothing ran on GitHub, and no Windows runner was tried.
+
+**Assumptions**
+- `.node-version` and `.gitattributes` count in any folder, as the other names do.
+- `main` gained 22 commits while I built. A trial merge shows no conflict, and they change no checks file, so I did not take them in again; the merge workflow can, and the label stands through it.
+
+**For the lead:** nothing goes on this branch after this report; the owner's label counts from 15 minutes after this push.
 
 ### 23-12-2026, seat 12 (lane 597): done
 Built in the cloud VM of seat 12. Skills loaded: none (the brief names none). Seven names are checks files whole, in any folder; before, only the root's `pnpm-workspace.yaml` was.
