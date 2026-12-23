@@ -104,8 +104,9 @@ The dark values serve the dark high-contrast variant too. Neighbours look differ
 | Hero | Inter, display optical size | 48 / 52 | 590 |
 | Display | Inter, display optical size | 30 / 36 | 590 |
 | Figure (a page's few numbers) | Inter, display optical size, `font-variant-numeric: tabular-nums` | 26 / 32 | 590 |
-| H1 | Inter, display optical size | 24 / 32 | 590 |
+| H1 (the page title) | Inter, display optical size | 24 / 32; 22 / 28 on a phone | 590 |
 | H2 | Inter, display optical size | 20 / 28 | 590 |
+| Question (before a serious action) | Inter | 18 / 26 | 590 |
 | H3 | Inter | 16 / 24 | 590 |
 | Body | Inter | 14 / 20 | 400 |
 | Body dense (grids, queues) | Inter | 13 / 18 | 400 |
@@ -116,12 +117,12 @@ The dark values serve the dark high-contrast variant too. Neighbours look differ
 - The three weights are tokens, `--weight-normal` 400, `--weight-medium` 510 and `--weight-semibold` 590, and no other weight is used.
 - The root font size stays at the browser default, so a user's own text-size setting is respected; the body size is set on `body`.
 - Letter spacing: 0 for body, `-0.01em` for headings ≥ 20 px.
-- Never below 12 px. On phone layouts (below `md`), body is 15 / 22.
+- Never below 12 px. On phone layouts (below `md`), body and numbers are 15 / 22 and the page title 22 / 28: the tokens change there, so a class names the same role on every screen.
 - A class names the role (`text-body`, `text-caption`, `text-figure`), never one of Tailwind's own sizes (`text-sm`, `text-xs`), which carry no phone size. The source-rule tests refuse those in `packages/ui`, and in `apps/web` outside the folders its `style-rules.test.ts` lists as still to come.
 
 ## 4. Spacing, radius, elevation, motion
 - **Spacing scale** (4 px base): `--space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48.
-- **Radius:** `--radius-sm` 4 (chips, tags), `--radius-md` 6 (inputs, buttons), `--radius-lg` 8 (cards), `--radius-xl` 12 (dialogs).
+- **Radius:** `--radius-sm` 5 (chips, tags), `--radius-md` 7 (inputs, buttons), `--radius-lg` 12 (cards), `--radius-xl` 16 (dialogs).
 - **Elevation:** borders first, shadows second. `--shadow-1` for popovers, `--shadow-2` for dialogs; both nearly invisible in dark mode where a `--border-strong` outline does the work.
 - **Motion:** 120 ms for hover and toggles, 180 ms for panels, 240 ms for dialogs; `ease-out`. Respect `prefers-reduced-motion`.
 - **Focus:** always visible: 2 px `--focus` ring with 2 px offset; inside a row that clips what leaves it, such as page tabs, the ring stands inside the link.
@@ -235,7 +236,7 @@ For a dialog opened from a menu item, focus returns to the menu's button (a card
 ## 10. Quality checks
 - Contrast check over both themes in CI.
 - Playwright journeys for every screen (`apps/web/e2e`) with axe over WCAG 2.1 A and AA and screenshots in desktop light, desktop dark and a 400 px phone, made and compared only in the Linux Playwright image (`pnpm --filter web e2e:snap`, and CI), with only times, the bot-check widget and generated codes masked (the lists are shown for a snapshot company only the seed writes, so their rows are real and the same every run); the caller workspace, quote builder and print templates have theirs (`calling.spec.ts`, `quotes.spec.ts`, `print.spec.ts`), and the scheduling board's joins when it is built.
-- A preview page at `/design` in the BOS renders every token, type size and component in light and dark side by side, with the contrast ratio of each generated colour; its second view, `/design?view=parts`, holds the shared parts of §6 in every state.
+- A preview page at `/design` in the BOS, open under its address and in no menu, renders every token, type size and component in light and dark side by side, with the contrast ratio of each generated colour; its second view, `/design?view=parts`, holds the shared parts of §6 in every state.
 - Source-rule tests over `apps/web/src` (`style-rules.test.ts`) and `packages/ui/src` (`source-rules.test.ts`) fail on a class that steps around the tokens (a bracketed colour, type size, weight, line height, radius, blur or space, a weight outside the three of §3, or one of Tailwind's text sizes); each file keeps a short list of exceptions, each with its reason.
 - A BOS screen that fails shows the error screen inside the app shell (`app/(bos)/error.tsx`), so the menu, company switcher and search stay.
 - First-load JavaScript per page is checked in CI against `apps/web/js-budget.json` (`pnpm --filter web js-budget`, gzip), which holds each page's limit, its measured size and the reason for it, and the default (`defaultKb`) for a page it does not name (BLUEPRINT §11.4). The company switcher's and profile menu's menus, the toasts and the search palette load after the page, and the last-resort error page carries only its own sentences, not the catalogue.

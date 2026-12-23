@@ -21,7 +21,6 @@ import { PartsView } from '../../../components/design/parts-view';
 import { PrintPreview } from '../../../components/design/print-preview';
 import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
-import { navRequires } from '../../../nav';
 import { visibleNav } from '../../../screens/menu-access';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { spikeLabels, spikeQuote } from '../../../print/fixtures/spike-documents';
@@ -32,7 +31,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('design');
-  return screenTitle(navRequires('design'), t('title'));
+  return screenTitle(undefined, t('title'));
 }
 
 const TYPE_ROLES = [
@@ -40,6 +39,7 @@ const TYPE_ROLES = [
   'figure',
   'h1',
   'h2',
+  'question',
   'h3',
   'body',
   'body-dense',
@@ -78,7 +78,7 @@ export default async function DesignPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal } = await screenAccess(navRequires('design'));
+  const { principal } = await screenAccess();
   const t = await getTranslations('design');
   const copy: DesignCopy = (await getMessages()).design;
   const parts = (await searchParams).view === 'parts';
