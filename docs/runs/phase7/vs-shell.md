@@ -408,7 +408,7 @@ Part one, points 2 to 9, is built: the frame of every staff page. The brief name
 
 **3. Mended on the way**
 - Two quick filters undid each other, and fast typing lost letters (found by the new journey, before any list uses the row).
-- The company change and Sign out threw the whole page away when no answer came; now a message says so and the page stays.
+- The company change and Sign out handled no lost answer; now a message says so and the page stays.
 - A message over the phone's sheet could not be pressed, and the phone's menu did not give the focus back.
 
 ## Review
