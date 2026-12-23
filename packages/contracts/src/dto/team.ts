@@ -11,8 +11,8 @@ export type TeamOptionDto = z.infer<typeof TeamOptionDto>;
 /**
  * What the invitation, Change roles and Team members need to know of teams: every team of the
  * request's companies, an archived one too so a past member's team keeps its name; the roles that
- * see only their own work without one; and the roles that take calls, for which no target can be
- * set without one. Strict.
+ * see only their own work without one; and the callers' roles, for which no target can be set
+ * without one. Strict.
  */
 export const TeamOptionsDto = z
   .object({
@@ -35,10 +35,12 @@ export const TeamRowDto = TeamDto.extend({
 export type TeamRowDto = z.infer<typeof TeamRowDto>;
 
 /**
- * Why a person's missing team matters: their role reaches colleagues only through a team, so they
- * see their own work alone; or they take calls, and a target is set only for a caller in a team.
+ * What a person's missing team means: their role reaches colleagues only through a team, so they
+ * see their own work alone; they are a caller, and a target is set only for a caller in a team; or
+ * they log their own calls beside other work, as a Store Manager does, and need no team unless
+ * their work is part of one.
  */
-export const TeamGapSchema = z.enum(['sees_own_work', 'no_target']);
+export const TeamGapSchema = z.enum(['sees_own_work', 'no_target', 'may_do_without']);
 export type TeamGap = z.infer<typeof TeamGapSchema>;
 
 export const PersonWithoutTeamDto = z
@@ -52,7 +54,7 @@ export const PersonWithoutTeamDto = z
   .strict();
 export type PersonWithoutTeamDto = z.infer<typeof PersonWithoutTeamDto>;
 
-/** Admin › Teams: the teams, live ones first, and who should be in one and is not. Strict. */
+/** Admin › Teams: the teams, live ones first, and who works without one. Strict. */
 export const TeamsScreenDto = z
   .object({ teams: z.array(TeamRowDto), withoutTeam: z.array(PersonWithoutTeamDto) })
   .strict();

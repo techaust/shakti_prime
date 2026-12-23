@@ -18,7 +18,7 @@ import {
 import { Ellipsis } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { loadTeams } from '../../actions/teams';
 import { personHref } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
@@ -31,7 +31,7 @@ import { TeamPeopleSheet } from './team-people-sheet';
 const ADD = 'add';
 
 type Open =
-  | { kind: 'add' }
+  | { kind: 'add'; companyId?: number }
   | { kind: 'rename' | 'archive' | 'people'; team: TeamRowDto }
   | { kind: 'moveLeads'; team: TeamRowDto; from: { id: string; displayName: string } };
 
@@ -39,9 +39,8 @@ type Open =
 const peoplePlace = (teamId: string) => `people:${teamId}`;
 
 /**
- * Admin › Teams: the button that adds one; who should be in a team and is not, below the teams
- * while there is none to put them in; and the teams, each with its company, who leads it, how many
- * are in it and its state. The people of a team open in a sheet, each leading to their row in Team
+ * Admin › Teams: the button that adds one; who should be in a team and is not; the teams, each with
+ * its company, who leads it, how many are in it and its state; and who may do without one. The people of a team open in a sheet, each leading to their row in Team
  * members, where the team is changed, with the open leads that people who left it have left on it.
  * A change reads the page's data again.
  */
@@ -199,8 +198,7 @@ export function TeamsScreen({
   ];
 
   const dialog = open === undefined || open.kind === 'people' ? undefined : open;
-  const without = <WithoutTeam people={data.withoutTeam} companyNames={companyNames} />;
-  const anyLive = data.teams.some((team) => team.archivedAt === null);
+  const live = new Set(data.teams.filter((x) => x.archivedAt === null).map((x) => x.entityId));
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex justify-end">
@@ -214,7 +212,14 @@ export function TeamsScreen({
         </Button>
       </div>
       <FailureMessage failure={failure} />
-      {anyLive ? without : null}
+      <WithoutTeam
+        people={data.withoutTeam}
+        companyNames={companyNames}
+        live={live}
+        onAdd={(companyId) => {
+          setOpen({ kind: 'add', companyId });
+        }}
+      />
       <DataGrid
         caption={t('caption')}
         columns={columns}
@@ -222,7 +227,7 @@ export function TeamsScreen({
         rowKey={(row) => row.id}
         empty={<EmptyState message={t('empty')} action={add} />}
       />
-      {anyLive ? null : without}
+      <WorksWithoutTeam people={data.withoutTeam} companyNames={companyNames} />
 
       <Dialog
         open={dialog !== undefined}
@@ -235,6 +240,7 @@ export function TeamsScreen({
             {dialog.kind === 'add' ? (
               <NewTeamForm
                 companies={companies}
+                companyId={dialog.companyId}
                 onCancel={close}
                 onDone={(team) => {
                   changed(t('addDialog.done', { name: team.name }));
@@ -295,10 +301,60 @@ export function TeamsScreen({
 const GAPS: readonly TeamGap[] = ['sees_own_work', 'no_target'];
 
 /** How many names each list shows before the rest are asked for. */
-const SHORT = 5;
+const SHORT = 10;
 
-/** Who should be in a team and is not, by what it costs them; nothing when everybody is in one. */
+/**
+ * Who should be in a team and is not, by what it costs them; nothing when everybody is in one. A
+ * company with no team yet starts with the button that adds one, since its people can be put in
+ * none before that.
+ */
 function WithoutTeam({
+  people,
+  companyNames,
+  live,
+  onAdd,
+}: {
+  people: readonly PersonWithoutTeamDto[];
+  companyNames: Record<number, string>;
+  /** The companies that have a team in use. */
+  live: ReadonlySet<number | null>;
+  onAdd: (companyId: number) => void;
+}) {
+  const t = useTranslations('teams.without');
+  const needing = people.filter((p) => GAPS.includes(p.gap));
+  if (needing.length === 0) return null;
+  const teamless = [...new Set(needing.map((p) => p.entityId))].filter((id) => !live.has(id));
+  return (
+    <section
+      aria-labelledby="people-without-team"
+      className="border-warning/40 bg-warning-soft flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <h2 id="people-without-team" className="text-h3">
+        {t('heading', { count: countPeople(needing) })}
+      </h2>
+      {GAPS.map((gap) => {
+        const rows = needing.filter((p) => p.gap === gap);
+        return rows.length === 0 ? null : (
+          <div key={gap} className="flex flex-col gap-1">
+            <p className="text-text text-sm">{t(gap)}</p>
+            <PeopleList
+              rows={rows}
+              companyNames={companyNames}
+              // Once for a company, where its first person stands.
+              teamless={teamless.filter(
+                (id) => needing.find((p) => p.entityId === id)?.gap === gap,
+              )}
+              onAdd={onAdd}
+            />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Who logs calls beside other work and is in no team, which may be just right. */
+function WorksWithoutTeam({
   people,
   companyNames,
 }: {
@@ -306,54 +362,90 @@ function WithoutTeam({
   companyNames: Record<number, string>;
 }) {
   const t = useTranslations('teams.without');
-  const roles = useTranslations('roles');
-  const [whole, setWhole] = useState<readonly TeamGap[]>([]);
-  if (people.length === 0) return null;
+  const rows = people.filter((p) => p.gap === 'may_do_without');
+  if (rows.length === 0) return null;
   return (
     <section
-      aria-labelledby="people-without-team"
-      className="border-warning/40 bg-warning-soft flex flex-col gap-3 rounded-lg border p-4"
+      aria-labelledby="people-may-do-without"
+      className="border-border bg-surface flex flex-col gap-1 rounded-lg border p-4"
     >
-      <h2 id="people-without-team" className="text-h3">
-        {t('heading', { count: new Set(people.map((p) => p.userId)).size })}
+      <h2 id="people-may-do-without" className="text-h3">
+        {t('mayHeading', { count: countPeople(rows) })}
       </h2>
-      {GAPS.map((gap) => {
-        const rows = people.filter((p) => p.gap === gap);
-        return rows.length === 0 ? null : (
-          <div key={gap} className="flex flex-col gap-1">
-            <p className="text-text text-sm">{t(gap)}</p>
-            <ul className="flex flex-col gap-1">
-              {(whole.includes(gap) ? rows : rows.slice(0, SHORT)).map((p) => (
-                <li key={`${p.userId}:${String(p.entityId)}`}>
-                  <Link
-                    href={personHref(p.userId)}
-                    className="text-text font-medium underline underline-offset-4"
-                  >
-                    {p.displayName}
-                  </Link>{' '}
-                  {t('roleIn', {
-                    role: roles(p.roleKey),
-                    company: companyNames[p.entityId] ?? '',
-                  })}
-                </li>
-              ))}
-            </ul>
-            {rows.length <= SHORT || whole.includes(gap) ? null : (
-              <div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setWhole((shown) => [...shown, gap]);
-                  }}
-                >
-                  {t('showAll', { count: rows.length })}
-                </Button>
-              </div>
-            )}
-          </div>
-        );
-      })}
+      <p className="text-text text-sm">{t('may_do_without')}</p>
+      <PeopleList rows={rows} companyNames={companyNames} />
     </section>
+  );
+}
+
+/** Somebody without a team in two companies is one person. */
+const countPeople = (rows: readonly PersonWithoutTeamDto[]) =>
+  new Set(rows.map((p) => p.userId)).size;
+
+/** People without a team, each a link to their row in Team members; the first ten, then all. */
+function PeopleList({
+  rows,
+  companyNames,
+  teamless = [],
+  onAdd,
+}: {
+  rows: readonly PersonWithoutTeamDto[];
+  companyNames: Record<number, string>;
+  /** The companies whose people here come after the button that adds their company's first team. */
+  teamless?: readonly number[];
+  onAdd?: (companyId: number) => void;
+}) {
+  const t = useTranslations('teams.without');
+  const roles = useTranslations('roles');
+  const [whole, setWhole] = useState(false);
+  const shown = whole ? rows : rows.slice(0, SHORT);
+  return (
+    <>
+      <ul className="flex flex-col gap-1">
+        {shown.map((p, i) => {
+          const company = companyNames[p.entityId] ?? '';
+          const first = shown.findIndex((x) => x.entityId === p.entityId) === i;
+          return (
+            <Fragment key={`${p.userId}:${String(p.entityId)}`}>
+              {first && teamless.includes(p.entityId) ? (
+                <li>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      onAdd?.(p.entityId);
+                    }}
+                  >
+                    {t('addIn', { company })}
+                  </Button>
+                </li>
+              ) : null}
+              <li>
+                <Link
+                  href={personHref(p.userId)}
+                  className="text-text font-medium underline underline-offset-4"
+                >
+                  {p.displayName}
+                </Link>{' '}
+                {t('roleIn', { role: roles(p.roleKey), company })}
+              </li>
+            </Fragment>
+          );
+        })}
+      </ul>
+      {shown.length === rows.length ? null : (
+        <div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setWhole(true);
+            }}
+          >
+            {t('showAll', { count: rows.length })}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }

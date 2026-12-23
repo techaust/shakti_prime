@@ -147,24 +147,45 @@ describe('Admin › Teams on the first day', () => {
       />,
     );
 
-  it('puts Add a team first, and the people below the teams while there is none', () => {
-    const none = page([], 2);
-    expect(none.indexOf('Add a team')).toBeLessThan(none.indexOf('people need a team'));
-    expect(none.indexOf('A team lets its team lead')).toBeLessThan(
-      none.indexOf('people need a team'),
-    );
-    const some = page([live], 2);
-    expect(some.indexOf('Add a team')).toBeLessThan(some.indexOf('people need a team'));
-    expect(some.indexOf('people need a team')).toBeLessThan(some.indexOf('North'));
+  it('puts Add a team first, whatever the lists hold', () => {
+    for (const teams of [[], [live]]) {
+      const html = page(teams, 2);
+      expect(html.indexOf('Add a team<')).toBeGreaterThan(-1);
+      expect(html.indexOf('Add a team<')).toBeLessThan(html.indexOf('people need a team'));
+    }
   });
 
-  it('shows five names of a long list, and the rest when they are asked for', () => {
+  it('starts a company with no team by the button that adds one, before any name', () => {
+    const html = page([], 2);
+    expect(html).toContain('Add a team in Shakti Supreme');
+    expect(html.indexOf('Add a team in Shakti Supreme')).toBeLessThan(html.indexOf('Caller 0'));
+    expect(html.split('Add a team in Shakti Supreme')).toHaveLength(2);
+    expect(page([live], 2)).not.toContain('Add a team in');
+  });
+
+  it('shows ten names of a long list, and the rest when they are asked for', () => {
     const html = page([live], 12);
     expect(html).toContain('12 people need a team');
-    expect(html).toContain('Caller 4');
-    expect(html).not.toContain('Caller 5');
+    expect(html).toContain('Caller 9');
+    expect(html).not.toContain('Caller 10');
     expect(html).toContain('Show all 12');
-    expect(page([live], 5)).not.toContain('Show all');
+    expect(page([live], 10)).not.toContain('Show all');
+  });
+
+  it('never says that a Store Manager needs a team, and says when none is right', () => {
+    const html = render(
+      <TeamsScreen
+        initial={TeamsScreenDto.parse({
+          teams: [live],
+          withoutTeam: [{ ...without(1), roleKey: 'store_manager', gap: 'may_do_without' }],
+        })}
+        companies={COMPANIES}
+        companyNames={NAMES}
+      />,
+    );
+    expect(html).not.toContain('needs a team');
+    expect(html).toContain('1 person works without a team');
+    expect(html).toContain('This is as it should be when the shop is not part of a sales team.');
   });
 
   it('marks a team lead who never signed in, and says which leads were left behind', () => {

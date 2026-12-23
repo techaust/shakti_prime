@@ -25,15 +25,23 @@ function checkAdministrator(ctx: AdminContext): void {
   checkPermission(ctx.principal, 'admin.users.write', 'all');
 }
 
+/** The roles whose work is to call. Others hold the same rights beside other work. */
+const CALLER_ROLES: readonly StaffRoleKey[] = ['tele_caller_cc', 'tele_caller_lc'];
+
 /**
  * What a staff role loses without a team, from its grants of today, which an Executive can edit:
- * the reach over colleagues (`needsTeam`), or, for a role that takes calls as its own work, a
- * target. A role with neither needs no team.
+ * the reach over colleagues (`needsTeam`), or a target of its own, for a role that logs its own
+ * calls. A caller needs that; a Store Manager, whose shop need not be part of a sales team, may do
+ * without. Any other role needs no team.
  */
-function teamGap(grants: readonly PermissionGrant[]): TeamGap | undefined {
+function teamGap(role: StaffRoleKey, grants: readonly PermissionGrant[]): TeamGap | undefined {
   if (needsTeam(grants)) return 'sees_own_work';
-  return grants.some((g) => g.key === 'calls.log' && g.scope === 'own') ? 'no_target' : undefined;
+  if (!grants.some((g) => g.key === 'calls.log' && g.scope === 'own')) return undefined;
+  return CALLER_ROLES.includes(role) ? 'no_target' : 'may_do_without';
 }
+
+/** The order the people without a team are listed in: who loses most first. */
+const GAP_ORDER: readonly TeamGap[] = ['sees_own_work', 'no_target', 'may_do_without'];
 
 /** The staff roles that lose something without a team, and what. */
 async function gapsByRole(ctx: AdminContext): Promise<Map<StaffRoleKey, TeamGap>> {
@@ -46,7 +54,7 @@ async function gapsByRole(ctx: AdminContext): Promise<Map<StaffRoleKey, TeamGap>
     .where(and(inArray(r.key, [...STAFF_ROLE_KEYS]), isNull(r.archivedAt)));
   return new Map(
     STAFF_ROLE_KEYS.flatMap((key) => {
-      const gap = teamGap(rows.filter((x) => x.roleKey === key) as PermissionGrant[]);
+      const gap = teamGap(key, rows.filter((x) => x.roleKey === key) as PermissionGrant[]);
       return gap === undefined ? [] : [[key, gap] as const];
     }),
   );
@@ -187,10 +195,7 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
       archivedAt: row.archivedAt?.toISOString() ?? null,
       leadsLeft: left.get(row.id) ?? 0,
     })),
-    withoutTeam: [
-      ...withGap.filter((row) => row.gap === 'sees_own_work'),
-      ...withGap.filter((row) => row.gap === 'no_target'),
-    ],
+    withoutTeam: GAP_ORDER.flatMap((gap) => withGap.filter((row) => row.gap === gap)),
   });
 }
 

@@ -201,6 +201,7 @@ describe('Admin › Teams', () => {
     const lead = await person('sales_team_lead');
     const caller = await person('tele_caller_cc');
     const accounts = await person('accounts');
+    const shop = await person('store_manager');
     const placed = await person('tele_caller_cc', team.id);
     const suspended = await person('tele_caller_cc');
     await asMigrator((m) => m`update users set status = 'suspended' where id = ${suspended.id}`);
@@ -209,6 +210,8 @@ describe('Admin › Teams', () => {
     const gapOf = (id: string) => withoutTeam.find((p) => p.userId === id)?.gap;
     expect(gapOf(lead.id)).toBe('sees_own_work');
     expect(gapOf(caller.id)).toBe('no_target');
+    // A shop need not be part of a sales team: its manager is listed last, and needs none.
+    expect(gapOf(shop.id)).toBe('may_do_without');
     expect([accounts, placed, suspended].map((p) => gapOf(p.id))).toEqual([
       undefined,
       undefined,
@@ -217,6 +220,7 @@ describe('Admin › Teams', () => {
     // Those who see only their own work come first.
     const order = withoutTeam.map((p) => p.gap);
     expect(order.lastIndexOf('sees_own_work')).toBeLessThan(order.indexOf('no_target'));
+    expect(order.lastIndexOf('no_target')).toBeLessThan(order.indexOf('may_do_without'));
 
     const { rolesNeedingTeam, rolesNeedingTarget } = await asPrincipal(viewing(E), (c) =>
       listTeamOptions(c),
@@ -226,6 +230,7 @@ describe('Admin › Teams', () => {
     expect(rolesNeedingTeam).not.toContain('executive');
     expect(rolesNeedingTarget).toContain('tele_caller_cc');
     expect(rolesNeedingTarget).not.toContain('accounts');
+    expect(rolesNeedingTarget).not.toContain('store_manager');
   });
 });
 

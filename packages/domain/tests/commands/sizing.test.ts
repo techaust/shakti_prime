@@ -772,7 +772,7 @@ describe('crm.sizing.record on the timeline and for review', () => {
         await tx`select set_config('app.user_id', ${executive.id}, true),
                         set_config('app.role', 'executive', true),
                         set_config('app.entity_ids', '{1}', true),
-                        set_config('app.permissions', 'crm.lead.read:all', true)`;
+                        set_config('app.permissions', 'crm.lead.read:entity', true)`;
         const why = async (team: string | null, recorder: string) => {
           await tx`update opportunities set team_id = ${team} where id = ${id}`;
           const [row] = await tx<{ why: string | null }[]>`
@@ -790,7 +790,7 @@ describe('crm.sizing.record on the timeline and for review', () => {
         expect(await why(empty, reviewCaller.id)).toBe('nobody');
         await tx`select set_config('app.permissions', 'crm.lead.read:own', true)`;
         expect(await why(empty, reviewCaller.id)).toBeNull();
-        await tx`select set_config('app.permissions', 'crm.lead.read:all', true),
+        await tx`select set_config('app.permissions', 'crm.lead.read:entity', true),
                         set_config('app.entity_ids', '{2}', true)`;
         expect(await why(empty, reviewCaller.id)).toBeNull();
         throw rollback;

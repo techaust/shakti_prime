@@ -2645,9 +2645,12 @@
     "without": {
       "heading": "{count, plural, one {1 person needs a team} other {# people need a team}}",
       "sees_own_work": "Without a team, these people see only their own work:",
-      "no_target": "These people take calls. No target can be set for them until they are in a team:",
+      "no_target": "These people are callers. No target can be set for them until they are in a team:",
       "roleIn": "{role}, {company}",
-      "showAll": "Show all {count}"
+      "showAll": "Show all {count}",
+      "may_do_without": "This is as it should be when the shop is not part of a sales team. Put them in one only if its team lead should see the shop's customers and leads.",
+      "mayHeading": "{count, plural, one {1 person works without a team} other {# people work without a team}}",
+      "addIn": "Add a team in {company}"
     },
     "addDialog": {
       "title": "Add a team",

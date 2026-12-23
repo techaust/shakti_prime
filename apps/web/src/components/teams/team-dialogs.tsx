@@ -58,10 +58,13 @@ function aboutName(failure: CommandFailure | undefined): CommandFailure | undefi
 /** Add a team: its company, asked for when more than one is being viewed, and its name. */
 export function NewTeamForm({
   companies,
+  companyId,
   onDone,
   onCancel,
 }: {
   companies: readonly { id: number; name: string }[];
+  /** The company the button that opened it is about; it can still be changed. */
+  companyId?: number | undefined;
   onDone: (team: TeamDto) => void;
   onCancel: () => void;
 }) {
@@ -97,7 +100,7 @@ export function NewTeamForm({
           label={t('company')}
           error={missing?.company === true ? t('needsCompany') : fieldError('entityId')}
         >
-          <Select name="entityId" required defaultValue="">
+          <Select name="entityId" required defaultValue={companyId ?? ''}>
             <option value="">{t('chooseCompany')}</option>
             {companies.map((c) => (
               <option key={c.id} value={c.id}>
