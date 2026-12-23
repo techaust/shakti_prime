@@ -158,3 +158,9 @@ Built: the schema, migrations, commands, queries and worker of points 3 and 4, w
 **Not started:** points 1 and 2; the screens and server actions of 3 and 4; the journeys; INCIDENTS §17 and §18. Point 2 may meet a stop trigger, because the voice agent's sentences live in files this slice may not touch.
 
 ## Review
+
+### 23-12-2026, seat 13: review of `ff9c63dad` (lane 607), in progress
+Seat 5 left only its start mark, so there are no findings of its to keep. Found so far, before the suites and the probes have run:
+
+- **High, confirmed:** `readMessage()` in `apps/web/src/components/voice/livekit-room.ts` has no case for `command`, so a Command talk's cards never appear in a real room.
+- **Under test:** the claim on a call's summary, and a try-again whose worker dies.
