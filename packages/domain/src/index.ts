@@ -351,6 +351,7 @@ export {
 } from './queries/platform/stock-alert-counts';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
+export { readDispatchHolds } from './queries/inventory/dispatch-holds';
 export { readDispatchGates, readOrderDispatchGates } from './queries/inventory/dispatch-gates';
 export {
   previewLineAvailability,
@@ -656,16 +657,20 @@ export {
 } from './queries/org/bank-details';
 export { loadCompanyForPrint } from './queries/org/company-print';
 export type { CompanyForPrint } from './queries/org/company-print';
-export { customerScope } from './queries/across-companies';
+export { customerScope, readAcrossCompanies } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
+export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
 export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads } from './queries/crm/search-leads';
+export { searchRecords, searchRecordsAcross } from './queries/search/records';
+export { recordIsHere } from './queries/shell/record-place';
 export {
   accountQuotes,
   getQuote,
@@ -674,6 +679,7 @@ export {
   searchQuotes,
 } from './queries/sales/list-quotes';
 export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
   getSalesOrder,
@@ -801,6 +807,8 @@ export type {
   SuctionResult,
 } from './sizing';
 export { creditCheck } from './sales/credit-check';
+export { quoteReadiness } from './sales/ready-to-quote';
+export type { QuoteGap, QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
 export { commissionAmount } from './sales/commission';
 export type { Commission, CommissionFacts } from './sales/commission';
 export type { CreditFacts, CreditOutcome, CreditRelease } from './sales/credit-check';
@@ -909,12 +917,14 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { expirePackageLabels } from './commands/files/expire-package-labels';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
   listCompanyFiles,
+  packageLabelsDue,
   retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
@@ -1131,6 +1141,12 @@ export {
   archiveKnowledgeFile,
   reindexKnowledgeFile,
 } from './commands/knowledge/files';
+export { viewKnowledgeFile } from './commands/knowledge/view-file';
+export {
+  openVaultFile,
+  type OpenVaultFile,
+  type UploadPlace,
+} from './queries/knowledge/vault-upload';
 export { recordKnowledgeIndex } from './commands/knowledge/record-index';
 export {
   correctKnowledgeTranscript,
@@ -1163,7 +1179,7 @@ export type {
   IndexKnowledgeOutcome,
   RecordingTranscriber,
 } from './knowledge/index-file';
-export { knowledgeQueryVector } from './knowledge/search';
+export { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from './knowledge/search';
 export {
   bumpPlaybookVersion,
   PLAYBOOK_VERSION_KEY,

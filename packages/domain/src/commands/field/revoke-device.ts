@@ -7,8 +7,10 @@ import { defineCommand } from '../../command/define-command';
  * `field.device.revoke` (docs/03-roadmap-appendix/phase4.md §4, §6.4): signs one phone out of the
  * field app from Admin › Team members, a lost or stolen phone above all. Its refresh token stops
  * working at once and its next call, access token or refresh, is refused with `device_revoked`.
- * Row security decides whose phones the caller may sign out (migration of F1): any with the grant
- * at scope all, those of people holding a role in a company of the request at scope entity.
+ * Row security decides whose phones the caller may sign out: those of people holding a role in a
+ * company of the request, at either scope of the grant, and, with the grant at scope all in a
+ * request for every active company, anyone's. A phone the caller can see but not sign out is
+ * refused with where to go for it.
  */
 export const revokeMobileDevice = defineCommand({
   name: 'field.device.revoke',
@@ -26,6 +28,16 @@ export const revokeMobileDevice = defineCommand({
       .where(and(eq(d.id, input.id), isNull(d.revokedAt)))
       .returning({ id: d.id, userId: d.userId });
     if (!row) {
+      const [live] = await ctx.tx
+        .select({ id: d.id })
+        .from(d)
+        .where(and(eq(d.id, input.id), isNull(d.revokedAt)))
+        .limit(1);
+      if (live) {
+        throw new DomainError('forbidden', 'the person works in no company of the request', {
+          reason: 'device_outside_scope',
+        });
+      }
       throw new DomainError('not_found', 'no phone still signed in with that id', {
         reason: 'device_missing',
       });

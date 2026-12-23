@@ -69,8 +69,8 @@ export const CLIENT_SCOPES = {
     'sizing',
   ],
   '/catalogue': ['catalogue', 'common'],
-  // U1 vendors and supplier quotes.
-  '/procurement': ['common', 'files', 'procurement', 'scan'],
+  // U1 vendors and supplier quotes; the question before an order is left unsaved.
+  '/procurement': ['common', 'files', 'procurement', 'scan', 'unsaved'],
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.

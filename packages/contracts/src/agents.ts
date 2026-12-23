@@ -391,6 +391,15 @@ export const InboxProjectDto = z
   .strict();
 export type InboxProjectDto = z.infer<typeof InboxProjectDto>;
 
+/**
+ * The customer's message a drafted WhatsApp reply answers: the newest one before the draft, as the
+ * chat keeps it (masked). `body` is null for a photo or file sent without words.
+ */
+export const InboxAnsweredMessageDto = z
+  .object({ body: z.string().nullable(), sentAt: z.iso.datetime() })
+  .strict();
+export type InboxAnsweredMessageDto = z.infer<typeof InboxAnsweredMessageDto>;
+
 /** An open inbox item as the Agent Inbox lists it. Strict. */
 export const InboxItemDto = z
   .object({
@@ -417,6 +426,8 @@ export const InboxItemDto = z
       .nullable(),
     /** AG2: the project a suggestion is about, when the viewer reads it; null otherwise. */
     project: InboxProjectDto.nullable(),
+    /** The message a drafted reply answers, when the viewer reads the chat; null otherwise. */
+    answers: InboxAnsweredMessageDto.nullable(),
     /** What the suggestion does that a person cannot change, read-only on the card. */
     summary: z.array(InboxSummaryDto),
     /** What a person may change before approving; shown read-only under Suggest. */
