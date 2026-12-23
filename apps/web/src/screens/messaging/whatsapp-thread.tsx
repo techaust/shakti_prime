@@ -27,12 +27,17 @@ import { CustomerFile } from './customer-file';
  * outbound message's status, files opened through their checks, the reply window, the opt-out and
  * who answers; a reply box while the window is open, else the company's approved templates. The
  * customer's text is shown as stored, masked. Every change goes through its command, then the chat
- * is read again.
+ * is read again; `onAnswered` runs when that read says no reply is waited for any more.
  */
 export const WhatsAppThread = forwardRef<
   HTMLTextAreaElement,
-  { entityId: number; threadId: string; initial?: ThreadViewDto | undefined }
->(function WhatsAppThread({ entityId, threadId, initial }, replyRef) {
+  {
+    entityId: number;
+    threadId: string;
+    initial?: ThreadViewDto | undefined;
+    onAnswered?: () => void;
+  }
+>(function WhatsAppThread({ entityId, threadId, initial, onAnswered }, replyRef) {
   const t = useTranslations('messaging.thread');
   const id = useId();
   const [view, setView] = useState<ThreadViewDto | undefined>(initial);
@@ -51,6 +56,7 @@ export const WhatsAppThread = forwardRef<
         setEarlier([]);
         setCursor(data.nextCursor);
         setReads((n) => n + 1);
+        if (!data.thread.needsReply) onAnswered?.();
       },
     );
   }

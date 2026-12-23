@@ -1,12 +1,6 @@
 import { ListWaitingThreadsInput, type WaitingThreadDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  refreshed,
-  refreshInput,
-  WAITING_POLL_MS,
-  withNextPage,
-  type WaitingList,
-} from './waiting';
+import { readAgain, refreshed, WAITING_POLL_MS, withNextPage, type WaitingList } from './waiting';
 
 /** A waiting chat whose last message came at a minute of the day; its id follows the minute. */
 const chat = (minute: number): WaitingThreadDto =>
@@ -64,15 +58,33 @@ describe('the waiting list read again', () => {
     expect(next.cursor).toBeNull();
   });
 
-  it('asks for as many as it shows, within what one read answers', () => {
-    const of = (n: number): WaitingList => ({
-      items: Array.from({ length: n }, () => chat(1)),
-      cursor: null,
-    });
-    expect([0, 25, 40, 90].map((n) => refreshInput(of(n)).limit)).toEqual([25, 25, 40, 50]);
-    for (const n of [0, 90]) {
-      expect(ListWaitingThreadsInput.safeParse(refreshInput(of(n))).success).toBe(true);
+  it('reads as many pages as cover the rows it shows, and at least its own page', async () => {
+    const list = Array.from({ length: 130 }, (_, i) => ({ ...chat(1), id: String(i) }));
+    const reads: { limit?: number | undefined; cursor?: string | undefined }[] = [];
+    const read = (failAt?: number) => (input: ListWaitingThreadsInput) => {
+      reads.push(input);
+      if (reads.length === failAt) return Promise.resolve(undefined);
+      const from = input.cursor === undefined ? 0 : Number(input.cursor) + 1;
+      const items = list.slice(from, from + (input.limit ?? 0));
+      return Promise.resolve({ items, nextCursor: items.at(-1)?.id ?? null });
+    };
+    const of = (n: number): WaitingList => ({ items: list.slice(0, n), cursor: null });
+    for (const [shown, limits] of [
+      [0, [25]],
+      [40, [40]],
+      [120, [50, 50, 20]],
+    ] as const) {
+      reads.length = 0;
+      const page = await readAgain(of(shown), read());
+      expect(reads.map((r) => r.limit)).toEqual(limits);
+      expect(page?.items.map((t) => t.id)).toEqual(of(Math.max(shown, 25)).items.map((t) => t.id));
+      for (const r of reads) expect(ListWaitingThreadsInput.safeParse(r).success).toBe(true);
     }
+    // A page that fails leaves what was read before it, and nothing when it is the first.
+    reads.length = 0;
+    expect(await readAgain(of(120), read(2))).toMatchObject({ nextCursor: '49' });
+    reads.length = 0;
+    expect(await readAgain(of(120), read(1))).toBeUndefined();
     expect(WAITING_POLL_MS).toBe(15_000);
   });
 });
