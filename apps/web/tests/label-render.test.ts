@@ -430,12 +430,13 @@ describe('Print labels, from the command to the sheet a person opens', () => {
 });
 
 describe('a sheet of package labels once its 30 days are over', () => {
-  /** What the hourly files sweep does to a sheet past its days, in this company's store. */
+  /** Makes the sheet's file 31 days old. */
   async function aged(sheetId: string): Promise<void> {
     await asMigrator(
       (m) => m`update files set created_at = now() - interval '31 days' where id = ${sheetId}`,
     );
   }
+  // `gone`, then `expire`, is what the hourly files sweep does with a sheet past its days.
   const gone = (sheetId: string) => {
     if (state.store === undefined) throw new Error('no store');
     return state.store.delete(uploadKey(ENTITY, 'package_label_sheet', sheetId, 'application/pdf'));
