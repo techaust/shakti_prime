@@ -179,7 +179,23 @@ The branch's build and the build of its start were served on the same data, phot
 - **Not covered:** seven addresses with no row in the seed (an incident, a return, a count's review and sheet, a dispatch's pick, an order's edit and receive); screens only another role sees; dialogs behind a button of another name (such as Approve or Cancel).
 
 #### 3. Tests and checks
-The journeys still run; this part follows.
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 tasks, all passed |
+| `pnpm lint`, the whole repository, through the lock | Clean |
+| `pnpm format:check`, `pnpm copy-lint` | Clean |
+| `@shakti/tokens` | 4 files, 209 passed |
+| `@shakti/ui` | 17 files, 180 passed; 113 at the early check. New files: `icons`, `parts`, `day-line`, `charts`, `choices` |
+| `web`, all unit tests | 229 files, 1,750 passed, 1 skipped (none of mine) |
+| `@shakti/field`; `@shakti/copy-lint` | 25 suites, 151 passed; 20 passed |
+| `pnpm build`, `js-budget` | Passed; 137 pages within their limits, none raised. `/design` 245.7 of 246 kB, with every part on it, so nothing waits for `fu-page-weight` |
+| Weight of the other pages, against the branch's start | 0 to 0.4 kB more (gzip); `/quotes/new` 0.6 kB |
+| New journeys, `apps/web/e2e/design.spec.ts` | 5 in each of the three projects: the parts' picture with axe in the four themes; a question asked, answered and left by the keyboard; More by the keyboard, with its reason and the focus back; the choices' keys; nothing past the edge at 320 px, also with text at twice its size. All pass, but for the picture, which is new and has no baseline yet |
+| Every journey, pictures not compared (`--ignore-snapshots`) | 1,175 passed, 47 skipped, 6 failed. **None of the 6 is this slice's:** four of `agents.spec.ts` had used up the seed's suggestions in a run I had stopped, and pass after `e2e:seed`; the leads list's document (dark and phone) is over its 55 kB on this database, which many runs have filled with leads, and the start's build fails the same test on the same rows |
+| `check-doc-links.py` | One line, as before: this run file is not in the index of `docs/runs/phase7`, which is the lead's |
+
+- **Not run:** `pnpm test:security`, since no schema, policy, command or query changed; the journeys' pictures against the committed ones, which only the Playwright image can do (section 2 has what took their place); a run on a fresh database, which only the lead makes.
+- **By eye:** I looked at every new part in light at 1,280, 400 and 320 px, the last also with text at twice its size, and at 1,280 px in dark and in dark with higher contrast. I mended what I saw: the wide forms in narrow columns, the sun's line over a mark's words, the names under a chart that touched, and buttons that ran off with large text. Light with higher contrast, and dark on a phone, I did not look at; axe read them all.
 
 #### 4. What the drafted briefs ask of the kit
 Read with `git grep` on the twelve brief branches; none was merged.
