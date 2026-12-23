@@ -66,7 +66,7 @@ Findings 1 to 6 are fixed, each with its test, and so are 10 and 11, a few lines
 - `import-opening-stock.test.ts`: 2 more. `import-vendors.test.ts`: 2 more; one holds the definer to every table with a foreign key to `vendors`, so a later one fails it.
 - `parse.test.ts`: 2 more. `imports.test.ts` in `apps/web/tests`: 1 more, a download with a `+91` number corrected and sent back, on Postgres.
 - `job-screen.test.tsx`: 2 more. `import-wizard.test.ts` and `vendor-namesakes.test.ts`: 1 more each.
-- With the old source put back for findings 1, 2 and 4, their tests fail. Finding 5's tests were not run against the old function.
+- With the old source, or the old function for finding 5, put back, the tests of findings 1, 2, 4 and 5 fail.
 
 **EXPLAIN (ANALYZE)**
 - The serials the opening stock check holds, as `app_user` under the policies, with 20,000 serials added and undone (40,000 movements): 54 ms, asked once per check.
