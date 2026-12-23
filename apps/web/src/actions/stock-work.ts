@@ -46,7 +46,7 @@ import { parseInput, requestMeta, signedIn } from './support';
 // to it; a list without one reads every company of the caller's request. Each query checks its input
 // and the caller's rights. A rate and a value at cost come in answers of their own, never in a list.
 
-type Read<T> = (ctx: Parameters<typeof listStockItemsQuery>[0], input: unknown) => Promise<T>;
+type Request = Parameters<typeof executeQuery>;
 
 /** The company an input names, which narrows the request; a list may leave it out. */
 function companyOf(rawInput: unknown): number | undefined {
@@ -56,102 +56,163 @@ function companyOf(rawInput: unknown): number | undefined {
   return parseInput(EntityIdSchema.optional(), rawInput.entityId);
 }
 
-async function read<T>(name: string, query: Read<T>, rawInput: unknown): Promise<ActionResult<T>> {
+/** Runs one read for the signed-in person, in a request narrowed to the company its input names. */
+async function read<T>(
+  name: string,
+  rawInput: unknown,
+  run: (who: Request[0], within: Request[1]) => Promise<T>,
+): Promise<ActionResult<T>> {
   return toResult(name, async () => {
     const principal = await signedIn();
     const entityId = companyOf(rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId, ...(entityId === undefined ? {} : { entityIds: [entityId] }) },
-      (ctx) => query(ctx, rawInput),
-      { name },
-    );
+    return run(principal, {
+      requestId,
+      ...(entityId === undefined ? {} : { entityIds: [entityId] }),
+    });
   });
 }
 
 /** The hubs in use by name, for a filter or a picker. */
 export async function listHubNames(): Promise<ActionResult<HubNamesDto>> {
-  return read('listHubNames', (ctx) => listHubNamesQuery(ctx), {});
+  return read('listHubNames', {}, (who, within) =>
+    executeQuery(who, within, (ctx) => listHubNamesQuery(ctx), { name: 'listHubNames' }),
+  );
 }
 
 /** All items of the Stock screen: an item once in each company, with where it stands. */
 export async function listStockItems(rawInput: unknown): Promise<ActionResult<StockItemPageDto>> {
-  return read('listStockItems', listStockItemsQuery, rawInput);
+  return read('listStockItems', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => listStockItemsQuery(ctx, rawInput), {
+      name: 'listStockItems',
+    }),
+  );
 }
 
 /** What runs low, and what each item needs. */
 export async function listRunningLow(rawInput: unknown): Promise<ActionResult<RunningLowPageDto>> {
-  return read('listRunningLow', listRunningLowQuery, rawInput);
+  return read('listRunningLow', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => listRunningLowQuery(ctx, rawInput), {
+      name: 'listRunningLow',
+    }),
+  );
 }
 
 /** The numbers beside the Stock screen's tabs, for the tabs asked for. */
 export async function readStockTabs(rawInput: unknown): Promise<ActionResult<StockTabsDto>> {
-  return read('readStockTabs', readStockTabsQuery, rawInput);
+  return read('readStockTabs', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => readStockTabsQuery(ctx, rawInput), {
+      name: 'readStockTabs',
+    }),
+  );
 }
 
 /** Who waits for an item, who holds it and what is due in. */
 export async function readItemOrders(rawInput: unknown): Promise<ActionResult<ItemOrdersDto>> {
-  return read('readItemOrders', readItemOrdersQuery, rawInput);
+  return read('readItemOrders', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => readItemOrdersQuery(ctx, rawInput), {
+      name: 'readItemOrders',
+    }),
+  );
 }
 
 /** Who supplies an item, with no rate. */
 export async function listItemVendors(rawInput: unknown): Promise<ActionResult<ItemSuppliersDto>> {
-  return read('listItemVendors', listItemVendorsQuery, rawInput);
+  return read('listItemVendors', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => listItemVendorsQuery(ctx, rawInput), {
+      name: 'listItemVendors',
+    }),
+  );
 }
 
 /** An item's live quotes, for a holder of `procurement.rate.read` alone. */
 export async function listItemVendorRates(
   rawInput: unknown,
 ): Promise<ActionResult<ItemVendorRatesDto>> {
-  return read('listItemVendorRates', listItemVendorRatesQuery, rawInput);
+  return read('listItemVendorRates', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => listItemVendorRatesQuery(ctx, rawInput), {
+      name: 'listItemVendorRates',
+    }),
+  );
 }
 
 /** An item's value at cost in each hub, for a holder of `finance.cost.read` alone. */
 export async function readItemValue(rawInput: unknown): Promise<ActionResult<ItemValueDto>> {
-  return read('readItemValue', readItemValueQuery, rawInput);
+  return read('readItemValue', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => readItemValueQuery(ctx, rawInput), {
+      name: 'readItemValue',
+    }),
+  );
 }
 
 /** One hub with a page of its bins. */
 export async function getHub(rawInput: unknown): Promise<ActionResult<HubPageDto>> {
-  return read('getHub', getHubQuery, rawInput);
+  return read('getHub', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => getHubQuery(ctx, rawInput), { name: 'getHub' }),
+  );
 }
 
 /** A page of a Dispatch tab. */
 export async function listDispatchWork(
   rawInput: unknown,
 ): Promise<ActionResult<DispatchWorkPageDto>> {
-  return read('listDispatchWork', listDispatchWorkQuery, rawInput);
+  return read('listDispatchWork', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => listDispatchWorkQuery(ctx, rawInput), {
+      name: 'listDispatchWork',
+    }),
+  );
 }
 
 /** The numbers beside the Dispatch tabs. */
 export async function readDispatchTabs(rawInput: unknown): Promise<ActionResult<DispatchTabsDto>> {
-  return read('readDispatchTabs', readDispatchTabsQuery, rawInput);
+  return read('readDispatchTabs', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => readDispatchTabsQuery(ctx, rawInput), {
+      name: 'readDispatchTabs',
+    }),
+  );
 }
 
 /** The dispatches a text finds, of any age. */
 export async function findDispatches(rawInput: unknown): Promise<ActionResult<DispatchFoundDto>> {
-  return read('findDispatches', findDispatchesQuery, rawInput);
+  return read('findDispatches', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => findDispatchesQuery(ctx, rawInput), {
+      name: 'findDispatches',
+    }),
+  );
 }
 
 /** The bins each line of a dispatch is picked from. */
 export async function readPickBins(rawInput: unknown): Promise<ActionResult<PickBinsDto>> {
-  return read('readPickBins', readPickBinsQuery, rawInput);
+  return read('readPickBins', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => readPickBinsQuery(ctx, rawInput), { name: 'readPickBins' }),
+  );
 }
 
 /** A page of a Stock counts tab. */
 export async function listCountWork(rawInput: unknown): Promise<ActionResult<CountWorkPageDto>> {
-  return read('listCountWork', listCountWorkQuery, rawInput);
+  return read('listCountWork', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => listCountWorkQuery(ctx, rawInput), {
+      name: 'listCountWork',
+    }),
+  );
 }
 
 /** The numbers beside the Stock counts tabs. */
 export async function readCountTabs(rawInput: unknown): Promise<ActionResult<CountTabsDto>> {
-  return read('readCountTabs', readCountTabsQuery, rawInput);
+  return read('readCountTabs', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => readCountTabsQuery(ctx, rawInput), {
+      name: 'readCountTabs',
+    }),
+  );
 }
 
 /** How many items differ in counts in review, for a holder of `inventory.stock.adjust` alone. */
 export async function readCountDifferences(
   rawInput: unknown,
 ): Promise<ActionResult<CountDifferencesDto>> {
-  return read('readCountDifferences', readCountDifferencesQuery, rawInput);
+  return read('readCountDifferences', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => readCountDifferencesQuery(ctx, rawInput), {
+      name: 'readCountDifferences',
+    }),
+  );
 }
