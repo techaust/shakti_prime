@@ -5,9 +5,9 @@
 | Branch | `fix/fu-phone-signout` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): ending a phone's sign-in, and what stays on it |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; build on seat 6, Opus 5.6 at high, 23-12-2026 (early check, then the app's half) |
-| State | built: points 1 to 3, on the server and in the app |
-| Next step | the review; then the prep, which joins the drafts of fu-field-jobs (see the report) |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; build on seat 6, Opus 5.6 at high, 23-12-2026 (early check, then the app's half); fix round on seat 6 and then seat 13, Opus 5.6 at high, 23-12-2026 |
+| State | built, reviewed twice, and every finding fixed |
+| Next step | the prep |
 
 ## Brief
 Three gaps around the end of a phone's sign-in, found by SR1's reviews and by fu-field-jobs. Read SR1's run file (`sr1-sessions-lockout.md`, R4 and both reviewers' second checks), fu-field-jobs' (`git show origin/fix/fu-field-jobs:docs/runs/phase7/fu-field-jobs.md`), phase 4's design §8 and API §3.1 first. **Needs:** fu-field-jobs changes the same app and merges first: take `origin/fix/fu-field-jobs` in only at the prep, and keep out of its files where you can.
@@ -173,31 +173,75 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 
 **Drafts stay in all three ways, unseen by anybody else, and at most 30 days after the sign-out.** So `forgetDrafts()` leaves `claim()`; a draft whose person has not signed in again on this phone for 30 days is removed with what hangs from it (its photos, a signature), at the app's start or a sync, and the person who comes back later is told that a form was not kept. `settings.unsaved` says what is true: it stays for this person's next sign-in on this phone, 30 days at most. The two tests of `main` change with it. In `syncOnce()` `emptiedAtStart` comes before the wait for the drafts, and `writePulled()` before `sweepDrafts()`, as seat 9 found. Take `main` in (it holds fu-field-jobs) at the start of the fix round, so that the case through the real layout (finding 5) can use `open-app.tsx`.
 
-### 23-12-2026, seat 13: fixes (in progress)
-Seat 6 pushed most of this round (`de6368e55` to `a34fa66ee`) and went silent before its report. This lane reads that code as a reviewer, takes each fix out to see its test fail, and builds what is missing. Seat 9's review above is word for word the one on `review/fu-phone-signout-2` (compared with `diff`).
+### 23-12-2026, seat 13: fixes
+Every finding of both reviews and the lead's answer on the drafts are built, each with a test seen to fail with its fix taken out.
 
-**Every finding against the code as pushed** (read; each test is still to be seen to fail)
+Seat 6 wrote most of it (`de6368e55` to `a34fa66ee`, with `main` up to #454 taken in) and went silent before its report. This lane compared the copied review with `review/fu-phone-signout-2` (word for word the same), read seat 6's code as a reviewer, took each fix out in turn, and built what was missing. Opus 5.6 at high, in the seat's VM.
 
-| Finding | State | Where | Test |
-|---|---|---|---|
-| Seat 13, 1 | done | `mobile-tokens.ts` `refreshTokenLedTo`, `mobile-devices.ts` `classify`, `mobile-routes.ts` `SIGN_OUT_ROTATIONS`; SECURITY §2, API §3.1 | `mobile-auth.test.ts`, "with its own token replaced long ago...", "follows a replaced token as far as..." |
-| Seat 13, 2 | done | SECURITY §2, Mobile | a document line |
-| Seat 13, 3 | done | `mobile-routes.ts` `phoneKey`, in all three | "counts one phone once however its id is spelled..." |
-| Seat 13, 4 | done | `mobile-devices.ts` `classify`, no lock on the holder for a sign-out | "never blocks two phones that send each other's tokens at once" |
-| Seat 13, 5 | done | SECURITY §2, API §3.1, the comment of `revokeByRefreshToken` | document lines |
-| Seat 13, 6 | done | `field-push.test.ts` | the real commands, and four more ways |
-| Seat 13, 7 | done | `mobile-auth.test.ts` | "waits for the same person's new sign-in under way...", "is capped per address..." |
-| Seat 9, 1 | done | `session.ts` (`userId` from the sign-in's answer), `_layout.tsx`, `engine.ts` (no engine without an owner) | `session.test.ts`, `sign-out-app.test.tsx`, `engine.test.ts` |
-| Seat 9, 2, with the lead's answer | done | `capture/draft-people.ts` (new), `drafts.ts`, `engine.ts`, `not-kept.tsx`, `en.json` | `draft-people.test.ts`, `unsaved-work.test.tsx`, `signed-out-work.test.tsx` |
-| Seat 9, 3 and 4 | done | `session.ts` `start()` | `owed-sign-out.test.ts` |
-| Seat 9, 5 | done | (tests) | `sign-out-app.test.tsx`; "goes on trying until the records are off the phone" |
-| Seat 9, 6 | done | `session.ts` `withBearer` (`yesStands`), `sync-context.tsx` | "settles a push the office took as the person signed out" |
-| Seat 9, 7 | done | `session.ts` `keepRefreshToken` | "is written down before a newer token that crossed it is taken away" |
-| Seat 9, 8 | done | `engine.ts` `emptyRecords` | `draft-people.test.ts`, "leave with the records..." |
-| Seat 9, 9 | done | `session.ts` `keepOwed` | "goes on when the phone cannot write it down..." |
-| Seat 9, 10 | done | `session.ts` `tellOffice` | "is sent once the clock has been put right by years..." |
-| Seat 9, 11 | done | `alerts.ts` `clearShownAlerts` | "takes down the alerts the phone still shows" |
-| Seat 9, 12 | done | `test/phone-days.ts` | the random run itself |
+**Every finding, its fix and its test**
+
+| Finding | Where | The test that fails without it |
+|---|---|---|
+| Seat 13, 1: a sign-out with a token replaced long ago | `mobile-tokens.ts` `refreshTokenLedTo`, `mobile-devices.ts` `classify`, `mobile-routes.ts` `SIGN_OUT_ROTATIONS`; SECURITY §2, API §3.1 | `mobile-auth.test.ts`: "with its own token replaced long ago ends the phone..."; "follows a replaced token as far as one phone can refresh in 30 days..."; with any token ending the phone, five cases |
+| Seat 13, 2: alerts after a sign-out with no signal | SECURITY §2 | a document line |
+| Seat 13, 3: the cap by how an id is spelled | `mobile-routes.ts` `phoneKey` | "counts one phone once however its id is spelled...", for each of the three routes |
+| Seat 13, 4: the deadlock | `mobile-devices.ts` `classify`, no lock on the holder for a sign-out | "never blocks two phones that send each other's tokens at once" |
+| Seat 13, 5: three corrections | SECURITY §2, API §3.1, the comment of `revokeByRefreshToken` | document lines |
+| Seat 13, 6: every way a sign-in ends | `field-push.test.ts`: the real commands for the role change, the suspension and the authenticator reset, and the three ways that were missing | with the trigger and the definer's checks taken out of the database, 14 of the 16 cases fail. The suspension stays quiet, since a suspended person is sent no notice at all; the last is a refused sign-out |
+| Seat 13, 7: two guards with no test | `mobile-auth.test.ts` | "waits for the same person's new sign-in under way..."; "is capped per address..." |
+| Seat 9, 1: work kept for nobody | `session.ts` (the id from the sign-in's own answer), `_layout.tsx`, `engine.ts` (no engine without an owner) | "knows whose work it is with no signal since the sign-in..."; "keeps work made before the office has once answered under its person..."; "keeps no work for nobody..." |
+| Seat 9, 2, with the lead's answer: drafts wait 30 days | `capture/draft-people.ts` (new), `drafts.ts`, `engine.ts`, `not-kept.tsx`, `en.json` | `draft-people.test.ts`, `unsaved-work.test.tsx`, `signed-out-work.test.tsx` (nine faults, below) |
+| Seat 9, 3: closed as a refresh crossed the sign-out | `session.ts` `start()` | "goes on at the next start with the token the phone holds..." |
+| Seat 9, 4: closed while the store was emptied | `session.ts` `start()` | "leaves nothing of the person on a phone closed at any step..." |
+| Seat 9, 5: does the app do the work | (tests only) | `sign-out-app.test.tsx`, "empties the phone from the sign-in screen..."; "goes on trying until the records are off the phone" |
+| Seat 9, 6: a push's late yes | `session.ts` `withBearer`, `sync-context.tsx` | "settles a push the office took as the person signed out" |
+| Seat 9, 7: the token gone before the sign-out was written down | `session.ts` `keepRefreshToken()` | "is written down before a newer token that crossed it is taken away" |
+| Seat 9, 8: rows of photos the office has | `engine.ts` `emptyRecords()` | "leave with the records, but for one a command or an unsaved form still names" |
+| Seat 9, 9: a full phone | `session.ts` `keepOwed()` | "goes on when the phone cannot write it down..." |
+| Seat 9, 10: a clock put right | `session.ts` `tellOffice()` | "is sent once the clock has been put right by years..." |
+| Seat 9, 11: alerts in the tray | `alerts.ts` `clearShownAlerts()` | "takes down the alerts the phone still shows" |
+| Seat 9, 12: what the random run counts | `test/phone-days.ts` | the wrong PINs' fault is now found by the run (seed 4225) |
+
+Seat 9's three faults that nothing caught (6, 9 and 10) each have a case too: "never gives a call made before a sign-in the next person's token", "leaves no newer token kept once the phone was already emptied", "ends the access token too".
+
+**What this lane found in the code as pushed, and changed**
+- **The seeds of old defects no longer found them.** `session-random.test.ts` plays a list of seeds "that failed before". The session now writes the person's id at the sign-in, which moves the days, so four of the five seeds passed with their defect put back. The list was found again, one defect at a time, and now holds nine: the five orders of before and four of the sign-out.
+- **Three guards had no test:** where a sync reads that the store was emptied (it must be before it waits for the drafts, as seat 9 said), the look at whose jobs left coming after the last pull, and the signed-in person's drafts staying when another person's are old. Each has one.
+- **A sign-out counts as closing the app:** only the random run saw this guard, and with the moved days not in CI's range. It has its own case: without it, a slow opening of the person signed out opens the app for the next one with no PIN.
+- **Taken out:** a write of the person's date at every sync. Nothing depended on it, since the sign-out writes the date.
+- **The sentence `settings.unsaved`** read as if the work stayed only on a condition. It now says: "This phone keeps it for you for 30 days after you sign out, and nobody else can see it."
+
+**The drafts, one fault at a time** (each seen to fail): never dropped; not dated at the sign-out; the person not told; read by another person; the signed-in person's dropped; the signature left behind; never looked at by a sync; never looked at by the sign-in screen; kept in the app's memory.
+
+**The random run, on the final code:** seeds 1 to 140,000 pass. Faults put back, over seeds 1 to 20,000 unless named:
+
+| Fault | Seeds that find it | A direct case too |
+|---|---|---|
+| The PIN left by a sign-out | 8,108 | yes |
+| The id not kept at the sign-in | 7,724 | yes |
+| A code due opens the code screen on a locked phone | 373 | yes |
+| A refresh allowed while the phone signs out | 42 | yes |
+| The next start leaves what a closed sign-out left (seat 9, 4) | 22 | yes |
+| The unlock screen shown after the sign-in ended | 2 | yes |
+| A sign-out not counted as closing the app | 2 | yes, new |
+| An access token that ran out on its way signs the phone out | 7 in 1 to 140,000 | yes, both orders |
+| Wrong PINs do not tell the office | 1 | yes |
+| A newer owed token forgotten with the older one's answer | 1 | yes |
+| Ten more: seat 9's findings 3 (two ways) and 7, its faults 1, 4, 6, 9, 10 and 11, and the app opening while it signs out | none | yes, every one |
+
+The run plays no full phone and no wrong clock, so findings 9 and 10 rest on their direct cases.
+
+**Decisions**
+- **How far a sign-out follows an old token:** 28,800 rotations, the most the refresh's cap lets one phone make in 30 days. By the brief, a token of another phone, person or sign-in still changes nothing.
+- **An owed sign-out past its 30 days by the clock** is still sent until the office gives any answer, so it also waits for a signal.
+- **The 30 days of a draft** run from when the app heard of the sign-out, on the phone's clock, and from the day the clock was put back. The drafts go at the app's next start or sync after that, since a closed app does nothing.
+- **Work already on a phone under an email** as its owner would not be found under the id. No phone has the app yet, so nothing moves it.
+
+CHECKS_HERE
+
+**For the prep:** a trial merge with `origin/main` at `a5540043c` (#465) has no conflict (`git merge-tree`, exit 0). `main` has changed nothing in `apps/field` since #454; SECURITY and phase 4's design are changed on both sides and join by themselves.
+
+**Not verified:** a real phone and a real Firebase project; no journey (no web screen changed). No skill was loaded: the brief names none.
 
 ## Review
 
