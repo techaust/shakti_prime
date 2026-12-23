@@ -102,6 +102,14 @@ export async function ensurePlainOrderJourneys(people: {
       const item = d.item[project];
       const [account, site, rate, line] = [d.accounts[project], newId(), newId(), newId()];
       await m.begin(async (tx) => {
+        // Before the stock's move, whose user may not make a customer a dealer.
+        await tx`insert into accounts (id, type, name, created_by)
+          values (${account}, 'dealer', ${d.customer[project]}, ${people.converter})`;
+        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${account}, ${e}, ${people.converter}, ${people.converter})`;
+        await tx`insert into customer_sites (id, account_id, type, address, village, district, pin, created_by)
+          values (${site}, ${account}, 'factory', ${j.site.address}, ${j.site.village}, 'Jaipur',
+                  ${j.site.pin}, ${people.converter})`;
         await tx`insert into items (id, sku, name, category, hsn, unit)
           values (${item.id}, ${item.sku}, ${item.name}, 'pump', '8413', 'nos')`;
         await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
@@ -119,13 +127,6 @@ export async function ensurePlainOrderJourneys(people: {
             unit_cost: '100.0000',
           },
         ])})`;
-        await tx`insert into accounts (id, type, name, created_by)
-          values (${account}, 'dealer', ${d.customer[project]}, ${people.converter})`;
-        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
-          values (${newId()}, ${account}, ${e}, ${people.converter}, ${people.converter})`;
-        await tx`insert into customer_sites (id, account_id, type, address, village, district, pin, created_by)
-          values (${site}, ${account}, 'factory', ${j.site.address}, ${j.site.village}, 'Jaipur',
-                  ${j.site.pin}, ${people.converter})`;
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
                    tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
                    tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)

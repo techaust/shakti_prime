@@ -38,7 +38,7 @@ export const PLAIN_ORDER_JOURNEY = {
       name: `Journey dealer pump ${n}`,
     })),
     orders: byProject(id('07')),
-    orderNo: byProject((n) => `JRN/SO/2098-99/D00${n}`),
+    orderNo: byProject((n) => `JRN/SO/2098-99/T00${n}`),
     total: '6284.37',
   },
 } as const;
