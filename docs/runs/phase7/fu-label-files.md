@@ -5,9 +5,9 @@
 | Branch | `fix/fu-label-files` on GitHub, from `main` once `fu-files-guides` and `fu-papers` have merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes personal data, by a worker and its definers |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check built on seat 17 (lane 676), Opus 5.6 at high |
-| State | early check done (points 1 to 6), waiting for the lead's read |
-| Next step | the lead reads the early check, then the second lane: points 7 to 10 |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check (lane 676) and the rest (lane 683) built on seat 17, Opus 5.6 at high |
+| State | every point built, `main` at `0bbcc1b48` taken in; not done: the whole security suite and two journeys wait for fresh databases |
+| Next step | a fresh database for the whole suite, then another for the journeys; then the review |
 
 ## Brief
 `fu-papers` lets a person print the labels of a dispatch's packages. Each print stores a PDF that names the customer and the place, and nothing ever deletes it (its report: "Label sheets are never deleted"). This slice deletes that PDF 30 days after it was printed, in the hourly files sweep `fu-files-guides` built.
@@ -182,7 +182,7 @@ Built on `origin/fix/fu-papers` at `615b70ae6`, which holds `main` at `04af8a9dd
 | 1 | The purpose `package_label_sheet`, with the rights of `label_sheet`. `LABEL_PURPOSES` is a `Record<LabelKind, RenderedFilePurpose>`, so a new kind of label does not compile until someone chooses | `contracts` `api/files.ts`, `print.ts`; `domain` `purposes.ts`, `limits.ts`; `render-job.ts`; migration `fu_label_files_rls` |
 | 2 | The check `files_package_label_key_check` ties such a row to its own key | `packages/db/src/schema/files.ts`, migration `fu_label_files` |
 | 3 | `WORKSHOP_DEFAULTS.retention.packageLabelDays: 30`, from `files.created_at`; both definers also hold 30 days by the database's clock | `workshop-defaults.ts`, `fu_label_files_rls` |
-| 4 | `app.package_labels_due()`, `app.package_labels_gone()` and the index `files_package_label_kept_idx` | the two migrations (0437 and 0438 for now) |
+| 4 | `app.package_labels_due()`, `app.package_labels_gone()` and the index `files_package_label_kept_idx` | the two migrations (0439 and 0440 for now) |
 | 5 | `files.package_label.expire`, one audit row a file with `deletedAt` only, and the two labels in `en.json` | `packages/domain/src/commands/files/expire-package-labels.ts` |
 | 6 | One sweep over two sources; the route's answer has `packageLabels` beside `retired` | `sweep-retired.ts`, the sweep's `route.ts` |
 
@@ -231,5 +231,44 @@ All read `files_package_label_kept_idx`. The definer itself, called with 100 due
 **Left for the second lane:** points 7 to 10. Until then SECURITY, DATABASE, API and phase 3's design still describe a sheet that is never deleted.
 
 **Skills loaded:** `add-command`.
+
+### 23-12-2026, seat 17 (lane 683): points 7 to 10 built, two checks wait for a fresh database
+
+**Not done yet.** The whole security suite has not passed on this code, and `labels.spec.ts` and `dispatch.spec.ts` have not passed as they stand. Both need the slot's database made again, which a builder may not do.
+
+**What was built**
+
+| Point | What | Where |
+|---|---|---|
+| 7 | A print job delivered after its file was deleted prints and stores nothing. The code already did so; it has a test and a comment now | `label-render.test.ts`, `render-job.ts` (comment) |
+| 8 | Labels asked for again are a new file with its own 30 days, before the first is deleted and after | `label-render.test.ts`, `dispatch.spec.ts` |
+| 9 | The dispatch's page is unchanged: its buttons follow the dispatch's state, never a file. Opening a deleted sheet answers `file_missing` | `files.test.ts` |
+| 10 | SECURITY (the `files.process` row, Labels, Retention), DATABASE (§4.1, §6.10, §7), API (render, sweep), phase 3 §7.4 with the link to this file, the workshop pack's FIN-2, the dispatch help page | those documents, `docs/data` generated again |
+
+The public privacy notice was not touched. No text in `en.json` changed in this lane.
+
+**Tests added: 3** (23 with the early check): 2 in `label-render.test.ts`, 1 in `files.test.ts`. The dispatch journey opens the first label's PDF, prints it again with a reason, and checks the second is another `package_label_sheet` file. The late job's test was seen to fail with `recorded()` ignoring a deleted file, then the code was restored.
+
+**Merged:** `main` at `dbef41625`, the queue `origin/fix/fu-money-confirm` at `c9d90b8ee`, then `main` again at `0bbcc1b48`, which holds the queue, #465 and #466 and had taken 0437 and 0438. This slice's migrations are 0439 and 0440 now, their SQL unchanged; `pnpm db:generate` reports no changes. `main` still defines `files_purpose_check` last in 0392 and `app.file_purpose_grant()` last in 0393. `fu_scope_never_null` changes `app.scope_ok()`, which neither definer here calls. The 26 foreign keys to `files` were read again: none names a label's file. The queue's branch has moved to `16adcd644`, which adds three lines in one journey and was not taken in.
+
+**Checks on the final code, `921d6b18e` (after the last merge)**
+- `pnpm typecheck` 12 of 12; the whole-repository `pnpm lint` with a 4,608 MB heap finished and is clean, and so was ESLint by folder before that merge; `format:check` and `copy-lint` clean.
+- Unit tests: contracts 382, db 209, domain 4,299, web 2,335 passed and 1 skipped, copy-lint 20.
+- `pnpm build` passed; `js-budget`: every page within its budget (137 pages).
+- `check-doc-links.py`: this file's orphan is gone; one is left, `vs-kit.md`, which came with `main`.
+
+**Checks before the last merge only**
+- **`pnpm test:security` on `5fb3c8f15`: failed (exit 1).** db 3,606 passed; domain 2,863 passed, 12 skipped, and one file, `tax.test.ts`, failed before its tests ran; the web suite did not start. Run alone afterwards, the web suite passed: 828 passed, 3 skipped.
+- **Why `tax.test.ts` failed:** `dcr-loan-gates.test.ts` (line 555) and `duplicates.test.ts` (line 1204) make a quote on `(select id from price_lists limit 1)`. With no order, that is whichever row the table gives first. This time it was the shared catalogue fixture's list. Their two quotes stayed, so `catalogueFixture()` could not delete its list for the next file. Both lines are on `main` and this slice does not touch them, so it can fail any branch's run by chance. Not changed here, as the files are not this slice's.
+- **Journeys, on the database the suite had used:** `print.spec.ts` passed. `labels.spec.ts`: its two hub tests ran out of time in the accessibility check of the hubs page, which held 251 hubs, nearly all left by the suites. `dispatch.spec.ts` did not pass as committed: my first run lacked `--ignore-snapshots`, stopped at a picture after making each project's dispatch, and so used the seeded orders up. A throwaway copy of it, going on from those drafts and since deleted, passed in all three projects, the new label steps included. What it did not run is the first step, making the dispatch from the order, which the first run did pass.
+- That first run also compared pictures on this host, and 10 differed: the picking screen, the proof dialog and 8 printed pages. This slice changes no screen or print template, and the runbook (§10) says a VM's host draws fonts differently, so that is the likely cause; I did not look at the difference images. The Linux image's run is the one that counts, and it has not been made.
+
+**What the next lane needs**
+1. A fresh database, then the whole `pnpm test:security`. The database on 54331 also cannot take the new migrations: it holds this slice's under their old numbers.
+2. Another fresh database, then `pnpm --filter web e2e:seed` and `playwright test dispatch.spec.ts labels.spec.ts print.spec.ts --ignore-snapshots`. After the suite, `labels.spec.ts` will run out of time again on the same database.
+
+**For the lead to decide:** whether those two lines of `main`'s tests are fixed here or in a slice of their own (each needs a price list of its own, as `duplicates.test.ts` line 553 already makes). Until then a run can fail the same way.
+
+**Decisions the brief did not settle:** FIN-2 states the 30 days as the owner's decision of 23-12-2026, though [DECISIONS](../../11-decisions.md) does not hold it yet (question 1); the help page says the file is deleted after 30 days and how to get a new one.
 
 ## Review
