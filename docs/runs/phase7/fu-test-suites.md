@@ -366,6 +366,10 @@ The web unit tests were not run again: nothing in `apps/web` changed.
 
 Skills loaded: none; the brief names none for this round.
 
+### 23-12-2026, the lead's answer
+
+**Yes, in this prep lane:** the test times four readings of 5,000 characters against one of 20,000, turn about, takes the median of several rounds, and holds the ratio under a limit you set between the two you measured. It must still fail when a step that costs the square of the length is put into the masking (shown once, not committed), alone and beside 32 busy processes, and pass beside them without it, twenty rounds each. The length held stays 20,000. Then the prep goes on from its unit part; the migration stays 0417 for now, the lead numbers it when it merges.
+
 ## Review
 
 ### 23-12-2026, seat 1 (lane 517): first of two reviews, the leak
