@@ -73,7 +73,9 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await show(tab, printPage('handover-kit'), A4);
     await expect(tab.getByRole('heading', { name: 'Handover kit' })).toBeVisible();
     await expect(tab.getByText('ASH-MOD-240100')).toBeVisible();
-    await expect(tab.getByRole('heading', { name: 'Net meter certificate' })).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Commissioning report' })).toBeVisible();
+    // Not filed, so the kit has no page of it and does not promise one.
+    await expect(tab.getByText('Net meter certificate')).toHaveCount(0);
     await snap(tab, 'print-handover-kit');
   });
   test('the net meter’s pack for the electricity company, its four parts (J10)', async ({

@@ -56,7 +56,7 @@ test.describe('as an Executive', () => {
   test('a company’s phone, email and website, recorded and taken off again', async ({ page }) => {
     await page.goto('/settings/companies');
     const row = rowOf(dataGrid(page, 'Companies'), 'RCREF');
-    const edit = await hydrated(row.getByRole('button', { name: 'Edit', exact: true }));
+    const edit = await hydrated(row.getByRole('button', { name: 'Edit RCREF' }));
     const dialog = page.getByRole('dialog', { name: 'Edit RCREF' });
     const contact = dialog.getByRole('group', { name: 'How to reach the company' });
     const save = async (phone: string, email: string, website: string) => {
