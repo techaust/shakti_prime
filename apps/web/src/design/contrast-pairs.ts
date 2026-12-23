@@ -47,6 +47,9 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { fg: 'accent-text', bg: 'ground', kind: 'text' },
   // Selected cards and ticked rows carry muted labels on the soft tint.
   { fg: 'text-muted', bg: 'accent-soft', kind: 'text' },
+  // A band that says what is done or went wrong holds its whole message on the soft tint.
+  { fg: 'text', bg: 'success-soft', kind: 'text' },
+  { fg: 'text', bg: 'danger-soft', kind: 'text' },
   // The hover grey: highlighted menu and search items, the current menu entry, hovered buttons.
   { fg: 'text', bg: 'surface-3', kind: 'text' },
   { fg: 'text-muted', bg: 'surface-3', kind: 'text' },

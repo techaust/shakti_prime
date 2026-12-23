@@ -13,6 +13,8 @@ import type { Metadata } from 'next';
 import { getMessages, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
+import { ControlsPreview } from '../../../components/design/controls-preview';
+import { PartsGallery } from '../../../components/design/parts-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
 import { PrintPreview } from '../../../components/design/print-preview';
@@ -40,6 +42,7 @@ const PANELS: readonly { theme: Theme; contrast: Contrast }[] = [
 ];
 const TYPE_ROLES = [
   'display',
+  'figure',
   'h1',
   'h2',
   'h3',
@@ -240,9 +243,9 @@ async function ThemePanel({
                     lineHeight: `var(--font-${role}-line)`,
                     fontWeight: font.weight,
                   }}
-                  className={role === 'numeric' ? 'tabular-nums' : undefined}
+                  className={role === 'numeric' || role === 'figure' ? 'tabular-nums' : undefined}
                 >
-                  {role === 'numeric' ? t('numericSample') : t('typeSample')}
+                  {role === 'numeric' || role === 'figure' ? t('numericSample') : t('typeSample')}
                 </span>
               </li>
             );
@@ -334,6 +337,8 @@ async function ThemePanel({
       />
 
       <BoardPreview copy={copy} card={card} />
+      <PartsGallery panel={panel} />
+      <ControlsPreview panel={panel} copy={copy.controls} />
     </section>
   );
 }

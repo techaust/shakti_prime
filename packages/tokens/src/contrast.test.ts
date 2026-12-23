@@ -107,6 +107,8 @@ describe.each(LEVELS)(
       ['text', 'accent-soft'],
       // Muted labels on selected cards and ticked rows.
       ['text-muted', 'accent-soft'],
+      ['text', 'success-soft'],
+      ['text', 'danger-soft'],
       // The hover grey under highlighted menu and search items (a search hit's hint).
       ['text', 'surface-3'],
       ['text-muted', 'surface-3'],
