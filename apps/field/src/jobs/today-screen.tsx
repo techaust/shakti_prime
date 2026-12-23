@@ -1,6 +1,5 @@
 import type { SyncScheduleSlotRecord } from '@shakti/contracts';
 import { Pressable, Text, View } from 'react-native';
-import { FormLost } from '../capture/not-kept';
 import { Body, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
@@ -58,7 +57,6 @@ export function TodayScreen({
   return (
     <Screen title={t('today.title')}>
       {offline ? <Notice tone="info">{t('today.offline')}</Notice> : null}
-      <FormLost engine={engine} />
       {!records.read ? (
         <Body muted>{t('today.reading')}</Body>
       ) : visits.length === 0 && others.length === 0 && lastSyncedAt === null ? (

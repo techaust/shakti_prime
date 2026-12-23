@@ -97,9 +97,12 @@ function typing(target: EventTarget): boolean {
 const actYourself = (item: InboxItemDto): boolean =>
   item.kind === 'routed_work' || item.autonomy === 'suggest';
 
-/** Whether a key's decision applies to the item: approve and reject, or dismiss, by autonomy. */
+/**
+ * Whether a key's decision applies to the item: approve and reject, or dismiss, by autonomy; never
+ * the approval of a reply about a visit of a project that has ended.
+ */
 const fits = (item: InboxItemDto, decision: Decision): boolean =>
-  actYourself(item) === (decision === 'dismiss');
+  actYourself(item) === (decision === 'dismiss') && !(decision === 'approve' && item.visitEnded);
 
 /** Whom or what a suggestion is for, in one line: its project, or its customer. */
 function useSubjectLine(): (item: InboxItemDto) => string {
@@ -235,7 +238,7 @@ export function InboxScreen({
       const to = items[action === 'next' ? at + 1 : at - 1] ?? item;
       cards.get(to.id)[0]?.focus();
     } else if (action === 'edit') {
-      if (actYourself(item) || item.fields.length === 0) return;
+      if (actYourself(item) || item.fields.length === 0 || item.visitEnded) return;
       if (suggestedQuote(item)) router.push(builderOf(item));
       else setEditing(item);
     } else if (action === 'open') {
@@ -468,6 +471,11 @@ export function InboxCard({
           </p>
         </div>
       )}
+      {item.visitEnded ? (
+        <p role="note" className="border-border bg-surface-2 rounded-md border p-3 text-sm">
+          {t('inbox.visitEnded')}
+        </p>
+      ) : null}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>{subjectLine(item)}</span>
         {yourself ? null : openCustomer}
@@ -502,17 +510,19 @@ export function InboxCard({
           </>
         ) : (
           <>
-            <Button
-              size="sm"
-              aria-keyshortcuts="A"
-              pending={approve.pending}
-              onClick={() => {
-                run('approve');
-              }}
-            >
-              {t('inbox.approve')}
-            </Button>
-            {item.fields.length === 0 ? null : quote ? (
+            {item.visitEnded ? null : (
+              <Button
+                size="sm"
+                aria-keyshortcuts="A"
+                pending={approve.pending}
+                onClick={() => {
+                  run('approve');
+                }}
+              >
+                {t('inbox.approve')}
+              </Button>
+            )}
+            {item.fields.length === 0 || item.visitEnded ? null : quote ? (
               <Button asChild size="sm" variant="secondary" aria-keyshortcuts="E">
                 <Link ref={editButtons.ref(item.id)} href={builderOf(item)}>
                   {t('quotePanel.change')}

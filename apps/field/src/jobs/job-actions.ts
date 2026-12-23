@@ -266,6 +266,7 @@ export async function recordSignature(
     signerName: string;
     position: Position | undefined;
     at: string;
+    owner: string;
   },
 ): Promise<void> {
   const png = encodeGreyPng(
@@ -298,7 +299,7 @@ export async function recordSignature(
   });
   await engine.database.write(async () => {
     await engine.database.get(SYNC_TABLES.signatures).create((row) => {
-      row._setRaw('owner', engine.owner);
+      row._setRaw('owner', args.owner);
       row._setRaw('project_id', args.projectId);
       row._setRaw('signer_name', args.signerName.trim());
       row._setRaw('photo_id', local);
