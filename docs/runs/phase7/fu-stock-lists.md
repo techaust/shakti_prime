@@ -255,7 +255,7 @@ Specs: `stock-counts`, `inventory` (stock card), `inventory-home` (movements rep
 
 **Pictures the prep must remake**
 - **Expected:** none.
-- **Checked, by the data and the code:** the old and the new function were run over all 59 confirmed or draft orders of the seeded and journeyed database that have lines (78 lines). The shown figures differ only on orders with goods on the road or delivered (`JRN/SO/2098-99/` D, G, R and T numbers), and no `snap()` pictures the items table of one of those. The orders pictured (`order-page`, `order-without-prices`, `reservations-*`, `finance-order-payments-*`) have no such dispatch. `count-review` is taken before the new count starts, and the count sheet has no baseline.
+- **Checked, by the data and the code:** the old and the new function were run over every order in the database after the journeys. Both answered for the same 59 orders (78 lines); the others show no figures in either, being without lines, cancelled, or (one order of the cost journey) inserted by its fixture without stock needs. The shown figures differ only on orders with goods on the road or delivered (`JRN/SO/2098-99/` D, G, R and T numbers), and no `snap()` pictures the items table of one of those. The orders pictured (`order-page`, `order-without-prices`, `reservations-*`, `finance-order-payments-*`) have no such dispatch. `count-review` is taken before the new count starts, and the count sheet has no baseline.
 - **Not checked:** no picture was compared with its baseline (`--ignore-snapshots`). The prep's comparison settles it.
 
 **Volume**
