@@ -221,12 +221,12 @@ test.describe('the search box, as an Executive', () => {
   for (const [hand, move] of [
     [
       'the mouse moves over the box',
-      async (page: Page, box: Locator) => {
+      async (box: Locator) => {
         await box.hover({ position: { x: 20, y: 10 } });
         await box.hover({ position: { x: 60, y: 20 } });
       },
     ],
-    ['an arrow key is pressed', (page: Page) => page.keyboard.press('ArrowDown')],
+    ['an arrow key is pressed', (box: Locator) => box.press('ArrowDown')],
   ] as const) {
     test(`Enter opens the customer though ${hand} before they are found`, async ({ page }) => {
       await page.goto('/home');
@@ -234,7 +234,7 @@ test.describe('the search box, as an Executive', () => {
       const answer = await holdActions(page);
       await palette.getByRole('combobox').fill(SNAPSHOT_DEALER.slice(0, 12));
       await expect(palette.getByRole('option')).toHaveCount(0);
-      await move(page, palette.getByRole('combobox'));
+      await move(palette.getByRole('combobox'));
       answer();
       const best = palette.getByRole('option').first();
       await expect(best).toContainText(SNAPSHOT_DEALER, { timeout: 15_000 });
