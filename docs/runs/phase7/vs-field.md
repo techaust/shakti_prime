@@ -310,9 +310,82 @@ Not run: the security suite, since the slice has no server code and the slot's P
 
 ## Review
 
-### 23-12-2026, seat 2, lane 764: first findings (the review goes on)
+### 23-12-2026, seat 2, lane 764
+
+**One high finding holds the merge: the first in the table, whose fix is one line and a test.** The rest are three medium and ten low. The field app's whole suite passed here: 50 suites, 552 tests.
+
+The pictures are my own: the real app under the real router with an invented office, written out as plain HTML and drawn in Chromium. There were 43 states at 1, 1.3 and 2 times the text, at 360 by 780 and 320 by 568, each measured by a script for words past the edge and for targets under 44 px. I opened a selection that covers every page, both sizes and the four looks between them, not every state in every look. The font is Inter, not the phone's own, so a line may break elsewhere on a phone. Nothing below rests on the stand-in alone.
 
 | # | Severity | Shown by | Where | What a person meets | Smallest fix |
 |---|---|---|---|---|---|
-| 1 | high | a run (the real router, a scratch test) | `job-screen.tsx` `JobScreen`, `app/job/[id].tsx` | The question "Mark Handover done?" is open on job A. An alert of job B is tapped in the phone's tray. The app goes to job B, the question stays on top, and "Mark it done" records `projects.milestone.complete` with B's project and A's step: the wrong job's step is marked done, and only the office can open it again. The router keeps one job screen for every job, and it is the only screen of a job without a `key` | render the job as its work pages are: `<JobScreen key={projectId} …>` (or an outer part with the key), with this order as a test |
-| 2 | medium | a run of `nextWork()` | `next-work.ts:148` | Yesterday's visit was not marked done. The job says "Nothing for you to do now. The office books the next visit", with no main button for it, and Today shows no trace of the visit, although the office would take it for 7 days. The same for a survey visit of a PM Surya Ghar job left half filled overnight | look for the oldest visit that has begun and is not done, not only today's; the same two answers follow |
+| 1 | high, confirmed | a run | `app/job/[id].tsx:10`; `job-screen.tsx` (`asked`, `confirm()`) | "Mark Handover done?" is open on job A, and the person taps an alert of job B. The page becomes job B, the question stays, and "Mark it done" records `projects.milestone.complete` for **job B**. The wrong job's step is done, and only the office can open it again. A visit's question goes the same way, by reading: A's visit with B's company. The router keeps one job screen for all jobs, and it is the only page of a job without a `key` | `key={id}` on `<JobScreen>`. In a scratch copy the question then went away with job A and nothing was recorded; the journeys and the route tests still passed. Add this order as a test |
+| 2 | medium, confirmed | a run and a picture | `next-work.ts`, the choice of `visit` | Yesterday's visit was never marked done. A PM Surya Ghar job says "Nothing for you to do now. The office books the next visit", right above "Survey, 22-12-2026, Not started". Its main button is Directions, and Today says "No visits today". The office still takes the visit; the way to mark it is in More only. A job with steps still offers its step's work, but not the visit | when today has none, take the oldest visit that has begun and is not done; the two answers below it then hold |
+| 3 | medium, confirmed | a picture | `components/facts.tsx`, `Fact` | On a checklist that was sent, at the usual text, a long item ("Depth the pump hangs at, from the top of the casing") takes the whole line, and its answer, 60, is past the edge of the screen at 360 and 320 px. The labels are the workshop's own, so long ones will come. At 1.3 and more it is right | `shrink` on the label, and `shrink-0` with a greatest width of half the line on the value |
+| 4 | medium, confirmed | a picture | `capture/device.tsx`, `FullCamera` | At twice the text on a 320 by 568 phone the note takes the whole page: no preview is left, half the shutter and half of Cancel are under the edge, and the page does not scroll. At 360 by 780 it fits, with a low preview | with `footInPage`, leave the note out, or cap its words at 1.3 |
+| 5 | low, confirmed | a picture | `components/overlay.tsx:42` | A question in the middle keeps clear of the phone's top bar, not of the buttons at its foot. On the small phone at twice the text, the last button (Stay signed in, Not yet) ends under them, at the end of the scroll | `paddingBottom: insets.bottom` for both places; one line |
+| 6 | low, confirmed | a run | `survey-screen.tsx`, the effects after `flush` | From job B's survey, an alert opens job A's survey directly. What was typed for B stays on the phone, but is not handed over to be sent until B's survey is opened again, though the page says it is "sent when you have signal". Nothing is lost | hand over when the screen goes too: `useEffect(() => () => void latest.current(), [])` |
+| 7 | low, confirmed | a run | `signature-screen.tsx:86` | After "Take it again" and "Take a new one", the person goes back without signing. The page then opens on an empty box with no word that a signature is kept, and no way to see it. The kept one is safe | put `again` back to false when the screen is left |
+| 8 | low, confirmed by reading | the tree | `components/overlay.tsx` | The dark ground behind a question is a button named Close and comes first, so TalkBack starts at "Close" and not at "Mark this visit done?". In More, Close is read twice | `accessible={false}` and `importantForAccessibility="no"` on the ground; every question and sheet has its own way to close |
+| 9 | low, confirmed by reading | the words | `messages/en.json`, `codeAgain.askSignOutWhy` | On the authenticator code page the question says that what is not sent "is sent once you sign in here again". A form half filled is not sent: it is kept for 30 days. Settings names the forms and the 30 days; this page names neither | add the sentence on the 30 days, or read `unsavedWork()` as Settings does |
+| 10 | low, confirmed | a picture | `components/page.tsx`, `Actions` | At 320 px the main button's words take two lines ("Open checklist", "Fill in the survey", "Record arrival", "Take signature"). It and More are then taller than Directions beside them | the other button fills the height of its row |
+| 11 | low, confirmed | a picture | `components/bar.tsx`; `well-picture.tsx` | At 320 px and twice the text the bar says "Check…" and "To …". At 320 px and any text the well's picture cuts "Outlet" to "Outle"; the box under it has the whole name | a smaller greatest size for the bar's words under 340 px; a smaller `marginLeft` of the outlet's words |
+| 12 | low, confirmed by reading | the tree | `day-line.tsx`, `photo-tiles`, the tick | TalkBack reads a visit's hour, then the visit with the hour again; a photo's name, then "Remove" with it again; and "Done at 10:52., SMP" with two stops. Nothing is missing or in a wrong order | hide the hour and the name from it; join the lines without a second stop |
+| 13 | low, plausible | a run, not a phone | `components/overlay.tsx` | A question open on a checklist of job A stays in the tree, out of sight, when an alert opens job B. The phone is likely to close its window with the page, which a test cannot show. It could only send A's own checklist | close a question when its screen loses the focus |
+| 14 | low, a question for the lead | reading | `job-screen.tsx`, More | "Customer's signature" is in More from the first step on, so a customer can accept work that has not begun. The office takes it | offer it from the last step on, or accept it as it is |
+
+**Nothing is lost.** I tried each way out in a scratch copy, with the real store:
+
+| Way out | What the store holds after |
+|---|---|
+| The way back | a survey's answers that the office takes are handed over; the slice's own route tests walk it too |
+| The phone's Back | sheet, question and camera first, then the work, then the job (the slice's journeys); it waits while a photo is being kept |
+| An alert of another job | each job's own answers and photos under it; finding 6 is a delay |
+| A lock | the open question is gone and nothing was done; the drafts are there |
+| The app killed | three checklist answers with a photo, and a signature's lines and name, are back; another job's pad is empty |
+| A session ended by the office | the good answer waits to be sent, the bad one ("x9") stays typed |
+| Sign out | named in the question in Settings, and still in the store afterwards; see finding 9 for the code page |
+
+The place of a photo is the one at the press, and stands in the store as it did before the slice. A signature went to its own job each time. The promises of `fu-phone-signout` hold in Settings.
+
+**`nextWork()` against the office** (`move-project.ts`, `schedule-slots.ts`, `app.qc_step_clear`), over 15 made-up jobs beside the slice's own table: a step is offered only when it is the first one open and has no checklist or a signed-off one, a visit only once it has begun, an arrival only while it is on the way and the job is active, and nothing on a job that is on hold, completed or cancelled. I found no press the office would refuse from what the phone knows; it cannot know that a document is missing at the handover, and then the refusal comes in To check. What it leaves out is finding 2.
+
+**The tests that changed: none is weaker,** and none was removed or skipped.
+
+| File | What went | What stands in its place |
+|---|---|---|
+| `job-screens.test.tsx` | the message "saved"; the place in numbers and "No position" on the page | the outbox after leaving; the place of the photo's own row, `HERE` and `null`. Sending with answers missing now names how many and which. Stronger |
+| `job-routes.test.tsx` | "nothing changed"; an empty pad after signing | two surveys handed over, each under its job; no pad at all, and only the open job's draft in the store. Back closes the camera first. Stronger |
+| `unsaved-work.test.tsx` | the sentence "not saved" | the outbox and `unsavedWork()`. Equal |
+| `screens.test.tsx` | the press on Next after a PIN | the fourth digit does it, and one more case counts a PIN once. Equal |
+| `sign-out-app.test.tsx` | one press | the question between. Equal |
+| `tab-bar.test.tsx`, `today-screen.test.tsx`, `next-work.test.ts` | nothing of `main`'s | they are the slice's own files, so I did not compare them with an earlier form |
+| `class-names.test.ts` | nothing | the 44 px of whatever is pressed. It takes `p-4` as tall by its name; my measuring found nothing under 44 px |
+| `fake-capture.tsx` | the step between a photo and the page | it presses "Use this photo" by itself, so its users never see the step. `camera.test.tsx` and the route tests go through the real camera page |
+
+**The two stand-ins in `setup.ts` hide no fault, so nothing in them speaks against `checks-ok`.** `expo-sqlite/kv-store` is a map that never fails by itself; `theme.test.tsx` makes it throw at reading and at writing, and the app goes on in both. `expo-system-ui` always answers yes; the app ignores a no. What neither can show is that the two native parts are in the build: only a phone or the native build can.
+
+**The words** are plain and true but for findings 2 and 9. To weigh with the client's people, not faults: "1 nos", "sign-off" and "Challan". A checklist that was sent back shows the clock of waiting, though it is the person's own to do; the drawing has it so.
+
+**Scores.** Points 6 and 7 have none, for the reason the report gives.
+
+| Screen | 1 | 2 | 3 | 4 | 5 | 8 | 9 | 10 | What keeps it from ten |
+|---|---|---|---|---|---|---|---|---|---|
+| Sign in | 10 | 10 | 10 | 10 | 10 | 9 | 10 | 9 | at twice the text Sign in is under the first screen |
+| Choose and confirm a PIN | 10 | 10 | 10 | 10 | 10 | 9 | not drawn | 9 | at twice the text on a small phone the box is under a page of words |
+| Type the PIN | 10 | 10 | 10 | 8 | 10 | 9 | 9 | 8 | no way to the email but five wrong tries |
+| Authenticator code | 10 | 10 | 8 | 10 | 8 | 10 | not drawn | 8 | finding 9; Continue is silent until six digits |
+| Update the app | 10 | 10 | 10 | 10 | 10 | 8 | not drawn | 9 | no journey; at twice the text on a small phone the button is cut by the fold |
+| Today | 9 | 10 | 10 | 10 | 8 | 10 | 9 | 8 | finding 2: a visit left open yesterday is not there |
+| Settings | 10 | 10 | 9 | 10 | 10 | 9 | 9 | 9 | the look before the work |
+| The job | 9 | 9 | 5 | 10 | 7 | 8 | 8 | 7 | findings 1, 2 and 10 |
+| Camera | 9 | 8 | 9 | 10 | 10 | 8 | 9 | 8 | finding 4; no real camera |
+| Survey | 8 | 10 | 10 | 10 | 9 | 10 | 8 | 9 | findings 6 and 11 |
+| Checklist | 10 | 8 | 10 | 10 | 9 | 10 | 8 | 8 | finding 3 |
+| Material | 10 | 10 | 9 | 10 | 10 | 9 | 8 | 9 | with two deliveries the main button does not say in sight which one it is for |
+| Signature | 9 | 10 | 9 | 9 | 9 | 9 | 8 | 9 | finding 7 |
+
+With findings 1 to 4 fixed, no screen is under 8 but for what the report already names.
+
+**Sound:** the four looks, with the contrast of every pair tested; no word past the edge but findings 3 and 11; no target under 44 px; every box and button with a name; one way back; no coordinate, whole phone number or id on a page. The slice changes only `apps/field` and documents. Its typecheck, its lint and the copy lint pass, and `phase4.md` says what the code does. `check-doc-links.py` names one orphan, the run file of `vs-kit`, which is not this slice's.
+
+**Not checked:** a real phone, and so sunlight, a glove, TalkBack itself, the keyboard over the foot, the camera, the fingerprint, Android's own Back and the launch window; axe, `js-budget` and Lighthouse, which do not reach this app; the native build and Metro's bundle; the security suite, `pnpm build` and the web's journeys, since the slice has no server or web code. Check in, Claims and To check were not scored: they are part two's.
