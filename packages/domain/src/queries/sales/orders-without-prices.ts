@@ -106,11 +106,13 @@ export async function listOrdersWithoutPrices(
 export function orderPageQuery(input: z.output<typeof ListOrdersWithoutPricesInput>) {
   const after =
     input.cursor === undefined ? undefined : decodeCursor(OrderCursorSchema, input.cursor);
+  // An order held for credit is a draft, so that filter goes before the state.
+  const state = input.heldForCredit === true ? undefined : input.state;
   return sql`
     with page as materialized (
       select p.order_id, p.created_at
         from app.order_page_without_prices(
-               ${input.entityId ?? null}::smallint, ${input.state ?? null}::text,
+               ${input.entityId ?? null}::smallint, ${state ?? null}::text,
                ${input.heldForCredit === true}::boolean, ${input.q ?? null}::text,
                ${after === undefined ? sql`null` : cursorTime(after.at)}, ${after?.id ?? null}::uuid,
                ${input.limit + 1}::integer) p)

@@ -1,10 +1,17 @@
-import { newId, ROLE_KEYS, type Principal, type RoleKey } from '@shakti/contracts';
+import {
+  AGENT_ROLE_KEYS,
+  newId,
+  STAFF_ROLE_KEYS,
+  type Principal,
+  type RoleKey,
+} from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   asMigrator,
   asPrincipalOn,
   closeDb,
+  createTestPrincipal,
   isPersonOwn,
   principalFor,
   sweepPrincipals,
@@ -36,6 +43,19 @@ const CALLS: Record<string, SQL> = {
   search: sql`select * from app.order_search_without_prices('SO/', 5)`,
 };
 
+/**
+ * The principal with a row of its own kind, which "a person" is asked of: without one every caller
+ * is refused, and a refusal would say nothing of the permission.
+ */
+async function known(principal: Principal): Promise<Principal> {
+  await asMigrator(
+    (m) => m`insert into principals (id, kind, display_name)
+      values (${principal.id}, ${principal.kind}, ${`test ${principal.roleKey}`})
+      on conflict (id) do nothing`,
+  );
+  return principal;
+}
+
 async function codeOf(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;
@@ -51,9 +71,19 @@ const call = (who: Principal, pool: (typeof SWEEP_POOLS)[number], statement: SQL
 
 describe('the definers of an order without its price', () => {
   it('answer the people who dispatch for a company, and refuse everyone else, on both pools', async () => {
-    const callers = sweepPrincipals(E, ['executive', 'inventory_manager']);
+    const { permissions } = principalFor('inventory_manager', [E]);
+    const callers = [
+      ...sweepPrincipals(E, ['executive', 'inventory_manager']),
+      { label: 'system:tally_connector', principal: principalFor('system:tally_connector', [E]) },
+      // An agent given the grant itself, which none holds: refused for not being a person.
+      {
+        label: 'agent with the grant',
+        principal: principalFor('agent:sizing', [E], { permissions }),
+      },
+    ];
     const labels = callers.map((c) => c.label);
-    for (const role of ROLE_KEYS) expect(labels).toContain(role);
+    for (const role of [...STAFF_ROLE_KEYS, ...AGENT_ROLE_KEYS]) expect(labels).toContain(role);
+    for (const { principal } of callers) await known(principal);
     for (const { label, principal } of callers) {
       const expected =
         isPersonOwn(principal) && DISPATCHERS.includes(principal.roleKey) ? 'answered' : '42501';
@@ -74,7 +104,7 @@ describe('the definers of an order without its price', () => {
     for (const statement of Object.values(CALLS)) {
       expect(await codeOf(withoutContext(statement))).toBe('42501');
     }
-    const nowhere = principalFor('inventory_manager', []);
+    const nowhere = await createTestPrincipal('inventory_manager', []);
     for (const [name, statement] of Object.entries(CALLS)) {
       const rows = await asPrincipalOn(nowhere, 'app_user', ({ tx }) => tx.execute(statement));
       expect({ name, rows: [...(rows as unknown as unknown[])] }).toEqual({ name, rows: [] });
@@ -88,7 +118,7 @@ describe('the definers of an order without its price', () => {
     );
     expect(
       await call(
-        principalFor('inventory_manager', [E]),
+        await createTestPrincipal('inventory_manager', [E]),
         'app_user',
         sql`select * from app.orders_without_prices(array[${ids}])`,
       ),
