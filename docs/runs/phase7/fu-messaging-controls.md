@@ -156,3 +156,30 @@ One finding blocks the merge (H1). "Confirmed" means reproduced with a probe or 
 | L6 | low, confirmed by reading | `admin.flag.set`, `en.json` `featureFlagSet` | The Activity log says "Feature switched on or off" with `enabled` alone, not which feature. This is the first switch of that command on a screen. | Nobody can read there who turned off calling, only that something was. | Add the key to `auditFields` with words for this one. |
 | L7 | low, confirmed by reading | INCIDENTS §15 | The call bar asks once per company and page, so callers already at work keep **Call** after **Turn off**, and the "turned off" sentence after **Turn on**, until they save a call or reload. Pressing **Call** meanwhile is refused with the right sentence. | After **Turn on** a caller may go on dialling by hand. | Add "ask the callers to reload the page" to step 2 and to "When it is back". |
 | L8 | low, confirmed | `docs/05-database.md` §4 | `app.entity_channels_guard()` is now a definer and reads across the companies; the table of definers does not list it. | The next reviewer finds an unlisted definer with no permission check. | One row, with its reason (a trigger, executable by no role, which answers only the refusal). |
+
+**Checked and found sound**
+- **Consent, hours, DND.** The Low check comes after the opt-out, the window and the approval in `decideSend()`, and can only hold. `calls.call.dial` checks every calling rule before the switch, and the provider is asked after both. The gap is the screen's sentence (M2).
+- **A held message.** It is neither taken nor marked, so it goes at most once: a second delivery after a send answers `skipped`. A failing key-value store fails the delivery, which is tried again. Nothing sends a held one later, as today's rule says; what is missing is telling people (M1, L1).
+- **The restore and a new number.** The guard runs on insert and update, takes a lock per number and then looks again, so two companies cannot both win; the column grants keep the number, company and channel fixed. Denied, wrong-company, happy-path and same-moment tests exist and assert the reasons, and the command is in the agent refusal sweep.
+- **Hostile files.** Refused under every recording type: a page, an archive, a PDF, zeros, `0xff` bytes, bytes after the end, a box larger than the file, an ID3 size past the end. Fifteen megabytes of boxes at the top level or of brands take about 1.5 s and 190 MB, within a delivery. Stickers: an SVG, a JPEG and a 225-megapixel WebP are refused; an animated one keeps one picture. Real `ffmpeg` MP4 (plain, fast start, fragmented), M4A and MP3 files lose their name and place, and the cleaned plain MP4 still decodes.
+- **Who may open one.** The files keep the rule of their chat, opening goes through `openFile`, `media-src` already allows the bucket, and no sound, video or sticker writes `messaging.media.checked`, so none reaches a model.
+- **The template form** calls no one outside, and its action goes through `executeCommand()` with its own key.
+- **INCIDENTS §12 to §15, step by step against the screens' words:** the button and heading names match. Wrong or missing lines are in L5, L7 and M4.
+
+**Run here**, on a new database the journeys had not touched:
+
+| Suite | Result |
+|---|---|
+| `pnpm test:security`, db | 110 files, 3,555 passed |
+| `pnpm test:security`, domain | 180 files, 2,751 passed |
+| `pnpm test:security`, web | 70 files, 755 passed, 3 skipped |
+| Unit tests of the touched folders (domain, contracts, web) | 703 passed, 1 skipped |
+| `pnpm copy-lint` | clean |
+
+So the builder's failures (`alert-counts`, `attendance-review`, and earlier `sync`, `visits` and `reader-parity`) do not appear on a clean database. `check-doc-links.py` finds only the `ORPHAN` of this file.
+
+**Not run or not seen**
+- **No journey was run**: this session cannot sign in to them. I read `channels.spec.ts`, `messages.spec.ts`, `whatsapp-quotes.spec.ts` and `setup/whatsapp.ts`. Their assertions can fail, and they wait on conditions, not on time. The voice note is written straight to `ready`, so no journey takes one through its checks; the web suite does.
+- **No new picture was looked at**: the slice has none, and `whatsapp-templates` and `help-panel` are to be remade. The numbers dialog, the template form and the player have not been seen by this review in light, dark or phone width.
+- Typecheck, whole lint, build and `js-budget`: the builder's results, not repeated.
+- Meta's meaning of each quality event (H1), a real WhatsApp voice note or AMR file, and playing from S3.
