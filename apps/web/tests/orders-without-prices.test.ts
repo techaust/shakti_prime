@@ -10,10 +10,10 @@ import {
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-// The Orders screens, the search and their server actions for whoever sends the goods and reads no
-// lead: what a page hands to the browser is walked for money, as its actions' answers are. The
-// signed-in caller is a stand-in; the pages, the actions and the database are real. The rendered
-// page's own source is read by the journey (`e2e/orders-without-prices.spec.ts`).
+// What the server actions of Orders and the search answer whoever sends the goods and reads no lead,
+// walked for money. The signed-in caller is a stand-in; the actions and the database are real. Which
+// of the reads a page makes is `src/app/(bos)/orders/pages.test.tsx`, and the rendered page's own
+// source is read by the journey (`e2e/orders-without-prices.spec.ts`).
 
 const request = vi.hoisted((): { principal: Principal | undefined } => ({ principal: undefined }));
 
@@ -21,27 +21,11 @@ vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers()),
   cookies: () => Promise.resolve({ get: () => undefined }),
 }));
-vi.mock('next/navigation', () => ({
-  redirect: (url: string) => {
-    throw new Error(`redirect ${url}`);
-  },
-  notFound: () => {
-    throw new Error('not found');
-  },
-  useRouter: () => ({}),
-}));
-vi.mock('next-intl/server', () => ({
-  getTranslations: () => Promise.resolve((key: string) => key),
-}));
 vi.mock('../src/auth/current-principal', () => ({
   ACTIVE_ENTITY_COOKIE: 'entity',
   currentPrincipal: () => Promise.resolve(request.principal),
   currentPrincipalQuietly: () => Promise.resolve(request.principal),
-  currentSession: () =>
-    Promise.resolve({
-      principal: request.principal,
-      access: { entities: [{ entityId: E, entityName: 'Shakti Motor Pumps' }] },
-    }),
+  currentSession: () => Promise.resolve(undefined),
 }));
 
 const E = 2;
@@ -65,8 +49,6 @@ let gm: Principal;
 const { getOrder, getOrderWithoutPrices, listOrders, listOrdersWithoutPrices } =
   await import('../src/actions/orders');
 const { searchPalette } = await import('../src/actions/search');
-const { default: OrdersPage } = await import('../src/app/(bos)/orders/page');
-const { default: OrderPage } = await import('../src/app/(bos)/orders/[entityId]/[orderId]/page');
 
 beforeAll(async () => {
   im = await createTestPrincipal('inventory_manager', [E]);
@@ -129,21 +111,6 @@ function as(who: Principal): void {
   request.principal = who;
 }
 
-/** What a page hands on: every prop of every element of its tree, which is what the browser gets. */
-function propsOf(node: unknown): unknown[] {
-  if (Array.isArray(node)) return node.flatMap(propsOf);
-  if (node === null || typeof node !== 'object') return [node];
-  if ('props' in node && 'type' in node) {
-    return Object.values(node.props as Record<string, unknown>).flatMap(propsOf);
-  }
-  return [node];
-}
-
-const orderPage = (orderId = ids.order, entityId = E) =>
-  OrderPage({ params: Promise.resolve({ entityId: String(entityId), orderId }) });
-const ordersPage = (show?: string) =>
-  OrdersPage({ searchParams: Promise.resolve(show === undefined ? {} : { show }) });
-
 /** The figures, and the ids that lead to the quote and the lead, found in what a caller was given. */
 function leaks(given: unknown): string[] {
   const text = JSON.stringify(given);
@@ -164,41 +131,22 @@ function leaks(given: unknown): string[] {
   ];
 }
 
-describe('the Inventory Manager on Orders', () => {
-  it('is handed the list without a price, and the General Manager the full one', async () => {
+describe('the Inventory Manager’s answers on Orders', () => {
+  it('finds the order in the list and opens it, where the General Manager reads its amounts', async () => {
     as(im);
-    const list = propsOf(await ordersPage());
-    expect(JSON.stringify(list)).toContain(soNo);
-    expect(leaks(list)).toEqual([]);
-    expect(leaks(propsOf(await ordersPage('confirmed')))).toEqual([]);
-
+    expect(await getOrderWithoutPrices({ entityId: E, orderId: ids.order })).toMatchObject({
+      ok: true,
+      data: { soNo, waits: ['payment'], lines: [{ description: `Orders pump ${tag}` }] },
+    });
     as(gm);
-    const full = propsOf(await ordersPage());
-    expect(JSON.stringify(full)).toContain(soNo);
-    expect(leaks(full)).toContainEqual(expect.stringContaining('grandTotal'));
-  });
-
-  it('is handed the page of a quote’s order without a price, and what it waits for', async () => {
-    as(im);
-    const page = propsOf(await orderPage());
-    const text = JSON.stringify(page);
-    expect(text).toContain(soNo);
-    expect(text).toContain(`Orders pump ${tag}`);
-    expect(text).toContain('"waits":["payment"]');
-    expect(leaks(page)).toEqual([]);
-
-    as(gm);
-    const full = leaks(propsOf(await orderPage()));
+    const full = leaks([
+      await listOrders({ q: `W${tag}`, limit: 50 }),
+      await getOrder({ entityId: E, orderId: ids.order }),
+    ]);
+    // The walk sees money where there is some.
     for (const field of ['grandTotal', 'lineTotal', 'quoteId']) {
       expect(full).toContainEqual(expect.stringContaining(field));
     }
-  });
-
-  it('gets the not-found screen for another company’s order of the same customer', async () => {
-    as(im);
-    await expect(orderPage(ids.elsewhere, 1)).rejects.toThrow('not found');
-    await expect(orderPage(ids.elsewhere, E)).rejects.toThrow('not found');
-    await expect(orderPage(newId())).rejects.toThrow('not found');
   });
 
   it('gets no amount from an action, a refusal or the search', async () => {
