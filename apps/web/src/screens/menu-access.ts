@@ -18,6 +18,7 @@ import {
   type MenuEntry,
   type MenuEntryKey,
 } from '../menu';
+import type { KeptMessages } from '../i18n/client-messages';
 import { NAV_ITEMS, type NavItem } from '../nav';
 import { PALETTE_ACTIONS, type PaletteAction, type SearchReach } from './palette';
 
@@ -114,6 +115,31 @@ export function staffSettings(grants: readonly PermissionGrant[]): StaffSettings
     });
     return shown.length === 0 ? [] : [{ key, lines: shown }];
   });
+}
+
+/**
+ * The names a person's own menu, tabs and search box can show, for the messages every staff page
+ * sends (WEB-1): a tele-caller's page carries the names of their eighteen screens, not of ninety.
+ * Whoever reads the Activity log or the feedback of the Help panel is told of any screen by its
+ * name, so they get them all.
+ */
+export function menuWords(grants: readonly PermissionGrant[], menu: StaffMenu): KeptMessages {
+  const entries = [
+    menu.home,
+    ...menu.lines,
+    ...menu.areas.flatMap((area) => area.entries),
+    menu.reports,
+    menu.settings,
+    menu.myWork,
+  ].flatMap((entry) => entry?.key ?? []);
+  const readsOfAny =
+    hasGrant(grants, 'audit.read', 'entity') || hasGrant(grants, 'help.feedback.read', 'entity');
+  return {
+    ...(readsOfAny ? {} : { nav: visibleNav(grants).map((item) => item.label) }),
+    'shell.menu': entries,
+    'shell.menuAreas': menu.areas.map((area) => area.key),
+    'shell.phoneBar': [menu.home.key, ...menu.bar.map((entry) => entry.key), 'menu'],
+  };
 }
 
 /** The actions these grants allow, in palette order. */

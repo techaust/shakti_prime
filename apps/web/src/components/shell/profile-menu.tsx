@@ -119,7 +119,6 @@ export function ProfileItems({
   const t = useTranslations('shell');
   const person = useTranslations('shell.person');
   const themes = useTranslations('theme');
-  const home = useTranslations('auth.home');
   const errors = useTranslations('errors');
   const app = useTranslations('app');
   const refused = (key: ErrorKey, reference?: string) => {
@@ -210,7 +209,7 @@ export function ProfileItems({
         }}
       >
         <SignOutIcon aria-hidden />
-        {home('signOut')}
+        {t('signOut')}
       </DropdownMenuItem>
     </>
   );

@@ -18,7 +18,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['auth', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -173,6 +173,8 @@ export const CLIENT_SCOPES = {
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
+    // The profile page's change of password.
+    'auth',
     'activity',
     // J6: Settings › Checklists.
     'checklists',

@@ -16,7 +16,13 @@ import type { ShellSettings } from '../../components/shell/staff-menu';
 import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
-import { searchReach, staffMenu, staffSettings, visibleActions } from '../../screens/menu-access';
+import {
+  menuWords,
+  searchReach,
+  staffMenu,
+  staffSettings,
+  visibleActions,
+} from '../../screens/menu-access';
 import { expiredSignInPath } from '../../session-gate';
 import { CONTRAST_COOKIE, isHighContrast } from '../../theme';
 
@@ -57,7 +63,7 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   ]);
   return (
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
-    <ClientMessages scope="bos">
+    <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>
       <ThemeSync saved={theme} />
       {contrastStale ? <ContrastSync saved={high} /> : null}
       <AppShell

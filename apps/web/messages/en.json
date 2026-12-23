@@ -1078,10 +1078,7 @@
     },
     "home": {
       "title": "Welcome",
-      "role": "Role: {role}",
-      "companies": "Companies you can see",
-      "allCompanies": "All companies",
-      "signOut": "Sign out"
+      "role": "Role: {role}"
     },
     "changePassword": {
       "title": "Change your password",
@@ -1322,7 +1319,10 @@
     "filters": {
       "clear": "Clear them",
       "tooShort": "Type {least} letters or more to search."
-    }
+    },
+    "companies": "Companies you can see",
+    "signOut": "Sign out",
+    "allCompanies": "All companies"
   },
   "home": {
     "greeting": "Welcome, {name}",

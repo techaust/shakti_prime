@@ -26,7 +26,7 @@ export function CompanyChoices({
   current: CompanyOption | undefined;
   switchTo: (entityId: number | undefined, returnTo: string) => void;
 }) {
-  const t = useTranslations('auth.home');
+  const t = useTranslations('shell');
   const pathname = usePathname();
   const shown = current === undefined ? ALL : String(current.entityId);
 

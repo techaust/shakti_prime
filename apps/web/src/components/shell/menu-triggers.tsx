@@ -18,12 +18,11 @@ export function CompanyTriggerButton({
   current,
   ...props
 }: { current: CompanyOption | undefined } & ButtonProps) {
-  const t = useTranslations('auth.home');
-  const shell = useTranslations('shell');
+  const t = useTranslations('shell');
   return (
     <Button
       variant="ghost"
-      aria-label={shell('companyMenu', { company: current?.label ?? t('allCompanies') })}
+      aria-label={t('companyMenu', { company: current?.label ?? t('allCompanies') })}
       className="max-w-64 min-w-10 shrink-99 justify-start overflow-hidden px-2.5 max-md:px-1.5 [&>span]:min-w-0 [&>span]:justify-start"
       {...props}
     >
