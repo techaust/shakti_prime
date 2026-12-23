@@ -104,4 +104,54 @@ Quotes and serials keep the rules of their own searches, which the suite compare
 - A dispatch is found only by whoever opens its page (`inventory.stock.read` for the company); others find its order. A Field Engineer finds vendors because they read the vendor master today.
 - The volume seed is this spike's own, not `tools/load/seed`, which makes no projects, dispatches or purchase orders.
 
+### 23-12-2026, seat 2: done (cloud worktree, lane 531)
+The box and points 2 to 8 are built. No skill was loaded; the brief names none. No migration was added after the early check.
+
+**Built, by point**
+1. The box searches with `searchRecords()`. With All companies chosen, a person who reads by team is read one company at a time and the answers are joined (`searchRecordsAcross()`), the way `fix/fu-sales-truth` reads the lists. `across-companies.ts` is a byte-for-byte copy of that branch's file, so the two merge cleanly.
+2. Records stand before pages that only contain the letters. A page comes first only when its name, or a word of it, starts with the text. Enter opens the first result (`src/screens/palette.ts`, `packages/ui/src/command-palette.tsx`).
+3. A customer, quote, order, project, dispatch, purchase order and serial open their own page. A team member opens Team members narrowed to their row, with Show everyone. A vendor opens the vendor list with their sheet open.
+4. Everyday words find the screen (`src/screens/palette-words.ts`).
+5. The box's own words say what the person can search. A failed search is said on the screen, above the pages that still match.
+6. After a change of company, a record's address says which company the record belongs to, and offers the list in the company chosen or the way back (`src/actions/record-place.ts`, `src/shell/record-place.ts`, `components/shell/record-elsewhere.tsx`). Only a record the person may read gets that; any other address gets the usual not-found screen. A list keeps its filters and drops those of the company left (`src/screens/company-switch.ts`).
+7. Help, the phone's menu, the switcher, search, notices and the profile menu each fail alone (`components/shell/shell-part.tsx`), with a toast that stays and offers Try again and Close. The three error screens name a reference only when there is one.
+8. The not-found page inside the shell has one main region (`app/(bos)/not-found.tsx`).
+
+**Found on the way**
+- `nav.ts`, the whole menu table, was in every staff page's first load, through the Help button. It is out, which makes the pages about 8 kB lighter (`/price-master` 263.7 to 255.9 kB), and a test now follows the shell's imports so it cannot come back that way. No limit was changed; the lead may want to lower them.
+- The bell is now in the first load. Fetched apart, it lost one press in a phone journey.
+
+**Tests added**
+- Web unit: `palette.test.ts` 172 in all (rewritten, with a case per word and role), `company-switch` 7, `record-place` 6, `found-words` 3, `shell-part` 4, `session-gate` 2 more, the error screens' reference, and the menu's imports.
+- On Postgres: `search-records` 6 more, `admin-lists` 1 more, `queries/record-place` 19, web `record-place` 6, the box's three tests in `actions.test.ts`, and entries in `reader-parity`. ui: palette 2, toast 1.
+- Journeys: `e2e/shell.spec.ts`, 25 tests at three widths.
+- **Fails before the fix:** I ran only the menu's import test against the old code, and it failed. The others were written with the new code and not run on the old.
+
+**Checks**
+- `pnpm test:security` in full, on an empty database, at `5fbd3d8a7`: db 111 files, 3,576 passed. Domain 182 files: 2,799 passed, **1 failed**. Turbo then stopped, so the web suite ran by itself on the same database: 71 files, 757 passed, 3 skipped.
+- The failure was this slice's: `reader-parity` "covers every query the domain exports" lists every exported read, and `searchRecordsAcross` was missing. I added it and `recordIsHere`, and the file passes, 8 of 8. Nothing else changed, and **the whole domain suite was not run again**.
+- `pnpm lint`: exit 0. `pnpm typecheck`: 12 of 12. After the later edits to tests, the edited workspace's typecheck and the edited file's lint, except the last two edits to `shell.spec.ts`, which the full lint covered.
+- Unit tests: contracts 377, db 208, domain 4,255, ui 113, web 1,934 passed and 1 skipped.
+- `pnpm format:check`: "All matched files use Prettier code style!" `pnpm copy-lint`: clean. `pnpm db:docs`: no change.
+- `pnpm build`, then `js-budget`: "Every page is within its budget (137 pages)."
+- `check-doc-links.py`: **fails**, `bad 1`: no document links this run file, as in the early check.
+- Journeys: still to run on a fresh seed; this line is replaced once they have.
+
+**Not proven, or over a limit**
+- **`/leads` is over its 55 kB document limit when the tele-caller has a full page of 50 leads**, on this branch and without it. On the same data the page weighs 58,976 bytes here and 59,011 bytes on the early-check commit `4999f71d5` (gzip).
+- **An Executive's two-letter search is over the brief's 300 ms in one of two measurements:** the 95th percentile of "Ra" was 298 ms and 306 ms in the last run, and 274 ms in the early check. A Sales Team Lead of two companies is at 155 ms on names, villages and digits, and 135 ms on "Ra". The times exclude the server action, network and rendering (`lists.md`, "Records at volume").
+- **The quotes journey lost one press** on "Set price tier" on desktop dark, and passed on its retry. I did not find the cause.
+- **The pictures are not judged.** This VM does not run the pinned Playwright image, and nearly every picture differs by about 1 %, on screens this slice did not touch too. They need the image at integration.
+- **Filters a list keeps outside its address** were not checked. The rule for the address is unit tested, and one journey covers it, on the leads board.
+- A part that fails before the page's toasts have loaded cannot say so, since the toast is fetched too.
+
+**Assumptions, for the lead to confirm**
+- **The everyday words are not in `en.json`**, though the brief says "in the catalogue". They are never shown, and there they would add weight to every page.
+- The profile, the password and the notification settings are found by typing, though they are not in the menu.
+- Pages that only touch on the text wait until the search has answered, so Enter does not open one a moment too early. Letters spread through a name no longer match.
+- The not-found page and the box's record words are made on the server, so no page carries them.
+- A failing part speaks through the toast the app already has, not a new component.
+
+**Edits outside the owned list**, each needed by a point: `packages/ui` (command palette, toast), Team members and Vendors (page and screen), `list-users`, `session-gate.ts`, `actions/auth.ts`, `app/error.tsx`, `global-error`, the Help button, the bell (not the panel's content), the design board, `screens/help.ts`, `screens/notices.ts`, and `copy-lint.config.json` (four new button keys).
+
 ## Review
