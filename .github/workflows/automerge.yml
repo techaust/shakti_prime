@@ -13,10 +13,12 @@ name: Merge on green
 # has moved since, its branch takes main by a merge commit and CI runs again on it. A commit made
 # with this workflow's token starts no `pull_request` run, so that run is started here by hand
 # (`workflow_dispatch` on the branch); a head left with no CI run at all is given one at the next
-# look. A pull request whose CI run failed takes main in the same way once main has moved past the
-# commit that failed, in case main was the cause; when it fails on the main it holds, it is left
-# until main moves again. Each look judges every open pull request, so a look dropped by the concurrency group costs
-# nothing: the next CI completion, the schedule or a look by hand makes the same decisions.
+# look. A pull request whose CI run failed takes main in the same way once main has moved since that
+# run was made, in case main was the cause; when it fails again, it is left until main moves again.
+# A failed Dependabot pull request is left to Dependabot, which stops rebasing it once anyone else
+# pushes to it. Each look judges every open pull request, so a look dropped by the concurrency group
+# costs nothing: the next CI completion, the schedule or a look by hand makes the same decisions.
+# One that cannot be read is named in the run's summary and does not stop the look at the others.
 #
 # A pull request that changes a path the agents' live evals watch (`agent-evals.yml`'s
 # `pull_request` paths: a prompt, a set, the agents' defaults, the model wrapper, an eval script)
@@ -31,7 +33,9 @@ name: Merge on green
 # approved from GitHub's own records (APPROVED_COMMIT below) and judges everything pushed since
 # (PUSH_JUDGE). The approval stands only when that only took main into the branch, without a
 # conflict, for every checks file the pull request changes; otherwise, and at every doubt, the label
-# comes off and the owner reads the pull request again. The files it judges are fetched as data into
+# comes off and the owner reads the pull request again. A record GitHub fails to hand over is no
+# doubt about the change: nothing merges, the label stays and the next look reads it again. What the
+# label does not guard against is in docs/07-security.md §8. The files it judges are fetched as data into
 # the runner's temp folder and only compared and merged by path (`cmp`, `git merge-file`, outside
 # any repository).
 on:
@@ -39,7 +43,8 @@ on:
     workflows: [CI, Agent evals]
     types: [completed]
   # Every 30 minutes, for a pull request labelled `checks-ok` after its run and anything a dropped
-  # look left; each look is one short job (minutes are free while the repository is public).
+  # look left; each look is one short job (minutes are free while the repository is public). GitHub
+  # often starts a schedule hours late, so a look that is waited for is started by hand (below).
   schedule:
     - cron: '7,37 * * * *'
   # The owner looks at one pull request at once, for example right after adding `checks-ok`
@@ -100,10 +105,15 @@ jobs:
           or test("^packages/voice/src/claude-stream\\.ts$");
       # Judges one pull request against the commit CI ran on and answers `merge`, `update`
       # (main moved: take it into the branch and test again) or `skip: <why>`.
-      # $pr: the pull request; $tested: the commit CI ran on; $ci: `passed` or `failed`; $behind:
+      # $pr: the pull request; $tested: the commit CI ran on; $ci: `passed` or `failed`; $moved:
+      # whether main was pushed to since that CI run was made (asked for a failed one only); $behind:
       # the commits of main that commit does not hold. Read from that commit and its merge base with
-      # main: $files: every path that differs (a renamed file both as it was and as it is); $whole:
-      # whether that list is complete; $scripts: the package.json files whose `scripts` differ.
+      # main: $files: every path that differs (a renamed file both as it was and as it is), with
+      # `odd` where either side is no plain file but a link or a submodule; $whole: whether that
+      # list is complete; $scripts: the package.json files whose `scripts` differ.
+      # A link is read as the file it points to, whose later changes nothing here would see, and a
+      # name that is not UTF-8 reaches this workflow with its bytes replaced (U+FFFD), so it cannot
+      # be read back: a person looks at both, with or without the label.
       # Only the owner's pull requests and Dependabot's minor and patch bumps merge; a Dependabot
       # group is minor and patch by .github/dependabot.yml, a single bump needs the same major. A
       # pull request that changes the checks themselves waits for the owner's `checks-ok` label
@@ -122,6 +132,7 @@ jobs:
         ([$files[] | .filename, (.previous_filename // empty)] | map(select(checks_path)))
           + [$scripts[] | "\(.) (scripts)"]
         | unique as $checks
+        | [$files[] | select(.odd) | .filename] as $odd
         | if $pr.state != "OPEN" then "skip: not open"
           elif $pr.isDraft then "skip: draft"
           elif $pr.baseRefName != "main" then "skip: base is \($pr.baseRefName), not main"
@@ -134,11 +145,17 @@ jobs:
             and ($pr.title | test("bump the .+ group"; "i") | not)
             and ($pr | same_major | not) then
             "skip: a major version bump waits for the owner"
+          elif any($pr.headRefName, $files[].filename; contains("\ufffd")) then
+            "skip: a file or branch name that cannot be read back; waits for a person"
+          elif ($odd | length) > 0 then
+            "skip: a link or a submodule in place of a file (\($odd | join(", "))); waits for a person"
           elif ($whole | not) and (labelled("checks-ok") | not) then
             "skip: more files than GitHub lists, so the checks may be among them; waits for the owner's checks-ok label"
           elif ($checks | length) > 0 and (labelled("checks-ok") | not) then
             "skip: changes the checks (\($checks | join(", "))); waits for the owner's checks-ok label"
-          elif $behind > 0 then "update"
+          elif $ci != "passed" and $pr.author.login == "app/dependabot" then
+            "skip: its latest CI run did not pass; a failed Dependabot pull request is left to Dependabot"
+          elif $behind > 0 and ($ci == "passed" or $moved) then "update"
           elif $ci != "passed" then "skip: its latest CI run did not pass, with main as it is now"
           elif $evaled and $evals != "passed" then
             "skip: waits for the agents' live evals (its Agent evals run: \($evals))"
@@ -146,20 +163,34 @@ jobs:
           end
       # The commit the owner approved: the pull request's head when `checks-ok` was last added, from
       # GitHub's own records and never from a commit's dates, which whoever pushes it sets.
-      # Input: the pull request's issue events ({id, event, label, created_at}), then the
+      # `approved` reads the pull request's issue events ({id, event, label, created_at, actor}), then the
       # repository's activity on its branch, newest first ({activity_type, before, after,
       # timestamp}: when GitHub received each push, and the head before and after it). $tested: the
       # head to merge. Prints `approved<TAB><commit>`, or `lapse<TAB><why>` at a doubt:
       # - the label's newest record is not its adding (a label taken off and added again counts from
-      #   the last time), or there is none;
+      #   the last time), or there is none, or the owner's account did not add it;
       # - the pushes do not lead, each from where the one before it ended, from the tested head back
       #   to the one that stood when the label was added;
-      # - a push came within the minute before the label: the owner may have read the head before it;
+      # - a push came within `reading_seconds` before the label: the owner may have read the head
+      #   before it;
       # - since then the branch was force-pushed, deleted or made again, or the pull request was
       #   given another base, so that what the owner read is not what has been pushed onto.
       # A push GitHub received after the label is judged by PUSH_JUDGE.
+      # `add_from` reads the activity alone and prints when a label counts again, in India's time:
+      # `reading_seconds` after the newest push, up to the next whole minute.
+      # reading_seconds: GitHub records when the label was added, not which commit the owner had
+      # open, so a push while the owner reads would count as read. 15 minutes is longer than reading
+      # a change to the checks is expected to take (the lead, 23-12-2026, until the owner decides).
       APPROVED_COMMIT: |
+        def reading_seconds: 900;
         def seconds: fromdateiso8601;
+        def add_from:
+          if length == 0 then empty
+          else
+            (map(.timestamp | seconds) | max) + reading_seconds
+            | (. / 60 | ceil) * 60 + 19800
+            | strftime("%H:%M on %d-%m-%Y")
+          end;
         def approved:
           .[0] as $events
           | .[1] as $pushes
@@ -167,17 +198,19 @@ jobs:
              | sort_by((.created_at | seconds), .id) | last) as $label
           | if $label == null or $label.event != "labeled" then
               "lapse\tGitHub has no record of when checks-ok was added"
+            elif $label.actor != "techaust" then
+              "lapse\tchecks-ok was added by \($label.actor // "an account GitHub does not name"), not by the owner"
             else
               ($label.created_at | seconds) as $added
-              | [$pushes[] | select((.timestamp | seconds) > $added - 60)] as $since
-              | ([$pushes[] | select((.timestamp | seconds) <= $added - 60)] | first) as $stood
+              | [$pushes[] | select((.timestamp | seconds) > $added - reading_seconds)] as $since
+              | ([$pushes[] | select((.timestamp | seconds) <= $added - reading_seconds)] | first) as $stood
               | ($since + [$stood | select(. != null)]) as $chain
               | if any($events[];
                     (.event == "base_ref_changed" or .event == "automatic_base_change_succeeded")
-                    and (.created_at | seconds) > $added - 60) then
+                    and (.created_at | seconds) > $added - reading_seconds) then
                   "lapse\tthe pull request was given another base after checks-ok was added"
                 elif any($since[]; (.timestamp | seconds) <= $added) then
-                  "lapse\ta push reached the branch in the minute before checks-ok was added"
+                  "lapse\ta push reached the branch less than \(reading_seconds / 60) minutes before checks-ok was added"
                 elif any($since[]; .activity_type != "push" and .activity_type != "pr_merge") then
                   "lapse\tthe branch was force-pushed, deleted or made again after checks-ok was added"
                 elif $stood == null or $stood.activity_type == "branch_deletion" then
@@ -188,7 +221,6 @@ jobs:
                 else "approved\t\($stood.after)"
                 end
             end;
-        approved
       # The pull request's own changes at a commit are GitHub's three-dot comparison of the base
       # branch with it, which diffs from their merge base. The approval stands only when, for every
       # file either side's comparison lists (before the push and after it) that is a checks file,
@@ -200,7 +232,8 @@ jobs:
       # the approval. A package.json's `scripts` are merged the same way key by key, so a script
       # main changed is kept and one both sides changed differently ends the approval. So does
       # a commit that cannot be compared, a comparison with no merge base or at GitHub's 300
-      # files, a file that cannot be read or is over the contents API's size limit.
+      # files, a file listed by a comparison and found at none of the commits, and one over the
+      # contents API's size limit.
       # `judged` reads the two comparisons and prints `lapse<TAB><why>`, or a line
       # `checks<TAB><path>` or `scripts<TAB><path>` per file to judge, each path's parts
       # %-encoded, so a name prints on one line and goes into the address as it is
@@ -235,41 +268,47 @@ jobs:
             | if length == 0 then empty else "the scripts \(join(", "))" end
           end;
       # Judges everything pushed since the approved commit as one push from BEFORE (that commit) to
-      # AFTER (the tested head). Its last line is `stands`, or why the approval does not stand.
+      # AFTER (the tested head). Prints `stands`, `lapse<TAB><why the approval does not stand>`, or
+      # `unread<TAB><what GitHub failed to hand over>`, which says nothing about the approval.
       # It runs in a shell of its own, so that nothing around it changes how it fails.
       PUSH_JUDGE: |
         set -Eeuo pipefail
-        lapse() {
+        answer() {
           trap - ERR
-          echo "$1"
+          printf '%s\t%s\n' "$1" "$2"
           exit 0
         }
+        lapse() { answer lapse "$1"; }
+        unread() { answer unread "$1"; }
         # Anything else that fails on the way counts as a push that could not be judged. `set -E`
         # hands the trap to command substitutions too: there it only fails the subshell, so the
         # failure reaches the main shell, whose trap answers once.
         trap 'if [ "$BASHPID" != "$$" ]; then exit 1; fi; lapse "the push could not be judged"' ERR
+        work="${RUNNER_TEMP}/checks-ok"
+        rm -rf "$work"
+        mkdir -p "$work"
+        # Whether the last read failed because GitHub has no such thing, and not on the way.
+        not_found() { grep -q 'HTTP 404' "$work/error"; }
         # The pull request's own changes at a commit: the merge base with the base branch, and
         # every file changed since (GitHub lists at most 300).
         own_changes() {
           gh api "repos/${GH_REPO}/compare/${BASE_REF}...$1" \
             --jq '{merge_base: .merge_base_commit.sha,
-                   files: [.files[]? | {filename, previous_filename}]}'
+                   files: [.files[]? | {filename, previous_filename}]}' 2> "$work/error"
         }
-        work="${RUNNER_TEMP}/checks-ok"
-        rm -rf "$work"
-        mkdir -p "$work"
         # Writes the file at path $1 (%-encoded) and commit $2 to $3, or leaves $3 absent where
-        # the commit has no such file; fails when it cannot be read whole.
+        # the commit has no such file; answers 1 when GitHub does not give it whole and 2 when the
+        # read itself failed.
         fetch() {
           rm -f "$3"
           if gh api "repos/${GH_REPO}/contents/$1?ref=$2" > "$work/response" 2> "$work/error"; then
             jq -e 'type == "object" and .type == "file" and .encoding == "base64"
                    and (.content | type) == "string"' "$work/response" > /dev/null || return 1
             jq -r .content "$work/response" | base64 -d > "$3"
-          elif grep -q 'HTTP 404' "$work/error"; then
+          elif not_found; then
             return 0
           else
-            return 1
+            return 2
           fi
         }
         # Whether two files are the same, an absent one the same only as another absent one.
@@ -307,11 +346,14 @@ jobs:
             echo '{}'
           fi
         }
+        onto=${BASE_REF#refs/heads/}
         if ! before=$(own_changes "$BEFORE"); then
-          lapse "the commit before the push could not be compared with ${BASE_REF}"
+          if not_found; then lapse "the commit before the push could not be compared with ${onto}"; fi
+          unread "the comparison of the commit before the push with ${onto} could not be read"
         fi
         if ! after=$(own_changes "$AFTER"); then
-          lapse "the pushed commit could not be compared with ${BASE_REF}"
+          if not_found; then lapse "the pushed commit could not be compared with ${onto}"; fi
+          unread "the comparison of the pushed commit with ${onto} could not be read"
         fi
         judged=$(printf '%s\n' "$before" "$after" | jq -rs "${CHECKS_PATH} ${OWN_CHECKS} judged")
         base_before=$(jq -r '.merge_base // empty' <<< "$before")
@@ -324,10 +366,19 @@ jobs:
           dir="$work/$n"
           mkdir "$dir"
           for side in "ours $BEFORE" "base $base_before" "theirs $base_after" "pushed $AFTER"; do
-            if ! fetch "$path" "${side#* }" "$dir/${side%% *}"; then
-              lapse "${path} could not be read whole at ${side#* }"
-            fi
+            got=0
+            fetch "$path" "${side#* }" "$dir/${side%% *}" || got=$?
+            case "$got" in
+              0) ;;
+              2) unread "${path} could not be read at ${side#* }" ;;
+              *) lapse "${path} could not be read whole at ${side#* }" ;;
+            esac
           done
+          # A comparison listed it, so it is at one of them: absent at all four means that its
+          # name does not lead back to it, never that the push left it as it was.
+          if [ -z "$(ls -A "$dir")" ]; then
+            lapse "${path} is listed by GitHub and found at none of the commits"
+          fi
           if [ "$kind" = checks ]; then
             if ! merge "$dir/ours" "$dir/base" "$dir/theirs" "$dir/merged"; then
               lapse "taking main into the branch conflicts in ${path}"
@@ -377,24 +428,50 @@ jobs:
         run: |
           set -euo pipefail
           main_sha() { gh api "repos/${GH_REPO}/git/ref/heads/main" --jq .object.sha; }
-          main=$(main_sha)
           status=0
           say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          # A pull request that cannot be read is named and left to the next look, whatever failed; the
+          # look goes on to the others and ends as failed.
+          unread() {
+            say "Pull request $1: skip: $2; the next look tries again."
+            status=1
+          }
+          # A path or a branch's name as part of an address: each of its parts %-encoded, since a
+          # name may hold `%`, `?` or `#`, which would make the address another one's.
+          address() { jq -rn --arg name "$1" '$name | split("/") | map(@uri) | join("/")'; }
+          # What the rule and the last read before anything is done know of a pull request.
+          details() {
+            gh pr view "$1" --json number,state,isDraft,baseRefName,isCrossRepository,labels,headRefOid,headRefName,author,title
+          }
 
           # The state of the latest CI run on a commit, started by a pull request or by this
-          # workflow: none, running, passed or failed. A run GitHub holds for a person's
-          # "Approve and run" (conclusion action_required, as the pull_request run of this
-          # workflow's own catch-up commit is) never ran, so it is passed over and the run this
-          # workflow started on the same commit decides.
-          # G6: `run_state <sha> agent-evals.yml` reads the `Agent evals` runs the same way.
+          # workflow (none, running, passed or failed), then a tab and the time it was made. A run
+          # GitHub holds for a person's "Approve and run" (conclusion action_required, as the
+          # pull_request run of this workflow's own catch-up commit is) never ran, so it is passed over
+          # and the run this workflow started on the same commit decides. Otherwise a pull_request
+          # run of CI decides before a started one, whichever GitHub lists first: it is the only one
+          # the ruleset counts.
+          # G6: `run_state <sha> agent-evals.yml` reads the `Agent evals` runs, the latest deciding.
           run_state() {
+            local first='map(select(.event == "pull_request")) + .'
+            if [ "${2:-ci.yml}" != ci.yml ]; then first=.; fi
             gh api "repos/${GH_REPO}/actions/workflows/${2:-ci.yml}/runs?head_sha=$1&per_page=20" --jq \
               '[.workflow_runs[] | select(.event == "pull_request" or .event == "workflow_dispatch")
-                | select(.conclusion != "action_required")]
+                | select(.conclusion != "action_required")] | '"$first"'
                | if length == 0 then "none"
-                 else first | if .status != "completed" then "running"
-                   elif .conclusion == "success" then "passed" else "failed" end
+                 else first | (if .status != "completed" then "running"
+                   elif .conclusion == "success" then "passed" else "failed" end)
+                   + "\t" + .created_at
                  end'
+          }
+
+          # Whether main was pushed to since a time, from GitHub's own record of its pushes.
+          main_moved() {
+            local newest
+            newest=$(gh api -X GET "repos/${GH_REPO}/activity" -f ref=refs/heads/main -f per_page=1 \
+              --jq '.[0].timestamp') || return 1
+            jq -n --arg newest "$newest" --arg since "$1" \
+              '($newest | fromdateiso8601) >= ($since | fromdateiso8601)'
           }
 
           # Every path that differs between two commits, from their own trees, as MERGE_RULE's $files
@@ -409,23 +486,40 @@ jobs:
             done
             jq -cs '.[0].paths as $from | .[1].paths as $to
               | {whole: all(.[]; .truncated == false),
-                 files: [$from + $to | keys[] | select($from[.] != $to[.]) | {filename: .}]}' <<< "$trees"
+                 files: [$from + $to | keys[] | select($from[.] != $to[.])
+                   | {filename: ., odd: any($from[.], $to[.]; . != null and (startswith("100") | not))}]}' \
+              <<< "$trees"
           }
 
-          # The `scripts` of a package.json at a commit. Where the file is not there, or cannot be
-          # read, the answer names the commit, so it is never the same as another commit's.
+          # The `scripts` of a package.json (its path %-encoded) at a commit. Where the file is not
+          # there, or is not one JSON object GitHub gives whole, the answer names the commit, so it
+          # is never the same as another commit's. Fails when the read itself failed.
           scripts_at() {
-            gh api "repos/${GH_REPO}/contents/$1?ref=$2" --jq .content 2> /dev/null \
-              | base64 -d 2> /dev/null | jq -c '.scripts // {}' 2> /dev/null || echo "none at $2"
+            local answer
+            if answer=$(gh api "repos/${GH_REPO}/contents/$1?ref=$2" 2> "$RUNNER_TEMP/error"); then
+              jq -r 'select(.type == "file" and .encoding == "base64") | .content' <<< "$answer" \
+                | base64 -d 2> /dev/null \
+                | jq -cs 'if length == 1 and (.[0] | type) == "object" then .[0].scripts // {}
+                          else error("not one object") end' 2> /dev/null || echo "none at $2"
+            elif grep -q 'HTTP 404' "$RUNNER_TEMP/error"; then
+              echo "none at $2"
+            else
+              return 1
+            fi
           }
 
-          # Starts CI on a branch; a commit made with this workflow's token starts none itself.
+          # Starts CI on a branch; a commit made with this workflow's token starts none itself. A
+          # look finds a pull request's head with no run and starts one, but never looks at main's.
           start_ci() {
             if gh workflow run ci.yml --ref "$1"; then
               say "Started CI on $1; its success brings a look here."
+              return
+            fi
+            status=1
+            if [ "$1" = main ]; then
+              say "Could not start CI on main; start it by hand (slice-integration, section 8)."
             else
               say "Could not start CI on $1; the next look starts it."
-              status=1
             fi
           }
 
@@ -452,86 +546,138 @@ jobs:
           }
 
           # Whether the owner's checks-ok on a pull request covers the tested commit: prints
-          # `stands`, or why it does not. A record that cannot be read is a doubt.
+          # `stands`, `lapse<TAB><why not, and when to add the label again>`, or
+          # `unread<TAB><what GitHub failed to hand over>`.
           approval() {
-            local number=$1 branch=$2 tested=$3 events pushes approved
+            local number=$1 branch=$2 tested=$3 events pushes answer from
             if ! events=$(gh api --paginate "repos/${GH_REPO}/issues/${number}/events?per_page=100" \
-              --jq '[.[] | {id, event, label: .label.name, created_at}]' | jq -cs 'add // []'); then
-              echo "GitHub's record of checks-ok could not be read"
+              --jq '[.[] | {id, event, label: .label.name, created_at, actor: .actor.login}]' \
+              | jq -cs 'add // []'); then
+              printf 'unread\t%s\n' "GitHub's record of checks-ok could not be read"
               return
             fi
             if ! pushes=$(gh api --paginate -X GET "repos/${GH_REPO}/activity" \
               -f "ref=refs/heads/${branch}" -f per_page=100 \
               --jq '[.[] | {activity_type, before, after, timestamp}]' | jq -cs 'add // []'); then
-              echo "GitHub's records of the pushes could not be read"
+              printf 'unread\t%s\n' "GitHub's records of the pushes could not be read"
               return
             fi
-            if ! approved=$(printf '%s\n' "$events" "$pushes" \
-              | jq -rs --arg tested "$tested" "$APPROVED_COMMIT"); then
-              echo "GitHub's records of checks-ok and the pushes could not be read"
-              return
+            if ! answer=$(printf '%s\n' "$events" "$pushes" \
+              | jq -rs --arg tested "$tested" "$APPROVED_COMMIT approved"); then
+              answer=$'lapse\t'"GitHub's records of checks-ok and the pushes do not read as records"
             fi
-            case "$approved" in
-              "approved"$'\t'"$tested") echo stands ;;
-              "approved"$'\t'*)
-                BASE_REF=main BEFORE=${approved#*$'\t'} AFTER=$tested bash -c "$PUSH_JUDGE" \
-                  || echo "the push could not be judged"
+            case "$answer" in
+              approved$'\t'"$tested") answer=stands ;;
+              approved$'\t'*)
+                # The branch by its full name: a tag may be called main too.
+                answer=$(BASE_REF=refs/heads/main BEFORE=${answer#*$'\t'} AFTER=$tested \
+                  bash -c "$PUSH_JUDGE") || answer=$'lapse\tthe push could not be judged'
                 ;;
-              *) echo "${approved#*$'\t'}" ;;
+            esac
+            case "$answer" in
+              stands | unread$'\t'*) echo "$answer" ;;
+              *)
+                from=$(jq -r "$APPROVED_COMMIT add_from" <<< "$pushes" 2> /dev/null) || from=''
+                echo "${answer}; checks-ok taken off. The owner reads the pull request again and then adds checks-ok${from:+, no earlier than ${from} (India time); a further push moves that time}."
+                ;;
             esac
           }
 
           judge() {
-            local number=$1 tested=$2 ci=$3 pr changed files whole compared behind base path scripts
-            local decision branch head evaled evals unlabelled verdict
-            pr=$(gh pr view "$number" --json number,state,isDraft,baseRefName,isCrossRepository,labels,headRefOid,headRefName,author,title)
-            compared=$(gh api "repos/${GH_REPO}/compare/${main}...${tested}" \
-              --jq '{behind: .behind_by, base: .merge_base_commit.sha}')
+            local number=$1 tested=$2 ci=$3 made=$4 pr changed files whole compared behind base path
+            local was is moved scripts decision branch now head evaled evals unlabelled verdict why
+            if ! pr=$(details "$number"); then
+              unread "$number" "its details could not be read"
+              return
+            fi
+            if ! compared=$(gh api "repos/${GH_REPO}/compare/${main}...${tested}" \
+              --jq '{behind: .behind_by, base: .merge_base_commit.sha}'); then
+              unread "$number" "it could not be compared with main (a branch that shares no commit with main never can be)"
+              return
+            fi
             behind=$(jq -r .behind <<< "$compared")
             base=$(jq -r .base <<< "$compared")
-            changed=$(changed_between "$base" "$tested")
+            if ! changed=$(changed_between "$base" "$tested"); then
+              unread "$number" "its files could not be read"
+              return
+            fi
             files=$(jq -c .files <<< "$changed")
             whole=$(jq -c .whole <<< "$changed")
             scripts='[]'
             while IFS= read -r path; do
               [ -n "$path" ] || continue
-              if [ "$(scripts_at "$path" "$base")" != "$(scripts_at "$path" "$tested")" ]; then
+              if ! was=$(scripts_at "$path" "$base") || ! is=$(scripts_at "$path" "$tested"); then
+                unread "$number" "the scripts of ${path} could not be read"
+                return
+              fi
+              if [ "$was" != "$is" ]; then
                 scripts=$(jq -c --arg p "$path" '. + [$p]' <<< "$scripts")
               fi
-            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"))' <<< "$files")
+            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"))
+              | split("/") | map(@uri) | join("/")' <<< "$files")
+            moved=false
+            if [ "$ci" = failed ] && ! moved=$(main_moved "$made"); then
+              unread "$number" "GitHub's record of the pushes to main could not be read"
+              return
+            fi
             # The list comes in as input, since a long one does not fit in an argument.
             evaled=$(jq -n "input as \$files | $EVAL_PATHS" <<< "$files")
             evals=none
-            if [ "$evaled" = true ]; then evals=$(run_state "$tested" agent-evals.yml); fi
+            if [ "$evaled" = true ] && ! evals=$(run_state "$tested" agent-evals.yml); then
+              unread "$number" "its Agent evals runs could not be read"
+              return
+            fi
+            evals=${evals%%$'\t'*}
             decide() {
               jq -n -r --argjson pr "$1" --argjson scripts "$scripts" \
-                --argjson whole "$whole" --arg tested "$tested" --arg ci "$ci" --argjson behind "$behind" \
-                --argjson evaled "$evaled" --arg evals "$evals" \
+                --argjson whole "$whole" --arg tested "$tested" --arg ci "$ci" --argjson moved "$moved" \
+                --argjson behind "$behind" --argjson evaled "$evaled" --arg evals "$evals" \
                 "$CHECKS_PATH input as \$files | $MERGE_RULE" <<< "$files"
             }
-            decision=$(decide "$pr")
-            branch=$(jq -r .headRefName <<< "$pr")
             # Where the rule would answer otherwise without checks-ok, the label is what lets the
             # pull request through, so the approval must stand for the tested commit.
-            unlabelled=$(decide "$(jq -c '.labels |= map(select(.name != "checks-ok"))' <<< "$pr")")
+            if ! decision=$(decide "$pr") \
+              || ! unlabelled=$(decide "$(jq -c '.labels |= map(select(.name != "checks-ok"))' <<< "$pr")"); then
+              unread "$number" "the merge rule could not be applied to it"
+              return
+            fi
+            branch=$(jq -r .headRefName <<< "$pr")
             verdict=stands
             if [ "$decision" != "$unlabelled" ]; then
               verdict=$(approval "$number" "$branch" "$tested")
             fi
-            # Nothing is done for a head that moved while it was judged, a label's removal included.
-            head=$(gh pr view "$number" --json headRefOid --jq .headRefOid)
-            if [ "$head" != "$tested" ]; then
-              say "Pull request ${number} on ${branch} at ${tested}: skip: the branch moved to ${head} during this look"
+            # Nothing is done, a label's removal included, for a pull request that changed while it was
+            # judged: its head, its labels (`hold` added, `checks-ok` taken off), its base or anything
+            # else the rule reads.
+            if ! now=$(details "$number"); then
+              unread "$number" "its details could not be read again"
               return
             fi
-            if [ "$verdict" != stands ]; then
-              say "Pull request ${number} on ${branch} at ${tested}: skip: ${verdict//[$'\r\n']/ }; checks-ok taken off for the owner to read it again."
-              if ! gh pr edit "$number" --remove-label checks-ok; then
-                say "Pull request ${number}: checks-ok could not be taken off; it does not count."
+            if [ "$now" != "$pr" ]; then
+              head=$(jq -r .headRefOid <<< "$now")
+              why="the pull request changed during this look"
+              if [ "$head" != "$tested" ]; then why="the branch moved to ${head} during this look"; fi
+              say "Pull request ${number} on ${branch} at ${tested}: skip: ${why}"
+              return
+            fi
+            why=${verdict#*$'\t'}
+            why=${why//[$'\t\r\n']/ }
+            case "$verdict" in
+              stands) ;;
+              unread$'\t'*)
+                say "Pull request ${number} on ${branch} at ${tested}: skip: ${why}; checks-ok stays on and the next look tries again."
                 status=1
-              fi
-              return
-            fi
+                return
+                ;;
+              *)
+                say "Pull request ${number} on ${branch} at ${tested}: skip: ${why}"
+                if ! gh pr edit "$number" --remove-label checks-ok; then
+                  say "Pull request ${number}: checks-ok could not be taken off; it does not count."
+                  status=1
+                fi
+                return
+                ;;
+            esac
             say "Pull request ${number} on ${branch} at ${tested}: ${decision}"
             case "$decision" in
               merge)
@@ -544,13 +690,18 @@ jobs:
                   return
                 fi
                 say "Merged pull request ${number}."
-                if ! gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${branch}"; then
+                if ! path=$(address "$branch") \
+                  || ! gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${path}"; then
                   say "Could not delete ${branch}; delete it by hand."
                   status=1
                 fi
                 # A merge made with this workflow's token starts no push run, so CI is started on main here.
                 start_ci main
-                main=$(main_sha)
+                # The pull requests after this one are judged against the main it made.
+                if ! main=$(main_sha); then
+                  say "main could not be read after the merge; the next look goes on with the other pull requests."
+                  exit 1
+                fi
                 ;;
               update)
                 # GitHub merges main into the branch in the background; the expected head stops it
@@ -564,7 +715,7 @@ jobs:
                 fi
                 head=$tested
                 for _ in $(seq 1 30); do
-                  head=$(gh pr view "$number" --json headRefOid --jq .headRefOid)
+                  head=$(gh pr view "$number" --json headRefOid --jq .headRefOid) || head=$tested
                   [ "$head" != "$tested" ] && break
                   sleep 2
                 done
@@ -576,34 +727,48 @@ jobs:
                 say "Took main into ${branch} (now ${head})."
                 start_ci "$branch"
                 # A commit made with this workflow's token starts no `pull_request` run of the
-                # agents' live evals either.
-                if [ "$evaled" = true ]; then start_evals "$branch"; fi
+                # agents' live evals either. They cost money, so a pull request whose CI run failed
+                # is given them only once CI passes (the case below, at a later look).
+                if [ "$evaled" = true ] && [ "$ci" = passed ]; then start_evals "$branch"; fi
                 ;;
               "skip: waits for the agents' live evals (its Agent evals run: none)")
-                # A head with no live eval run at all (one this workflow made, whose start failed)
-                # is given one, as a head with no CI run is.
+                # A head with no live eval run at all (one this workflow made, whose start failed or
+                # waited for CI) is given one, as a head with no CI run is.
                 start_evals "$branch"
                 ;;
             esac
           }
 
+          if ! main=$(main_sha); then
+            say "main could not be read; the next look tries again."
+            exit 1
+          fi
           if [ -n "$ONE_PULL_REQUEST" ]; then
             if ! [[ "$ONE_PULL_REQUEST" =~ ^[0-9]+$ ]]; then
               echo "Name the pull request by its number, such as 172."
               exit 1
             fi
             numbers=$ONE_PULL_REQUEST
-          else
-            numbers=$(gh pr list --state open --base main --json number,isCrossRepository,isDraft \
-              --jq '.[] | select((.isCrossRepository or .isDraft) | not) | .number')
+          elif ! numbers=$(gh pr list --state open --base main --limit 200 \
+            --json number,isCrossRepository,isDraft \
+            --jq '.[] | select((.isCrossRepository or .isDraft) | not) | .number'); then
+            say "The open pull requests could not be listed; the next look tries again."
+            exit 1
           fi
           for number in $numbers; do
-            view=$(gh pr view "$number" --json headRefOid,headRefName,isCrossRepository,isDraft,state)
+            if ! view=$(gh pr view "$number" --json headRefOid,headRefName,isCrossRepository,isDraft,state); then
+              unread "$number" "its details could not be read"
+              continue
+            fi
             head=$(jq -r .headRefOid <<< "$view")
             branch=$(jq -r .headRefName <<< "$view")
-            ci=$(run_state "$head")
+            if ! answer=$(run_state "$head"); then
+              unread "$number" "its CI runs could not be read"
+              continue
+            fi
+            ci=${answer%%$'\t'*}
             case "$ci" in
-              passed | failed) judge "$number" "$head" "$ci" ;;
+              passed | failed) judge "$number" "$head" "$ci" "${answer#*$'\t'}" ;;
               running) say "Pull request ${number} at ${head}: skip: its CI run has not finished" ;;
               none)
                 # A head this workflow made (taking main in) whose CI did not start, or not yet.

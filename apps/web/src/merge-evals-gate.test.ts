@@ -116,6 +116,9 @@ function decide(scene: {
     'tested',
     TESTED,
     '--argjson',
+    'moved',
+    'false',
+    '--argjson',
     'behind',
     String(scene.behind ?? 0),
     '--argjson',
@@ -217,7 +220,9 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
   it('starts the live evals when it takes main into such a branch, and on a head with none', () => {
     const step = block(AUTOMERGE, 'run:');
     expect(step).toContain('gh workflow run agent-evals.yml --ref "$1"');
-    expect(step).toContain('if [ "$evaled" = true ]; then start_evals "$branch"; fi');
+    expect(step).toContain(
+      'if [ "$evaled" = true ] && [ "$ci" = passed ]; then start_evals "$branch"; fi',
+    );
     expect(step).toContain(`"skip: waits for the agents' live evals (its Agent evals run: none)")`);
     expect(AUTOMERGE).toContain('workflows: [CI, Agent evals]');
   });
