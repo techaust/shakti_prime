@@ -65,7 +65,7 @@ All four points are built. The reports below are the stages before; where they d
 | `db:docs`, `machines:docs` | no change left |
 | `check-doc-links.py` | one finding: no document links this run file yet; the list of runs is the lead's |
 
-- **The new hubs journey passes in all three projects** (4.7, 5.0 and 4.2 s). The five hub cases and the valuation case that failed after the suite pass here with the same build and the same specs. The one thing that differed was the database, so the rows the suite left were the cause of those failures.
+- **The new hubs journey passes in all three projects** (4.7, 5.0 and 4.2 s). The five hub cases and the valuation case that failed after the suite pass here with the same build and the same specs. Two things differed: the database, and the projects running one at a time instead of together. The valuation case failed on a row the suite had made, seen in its error. For the hub cases, 54,617 bins on the page is the likely cause and not one tested apart; the new one had also failed when run alone on that database.
 - The three projects shared the database and no case failed for rows an earlier project made.
 - The skipped cases are the specs' own per-project conditions (labels and guides are printed in `desktop-light` only, one top bar case is the phone's); this slice adds none.
 - Pictures were not compared (`--ignore-snapshots`) and none was written.
