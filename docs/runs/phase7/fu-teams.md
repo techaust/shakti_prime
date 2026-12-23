@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice confirmed by the lead, 23-12-2026 |
-| Next step | the build lane, to the early check |
+| State | built to the early check by seat 4, 23-12-2026 |
+| Next step | the lead reads the early check; then the forms, the page, points 8 and 9 and the journeys |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
@@ -215,5 +215,84 @@ None of these holds up the build.
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 4 (cloud, Opus 5.6 at high): the early check
+
+**Points 1, 2, 4, 5 and 10, the command half of 3 and the function of 6 are built, with their tests and the measure.** The forms, the Teams page, the sentences of point 8, the set-up documents of point 9 and the journeys are not started; they follow the lead's reading. The one failure of the last whole security run is the aged local database's, shown below.
+
+**Taken in:** `origin/fix/fu-page-weight` at `bf0f08f61` (`34b796227`; `main` `fcae5097c` is in it) and `origin/fix/fu-group-writes` at `e0435d6eb` (`be6e5d279`), its migration moved to `0422_fu_group_writes`. Fetched again before this report: page-weight and `main` had not moved; group-writes had moved to `b02a80319` by its two review notes alone, no code, and is taken in. This slice redefines no function or policy of 0422. Its three trigger functions run with the caller's own rights, so none is a definer the shared-writes lists would miss (finding 1 of that review), and the three commands stand in `shared-write-commands.ts`.
+
+**What was built**
+
+| Point | What | Where |
+|---|---|---|
+| 1 | One live team of a company to a name, whatever its capitals or outer spaces (`teams_live_name_unique`). A role's team is a live one of its company, or of no company, or none (a trigger that also locks the team) | `packages/db/src/schema/teams.ts`, `0423_fu_teams.sql`, `0424_fu_teams_rls.sql` |
+| 2 | `admin.team.create`, `admin.team.rename`, `admin.team.archive`: `admin.users.write` at all, people only, the team's company in the request; audit row, an event with no name in it, a catalogue sentence for each refusal | `packages/domain/src/commands/admin/teams.ts`, `packages/contracts/src/commands/admin/teams.ts`, `events/catalogue.ts`, `en.json` |
+| 3 | A change of role that says nothing of the team keeps it; `null` takes it away. The team is read under a lock | `commands/admin/shared.ts`, `set-user-roles.ts`, `invite-user.ts` |
+| 4 | `app.move_work_to_team()`, called by `admin.user.role.set` for every company of the save. A change of team alone keeps `updated_at` and `updated_by` on all four tables | `0424_fu_teams_rls.sql`, `packages/domain/src/crm/hold-team.ts` |
+| 5 | Archive refused while anybody is in the team, suspended and invited included; the refusal carries how many (`details.people`) | as 1 and 2 |
+| 6 | `needsTeam(grants)` | `packages/domain/src/auth/needs-team.ts` |
+| 10 | A review with no team lead goes to the General Manager who has served longest, else the Executive; the task carries `routed_reason`, and the customer's page says "No team lead could review this, so it came to a manager." | `0424_fu_teams_rls.sql`, `record-sizing.ts`, `account-screen.tsx` |
+
+DATABASE, SECURITY §3.3, PRD SAL-04's line and phase1 §6.7 say what the code now does; `docs/data` is regenerated.
+
+**Tests added: 29 cases, and five in `sizing.test.ts` rewritten or new**
+- `packages/domain/tests/commands/teams.test.ts` (17): the commands by role and company, an agent and a voice session, two people asking for a name at once, archiving against somebody joining in both orders, the team kept or taken away, the work in every case of the brief, a lead given while the team changes in both orders, what the old, the new and another company's team lead read, a target for a caller put in a team by the commands alone.
+- `packages/db/tests/security/teams.test.ts` (8): the same rules by SQL, and who may call the definer.
+- `needs-team.test.ts`, unit (3) and on Postgres (1). The second holds the list of left-out permissions to the database's own rules.
+- `sizing.test.ts`: a team with no lead, no team, a suspended lead and the lead as recorder each go to the General Manager; with no General Manager to the Executive; with only the recorder left, to nobody.
+- One pair in `enum-sync.test.ts`; the refusal sweeps have inputs for the three commands.
+- **The new team lead does read the caller's own earlier targets**, and the old one no longer does.
+
+Creating and changing a team by SQL as every other role is held by `write-policies.test.ts` and `shared-writes.test.ts`, which were there.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, second run | db 3714 passed (113 files); domain 2823 passed (183 files); web 793 passed, 3 skipped, **1 failed** |
+| The failure: `apps/web/tests/sync.test.ts`, "pages a round" | Fails again alone. The test pulls 3 records a page and gives up at 99 pages; two whole runs left 420 active stocked items here. With 300 of them set inactive by SQL the file passed, 15 of 15; they were set back. Nothing here touches sync. A fresh database should pass it, which CI will show |
+| The first whole run | db green; domain 1 failed (`targets.test.ts` read a team's exact name, now mended); web did not start |
+| `pnpm test` | 12 of 12 tasks; domain 4275, web 1910, contracts 378, db 208 |
+| `pnpm lint`, `pnpm typecheck` | clean; 12 of 12 |
+| `pnpm build`, `js-budget` | built; every page within its budget (137 pages) |
+| `pnpm format:check`, `pnpm copy-lint`, `pnpm db:generate` | clean; clean; no schema changes |
+| `check-doc-links.py` | two orphans, this run file and fu-group-writes' |
+
+**5,000 leads on one person** (`packages/domain/tests/spike/team-move-explain.ts`): 5,000 leads and customers, 2,000 open tasks and 500 open inbox items, among 20,000 leads of twenty colleagues.
+
+| The whole command | Time | Moved |
+|---|---|---|
+| From no team to one | 584 ms | 5,000 leads, 5,000 customers, 2,000 tasks, 500 inbox items |
+| From one team to another | 541 ms | the same |
+| The same team again | 25 ms | nothing |
+
+| Statement, `EXPLAIN (ANALYZE, BUFFERS)` | Index | Time |
+|---|---|---|
+| Inbox items | `inbox_items_assignee_open_idx` | 19 ms |
+| Leads held in order of id | `opportunities_entity_owner_idx` | 4 ms |
+| Leads | `opportunities_entity_owner_idx` | 256 ms, of which its triggers 117 ms |
+| Tasks | `tasks_assignee_state_due_idx` | 57 ms |
+| Customers | `account_entities_entity_owner_idx`, and one read through `accounts` for erased ones (1.9 ms at 25,217) | 120 ms |
+
+No new index is needed. One run each on this VM; the command was timed with the audit and event sinks in memory.
+
+**Decisions the brief did not settle**
+1. **Work given at the same moment.** Assigning a lead, giving a task and the agent's handover hold a shared advisory lock on the person, and the change of team an exclusive one, so both orders end in the new team. **Not covered:** a lead the person adds themselves in a request already on its way, incoming leads and missed calls. Such work keeps the old team until the person's roles are saved again, which mends it (tested for the first).
+2. **People who have left** do not hold a team back from being archived: they take no role again, so nobody could move them out.
+3. **Erased customers** keep their team, as erased leads do.
+4. **`needsTeam()` also leaves out** `crm.lead.merge`, `reports.read`, `reports.export` and `knowledge.ask`: no rule in the database reads them through the team. Of the seeded roles only the Sales Team Lead needs one.
+5. **The review is never the recorder's.** If the only Executive recorded the sizing and nobody else is there, no review opens. The task carries the reviewer's own team.
+6. **An empty team can still change company by SQL,** as fu-group-writes' test expects; no command does it.
+7. **The number in the archive refusal** is in the error's details. An action's answer carries no counts, so the page has to read it from its list, or the answer has to grow: for the screens.
+8. Test teams made by `createTestTeam()` carry a tag in their name, so the suites can run twice on one database.
+
+**Uncertain or unfinished**
+- **The migrations have not run from an empty database in one go.** 0423 and 0424 ran on one at 0422 with the seed. After a mend in 0424 I undid both by hand and ran them again from the files.
+- The line on the customer's page has no web test of its own, and no journey has run.
+- DATABASE names 0423 and 0424 in its rows, for the lead's renumbering.
+- The slot's database is aged by two whole runs. **The journeys need a fresh one before the next part.**
+
+**Skills loaded:** `add-command`, `add-table`. No server was started.
 
 ## Review
