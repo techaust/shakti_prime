@@ -248,4 +248,8 @@ Every read is tested for each role that holds its right, for one that does not, 
 
 The whole of CI runs on this branch's tip on GitHub, each suite on an empty database of its own: no fresh database is needed here. Write the report of the early check now (`report: vs-leads early check`), with what you measured; the lead adds the run's result. If the run finds something, a short fix lane follows.
 
+### 24-12-2026, the lead's answers to the early check
+
+Read, and very good: the page of fifty leads weighed for the first time, and under its limit without anything taken from a person. Every assumption stands. **Question 1: yes, a slice of its own, now and by you:** `fu-error-words`. The failure of the run is `main`'s own test, and seat 20 mends it. The screens wait for `vs-shell`; `vs-customers` opens on this branch's names.
+
 ## Review
