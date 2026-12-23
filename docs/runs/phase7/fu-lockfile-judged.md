@@ -5,7 +5,7 @@
 | Branch | `fix/fu-lockfile-judged` on GitHub, from `fix/fu-close-out-ci` at `c4cbd0177` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high |
+| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high; fix round by seat 10 (lane 731), Opus 5.6 at high |
 | State | built, every check run; two questions for the owner in the report |
 | Next step | the review, then the owner's `checks-ok` |
 
@@ -307,6 +307,68 @@ Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none (the bri
 **For the owner, through the lead** (the brief's two questions, not answered here)
 1. The decision of 13-10-2026 names what waits for `checks-ok`, and this adds one more kind. The label on this slice's pull request can be the yes, with a line in DECISIONS by the lead. Is that enough?
 2. Is it acceptable that one more registry package inside another package's entry, at a plain version with its integrity, merges on green with no label (SECURITY §8)? Recommended in the brief: yes, as every added dependency does today.
+
+### 23-12-2026, seat 10 (lane 731): the fix round after the two reviews
+Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none. Every finding of both reviews is applied but seat 3's 9, a follow-up by the lead's word, and seat 3's 2 is applied only as far as the lead bounds it: **the point to read is under "To decide" below.** `main` is taken in twice, at `e5d2ea37d` before the work and at `e3b147768` before the final checks, both without a conflict; it changed neither the workflow, its test nor the lockfile. `CHECKS_PATH`, `PACKAGE_KEYS`, `EVAL_PATHS` and `APPROVED_COMMIT` are byte for byte `main`'s, and the reader reads `main`'s present lockfile whole: the 31 names of before and today's 10 peer pairs.
+
+**Seat 4's findings**
+
+| # | What was built |
+|---|---|
+| 1, high | `LOCK_KEYS` lists "`vitest` brings `vite`", as the review proposes. Marked optional counts only as pnpm writes it (`optional: true`); the two fields that name peers are plain only in pnpm's own form, since pnpm took `peerDependencies: {evil: '*'}` on one line too |
+| 2 | One rule in `plain`: a name in the scope `@jsr`, in any capitals, is listed as an entry, a snapshot, a dependency and an alias's package |
+| 3 | In a document before the last, only `pnpm` and `@pnpm/exe.…` are plain, each only at the version `pnpm` has there |
+| 4 | A dependency with no snapshot in its own document is listed; the words in SECURITY |
+| 5 | With seat 3's 1 |
+
+**Seat 3's findings**
+
+| # | What was built |
+|---|---|
+| 1 | A deprecation of several lines is one plain field, in each of the five forms pnpm wrote for it (`\|-`, `\|`, `\|+`, `\|2-` and with gaps), only under `deprecated` of a package. A value may start with any character YAML gives no meaning to, and an `engines` name may hold what pnpm wrote unquoted. The reader names the line; the comment says when a form can be new |
+| 2 | A lockfile that cannot be read keeps the label only where the clean merge equals the pushed file **and** that is `main`'s file, byte for byte |
+| 3 | 60 seconds of their own for both tests, as `handover.test.ts` has |
+| 4 | "it is new", "it is deleted", "it holds a line pnpm does not write (line 12)", with "where it comes from main," before it when only `main`'s side is unreadable; "it cannot be read whole" only for an answer that is not the blob's. slice-integration §8 says what to do at each |
+| 5 | "(new)", "(changed)" or "(gone)" with each name, before and after the label |
+| 6 | SECURITY §8, together with seat 4's 4 |
+| 7 | `sha1sum` over git's own header. The tests' stand-in for `git` now answers `hash-object` as Git 3 would, so every look shows that the name does not hang on it |
+| 8 | An empty name is shown as `?`, and only an empty list is no change |
+| 9 | **Follow-up, not built:** it is not one line, because the look and `PUSH_JUDGE` are two shells and what the first has read would have to be handed over |
+
+Also changed: the sentence in a summary now says "an entry that is more than a plain registry package", since a peer brought along is a plain package; the five documents say the same. After the label the reason names the commit the lockfile could not be read at.
+
+**Tried with pnpm 12.10.1,** in the closed network namespace with a stand-in registry, a store of its own, `--frozen-lockfile --ignore-scripts`, listing every `.bin`:
+- 53 lockfiles about commands. A new command came into a `.bin` in 14 of them, by one way only: a peer that a direct dependency's entry names and its snapshot holds. It came in under both sections, with and without the brackets, marked `optional: false`, for the root, for one package alone, for one of our packages that another links to, and under another package's name. The guard lists every one.
+- None came in, and the guard calls it ordinary or lists it without need: a peer marked optional, one that is a direct dependency of the same package (at another version too: the direct one's command stays), a peer's own peer or dependency, a peer of a transitive dependency, a peer not in the snapshot, a dependency that is no peer, `transitivePeerDependencies`, `bundledDependencies`, a meta entry with no peer, and packages called `eslint…` or `prettier…`, which older pnpm versions hoisted by name. We set neither `publicHoistPattern` nor `shamefullyHoist`; `pnpm-workspace.yaml` and `.npmrc` are checks files.
+- `hasBin` taken out leaves the tool with no command, so its script fails: ordinary, as before.
+- The 98 lockfiles of the first round again: pnpm took 51, of which 21 wait by a name, 19 stop the reader and 11 are ordinary, the same 11 as before.
+- 72 packages with odd metadata of my own (56 deprecations, 16 `engines`) in one lockfile that pnpm wrote: read whole.
+
+**The reader against PyYAML:** the 48 lockfiles of the history, the present one and the one of 72 packages give the same names, order and values. 100,000 lockfiles changed at random (quotes, anchors, tags, merge keys, texts of lines, indents, control characters): about 23,400 read, every one as PyYAML reads it; the rest stopped. The first 60,000 found one fault of mine, a control character (U+0085) let through by a wrongly written range, now closed; they were run again after it. **The 28 pull requests:** 22 ordinary and the same 6 waiting; #261 and #306 now name peer pairs as well, both in a `package.json` change that waited before.
+
+**Hostile and large files:** 18 lines and files up to 1.6 million characters: none slow, none crashed. A read of the present lockfile takes 2.4 seconds here, as before, and one of 5 MiB 15.
+
+**Each look seen to fail.** Being run.
+
+**Tests:** Being counted.
+
+**Checks**, on `main` at `e3b147768` and this branch
+
+| Check | Result |
+|---|---|
+| All | Being run |
+
+**Not run:** the workflow on GitHub; jq 1.8.1, the runner's (1.7 here; a group that matched nothing now counts alike as null and as empty text, the one place where a version could matter that I know of); the real registries, `npm.jsr.io` and pnpm's own binary at an older version (seat 4's trials, not repeated: only the guard's half is tested); installs that run scripts; Windows; the security suite, `copy-lint`, `db:docs`, `machines:docs` and journeys, since nothing they cover changed. No live run was started and no label touched.
+
+**To decide, by the lead: how far seat 3's finding 2 goes.** Seat 3's own scenario is a pull request that brings an unreadable lockfile, labelled, and then takes in a `main` that changed only a document. The lockfile is then what the owner read, but not "as main has it", so under the lead's bound the label still goes. Taken word for word, the bound covers only a lockfile that ended up as `main`'s own. I built the bound as given, because it is the stricter. The wider reading is one condition more in `PUSH_JUDGE`: the pushed file equals the approved one and `main` left its own as it was. Being tried. I recommend it: not one byte of the lockfile is then unread by the owner. Without it, the way out is what slice-integration §8 now says, to teach the definitions first.
+
+**For the owner, through the lead** (not answered here)
+1. As before: is the label on this pull request the yes to one more kind of change that waits for `checks-ok`, with a line in DECISIONS by the lead?
+2. Asked again, since the first round's reason for it was untrue ("it is only installed"). With this fix the lockfile alone can no longer put a new command on the path of our scripts. Two things still merge on green with no label:
+   - one more registry package inside another package's entry, at a plain version with its integrity. It runs only if something asks for it by name;
+   - **a new direct dependency in a `package.json` at a plain range.** Its commands do go on the path of that package's scripts, before the machine's own programs, `node` among them, so it could answer for each check. That is so on `main` today and is `PACKAGE_KEYS`' matter, which this slice leaves alone. Unlike the lockfile, the `package.json` shows it in one line.
+
+   Is each acceptable, or should a new direct dependency wait for the label too? It would then hold back every pull request that adds a package, not Dependabot's bumps.
 
 ## Review
 
