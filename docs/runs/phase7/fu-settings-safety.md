@@ -413,7 +413,8 @@ The db and domain suites were not run again: after `bcffc7480` only `apps/web` a
 | unit | the same | `INTEGRATION PARTIAL (unit)`: copy-lint 20, tokens 209, voice 51, voice-agent 71, contracts 382, db 240, ui 253, tally-connector 148 and 1 skipped, domain 4,399, web 2,778 and 1 skipped |
 | audit, build, jsbudget, gitleaks over the branch's commits | the same | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, no leaks |
 | Domain on real Postgres: `agent-refusals`, `shared-writes`, `phase4-sweep`, `tally`, `documents` | the same | 222 passed (5 files) |
-| Web on real Postgres: `phase4-identity`, `discom-pack-render`, `handover-kit-render`, `purchase-order-render`, `tally-connector` | the same | 41 passed, 1 skipped (5 files) |
+| Web on real Postgres: `phase4-identity`, `discom-pack-render`, `handover-kit-render`, `purchase-order-render`, `tally-connector`, then `actions` and `record-place` | the same | 41 passed, 1 skipped (5 files); 53 passed (2 files) |
+| `check-doc-links.py` | the same | 2 problems, both in `main`'s own files: `fu-label-files.md` and `vs-kit.md` |
 
 **The security suite was not asked for.** Both sides changed `command-inputs.ts`, so I ran the three domain suites that read it, the two of this slice's commands, and the web suites that read the catalogue or this slice's Tally command.
 
