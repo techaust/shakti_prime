@@ -217,7 +217,15 @@ The journeys' changes, and finding 2's proof in a browser, are still to run.
 - eslint: clean on `packages/domain/src/queries`, `packages/domain/tests/commands`, `packages/db/tests`, `apps/web/src`, `apps/web/e2e`.
 - `pnpm test`: passed (web 1,779 and 1 skipped, domain 4,252, contracts 377, db 208, ui 114).
 - `check-doc-links.py`: `bad 1`, this run file, linked from no document.
-- **`pnpm test:security` has no clean web part yet.** The one full run passed db (3,602 in 110 files) and domain (2,768 in 181 files), then was cut off in web by my own limit of 1,700 seconds, with no web failure up to there. Web run again alone on the same database: 757 passed, 3 skipped, 1 failed, `orchestrator-scan.test.ts`, "hands a call cut short on". That test expects its own project to be the longest unchanged of company 4, dates it 2000-01-01 and never removes it; the cut-off run had already passed it and left its two projects, which the database still shows, so the older one came first. It is the second run on one database, not this slice's code. Web is to run once more on a fresh database to show it.
+- **`pnpm test:security` has no clean run in one piece yet.** Db (3,602 in 110 files) and domain (2,768 in 181 files) passed in full. Web was run three times and never whole and green; each time only `apps/web/tests/orchestrator-scan.test.ts` was in the way, and it depends on what ran before it on the same database:
+
+| Web run | Result | Why |
+|---|---|---|
+| After db and domain | no failure, `orchestrator-scan` 7 of 7, cut off by my own limit of 1,700 seconds | not finished |
+| Alone, on that same database | 757 passed, 3 skipped, 1 failed: "hands a call cut short on" | the test expects its own project to be company 4's longest unchanged and never removes it; the run before had left its two there |
+| Alone, on a new database | 757 passed, 3 skipped, 1 failed: "hands on from the start when its time is spent before any project" | the test expects the scan to stop in company 1, which needs a project there; the domain suite makes them, and this database has none in company 1 |
+
+The database shows both causes. This slice changes neither the scan nor that test. One full run in order on a new database is still to come.
 
 **Assumptions**
 - Finding 7: the smallest honest answer is a sentence, not a hidden button: the page cannot know the file is out of reach before it asks, and the definer was left alone.
@@ -225,8 +233,8 @@ The journeys' changes, and finding 2's proof in a browser, are still to run.
 - The question about a suggested quote shows when it was suggested, not the quote's lines: they are wide and stay on the card. Two quotes for one customer suggested in the same minute would read the same, but the question is always about the card in focus.
 
 **For the lead**
-- `orchestrator-scan.test.ts` fails on any second run on one database (above); it should remove its projects. Not this slice's file.
-- `/inbox` is at 210.8 of 211 kB (210.5 before this round), so what `main` brings at the merge may take it over. The first thing to load later would be the project facts of an Orchestrator card.
+- `orchestrator-scan.test.ts` passes only after the domain suite and only once on a database (above): it should make a project in company 1 and remove what it makes. `vitest.security.config.ts` says the web suite does not depend on the order. Not this slice's files.
+- `/inbox` is at 210.8 of 211 kB (210.5 before this round), so what `main` brings at the merge may take it over. **A clean way to win back 4.6 kB, measured and taken out again:** the page carries all of `apps/web/src/screens/contract-values.ts` for five small things. Moved to a file of their own that `contract-values.ts` exports again, as `document-values.ts` already does for the catalogue page (`AGENT_ROLES`, `agentNameKey` with its type, `SEGMENTS`, `TASK_KINDS`, `TEMPLATE_OCCASION_VALUES`), and imported from there by `inbox-screen.tsx`, `/inbox` measured 206.2 kB; `/settings/payment-terms` fell 4.8 kB too, and no other page moved more than 0.2. It is not built here, because `contract-values.ts` is a shared file outside this slice's list; it is the lead's or the prep's to take.
 - Component tests with keys, focus and held answers are new here: `apps/web/src/testing/mount.tsx`, in jsdom, which the lockfile already installs with Vitest. No package was added.
 - **Not fixed, seen on the way:** nothing on a draft's card says that the customer has written again since; that needs a new fact from the query. In Ask, deleting a conversation and choosing another before the answer comes closes the one chosen, as on `main`.
 - **Pictures for the prep lane:** the builder's list stands (`ask`, `agent-inbox`, `playbook`, and likely `finance-order-payments-accounts`, `finance-order-payments-converter`, `integration-health`, `voice-live`). This round changes no other.
