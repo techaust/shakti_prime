@@ -5,9 +5,9 @@
 | Branch | `feat/vs-kit-more` on GitHub, cut from `feat/vs-kit`, which merges first |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): parts every screen will use |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, Opus 5.6 at high |
-| State | built |
-| Next step | the review |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, reviewed and fixed on seat 8, Opus 5.6 at high |
+| State | reviewed, its findings fixed |
+| Next step | the prep, after `vs-kit` |
 
 ## Brief
 Section 5 of [the borders between the visual briefs](visual-borders.md) gives the kit what two or more areas ask and `vs-kit` did not build. Read it with [the visual build's rules](visual-build.md), vs-kit's run file with its report, and the brief of each area named, for how it will use the part. **Needs:** `feat/vs-kit`; its review may change a part: take the branch in again when it does.
@@ -115,6 +115,53 @@ The account of that branch's own builder, for commit 718991e7c. I ran none of it
 - **Reach:** the corners also change the field app's theme, and the page title's phone size also reaches the public pages' headings.
 - **Passed:** typecheck, lint of the main folders touched (not the whole repository), unit tests, copy-lint, `format:check`, build, `js-budget`.
 - **Journeys** for design, admin, access, help and dispatch: 87 passed, 6 failed, 4 skipped, 24 did not run. The six failures are two dispatch journeys in each of the three projects. The builder puts them down to a used database (an earlier run had already sent out the order they need), which is not confirmed: run them again on a fresh database.
+
+### 23-12-2026, seat 8: fixes
+In the cloud (lane 674), by an agent that did not write the review. I checked each finding against the code: all thirteen are right, and all are fixed but for one half of finding 11, which is in `card-list.tsx`. Skills loaded: none.
+
+**For the lead first:**
+- **`feat/vs-kit` is in, at `3522e367a`.** The conflict in `(bos)/design/page.tsx` was mechanical. Two clashes showed no marker, and both are mended:
+  - **The view `?view=more` did not open at all after the merge.** The queue compiles the catalogue, so a sentence with a value in it is no longer text, and the preview's `copy.goes.replace(...)` failed ("a.goes.replace is not a function"). The preview's client half now reads its words with `useTranslations`. The typecheck and the build did not see it, only the browser: any slice that fills in a sentence of `getMessages()` by hand breaks the same way.
+  - **`cn-classes.test.ts` failed:** `cn()`'s new short table lacked four kinds these parts use. I added them, as the test asks. **It costs every page up to 0.1 kB** (rounded: 55 of 137 pages read 0.1 kB more), all within their limits.
+- **`/design` is at 232.0 of 243 kB,** the same as before the fixes. The queue had lowered both the page and its limit.
+- **`vs-shared` has to keep the contract below** when it builds `useHeld`.
+- **Pictures for the prep:** `design-more` (new), `design` and `design-parts` (the third tab), each in the three projects.
+
+#### The findings
+Each journey was run on the parts as the review saw them, under the new preview, and failed there; the line is what it said.
+
+| # | What I did | Its test, and how it failed before |
+|---|---|---|
+| 1 | The list and the box around it are no stop for Tab (`tabIndex={-1}`) | Two journeys, "Tab goes on from the search to the next field where…": the next row "Expected: focused, Received: inactive" |
+| 2 | `pauseProps` stand on the notice's place, which stays when the notice goes, so the leaving always comes. The preview's stand-in keeps the contract below | "after Undo by the keyboard" and "by the pointer", past ten seconds and then a second press: "The reply is on its way." "Expected: hidden, Received: visible". "the clock goes on only when the pointer and the focus have both left": Undo "element(s) not found" after a minute |
+| 3 | The sentences of the field and of the reason are `role="alert"`, made anew at each try | "a question takes the one thing it needs": no alert where two sentences were expected |
+| 4 | `due` beside `goal` draws the mark; `behindText` is said, in the warning colour, while the figure is under it. How far under is worth a word is the caller's to say, since the drawing allows ten points | Two unit tests: "expected undefined to be '74.00'"; no "Behind" |
+| 5 | `content-center` on the orders above the cards. The table at a page's width in the preview is now drawn by the server, with links | "a small table sorts", phone: words 4.5 px off the middle, "Expected: <= 1.5" |
+| 6 | Under 768 px a heading that sorts is 44 px high and fills the heading's cell; the plain headings stand level with it | "a heading that sorts is high enough for a finger": "Expected: >= 44, Received: 24" |
+| 7 | The search ends when the page changes the words. A page that writes the typed words in capitals does not end it | Two unit tests of the logic (the function did not exist). In a small page of my own, the old box showed 3 options under an empty box and the new one none |
+| 8 | Both sentences in the comment of `FindSuggestions`, the first in §6 | Words only, no test |
+| 9 | Two parts keep their colours when the goal is met | Unit: "expected … to match /bg-chart-1.*bg-chart-2/" |
+| 10 | The hint is left out for a finger (`pointer-coarse:hidden`) | "the notice says that its clock waits only where a pointer can rest on it", phone: "Expected: hidden, Received: visible" |
+| 11 | With less than 9 rem of room the line under the list scrolls with it. **Not done:** amounts that break in a plain table's cards; `card-list.tsx` is the app's, a follow-up | "with large text and little room": 156 px of the first suggestion can be seen, and 83 with the rule taken off (the journey asks 120) |
+| 12 | `bg-surface-3` in the two parts, the same grey in the app | "the marked suggestion can be read in each of the four themes": "insufficient color contrast of 1.1" |
+| 13 | The mark stays after a space; `sortLabel` is asked for by the type as soon as a column sorts (`SortedColumn`); the comment on large text stands at its line; each region of the preview has a name of its own | "Expected: true, Received: false" after the space; `landmark-unique` named the list's region. The type is held by a `@ts-expect-error` |
+
+**One fault more, found by the journey of finding 11 and mended:** on a phone that shows a page wider than itself (large text at 320 px), a list above its box was placed from the foot of the wrong window and covered the box. It now stands by its own height.
+
+#### What `useHeld` must keep (for `vs-shared`)
+Names and types as in its brief: `held` (a new `key` for each press, `null` when nothing waits), `endsAt: number | null` on `Date.now()`'s clock, `undo()`, and `pauseProps` with `onPointerEnter`, `onPointerLeave`, `onFocus`, `onBlur`.
+- **When they come:** a leaving follows each coming, also when the notice has gone. After Undo by mouse: enter, focus, `undo`, focus, leave. After Undo by key where the caller moves the focus: focus, `undo`, blur, with the blur arriving inside the caller's `onUndo`.
+- **Keep two facts, not a count:** is the pointer on it, is the focus on it. A focus may come twice with one blur after it.
+- **Read them as they are now** (a ref or the logic outside React), not as last drawn: the blur during `onUndo` comes before the next drawing.
+- **The clock runs only while something is held and both facts are false.** A leaving with nothing held starts nothing.
+- **Do not forget the two facts at a new press.** The review advised that; it is no longer needed, and it would let the clock run under a pointer that rests on a notice while another press takes its place. A press made while either is true starts with `endsAt` null and its whole time.
+
+#### Checks
+CHECKS
+
+**Held again:** a late answer never shows (its unit test and journey); the four themes by eye and by axe; axe with best practice on the view in light and on the phone, nothing; 320 px with double text; no part in the kit's index. In forced colours axe's contrast rule still reports the page's own fixed panels, as the review said.
+
+**Not run:** the whole-repository lint; the security suite (no schema, command or query changed); the other areas' journeys; pictures were not made or compared; a real screen reader, phone, Safari or Firefox.
 
 ## Review
 
