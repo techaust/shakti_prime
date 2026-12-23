@@ -166,4 +166,8 @@ Any screen or word of `en.json`; which customer or open lead an enquiry goes to,
 
 ## Report
 
+### 24-12-2026, the lead's answers
+
+Every mark (lead to confirm) stands as recommended: no composite key, no command to correct the person, `contactId` on the form's input, the rule for a known number decided in the ingest, a consent to whoever is known, the id in `enquiry_repeated`, the lead that loses its person after an undo, the lead's person first in the erasure, the call to the one who asked, and a message refused rather than sent to somebody else. Tier A, two reviews. The build opens when `fix/fu-erase-own`, `fix/fu-joined-customers` and `fix/fu-teams` are on `main`; point 6 may come last.
+
 ## Review
