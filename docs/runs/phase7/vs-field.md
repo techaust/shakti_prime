@@ -5,9 +5,9 @@
 | Branch | `feat/vs-field` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B for part one, A for part two ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 6, Opus 5.6 at high, 23-12-2026; the early check and part one built by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | part one built and pushed; its report is under "done" below |
-| Next step | a review by another seat; then the owner's `checks-ok`, since the slice adds two stand-ins to `apps/field/src/test/setup.ts`; then part two, `vs-field-2` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 6, Opus 5.6 at high, 23-12-2026; the early check and part one built by seat 13, Opus 5.6 at high, 23-12-2026; the fix round by seat 13, Opus 5.6 at high, 24-12-2026 |
+| State | part one built, reviewed by seat 2 and its one fix round done and pushed; the reports are under "done" and "fixes" below |
+| Next step | `feat/vs-field-2` takes this branch in, on the lead's word; the owner's `checks-ok`, since the slice adds two stand-ins to `apps/field/src/test/setup.ts`; then its integration |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice makes the field app read as the drawing does: the day as a line, a job that opens on its next work, one main button under the thumb, a bar with icons that is dark at night, and letters that hold in the sun and at twice their size. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/` (F1 to F29), the drawing's `pages/field.js` and `pages/field.css`, the report of the lane `field` (`git show origin/design/field:docs/runs/phase7/design-proposal.md`), [the Phase 4 design §7.4, §8.4 and §8.5](../../03-roadmap-appendix/phase4.md) and [the design system](../../08-design-system.md). Load the skills `vercel-react-native-skills` and `vercel-composition-patterns` where the session lists them.
@@ -307,6 +307,86 @@ Not run: the security suite, since the slice has no server code and the slot's P
 - jest prints that a worker did not exit by itself at the end of the whole suite, on some runs. No test file added by this slice causes it alone, and I did not look for its cause further.
 - On a phone set to light with the app set to dark, the launch window may still show light for a moment.
 - Nothing here has been tried on a phone.
+
+### 24-12-2026, seat 13: fixes
+
+The one fix round, built in the cloud worktree `/home/user/shakti-wt/vs-field`, Opus 5.6 at high. All fourteen findings of seat 2's review are closed, with the lead's answers to 2 and 14, and one more fault found on the way. No server code, no migration, no package, nothing hosted, and neither `main` nor another branch taken in.
+
+"Seen to fail" means that the named test was run against the code before the fix, or with the fix taken out, and failed there.
+
+| # | What changed (`apps/field`) | Its test, and what was seen |
+|---|---|---|
+| 1 | `app/job/[id].tsx` gives each job a page of its own. `src/components/overlay.tsx` closes a question or a sheet when its screen is left, which it learns from the new `src/navigation/shown.ts`, given by `tab-bar.tsx` | `job-routes.test.tsx`, "what is open when an alert opens another job": eleven ways in (step done, visit done, More, checklist sent, a checklist's photo off, survey submitted, a survey's photo off, a delivery's photo off, signature cleared, signature again, sign out). Without the key three failed, without the closing the other eight. "keeps a camera to the job it was opened for", for the survey and the checklist: both failed with the keys of those two screens taken out; the keys were there already. The delivery's camera has the older test beside them |
+| 2 | `src/jobs/next-work.ts`, `job-screen.tsx`, `today-screen.tsx`: a visit whose day has passed and is not marked done is the next work. The job's band and main button name its day; Today has it under "Waits for you", which stands first on a day with no visit | `next-work.test.ts` (8 cases), `job-pages.test.tsx` (2), `today-screen.test.tsx` (2): 9 failed on the old code. Its place above "No visits today" was seen to fail by itself |
+| 3 | `src/components/facts.tsx`: a long name gives way, and the value keeps its line, up to 60 % of it | `parts.test.tsx`, "a fact with a long name": failed |
+| 4 | `src/capture/device.tsx`: the note and the line on the place grow 1.3 times at most | `camera.test.tsx`, "says what the photo is of": failed. Measured at 320 by 568 and twice the text: the picture is 129 px high, 23 before |
+| 5 | `overlay.tsx`: a question keeps clear of the buttons at the phone's foot | `parts.test.tsx`, "keeps clear of the phone's own buttons at the foot, once: middle": failed. The same test for a sheet passes before and after, since a sheet was right. Measured: the last button ends at 531 of 548 px, 551 before |
+| 6 | `src/jobs/survey-screen.tsx`: the earlier job's survey is handed over when another job's takes its place | `unsaved-work.test.tsx`, "is handed over when another job's survey takes the place of this one": failed |
+| 7 | `src/jobs/signature-screen.tsx`: a new signature begun and left goes back to the one that is kept | `job-routes.test.tsx`, "shows the signature that is kept when a new one was begun and left": failed |
+| 8 | `overlay.tsx`: the ground is no button to a screen reader | `parts.test.tsx`, "is read from its title": failed |
+| 9 | `messages/en.json`: the code page names the unfinished form and its 30 days | `screens.test.tsx`, "signs the phone out from the code screen": failed |
+| 10 | `src/components/button.tsx`, `page.tsx`: the buttons of the foot fill the height of their row | `parts.test.tsx`, "makes the buttons of the foot as high as each other": failed. Measured at 320 px on four jobs: 60 and 60 px, 60 and 44 before |
+| 11 | `src/components/bar.tsx`: under 340 px the bar's words do not grow. `src/jobs/well-picture.tsx`: the well stands at 52 % and its words nearer to it | `parts.test.tsx`, "on a phone 320 wide its words grow 1 times at most" and "has room for its words on a phone 320 wide": both failed. Measured: no word of either is cut at 320 or 360 px |
+| 12 | `day-line.tsx`, `src/uploads/photo-tiles.tsx`, `today-screen.tsx`: the hour and the photo's name are read once, and lines are joined with one stop | `parts.test.tsx`, "says its hour once"; `job-screens.test.tsx`, the Survey screen; `today-screen.test.tsx`, "stands in its hours": all failed. I found nothing read twice at "the tick" and changed nothing there |
+| 13 | Closed by the same lines of `overlay.tsx` as 1 | the checklist, survey, delivery, signature and sign-out rows of 1's test |
+| 14 | `src/jobs/job-line.ts`, `canSign()`: the signature is offered from the handover step on, and before it only when the office asked | `job-line.test.ts`, "offers the signature once the job is at its handover, or the office booked it before": failed |
+
+**One more fault, found by 1's test.** After signing with no signal, the job still said "Take signature" and "Not signed yet" on going back, because the signature is written after the job was last read. `src/jobs/job-records.ts` reads again when the page comes back into sight. The "step done" row of 1's test failed before it.
+
+**How the office asks for a signature.** The phone knows of no request as such: no record and no alert carries one. The nearest thing is a visit booked for the handover step: a visit names its step (`packages/contracts/src/projects/schedule.ts:72`) and the phone receives it (`packages/contracts/src/api/sync-records.ts:182`). So a visit booked for the handover and not yet done counts as asked for. A signature already taken stays there to be read. The command itself is unchanged, and the office would still take an earlier one.
+
+**For part two, at its merge.** One file of its area is changed: `src/capture/device.tsx`, two lines of text (finding 4), with one assertion in `src/capture/camera.test.tsx`. `check-in-screen`, `expenses-screen`, `conflicts-screen` and `src/sync` needed nothing for finding 1: the cameras of the first two keep their own place and spend, and the third asks no question. A new test, "keeps a check-in's camera to its place, and a claim's to its spend", holds that; it passes before and after, so it was not seen to fail. Any question part two adds through `Overlay` closes by itself when its screen is left.
+
+**The pictures,** 11 sheets of invented records, the largest 160 KB, at commit `bfc8059f6` and out of the tree since. I opened every one beside the drawing.
+- Finding 2: [fixes-01-today-a-visit-left-open](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-01-today-a-visit-left-open.png), [fixes-02-today-a-visit-left-open-large](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-02-today-a-visit-left-open-large.png), [fixes-03-job-a-visit-left-open](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-03-job-a-visit-left-open.png), [fixes-04-job-a-visit-left-open-large](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-04-job-a-visit-left-open-large.png)
+- Findings 3 to 5: [fixes-05-checklist-long-names](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-05-checklist-long-names.png), [fixes-06-camera](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-06-camera.png), [fixes-07-questions-small-phone](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-07-questions-small-phone.png)
+- Findings 9 to 11 and 14: [fixes-08-foot-and-bar-small-phone](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-08-foot-and-bar-small-phone.png), [fixes-09-the-well-small-phone](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-09-the-well-small-phone.png), [fixes-10-more-without-the-signature](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-10-more-without-the-signature.png), [fixes-11-code-page-question](https://github.com/techaust/shakti_prime/blob/bfc8059f6e73a83904ac68e3bc403d3b762f032a/docs/14-reviews/2026-12-vs-field/fixes-11-code-page-question.png)
+
+They were made as before: the real screens drawn in Chromium, in Inter, with a stand-in for the phone's own parts. No word is cut and no target is under 44 px at 360 by 780 and 320 by 568. The drawing has no visit left open from another day, so 01 and 03 stand beside its nearest pages.
+
+**Decisions to accept or turn**
+- On a job with a passed visit, work still to do of the open step or of that visit comes first, and the band says the visit is not marked done. Marking it is the main button once that visit's own work is over and no visit is booked for today.
+- 3: 60 % for the value where the review said half, so that an address beside a short name does not break more than it did.
+- 4: the note is capped, not left out, since it says what to photograph.
+- 6: handed over when another job's survey takes its place, not whenever the screen goes. The review's own line broke 8 tests of `fu-field-jobs`, which promise that a form kept at a lock or a sign-out stays unsent.
+- `phase4.md` §8.4: two lines, on what waits for the person and on when the signature is offered.
+
+**Existing tests changed** (none removed, none skipped, no assertion of a fix slice made weaker)
+- `job-line.test.ts`: More no longer lists the signature at the installation, as answer 14 asks.
+- `job-screens.test.tsx` and the job of `job-routes.test.tsx`: a visit for the handover is booked, so that the signature is on offer; in the first it is opened from its row, not from More.
+- `today-screen.test.tsx`: two spoken lines lose their second stop.
+- `parts.test.tsx`, `camera.test.tsx`, `screens.test.tsx`: assertions added.
+
+**Checks,** on the final code
+
+| Check | Exit | Summary |
+|---|---|---|
+| `pnpm --filter @shakti/field test` | 0 | 50 suites, 591 tests passed (552 before) |
+| `pnpm --filter @shakti/field typecheck` | 0 | |
+| `pnpm typecheck` | 0 | 12 of 12, eleven of them from Turbo's cache, the field app run |
+| `pnpm exec eslint apps/field --max-warnings 0` | 0 | the only code folder touched |
+| `pnpm format:check` | 0 | |
+| `pnpm copy-lint` | 0 | clean |
+| `check-doc-links.py` | 1 | one orphan, the run file of `vs-kit`, there before this slice; every link of this slice holds |
+
+**Not run:** the security suite and `EXPLAIN` (no server code; the slot's Postgres is stopped), `pnpm build`, `js-budget`, the web's journeys, the whole-repository lint, the native build, Metro's bundle, and anything on a real phone.
+
+**Scores that moved,** by my own count, for the reviewer to confirm; the rest stand as in the review.
+
+| Screen | 2 | 3 | 4 | 5 | 8 | 10 | What still keeps it from ten |
+|---|---|---|---|---|---|---|---|
+| Today | 10 | 10 | 10 | 10 | 10 | 9 | a long reason pushes the jobs far down |
+| The job | 10 | 10 | 10 | 10 | 10 | 9 | a state under its row makes the open step tall |
+| Camera | 9 | 10 | 10 | 10 | 8 | 9 | no real camera |
+| Survey | 10 | 10 | 10 | 10 | 10 | 9 | a long page at twice the text |
+| Checklist | 10 | 10 | 10 | 10 | 10 | 9 | the office's reason does not lead to its item |
+| Authenticator code | 10 | 8 | 10 | 10 | 10 | 8 | Continue is silent until six digits |
+| Signature | 10 | 9 | 10 | 10 | 9 | 9 | drawn with a made-up line, not a finger |
+
+**Uncertain**
+- What TalkBack really says (8 and 12), and whether Android closes a question's window with its page (13), only a phone can show. The tests show the tree.
+- The well's test counts with the width of the words in Inter; the phone's own font may differ by a few pixels, and 8 px are left at 320.
+- The slice still needs the owner's `checks-ok`, for the two stand-ins in `apps/field/src/test/setup.ts`; this round did not touch that file.
 
 ## Review
 
