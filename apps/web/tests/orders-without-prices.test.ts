@@ -8,7 +8,9 @@ import {
   forbiddenFields,
   testTag,
 } from '@shakti/db/testing';
+import { createTranslator } from 'next-intl';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import en from '../messages/en.json';
 
 // What the server actions of Orders and the search answer whoever sends the goods and reads no lead,
 // walked for money. The signed-in caller is a stand-in; the actions and the database are real. Which
@@ -20,6 +22,10 @@ const request = vi.hoisted((): { principal: Principal | undefined } => ({ princi
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers()),
   cookies: () => Promise.resolve({ get: () => undefined }),
+}));
+vi.mock('next-intl/server', () => ({
+  getTranslations: (namespace: 'paletteFound') =>
+    Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
 }));
 vi.mock('../src/auth/current-principal', () => ({
   ACTIVE_ENTITY_COOKIE: 'entity',
@@ -163,7 +169,7 @@ describe('the Inventory Manager’s answers on Orders', () => {
     ];
     expect(answers.map((a) => a.ok)).toEqual([true, true, true, true, false, false, false]);
     expect(answers[0]).toMatchObject({ data: { items: [{ id: ids.order }] } });
-    expect(answers[2]).toMatchObject({ data: { orders: [{ id: ids.order, soNo }] } });
+    expect(answers[2]).toMatchObject({ data: { found: { orders: [{ id: ids.order, soNo }] } } });
     expect(answers[3]).toMatchObject({ data: { items: [] } });
     expect(leaks(answers)).toEqual([]);
   });

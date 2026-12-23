@@ -72,10 +72,11 @@ function queriesOf(ctx: Ctx, input: { q: string; limit: number }): [Kind, SQL][]
   // An order's page asks for the reading of customers, as the menu does; row security then reads
   // the order with its lead or, for a dealer's, the dealer. Whoever sends the goods and reads no
   // lead finds every order of the company, without its prices.
-  if (seesOrdersWithoutPrices(ctx.principal)) {
-    out.push(['orders', orderSearchWithoutPricesQuery(input)]);
-  } else if (customers) {
-    out.push(['orders', sql`${orderSearchQuery(ctx, input)}`]);
+  if (customers) {
+    const orders = seesOrdersWithoutPrices(ctx.principal)
+      ? orderSearchWithoutPricesQuery(input)
+      : sql`${orderSearchQuery(ctx, input)}`;
+    out.push(['orders', orders]);
   }
   if (hasGrant(grants, 'projects.read', 'own')) {
     out.push(['projects', projectSearchQuery(ctx, input)]);
