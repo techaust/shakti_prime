@@ -497,6 +497,9 @@ describe('a serial a count found in another bin, on every review that reads its 
                                                 qty, reason, ref_type, ref_id, batch_id, moved_by) values
             (${f.outId}, 1, ${pump}, ${f.serial}, ${f.from}, null, 1, 'count', 'stock_count', ${posted}, ${posted}, ${manager.id}),
             (${f.inId}, 1, ${pump}, ${f.serial}, null, ${binB}, 1, 'count', 'stock_count', ${posted}, ${posted}, ${manager.id})`;
+          // Each with its cost beside it, as the ledger writes every movement.
+          await tx`insert into stock_movement_costs (movement_id, entity_id, unit_cost)
+            values (${f.outId}, 1, 0), (${f.inId}, 1, 0)`;
           await tx`update serials set bin_id = ${binB} where id = ${f.serial}`;
         }
       }),
