@@ -1,13 +1,13 @@
-# Calling, converting, messages, leads and customers (vs-leads)
+# Calling, converting, messages and a lead's own page (vs-leads)
 
 | | |
 |---|---|
-| Branch | `feat/vs-leads` on GitHub, from `main`, for part 1. Part 2 needs a branch of its own, `feat/vs-customers`, which the lead makes (lead to confirm) |
-| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Branch | `feat/vs-leads` on GitHub, from `main` with `feat/vs-shared` and `fix/fu-voice-fallbacks` taken in |
+| Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted; each choice of the drafter is marked (lead to confirm) |
-| Next step | the lead reads and edits the brief, answers the questions at its end and moves part 2 to its own run file |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, all Opus 5.6 at high, 23-12-2026 |
+| State | the early check is being built. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | the early check: R1 to R7 with their tests and plans, the index, `quote_ready`, `leadPageHref()` and the two lists of props. The screens wait for `vs-shell` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -20,6 +20,8 @@ These are the screens a caller, a converter and their team lead work in all day.
 | 2 | `vs-customers` | the leads list and board, New lead, Lead converters, the customers list, the customer's page, the pair that may be one | after part 1, whose lead page it links to and whose questions it uses |
 
 Part 1 is the fuller half. If its early check shows more than a day of screens, Messages (point 5) goes to a slice of its own: only the chat component joins it to the rest.
+
+Part 2 has its own run file, [vs-customers.md](vs-customers.md); "point 9" to "point 15", R8 to R13 and "part 2" here mean that file.
 
 **Needs, for both:** `vs-kit` and `vs-shell` merged, and of the fix slices `fu-sales-truth`, `fu-messaging-controls`, `fu-sales-assistants` and `fu-page-weight`, which change these very files. Code is cited as `main` has it at `0bdb8d685`, or with the name of the fix branch; line numbers move when those merge.
 
@@ -135,81 +137,6 @@ Part 1 is the fuller half. If its early check shows more than a day of screens, 
 - the words under `calling`, `converting`, `messaging` and a new `leadPage`, and the scopes of these pages in `i18n/client-namespaces.ts`
 
 ---
-
-### Part 2: vs-customers
-
-**9. The leads list.** With vs-shell's filter row (`components/shell/list-filters.tsx`), on `components/leads/leads-screen.tsx` as fu-sales-truth and fu-page-weight leave it.
-- **Views with counts.** For a team: Needs attention, Nobody has them, All open, Follow up later, Closed. For a caller: To call, All my leads, Follow up later, Closed. **Needs attention** is a late call, a late first call where a limit is set, or nobody to call (lead to confirm).
-- **One row** of search and filters by person, stage and kind of work, applied at once and kept in the address (new, L2). Saved views stay, under More. The addresses are asked for by others: vs-home links to the leads with nobody and to late first calls, vs-settings sends its Leads without an owner here, and vs-insight opens a report's row by source or campaign (a filter that only the address sets, unless it is cheap to show; lead to confirm).
-- **Columns:** customer with village and need, what it waits for, with, stage, since. The status that says Open and the score of 50 go from the row (L4, L6); the score is on the lead's page. A press opens the lead's page.
-- **One button a row:** Give out where nobody has it and the reader may assign, else Call. A number that may not be called has no button, and the row says why. On a phone a row is three lines (L5).
-- **List and Board** are one switch, in the filter row (L7).
-
-**10. The board.** The kinds of work are views with their counts, and it opens on the first that holds a lead (B1). The page's own Company box goes: the switcher at the top decides (B4). Search and person filter it (B3). A card has a call button, what the lead waits for and the initials of its person. Moving stays possible by the card's menu as well as by dragging, and a phone, which has one stage at a time, does not speak of dragging (B5).
-- **A card never carries a phone number** (`BoardLeadDto`). Its button therefore opens the lead with the call ready, through part 1's Call; the number does not go into the board's data.
-
-**11. New lead.** One form for a call and a walk-in (N4), as `leadform` draws it: name, phone, what they want and village first; the rest folded. Every box that is wrong says so under itself, all at once, and the focus goes to the first (N1). The boxes that may stay empty say so (N2). Cancel asks when something was typed (N7). One name everywhere: New lead (N6).
-- **Save and call** opens the lead's page (N3), or the sentence that a colleague looks after the customer, when `takeEnquiry` answers `routed`. For a person without `calls.log` the button is Save.
-- `/leads/walk-in` stays as an address and opens the same form with what the counter adds. What the walk-in form records that the other does not (its source, consent, the printed or sent follow-up) must be kept: list the two forms' fields in the early check before joining them. The consent tick waits for the client's wording and stays out until then (N5).
-- `?call=` from a ringing phone stays, and `?customer=` is new (point 13).
-
-**12. The customers list.** Views With open work, Dealers and All, and for a team lead, a General Manager and an Executive, May be the same with its count. Columns: customer with kind and village, what is open, looked after by, last contact, and Call. Filters by person and kind of customer. "Type one more letter" shows under a search of one or two (C4). The phone's last digits show as in the leads list (C6).
-- **What is open** is the most pressing of what the reader may see, with the same words as the customer's page.
-
-**13. A customer's page.** `account-screen.tsx` (949 lines) becomes a header, a band and five views in the address (C2), each reading only its own part.
-- **Header:** the way back (C5), the name, kind, village and who looks after them. Call is main and Make a quote beside it (C1). Under More: New lead for this customer (new screen, no new command: `CreateLeadInput` takes `existingAccountId`), Add a task, Write a note, Add a paper, Edit details, Change the price list, Start a warranty claim, each by the right it has today.
-- **Open now:** leads, orders, projects and tasks that wait, each a line that opens its own page, with who to call and where beside them.
-- **Quotes and orders;** for a reader without quotes, Orders. **Papers:** `customer-documents.tsx`, with what is missing first; The reminder button only for who may send one: it asks for a live project's step, needs `projects.write` (an Executive, the General Manager, the Project Manager and the project's own engineer; no caller or converter), and goes once a step a day (`commands/documents/request.ts`). The three small choices of flow are a filter, not a main button (C11).
-- **People and places:** people with Add a person (new write, below), places with Open map (C10), what they agreed to, and details such as the GST number.
-- **History:** the timeline, with a filter by kind and a search (new, R11).
-- **Kept, though not drawn:** loans (under Quotes and orders), tags (in the details, removed by a control of 24 px that asks, C7; no tag question where the company has no tags, C8), the possible pair and the chats. A section that is empty is left out or says one sentence, never two styles (C9).
-
-**14. Two records that may be one.** `/duplicates` becomes a view of Customers, as drawn (vs-shell's table has it under Leads: tell the lead, one line of `nav.ts`), and a page for one pair, `/duplicates/[entityId]/[candidateId]`, with Pair 1 of 3 and the next one after each answer (D4, D5). The old address opens the view.
-- **Side by side,** what differs on top: added when and by whom, village, phone, company, and leads, quotes and orders, all of which fu-sales-truth's read gives (D1, D2); papers, last contact and who looks after a customer are added.
-- **Join them** and **Not the same** each ask first and say what happens (D3). The first uses the real counts of `countMergeMoves`; "Join" replaces "Merge" in every sentence.
-- **Pairs of leads** are in the same queue, though not drawn: the page has both kinds.
-- **"The papers of the other one move to him" is not true today.** Nothing moves the rows of `documents` or `projects`: `app.merge_customers()` names neither (its latest version is in the WhatsApp handler's migration), and their customer has no cascade (`schema/documents.ts:95`, `schema/projects.ts`). Read from the code, not run. If a test confirms it, a joined customer's papers stay on a record nobody can open: a fault for a fix slice, not for this one (question Q3). Until then the question does not speak of papers.
-- **"You can still find it under Set aside" is not built:** no list of pairs set aside exists. The sentence says that we do not ask again.
-
-**15. Lead converters** (`/converters`). No lane drew it, and vs-settings and vs-shell both leave it with the leads: vs-shell makes it a tab of Leads for those who may open it, so it is out of the daily menu (R1). Keep it small. Those who take leads stand first and the rest are folded (R2); each has "holds 12 of 40", from R7, beside a limit that says it is one (R3); the words are those of the leads' screens (R4); on a phone only what is set shows (R5). Moving a person's leads uses `MoveLeadsForm` and `useMoveLeadsNotice` from `components/users/user-dialogs.tsx`, which is vs-settings's: use them, do not change them.
-
-**The new write of part 2:** `crm.contact.add`, a second person on a customer: name, role, number, language. Follow the skill `add-command`.
-- `crm.account.write` at own scope, people only, audited, one timeline row. The policies on `contacts`, `account_contacts` and `contact_phones` already allow it, as they do for New lead; expect no migration.
-- The number is checked by `app.contact_phone_status()`, as `crm.contact.update` does (`commands/crm/customer.ts:263`): one that belongs to a customer a colleague looks after is refused in the same words. A second Owner is refused: a customer has one, and the lists join on it.
-- Tests: denied, wrong company, a customer a colleague holds, a number already there, happy path.
-
-**The reads part 2 lacks**
-
-| | Read | What serves it | Cost |
-|---|---|---|---|
-| R8 | The leads list by view, person, stage, kind and search, with what it waits for | `listLeadsAcross` (fu-sales-truth) with more conditions; `opportunities_queue_idx`, `_entity_owner_idx`, `_pipeline_stage_idx`; search through `app.lead_search_ids()`, at most 200 | today 18 to 46 ms p95 for a first page at 50,000 leads ([lists](../../04-architecture-appendix/lists.md)). Needs attention joins the tasks, off `tasks_open_calls_due_idx` and `tasks_opportunity_idx`: start from the late tasks, not from the leads |
-| R9 | The views' counts, for list and board | one grouped read, company by company for a team | medium, and the one to watch for an Executive: it touches every open lead. Count Closed only up to a limit, or show none |
-| R10 | Customers by view, kind and person, with what is open, last contact and call facts | `account_entities_entity_owner_idx`, `accounts_dealer_name_idx`; the facts for the 50 on the page only | the list is 85 to 108 ms p95 at 5,000 customers ([account360](../../04-architecture-appendix/account360.md)). **With open work** has no index and orders by urgency: start from open leads, orders and projects, and measure at 50,000 before promising its count |
-| R11 | The history by kind and by words | `activities_account_created_idx`, one customer's rows | small for one customer; the words are searched in that customer's rows only, and never in text the reader may not see |
-| R12 | The customer's page in parts | the 12 reads of `loadAccount360`, divided by view | falls: today all are read at once, 142 to 171 ms p95 |
-| R13 | One pair, the open pairs' count, papers, last contact, who looks after them | `duplicate_candidates_open_idx`; two customers' rows | small |
-
-**What the drawing shows in part 2 that the product cannot do**
-
-| Drawn | Why not | Instead |
-|---|---|---|
-| Set aside, a list of pairs answered No | no such read or command to open one again | a true sentence; the lead decides if it is wanted |
-| Papers move when two are joined | nothing moves them | see point 14 |
-| Remind him, for callers and converters and any missing paper | only a live project's step can ask, with `projects.write`, once a day | the button only there; for the others, what is missing and Message |
-| Aadhaar, land and pump facts filled in | the drawing's own data | what is recorded, masked as today |
-
-**Journeys and pictures of part 2.** Change `leads`, `walk-in`, `customers`, `documents`, `loans`, `duplicates`, `handover`, `triage`, `document-collection` and `uat`. New: a lead nobody has given out from its row; each filter and view kept through Back; the board opened on a kind with leads; every wrong box marked at once; a saved lead opened; a second person added, and one refused; New lead for a customer without a second record; each of the five views by a caller, a Field Engineer and Accounts; a pair joined and a pair answered No. Pictures in light, dark and phone: the list for a caller and for a team, the board, the form with its errors, the customers, the five views, the pair.
-
-**Weight of part 2.** Limits by fu-page-weight: leads 194 kB, board 193, New lead and walk-in 188, customers 193, the customer 193, duplicates 188, converters 210. **The document of `/leads` is the tight one:** 55 kB of HTML, measured at 54.1 kB on a database with many leads (fu-sales-truth's report). Rows get more words here, so cut the page to 25 leads, or send less per row, before asking for more room. The customer's page loads one view at a time.
-
-**Early check of part 2:** R8 to R13 with tests and plans, `crm.contact.add`, and the table of the two lead forms' fields.
-
-**Files owned by part 2**
-- `app/(bos)/leads/page.tsx`, `leads/board`, `leads/new`, `leads/walk-in`, `customers`, `duplicates`, `converters`
-- `components/leads` but for part 1's files, `components/customers`, `components/duplicates`, `components/converters`, `components/documents/customer-documents.tsx`, `documents-dialogs.tsx` and `flow-choice.tsx` (its look only: the requirements page uses it too)
-- `screens/lead-board.ts`, `lead-form.ts`, `walk-in.ts`, `customers.ts`; `actions/crm.ts`, `actions/duplicates.ts`
-- `domain/src/queries/crm`: the leads list, the board, customers, duplicates; `commands/crm/customer.ts` and the new command, with its registry line
-- the words under `leads`, `customers`, `duplicates`, `converters` and `qualification`
 
 ---
 
