@@ -292,6 +292,9 @@ describe('a visit of a day that has passed', () => {
     const { opened } = await show(office);
     expect(screen.getByText(t('today.emptyTitle'))).toBeTruthy();
     expect(screen.getAllByText(t('today.visitLeft'))).toHaveLength(1);
+    // The next work stands first, above a day with no visit.
+    const page = JSON.stringify(screen.toJSON());
+    expect(page.indexOf(t('today.visitLeft'))).toBeLessThan(page.indexOf(t('today.emptyTitle')));
     const place = 'Bhanwar Lal, Pushkar';
     const day = dayOf('2026-11-27T05:30:00.000Z');
     expect(screen.getByText(t('today.visitWasOn', { place, day }))).toBeTruthy();

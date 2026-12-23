@@ -126,6 +126,23 @@ export function TodayScreen({
   const nothing = visits.length === 0 && waiting.length === 0 && others.length === 0;
   const read = records.read && !(nothing && status.lastSyncedAt === null);
 
+  const waits =
+    waiting.length === 0 ? null : (
+      <Section title={t('today.waitsTitle')}>
+        <Rows label={t('today.waitsTitle')}>
+          {waiting.map((w) => (
+            <WaitsForYou
+              key={w.project.id}
+              {...w}
+              now={time}
+              onOpenJob={onOpenJob}
+              onOpenWork={onOpenWork}
+            />
+          ))}
+        </Rows>
+      </Section>
+    );
+
   return (
     <Page
       title={t('today.title')}
@@ -146,25 +163,17 @@ export function TodayScreen({
         )
       ) : (
         <>
+          {/* With no visit today, what waits is the next work. */}
           {visits.length === 0 ? (
-            <NoVisits records={records} now={time} onOpenJob={onOpenJob} />
+            <>
+              {waits}
+              <NoVisits records={records} now={time} onOpenJob={onOpenJob} />
+            </>
           ) : (
-            <Day records={records} visits={visits} now={time} onOpenJob={onOpenJob} />
-          )}
-          {waiting.length === 0 ? null : (
-            <Section title={t('today.waitsTitle')}>
-              <Rows label={t('today.waitsTitle')}>
-                {waiting.map((w) => (
-                  <WaitsForYou
-                    key={w.project.id}
-                    {...w}
-                    now={time}
-                    onOpenJob={onOpenJob}
-                    onOpenWork={onOpenWork}
-                  />
-                ))}
-              </Rows>
-            </Section>
+            <>
+              <Day records={records} visits={visits} now={time} onOpenJob={onOpenJob} />
+              {waits}
+            </>
           )}
           {others.length === 0 ? null : (
             <Section title={t('today.otherJobs')}>

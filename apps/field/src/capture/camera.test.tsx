@@ -84,6 +84,10 @@ describe('the camera over the whole screen', () => {
     expect(screen.getByText('Bhanwar Lal, Kishangarh')).toBeTruthy();
     expect(screen.getByText('Show the whole site.')).toBeTruthy();
     expect(screen.getByText(t('capture.placePending'))).toBeTruthy();
+    // On a small phone in very large text these two would leave the picture no room.
+    for (const words of ['Show the whole site.', t('capture.placePending')]) {
+      expect(screen.getByText(words).props.maxFontSizeMultiplier).toBe(1.3);
+    }
     await app.rerender(view({ lat: 26.5012, lng: 74.8503, accuracyM: 9 }));
     expect(screen.getByText(t('capture.placeFound'))).toBeTruthy();
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/26\.5|74\.8/);

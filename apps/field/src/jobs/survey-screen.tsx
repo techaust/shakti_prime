@@ -73,13 +73,13 @@ interface SurveyProps {
 export function SurveyScreen(props: SurveyProps) {
   const { projectId } = props;
   const handOver = useRef<HandOver>(new Map());
-  const [job, setJob] = useState(projectId);
+  const job = useRef(projectId);
   // Another job's survey takes the place of this one: what was typed goes as if it were left.
   useEffect(() => {
-    if (job === projectId) return;
-    void handOver.current.get(job)?.();
-    setJob(projectId);
-  }, [job, projectId]);
+    if (job.current === projectId) return;
+    void handOver.current.get(job.current)?.();
+    job.current = projectId;
+  }, [projectId]);
   return <JobSurvey key={projectId} {...props} handOver={handOver} />;
 }
 
@@ -186,7 +186,6 @@ function JobSurvey({
       away.remove();
     };
   }, [shown]);
-
 
   if (camera && project !== undefined) {
     return (

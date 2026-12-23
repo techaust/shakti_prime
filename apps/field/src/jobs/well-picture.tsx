@@ -10,7 +10,9 @@ const GROUND = 64;
 const AT_REST = 100;
 const PUMPING = 132;
 const WELL = 28;
-/** From the middle to the outlet's line: past the pipe's end, and its word fits at 320 px. */
+/** The well stands a little right of the middle: the words on its left are the longer ones. */
+const MIDDLE = '52%';
+/** From the well to the outlet's line: past the pipe's end, and its word fits at 320 px. */
 const OUTLET_WORDS = 60;
 
 /**
@@ -35,7 +37,7 @@ export function WellPicture() {
       {/* The well, its water at rest, and how far the water falls while the pump runs. */}
       <View
         className="absolute bottom-0 border-x-2 border-border-strong bg-surface"
-        style={{ top: GROUND - 8, left: '50%', width: WELL, marginLeft: -WELL / 2 }}
+        style={{ top: GROUND - 8, left: MIDDLE, width: WELL, marginLeft: -WELL / 2 }}
       >
         <View
           className="absolute inset-x-0 bottom-0 border-t-2 border-info bg-info-soft"
@@ -49,15 +51,15 @@ export function WellPicture() {
       {/* The pipe from the pump up to the outlet. */}
       <View
         className="absolute border-l-2 border-t-2 border-r-2 border-text"
-        style={{ top: OUTLET, left: '50%', width: 56, height: 10, marginLeft: -1 }}
+        style={{ top: OUTLET, left: MIDDLE, width: 56, height: 10, marginLeft: -1 }}
       />
       <View
         className="absolute bg-text"
-        style={{ top: OUTLET, bottom: 16, left: '50%', width: 2, marginLeft: -1 }}
+        style={{ top: OUTLET, bottom: 16, left: MIDDLE, width: 2, marginLeft: -1 }}
       />
       <View
         className="absolute rounded-sm bg-text"
-        style={{ bottom: 6, left: '50%', width: 12, height: 20, marginLeft: -6 }}
+        style={{ bottom: 6, left: MIDDLE, width: 12, height: 20, marginLeft: -6 }}
       />
       <Depth from={GROUND} to={AT_REST} side="left">
         <Words>{t('survey.pictureRest')}</Words>
@@ -89,13 +91,13 @@ function Depth({
 }) {
   return (
     <View
-      className="absolute flex-row items-center gap-2"
+      className="absolute flex-row items-center gap-1"
       style={{
         top: from + 1,
         height: to - from - 2,
         ...(side === 'left'
-          ? { right: '50%', marginRight: WELL / 2 + 10 }
-          : { left: '50%', marginLeft: OUTLET_WORDS }),
+          ? { right: '48%', marginRight: WELL / 2 + 6 }
+          : { left: MIDDLE, marginLeft: OUTLET_WORDS }),
       }}
     >
       {side === 'left' ? children : null}

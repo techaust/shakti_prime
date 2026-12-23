@@ -264,8 +264,8 @@ describe('a question', () => {
 });
 
 describe('what lies on top of a screen', () => {
-  const PLACES = ['middle', 'foot'] as const;
-  const top = (place: (typeof PLACES)[number], shown = true, onClose: () => void = nothing) => (
+  type Place = 'middle' | 'foot';
+  const top = (place: Place, shown = true, onClose: () => void = nothing) => (
     <SafeAreaInsetsContext value={{ top: 24, bottom: 48, left: 0, right: 0 }}>
       <ShownContext value={shown}>
         <Overlay open place={place} label="Mark it done?" onClose={onClose}>
@@ -283,7 +283,10 @@ describe('what lies on top of a screen', () => {
         node.forEach(read);
         return;
       }
-      const { props, children } = node as { props: { style?: StyleProp<ViewStyle> }; children: unknown };
+      const { props, children } = node as {
+        props: { style?: StyleProp<ViewStyle> };
+        children: unknown;
+      };
       const { paddingBottom } = StyleSheet.flatten(props.style) ?? {};
       if (paddingBottom !== undefined && paddingBottom !== 0) found.push(paddingBottom);
       read(children);
@@ -292,10 +295,13 @@ describe('what lies on top of a screen', () => {
     return found;
   };
 
-  it.each(PLACES)('keeps clear of the phone’s own buttons at the foot, once: %s', async (place) => {
-    await render(top(place));
-    expect(free()).toEqual([48]);
-  });
+  it.each<[Place]>([['middle'], ['foot']])(
+    'keeps clear of the phone’s own buttons at the foot, once: %s',
+    async (place) => {
+      await render(top(place));
+      expect(free()).toEqual([48]);
+    },
+  );
 
   it('is read from its title: the ground behind it is no button to a screen reader', async () => {
     const close = jest.fn();

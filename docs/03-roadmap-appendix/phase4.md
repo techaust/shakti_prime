@@ -400,10 +400,10 @@ A Field Engineer's `own` scope means the projects and schedule slots they are as
 - The serial's DCR certificate number comes with J8.
 
 ### 8.4 F3 Field jobs in the app
-- **Today and jobs:** the day's visits (`schedule_slots`) as a line down the screen with the present hour, each visit's next work (`nextWork()`), what waits for the person (a checklist sent back, material on its way) and their other live jobs; the job with its site, contacts (masked as the web masks them), milestones and navigation.
+- **Today and jobs:** the day's visits (`schedule_slots`) as a line down the screen with the present hour, each visit's next work (`nextWork()`), what waits for the person (a checklist sent back, material on its way, a visit of a day that has passed and is not marked done) and their other live jobs; the job with its site, contacts (masked as the web masks them), milestones and navigation.
 - **Surveys:** answers per field (`surveys`, merged per field), and `survey_photos` with place and time. What is typed is kept on the phone as it is typed, and saved to the office when the person leaves the survey, puts the app away, takes its first photo or submits; there is no Save button.
 - **Checklists and QC:** the step's checklist and its photos, submitted through J6's commands. A checklist sent back opens with the reason and the earlier answers.
-- **Signatures:** the customer's signature at handover (file purpose `signature`).
+- **Signatures:** the customer's signature at handover (file purpose `signature`), offered from the handover step on, and before it only when the office has booked a visit for that step.
 - **Material arrival and leftovers:**
   - `inventory.dispatch.arrive` is a new event on the dispatch machine, a field engineer's version of `deliver` with the same arrival photo, for their own job's dispatch. It answers Phase 3's question 7.
   - Leftovers are recorded into R2's surplus pool with `project_id`, through a command the engineer holds by `own` scope.
