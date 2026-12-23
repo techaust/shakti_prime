@@ -4,6 +4,7 @@ import { act, render, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { draftsKey, LEFT_DRAFTS_MS, noteDraftsOf } from '../capture/draft-people';
+import { closeDrafts } from '../capture/drafts';
 import { devicePhotoFiles } from '../jobs/photo-files';
 import { startAlerts } from '../push/alerts';
 import { createSyncEngine, forgetRecords, type SyncEngine } from '../sync/engine';
@@ -389,6 +390,26 @@ describe('a phone signed out', () => {
       expect(await engine.syncOnce()).toMatchObject({ kind: 'done' });
       expect(await pulled(database)).toBe(3);
     }
+  });
+
+  it('writes nothing of a sync the sign-out met while it read the unsaved forms', async () => {
+    const { database, office } = await workingPhone();
+    closeDrafts(database);
+    // The forms come late from the phone's store, and the phone is emptied meanwhile.
+    const store = database.localStorage;
+    const get = store.get.bind(store);
+    const slow = jest
+      .spyOn(store, 'get')
+      .mockImplementation(async (...args: Parameters<typeof get>) => {
+        if (args[0] === draftsKey(FIRST)) {
+          slow.mockRestore();
+          await forgetRecords(database);
+        }
+        return get(...args);
+      });
+    const engine = createSyncEngine(database, office.transport(), { now: office.now, owner: FIRST });
+    expect(await engine.syncOnce()).toEqual({ kind: 'refused', reason: 'sign_in_gone' });
+    expect(await pulled(database)).toBe(0);
   });
 });
 

@@ -14,7 +14,7 @@ import { SYNC_TABLES } from '../sync/schema';
 /** How long a person's drafts wait for them after they signed out. */
 export const LEFT_DRAFTS_MS = 30 * 24 * 60 * 60_000;
 
-/** The people with drafts on the phone, each with when they were last signed in here. */
+/** The people with drafts on the phone, each with when they last signed out here, once they did. */
 const PEOPLE_KEY = 'drafts.people';
 type People = Record<string, number>;
 
@@ -28,7 +28,7 @@ export const idsIn = (work: unknown): string[] => JSON.stringify(work ?? null).m
 const peopleOf = async (database: Database): Promise<People> =>
   (await database.localStorage.get<People>(PEOPLE_KEY)) ?? {};
 
-/** The person is signed in, or signs out, at `at`; inside a write of the store. */
+/** Lists the person: they begin a draft at `at`, or sign out then; inside a write of the store. */
 export async function noteDraftsOf(database: Database, owner: string, at: number): Promise<void> {
   await database.localStorage.set(PEOPLE_KEY, { ...(await peopleOf(database)), [owner]: at });
 }

@@ -425,6 +425,21 @@ describe('the session', () => {
     expect(await call).toEqual({ ok: false, reason: 'sign_in_gone' });
   });
 
+  it('never opens, for the next person, what the one before was opening as they signed out', async () => {
+    const api = fakeApi();
+    const s = session(api);
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    const late = later<{ ok: false; reason: string }>();
+    api.me.mockImplementation(() => late.answer);
+    const opening = s.choosePin('2468');
+    await untilSent(api.me);
+    await s.signOut();
+    await s.signIn('sunita.rao@shaktisupreme.in', 'monsoon pump 2026 river');
+    late.give({ ok: false, reason: 'offline' });
+    await opening;
+    expect(s.getState()).toEqual({ status: 'locked', hasPin: false });
+  });
+
   it('asks for the PIN again after five minutes in the background, not after less', async () => {
     const clock = phoneClock();
     const s = session(fakeApi(), { now: clock.now });

@@ -11,7 +11,6 @@ import {
   idsIn,
   idsInWork,
   noteDraftsOf,
-  noteIfDrafts,
 } from './draft-people';
 
 /**
@@ -260,8 +259,6 @@ export function keptDrafts(engine: Store) {
  */
 export async function settleDrafts(engine: Store): Promise<void> {
   await draftsOf(engine).all();
-  const { database, owner, now } = engine;
-  await database.write(() => noteIfDrafts(database, owner, now()));
 }
 
 /** Looks at whose jobs the drafts are of, after a sync brought the person's jobs. */

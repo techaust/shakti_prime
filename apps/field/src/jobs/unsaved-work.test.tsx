@@ -183,6 +183,19 @@ describe('work typed and not saved', () => {
     expect(await unsavedWork(engine)).toEqual([`${t('survey.title')}, SS/PRJ/2026-27/0001`]);
   });
 
+  it('of a job that left while its person was away counts from their first sync back', async () => {
+    const { office, database, a, open } = phone();
+    const first = await render(survey(await open(), a));
+    await typeLevel(database, '120');
+    await first.unmount();
+    await forgetRecords(database);
+    office.remove(a);
+    await open();
+    await waitFor(async () => {
+      expect((await keptDrafts(database))?.[`survey:${a}`]).toMatchObject({ goneAt: office.now() });
+    });
+  });
+
   it('goes 30 days after the sign-out, and its person is told once when they come back', async () => {
     const DAY = 24 * 60 * 60_000;
     const { office, database, a, open } = phone();

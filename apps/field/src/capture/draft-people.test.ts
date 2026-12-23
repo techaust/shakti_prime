@@ -116,10 +116,13 @@ describe('the drafts of a person signed out for 30 days', () => {
 
   it('stay for the person signed in, and for one whose phone’s clock was put back', async () => {
     const { database, clock, look, keep } = phone();
-    await keep(FIRST, { survey: { value: { staticLevelM: { text: '120', at: 1 } } } });
+    const typed = { survey: { value: { staticLevelM: { text: '120', at: 1 } } } };
+    await keep(FIRST, typed);
+    await keep(SECOND, typed);
     clock.at += 2 * LEFT_DRAFTS_MS;
     await look(FIRST);
     expect(await database.localStorage.get(draftsKey(FIRST))).toBeDefined();
+    expect(await database.localStorage.get(draftsKey(SECOND))).toBeUndefined();
     // Put back by 90 days: the 30 days run from the first look after that.
     clock.at = START - 90 * 24 * 60 * 60_000;
     await look();
