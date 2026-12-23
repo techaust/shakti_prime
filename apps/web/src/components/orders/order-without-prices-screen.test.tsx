@@ -94,7 +94,7 @@ describe('the orders list', () => {
   const list = (item: OrderWithoutPricesRowDto | SalesOrderRowDto, withoutPrices: boolean) =>
     markup(
       <OrdersScreen
-        initial={{ items: [item as SalesOrderRowDto], nextCursor: null, searchCapped: false }}
+        initial={{ items: [item], nextCursor: null, searchCapped: false }}
         initialShow={undefined}
         withoutPrices={withoutPrices}
         companies={{ 1: 'Shakti Supreme' }}

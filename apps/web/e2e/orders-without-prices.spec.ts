@@ -1,0 +1,175 @@
+import type { Page, Response } from '@playwright/test';
+import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  rowOf,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+
+// The Inventory Manager opens an order made from a quote, which they read with no lead of their own:
+// from Orders, the search, the item's stock card and the dispatch, and makes its dispatch from it.
+// No price is on the screen, in the page's source or in what the server answers the browser. The seed
+// gives each project its order (`e2e/setup/orders-without-prices.ts`). The steps run in order, and
+// the dispatch is taken back at the end.
+
+test.describe.configure({ mode: 'serial' });
+
+const orderPath = () => `/orders/${String(j.entityId)}/${j.orders[projectName()]}`;
+
+/** A figure as the database, the screen or a number would write it. */
+const written = (figure: string): string[] => [
+  figure,
+  figure.replace(/^(\d)(\d{3})/, '$1,$2'),
+  figure.slice(0, -3),
+];
+
+/** What of the order's price, its quote or its lead a text holds. */
+function leaks(text: string): string[] {
+  const project = projectName();
+  return [
+    ...[j.total, j.unitPrice, j.due].flatMap(written),
+    'grandTotal',
+    j.quotes[project],
+    j.quoteNo[project],
+    j.leads[project],
+  ].filter((secret) => text.includes(secret));
+}
+
+/** Every page, page part and action answer of `/orders` the server sends from now on. */
+function answersOf(page: Page): () => Promise<{ kind: string; text: string }[]> {
+  const seen: Promise<{ kind: string; text: string }>[] = [];
+  page.on('response', (response: Response) => {
+    const { pathname } = new URL(response.url());
+    if (!/^\/orders(\/|$)/.test(pathname)) return;
+    const request = response.request();
+    const kind = request.method() === 'POST' ? 'action' : request.resourceType();
+    // A part the browser gave up on has no body, and never reached the page.
+    seen.push(
+      response.text().then(
+        (text) => ({ kind, text }),
+        () => ({ kind, text: '' }),
+      ),
+    );
+  });
+  return () => Promise.all(seen);
+}
+
+test.describe('as the Inventory Manager', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('finds the order in the list and the search, and opens it with no price anywhere', async ({
+    page,
+  }) => {
+    const answers = answersOf(page);
+    const soNo = j.orderNo[projectName()];
+    await page.goto('/orders');
+    const list = dataGrid(page, 'Orders');
+    await expect(list).toBeVisible();
+    await (await hydrated(page.getByLabel('Find an order'))).fill(soNo);
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(rowOf(list, soNo)).toContainText(j.customer[projectName()]);
+    await expect(page.locator('main')).not.toContainText(/₹|Total|Made from/);
+    await expectNoAxeViolations(page);
+
+    await list.getByRole('link', { name: soNo }).click();
+    await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+    const main = page.locator('main');
+    await expect(main).toContainText(j.customer[projectName()]);
+    await expect(main).toContainText(j.site.address);
+    const waits = page.getByRole('region', { name: 'What this order waits for' });
+    await expect(waits).toContainText('A payment due before dispatch is not in.');
+    await expect(waits).toContainText('Some of the goods are not in stock yet.');
+    const item = j.item[projectName()].name;
+    await expect(rowOf(dataGrid(page, 'Items on this order'), item)).toContainText('1 waiting');
+    await expect(rowOf(dataGrid(page, 'Stock held for orders'), item)).toBeVisible();
+    await expect(main).not.toContainText(/₹|HSN|GST/);
+    await expectNoAxeViolations(page);
+    await snap(page, 'order-without-prices');
+
+    // The search finds it by its number, from this page.
+    await page
+      .getByRole('button', { name: /^Search or go to/ })
+      .first()
+      .click();
+    const palette = page.getByRole('dialog');
+    await palette.getByRole('combobox').fill(soNo);
+    await palette.getByRole('option', { name: new RegExp(soNo) }).click();
+    await expect(palette).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+
+    // The page read as a document, and everything the server answered on the way.
+    await page.goto(orderPath());
+    await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+    expect(leaks(await page.content())).toEqual([]);
+    const all = await answers();
+    for (const kind of ['document', 'fetch', 'action']) {
+      expect(
+        all.some((a) => a.kind === kind && a.text.includes(soNo)),
+        `an answer of kind ${kind} names the order`,
+      ).toBe(true);
+    }
+    expect(all.flatMap((a) => leaks(a.text))).toEqual([]);
+  });
+
+  test('opens it from the item’s stock card, by its hold and as an order waiting', async ({
+    page,
+  }) => {
+    const soNo = j.orderNo[projectName()];
+    const card = `/inventory/stock/${String(j.entityId)}/${j.item[projectName()].id}`;
+    for (const grid of ['Stock held for orders', 'Orders waiting for this item']) {
+      await page.goto(card);
+      await dataGrid(page, grid).getByRole('link', { name: soNo }).click();
+      await expect(page).toHaveURL(new RegExp(`${orderPath()}$`));
+      await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+    }
+  });
+
+  test('makes its dispatch, opens the order from the dispatch, and takes it back', async ({
+    page,
+  }) => {
+    const soNo = j.orderNo[projectName()];
+    await page.goto(orderPath());
+    const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
+    await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
+    await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+    await expect(page.getByRole('heading', { name: /^Dispatch \d+$/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+    const sheet = page.url();
+
+    await page.locator('main').getByRole('link', { name: soNo, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
+    await expect(tab.getByRole('link', { name: /^Dispatch \d+$/ })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('₹');
+
+    await page.goto(sheet);
+    await (await hydrated(page.getByRole('button', { name: 'Cancel dispatch' }))).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Why', { exact: true }).fill('Waits for the balance');
+    await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();
+    await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe('as the General Manager', () => {
+  test.use(signedInAs('gm'));
+
+  test('still opens the same order in full, with its amounts', async ({ page }) => {
+    await page.goto(orderPath());
+    await expect(
+      page.getByRole('heading', { level: 1, name: j.orderNo[projectName()] }),
+    ).toBeVisible();
+    await expect(page.locator('main')).toContainText('₹7,531.29');
+    // The journey's own check sees the figures and the quote where they are.
+    const found = leaks(await page.content());
+    for (const secret of [j.total, 'grandTotal', j.quotes[projectName()]]) {
+      expect(found).toContain(secret);
+    }
+  });
+});

@@ -1,4 +1,4 @@
-import { newId, type PermissionGrant, type Principal } from '@shakti/contracts';
+import { newId, type PermissionGrant } from '@shakti/contracts';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderScreen } from '../../../components/orders/order-screen';
@@ -73,7 +73,7 @@ function as(permissions: PermissionGrant[]): void {
     kind: 'user',
     entityIds: [1],
     permissions,
-  } as unknown as Principal;
+  };
 }
 
 /** The first element of the type given, wherever it stands in a page's tree. */
