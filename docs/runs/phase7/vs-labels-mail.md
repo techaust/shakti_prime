@@ -288,3 +288,11 @@ The letter says the same words in the same order, with the address behind one bu
 **Skills loaded:** none; the brief names none.
 
 ## Review
+
+### 23-12-2026, seat 18: the review (draft; the suites and the journeys wait for the lock)
+
+Findings so far, each to be ranked and completed below when the runs are in:
+- The wrong-password letter's "If it was you: There is nothing to do." and "Sign in first." are untrue at the moment it goes out (the sign-in is locked for 32 minutes from the address the wrong passwords came from).
+- The sender's line holds a bare `no-reply` address, with no name, where the drawing shows "Shakti Prime"; so a purchase order reaches the vendor's inbox under no company's name.
+- A label's ink is the light theme's text colour, which is not black.
+- "Md. Irfan" is greeted "Md.,"; a hub's long name is cut on a package's label.
