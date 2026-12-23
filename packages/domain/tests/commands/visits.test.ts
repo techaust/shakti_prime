@@ -1,7 +1,9 @@
 import {
   AGENT_PRINCIPAL_IDS,
   newId,
+  ORCHESTRATOR_ACTION_TYPES,
   SYSTEM_WORKERS_PRINCIPAL_ID,
+  type AgentRunDto,
   type DraftProjectDto,
   type InboundWhatsAppRecorded,
   type Principal,
@@ -29,10 +31,11 @@ import {
   type WhatsAppChannelFixture,
   type WhatsAppCustomerFixture,
 } from '@shakti/db/testing';
-import { sql, type SQL } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runConcierge } from '../../src/ai/concierge/run-concierge';
+import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { approveInboxItem, editInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
 import { loadConciergeDraft } from '../../src/queries/agents/concierge';
 import { createAiProvider } from '../../src/ai/provider';
@@ -52,7 +55,13 @@ import {
 } from '../../src/commands/messaging/platform';
 import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
 import { draftProject } from '../../src/commands/projects/create-project';
-import { confirmSlot, moveSlot, proposeSlot } from '../../src/commands/projects/schedule-slots';
+import { cancelProject } from '../../src/commands/projects/move-project';
+import {
+  cancelSlot,
+  confirmSlot,
+  moveSlot,
+  proposeSlot,
+} from '../../src/commands/projects/schedule-slots';
 import { bindVisitOffer } from '../../src/commands/projects/visit-bind';
 import { bookVisit } from '../../src/commands/projects/visit-book';
 import { offerVisit } from '../../src/commands/projects/visit-offer';
@@ -65,6 +74,7 @@ import { addDays, istDay } from '../../src/projects/schedule';
 import { visitMilestoneValues, visitOfferLine } from '../../src/projects/visits';
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
+import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
 
 // J9 visit booking and the customer's messages (docs/03-roadmap-appendix/phase4.md §8.2, §13, PRD
 // PRJ-04 and WA-01) on real Postgres: a person books a visit through J5's propose and confirm; the
@@ -416,72 +426,14 @@ const pick = (customer: Customer, offerId: string) =>
     offerId,
   });
 
-interface HeldPick {
-  /** The pick's server process. */
-  pid: number;
-  /** Lets the pick commit, and answers once it has. */
-  commit: () => Promise<ScheduleSlotDto>;
-}
-
 /** The Concierge's pick with its work done and its transaction kept open, until committed. */
-async function heldPick(customer: Customer, offerId: string): Promise<HeldPick> {
-  let held!: (pid: number) => void;
-  let release!: () => void;
-  const isHeld = new Promise<number>((resolve) => (held = resolve));
-  const released = new Promise<void>((resolve) => (release = resolve));
-  const done = withRequestContext(
+const heldPick = (customer: Customer, offerId: string) =>
+  heldCommand<ScheduleSlotDto>(
     concierge(),
+    proposeVisit,
+    { entityId: E, threadId: customer.threadId, offerId },
     { agentThreadId: customer.threadId },
-    async (context) => {
-      const slot = await runCommand(
-        proposeVisit,
-        { context, audit, outbox },
-        { entityId: E, threadId: customer.threadId, offerId },
-      );
-      const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
-        pid: number;
-      }[];
-      held(me?.pid ?? 0);
-      await released;
-      return slot;
-    },
   );
-  const pid = await Promise.race([
-    isHeld,
-    done.then(() => {
-      throw new Error('the pick finished before it was held');
-    }),
-  ]);
-  return {
-    pid,
-    commit: () => {
-      release();
-      return done;
-    },
-  };
-}
-
-/**
- * Waits until another server process waits on a lock `pid` holds (read from
- * `pg_stat_activity`, so the order of two transactions never rests on a timer): 50 ms polls, at
- * most 10 s.
- */
-async function waitUntilOneWaitsOn(pid: number): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  await asMigrator(async (m) => {
-    for (;;) {
-      const [row] = await m<{ waiting: number }[]>`
-        select count(*)::int as waiting
-          from pg_stat_activity
-         where pid <> ${pid}
-           and wait_event_type = 'Lock'
-           and ${pid} = any (pg_blocking_pids(pid))`;
-      if ((row?.waiting ?? 0) > 0) return;
-      if (Date.now() > deadline) throw new Error('nothing waited on the held pick in 10 s');
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  });
-}
 
 /**
  * The Concierge's pick stepped by hand: it stops before the statement that reads the chat's waiting
@@ -1321,6 +1273,195 @@ describe('a pick stands only on the offer’s own reply, sent to the customer (t
         }),
       ),
     ).toMatchObject({ code: 'not_found', reason: 'visit_offer_missing' });
+  });
+});
+
+describe('a pick and the end of its project at the same moment (fu-visits-end)', () => {
+  const end = (project: ProjectFacts) =>
+    [
+      manager,
+      cancelProject,
+      { entityId: E, projectId: project.projectId, reason: 'The customer left' },
+    ] as const;
+
+  it('the pick first: the end waits for it, and cancels its proposed visit, telling nobody', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [first] = await offered(customer, 'needs_approval', 'approve');
+    if (first === undefined) throw new Error('no time offered');
+    const met = await meets(await heldPick(customer, first.id), () => run(...end(project)));
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect(await slotsOf(project.projectId)).toEqual([
+      expect.objectContaining({ state: 'cancelled' }),
+    ]);
+    expect(await eventsOf(met.held.id)).toEqual([]);
+  });
+
+  it('the end first: the pick waits for it, and is refused', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [first] = await offered(customer, 'needs_approval', 'approve');
+    if (first === undefined) throw new Error('no time offered');
+    const met = await meets(await heldCommand(...end(project)), () => pick(customer, first.id));
+    expect(met).toMatchObject({ waited: true, refused: 'visit_project_missing' });
+    expect(await slotsOf(project.projectId)).toEqual([]);
+  });
+});
+
+describe('an agent proposes no visit for a step that has one (fu-visits-end)', () => {
+  const VISIT = ORCHESTRATOR_ACTION_TYPES.visit;
+
+  async function orchestratorSetting(autonomy: 'needs_approval' | 'automatic'): Promise<void> {
+    const id = newId();
+    madeConfigs.push(id);
+    await asMigrator(async (m) => {
+      await m`delete from agent_configs where agent = 'agent:orchestrator' and entity_id = ${E}
+               and action_type = ${VISIT}`;
+      await m`insert into agent_configs (id, agent, action_type, entity_id, autonomy, created_by)
+              values (${id}, 'agent:orchestrator', ${VISIT}, ${E}, ${autonomy}, ${exec.id})`;
+    });
+  }
+
+  /** The Orchestrator's visit for the project's step, by an engineer with an empty diary. */
+  async function suggested(
+    project: ProjectFacts,
+    autonomy: 'needs_approval' | 'automatic' = 'needs_approval',
+  ): Promise<AgentRunDto> {
+    await orchestratorSetting(autonomy);
+    const free = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+      name: 'Visit Suite Suggested Engineer',
+    });
+    return run<AgentRunDto>(agentPrincipal('agent:orchestrator', E), recordAgentRun, {
+      entityId: E,
+      agent: 'agent:orchestrator',
+      purpose: 'project_orchestration',
+      actionType: VISIT,
+      model: null,
+      tokensIn: 0,
+      tokensOut: 0,
+      costPaise: 0,
+      durationMs: 10,
+      ended: 'completed',
+      proposal: {
+        input: {
+          entityId: E,
+          projectId: project.projectId,
+          milestoneId: project.stepId,
+          engineerId: free.id,
+          startsAt: inIndia('10:00', 12),
+          endsAt: inIndia('11:00', 12),
+        },
+        subjectType: 'project',
+        subjectId: project.projectId,
+        assigneeId: manager.id,
+      },
+    });
+  }
+
+  /** A customer who was sent times for their project, and the Orchestrator's suggestion for it. */
+  async function both() {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [offer] = await offered(customer, 'needs_approval', 'approve');
+    if (offer === undefined) throw new Error('no time offered');
+    const itemId = (await suggested(project)).inboxItemId;
+    if (itemId === null) throw new Error('nothing was filed');
+    return { customer, project, offer, itemId };
+  }
+  const approval = (itemId: string) =>
+    [manager, approveInboxItem, { entityId: E, itemId }] as const;
+
+  async function itemState(itemId: string): Promise<string | undefined> {
+    const [row] = await asMigrator(
+      (m) => m<{ state: string }[]>`select state from inbox_items where id = ${itemId}`,
+    );
+    return row?.state;
+  }
+
+  it('refuses the approval of a suggestion once the customer picked a time, as it is or edited', async () => {
+    const { customer, project, offer, itemId } = await both();
+    const picked = await pick(customer, offer.id);
+    const taken = { code: 'conflict', reason: 'slot_step_has_visit' };
+    expect(await failed(run(...approval(itemId)))).toMatchObject(taken);
+    expect(
+      await failed(
+        run(manager, editInboxItem, {
+          entityId: E,
+          itemId,
+          changes: { startsAt: inIndia('12:00', 13), endsAt: inIndia('13:00', 13) },
+        }),
+      ),
+    ).toMatchObject(taken);
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+    // The suggestion still waits for the person, who turns it down.
+    expect(await itemState(itemId)).toBe('open');
+    await run(manager, rejectInboxItem, { entityId: E, itemId });
+    // Once the customer's visit is called off, a new suggestion is approved.
+    await run(manager, cancelSlot, { entityId: E, slotId: picked.id, reason: 'Customer away' });
+    const again = (await suggested(project)).inboxItemId;
+    await run(...approval(again ?? ''));
+    expect(await slotsOf(project.projectId)).toHaveLength(2);
+  });
+
+  it('refuses the customer’s pick once the suggestion was approved', async () => {
+    const { customer, project, offer, itemId } = await both();
+    await run(...approval(itemId));
+    expect(await failed(pick(customer, offer.id))).toMatchObject({
+      code: 'not_found',
+      reason: 'visit_project_missing',
+    });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('keeps one visit when the pick and the approval meet, the pick first', async () => {
+    const { customer, project, offer, itemId } = await both();
+    const met = await meets(await heldPick(customer, offer.id), () => run(...approval(itemId)));
+    expect(met).toMatchObject({ waited: true, refused: 'slot_step_has_visit' });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('keeps one visit when the pick and the approval meet, the approval first', async () => {
+    const { customer, project, offer, itemId } = await both();
+    const met = await meets(await heldCommand(...approval(itemId)), () => pick(customer, offer.id));
+    expect(met).toMatchObject({ waited: true, refused: 'visit_project_missing' });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('refuses the agent’s own proposal under Automatic, and files it with the reason', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    expect((await suggested(project, 'automatic')).outcome).toBe('acted');
+    const second = await suggested(project, 'automatic');
+    expect(second.outcome).toBe('proposed');
+    const [action] = await asMigrator(
+      (m) => m<{ refusal_reason: string | null }[]>`
+        select refusal_reason from agent_actions where id = ${second.actionId}`,
+    );
+    expect(action?.refusal_reason).toBe('slot_step_has_visit');
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('lets a person book a second visit for a step, proposed or in one save', async () => {
+    const { customer, project, offer } = await both();
+    await pick(customer, offer.id);
+    const free = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+      name: 'Visit Suite Second Day Engineer',
+    });
+    const visit = (day: number) => ({
+      entityId: E,
+      projectId: project.projectId,
+      milestoneId: project.stepId,
+      engineerId: free.id,
+      startsAt: inIndia('10:00', day),
+      endsAt: inIndia('11:00', day),
+    });
+    expect(await run<ScheduleSlotDto>(manager, proposeSlot, visit(15))).toMatchObject({
+      state: 'proposed',
+    });
+    expect(await run<ScheduleSlotDto>(manager, bookVisit, visit(16))).toMatchObject({
+      state: 'confirmed',
+    });
+    expect(await slotsOf(project.projectId)).toHaveLength(3);
   });
 });
 
