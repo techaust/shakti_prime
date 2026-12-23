@@ -15,9 +15,10 @@ import {
 } from '../../src/testing/index';
 
 // A right that cannot be decided is refused (docs/runs/phase7/fu-scope-null.md, SECURITY §4). A
-// team lead who views All companies carries no team, so whether a row is their team's cannot be
-// told: every definer that refuses with `not app.scope_ok(...)` must refuse another team's row
-// there, as it does in the one company. Each is called directly, as the last line before the data.
+// team lead who views All companies, or to whom nobody gave a team in the company, carries no
+// team, so whether a row is their team's cannot be told: every definer that refuses with
+// `not app.scope_ok(...)` must refuse another team's row there, as it does where the team is
+// known. Each is called directly, as the last line before the data.
 
 afterAll(closeDb);
 
@@ -27,6 +28,8 @@ let colleague: Principal;
 let gm: Principal;
 /** A Sales Team Lead of companies 1 and 2 under All companies: their teams known, none acting. */
 let everywhere: Principal;
+/** A Sales Team Lead of company 1 whom nobody gave a team there, as one just invited is. */
+let teamless: Principal;
 
 interface Customer {
   account: string;
@@ -128,6 +131,7 @@ beforeAll(async () => {
       { entityId: 2, teamId: teamElsewhere },
     ],
   });
+  teamless = await createTestPrincipal('sales_team_lead', [1]);
 });
 
 describe('app.scope_ok() for a caller whose team is not known', () => {
@@ -275,6 +279,60 @@ describe("another team's row under All companies", () => {
     expect(await status(everywhere, handOver(lead, colleague.id))).toBe('held_by_other');
     expect(await holderOf(theirs.account)).toBe(colleague.id);
     expect(await status(everywhere, handOver(lead, colleague.id), [1])).toBe('held_by_other');
+  });
+});
+
+describe("another team's row in the one company, for a person who has no team there", () => {
+  it('every definer of the customers and the leads refuses it', async () => {
+    const theirs = await customer(colleague, teamTwo);
+    const second = await leadOf(theirs.account, colleague, teamTwo);
+    const keeper = await customer(colleague, teamTwo);
+    const handed = await customer(colleague, teamTwo);
+    const handedLead = await leadOf(handed.account, teamless, teamOne);
+    const own = await customer(teamless, teamOne);
+    const ledElsewhere = await customer(teamless, teamOne, { owner: colleague, team: teamTwo });
+    const other = await customer(colleague, teamTwo);
+    const joined = await customer(colleague, teamTwo);
+    const done = newId();
+    expect(await status(gm, merge(done, other.account, joined.account))).toBe('merged');
+
+    const refused: Record<string, SQL> = {
+      'the number': sql`app.lead_phone_status(${theirs.phone}::text, 1::smallint)`,
+      'merge of two leads': mergeLeads(theirs.lead, second),
+      'handing the customer over': handOver(handedLead, colleague.id),
+      'the undo of a merge': undo(done),
+      'merge, the lead theirs': merge(newId(), own.account, ledElsewhere.account),
+      'merge, the other side theirs': merge(newId(), own.account, theirs.account),
+      'merge, the kept side theirs': merge(newId(), keeper.account, own.account),
+    };
+    const answers: Record<string, string> = {};
+    for (const [what, call] of Object.entries(refused)) {
+      answers[what] = await status(teamless, call);
+    }
+    expect(answers).toEqual(
+      Object.fromEntries(Object.keys(refused).map((what) => [what, 'held_by_other'])),
+    );
+    expect(await holderOf(handed.account)).toBe(colleague.id);
+    expect(await accountOfLead(ledElsewhere.lead)).toBe(ledElsewhere.account);
+
+    const [told] = await ask<{ held: boolean | null; by_customer: string; by_phone: string }>(
+      teamless,
+      sql`select app.customer_held_by(${theirs.account}::uuid, 1::smallint, ${colleague.id}::uuid,
+                                      ${teamTwo}::uuid) as held,
+                 (select owner_id from app.enquiry_holder(1::smallint, ${theirs.account}::uuid,
+                                                          null::text)) as by_customer,
+                 (select owner_id from app.enquiry_holder(1::smallint, null::uuid,
+                                                          ${theirs.phone}::text)) as by_phone`,
+    );
+    expect(told).toEqual({ held: true, by_customer: colleague.id, by_phone: colleague.id });
+  });
+
+  it('their own rows still merge and undo', async () => {
+    const kept = await customer(teamless, teamOne);
+    const merged = await customer(teamless, teamOne);
+    const id = newId();
+    expect(await status(teamless, merge(id, kept.account, merged.account))).toBe('merged');
+    expect(await status(teamless, undo(id))).toBe('undone');
   });
 });
 

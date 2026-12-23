@@ -1,4 +1,4 @@
-import { newId, PERMISSION_KEYS } from '@shakti/contracts';
+import { newId, PERMISSION_KEYS, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { sql, type SQL } from 'drizzle-orm';
 import type postgres from 'postgres';
@@ -14,9 +14,9 @@ import {
 
 // A right that cannot be decided is refused (docs/runs/phase7/fu-scope-null.md, SECURITY §4).
 // From the catalogue, so a function added later is held to it too: every function of `app` that
-// answers yes or no and only reads must answer true or false, or refuse outright, for a request
-// that lacks its team, its person, its company or its role. A null is safe in a policy, which
-// denies it, and lets the caller through a definer that asks `if not app.scope_ok(...)`.
+// answers yes or no, those that write included, must answer true or false, or refuse outright, for
+// a request that lacks its team, its person, its company or its role. A null is safe in a policy,
+// which denies it, and lets the caller through a definer that asks `if not app.scope_ok(...)`.
 
 afterAll(closeDb);
 
@@ -28,33 +28,61 @@ const MAY_ANSWER_NULL: Readonly<Record<string, string>> = {
   'app.dispatch_needs_eway(uuid)': 'null says the caller may not be told, or it is a draft',
 };
 
+/** A refusal for a missing right or company. */
+const REFUSED = '42501';
+
 /**
- * These refuse a customer, a thread, an order or a caller they do not know instead of answering, so
- * the probe, whose ids name nothing, meets only the refusal.
+ * These refuse a customer, a thread, a file or a caller they do not know instead of answering, so
+ * the probe, whose ids name nothing, meets only the refusal: the one it gives a caller who may ask.
  */
-const REFUSES_A_STRANGER = [
-  'app.call_opt_out(uuid)',
-  'app.dial_phone_taken(text)',
-  'app.order_dispatch_active(uuid)',
-  'app.whatsapp_thread_opted_out(uuid)',
-];
+const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
+  'app.attach_privacy_export(smallint,uuid,uuid,timestamp with time zone,jsonb)': '23514',
+  'app.call_opt_out(uuid)': REFUSED,
+  'app.dial_phone_taken(text)': REFUSED,
+  'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': '40001',
+  'app.ingest_record_questions(uuid,jsonb)': REFUSED,
+  'app.open_subsidy_flow(uuid,uuid)': REFUSED,
+  'app.order_dispatch_active(uuid)': REFUSED,
+  'app.record_knowledge_transcript(uuid,text)': 'P0002',
+  'app.reset_two_factor(uuid)': REFUSED,
+  'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': REFUSED,
+  'app.stock_count_recount(uuid,uuid,uuid)': REFUSED,
+  'app.whatsapp_attach_media(uuid,uuid)': '23514',
+  'app.whatsapp_thread_opted_out(uuid)': REFUSED,
+};
 
 /** Arguments the function takes a closed list for; every other parameter is filled by its type. */
 const ARGUMENTS: Readonly<Record<string, readonly SQL[]>> = {
   'app.account_in_scope(uuid,text)': [sql`${newId()}::uuid`, sql`'crm.account.write'`],
   'app.contact_in_scope(uuid,text)': [sql`${newId()}::uuid`, sql`'crm.account.write'`],
   'app.has_perm(text)': [sql`'crm.lead.write:team'`],
+  'app.incentive_close_record(jsonb)': [
+    sql`${JSON.stringify({ id: newId(), entityId: 1, month: '2020-01-01' })}::jsonb`,
+  ],
+  'app.incentive_copy_partner(jsonb)': [
+    sql`${JSON.stringify({ id: newId(), entityId: 1, commissionAccrualId: newId() })}::jsonb`,
+  ],
+  'app.record_order_milestone_failure(uuid,text)': [sql`${newId()}::uuid`, sql`'forbidden'`],
   'app.role_may_hold(text,text)': [sql`'accounts'`, sql`'finance.cost.read'`],
   'app.scope_ok(text,uuid,uuid)': [
     sql`'crm.lead.write'`,
     sql`${newId()}::uuid`,
     sql`${newId()}::uuid`,
   ],
+  'app.tally_connector_alerted(uuid,text)': [sql`${newId()}::uuid`, sql`'silent'`],
+  'app.webhook_mark(uuid,text,text,text,smallint)': [
+    sql`${newId()}::uuid`,
+    sql`'2020-01-01'`,
+    sql`'processed'`,
+    sql`null`,
+    sql`1::smallint`,
+  ],
 };
 
+/** The person is one the database knows, so a function that writes who did it gets to its answer. */
 const SETTINGS = {
   team: { name: 'app.team_id', value: newId() },
-  person: { name: 'app.user_id', value: newId() },
+  person: { name: 'app.user_id', value: SYSTEM_WORKERS_PRINCIPAL_ID },
   company: { name: 'app.entity_ids', value: '{1}' },
   role: { name: 'app.role', value: 'sales_team_lead' },
 } as const;
@@ -82,7 +110,7 @@ beforeAll(async () => {
     sql`select p.oid::regprocedure::text as fn
           from pg_proc p
          where p.pronamespace = 'app'::regnamespace and p.prokind = 'f'
-           and p.prorettype = 'boolean'::regtype and p.provolatile <> 'v'
+           and p.prorettype = 'boolean'::regtype
          order by 1`,
   );
   shapes = await definerShapes(names.map((n) => n.fn));
@@ -102,15 +130,18 @@ function callOf(shape: SweepDefinerShape): string {
   );
 }
 
-/** Answers `true`, `false`, `null`, or the SQLSTATE of a refusal. */
+/**
+ * Answers `true`, `false`, `null`, or the SQLSTATE of a refusal. The answer leaves through an
+ * exception, which undoes whatever the function wrote before the next is asked.
+ */
 async function makeProbe(tx: postgres.TransactionSql): Promise<void> {
   await tx.unsafe(`create function pg_temp.probe(q text) returns text language plpgsql as $$
     declare answer boolean;
     begin
       execute q into answer;
-      return coalesce(answer::text, 'null');
+      raise exception using errcode = 'P0A99', message = coalesce(answer::text, 'null');
     exception when others then
-      return sqlstate;
+      return case when sqlstate = 'P0A99' then sqlerrm else sqlstate end;
     end $$`);
 }
 
@@ -154,7 +185,7 @@ async function probeAll(): Promise<Answer[]> {
   );
 }
 
-describe('every yes-or-no function of app that only reads', () => {
+describe('every yes-or-no function of app', () => {
   let answers: Answer[];
 
   beforeAll(async () => {
@@ -171,17 +202,17 @@ describe('every yes-or-no function of app that only reads', () => {
   });
 
   it('is really asked: each answers somewhere, and errs only by refusing', () => {
-    const answered = new Set(
-      answers.filter((a) => /^(true|false|null)$/.test(a.answer)).map((a) => a.fn),
-    );
+    const decided = /^(true|false|null)$/;
+    const answered = new Set(answers.filter((a) => decided.test(a.answer)).map((a) => a.fn));
     expect(
       shapes
         .filter((s) => !answered.has(s.fn))
         .map((s) => s.fn)
         .sort(),
-    ).toEqual(REFUSES_A_STRANGER);
+    ).toEqual(Object.keys(REFUSES_A_STRANGER).sort());
     const errors = answers
-      .filter((a) => !/^(true|false|null|42501)$/.test(a.answer))
+      .filter((a) => !decided.test(a.answer) && a.answer !== REFUSED)
+      .filter((a) => a.answer !== REFUSES_A_STRANGER[a.fn])
       .map((a) => `${a.fn}: ${a.answer}`);
     expect([...new Set(errors)]).toEqual([]);
   });
