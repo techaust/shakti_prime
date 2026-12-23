@@ -261,13 +261,17 @@ async function main(): Promise<void> {
     ...nothing,
     v_entities: four,
     p_before_id: `'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid`,
-    p_before: `(now() - interval '15000 minutes')`,
+    p_before: `'${new Date(Date.now() - 15_000 * 60_000).toISOString()}'::timestamptz`,
   });
-  await explainDefiner('its page, held for credit (none is)', 'order_page_without_prices', {
-    ...nothing,
-    v_entities: four,
-    p_held: 'true',
-  });
+  await explainDefiner(
+    'its page, held for credit (none of the 20,000 is)',
+    'order_page_without_prices',
+    {
+      ...nothing,
+      v_entities: four,
+      p_held: 'true',
+    },
+  );
   await explainDefiner('its page, a part of a number', 'order_page_without_prices', {
     ...nothing,
     v_entities: four,

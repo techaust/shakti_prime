@@ -303,6 +303,42 @@ describe('who reads the orders without their prices, and which', () => {
     await expect(listed(here, { entityId: OTHER })).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('each definer keeps the companies apart itself, called without the query around it', async () => {
+    const there = await createTestPrincipal('inventory_manager', [OTHER]);
+    const calls = {
+      orders: sql`select order_id::text as id from app.orders_without_prices(array[${ids.main}, ${ids.elsewhere}]::uuid[])`,
+      lines: sql`select line_id::text as id from app.order_lines_without_prices(${ids.main}::uuid)`,
+      page: sql`select order_id::text as id from app.order_page_without_prices(null, null, false, ${`R${tag}`}, null, null, 100)`,
+      ofCompany: sql`select order_id::text as id from app.order_page_without_prices(${E}::smallint, null, false, ${`R${tag}`}, null, null, 100)`,
+      search: sql`select s::text as id from app.order_search_without_prices(${`R${tag}`}, 20) s`,
+    };
+    const expected: Record<string, string[]> = {
+      orders: [ids.elsewhere],
+      lines: [],
+      page: [ids.elsewhere],
+      ofCompany: [],
+      search: [ids.elsewhere],
+    };
+    for (const pool of SWEEP_POOLS) {
+      for (const [name, statement] of Object.entries(calls)) {
+        const rows = (await asPrincipalOn(there, pool, ({ tx }) =>
+          tx.execute(statement),
+        )) as unknown as { id: string }[];
+        expect({ pool, name, got: rows.map((r) => r.id) }).toEqual({
+          pool,
+          name,
+          got: expected[name],
+        });
+      }
+    }
+    // The order has lines to be kept: its own company's dispatcher reads them.
+    expect([
+      ...((await asPrincipal(w.manager, ({ tx }) =>
+        tx.execute(calls.lines),
+      )) as unknown as unknown[]),
+    ]).toHaveLength(2);
+  });
+
   it('gives the other dispatchers no order they did not read already', async () => {
     for (const role of DISPATCHERS) {
       const who = await createTestPrincipal(role, [E]);
