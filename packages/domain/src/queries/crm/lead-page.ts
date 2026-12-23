@@ -53,7 +53,9 @@ const RECENT_ACTIVITY = 8;
  * logs calls; Accounts and the Project Manager read the same page with nothing to press.
  *
  * A lead of another company, an archived one and one outside the reader's scope are all the same
- * `lead_missing`, so the answer never tells that a lead is there. The phone shows only its last four
+ * `lead_missing`, so the answer never tells that a lead is there. The request is the one of
+ * `customerScope()`, as for a customer's page, so that a team lead of several companies reads the
+ * lead with the team they lead in its company. The phone shows only its last four
  * digits: `dialNumber` shows it in full, under `calls.log`. For people, as the workspaces are.
  */
 export async function loadLeadPage(

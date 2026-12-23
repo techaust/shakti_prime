@@ -5,6 +5,7 @@ import {
   type Principal,
   type RoleKey,
 } from '@shakti/contracts';
+import { withRequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
@@ -28,6 +29,7 @@ import { moveOpportunityStage } from '../../src/commands/crm/move-opportunity-st
 import { nurtureOpportunity } from '../../src/commands/crm/nurture-opportunity';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { customerScope } from '../../src/queries/across-companies';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
 
 // A lead's own page (docs/runs/phase7/vs-leads.md, read R1): who may open it and what each may do
@@ -217,6 +219,29 @@ describe('who opens a lead’s page', () => {
       (m) => m`update opportunities set archived_at = now() where id = ${archived.opportunityId}`,
     );
     await missing(gm, archived);
+  });
+
+  it('opens for a lead of two companies with the team they lead in its company', async () => {
+    const other = await createTestTeam(1, 'lead page abroad');
+    const inThisTeam = (teamId: string) =>
+      createTestPrincipal('sales_team_lead', [1, E], {
+        entityTeams: [
+          { entityId: 1, teamId: other },
+          { entityId: E, teamId },
+        ],
+      });
+    const read = (who: Principal, ref: Ref) =>
+      withRequestContext(who, customerScope(who, ref.entityId), (ctx) => loadLeadPage(ctx, ref));
+    const page = await read(await inThisTeam(team), lead);
+    expect(allowed(page)).toBe('log write assign quote message');
+    const stranger = await inThisTeam(await createTestTeam(E, 'lead page elsewhere'));
+    // The last is a company the reader does not work in at all.
+    for (const ref of [lead, { ...lead, entityId: 1 }, { ...lead, entityId: 2 }]) {
+      await expect(read(stranger, ref)).rejects.toMatchObject({
+        code: 'not_found',
+        details: { reason: 'lead_missing' },
+      });
+    }
   });
 
   it.each(['hr_admin', 'field_engineer', 'inventory_manager'] as const)(
