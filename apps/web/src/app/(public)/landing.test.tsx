@@ -9,6 +9,8 @@ const named = vi.hoisted((): { contacts: PublicGrievanceContactDto[] } => ({ con
 vi.mock('../../privacy/grievance-contacts', () => ({
   grievanceContacts: () => Promise.resolve(named.contacts),
 }));
+// The day's picture waits for its own words, which a plain render does not.
+vi.mock('../../components/public/day-picture', () => ({ DayPicture: () => null }));
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: 'landing') =>
     Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),

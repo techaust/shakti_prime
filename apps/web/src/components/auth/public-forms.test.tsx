@@ -139,9 +139,9 @@ describe('the forgotten password, sent', () => {
     const again = (state: object) => shown(<SendAgainForm {...check} {...sent} />, state).html;
     // The first region is the answer's, the second the robot check's.
     expect(again({})).toMatch(/<p role="status"[^>]*><\/p>/);
-    expect(again({ done: true })).toMatch(
-      /<p role="status"[^>]*><span>A newer link[^<]*asha@shakti\.test/,
-    );
+    const words = en.auth.forgotPassword.sentAgain.replace('{email}', sent.email);
+    const said = /<p role="status"[^>]*><span>([^<]*)<\/span><\/p>/.exec(again({ done: true }));
+    expect(said?.[1]?.replaceAll('&#x27;', "'")).toBe(words);
   });
 });
 
