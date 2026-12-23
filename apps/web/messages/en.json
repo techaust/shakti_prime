@@ -12736,7 +12736,8 @@
       "title": "Leave without saving?",
       "intro": "What you changed on this claim since it was last saved will be lost. To keep it, go back to the claim and choose Save for later.",
       "submit": "Leave",
-      "keep": "Keep editing"
+      "keep": "Keep editing",
+      "close": "Close"
     }
   },
   "checklists": {

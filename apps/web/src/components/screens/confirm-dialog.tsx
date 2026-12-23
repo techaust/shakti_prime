@@ -24,7 +24,7 @@ export function ConfirmDialog({
   children,
   submitLabel,
   cancelLabel,
-  closeLabel = cancelLabel,
+  closeLabel,
   danger = false,
   pending = false,
   failure,
@@ -36,7 +36,8 @@ export function ConfirmDialog({
   children: ReactNode;
   submitLabel: string;
   cancelLabel: string;
-  closeLabel?: string;
+  /** The corner button's name, another word than `cancelLabel`: the two are read out apart. */
+  closeLabel: string;
   /** Whether the step takes something away. */
   danger?: boolean;
   pending?: boolean;

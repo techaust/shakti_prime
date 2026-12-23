@@ -412,6 +412,7 @@ export function ClaimEditor({
           title={t('leaveDialog.title')}
           submitLabel={t('leaveDialog.submit')}
           cancelLabel={t('leaveDialog.keep')}
+          closeLabel={t('leaveDialog.close')}
           danger
           returnFocusTo={() => [backButton.current]}
           onConfirm={() => {
