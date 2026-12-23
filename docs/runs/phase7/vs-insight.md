@@ -126,9 +126,9 @@ No table, no migration and no new write are expected. An index is added only whe
 
 ## Report
 
-### 23-12-2026, seat 12 (lane 742, Opus 5.6 at high): early check of part 1, in progress
+### 23-12-2026, seat 12 (lane 742, Opus 5.6 at high): early check of part 1
 
-The domain and contract half, with no screen, page, component or redirect. **Not finished at this commit:** the plans of the job costs page and of the Targets grid, and one more reading of a full year beside a full year.
+The domain and contract half, with no screen, page, component or redirect. **Not finished at this commit:** one more reading of the plans: a full year beside a full year.
 
 **Checks**, on the code of `1be80f1fc` (only this report has changed since)
 
@@ -162,8 +162,8 @@ The domain and contract half, with no screen, page, component or redirect. **Not
 | By caller, a year | 242 / 240 | 246 / 241 | 150 / 164 |
 | By business line, a year | 215 / 206 | 222 / 250 | 142 / 188 |
 | Its comparison of a full year, alone | 194 / 198 | 218 / 222 | 153 / 138 |
-| Quote to order by caller, a year | 233 / 237 | 266 / 282 | in the log, not copied yet |
-| Its comparison of a full year, alone | 115 / 118 | 124 / 146 | in the log, not copied yet |
+| Quote to order by caller, a year | 233 / 237 | 266 / 282 | 172 / 176 |
+| Its comparison of a full year, alone | 115 / 118 | 124 / 146 | 88 / 81 |
 | Fulfilment, a year | 131 / 125 | 140 / 129 | refused |
 | Its comparison of a full year, alone | 92 / 96 | 96 / 81 | refused |
 | Project cycle, a year | 121 / 127 | 118 / 146 | refused |
@@ -171,6 +171,15 @@ The domain and contract half, with no screen, page, component or redirect. **Not
 | Project cycle of farmer pumps, a year | 126 / 147 | 131 / 141 | refused |
 
 The main plan of leads and orders for a year (Executive): one sequential scan of `opportunities` (50,236 rows, 1,451 buffers), hash join to `pipelines`, then for each lead the index `sales_orders_opportunity_idx` (120,199 buffers), 126,462 buffers and 234 ms in all under `EXPLAIN`; the comparison's statement is the same scan, 126,461 buffers and 190 ms.
+
+| Page read | Executive | Accounts | General Manager | Team lead |
+|---|---|---|---|---|
+| Job costs against budget, a year to the cap of 500 (`job-costs-explain.ts`: 30,000 orders, 1,000 jobs a company) | **304 / 322** | **329** / 283 | refused | refused |
+| The Targets grid, this month, all four measures (`targets-explain.ts`: 25 callers, 30,000 calls) | 64 / 47 | refused | 59 / 55 | 75 / 78 |
+
+Other main plans (Executive): quote to order, rows 89 ms and 50,191 buffers, comparison 92 ms and 50,156; fulfilment, rows 56 ms and 35,265 buffers, comparison 60 ms and 35,253; project cycle, steps 75 ms and 83,846 buffers, who waits now 24 ms and 39,763. Job costs: 24 statements, eleven pages of 51 jobs at 2 to 6 ms each with their revenue at 1 to 2 ms, then the totals at 35 ms (20,461 buffers) and 40 ms (16,224). Targets: `app.target_actuals()` 16 to 20 ms and about 10,000 buffers, every other statement under 8 ms.
+
+**The job costs page is over 300 ms at p95** in three of its four readings (the brief expected 233 ms). It sends exactly the statements `readJobCostVariance()` sent before; ordering and counting add none. The report alone was not timed beside it, so how much of the difference is this VM is not known. No index is missing in the plans: the time is in 24 round trips.
 
 **Against the brief's expected numbers:** a comparison of a year was expected at 60 to 110 ms and business line at 80 to 103 ms. Leads and orders take about twice that, since the page reads the orders of every lead beside the funnel.
 
@@ -201,5 +210,26 @@ Job costs, their counts and the stock value reach only holders of `finance.cost.
 **Meeting points**
 - vs-money: `overBudget()` and its test are byte for byte the ones on `feat/vs-money`; `git merge-tree` shows no conflict in either file.
 - fu-team-day: `targetsGrid()` reads its figures only through `actualsOf()`; `teamProgress()`, `myProgress()` and `LeaderboardRowDto` return what they did.
+
+**Tests added** (all pass)
+- Domain, on real Postgres: `tests/queries/report-pages.test.ts` 31 (the days compared by role, business lines, steps, the library of all eleven roles read against the seeded grants and refused for another company); `margins.test.ts` 4; `targets.test.ts` 5; three reads added to `reader-parity.test.ts`.
+- Domain, unit: `period.test.ts` (31 March, February, a year's end, one day, Indian time), `work-order.test.ts`, the shares of a period and who is behind, `overBudget()`.
+- Web, unit: `report-addresses.test.ts`; the business line's name; and, for each role, the one library against the two old lists as their pages gate them.
+- The tests were committed first, at `829b20c8e`, before the reads they name.
+
+**Left for the screens**
+- The redirect pages, on `movedReportAddress()`; the `reports` entry of `nav.ts`; the pages reading `reportLibrary()` in place of `REPORT_LIBRARY`.
+- All words in `en.json`: the sentences, the difference from the earlier days (nothing earlier gives no percentage), which rule the working days follow.
+- The two new project cycle figures in the page and its download. The funnel's present screen already offers "Business line" as a grouping, since its list follows the contract's.
+- The journeys and pictures; none was run, as no page changed.
+- One line for the one library in `docs/07-security.md`, when it is true on screen.
+
+**For the lead**
+- `shared-writes.test.ts` fails on the line itself, and the fix waits on `feat/vs-kit-more`.
+- `docs/runs/phase7/vs-kit.md` is linked from no document.
+- The kit and the shell are not in this line, so the parts the brief counts on (the choice of period, the sorting sign, the bar against a goal, a question with one field, the bar that counts changes) are all still missing here.
+- The filter of the Leads list by source belongs to vs-leads.
+
+**Assumptions:** those under Decided; "Last 3 months" as the drawing has it. **Skills loaded:** none; the four the brief names are for screens and prose, and no screen was built. **Database:** the spikes remove their rows but leave their made-up people and teams, so journeys on this slot need a fresh one.
 
 ## Review
