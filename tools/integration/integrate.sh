@@ -58,9 +58,10 @@ step gitleaks env MSYS_NO_PATHCONV=1 docker run --rm -v "$(docker_path "$MAIN"):
   -v "$(docker_path "$PWD"):/branch:ro" "$GITLEAKS_IMAGE" git /repo --redact --exit-code 1 \
   --gitleaks-ignore-path=/branch/.gitleaksignore "--log-opts=origin/main..$BR"
 
-# The journeys get the fresh database back.
+# The journeys get the fresh database back. No picture is compared here or written: this host draws
+# text edges differently from the Linux image the baselines are made in, so e2e:snap compares them.
 export_db_urls 54340
-step e2e bash -c 'pnpm --filter web e2e:seed && pnpm --filter web exec playwright test ${E2E_SPECS:-}'
+step e2e bash -c 'pnpm --filter web e2e:seed && pnpm --filter web exec playwright test --ignore-snapshots ${E2E_SPECS:-}'
 
 docker rm -f shakti-pg-int >/dev/null 2>&1
 if grep -qE "rc=[1-9]" "$LOG"; then

@@ -156,4 +156,48 @@ describe('the API client', () => {
       }
     });
   });
+
+  it('sends the code again with the refresh token, and answers a due code’s reason (SR1-M1)', async () => {
+    const fetchImpl = jest.fn(() => Promise.resolve(Response.json(tokenPair(3))));
+    const api = createApi(fetchImpl as unknown as typeof fetch);
+    expect(
+      await api.secondFactor(
+        tokenPair(1).refreshToken,
+        '6f1c2a4e-8b3d-4c5a-9e7f-0a1b2c3d4e5f',
+        '492039',
+      ),
+    ).toEqual({ ok: true, data: tokenPair(3) });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://bos.test/api/v1/auth/mobile/second-factor');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({ 'content-type': 'application/json' });
+    expect(init.headers).not.toHaveProperty('authorization');
+    expect(JSON.parse(init.body as string)).toEqual({
+      refreshToken: tokenPair(1).refreshToken,
+      deviceId: '6f1c2a4e-8b3d-4c5a-9e7f-0a1b2c3d4e5f',
+      appVersion: '1.0.0',
+      totpCode: '492039',
+    });
+
+    const due = createApi(() =>
+      Promise.resolve(
+        Response.json(
+          {
+            error: {
+              code: 'unauthorized',
+              message: 'x',
+              details: { reason: 'second_factor_due' },
+              requestId: 'r',
+            },
+          },
+          { status: 401 },
+        ),
+      ),
+    );
+    expect(await due.refresh(tokenPair(1).refreshToken, 'd')).toEqual({
+      ok: false,
+      reason: 'second_factor_due',
+      status: 401,
+    });
+  });
 });
