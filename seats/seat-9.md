@@ -1,12 +1,12 @@
 seat: 9
 max_agents: 2
-updated: 23-12-2026 18:53 UTC
+updated: 23-12-2026 19:20 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 719
+lane: 749
 role: build
-branch: fix/fu-told-before
-run_file: docs/runs/phase7/fu-told-before.md
+branch: feat/vs-sales
+run_file: docs/runs/phase7/vs-sales.md
 wait_for: none
-done_when: report: fu-told-before done
-note: continue. The lead read your early check: very good, points 1 and 3 stand. Your question: yes, checkLineRefs() looks for a receipt that is on another live claim first and names the line; the constraint still decides, and nothing of the other claim is told. The red rule: fu-inbox-knowledge's passing over the one file of class kinds stands, since that file names kinds and no look; it comes with its prepped tip, so change nothing. Now the rest: the screens of 1 and 3, then every other point, each sentence true at the moment it is read. main holds the queue to voice (0440), fu-test-suites is next (0441): take main in, and origin/fix/fu-inbox-knowledge again. Where a point waits for fu-visits-end, fu-group-writes or fu-stock-truth, build the others and name it.
+done_when: report: vs-sales early check
+note: fu-told-before is with its reviewer, thank you. The sales area opens: part 1, quotes and orders, the early check alone (Tier A): its reads and commands with their tests by role and company and their plans at volume; no screen, those wait for vs-shell. Every mark (lead to confirm) and question is answered by visual-borders.md section 2, the rows sales (on main): it holds where the brief says otherwise; border 33 with it. The first commit moves part 2 (prices) whole to docs/runs/phase7/vs-prices.md. Start from origin/feat/vs-shared, which is the line (main, stock, calling, the Inbox, the phone, the kit, the shared parts; migrations to 0446); number after 0450. fix/fu-orders-without-prices (seat 7) changes what the Inventory Manager reads of an order: keep its rule in every new read, and take it in when it reports.
