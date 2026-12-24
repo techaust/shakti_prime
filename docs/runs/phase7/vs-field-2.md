@@ -159,7 +159,7 @@ Built by a slice builder on Opus 5.6 at high, in the cloud VM's worktree `vs-fie
 | `turbo run typecheck --force` (12 tasks); `pnpm format:check`; `pnpm copy-lint` | 0 each | |
 | `pnpm lint`, whole | 0 | |
 | Unit tests: contracts; domain | 0 each | 383; 4,423 |
-| `check-doc-links.py` | 1 | its one finding came with `main`: `fu-label-files.md` names the path `docs/status-23-12` |
+| `check-doc-links.py` | 1 | its one finding came with `main`: a path in `fu-label-files.md` that is a branch, not a file |
 
 All but the first ran on `5cf291af0`, with both merges in it; only this file changed after it.
 
