@@ -389,6 +389,8 @@ export function argumentFor(
       return INDIA_TODAY;
     case 'timestamp with time zone':
       return sql`now()`;
+    case 'timestamp with time zone[]':
+      return sql`'{}'::timestamptz[]`;
     case 'jsonb':
       return sql`'{}'::jsonb`;
     default:

@@ -35,6 +35,7 @@ import { istTime, seenAwayIn, SLOT_STATE_TONE } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { customerToBeCalled, CustomerToldLine, type CustomerTold } from '../projects/customer-told';
 import { ConflictList } from './conflict-list';
 import { useVisitStepName } from './use-visit-step-name';
 
@@ -45,7 +46,8 @@ type Asking = 'confirm' | 'cancel' | 'done' | undefined;
  * person who may read it, place, time and who does it, its
  * conflicts as they stand, and what a scheduler may do with it: confirm a proposal (its conflicts
  * checked again, a reason asked to book over them), move it (the visit form, the keyboard's way to
- * every move a drag makes), cancel it with a reason, or record it done once it has started.
+ * every move a drag makes), cancel it with a reason, which says whether the customer of a booked
+ * visit still to come is told, or record it done once it has started.
  */
 export function SlotDialog({
   slot,
@@ -77,6 +79,8 @@ export function SlotDialog({
   const check = useQuery<VisitCheckDto>();
   // Undefined while it is read; null for a person who may not read the customer.
   const [contact, setContact] = useState<VisitContactDto | undefined>();
+  // Whether WhatsApp tells the customer of the visit being cancelled, once it is known.
+  const [told, setTold] = useState<CustomerTold>('reading');
   const { load: loadContact, failure: contactFailure } = useQuery<VisitContactDto>();
   useEffect(() => {
     loadContact(() => visitContact({ entityId, projectId: slot.projectId }), setContact);
@@ -93,6 +97,10 @@ export function SlotDialog({
   const ref = { entityId, slotId: slot.id };
   const open = slot.state === 'proposed' || slot.state === 'confirmed';
   const started = Date.parse(slot.startsAt) <= Date.parse(now);
+
+  const tellsOfCancel = asking === 'cancel' && slot.state === 'confirmed' && !started;
+  // A customer who asked not to be called may still be called about their own cancelled visit.
+  const callAboutVisit = tellsOfCancel && customerToBeCalled(told);
 
   /** Books the visit, or shows what else the save found: approved leave the check does not name. */
   function book(over?: { overrideReason: string; seenAway: SeenAway[] }) {
@@ -203,7 +211,9 @@ export function SlotDialog({
                       {formatPhone(contact.phone.e164)}
                     </a>
                   ) : (
-                    t('noCalls', { phone: formatPhone(contact.phone.e164) })
+                    t(callAboutVisit ? 'noCallsButVisit' : 'noCalls', {
+                      phone: formatPhone(contact.phone.e164),
+                    })
                   )}
                 </dd>
               </>
@@ -240,6 +250,14 @@ export function SlotDialog({
             )}
           </dl>
           <ConflictList conflicts={conflicts ?? slot.conflicts} nameOf={nameOf} />
+          {tellsOfCancel ? (
+            <CustomerToldLine
+              entityId={entityId}
+              projectId={slot.projectId}
+              slotId={slot.id}
+              onAnswer={setTold}
+            />
+          ) : null}
           {asksText ? (
             <Field
               id="slot-text"
@@ -296,6 +314,7 @@ export function SlotDialog({
                   <Button
                     variant="secondary"
                     onClick={() => {
+                      setTold('reading');
                       setAsking('cancel');
                     }}
                   >
