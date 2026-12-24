@@ -1,6 +1,7 @@
 'use client';
 
 import { StatusBadge } from '@shakti/ui';
+import { EarlyForm } from '@shakti/ui/early-form';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { PageLayout, type PageProps } from './page';
@@ -58,12 +59,16 @@ export function FormPage({
   const count = changes > 0 ? words : null;
   const noCount = <span className="invisible">{words}</span>;
   return (
-    <PageLayout
-      {...page}
-      width={width}
-      primary={save}
-      secondary={cancel}
-      form={{ count, noCount, headerRef: room.header, barRef: room.bar }}
-    />
+    <>
+      <PageLayout
+        {...page}
+        width={width}
+        primary={save}
+        secondary={cancel}
+        form={{ count, noCount, headerRef: room.header, barRef: room.bar }}
+      />
+      {/* What was typed before the page was ready counts as changes. */}
+      <EarlyForm inside={room.header} />
+    </>
   );
 }

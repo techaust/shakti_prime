@@ -16,7 +16,6 @@ import {
   type StatusTone,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import {
@@ -26,12 +25,13 @@ import {
   searchKnowledge,
 } from '../../actions/knowledge';
 import { formatDate } from '../../screens/format';
+import { asked } from '../screens/asked';
 import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 // The dialogs load when they are opened, so the screen ships only the search and the list.
-const AddFileDialog = dynamic(() => import('./add-file-dialog').then((m) => m.AddFileDialog));
-const ArchiveDialog = dynamic(() => import('./archive-dialog').then((m) => m.ArchiveDialog));
+const AddFileDialog = asked(() => import('./add-file-dialog').then((m) => m.AddFileDialog));
+const ArchiveDialog = asked(() => import('./archive-dialog').then((m) => m.ArchiveDialog));
 
 /** How often the list is read again while a file is being read for search. */
 const REFRESH_MS = 4_000;

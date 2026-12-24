@@ -3,15 +3,15 @@
 import type { SurplusSuggestionsDto } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { unholdSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
+import { asked } from '../screens/asked';
 import { useCommand } from '../screens/use-command';
 
 /** The dialog loads on first use, so the picking screen carries none of its code until then. */
-const UseLeftoversDialog = dynamic(() =>
+const UseLeftoversDialog = asked(() =>
   import('./use-leftovers-dialog').then((m) => m.UseLeftoversDialog),
 );
 

@@ -10,7 +10,6 @@ import type {
 } from '@shakti/contracts';
 import { Button, cn, EmptyState, Field, Select, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   approveDirective,
@@ -22,24 +21,25 @@ import {
 import { isTypingTarget } from '../../screens/calling';
 import { PLAYBOOK_STATE_VALUES, PLAYBOOK_TYPE_VALUES } from '../../screens/contract-values';
 import { approvable, playbookShortcut, stepDirective } from '../../screens/playbook';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { PlaybookReview, STATE_TONE, type PlaybookDialog } from './playbook-review';
 
 // The dialogs load when they are opened, so the screen ships only the list and the review.
-const DirectiveFormDialog = dynamic(() =>
+const DirectiveFormDialog = asked(() =>
   import('./directive-form-dialog').then((m) => m.DirectiveFormDialog),
 );
-const DecisionDialog = dynamic(() =>
+const DecisionDialog = asked(() =>
   import('../screens/decision-dialog').then((m) => m.DecisionDialog),
 );
-const RetireDirectiveDialog = dynamic(() =>
+const RetireDirectiveDialog = asked(() =>
   import('./retire-directive-dialog').then((m) => m.RetireDirectiveDialog),
 );
-const ResolveConflictDialog = dynamic(() =>
+const ResolveConflictDialog = asked(() =>
   import('./resolve-conflict-dialog').then((m) => m.ResolveConflictDialog),
 );
-const DraftFromFileDialog = dynamic(() =>
+const DraftFromFileDialog = asked(() =>
   import('./draft-from-file-dialog').then((m) => m.DraftFromFileDialog),
 );
 

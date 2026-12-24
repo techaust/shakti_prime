@@ -1,6 +1,7 @@
 'use client';
 
-import type { ComponentProps } from 'react';
+import { EarlyForm } from '@shakti/ui/early-form';
+import { useRef, type ComponentProps } from 'react';
 import { buttonLook, type ButtonSize, type ButtonVariant } from './button-look';
 
 /**
@@ -20,6 +21,7 @@ export function Button({
   size?: ButtonSize;
   pending?: boolean;
 }) {
+  const label = useRef<HTMLSpanElement>(null);
   return (
     <button
       {...props}
@@ -37,7 +39,8 @@ export function Button({
       }}
       className={`disabled:opacity-60 aria-disabled:opacity-60 ${buttonLook(variant, size)} ${className}`}
     >
-      {children}
+      <span ref={label}>{children}</span>
+      {props.type === 'submit' ? <EarlyForm inside={label} /> : null}
     </button>
   );
 }

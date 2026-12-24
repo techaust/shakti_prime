@@ -1,5 +1,6 @@
 import { ThemeSchema } from '@shakti/contracts';
 import { colors } from '@shakti/tokens';
+import { HOLD_EARLY_PRESS } from '@shakti/ui/early-press';
 import type { Metadata, Viewport } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Inter } from 'next/font/google';
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const jar = await cookies();
   const saved = ThemeSchema.safeParse(jar.get(THEME_COOKIE)?.value);
   const high = isHighContrast(jar.get(CONTRAST_COOKIE)?.value);
+  const nonce = await requestNonce();
   return (
     <html
       lang="en"
@@ -50,9 +52,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       suppressHydrationWarning
     >
       <body>
+        {/* Before any form: no press ever sends one by its address. The browser hides the nonce. */}
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: HOLD_EARLY_PRESS }}
+          suppressHydrationWarning
+        />
         <Providers
           defaultTheme={saved.success ? saved.data : 'system'}
-          nonce={await requestNonce()}
+          nonce={nonce}
           sentry={browserSentrySettings()}
         >
           {/* Only the root error screen's words here; each part of the app adds its own (WEB-1). */}

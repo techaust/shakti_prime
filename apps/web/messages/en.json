@@ -2470,6 +2470,8 @@
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
     "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "questionComing": "The question is opening",
+    "questionNotOpened": "The question did not open. Check your signal and try again.",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",

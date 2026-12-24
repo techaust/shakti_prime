@@ -46,18 +46,19 @@ import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/documen
 import { projectHref } from '../../screens/projects';
 import { quoteSuggestionHref } from '../../screens/quotes';
 import { DateTime, momentValues } from '../date-time';
+import { asked } from '../screens/asked';
 import type { DecisionQuestion } from '../screens/decision-dialog';
 import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useWroteAgain, WroteAgain } from './wrote-again';
 
 /** The edit dialog loads when first opened, so the list itself stays light. */
-const EditSuggestionDialog = dynamic(() =>
+const EditSuggestionDialog = asked(() =>
   import('./edit-suggestion-dialog').then((m) => m.EditSuggestionDialog),
 );
 
 /** The question a deciding key asks loads when a key first asks it. */
-const DecisionDialog = dynamic(() =>
+const DecisionDialog = asked(() =>
   import('../screens/decision-dialog').then((m) => m.DecisionDialog),
 );
 

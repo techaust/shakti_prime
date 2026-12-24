@@ -3,8 +3,9 @@
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { LoaderCircle } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { useRef, type ComponentProps } from 'react';
 import { cn } from './cn';
+import { EarlyForm } from './early-form';
 
 /**
  * Buttons (docs/08-design-system.md §6): primary is the accent fill, secondary a surface with a border, ghost
@@ -58,6 +59,7 @@ export function Button({
   onClick,
   ...props
 }: ButtonProps) {
+  const label = useRef<HTMLSpanElement>(null);
   const classes = cn(buttonVariants({ variant, size }), className);
   if (asChild) {
     return (
@@ -83,9 +85,10 @@ export function Button({
       className={classes}
     >
       {/* Transparent, not hidden: the label keeps the width and stays the button's name. */}
-      <span className={cn('inline-flex items-center gap-2', pending && 'opacity-0')}>
+      <span ref={label} className={cn('inline-flex items-center gap-2', pending && 'opacity-0')}>
         {children}
       </span>
+      {props.type === 'submit' ? <EarlyForm inside={label} /> : null}
       {pending ? (
         <span aria-hidden className="absolute inset-0 flex items-center justify-center">
           <LoaderCircle className="animate-spin motion-reduce:animate-none" />

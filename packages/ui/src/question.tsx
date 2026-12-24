@@ -1,7 +1,7 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
-import { useEffect, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
+import { AskedComing, useAskedPart } from './asked';
 import type { ReturnFocusTo } from './return-focus';
 import { toast } from './toast';
 
@@ -84,8 +84,10 @@ function whenIdle(then: () => void): () => void {
  */
 export function Question(props: QuestionProps) {
   const { open, onOpenChange, title, failed } = props;
-  const [Loaded, setLoaded] = useState<ComponentType<QuestionProps>>();
-  const coming = open && Loaded === undefined;
+  const { part, coming } = useAskedPart(loadDialog, open, (notFetched) => {
+    if (notFetched) toast.error(failed);
+    onOpenChange(false);
+  });
   useEffect(
     () =>
       whenIdle(() => {
@@ -94,36 +96,6 @@ export function Question(props: QuestionProps) {
       }),
     [],
   );
-  useEffect(() => {
-    if (!coming) return undefined;
-    let current = true;
-    const leave = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onOpenChange(false);
-    };
-    document.addEventListener('keydown', leave);
-    loadDialog().then(
-      (m) => {
-        if (current) setLoaded(() => m.QuestionDialog);
-      },
-      () => {
-        if (!current) return;
-        toast.error(failed);
-        onOpenChange(false);
-      },
-    );
-    return () => {
-      current = false;
-      document.removeEventListener('keydown', leave);
-    };
-  }, [coming, failed, onOpenChange]);
-  if (Loaded !== undefined) return <Loaded {...props} />;
-  return coming ? (
-    <div role="status" className="bg-bg/70 fixed inset-0 z-50 grid place-items-center">
-      <LoaderCircle
-        aria-hidden
-        className="text-text size-6 animate-spin motion-reduce:animate-none"
-      />
-      <span className="sr-only">{title}</span>
-    </div>
-  ) : null;
+  if (part !== undefined) return <part.QuestionDialog {...props} />;
+  return coming ? <AskedComing label={title} /> : null;
 }
