@@ -223,6 +223,8 @@ In work. The full security suite, the journeys and the pictures have **not** run
 2. **`/projects`, vs-projects' page, is 192.3 kB over a limit of 192.** No limit is raised here.
 3. D3 of that review (a visit kept for a closed step asks to be confirmed) shows in this slice's lists too, by the same rule.
 
+Seat 15 is mending all three in the round the lead gave it on 24-12-2026 (its review measures `/projects` at 191.5 kB). Its commits after `5a31185da` are not taken in, since they are not reported. The lead's word on what a person read is for this slice's fix round.
+
 #### What was taken in, each by its own merge commit
 | Branch | At | Its migrations here |
 |---|---|---|
