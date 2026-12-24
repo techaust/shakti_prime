@@ -9211,7 +9211,7 @@
       "noDays": "no days set",
       "daysLine": "{count, plural, one {# day} other {# days}} to pay",
       "duesLine": "Owed {amount} on {date}",
-      "duesInvoice": "Oldest unpaid invoice {invoice}, dated {date}"
+      "duesInvoice": "Oldest unpaid invoice {invoice}, dated <day>{date}</day>"
     },
     "terms": {
       "title": "Credit limit and days of {name}",

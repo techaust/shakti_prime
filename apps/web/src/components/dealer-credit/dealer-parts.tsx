@@ -253,8 +253,10 @@ export function EarlierFigures({
                     </span>
                     {row.entry.oldestUnpaidInvoiceNo === null ? null : (
                       <span className="text-text-muted text-body-dense block font-normal">
-                        {t('one.duesInvoice', {
+                        {t.rich('one.duesInvoice', {
                           invoice: row.entry.oldestUnpaidInvoiceNo,
+                          // A day stays whole: a line may otherwise end at its dashes.
+                          day: (date) => <span className="whitespace-nowrap">{date}</span>,
                           date: formatDate(row.entry.oldestUnpaidInvoiceDate ?? row.entry.asOf),
                         })}
                       </span>
