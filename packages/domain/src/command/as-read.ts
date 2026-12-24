@@ -102,7 +102,7 @@ export interface AsReadCheck<F extends Record<string, unknown>> {
  */
 export async function assertAsRead<F extends Record<string, unknown>>(
   ctx: Pick<CommandContext, 'tx' | 'principal'>,
-  { seen, now, dto, by, reason }: AsReadCheck<F>,
+  { seen, now, dto, by, reason = 'changed_since_read' }: AsReadCheck<F>,
 ): Promise<void> {
   const shown = dto.safeParse(seen);
   if (!shown.success) {
@@ -134,12 +134,10 @@ export async function assertAsRead<F extends Record<string, unknown>>(
     ) as AsReadChange['now'],
   };
   throw new DomainError('conflict', `changed since it was read: ${changed.join(', ')}`, {
-    ...(reason === undefined ? CHANGED : { reason }),
+    reason,
     asRead,
   });
 }
-
-const CHANGED = { reason: 'changed_since_read' } as const;
 
 /** The changer as the caller may read them, under row security: a person by name, else what it was. */
 async function namedChanger(
