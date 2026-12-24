@@ -478,6 +478,33 @@ No picture was compared, and Lighthouse was not run.
 
 **The weight of the leads list.** An earlier run of mine failed `leads.spec.ts:68` in the three projects. The cause was mine and is gone: I had given that check's caller 220 leads more to press through. On the clean database it passes, and no journey gives that caller a lead, so it does not depend on their order.
 
+### Ready, 25-12-2026, seat 9 (lane 1061)
+
+The new points of the check are mended but for half of N5, and `main` is taken in at `23547e136` (#486 to #491). Seat 11 did the most of both; this seat read all of it again, tried it on the built app, took each mend out once to see its test fail, and mended what was left: a second half of N1, and a test file that the merge had left red.
+
+**N1 to N8**
+
+| | Now | By | Held by |
+|---|---|---|---|
+| N1 | **Mended.** The assistant's draft is looked for each time the chat is read, every 15 seconds. Once a person has answered in their own words, a draft for the same message never enters the box and is set aside in the Agent Inbox. This seat added the case where the customer writes again before the chat is read: a draft older than the reply was still offered then | `whatsapp-thread.tsx` (`reads`, `isOver`, `late`), `shown-chat.ts` (`isAnswered`) | `chat-again.test.tsx`: four cases, two of them the reviewer's, with the draft filed 1.5 seconds after the message; `shown-chat.test.ts` |
+| N2 | **Mended.** A message that comes by itself scrolls only where the last one was in sight; one's own reply always comes into sight | `whatsapp-thread.tsx` (`inSight`) | three cases in `chat-again.test.tsx` |
+| N3 | **Mended.** Call waits until it is known whether the company has a phone line | `use-lead-call.ts` (`reading`) | `workspaces.test.tsx`, Calling and Converting |
+| N4 | **Mended.** "It comes up in your calls" where the reader looks after the lead | `lead-questions.tsx`; `owner.isReader` in `LeadPageDto` | `lead-questions.test.tsx`, `lead-page.test.ts` |
+| N5 | **The words only.** The question says "You have not called … since you opened this lead", which is true. A customer called by hand and left by `N` is still named nowhere. That needs a second list of calls left open and a way to end one, which is more than a line or two and changes the rule the lead gave for finding 1 | `en.json` | the journeys look for the new words |
+| N6 | **Mended.** The width that decides on two columns is counted in letters, on Calling, Converting and Messages | `min-[64rem]` in both screens and `queue-parts.tsx`; `ROOM_FOR_BOTH` | no test: looked at, see below |
+| N7 | **Mended.** After an outcome the keyboard stays with the outcomes, also after the question | `outcomes.tsx` | `workspaces.test.tsx`, two cases |
+| N8 | **Mended.** | | `workspaces.test.tsx`: the outcome given after Undo asks nothing |
+
+On the built app, at 1280 and 400 px. N1: a draft filed 1.5 seconds after the chat opened came into the empty box after 14 seconds; with a reply in one's own words sent first, the box stayed empty for the 35 seconds it was watched, and the draft stood as turned down. N2: with the page at its top, a new message moved nothing on a lead's Messages at both widths and on the customer's page at 400 px; at 1280 px, where the last message was in sight, that page moved by 64 px to show the new one. N6: at 1280 px with letters one and a half times and twice their size, Calling, Converting, Messages and the leads list do not run off the side.
+
+**What the merges changed**
+- `main`'s mend of Messages (an answered chat leaves the list at once, the whole list is read again) and this slice's three views are now one screen. An answered chat leaves *Waiting for us* only; in the other two views it stays.
+- The phone's rows of the shared kit (#490) stand in the callers' and the converters' tables and in the leads list. No list of this area shows cards any more; the assistant's report and the quotes are not of this area.
+- Each message key was compared with both sides: none is lost, none stands twice. The same was done for the lines `main` added in each file both sides changed: what is missing is what this slice wrote in another way.
+- The migration is 0477, `vs_leads_chats_index`, its journal time after 0476's. It makes one index and redefines no function, check or key.
+
+**Who asked.** `fix/fu-lead-asker` is not on `main`, so nothing of it is here. A trial merge of `efffd41bd` clashes in 19 files, among them `call-queue.ts`, `dial-plan.ts`, `customers.ts`, `next-best-action.ts`, `calling-screen.tsx`, `calling-parts.tsx`, `lead-workspace.tsx` and `leads-screen.tsx`, and both branches have a migration 0477. Beside the clashes, `leadCustomer()` in `queries/crm/lead-parts.ts` has to take `PERSON_TO_ASK_FOR`, and no conflict will show that.
+
 ## Review
 
 Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shell...HEAD`), on the production build with the journeys' seed. Findings were met in the browser and compared with the database's rows, unless marked as read.
