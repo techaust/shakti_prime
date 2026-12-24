@@ -71,7 +71,7 @@ export const files = pgTable(
   (t) => [
     check(
       'files_purpose_check',
-      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')`,
+      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'package_label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')`,
     ),
     check(
       'files_status_check',
@@ -82,6 +82,18 @@ export const files = pgTable(
     check(
       'files_account_check',
       sql`(${t.purpose} = 'customer_document') = (${t.accountId} is not null)`,
+    ),
+    // A package label's file names its own bytes and no other: the files sweep deletes what the key
+    // of such a row names (`app.package_labels_due()`), so no row can offer it another paper's.
+    check(
+      'files_package_label_key_check',
+      sql`${t.purpose} <> 'package_label_sheet' or ${t.key} = ${t.entityId}::text || '/package_label_sheet/' || ${t.id}::text || '.pdf'`,
+    ),
+    // Nor is it ever replaced by a newer one, or the sweep of replaced files, whose hour is far
+    // shorter, could be offered it (`app.retired_files_due()`).
+    check(
+      'files_package_label_never_replaced_check',
+      sql`${t.purpose} <> 'package_label_sheet' or (${t.scanResult} ->> 'rejectReason') is distinct from 'file_replaced'`,
     ),
     check('files_bytes_pending_check', sql`not ${t.bytesPending} or ${t.deletedAt} is not null`),
     check('files_sha256_check', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
@@ -112,6 +124,21 @@ export const files = pgTable(
     index('files_bytes_pending_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.bytesPending}`),
+    // The retired files' sweep: a company's files replaced by a newer one whose bytes are not yet
+    // recorded deleted, oldest first.
+    index('files_retired_kept_idx')
+      .on(t.entityId, t.createdAt)
+      .where(
+        sql`${t.status} = 'rejected' and ${t.deletedAt} is null and ${t.scanResult} ->> 'rejectReason' = 'file_replaced'`,
+      ),
+    // The same sweep's check that no live file was made from an upload kept under the retired key.
+    index('files_original_key_idx')
+      .on(t.bucket, sql`(${t.scanResult} ->> 'originalKey')`)
+      .where(sql`${t.scanResult} ->> 'originalKey' is not null`),
+    // The package labels' sweep: a company's package label files whose bytes are still stored.
+    index('files_package_label_kept_idx')
+      .on(t.entityId, t.createdAt)
+      .where(sql`${t.purpose} = 'package_label_sheet' and ${t.deletedAt} is null`),
     // The import purge: a company's import files whose bytes are still stored, oldest first.
     index('files_import_kept_idx')
       .on(t.entityId, t.createdAt)

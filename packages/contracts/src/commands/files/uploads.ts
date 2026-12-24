@@ -3,7 +3,7 @@ import {
   FilePurposeSchema,
   FileSha256Schema,
   UPLOAD_FIELDS,
-  UploadContentTypeSchema,
+  StoredContentTypeSchema,
   withUploadRules,
 } from '../../api/files';
 import { FileRejectReasonSchema } from '../../dto/file';
@@ -71,6 +71,8 @@ export const FileSanitisingSchema = z.enum([
   'document_checked',
   // A vault recording read as a 16-bit WAV and its length checked.
   'audio_checked',
+  // A customer's voice note, sound or video read as the container its type names.
+  'recording_checked',
 ]);
 export type FileSanitising = z.infer<typeof FileSanitisingSchema>;
 
@@ -86,7 +88,7 @@ export const MarkFileReadyInput = z
     stored: z
       .object({
         key: FileKeySchema,
-        contentType: UploadContentTypeSchema,
+        contentType: StoredContentTypeSchema,
         size: z.number().int().min(1),
         sha256: FileSha256Schema,
       })

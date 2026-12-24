@@ -11,7 +11,7 @@ import en from '../../messages/en.json';
 import { clientMeta } from '../auth/client-address';
 import { errorKey, toDomainError } from '../auth/errors';
 import { logger } from '../log';
-import { readTextWithin } from '../request-body';
+import { readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import { nudgeOutbox } from '../workers/outbox';
 import { assertIntegrationHealth, readIntegrationHealth } from './integration-health';
@@ -95,8 +95,9 @@ export async function postIntegrationReplay(
   try {
     const principal = await caller(deps);
     assertIntegrationHealth(principal);
-    const json = /^application\/json\s*(;|$)/i.test(request.headers.get('content-type') ?? '');
-    const text = json ? await readTextWithin(request, REPLAY_BODY_MAX_BYTES) : undefined;
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
+    const text = await readTextWithin(request, REPLAY_BODY_MAX_BYTES);
     const input = parseReplay(text);
     if (input === undefined) throw new DomainError('validation_failed', 'invalid replay body');
     const result = await executeCommand(principal, { requestId }, replayDeadLetter, input, {

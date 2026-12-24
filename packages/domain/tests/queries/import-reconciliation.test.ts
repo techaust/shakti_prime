@@ -83,6 +83,7 @@ const EXPECTED = {
   refused: 4,
   waiting: 2,
   undone: 1,
+  suggested: 0,
   refusedByReason: [
     { reason: 'required', rows: 1 },
     { reason: 'phone_invalid', rows: 1 },

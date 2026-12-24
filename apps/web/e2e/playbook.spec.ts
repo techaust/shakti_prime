@@ -79,8 +79,18 @@ test.describe('as an Executive', () => {
     await dialog.getByRole('button', { name: 'Not a clash' }).click();
     await expect(page.getByText('Clash settled.')).toBeVisible();
     await expect(second.getByText('Settled: Not a clash', { exact: false })).toBeVisible();
-    // A approves the rule under review.
+    // A asks about the rule under review; only the question's own button approves it.
     await page.keyboard.press('a');
+    dialog = page.getByRole('dialog', { name: 'Approve this rule?' });
+    await expect(dialog).toContainText(`Pump ${shared} visits again`);
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('a');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(second.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await page.keyboard.press('a');
+    await dialog.getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText('Rule approved.', { exact: false })).toBeVisible();
 
     // The first rule is retired with its reason.

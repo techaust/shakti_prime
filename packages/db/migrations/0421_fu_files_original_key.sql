@@ -1,0 +1,1 @@
+CREATE INDEX "files_original_key_idx" ON "files" USING btree ("bucket",("scan_result" ->> 'originalKey')) WHERE "files"."scan_result" ->> 'originalKey' is not null;

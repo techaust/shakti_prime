@@ -53,6 +53,13 @@ export const mobileDevices = pgTable(
     /** When the family began: an access token issued before it is refused. */
     signedInAt: timestamp('signed_in_at', { withTimezone: true }).notNull(),
     /**
+     * SR1-M1: when the phone's person last gave an authenticator code (or a backup code) on it, at
+     * its sign-in or again since. A person with an app whose code is 12 hours old or more, or who
+     * signed in before this column (null), gives one again before the next refresh. Written only
+     * by the auth module (`auth_service`); `app_user` and `app_reader` have no grant on it.
+     */
+    secondFactorAt: timestamp('second_factor_at', { withTimezone: true }),
+    /**
      * The phone's FCM token (F5), cleared by every sign-out (a trigger of the custom migration) and
      * replaced through `POST /auth/mobile/push-token`; read only by the notify worker's definer.
      */

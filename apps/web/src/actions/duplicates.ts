@@ -10,7 +10,7 @@ import {
   UnmergeCustomersInput,
   type AccountDuplicatesDto,
   type CustomerMergeDto,
-  type CustomerMergeMovedDto,
+  type CustomerMergePreviewDto,
   type DuplicateCandidateDto,
   type DuplicatePageDto,
   type LeadMergeDto,
@@ -34,7 +34,8 @@ import { commandOptions, parseInput, requestMeta, signedIn } from './support';
  * command runs with every company the caller works for, and names the card's company in its
  * input (`entityId`): a customer is shared between the companies (ADR 0008), and a merge, its undo
  * and a dismissal must see each relationship of both customers, which a request narrowed to one
- * company hides.
+ * company hides. A team lead viewing several companies therefore sees, on a customer's page too, the
+ * cards of their own customers only; a teammate's cards show in the company alone.
  */
 
 /** `/duplicates`: the open cards the caller sees, surest first; the next page after `cursor`. */
@@ -74,7 +75,7 @@ export async function listAccountDuplicates(
 /** What a customer merge would move, for the merge dialog. */
 export async function previewCustomerMerge(
   rawInput: unknown,
-): Promise<ActionResult<CustomerMergeMovedDto>> {
+): Promise<ActionResult<CustomerMergePreviewDto>> {
   return toResult('previewCustomerMerge', async () => {
     const principal = await signedIn();
     const input = parseInput(PreviewCustomerMergeInput, rawInput);

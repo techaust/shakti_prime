@@ -29,6 +29,10 @@ export const SYNC_TABLES = {
   signatures: 'project_signatures',
 } as const;
 
+/** Kept beside the tables: when the last sync ended, and whose records the store holds. */
+export const LAST_SYNC_KEY = 'sync.lastSyncedAt';
+export const OWNER_KEY = 'sync.owner';
+
 const record = [
   { name: 'record', type: 'string' },
   { name: 'changed_at', type: 'string' },
@@ -123,6 +127,14 @@ export const PHOTO_ACCURACY_COLUMN = {
   type: 'number',
   isOptional: true,
 } as const;
+
+/**
+ * Why a photo just kept is not sent yet (`last_reason`): its place is still being found, and the
+ * office takes a photo's place with the photo only. The upload waits this long at most (the phone
+ * looks for 15 seconds, `capture/device.tsx`), so an app closed meanwhile sends it with none.
+ */
+export const AWAITING_PLACE = 'awaiting_place';
+export const PLACE_WAIT_MS = 60_000;
 
 /**
  * F5: a photo's place in the uploader's queue, so an upload resumes after the app is closed or

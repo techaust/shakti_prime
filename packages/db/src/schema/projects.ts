@@ -123,6 +123,10 @@ export const projects = pgTable(
     // Account 360's projects of a customer.
     index('projects_account_idx').on(t.accountId),
     index('projects_owner_idx').on(t.ownerId),
+    // ⌘K finds a project by any part of its number, through `app.project_search_ids()`.
+    index('projects_project_no_trgm_idx')
+      .using('gin', t.projectNo.op('gin_trgm_ops'))
+      .with({ fastupdate: false }),
     check('projects_segment_check', sql`${t.segment} in ${INSTALL_SEGMENTS}`),
     check('projects_scheme_check', sql`${t.scheme} in ('none', 'pm_surya_ghar', 'pm_kusum')`),
     check('projects_flow_check', sql`${t.flow} in ('standard', 'surya_ghar')`),

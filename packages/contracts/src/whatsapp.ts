@@ -383,6 +383,25 @@ export const WhatsAppThreadDto = z
 export type WhatsAppThreadDto = z.infer<typeof WhatsAppThreadDto>;
 
 /**
+ * What a customer's file is, as the chat names it and plays or opens it. A sticker is kept as a
+ * picture, so it is known by how it came, never by its type.
+ */
+export const WHATSAPP_FILE_KINDS = ['photo', 'pdf', 'sound', 'video', 'sticker'] as const;
+export const WhatsAppFileKindSchema = z.enum(WHATSAPP_FILE_KINDS);
+export type WhatsAppFileKind = z.infer<typeof WhatsAppFileKindSchema>;
+
+/** Where a customer's file stands: only a `ready` one opens or plays. */
+export const WHATSAPP_FILE_STATES = ['checking', 'ready', 'refused'] as const;
+export const WhatsAppFileStateSchema = z.enum(WHATSAPP_FILE_STATES);
+export type WhatsAppFileState = z.infer<typeof WhatsAppFileStateSchema>;
+
+/**
+ * What stands for an amount of money in a message the platform sent, for a reader who reads no
+ * order's amounts: a private character no message holds, which the web app's server says in words.
+ */
+export const HIDDEN_AMOUNT = '\uE000';
+
+/**
  * A message as the thread shows it: its text masked, a template's name and values, a file
  * (opened only through the file checks), and an outbound one's status and refusal.
  */
@@ -396,8 +415,19 @@ export const WhatsAppMessageDto = z
     /** The template's name for staff, as the Executive registered it. */
     templateLabel: WhatsAppTemplateLabelSchema.nullable(),
     templateParams: z.array(z.string()).max(20).nullable(),
+    /** Whether the template is an offer (Meta's marketing category), which a Low rating holds. */
+    isOffer: z.boolean(),
+    /**
+     * Whether the messaging worker held it: it waits, and nothing sends it later. Noted in the
+     * key-value store, so the web app adds it; false from the query.
+     */
+    isHeld: z.boolean(),
     body: z.string().max(WHATSAPP_BODY_MAX).nullable(),
     fileId: IdSchema.nullable(),
+    /** What the file is; null with no file, or one the reader may not open. */
+    fileKind: WhatsAppFileKindSchema.nullable(),
+    /** Whether the file's checks are still running, passed it or refused it; null as the kind is. */
+    fileState: WhatsAppFileStateSchema.nullable(),
     /** W2: what the file was, once the media retention job removed it; null while it is kept. */
     mediaSummary: WhatsAppMediaSummaryDto.nullable(),
     status: WhatsAppMessageStatusSchema.nullable(),
@@ -527,6 +557,11 @@ export const ThreadViewDto = z
      * Concierge switched on with a spending limit there).
      */
     assistantOn: z.boolean(),
+    /**
+     * Whether the company's offers wait because WhatsApp rates its number Low (`quality_held`).
+     * The rating is kept in the key-value store, so the web app adds it; false from the query.
+     */
+    offersHeld: z.boolean(),
   })
   .strict();
 export type ThreadViewDto = z.infer<typeof ThreadViewDto>;

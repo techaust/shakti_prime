@@ -27,6 +27,8 @@ export const AUTH_AUDIT_EVENTS = [
   'auth.mobile.refresh_reused',
   // SR1 hardening: the current password checked before signing out a browser or a phone.
   'auth.password.verify',
+  // SR1-M1: the authenticator code given again on a phone, every 12 hours.
+  'auth.mobile.second_factor',
 ] as const;
 export const AuthAuditEventSchema = z.enum(AUTH_AUDIT_EVENTS);
 export type AuthAuditEvent = z.infer<typeof AuthAuditEventSchema>;

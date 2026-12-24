@@ -82,6 +82,26 @@ export const MobileRefreshRequest = z
   .strict();
 export type MobileRefreshRequest = z.infer<typeof MobileRefreshRequest>;
 
+/**
+ * SR1-M1 `POST /auth/mobile/second-factor`: the authenticator code (or one backup code) given
+ * again on a phone whose refresh answered `second_factor_due`, with the phone's live refresh token,
+ * which the answer's new pair replaces.
+ */
+export const MobileSecondFactorRequest = z
+  .object({
+    refreshToken: RefreshTokenSchema,
+    deviceId: z.uuid(),
+    appVersion: SemverSchema,
+    totpCode: TotpCode.optional(),
+    backupCode: BackupCode.optional(),
+  })
+  .strict()
+  .refine((v) => (v.totpCode === undefined) !== (v.backupCode === undefined), {
+    error: 'send an authenticator code or a backup code',
+    path: ['totpCode'],
+  });
+export type MobileSecondFactorRequest = z.infer<typeof MobileSecondFactorRequest>;
+
 export const MobileRefreshResponse = MobileTokenResponse;
 export type MobileRefreshResponse = MobileTokenResponse;
 
@@ -138,5 +158,8 @@ export const MOBILE_AUTH_REASONS = [
   'refresh_expired',
   'refresh_reused',
   'device_revoked',
+  // SR1-M1: a person with an authenticator app whose phone last gave a code 12 hours ago or more
+  // (or never, signed in before the rule): the app asks for the code (`/auth/mobile/second-factor`).
+  'second_factor_due',
 ] as const;
 export const MobileAuthReasonSchema = z.enum(MOBILE_AUTH_REASONS);

@@ -23,7 +23,7 @@ import {
   executeQuery,
   getQuote as getQuoteQuery,
   listPriceTierOptions,
-  listQuotes as listQuotesQuery,
+  listQuotesAcross,
   loadQuoteBuilder as loadQuoteBuilderQuery,
   previewQuote as previewQuoteQuery,
   readQuoteWhatsAppReadiness,
@@ -125,11 +125,11 @@ export async function listQuotes(rawInput: unknown): Promise<ActionResult<QuoteP
     const principal = await signedIn();
     const input = parseInput(ListQuotesInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    return listQuotesAcross(
       principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => listQuotesQuery(context, input),
-      { name: 'listQuotes' },
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuotes' }),
+      input,
     );
   });
 }

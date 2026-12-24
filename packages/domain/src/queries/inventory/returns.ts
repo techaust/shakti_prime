@@ -91,8 +91,9 @@ function rowOf(r: RowFacts): ReturnRowDto {
 
 /**
  * `inventory.return.list`: one company's returns in one section (open: being prepared or received;
- * done: closed or sent; cancelled), of one kind or both, newest first, a page at a time by
- * `(created_at, id)`.
+ * done: closed or sent; cancelled), of one kind or both, a page at a time by `(created_at, id)`:
+ * the open ones oldest first, since they are work to do, with how many are open; the others newest
+ * first.
  */
 export async function listReturns(ctx: Ctx, rawInput: unknown): Promise<ReturnListDto> {
   const input = parseQueryInput(ListReturnsInput, rawInput, 'inventory.return.list');
@@ -103,25 +104,43 @@ export async function listReturns(ctx: Ctx, rawInput: unknown): Promise<ReturnLi
       : input.view === 'done'
         ? sql`r.state in ('closed', 'sent')`
         : sql`r.state = 'cancelled'`;
-  const kind = input.kind === undefined ? sql`true` : sql`r.kind = ${input.kind}`;
+  const work = input.view === 'open';
+  // Naming both kinds lets the open list read only the open returns of the (company, kind, state)
+  // index, however long the history behind them.
+  const bothKinds = work ? sql`r.kind in ('customer', 'supplier')` : sql`true`;
+  const kind = input.kind === undefined ? bothKinds : sql`r.kind = ${input.kind}`;
   const after =
     input.after === undefined
       ? sql`true`
-      : sql`(r.created_at, r.id) < (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
+      : sql`(r.created_at, r.id) ${work ? sql`>` : sql`<`} (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
   const rows = (await ctx.tx.execute(sql`
     select ${ROW_COLUMNS}, ${microsecondText(sql`r.created_at`)} as "createdKey"
       from stock_returns r ${ROW_JOINS}
      where r.entity_id = ${input.entityId} and ${states} and ${kind} and ${after}
-     order by r.created_at desc, r.id desc
+     order by ${work ? sql`r.created_at, r.id` : sql`r.created_at desc, r.id desc`}
      limit ${input.limit + 1}`)) as unknown as (RowFacts & { createdKey: string })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  // A first page that holds every open return is its own count.
+  let waiting: number | null = null;
+  if (work && input.after === undefined) {
+    waiting = page.length;
+    if (rows.length > input.limit) {
+      const [all] = (await ctx.tx.execute(sql`
+        select count(*)::int as n from stock_returns r
+         where r.entity_id = ${input.entityId} and ${states} and ${kind}`)) as unknown as {
+        n: number;
+      }[];
+      waiting = all?.n ?? page.length;
+    }
+  }
   return ReturnListDto.parse({
     items: page.map(rowOf),
     next:
       rows.length > input.limit && last !== undefined
         ? { createdAt: last.createdKey, id: last.id }
         : null,
+    waiting,
   });
 }
 
