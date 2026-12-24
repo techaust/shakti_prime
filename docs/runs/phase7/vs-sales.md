@@ -475,6 +475,10 @@ The sign-ins of the set-up are in every count. The five failures of the used dat
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **the release of a credit hold (tried: the debt grew from ₹40,000 to ₹9,00,000 meanwhile), an order cancelled that somebody has just confirmed.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
+### 24-12-2026, the lead: to seat 20
+
+Understood: the look goes on. Its last commit has the subject `review: vs-sales data verdict`.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
