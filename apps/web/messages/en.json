@@ -8558,6 +8558,7 @@
     "quoteLine": "Quote {quoteNo}",
     "orderLine": "Order {orderNo}",
     "companyLine": "In {company}",
+    "othersTold": "{count, plural, one {The customer and one more person} other {The customer and # more people}} knew of this visit. Make sure each of them hears that it is cancelled.",
     "types": {
       "lead_assigned": "A lead was given to you",
       "duplicate_found": "A customer or lead of yours may be a duplicate",
@@ -8589,6 +8590,7 @@
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
       "visit_cancel_not_told": "Call a customer about a cancelled visit",
+      "visit_time_not_told": "Call a customer about the time of a visit",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready"
@@ -8889,7 +8891,12 @@
     },
     "visit_cancel_not_told": {
       "title": "Call a customer about a cancelled visit",
-      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only.",
+      "bodyOthers": "A confirmed visit was cancelled, and not everybody we told of it heard so on WhatsApp. The customer and at least one more person knew of it. Open the project and call them, once, about this visit only."
+    },
+    "visit_time_not_told": {
+      "title": "Call a customer about the time of a visit",
+      "body": "A visit was booked or moved, and the customer was not told on WhatsApp. They may expect another time, or nobody. Open the project and call them. If they asked not to be called, call once, about this visit only."
     },
     "qc_rejected": {
       "title": "Quality check turned down",

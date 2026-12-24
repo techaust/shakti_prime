@@ -426,9 +426,9 @@ export const SendWhatsAppMilestoneInput = z
      */
     visitIds: z.array(IdSchema).max(200).default([]),
     /**
-     * A cancellation asked for the person of `threadId` alone, while others of the customer were
-     * told of the visits too: with no chat of theirs in use it goes to nobody (`no_chat`), never to
-     * another of those people in their place.
+     * A visit's booking or cancellation asked for the person of `threadId` alone, since they were
+     * told of the visit: with no chat of theirs in use it goes to nobody (`no_chat`), never to
+     * another person of the customer in their place.
      */
     thisPersonOnly: z.boolean().default(false),
   })
@@ -441,7 +441,8 @@ export const SendWhatsAppMilestoneInput = z
       (visit && !cancelled) !== (v.visitAt !== null) ||
       (visit && !cancelled) !== (v.visitWho !== null) ||
       cancelled !== v.visitTimes.length > 0 ||
-      (!cancelled && (v.visitIds.length > 0 || v.thisPersonOnly)) ||
+      (!cancelled && v.visitIds.length > 0) ||
+      (v.thisPersonOnly && !cancelled && v.milestone !== 'visit_booked') ||
       (v.thisPersonOnly && v.threadId === null)
     ) {
       ctx.addIssue({ code: 'custom', path: ['slotId'], message: 'milestone_slot_mismatch' });

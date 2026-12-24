@@ -1284,12 +1284,16 @@ export {
   whatsappTemplateEntities,
   type SendFactsRow,
   waitingOutOfUse,
+  waitingUnanswered,
 } from './queries/messaging/whatsapp';
 export {
   listWhatsAppTemplateSettings,
+  readActsWaiting,
   readMilestoneSubject,
   readVisitsTold,
+  readVisitUntold,
   readStatusSummary,
+  type CancelledAct,
   type MilestoneSubject,
   type StatusLine,
   type VisitsTold,

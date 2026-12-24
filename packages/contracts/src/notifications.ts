@@ -43,6 +43,8 @@ const Count = z.number().int().min(0);
  *   WhatsApp (no chat, no consent, a STOP, the company's template not approved, the message not
  *   taken or not delivered by WhatsApp, or too late), so whoever cancelled it calls them; the
  *   project's people when the platform did, or whoever did may get no notice.
+ * - `visit_time_not_told`: a visit you confirmed or moved is not known to its customer, whom
+ *   WhatsApp told another time before, or that nobody comes, so you call them.
  * - `missed_call`: a customer gave your lead a missed call, and a callback is due for you
  *   (docs/03-roadmap-appendix/phase2.md §7.4).
  * - `enquiry_attached`: a customer of your lead in nurture asked again, and the enquiry joined
@@ -130,6 +132,8 @@ export const NOTICE_TYPES = [
   'material_dispatched',
   // A visit cancelled whose customer WhatsApp could not tell.
   'visit_cancel_not_told',
+  // A visit booked or moved whose customer still expects what they were told before.
+  'visit_time_not_told',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -191,6 +195,8 @@ export const NoticePayloadSchema = z
     actionType: AgentActionTypeSchema.optional(),
     /** AG2 `project_step_late`: the project the late step belongs to. */
     projectId: IdSchema.optional(),
+    /** `visit_cancel_not_told`: how many people of the customer besides one were told of the visit. */
+    othersTold: z.number().int().min(1).optional(),
   })
   .strict();
 export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
@@ -244,6 +250,8 @@ export const NoticeDto = z
     projectId: IdSchema.nullable(),
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
+    /** `visit_cancel_not_told`: the people told of the visit besides one; null when there are none. */
+    othersTold: z.number().int().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -690,6 +698,21 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       projectId: IdSchema,
       slotId: IdSchema,
       cancelledBy: IdSchema.nullable(),
+      /** How many people of the customer were told of the visits, each in a chat of their own. */
+      peopleTold: z.number().int().min(0).default(0),
+    })
+    .strict(),
+  // A visit booked or moved whose customer was told otherwise before and not of this: whoever
+  // changed it last is told, or the project's people, once for each start.
+  z
+    .object({
+      event: z.literal('projects.visit.time_not_told'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+      slotId: IdSchema,
+      startsAt: z.iso.datetime(),
+      changedBy: IdSchema.nullable(),
     })
     .strict(),
   // F5: a quality check turned down: the person who submitted it, while on its project.

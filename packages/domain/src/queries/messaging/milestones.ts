@@ -107,12 +107,13 @@ export async function readMilestoneSubject(
 /** What the customer was told of the visits one act cancelled, as the visit worker reads it. */
 export interface VisitsTold {
   /**
-   * Each visit named that is the project's and each person of the customer told of it, the one last
-   * spoken of first; one row for a visit nobody was told of.
+   * Each visit named that is the project's, each person of the customer told of it and each start
+   * they may know it by, the one last spoken of first; one row for a visit nobody was told of. More
+   * than one start for a person when WhatsApp never answered for a later message.
    */
   visits: {
     slotId: string;
-    /** The start their last booking or reminder that reached WhatsApp names; null when none did. */
+    /** The start a booking or reminder that WhatsApp was handed names; null when none was. */
     toldAt: Date | null;
     /** The person's chat, one for all the visits they were told of; null with no start. */
     threadId: string | null;
@@ -120,6 +121,8 @@ export interface VisitsTold {
     lastWord: boolean;
     /** The times the act's own cancellations name for this person, once they are queued. */
     calledOff: Date[];
+    /** Somebody else comes at the start, or at the visit's own, so there is nothing to call off. */
+    taken: boolean;
   }[];
   /** WhatsApp has a message of one of them and its answer is not recorded yet. */
   answerWaited: boolean;
@@ -127,15 +130,16 @@ export interface VisitsTold {
 
 /**
  * What the customer was last really told of a project's visits through `app.visit_messages_told()`
- * (`messaging.process`): the messages WhatsApp took, never one that waits or that was refused, held
- * or not delivered. A visit that is not the project's, or a project of another company, has no row.
+ * (`messaging.process`): the messages WhatsApp took, and those it never answered for, never one that
+ * waits or that was refused, held or not delivered. A visit that is not the project's, or a project of another company, has no row.
  */
 export async function readVisitsTold(
   ctx: Ctx,
   input: { entityId: number; projectId: string; slotIds: readonly string[] },
 ): Promise<VisitsTold> {
   const rows = (await ctx.tx.execute(sql`
-    select visit_id, told_at, thread_id, last_word, answer_waited, to_json(called_off) as called_off
+    select visit_id, told_at, thread_id, last_word, answer_waited, to_json(called_off) as called_off,
+           taken
       from app.visit_messages_told(${input.entityId}::smallint, ${input.projectId}::uuid,
                                    ${`{${input.slotIds.join(',')}}`}::uuid[])`)) as unknown as {
     visit_id: string;
@@ -144,6 +148,7 @@ export async function readVisitsTold(
     last_word: boolean;
     answer_waited: boolean;
     called_off: string[] | null;
+    taken: boolean;
   }[];
   return {
     visits: rows.map((r) => ({
@@ -152,9 +157,68 @@ export async function readVisitsTold(
       threadId: r.thread_id,
       lastWord: r.last_word,
       calledOff: (r.called_off ?? []).map((at) => new Date(at)),
+      taken: r.taken,
     })),
     answerWaited: rows.some((r) => r.answer_waited),
   };
+}
+
+/** An act that cancelled visits somebody may still wait for, as its event told it. */
+export interface CancelledAct {
+  projectId: string;
+  cancelledBy: string | null;
+  cancelledAt: Date;
+  visits: { slotId: string; startsAt: Date }[];
+}
+
+/**
+ * The acts whose cancelled visits somebody of a project's customer may still wait for, through
+ * `app.visit_acts_waiting()` (`messaging.process`), in all the customer's projects of the company:
+ * nothing was said while another visit stood at the time, and none does now. Starts after `since`.
+ */
+export async function readActsWaiting(
+  ctx: Ctx,
+  input: { entityId: number; projectId: string; since: Date },
+): Promise<CancelledAct[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select project_id, cancelled_by, cancelled_at, to_json(visit_ids) as visit_ids,
+           to_json(visit_starts) as visit_starts
+      from app.visit_acts_waiting(${input.entityId}::smallint, ${input.projectId}::uuid,
+                                  ${input.since.toISOString()}::timestamptz)`)) as unknown as {
+    project_id: string;
+    cancelled_by: string | null;
+    cancelled_at: Date | string;
+    visit_ids: string[];
+    visit_starts: string[];
+  }[];
+  return rows.map((r) => ({
+    projectId: r.project_id,
+    cancelledBy: r.cancelled_by,
+    cancelledAt: new Date(r.cancelled_at),
+    visits: r.visit_ids.map((slotId, i) => ({
+      slotId,
+      startsAt: new Date(r.visit_starts[i] ?? r.cancelled_at),
+    })),
+  }));
+}
+
+/**
+ * A confirmed visit still to come that its customer may expect otherwise, through
+ * `app.visit_booking_untold()` (`messaging.process`): WhatsApp told them another start of it
+ * before, or that nobody comes at this one. Null when no earlier word is untrue.
+ */
+export async function readVisitUntold(
+  ctx: Ctx,
+  input: { entityId: number; projectId: string; slotId: string },
+): Promise<{ startsAt: Date; changedBy: string | null } | null> {
+  const [r] = (await ctx.tx.execute(sql`
+    select starts_at, changed_by
+      from app.visit_booking_untold(${input.entityId}::smallint, ${input.projectId}::uuid,
+                                    ${input.slotId}::uuid)`)) as unknown as {
+    starts_at: Date | string;
+    changed_by: string | null;
+  }[];
+  return r === undefined ? null : { startsAt: new Date(r.starts_at), changedBy: r.changed_by };
 }
 
 /** One line of a STATUS answer: one of the customer's quotes, orders or projects. */

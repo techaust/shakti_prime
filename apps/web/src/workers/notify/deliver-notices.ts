@@ -19,7 +19,10 @@ export function pushMessageOf(notice: WrittenNoticeDto): PushMessage {
   const words = en.pushAlerts[notice.type];
   return {
     title: words.title,
-    body: words.body,
+    body:
+      notice.type === 'visit_cancel_not_told' && notice.payload.othersTold !== undefined
+        ? en.pushAlerts.visit_cancel_not_told.bodyOthers
+        : words.body,
     url: noticeHref({
       type: notice.type,
       entityId: notice.entityId,

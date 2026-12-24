@@ -632,6 +632,23 @@ export async function waitingOutOfUse(
 }
 
 /**
+ * The company's messages a worker took over an hour ago and recorded no answer for, by id after the
+ * one named, through `app.whatsapp_waiting_unanswered()` (`messaging.process`).
+ */
+export async function waitingUnanswered(
+  ctx: Ctx,
+  input: { entityId: number; afterId: string | null; limit: number },
+): Promise<string[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select message_id from app.whatsapp_waiting_unanswered(${input.entityId}::smallint,
+                                                           ${input.afterId}::uuid,
+                                                           ${input.limit}::integer)`)) as unknown as {
+    message_id: string;
+  }[];
+  return rows.map((r) => r.message_id);
+}
+
+/**
  * The company a WhatsApp delivery is for, by its number's provider reference or its number, before
  * any company is in the request (`app.whatsapp_channel_entity()`); null when no active number of
  * any company matches.

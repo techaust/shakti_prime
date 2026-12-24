@@ -45,6 +45,19 @@ async function leadNow(
   return row === undefined ? undefined : { accountId: row.account_id, ownerId: row.owner_id };
 }
 
+/** Who calls a visit's customer whom WhatsApp did not tell, and the visit that stands for its act. */
+async function customerNotToldPeople(
+  ctx: CommandContext,
+  visit: { entityId: number; projectId: string; slotId: string },
+  who: string | null,
+): Promise<{ user_id: string; about: string }[]> {
+  return (await ctx.tx.execute(
+    sql`select user_id, about
+          from app.notice_visit_cancel_people(${visit.entityId}::smallint, ${visit.projectId}::uuid,
+                                              ${who}::uuid, ${visit.slotId}::uuid)`,
+  )) as unknown as { user_id: string; about: string }[];
+}
+
 /** Who one event's notice is for, found from the records when the worker runs. */
 async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<NoticeDraft[]> {
   switch (input.event) {
@@ -447,19 +460,30 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
       // The customer of a cancelled visit was not told on WhatsApp: whoever cancelled it calls
       // them, or the project's people when the platform did or that person may get no notice, and
       // nobody when the customer was erased (`app.notice_visit_cancel_people()`); once for the
-      // visits of one act, whichever worker says so.
-      const people = (await ctx.tx.execute(
-        sql`select user_id
-              from app.notice_visit_cancel_people(${input.entityId}::smallint, ${input.projectId}::uuid,
-                                                  ${input.cancelledBy}::uuid)`,
-      )) as unknown as { user_id: string }[];
+      // visits of one act (`about`), whichever worker says so and for whichever of them. It says
+      // when others of the customer were told too, since they may wait as well.
+      const people = await customerNotToldPeople(ctx, input, input.cancelledBy);
+      const others = input.peopleTold - 1;
       return people.map((p) => ({
         userId: p.user_id,
         type: 'visit_cancel_not_told',
         subjectType: 'project',
         subjectId: input.projectId,
+        payload: others > 0 ? { othersTold: others } : {},
+        dedupeKey: `visit_cancel_not_told:${p.about}`,
+      }));
+    }
+    case 'projects.visit.time_not_told': {
+      // The customer of a visit booked or moved was not told, and expects otherwise: the same
+      // people, once for each start of the visit.
+      const people = await customerNotToldPeople(ctx, input, input.changedBy);
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'visit_time_not_told',
+        subjectType: 'project',
+        subjectId: input.projectId,
         payload: {},
-        dedupeKey: `visit_cancel_not_told:${input.slotId}`,
+        dedupeKey: `visit_time_not_told:${input.slotId}:${input.startsAt}`,
       }));
     }
     case 'projects.qc.rejected': {

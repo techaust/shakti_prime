@@ -551,9 +551,10 @@ describe('what the customer knows changes as the message is made', () => {
           (error: unknown) => (error as { details?: { reason?: string } }).details?.reason,
         );
         for (let waits = 0; waits === 0;) {
-          const [row] = await m<{ waits: number }[]>`select count(*)::int as waits
-            from pg_stat_activity where ${me?.pid ?? 0} = any (pg_blocking_pids(pid))`;
+          const [row] = await tx<{ waits: number }[]>`select count(*)::int as waits from pg_locks
+            where not granted and ${me?.pid ?? 0} = any (pg_blocking_pids(pid))`;
           waits = row?.waits ?? 0;
+          await new Promise((resolve) => setTimeout(resolve, 20));
         }
         await notDelivered(c, sent);
       }),
@@ -647,7 +648,7 @@ describe('random lives of a customer’s visits', () => {
       return true;
     };
 
-    for (let step = 0; step < 16; step += 1) {
+    for (let step = 0; step < 28; step += 1) {
       const standing = visits.filter((v) => v.confirmed);
       const one = standing[roll(Math.max(standing.length, 1))];
       const what = roll(10);
@@ -658,7 +659,7 @@ describe('random lives of a customer’s visits', () => {
         const visit = await visitOf(project, at, 'proposed');
         await confirmVisit(visit);
         visits.push({ visit, project, at: visit.startsAt, confirmed: true });
-      } else if (what < 4) {
+      } else if (what < 3) {
         const at = day();
         at.setUTCSeconds(0, 0);
         await moveVisit(one.visit, at);

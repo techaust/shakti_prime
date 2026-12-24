@@ -64,6 +64,13 @@ export interface SendExtras {
    * and whoever cancelled. Null for any other message.
    */
   miscalled: { slotId: string; cancelledBy: string | null } | null;
+  /** Of a cancellation: how many people of the customer were told of its visits. */
+  peopleTold: number;
+  /**
+   * Of a booking that is still so: the start its customer does not expect, having been told
+   * otherwise before, and who changed the visit last. Null for any other message.
+   */
+  untold: { startsAt: Date; changedBy: string | null } | null;
   /** The purpose of its template (`acceptance_code` gets its code); null for none. */
   templatePurpose: string | null;
   /** The file it carries (a quote's PDF), with the file's state; null for none. */
@@ -84,7 +91,7 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
     select milestone, subject_kind, subject_id, template_purpose, file_bucket, file_key,
            file_name, file_status, requested_by, template_header, visit_id, visit_state,
            visit_starts_at, visit_with, visit_replaced, visit_first_time, visit_stands,
-           miscalled_slot_id, miscalled_by
+           miscalled_slot_id, miscalled_by, visit_people, untold_at, untold_by
       from app.whatsapp_send_extras(${messageId}::uuid)`)) as unknown as {
     milestone: string | null;
     subject_kind: string | null;
@@ -105,6 +112,9 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
     visit_stands: boolean | null;
     miscalled_slot_id: string | null;
     miscalled_by: string | null;
+    visit_people: number | null;
+    untold_at: Date | string | null;
+    untold_by: string | null;
   }[];
   if (r === undefined) return null;
   return {
@@ -133,6 +143,9 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
       r.miscalled_slot_id === null
         ? null
         : { slotId: r.miscalled_slot_id, cancelledBy: r.miscalled_by },
+    peopleTold: r.visit_people ?? 0,
+    untold:
+      r.untold_at === null ? null : { startsAt: new Date(r.untold_at), changedBy: r.untold_by },
     templatePurpose: r.template_purpose,
     file:
       r.file_bucket === null || r.file_key === null

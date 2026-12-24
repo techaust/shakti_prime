@@ -218,6 +218,7 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         projectId: payload.projectId ?? null,
         projectNo: r.project_no,
         alertOpen: r.alert_open,
+        othersTold: payload.othersTold ?? null,
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });
