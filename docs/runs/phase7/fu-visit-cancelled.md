@@ -5,9 +5,9 @@
 | Branch | `fix/fu-visit-cancelled` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: a message to customers ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high |
-| State | early check: points 1 to 5 and the check of point 6 are built, no screen |
-| Next step | the lead reads the early check and starts the screens; `fix/fu-visits-end` goes to `main` first |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high; the screens by seat 10 (lane 759), finished by seat 12 (lane 820), both Opus 5.6 at high |
+| State | every point is built; the closing checks are running (seat 12) |
+| Next step | the slice's journeys on a fresh database, then the review |
 
 ## Brief
 **The owner, 23-12-2026:** a customer is told by WhatsApp when a confirmed visit of theirs is cancelled.
@@ -297,5 +297,11 @@ As the migrator, on 20,000 made-up customers, 40,000 visits, 40,000 message reco
 
 #### Left for the next stage
 The sentences in the questions (point 6), the order's fixed sentence, the help pages, the client's pack with the template's words, and the journeys.
+
+### 24-12-2026, seat 12 (lane 820): done, draft
+In the cloud, on 54335. Skill: none new; the change adds no command or table since the early check.
+
+**`main` is in** (#475, `4ca005c5c`). The slice's two migrations are 0455 and 0456, after `main`'s last, and `pnpm db:generate` writes nothing. `app.whatsapp_queue_milestone()` differs from 0380 and `app.whatsapp_send_extras()` from 0296, their latest in the tree, only by the lines of this slice; each of the five checks keeps every value it had and gains one. No key stands twice in a shared list.
+
 
 ## Review
