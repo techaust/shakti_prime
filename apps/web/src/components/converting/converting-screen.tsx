@@ -328,7 +328,7 @@ export function ConvertingScreen({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <SignalPlace>
-        <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 min-[64rem]:grid-cols-[17rem_minmax(0,1fr)]">
           <QueueFrame<View>
             title={title}
             foldText={

@@ -117,6 +117,8 @@ export function LeadsScreen({
       id: 'phone',
       header: t('columns.phone'),
       numeric: true,
+      phonePlace: 'line',
+      phoneLabel: null,
       // The number opens the lead, where Call asks the hours, consent and the do-not-disturb list; no
       // number is dialled from the list itself. One on that list, or of a customer who withdrew call
       // consent, stays readable but is not offered for a call, as on Account 360.
@@ -141,11 +143,14 @@ export function LeadsScreen({
     {
       id: 'stage',
       header: t('columns.stage'),
+      phoneLabel: null,
       cell: (l) => stages[l.stageId] ?? '',
     },
     {
       id: 'status',
       header: t('columns.status'),
+      phonePlace: 'end',
+      phoneLabel: null,
       cell: (l) => <StatusBadge tone={STATE_TONE[l.state]}>{t(`state.${l.state}`)}</StatusBadge>,
     },
   ];
@@ -160,6 +165,7 @@ export function LeadsScreen({
     id: 'score',
     header: t('score.column'),
     numeric: true,
+    phonePlace: 'line',
     cell: (l) => <ScoreCell lead={l} />,
     sortable: true,
   });
@@ -167,6 +173,7 @@ export function LeadsScreen({
     id: 'updated',
     header: t('columns.updated'),
     numeric: true,
+    phonePlace: 'line',
     cell: (l) => <DateTime value={l.updatedAt} />,
     sortable: true,
   });

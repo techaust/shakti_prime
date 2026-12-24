@@ -46,8 +46,8 @@ const WhatsAppThread = dynamic(
 /** A chat opened next must open with the signal gone. */
 const OPENS_LATER = [loadChat];
 
-/** As wide as the list and a chat need beside the menu. */
-const ROOM_FOR_BOTH = '(min-width: 1024px)';
+/** As wide as the list and a chat need beside the menu, by the size of the letters. */
+const ROOM_FOR_BOTH = '(min-width: 64rem)';
 const watchRoom = (told: () => void) => {
   const query = window.matchMedia(ROOM_FOR_BOTH);
   query.addEventListener('change', told);

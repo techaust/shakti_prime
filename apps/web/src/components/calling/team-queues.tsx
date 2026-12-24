@@ -107,12 +107,19 @@ export function CallersTable({
               </Link>
             ),
           },
-          { id: 'behind', header: t('behind'), cell: (row) => <Behind row={row} /> },
+          {
+            id: 'behind',
+            header: t('behind'),
+            phonePlace: 'own',
+            phoneLabel: null,
+            cell: (row) => <Behind row={row} />,
+          },
           {
             id: 'waiting',
             header: t('toCall'),
             align: 'end',
             numeric: true,
+            phonePlace: 'end',
             cell: (row) => formatCount(row.waiting),
           },
           {
@@ -120,6 +127,7 @@ export function CallersTable({
             header: t('callsToday'),
             align: 'end',
             numeric: true,
+            phonePlace: 'line',
             cell: (row) => <CallsToday row={row} />,
           },
         ]}

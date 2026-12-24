@@ -86,7 +86,7 @@ export const outcomeButton = (page: Page, label = 'Not reachable'): Locator =>
 
 /** The question about a result for a customer nobody called from here. */
 export const notCalled = (page: Page): Locator =>
-  page.getByRole('alertdialog', { name: /^You have not called .+ from here\.$/ });
+  page.getByRole('alertdialog', { name: /^You have not called .+ since you opened this lead\.$/ });
 
 /** Says that the result is meant: the customer was called from another phone. */
 export async function saveAnyway(page: Page): Promise<void> {

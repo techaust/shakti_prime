@@ -7527,7 +7527,7 @@
       "saved": "Call saved."
     },
     "notCalled": {
-      "title": "You have not called {name} from here.",
+      "title": "You have not called {name} since you opened this lead.",
       "detail": "Save this result anyway?",
       "save": "Save it",
       "keep": "Not now"

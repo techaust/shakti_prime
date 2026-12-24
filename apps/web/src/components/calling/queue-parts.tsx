@@ -43,9 +43,9 @@ export function QueueFrame<V extends string>({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="flex min-w-0 flex-col gap-3 lg:border-border lg:border-r lg:pr-5"
+      className="flex min-w-0 flex-col gap-3 min-[64rem]:border-border min-[64rem]:border-r min-[64rem]:pr-5"
     >
-      <h2 id={`${id}-title`} className="text-h3 max-lg:sr-only" aria-live="polite">
+      <h2 id={`${id}-title`} className="text-h3 max-[64rem]:sr-only" aria-live="polite">
         {title}
       </h2>
       <button
@@ -55,7 +55,7 @@ export function QueueFrame<V extends string>({
         onClick={() => {
           setUnfolded(open ? undefined : { on: current });
         }}
-        className="border-border-strong bg-surface min-h-control-phone flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-left font-medium lg:hidden"
+        className="border-border-strong bg-surface min-h-control-phone flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-left font-medium min-[64rem]:hidden"
       >
         <span className="min-w-0 break-words">{foldText}</span>
         <OpenDownIcon
@@ -65,7 +65,7 @@ export function QueueFrame<V extends string>({
       </button>
       <div
         id={`${id}-list`}
-        className={cn('flex min-w-0 flex-col gap-3', open ? undefined : 'max-lg:hidden')}
+        className={cn('flex min-w-0 flex-col gap-3', open ? undefined : 'max-[64rem]:hidden')}
       >
         <RadioField
           legend={views.label}
