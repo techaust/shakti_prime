@@ -20,6 +20,7 @@ import {
   type ImportKind,
   type ImportReconciliationDto,
   type ImportRowPage,
+  type ImportTabsDto,
   type ImportTemplateDto,
   type Principal,
 } from '@shakti/contracts';
@@ -40,6 +41,7 @@ import {
   mapImportJob as mapImportJobCommand,
   parseImportFile,
   previewImportJob as previewImportJobCommand,
+  readImportTabs as readImportTabsQuery,
   rollbackImportJob as rollbackImportJobCommand,
   sha256Hex,
 } from '@shakti/domain';
@@ -368,6 +370,17 @@ export async function listImportJobs(rawInput: unknown): Promise<ActionResult<Im
       (ctx) => listImportJobsQuery(ctx, input),
       { name: 'listImportJobs' },
     );
+  });
+}
+
+/** How many imports are still to finish and how many ended, for the tabs of the list. */
+export async function readImportTabs(): Promise<ActionResult<ImportTabsDto>> {
+  return toResult('readImportTabs', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readImportTabsQuery(ctx), {
+      name: 'readImportTabs',
+    });
   });
 }
 

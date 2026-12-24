@@ -5,19 +5,23 @@ import {
   ImportMappingSchema,
   ImportRowDto,
   ImportRowPage,
+  ImportTabsDto,
   ImportTemplateDto,
   type GetImportJobInput,
   type ImportCreatedType,
   type ImportJobDto,
   type ImportJobSort,
+  type ImportJobStage,
+  type ImportJobState,
   type ListImportJobsInput,
   type ListImportRowsInput,
   type ListImportTemplatesInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertEntityInScope, loadJob, toImportJobDto } from '../../commands/imports/shared';
+import { containsPattern } from '../search-text';
 import { vendorNamesakes } from '../procurement/vendor-read';
 import {
   afterCursor,
@@ -254,10 +258,39 @@ const IMPORT_JOB_SORT_KEYS: SortKeys<ImportJobSort['column']> = {
   started: { expr: schema.importJobs.createdAt, type: 'timestamptz', nullable: false },
 };
 
+/** Which list of the screen a job stands in. Every state is here, so one added later says so too. */
+const STAGE_OF: Readonly<Record<ImportJobState, ImportJobStage>> = {
+  uploaded: 'to_finish',
+  mapped: 'to_finish',
+  previewed: 'to_finish',
+  committing: 'to_finish',
+  failed: 'to_finish',
+  committed: 'ended',
+  rolled_back: 'ended',
+  discarded: 'ended',
+};
+const TO_FINISH = (Object.keys(STAGE_OF) as ImportJobState[]).filter(
+  (state) => STAGE_OF[state] === 'to_finish',
+);
+
+/** How many imports of the request's companies are still to finish, and how many ended. */
+export async function readImportTabs(ctx: QueryContext): Promise<ImportTabsDto> {
+  checkPermission(ctx.principal, 'imports.write', 'entity');
+  const j = schema.importJobs;
+  const [counts] = await ctx.tx
+    .select({
+      toFinish: sql<number>`count(*) filter (where ${inArray(j.state, TO_FINISH)})::int`,
+      ended: sql<number>`count(*) filter (where ${notInArray(j.state, TO_FINISH)})::int`,
+    })
+    .from(j)
+    .where(inArray(j.entityId, [...ctx.entityIds]));
+  return ImportTabsDto.parse(counts ?? { toFinish: 0, ended: 0 });
+}
+
 /**
  * The import jobs of one company, or of every company of the request, newest first unless `sort`
  * asks for another column, keyset paginated by the sort value and id (by default on the
- * `(entity_id, created_at)` index). RLS decides the rows; the people who started them are named
+ * `(entity_id, created_at)` index); `stage`, `kind` and part of the file's name narrow them. RLS decides the rows; the people who started them are named
  * from `principals`, which every signed-in person reads.
  */
 export async function listImportJobs(
@@ -284,7 +317,19 @@ export async function listImportJobs(
     .from(j)
     .innerJoin(f, eq(f.id, j.fileId))
     .leftJoin(p, eq(p.id, j.createdBy))
-    .where(and(inArray(j.entityId, entityIds), afterCursor(order, input.cursor)))
+    .where(
+      and(
+        inArray(j.entityId, entityIds),
+        input.stage === undefined
+          ? undefined
+          : input.stage === 'to_finish'
+            ? inArray(j.state, TO_FINISH)
+            : notInArray(j.state, TO_FINISH),
+        input.kind === undefined ? undefined : eq(j.kind, input.kind),
+        input.search === undefined ? undefined : ilike(f.name, containsPattern(input.search)),
+        afterCursor(order, input.cursor),
+      ),
+    )
     .orderBy(...orderTerms(order))
     .limit(input.limit + 1);
   const page = rows.slice(0, input.limit);

@@ -571,6 +571,7 @@ export {
   listImportJobs,
   listImportRows,
   listImportTemplates,
+  readImportTabs,
 } from './queries/imports/import-queries';
 // vs-buying: the kinds of file a person may bring in
 export { listImportKinds } from './queries/imports/import-kinds';

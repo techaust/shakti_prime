@@ -186,6 +186,7 @@ import {
   getImportJob,
   getImportReconciliation,
   listImportJobs,
+  readImportTabs,
   listImportRows,
   listImportTemplates,
 } from '../../src/queries/imports/import-queries';
@@ -628,6 +629,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // The retention job's dry run, which only the worker principal may run.
   countStaleLeads: (ctx) => countStaleLeads(ctx, { entityId: 1 }),
   listImportJobs: (ctx) => listImportJobs(ctx, { entityId: 1, limit: 20 }),
+  readImportTabs: (ctx) => readImportTabs(ctx),
   listImportRows: (ctx) => listImportRows(ctx, { entityId: 1, jobId: newId(), limit: 20 }),
   listImportTemplates: (ctx) => listImportTemplates(ctx, { entityId: 1, kind: 'leads' }),
   listEntities: (ctx) => listEntities(ctx),

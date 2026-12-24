@@ -241,10 +241,10 @@ describe('the page of a purchase order', () => {
     person: { name: 'Bhanwar Lal', role: 'sales', phone: '+919829012345' },
     ...over,
   });
-  const sheet = async (
+  const sheet = (
     order: PurchaseOrderDto | PurchaseOrderWithRatesDto,
     came: PurchaseArrivalsDto | undefined = arrivals(),
-  ) => html(OrderSheet({ order, arrivals: came }));
+  ) => Promise.resolve(html(OrderSheet({ order, arrivals: came })));
 
   it('has the rates, the parts of GST and the total for a reader of rates', async () => {
     const text = words(await sheet(rated(plain())));

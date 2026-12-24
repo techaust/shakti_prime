@@ -668,6 +668,35 @@ describe('the vendor sheet and the comparison', () => {
     expect(JSON.stringify(out)).not.toContain('"5.0000"');
   });
 
+  it('names the unit an item is bought in, which its rate is for, on the page and in the comparison', async () => {
+    const bought = newId();
+    await asMigrator(
+      (m) => m`insert into items
+          (id, sku, name, category, hsn, unit, purchase_unit, purchase_unit_factor)
+        values (${bought}, ${`T-${tag}-CBL-U`}, ${`Procurement cable U ${tag}`}, 'cable', '8544',
+          'metre', 'kg', 4)`,
+    );
+    const v = await run<VendorOut>(manager, createVendor, { name: vendorName('bought unit') });
+    await run(manager, setItemVendor, { vendorId: v.id, itemId: bought });
+    await run(managerOne, recordVendorQuote, {
+      vendorId: v.id,
+      itemId: bought,
+      entityId: 1,
+      rate: '41.5',
+      validFrom: day(-1),
+      validUntil: day(30),
+    });
+    const sheet = await asPrincipal(managerOne, (context) =>
+      getVendor(context, { vendorId: v.id }),
+    );
+    expect(sheet.items.map((i) => i.unit)).toEqual(['kg']);
+    expect('quotes' in sheet && sheet.quotes.map((q) => q.unit)).toEqual(['kg']);
+    expect((await compareRow(bought)).row?.unit).toBe('kg');
+    await asMigrator(
+      (m) => m`update items set archived_at = now(), is_active = false where id = ${bought}`,
+    );
+  });
+
   it('leaves out an archived vendor\u2019s quotes and a quote that ended over a year ago (review L1, M6)', async () => {
     const gone = await run<VendorOut>(manager, createVendor, { name: vendorName('gone') });
     await run(managerOne, recordVendorQuote, {

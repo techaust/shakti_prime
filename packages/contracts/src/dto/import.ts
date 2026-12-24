@@ -159,6 +159,10 @@ export const ImportJobPage = z
   .strict();
 export type ImportJobPage = z.infer<typeof ImportJobPage>;
 
+/** How many imports each of the screen's two lists holds, in the companies of the request. */
+export const ImportTabsDto = z.object({ toFinish: Count, ended: Count }).strict();
+export type ImportTabsDto = z.infer<typeof ImportTabsDto>;
+
 export const ImportTemplateDto = z
   .object({
     id: IdSchema,
