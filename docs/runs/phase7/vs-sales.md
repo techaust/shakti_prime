@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), both Opus 5.6 at high |
 | State | the early check passed; the screens are built, and their checks run (seat 18, lane 856) |
-| Next step | the journeys and the pictures, then the report and the review |
+| Next step | before `report: vs-sales done`: the order views' test looked at again on a database no journey used; the build and the script weights once more; on a fresh database the area's journeys in the three projects, the fourteen others in groups, `shell` and `leave-guard`; the pictures beside the drawing in dark and on a phone; the whole lint, `format:check`, copy-lint and the links; the scores. Then the review |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
