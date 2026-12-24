@@ -920,10 +920,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     }),
   },
   'app.projects_goods(uuid[])': { of: 'the project screens' },
+  // The matrix project's survey has its site photo, so a project with no photo is asked about.
   'app.projects_missing_documents(uuid[])': {
     of: 'the project screens',
-    // The matrix's own project has its survey's photos, which count: one that has none yet.
-    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.unvisitedProject)}]` }),
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
   },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',
