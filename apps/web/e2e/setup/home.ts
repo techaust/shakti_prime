@@ -77,7 +77,8 @@ async function clear(tx: Tx): Promise<void> {
     'account_entities',
     'accounts',
   ]) {
-    const key = table === 'po_line_rates' ? 'po_line_id' : 'id';
+    const key =
+      table === 'po_line_rates' ? 'po_line_id' : table === 'account_contacts' ? 'account_id' : 'id';
     await tx`delete from ${tx(table)} where ${tx(key)}::text like ${like}`;
   }
 }
@@ -138,8 +139,8 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
         await tx`insert into customer_sites (id, account_id, type, village, created_by)
           values (${site}, ${account}, 'borewell', ${village}, ${by})`;
         await tx`insert into contacts (id, name, created_by) values (${contact}, ${name}, ${by})`;
-        await tx`insert into account_contacts (id, account_id, contact_id, role, is_primary, created_by)
-          values (${next()}, ${account}, ${contact}, 'owner', true, ${by})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${account}, ${contact}, 'owner', ${by})`;
         await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
           values (${next()}, ${contact}, ${`+9190000${String(70_000 + n)}`}, true, ${by})`;
         return { account, site, type };
