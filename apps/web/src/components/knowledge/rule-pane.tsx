@@ -136,7 +136,7 @@ export function RulePane({
 /** A rule's own words, as text. */
 function Words({ children }: { children: string }) {
   return (
-    <p className="border-border-strong max-w-form border-l-2 pl-4 break-words whitespace-pre-line">
+    <p className="bg-surface-2 max-w-form rounded-lg px-4 py-3 break-words whitespace-pre-line">
       {children}
     </p>
   );

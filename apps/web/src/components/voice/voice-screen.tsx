@@ -549,15 +549,16 @@ function StartForm({
           detail={t(`microphone.${microphone}.detail`)}
         />
       )}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-w-0 flex-col gap-6">
         <RadioField
           legend={t('start.mode')}
           name="mode"
+          look="cards"
           value={mode}
           onValueChange={onMode}
           options={TALKS.map((talk) => ({
             value: talk,
-            label: <span className="font-medium">{t(`start.${talk}`)}</span>,
+            label: t(`start.${talk}`),
             detail: t(`start.${talk}Hint`),
           }))}
         />
