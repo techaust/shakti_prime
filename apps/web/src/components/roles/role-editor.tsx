@@ -80,7 +80,7 @@ export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; hol
           </div>
         </fieldset>
       ))}
-      <div className="bg-bg border-border sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 md:-mx-6 md:px-6">
+      <div className="bg-surface border-border sticky bottom-phone-bar z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 md:bottom-0 md:-mx-7 md:px-7">
         {/* Takes focus after a save, when the Save button has nothing left to save. */}
         <p ref={summaryLine} tabIndex={-1} className="text-text-muted text-sm" aria-live="polite">
           <SummaryText summary={summary} />

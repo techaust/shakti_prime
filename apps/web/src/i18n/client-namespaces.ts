@@ -18,7 +18,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['auth', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -131,7 +131,7 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'design', 'leads'],
+  '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
@@ -176,6 +176,8 @@ export const CLIENT_SCOPES = {
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
+    // The profile page's change of password.
+    'auth',
     'activity',
     // J6: Settings › Checklists.
     'checklists',
@@ -203,3 +205,15 @@ export const CLIENT_SCOPES = {
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;
+
+/**
+ * Words of a scope that one page alone shows. Its layout leaves them out and the page adds them
+ * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB).
+ */
+export const PAGE_WORDS = {
+  '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
+  '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
+  '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },
+} as const satisfies Record<string, { scope: ClientScope; group: Namespace; part: string }>;
+
+export type PageWithWords = keyof typeof PAGE_WORDS;

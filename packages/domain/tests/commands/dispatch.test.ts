@@ -12,7 +12,11 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  onFormerNumber,
   principalFor,
+  testPhone,
+  whatsappChannel,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -949,13 +953,13 @@ describe('a split order across two hubs', () => {
       orderComplete: true,
     });
     // No value or cost rides in an event or an audit row.
-    for (const e of events) expect(JSON.stringify(e.payload_json)).not.toMatch(/22000|value|cost/i);
+    for (const e of events) expect(withoutIds(e.payload_json)).not.toMatch(/22000|value|cost/i);
     const audits = await asMigrator(
       (m) => m<{ after: unknown }[]>`
         select after_json as after from audit_logs
          where aggregate_id in (${first.dispatchId}, ${second.dispatchId})`,
     );
-    for (const a of audits) expect(JSON.stringify(a.after)).not.toMatch(/22000|3000\.00|cost/i);
+    for (const a of audits) expect(withoutIds(a.after)).not.toMatch(/22000|3000\.00|cost/i);
   });
 });
 
@@ -1356,7 +1360,7 @@ describe('the e-way bill watch (INV-05)', () => {
       new Set(['eway_bill_lapsed/dispatch']),
     );
     // No value rides in the alert.
-    for (const e of await alerts()) expect(JSON.stringify(e.payload_json)).not.toMatch(/67200/);
+    for (const e of await alerts()) expect(withoutIds(e.payload_json)).not.toMatch(/67200/);
   });
 
   it('is the platform’s alone, and only in the company of the request', async () => {
@@ -1452,7 +1456,7 @@ describe('the dispatch screens’ reads', () => {
     expect((await read(manager)).needsEwayBill).toBe(false);
     // Nothing the dispatch emitted or audited carries it.
     for (const e of await eventsOf(made.dispatchId)) {
-      expect(JSON.stringify(e.payload_json)).not.toMatch(/500(\.00)?\b/);
+      expect(withoutIds(e.payload_json)).not.toMatch(/500(\.00)?\b/);
     }
     const audits = await asMigrator(
       (m) => m<{ row: string }[]>`
@@ -1818,6 +1822,59 @@ describe('the delivery challan’s print', () => {
 });
 
 describe('the dispatched milestone (WA-01)', () => {
+  it('goes to the customer’s chat, never to one on a number the company no longer uses', async () => {
+    const template = await run<{ id: string }>(exec, registerWhatsAppTemplate, {
+      entityId: E,
+      name: `d2_dispatched_ok_${f.tag.toLowerCase()}`,
+      label: 'D2 test dispatched, approved',
+      category: 'utility',
+      params: ['Order', 'Challan'],
+    });
+    await asMigrator(
+      (m) => m`update whatsapp_templates set status = 'approved' where id = ${template.id}`,
+    );
+    await run(exec, setWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'dispatched',
+      templateId: template.id,
+    });
+    const channel = await whatsappChannel(E);
+    const [contact, thread, phone] = [newId(), newId(), testPhone()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by)
+          values (${contact}, 'D2 whatsapp contact', ${exec.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_whatsapp, created_by)
+          values (${newId()}, ${contact}, ${`+91${phone}`}, true, ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${f.account}, ${contact}, 'owner', ${exec.id})`;
+        await tx`insert into consents (id, contact_id, channel, purpose, source, text_version,
+                                       given_at, created_by)
+          values (${newId()}, ${contact}, 'whatsapp', 'service', 'whatsapp_opt_in', 'd2-test', now(),
+                  ${exec.id})`;
+        await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                                               last_inbound_at, created_by)
+          values (${thread}, ${E}, ${channel.channelId}, ${`91${phone}`}, ${f.account}, now(),
+                  ${exec.id})`;
+      }),
+    );
+    const sendLeft = async () => {
+      const { dispatchId } = await readyDispatchOf('1000.00');
+      await run(manager, departDispatch, { entityId: E, dispatchId });
+      return run<{ outcome: string; threadId: string | null }>(workers(), sendWhatsAppMilestone, {
+        entityId: E,
+        milestone: 'dispatched',
+        subjectKind: 'dispatch',
+        subjectId: dispatchId,
+        threadId: null,
+        values: ['SO', 'DC'],
+      });
+    };
+    expect(await sendLeft()).toMatchObject({ outcome: 'queued', threadId: thread });
+    await onFormerNumber(thread);
+    expect(await sendLeft()).toMatchObject({ outcome: 'no_chat', threadId: null });
+  });
+
   it('goes once for each delivery that left, never for a collection, with the order and challan numbers', async () => {
     const template = await run<{ id: string }>(exec, registerWhatsAppTemplate, {
       entityId: E,

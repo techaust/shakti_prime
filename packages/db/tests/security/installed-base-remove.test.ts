@@ -76,18 +76,18 @@ describe('app.installed_base_remove() (R3, the skip widened by G3)', () => {
     );
     try {
       // The undo checks the foreign keys as any request does: the rows above stay named.
-      const removed = await asPrincipal(
+      const kept = await asPrincipal(
         principalFor('executive', [ENTITY], { id: person }),
         async ({ tx }) => {
           const rows = (await tx.execute(sql`
             select app.installed_base_remove(${job}::uuid,
-                     ${`{${[free, counted, dispatched].join(',')}}`}::uuid[]) as n`)) as unknown as {
-            n: number;
+                     ${`{${[free, counted, dispatched].join(',')}}`}::uuid[]) as kept`)) as unknown as {
+            kept: string[];
           }[];
-          return rows[0]?.n;
+          return rows[0]?.kept;
         },
       );
-      expect(removed).toBe(1);
+      expect(kept?.sort()).toEqual([counted, dispatched].sort());
       const left = await asMigrator(
         (m) => m<{ id: string }[]>`
           select id::text from serials

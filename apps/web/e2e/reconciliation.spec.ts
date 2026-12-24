@@ -4,6 +4,7 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -77,6 +78,7 @@ test.describe('as Accounts, the review queue', () => {
     await expect(waiting).toBeVisible();
     await expect(waiting.getByText(receipt.dealer).first()).toBeVisible();
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     await snap(page, 'reconciliation-waiting-receipt', { element: waiting });
 
     const suggested = waiting.getByRole('button', {

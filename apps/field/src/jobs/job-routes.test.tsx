@@ -7,6 +7,7 @@ import type * as device from '../capture/device';
 import { t } from '../i18n';
 import type { OutboxModel, PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
+import { cutAtLastPart, whole } from '../dates';
 import { fakeCapture } from '../test/fake-capture';
 import {
   checklistRecord,
@@ -14,13 +15,15 @@ import {
   fakeOffice,
   materialRecord,
   officeId,
+  PERSON,
   projectRecord,
   siteRecord,
+  slotRecord,
   stepRecord,
   type FakeOffice,
 } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
-import { officeApi, openApp } from '../test/open-app';
+import { drawLine, officeApi, openApp } from '../test/open-app';
 
 jest.mock('../../global.css', () => ({}));
 jest.mock('../observability/sentry', () => ({ startSentry: () => false }));
@@ -76,15 +79,44 @@ interface Job {
   no: string;
 }
 
-/** A job with an installation checklist, a delivery on the way and a handover step. */
-function putJob(office: FakeOffice, projectNo: string, customerName: string): Job {
+/** A job at its handover, with a visit for it that has begun or none, and nothing on its way. */
+function putAtHandover(office: FakeOffice, job: Job, visit: boolean): void {
+  for (const [i, key] of ['survey', 'install'].entries()) {
+    office.put('project_milestones', officeId(), {
+      ...stepRecord(job.id, i + 1, key),
+      state: 'done',
+      doneAt: '2026-11-20T04:30:00.000Z',
+    });
+  }
+  const handover = officeId();
+  office.put('project_milestones', handover, stepRecord(job.id, 3, 'handover'));
+  if (!visit) return;
+  const begun = new Date(Date.now() - 60_000).toISOString();
+  office.put('schedule_slots', officeId(), slotRecord(job.id, handover, begun));
+}
+
+/** A job with an installation checklist, a delivery on the way and a handover that is booked. */
+function putJob(
+  office: FakeOffice,
+  projectNo: string,
+  customerName: string,
+  handover?: { visit: boolean },
+): Job {
   const siteId = officeId();
   const id = officeId();
   office.put('customer_sites', siteId, siteRecord(officeId()));
   office.put('projects', id, { ...projectRecord(siteId), projectNo, customerName });
+  if (handover !== undefined) {
+    putAtHandover(office, { id, no: projectNo }, handover.visit);
+    return { id, no: projectNo };
+  }
   office.put('project_milestones', officeId(), stepRecord(id, 1, 'survey'));
   office.put('project_milestones', officeId(), stepRecord(id, 2, 'install'));
-  office.put('project_milestones', officeId(), stepRecord(id, 3, 'handover'));
+  // The office has booked its handover, so the customer can be asked to sign from now on.
+  const handed = officeId();
+  office.put('project_milestones', handed, stepRecord(id, 3, 'handover'));
+  const booked = new Date(Date.now() + 5 * 24 * 60 * 60_000).toISOString();
+  office.put('schedule_slots', officeId(), slotRecord(id, handed, booked));
   office.put('material_issues', officeId(), {
     ...materialRecord(id),
     challanNo: `CH/${projectNo.slice(-4)}`,
@@ -92,11 +124,12 @@ function putJob(office: FakeOffice, projectNo: string, customerName: string): Jo
   return { id, no: projectNo };
 }
 
-async function twoJobs() {
+/** `handover`: both jobs stand at their handover, the first with a visit or without. */
+async function twoJobs(handover?: { visit: boolean }) {
   const office = fakeOffice();
   office.put('reference', '00000000-0000-7000-8000-000000000002', companyRecord());
-  const a = putJob(office, A, 'Bhanwar Lal');
-  const b = putJob(office, B, 'Kamla Devi');
+  const a = putJob(office, A, 'Bhanwar Lal', handover);
+  const b = putJob(office, B, 'Kamla Devi', handover && { visit: false });
   const checklist = checklistRecord(officeId(), 'install');
   const items = checklist.items as Record<string, unknown>[];
   items.push({ key: 'depth', label: 'Pump depth', kind: 'number', min: 1, max: 300 });
@@ -114,26 +147,45 @@ async function twoJobs() {
 }
 type Opened = Awaited<ReturnType<typeof twoJobs>>;
 
+/** A job's or a delivery's number as the page writes it in very large text, as these tests run. */
+const shown = (no: string) => cutAtLastPart(whole(no));
+
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+
+const pressRadio = (name: string) => fireEvent.press(screen.getByRole('radio', { name }));
+
+/** The way back above the title, to the job by its customer, and from the job to Today. */
+const BACK = new RegExp(`^${t('jobs.backTo', { place: '(Bhanwar|Kamla|Today)' })}`);
+const back = () => fireEvent.press(screen.getByRole('button', { name: BACK }));
+
+/** Opens a piece of a job's work: under its step when it stands there, else from More. */
+async function openWork(work: string): Promise<void> {
+  const more = await screen.findByRole('button', { name: t('jobs.more') });
+  const row = screen.queryByRole('button', { name: new RegExp(`^${work}`) });
+  if (row === null) {
+    await fireEvent.press(more);
+    await press(work);
+  } else await fireEvent.press(row);
+}
 
 /** From wherever the app is, by its Back buttons to Today, then the job and the work. */
 async function fromToday(job: Job, work: string): Promise<void> {
-  for (let i = 0; i < 4 && screen.queryByText(t('today.visitsTitle')) === null; i += 1) {
-    await press(t('jobs.back'));
+  for (let i = 0; i < 4 && screen.queryByText(t('today.otherJobs')) === null; i += 1) {
+    await back();
   }
   await openJob(job, work);
 }
 
 async function openJob(job: Job, work: string): Promise<void> {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(job.no) }));
-  await fireEvent.press(await screen.findByRole('button', { name: work }));
+  await openWork(work);
 }
 
 /** Every way a person changes job. */
 const WAYS: Record<string, (opened: Opened, job: Job, work: string) => Promise<void>> = {
   'Back and another job': (_opened, job, work) => fromToday(job, work),
   "the phone's own Back": async ({ phone }, job, work) => {
-    for (let i = 0; i < 4 && screen.queryByText(t('today.visitsTitle')) === null; i += 1) {
+    for (let i = 0; i < 4 && screen.queryByText(t('today.otherJobs')) === null; i += 1) {
       await phone.phoneBack();
     }
     await openJob(job, work);
@@ -145,7 +197,8 @@ const WAYS: Record<string, (opened: Opened, job: Job, work: string) => Promise<v
   },
   'a notice that opens the job': async ({ phone }, job, work) => {
     await phone.tapNotice(job.id);
-    await fireEvent.press(await screen.findByRole('button', { name: work }));
+    await screen.findByText(new RegExp(shown(job.no)));
+    await openWork(work);
   },
 };
 
@@ -156,36 +209,19 @@ const outbox = async () =>
 const inputs = async (name: string) =>
   (await outbox()).filter((r) => r.name === name).map((r) => r.input);
 
-/** A line drawn on the signature pad. */
-async function sign(pad: ReturnType<typeof screen.getByLabelText>): Promise<void> {
-  const touch = {
-    touchActive: true,
-    startPageX: 10,
-    startPageY: 10,
-    startTimeStamp: 0,
-    currentPageX: 60,
-    currentPageY: 40,
-    currentTimeStamp: 1,
-    previousPageX: 10,
-    previousPageY: 10,
-    previousTimeStamp: 0,
-  };
-  const touchHistory = {
-    numberActiveTouches: 1,
-    indexOfSingleActiveTouch: 0,
-    mostRecentTimeStamp: 1,
-    touchBank: [touch],
-  };
-  await fireEvent(pad, 'layout', { nativeEvent: { layout: { width: 300, height: 200 } } });
-  await fireEvent(pad, 'responderGrant', {
-    nativeEvent: { locationX: 10, locationY: 10 },
-    touchHistory,
-  });
-  await fireEvent(pad, 'responderMove', {
-    nativeEvent: { locationX: 60, locationY: 40, touches: [] },
-    touchHistory,
-  });
-}
+/** The four pieces of a job's work, by what the row or the line that opens each begins with. */
+const WORK = {
+  survey: t('survey.title'),
+  checklist: t('checklist.title', { step: t('jobs.stepNames.install') }),
+  material: t('material.delivery', { number: 7 }),
+  signature: t('signature.title'),
+} as const;
+/** The button on each that opens the camera, by its whole name. */
+const TAKE = {
+  survey: t('survey.takeName'),
+  checklist: t('checklist.takeName', { item: 'Photo of the panel' }),
+  material: t('material.photographNamed', { number: 7 }),
+} as const;
 
 describe('two jobs, one phone', () => {
   it(
@@ -196,34 +232,32 @@ describe('two jobs, one phone', () => {
       office.setOnline(false);
       const level = () =>
         screen.getByLabelText(t('survey.fields.staticLevelM')).props.value as unknown;
-      await fromToday(a, t('jobs.surveyButton'));
+      await fromToday(a, WORK.survey);
       await fireEvent.changeText(
         await screen.findByLabelText(t('survey.fields.staticLevelM')),
         '120',
       );
       for (const change of Object.values(WAYS)) {
-        await change(opened, b, t('jobs.surveyButton'));
+        await change(opened, b, WORK.survey);
         await screen.findByLabelText(t('survey.fields.staticLevelM'));
         expect(level()).toBe('');
-        await change(opened, a, t('jobs.surveyButton'));
+        await change(opened, a, WORK.survey);
         await screen.findByDisplayValue('120');
       }
-      await fromToday(b, t('jobs.surveyButton'));
-      await press(t('survey.save'));
-      expect(await screen.findByText(t('survey.nothingChanged'))).toBeTruthy();
-      await fireEvent.changeText(screen.getByLabelText(t('survey.fields.staticLevelM')), '30');
-      await press(t('survey.save'));
-      expect(await screen.findByText(t('survey.saved'))).toBeTruthy();
-      await fromToday(a, t('jobs.surveyButton'));
+      await fromToday(b, WORK.survey);
+      await fireEvent.changeText(
+        await screen.findByLabelText(t('survey.fields.staticLevelM')),
+        '30',
+      );
+      await fromToday(a, WORK.survey);
       await screen.findByDisplayValue('120');
-      // Neither the other job's message nor its answer is here.
-      expect(screen.queryByText(t('survey.saved'))).toBeNull();
-      await press(t('survey.save'));
-      expect(await screen.findByText(t('survey.saved'))).toBeTruthy();
+      await waitFor(async () => {
+        expect(await inputs('projects.survey.save')).toHaveLength(2);
+      });
       const saves = await inputs('projects.survey.save');
       expect(saves.map((s) => [s.projectId, s.answers])).toEqual([
-        [b.id, { staticLevelM: 30 }],
         [a.id, { staticLevelM: 120 }],
+        [b.id, { staticLevelM: 30 }],
       ]);
       expect(new Set(saves.map((s) => s.surveyId)).size).toBe(2);
     },
@@ -236,13 +270,14 @@ describe('two jobs, one phone', () => {
       const opened = await twoJobs();
       const { a, b, office } = opened;
       office.setOnline(false);
-      const work = t('jobs.checklistButton', { step: t('jobs.stepNames.install') });
+      const work = WORK.checklist;
       const yes = () => screen.getByRole('radio', { name: t('checklist.yes') });
-      const photos = (count: number) => screen.findByText(t('checklist.photos', { count }));
+      const photos = (count: number) =>
+        screen.findByText(count === 0 ? t('checklist.noPhoto') : t('checklist.photos', { count }));
       await fromToday(a, work);
       await fireEvent.changeText(await screen.findByLabelText('Pump depth'), '45');
       await fireEvent.press(yes());
-      await press(t('checklist.takePhoto'));
+      await press(TAKE.checklist);
       await press('shutter');
       await photos(1);
       for (const change of Object.values(WAYS)) {
@@ -259,10 +294,12 @@ describe('two jobs, one phone', () => {
       await fromToday(b, work);
       await photos(0);
       await press(t('checklist.submit'));
-      expect(await screen.findByText(t('checklist.incomplete'))).toBeTruthy();
+      expect(await screen.findByText(t('checklist.leftOut', { count: 3 }))).toBeTruthy();
+      expect(screen.queryByText(t('checklist.askSend'))).toBeNull();
       await fromToday(a, work);
       await photos(1);
       await press(t('checklist.submit'));
+      await press(t('checklist.sendYes'));
       expect(await screen.findByText(t('checklist.sent'))).toBeTruthy();
       const [sent, ...more] = await inputs('projects.qc.submit');
       expect(more).toEqual([]);
@@ -278,12 +315,13 @@ describe('two jobs, one phone', () => {
       const opened = await twoJobs();
       const { a, b, office } = opened;
       office.setOnline(false);
-      const work = t('jobs.signatureButton');
+      const work = WORK.signature;
       const name = () => screen.findByLabelText(t('signature.name'));
-      const inked = () => screen.getByLabelText(t('signature.pad')).children.length;
+      const blank = 1; // The line to sign on.
+      const inked = () => screen.getByLabelText(t('signature.pad')).children.length - blank;
       await fromToday(a, work);
       await fireEvent.changeText(await name(), 'Bhanwar Lal');
-      await sign(screen.getByLabelText(t('signature.pad')));
+      await drawLine(screen.getByLabelText(t('signature.pad')));
       const drawn = inked();
       expect(drawn).toBeGreaterThan(0);
       for (const change of Object.values(WAYS)) {
@@ -299,14 +337,16 @@ describe('two jobs, one phone', () => {
       await press(t('signature.accept'));
       expect(await screen.findByText(t('signature.needsInk'))).toBeTruthy();
       await fireEvent.changeText(await name(), 'Kamla Devi');
-      await sign(screen.getByLabelText(t('signature.pad')));
+      await drawLine(screen.getByLabelText(t('signature.pad')));
       await press(t('signature.accept'));
-      expect(await screen.findByText(t('signature.earlier'))).toBeTruthy();
+      expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();
       expect(
         (await inputs('projects.handover.sign')).map((s) => [s.projectId, s.signerName]),
       ).toEqual([[b.id, 'Kamla Devi']]);
       // Accepted, it is gone from its own job and still waiting on the other.
-      expect(inked()).toBe(0);
+      expect(screen.queryByLabelText(t('signature.pad'))).toBeNull();
+      const drafts = await mockPhone.database.localStorage.get<object>(`drafts.${PERSON}`);
+      expect(Object.keys(drafts ?? {})).toEqual([`signature:${a.id}`]);
       await fromToday(a, work);
       expect((await name()).props.value).toBe('Bhanwar Lal');
     },
@@ -319,28 +359,26 @@ describe('two jobs, one phone', () => {
       const opened = await twoJobs();
       const { a, b, office, phone } = opened;
       office.setOnline(false);
-      const work = t('jobs.materialButton');
+      const work = WORK.material;
       // The camera has no Back of its own, so the job is changed the other three ways.
       const ways = Object.entries(WAYS).filter(([way]) => way !== 'Back and another job');
       await openJob(a, work);
       for (const [, change] of ways) {
-        await fireEvent.press(
-          await screen.findByRole('button', { name: t('material.recordArrival') }),
-        );
+        await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
         expect(screen.getByRole('button', { name: 'shutter' })).toBeTruthy();
         await change(opened, b, work);
-        await screen.findByText(t('material.challan', { number: 'CH/0002' }));
+        await screen.findByText(shown('CH/0002'));
         expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
         await phone.today();
         await openJob(a, work);
-        await screen.findByText(t('material.challan', { number: 'CH/0001' }));
+        await screen.findByText(shown('CH/0001'));
       }
       await fromToday(b, work);
-      await screen.findByText(t('material.challan', { number: 'CH/0002' }));
-      await press(t('material.recordArrival'));
+      await screen.findByText(shown('CH/0002'));
+      await press(TAKE.material);
       await press('shutter');
       await screen.findByText(t('material.photoTaken'));
-      await press(t('material.recordArrival'));
+      await press(t('material.recordNamed', { number: 7 }));
       expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
       expect((await inputs('inventory.dispatch.arrive')).map((s) => s.projectId)).toEqual([b.id]);
     },
@@ -348,15 +386,261 @@ describe('two jobs, one phone', () => {
   );
 });
 
-/** The four screens of a job's work, by the button that opens each. */
-const WORK = [
-  t('jobs.surveyButton'),
-  t('jobs.checklistButton', { step: t('jobs.stepNames.install') }),
-  t('jobs.materialButton'),
-  t('jobs.signatureButton'),
-];
+/** The customer signs on the page that is open, and it is kept. */
+async function sign(name: string): Promise<void> {
+  await fireEvent.changeText(await screen.findByLabelText(t('signature.name')), name);
+  await drawLine(screen.getByLabelText(t('signature.pad')));
+  await press(t('signature.accept'));
+  await screen.findByText(t('signature.signedWaits'));
+}
+
+/**
+ * Every question and sheet of the app but the one that signs out over the authenticator code, where
+ * no job shows: how it is opened on the first job, and its words.
+ */
+const ASKED: Record<
+  string,
+  { handover?: { visit: boolean }; open: (a: Job) => Promise<void>; says: string }
+> = {
+  'a step marked done': {
+    handover: { visit: false },
+    open: async (a) => {
+      await openJob(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      await press(t('jobs.backToJob'));
+      await fireEvent.press(await screen.findByRole('button', { name: t('jobs.markDone') }));
+    },
+    says: t('jobs.askStep', { step: t('jobs.stepNames.handover') }),
+  },
+  'a visit marked done': {
+    handover: { visit: true },
+    open: (a) => openJob(a, t('jobs.markVisitDone')),
+    says: t('jobs.askVisit'),
+  },
+  'the sheet of what a job also offers': {
+    open: async (a) => {
+      await fireEvent.press(await screen.findByRole('button', { name: new RegExp(a.no) }));
+      await fireEvent.press(await screen.findByRole('button', { name: t('jobs.more') }));
+    },
+    says: t('parts.close'),
+  },
+  'a checklist sent': {
+    open: async (a) => {
+      await openJob(a, WORK.checklist);
+      await fireEvent.changeText(await screen.findByLabelText('Pump depth'), '45');
+      await pressRadio(t('checklist.yes'));
+      await press(TAKE.checklist);
+      await press('shutter');
+      await screen.findByText(t('checklist.photos', { count: 1 }));
+      await press(t('checklist.submit'));
+    },
+    says: t('checklist.askSend'),
+  },
+  'a photo of a checklist taken off': {
+    open: async (a) => {
+      await openJob(a, WORK.checklist);
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
+      await press('shutter');
+      await screen.findByText(t('checklist.photos', { count: 1 }));
+      await press(t('photos.removeNamed', { photo: t('photos.number', { number: 1 }) }));
+    },
+    says: t('photos.askRemoveTitle'),
+  },
+  'a survey submitted': {
+    open: async (a) => {
+      await openJob(a, WORK.survey);
+      for (const field of await screen.findAllByLabelText(/, in |^Water|^Drop|^Outlet|^Pipe/)) {
+        if (field.type === 'TextInput') await fireEvent.changeText(field, '20');
+      }
+      for (const choice of ['pumpType.submersible', 'drive.grid', 'pipeMaterial.hdpe'] as const) {
+        await pressRadio(t(`survey.choices.${choice}`));
+      }
+      await press(t('survey.submit'));
+    },
+    says: t('survey.askSubmit'),
+  },
+  'a photo of a survey taken off': {
+    open: async (a) => {
+      await openJob(a, WORK.survey);
+      const level = t('survey.fields.staticLevelM');
+      await fireEvent.changeText(await screen.findByLabelText(level), '9');
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
+      await press('shutter');
+      const photo = t('photos.number', { number: 1 });
+      await screen.findByText(photo);
+      await press(t('photos.removeNamed', { photo }));
+    },
+    says: t('photos.askRemoveTitle'),
+  },
+  'the photo of a delivery taken off': {
+    open: async (a) => {
+      await openJob(a, WORK.material);
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
+      await press('shutter');
+      await screen.findByText(t('material.photoTaken'));
+      await press(t('photos.removeNamed', { photo: t('material.photoOf') }));
+    },
+    says: t('photos.askRemoveTitle'),
+  },
+  'a signature cleared': {
+    handover: { visit: false },
+    open: async (a) => {
+      await openJob(a, WORK.signature);
+      await drawLine(await screen.findByLabelText(t('signature.pad')));
+      await press(t('signature.clear'));
+    },
+    says: t('signature.askClear'),
+  },
+  'a signature taken again': {
+    handover: { visit: false },
+    open: async (a) => {
+      await openJob(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      await press(t('signature.again'));
+    },
+    says: t('signature.askAgain'),
+  },
+  'the phone signed out': {
+    open: async () => {
+      await act(() => {
+        router.navigate('/settings');
+      });
+      await fireEvent.press(await screen.findByRole('button', { name: t('settings.signOut') }));
+    },
+    says: t('settings.askSignOut'),
+  },
+};
+
+describe('what is open when an alert opens another job', () => {
+  const asked = (says: string) => screen.queryAllByText(says, { includeHiddenElements: true });
+  for (const [what, { handover, open, says }] of Object.entries(ASKED)) {
+    it(
+      `closes, and is asked of neither job: ${what}`,
+      async () => {
+        const { a, b, office, phone } = await twoJobs(handover);
+        office.setOnline(false);
+        await open(a);
+        expect(await screen.findByText(says)).toBeTruthy();
+        // What is typed in a survey is handed over as it is left; nothing that was asked is done.
+        const done = async () =>
+          (await outbox()).map((r) => r.name).filter((name) => name !== 'projects.survey.save');
+        const before = await done();
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        expect(asked(says)).toHaveLength(0);
+        for (const yes of [t('jobs.askYes'), t('photos.removeYes'), t('settings.signOutYes')]) {
+          expect(screen.queryByRole('button', { name: yes })).toBeNull();
+        }
+        // Nor does it wait on the first job for the person's next look at it.
+        await phone.tapNotice(a.id);
+        await screen.findByRole('header', { name: 'Bhanwar Lal' });
+        expect(asked(says)).toHaveLength(0);
+        expect(await done()).toEqual(before);
+      },
+      TEST_MS,
+    );
+  }
+
+  for (const [work, one, none] of [
+    ['survey', t('photos.number', { number: 1 }), t('survey.saveFirst')],
+    ['checklist', t('checklist.photos', { count: 1 }), t('checklist.noPhoto')],
+  ] as const) {
+    it(
+      `keeps a camera to the job it was opened for: ${work}`,
+      async () => {
+        const { a, b, office, phone } = await twoJobs();
+        office.setOnline(false);
+        await openJob(a, WORK[work]);
+        if (work === 'survey') {
+          const level = t('survey.fields.staticLevelM');
+          await fireEvent.changeText(await screen.findByLabelText(level), '9');
+        }
+        await fireEvent.press(await screen.findByRole('button', { name: TAKE[work] }));
+        const shutter = () => screen.queryByRole('button', { name: 'shutter' });
+        expect(shutter()).toBeTruthy();
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        expect(shutter()).toBeNull();
+        // The first job's camera is still the first job's.
+        await phone.tapNotice(a.id);
+        await screen.findByRole('header', { name: 'Bhanwar Lal' });
+        await openWork(WORK[work]);
+        await press('shutter');
+        expect(await screen.findByText(one)).toBeTruthy();
+        // Opened again there, it is not open on the second job's own page.
+        await press(TAKE[work]);
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        await openWork(WORK[work]);
+        expect(shutter()).toBeNull();
+        expect(await screen.findByText(none)).toBeTruthy();
+      },
+      TEST_MS,
+    );
+  }
+
+  it(
+    "keeps a check-in's camera to its place, and a claim's to its spend",
+    async () => {
+      const { a, b, office, phone } = await twoJobs();
+      office.setOnline(false);
+      const alert = async () => {
+        await phone.tapNotice(b.id);
+        await screen.findByRole('header', { name: 'Kamla Devi' });
+        expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      };
+      const go = (to: '/check-in' | '/expenses') =>
+        act(() => {
+          router.navigate(to);
+        });
+      await go('/check-in');
+      await fireEvent.press(await screen.findByRole('radio', { name: new RegExp(a.no) }));
+      await press(t('checkIn.takeSelfie'));
+      await alert();
+      await go('/check-in');
+      await press('shutter');
+      await screen.findByText(t('checkIn.selfieTaken'));
+      await press(t('checkIn.checkIn'));
+      await waitFor(async () => {
+        expect(await inputs('hr.attendance.check_in')).toMatchObject([{ projectId: a.id }]);
+      });
+
+      await go('/expenses');
+      await fireEvent.press(await screen.findByRole('button', { name: t('expenses.newClaim') }));
+      await screen.findByRole('button', { name: t('expenses.addReceipt') });
+      const job = () => screen.getByRole('radio', { name: new RegExp(`^Bhanwar Lal.*${a.no}`) });
+      await fireEvent.press(job());
+      await press(t('expenses.addReceipt'));
+      await alert();
+      await go('/expenses');
+      await press('shutter');
+      expect(await screen.findByText(t('expenses.receiptAdded'))).toBeTruthy();
+      expect(job().props.accessibilityState).toEqual({ selected: true });
+    },
+    TEST_MS,
+  );
+});
 
 describe("a job's work", () => {
+  it(
+    'shows the signature that is kept when a new one was begun and left',
+    async () => {
+      const { a, office } = await twoJobs({ visit: false });
+      office.setOnline(false);
+      await openJob(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      await press(t('signature.again'));
+      await press(t('signature.againYes'));
+      expect(await screen.findByLabelText(t('signature.pad'))).toBeTruthy();
+      await back();
+      await openWork(WORK.signature);
+      expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();
+      expect(screen.queryByLabelText(t('signature.pad'))).toBeNull();
+      expect(await inputs('projects.handover.sign')).toHaveLength(1);
+    },
+    TEST_MS,
+  );
+
   it(
     'says whose job it is, and Back opens that job, on the button and on the phone',
     async () => {
@@ -365,20 +649,25 @@ describe("a job's work", () => {
         [a, 'Bhanwar Lal'],
         [b, 'Kamla Devi'],
       ] as const) {
-        await openJob(job, WORK[0] ?? '');
-        for (const [i, work] of WORK.entries()) {
-          if (i > 0) await fireEvent.press(await screen.findByRole('button', { name: work }));
-          expect(await screen.findByText(`${customer} · ${job.no}`)).toBeTruthy();
-          if (i % 2 === 0) await press(t('jobs.back'));
+        await openJob(job, WORK.survey);
+        for (const [i, work] of Object.values(WORK).entries()) {
+          if (i > 0) await openWork(work);
+          expect(
+            await screen.findByText(
+              t('jobs.line', { name: `${customer}, Kishangarh`, number: shown(job.no) }),
+            ),
+          ).toBeTruthy();
+          if (i % 2 === 0) await back();
           else await phone.phoneBack();
-          // The job itself, by its number as the title and its own buttons.
-          expect(await screen.findByRole('header', { name: job.no })).toBeTruthy();
-          expect(screen.getByRole('button', { name: t('jobs.surveyButton') })).toBeTruthy();
+          // The job itself, by its customer as the title and the steps under it.
+          expect(await screen.findByRole('header', { name: customer })).toBeTruthy();
+          expect(screen.getByRole('header', { name: t('jobs.steps') })).toBeTruthy();
+          expect(screen.getByText(new RegExp(shown(job.no)))).toBeTruthy();
         }
         // From the job, Back is Today, both ways.
-        if (job === a) await press(t('jobs.back'));
+        if (job === a) await back();
         else await phone.phoneBack();
-        expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+        expect(await screen.findByText(t('today.otherJobs'))).toBeTruthy();
       }
     },
     TEST_MS,
@@ -399,40 +688,37 @@ describe("a job's work", () => {
         return photos.filter((p) => p.purpose === purpose).map((p) => p.position);
       };
       // Each screen is opened, its camera opened, and the person walks on before the picture.
-      await openJob(a, WORK[0] ?? '');
+      await openJob(a, WORK.survey);
       await fireEvent.changeText(
         await screen.findByLabelText(t('survey.fields.staticLevelM')),
         '120',
       );
-      await press(t('survey.save'));
-      await fireEvent.press(await screen.findByRole('button', { name: t('survey.takePhoto') }));
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
       const atSurvey = move(1);
       await press('shutter');
-      expect(await screen.findByText(t('survey.photoWaiting', { number: 1 }))).toBeTruthy();
+      expect(await screen.findByText(t('photos.number', { number: 1 }))).toBeTruthy();
       expect(await taken('survey_photo')).toEqual([atSurvey]);
 
-      await fromToday(a, WORK[1] ?? '');
-      await fireEvent.press(await screen.findByRole('button', { name: t('checklist.takePhoto') }));
+      await fromToday(a, WORK.checklist);
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
       const atCheck = move(2);
       await press('shutter');
       expect(await screen.findByText(t('checklist.photos', { count: 1 }))).toBeTruthy();
       expect(await taken('qc_photo')).toEqual([atCheck]);
 
-      await fromToday(a, WORK[2] ?? '');
-      await fireEvent.press(
-        await screen.findByRole('button', { name: t('material.recordArrival') }),
-      );
+      await fromToday(a, WORK.material);
+      await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
       const atArrival = move(3);
       await press('shutter');
       expect(await screen.findByText(t('material.photoTaken'))).toBeTruthy();
       expect(await taken('arrival_photo')).toEqual([atArrival]);
 
-      await fromToday(a, WORK[3] ?? '');
+      await fromToday(a, WORK.signature);
       await fireEvent.changeText(await screen.findByLabelText(t('signature.name')), 'Bhanwar Lal');
-      await sign(screen.getByLabelText(t('signature.pad')));
+      await drawLine(screen.getByLabelText(t('signature.pad')));
       const atHandover = move(4);
       await press(t('signature.accept'));
-      expect(await screen.findByText(t('signature.earlier'))).toBeTruthy();
+      expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();
       expect(await taken('signature')).toEqual([atHandover]);
     },
     TEST_MS,
@@ -442,25 +728,31 @@ describe("a job's work", () => {
 /** The three screens that take a photo of the job, by its purpose, up to the open camera. */
 const CAMERAS: Record<string, (job: Job) => Promise<void>> = {
   survey_photo: async (job) => {
-    await fromToday(job, WORK[0] ?? '');
+    await fromToday(job, WORK.survey);
     await fireEvent.changeText(await screen.findByLabelText(t('survey.fields.staticLevelM')), '9');
-    await press(t('survey.save'));
-    await fireEvent.press(await screen.findByRole('button', { name: t('survey.takePhoto') }));
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
   },
   qc_photo: async (job) => {
-    await fromToday(job, WORK[1] ?? '');
-    await fireEvent.press(await screen.findByRole('button', { name: t('checklist.takePhoto') }));
+    await fromToday(job, WORK.checklist);
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
   },
   arrival_photo: async (job) => {
-    await fromToday(job, WORK[2] ?? '');
-    await fireEvent.press(await screen.findByRole('button', { name: t('material.recordArrival') }));
+    await fromToday(job, WORK.material);
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
   },
 };
-/** What each screen's list of photos says with one taken, and the button that removes it. */
+/** What each screen's list of photos says with one taken, and the button that asks to remove it. */
+const PHOTO = t('photos.number', { number: 1 });
 const TAKEN: Record<string, { says: string; remove: string }> = {
-  survey_photo: { says: t('survey.photoWaiting', { number: 1 }), remove: t('survey.remove') },
-  qc_photo: { says: t('checklist.photos', { count: 1 }), remove: t('photos.remove') },
-  arrival_photo: { says: t('material.photoTaken'), remove: t('photos.remove') },
+  survey_photo: { says: PHOTO, remove: t('photos.removeNamed', { photo: PHOTO }) },
+  qc_photo: {
+    says: t('checklist.photos', { count: 1 }),
+    remove: t('photos.removeNamed', { photo: PHOTO }),
+  },
+  arrival_photo: {
+    says: t('material.photoTaken'),
+    remove: t('photos.removeNamed', { photo: t('material.photoOf') }),
+  },
 };
 
 describe("a photo of a job, taken with the app's own camera", () => {
@@ -498,8 +790,12 @@ describe("a photo of a job, taken with the app's own camera", () => {
         await press(t('capture.cancel'));
         expect(screen.queryByRole('button', { name: t('capture.shoot') })).toBeNull();
         await CAMERAS[purpose]?.(a);
+        // The phone's Back closes the camera, then the work, then the job.
         await phone.phoneBack();
-        expect(await screen.findByRole('header', { name: a.no })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('capture.shoot') })).toBeNull();
+        expect(screen.queryByRole('header', { name: t('jobs.steps') })).toBeNull();
+        await phone.phoneBack();
+        expect(await screen.findByRole('header', { name: t('jobs.steps') })).toBeTruthy();
         await found(HERE);
         expect(await photos()).toEqual([]);
         expect(await outbox()).toHaveLength(purpose === 'survey_photo' ? before + 1 : before);
@@ -523,16 +819,18 @@ describe("a photo of a job, taken with the app's own camera", () => {
         const cancel = screen.getByRole('button', { name: t('capture.cancel') });
         expect(cancel.props.accessibilityState).toMatchObject({ disabled: true });
         await fireEvent.press(cancel);
-        // The phone's own Back meanwhile: the photo is still kept, under its job.
+        // The phone's own Back waits with it, and the photo is kept under its job.
         await phone.phoneBack();
+        expect(screen.getByRole('button', { name: t('capture.cancel') })).toBeTruthy();
         await act(() => {
           develop(PICTURE);
         });
         await waitFor(async () => {
           expect((await photos()).map((p) => [p.purpose, p.position])).toEqual([[purpose, null]]);
         });
-        const work = WORK[Object.keys(CAMERAS).indexOf(purpose)] ?? '';
-        await fireEvent.press(await screen.findByRole('button', { name: work }));
+        // The person looks at it, and goes on with it.
+        expect(await screen.findByRole('image', { name: t('capture.taken') })).toBeTruthy();
+        await press(t('capture.use'));
         expect(await screen.findByText(TAKEN[purpose]?.says ?? '')).toBeTruthy();
         expect(await inputs('inventory.dispatch.arrive')).toEqual([]);
         // The place comes later, and joins the photo.
@@ -541,6 +839,9 @@ describe("a photo of a job, taken with the app's own camera", () => {
           expect((await photos()).map((p) => p.position)).toEqual([HERE]);
         });
         await press(TAKEN[purpose]?.remove ?? '');
+        expect(await screen.findByText(t('photos.askRemoveTitle'))).toBeTruthy();
+        expect(await photos()).toHaveLength(1);
+        await press(t('photos.removeYes'));
         await waitFor(() => {
           expect(screen.queryByText(TAKEN[purpose]?.says ?? '')).toBeNull();
         });
@@ -564,12 +865,13 @@ describe("a photo of a job, taken with the app's own camera", () => {
       office.setOnline(true);
       await CAMERAS.survey_photo?.(a);
       await press(t('capture.shoot'));
+      await fireEvent.press(await screen.findByRole('button', { name: t('capture.use') }));
       await screen.findByText(TAKEN.survey_photo?.says ?? '');
-      // Everything the phone does while it looks: the uploader at the shutter, Send photos now.
+      // Everything the phone does while it looks: the uploader at the shutter, Send now.
       await act(() => {
         router.navigate('/settings');
       });
-      await fireEvent.press(await screen.findByRole('button', { name: t('uploads.sendNow') }));
+      await fireEvent.press(await screen.findByRole('button', { name: t('sync.retry') }));
       await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
       expect(office.uploads.size).toBe(0);
       await found(HERE);
@@ -590,23 +892,35 @@ describe('signing out', () => {
     async () => {
       const { a, office } = await twoJobs();
       office.setOnline(false);
-      await openJob(a, WORK[0] ?? '');
+      await openJob(a, WORK.survey);
       await fireEvent.changeText(
         await screen.findByLabelText(t('survey.fields.staticLevelM')),
-        '120',
+        '40-45',
       );
+      await fireEvent.changeText(screen.getByLabelText(t('survey.fields.drawdownM')), '6');
       await act(() => {
         router.navigate('/settings');
       });
-      await screen.findByText(t('settings.signOutConfirm'));
-      const named = t('settings.unsaved', { work: `${t('survey.title')}, ${a.no}` });
+      // What the survey takes is handed over as the person leaves it, and waits to be sent; what it
+      // does not take is still typed.
+      await waitFor(async () => {
+        expect((await inputs('projects.survey.save')).map((s) => s.answers)).toEqual([
+          { drawdownM: 6 },
+        ]);
+      });
+      await screen.findByText(t('settings.waiting', { count: 1 }));
+      const named = [
+        t('settings.unsavedShort', { work: `${t('survey.title')}, ${a.no}` }),
+        t('settings.keptChanges', { count: 1 }),
+        t('settings.signOutConfirm'),
+      ].join(' ');
       await press(t('settings.signOut'));
       expect(await screen.findByText(named)).toBeTruthy();
       await press(t('settings.stay'));
       expect(screen.queryByText(named)).toBeNull();
       await press(t('settings.signOut'));
       await screen.findByText(named);
-      await press(t('settings.signOut'));
+      await press(t('settings.signOutYes'));
       expect(await screen.findByText(t('signIn.intro'))).toBeTruthy();
     },
     TEST_MS,
