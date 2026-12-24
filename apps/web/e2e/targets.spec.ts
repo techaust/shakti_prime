@@ -118,9 +118,13 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await expectNoAxeViolations(page);
 
       // Leaving with a box not saved asks first; staying keeps it.
-      await page.getByRole('link', { name: 'Each week' }).click();
+      const eachWeek = page.getByRole('link', { name: 'Each week' });
+      await eachWeek.click();
       const question = page.getByRole('dialog', { name: 'Leave without saving?' });
       await question.getByRole('button', { name: 'Keep editing' }).click();
+      // The question gives the focus back a moment after it closes; a key pressed before that would
+      // go to the link.
+      await expect(eachWeek).toBeFocused();
       await expect(orders).toHaveValue('many');
       await orders.fill('');
       await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);

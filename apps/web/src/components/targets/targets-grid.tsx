@@ -77,13 +77,20 @@ export function TargetsGrid({
   const [asked, setAsked] = useState<Asked>();
   const [saving, startSaving] = useTransition();
   const keys = useRef(new Map<string, string>());
+  /** The boxes typed in since Save was pressed: its answers are about what was sent, not these. */
+  const typedSince = useRef(new Set<string>());
   /** The box to put the cursor in once it is drawn as refused. */
   const [first, setFirst] = useState<{ id: string }>();
-  // What was saved holds until the grid has been read again.
+  // What was saved holds until the grid is read again after it: one read while the boxes were
+  // still being saved may be older than the last of them.
   const [saved, setSaved] = useState<{ since: TargetsGridDto; targets: SavedTargets }>({
     since: data,
     targets: {},
   });
+  const newest = useRef(data);
+  useEffect(() => {
+    newest.current = data;
+  }, [data]);
   const { period, startsOn, lastStartsOn, gone } = data;
   const rows = useMemo(
     () => (saved.since === data ? withSaved(data.rows, saved.targets) : data.rows),
@@ -100,6 +107,7 @@ export function TargetsGrid({
   }, [first]);
 
   const type = useCallback((rowId: string, metric: TargetMetric, text: string) => {
+    typedSince.current.add(boxId(rowId, metric));
     setEdits((all) => ({ ...all, [rowId]: { ...all[rowId], [metric]: text } }));
     // What was wrong is being mended.
     setRefused((all) => {
@@ -110,12 +118,10 @@ export function TargetsGrid({
 
   const send = () => {
     setAsked(undefined);
+    typedSince.current.clear();
     startSaving(async () => {
-      const reasons: Record<string, Partial<Record<TargetMetric, ErrorKey | 'wrong'>>> = {};
-      const refuse = (rowId: string, metric: TargetMetric, why: ErrorKey | 'wrong') => {
-        reasons[rowId] = { ...reasons[rowId], [metric]: why };
-      };
-      for (const { row, metric } of wrong) refuse(row.id, metric, 'wrong');
+      const refusals: { rowId: string; metric: TargetMetric; why: ErrorKey | 'wrong' }[] =
+        wrong.map(({ row, metric }) => ({ rowId: row.id, metric, why: 'wrong' }));
       const done: Record<string, Partial<Record<TargetMetric, number | null>>> = {};
       let count = 0;
       for (const change of changes) {
@@ -145,15 +151,21 @@ export function TargetsGrid({
           continue;
         }
         leaveIfSignedOut(answer.error);
-        refuse(row.id, metric, answer.error);
+        refusals.push({ rowId: row.id, metric, why: answer.error });
+      }
+      const reasons: Record<string, Partial<Record<TargetMetric, ErrorKey | 'wrong'>>> = {};
+      for (const { rowId, metric, why } of refusals) {
+        if (typedSince.current.has(boxId(rowId, metric))) continue;
+        reasons[rowId] = { ...reasons[rowId], [metric]: why };
       }
       setRefused(reasons);
+      const since = newest.current;
       setSaved((last) => {
-        const before = last.since === data ? last.targets : {};
+        const before = last.since === since ? last.targets : {};
         const all = Object.entries(done).map(
           ([id, own]) => [id, { ...before[id], ...own }] as const,
         );
-        return { since: data, targets: { ...before, ...Object.fromEntries(all) } };
+        return { since, targets: { ...before, ...Object.fromEntries(all) } };
       });
       // A saved box shows the target itself again, unless another one was typed meanwhile.
       setEdits((all) =>
