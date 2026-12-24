@@ -21,7 +21,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { removeReorderRule, setReorderRule } from '../../actions/purchase-orders';
 import { formatQty, quantityFromTyped } from '../../screens/inventory';
 import { useCatalogueText } from '../catalogue/use-spec-text';
-import { FailureMessage, FailureWords, useFieldFailure } from '../screens/failure';
+import { FailureWords, SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import type { HubChoice } from './stock-dialogs';
@@ -137,7 +137,7 @@ export function LevelDialog({
               defaultValue={rule === undefined ? '' : formatQty(rule.reorderQty)}
             />
           </Field>
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

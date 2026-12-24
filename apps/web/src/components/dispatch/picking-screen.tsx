@@ -17,7 +17,7 @@ import {
   WorkProgress,
   type WorkLine,
 } from '../inventory/bin-work';
-import { FailureMessage } from '../screens/failure';
+import { SaveFailure } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
@@ -238,7 +238,7 @@ export function PickingScreen({
             </Button>
           </div>
         ) : null}
-        {pick.failure === undefined ? null : <FailureMessage failure={pick.failure} />}
+        {pick.failure === undefined ? null : <SaveFailure failure={pick.failure} />}
       </WorkCard>
       <WorkLines
         title={t('next')}

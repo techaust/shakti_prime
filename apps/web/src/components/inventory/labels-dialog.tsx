@@ -18,7 +18,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { printLabels, reprintLabels } from '../../actions/labels';
 import { useOpenFile } from '../files/use-open-file';
 import { waitForFile } from '../files/wait-for-file';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureMessage, SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
@@ -139,7 +139,7 @@ export function LabelsDialog({
           <p className="text-sm" role="status" aria-live="polite">
             {status}
           </p>
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <FailureMessage failure={openFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>

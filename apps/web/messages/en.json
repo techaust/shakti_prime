@@ -1037,7 +1037,8 @@
     "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
     "slot_step_required": "Choose the step this visit is for.",
     "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
-    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements."
+    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
+    "answer_lost": "The answer did not arrive. Check your connection, then try again. Nothing is saved twice."
   },
   "auth": {
     "signIn": {

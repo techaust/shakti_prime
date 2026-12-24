@@ -27,9 +27,7 @@ async function settled(node: ReactNode): Promise<ReactNode> {
   const element = node as ReactElement<{ children?: ReactNode }>;
   // Only the server's own, which are async; React draws the rest, whose hooks need its render.
   if (typeof element.type === 'function' && element.type.constructor.name === 'AsyncFunction') {
-    return settled(
-      await (element.type as (props: unknown) => Promise<ReactNode>)(element.props),
-    );
+    return settled(await (element.type as (props: unknown) => Promise<ReactNode>)(element.props));
   }
   if (element.props.children === undefined) return element;
   return {

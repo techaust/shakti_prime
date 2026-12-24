@@ -61,7 +61,15 @@ async function pickAndReady(page: Page, serial: string | null): Promise<void> {
       card(name).getByRole('list', { name: 'Serial numbers scanned' }).getByRole('listitem'),
     ).toHaveText([serial]);
     await expect(card(name).getByText('All are scanned.')).toBeVisible();
-    await page.getByRole('button', { name: 'Save and go on' }).click();
+    // With no signal the store keeps what it scanned and is told to save again.
+    const save = page.getByRole('button', { name: 'Save and go on' });
+    await page.context().setOffline(true);
+    await save.click();
+    await expect(card(name).getByRole('alert')).toHaveText(
+      'The answer did not arrive. Check your connection, then try again. Nothing is saved twice.',
+    );
+    await page.context().setOffline(false);
+    await save.click();
     await expect(page.getByText(`Picked 1 of ${name}.`)).toBeVisible();
   }
   const { name } = DISPATCH_JOURNEY.panel;

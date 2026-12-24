@@ -20,7 +20,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { createBin, createHub, updateBin, updateHub } from '../../actions/inventory';
 import { EDITABLE_BIN_KINDS, WAREHOUSE_KINDS } from '../../screens/contract-values';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useBinKindText, useHubKindText } from './use-inventory-text';
@@ -227,7 +227,7 @@ export function HubForm({
             />
           </Field>
         )}
-        <FailureMessage failure={formFailure} />
+        <SaveFailure failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {common('notNow')}
@@ -314,7 +314,7 @@ export function BinForm({
             </Select>
           </Field>
         ) : null}
-        <FailureMessage failure={formFailure} />
+        <SaveFailure failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {common('notNow')}

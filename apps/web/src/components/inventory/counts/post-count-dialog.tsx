@@ -18,7 +18,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { postStockCount } from '../../../actions/stock-counts';
-import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { SaveFailure, useFieldFailure } from '../../screens/failure';
 import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 
@@ -123,7 +123,7 @@ export function PostCountDialog({
               <Input name={`serial-${lineId}`} maxLength={NOTE.most} autoComplete="off" />
             </Field>
           ))}
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

@@ -32,7 +32,7 @@ import { ScanField } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
 import { oneOf } from '../../screens/words';
 import { useCatalogueText } from '../catalogue/use-spec-text';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureMessage, SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
@@ -536,7 +536,7 @@ export function ReverseDialog({
         >
           <Textarea name="note" rows={3} maxLength={300} />
         </Field>
-        <FailureMessage failure={formFailure} />
+        <SaveFailure failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {common('notNow')}

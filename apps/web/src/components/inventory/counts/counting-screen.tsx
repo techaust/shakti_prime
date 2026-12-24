@@ -25,7 +25,7 @@ import {
   type CountBin,
 } from '../../../screens/stock-counts';
 import { useCatalogueText } from '../../catalogue/use-spec-text';
-import { FailureMessage, FailureWords, useFieldFailure } from '../../screens/failure';
+import { FailureWords, SaveFailure, useFieldFailure } from '../../screens/failure';
 import { useCommand } from '../../screens/use-command';
 import { Page } from '../../shell/page';
 import { SerialEntry, WorkCard, WorkLines, WorkProgress } from '../bin-work';
@@ -423,7 +423,7 @@ function QuantityCount(props: CountFormProps) {
           enterKeyHint="done"
         />
       </Field>
-      <FailureMessage failure={formFailure} />
+      <SaveFailure failure={formFailure} />
     </form>
   );
 }
@@ -475,7 +475,7 @@ function SerialCount({ onRemoved, ...props }: CountFormProps & { onRemoved: () =
         }}
       >
         <p className="text-text-muted">{t('serialsSoFar', { count: codes.length })}</p>
-        <FailureMessage failure={formFailure} />
+        <SaveFailure failure={formFailure} />
       </form>
       {camera ? (
         <CameraDialog

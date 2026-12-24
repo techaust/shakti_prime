@@ -20,7 +20,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { startStockCount } from '../../../actions/stock-counts';
 import { STOCK_COUNT_SCOPES } from '../../../screens/contract-values';
 import { countHref } from '../../../screens/stock-counts';
-import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { FailureMessage, SaveFailure, useFieldFailure } from '../../screens/failure';
 import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 import { useHubBins } from '../use-hub-bins';
@@ -226,7 +226,7 @@ export function StartCountDialog({
               ) : null}
             </>
           )}
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

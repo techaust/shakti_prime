@@ -1,8 +1,4 @@
-import {
-  DISPATCH_HOLDS,
-  type DispatchSheetDto,
-  type DispatchWorkRowDto,
-} from '@shakti/contracts';
+import { DISPATCH_HOLDS, type DispatchSheetDto, type DispatchWorkRowDto } from '@shakti/contracts';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

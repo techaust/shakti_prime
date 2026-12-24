@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { getStockCountReview, recountStockCount } from '../../../actions/stock-counts';
-import { FailureMessage } from '../../screens/failure';
+import { SaveFailure } from '../../screens/failure';
 import { useCommand, useQuery } from '../../screens/use-command';
 import type { MissingSerial } from './post-count-dialog';
 
@@ -93,7 +93,7 @@ export function CountTasks({
           setOpen({ task: 'post', to });
         },
         cancel,
-        failure: failure === undefined ? undefined : <FailureMessage failure={failure} />,
+        failure: failure === undefined ? undefined : <SaveFailure failure={failure} />,
       }}
     >
       {children}
@@ -217,7 +217,7 @@ export function CountAgainButton({
       >
         {t('recount')}
       </Button>
-      {again.failure === undefined ? null : <FailureMessage failure={again.failure} />}
+      {again.failure === undefined ? null : <SaveFailure failure={again.failure} />}
     </span>
   );
 }

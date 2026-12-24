@@ -19,7 +19,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { extendReservation, moveReservation, releaseReservation } from '../../actions/reservations';
 import { formatDateTime } from '../../screens/format';
 import { plainQuantity } from '../../screens/quotes';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
@@ -152,7 +152,7 @@ export function ChangeDialog({
               <Textarea name="reason" rows={3} maxLength={300} />
             </Field>
           )}
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}
