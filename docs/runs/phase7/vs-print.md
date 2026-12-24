@@ -410,14 +410,60 @@ The six findings of the review, as the lead answered them, then `main` (#478, an
 
 ### The last three, 24-12-2026, seat 11 (lane 941), in the cloud
 
-Findings A, B and C of the check of the fixes. In progress: the checks are still running.
+Findings A, B and C of the check of the fixes are mended. The handover kit had B's fault too, and is mended with it.
 
 | | What changed | Its test, seen to fail without the change |
 |---|---|---|
-| A | `cancelDispatch()` reads the challan again after its definer has answered, and asks for version 2 when there is one. The trail's state before the cancel comes from the same read, so it says `ready` | `dispatch.test.ts`, the two transactions held side by side: only version 1 was asked for |
-| B | `app.attach_proforma_pdf()` takes the version and answers `attached`, `superseded` or `refused`. A first print that ends after the cancel is left out, and its job ends well | `proforma-render.test.ts`, 4 orders of events: 4 failed on the old code and definer |
-| B, the kit | `app.attach_handover_kit()` compares the order of asking, not when a print ended | `handover-kit-render.test.ts`: the older kit replaced the newer one |
-| C | The heading is "Our UPI ID" when nothing is due and no bank account is recorded | `templates.test.ts` |
+| A | `cancelDispatch()` reads the challan again after its definer has answered, and asks for version 2 when there is one | `dispatch.test.ts`, the two transactions held side by side: only version 1 was asked for, 1 failed |
+| B | `app.attach_proforma_pdf()` takes the version. Version 1 goes on a live proforma with no file, or is the file it has; version 2 goes on a cancelled one alone. It answers `attached`, `superseded` for a version 1 that comes after the cancel, or `refused`. A superseded print ends its job well, with a line in the log (`print.superseded`) and no audit row, so the queue does not bring it again | The new `proforma-render.test.ts`, four orders of events, run on the old code with the old definer: 4 failed |
+| B, the kit | `app.attach_handover_kit()` compared when each file was recorded, which is when its print ended, so a kit asked for first and printed slowly replaced the newer one. It now compares the files' ids: each is the id of the event that asked, a UUIDv7, so their order is the order of asking | `handover-kit-render.test.ts`: 1 failed |
+| C | "Our UPI ID" when nothing is due and no bank account is recorded. "Pay by UPI" stands when the total is asked for | `templates.test.ts`: 1 failed |
+
+**The migration** is `0463_vs_print_late_papers`, a new one, custom. Both definers start from `main`'s latest text (0268 and 0378, by a search of all of `origin/main`'s migrations at `7ccf03c51`, last 0471); guard, company filter, empty `search_path`, revokes and grants stand. The old proforma signature of three arguments is dropped. The definer list (`phase5.ts`) and the isolation suite's arguments follow, and so do rows 463 and 524 of `docs/05-database.md`, which name 0463: the prep moves them with the number.
+
+**Whether a late older print can replace a newer one,** every definer that attaches a file, and the papers that have none
+| Paper | Can it? | Why |
+|---|---|---|
+| Delivery challan | No | Two columns, one for each version, each set once (`app.attach_challan_pdf()`); the orders below |
+| Proforma | It could, mended | Finding B |
+| Handover kit | It could, mended | The row above; the test shows it |
+| Purchase order | No | Nothing is attached: a file's id is worked out from the order and the version (`purchaseOrderPdfFileId()`), and the screen picks the version by the order's state |
+| Quotation | No | One print is asked for, when the quote is made; the definer takes a file only while there is none or it is the same (0110). A changed quote is a new quote |
+| Pack for the electricity company | No | Each request makes a new pack, the file has the pack's id, and a pack takes one file (0354). The screen ranks the packs by when they were asked for |
+| Labels | No | Each sheet has its own id and is opened by it; nothing is attached |
+| Count sheet | No | It is a page the browser prints; no file is stored |
+| Salary sheet | No | One file for each version of the sheet, set once; another is refused (0393) |
+| Role guide | No | The file's id holds the guide's edition, and only the edition printed now retires others |
+| Proof page of a company | No | Only proofs with a lower id are retired. See "Beside it" |
+| Customer's data export | No | It takes only the file last asked for (`export_requested_file_id`, 0367) |
+| Not papers: a call's recording and transcript, a WhatsApp file | No | Each is set once (0169, 0440, 0185) |
+
+**The orders of events again,** with the real commands, worker and Chromium, from scripts outside the repository; each paper opened was read page by page
+| Order of events | Challan: stored, opens | Proforma: stored, opens |
+|---|---|---|
+| Cancelled before the worker prints; the events in order, out of order, and each twice | marked only, marked | marked only, marked |
+| Cancelled during the first print, the marked one done first (**B**) | both, marked | both, marked; before, the first print with "Pay now" and a code |
+| The same, each event delivered again | not tried | both, marked, no failure |
+| Cancelled during the first print, the marked one after it | both, marked | first only, nothing until the marked one is there; then both, marked |
+| Cancelled after the print, before the marked one; for the proforma the first event again too | first only, nothing | first only, nothing |
+| Then the prints twice at once, and each once more | both, marked | both, marked, no failure |
+| Two people cancel | one print asked for, marked | one print asked for, marked |
+| Cancel first, ready waiting behind it | none asked for, nothing | |
+| Ready first, cancel waiting behind it (**A**), the prints in order and out of order | versions 1 and 2 asked for, marked | |
+
+The kit was tried the same way: asked for again during the first print, it names the later one, and the customer is told of that one alone. The check's row with a cancel between the worker's two reads, set by SQL, was not repeated; nothing it touches changed.
+
+**Decided here**
+1. A version 1 is not attached to a cancelled proforma even when it has no file. The lead's words let it in while there is none, but for the moments until the marked one the Payments tab would have offered a paper that says "Pay now", and for good if the marked print failed.
+2. A proforma cancelled before its first print prints the marked one only, as the challan does.
+3. The definer answers a word and not yes or no, so that the worker can tell a late print from a real mismatch. A mismatch still fails and is tried again.
+4. The audit trail of a cancel that waited behind a "ready" now says the dispatch was `ready` before. It said `draft`, from the same early read.
+
+**Beside it, not mended:** a proof page printed late retires nothing newer, but it stays `ready` itself until the next proof, so a bank account changed in those seconds stays readable in that one file by its id, to whoever may edit companies. It is as old as the proof page.
+
+**Pictures:** none changes. The one proforma picture that could, `print-proforma`, has a bank account.
+
+CHECKS_HERE
 
 ### 24-12-2026, the lead's answers to the five questions
 
