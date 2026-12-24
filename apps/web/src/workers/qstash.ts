@@ -133,6 +133,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
   // HP1 help feedback.
   'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
+  // fu-phone-empty: a lost phone is being emptied.
+  'field.device.empty_asked': { path: NOTIFY_PATH, body: (event) => event },
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   // AG2: a late step's notice.

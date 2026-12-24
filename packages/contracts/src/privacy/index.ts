@@ -200,6 +200,11 @@ export const RecordPrivacyIncidentInput = z
     detectedAt: Instant,
     nature: Details,
     recordsAffected: Count,
+    /**
+     * fu-phone-empty: the lost phone the incident is about, while an order to empty it stands. The
+     * incident then says by itself when the phone was emptied.
+     */
+    phoneId: IdSchema.optional(),
   })
   .strict();
 export type RecordPrivacyIncidentInput = z.input<typeof RecordPrivacyIncidentInput>;
@@ -521,6 +526,8 @@ export const PrivacyIncidentDto = z
     peopleLate: z.boolean(),
     steps: z.array(PrivacyIncidentStepDto),
     closedAt: Instant.nullable(),
+    /** The lost phone the incident is about, and when it said it was empty; null without one. */
+    phone: z.object({ emptiedAt: Instant.nullable() }).strict().nullable(),
   })
   .strict();
 export type PrivacyIncidentDto = z.infer<typeof PrivacyIncidentDto>;
@@ -534,6 +541,33 @@ export const GetPrivacyIncidentInput = z
   .object({ entityId: EntityIdSchema, incidentId: IdSchema })
   .strict();
 export type GetPrivacyIncidentInput = z.input<typeof GetPrivacyIncidentInput>;
+
+/** The lost phone an incident is about to be recorded for: `?phone=` on the register. */
+export const GetIncidentPhoneInput = z.object({ phoneId: IdSchema }).strict();
+export type GetIncidentPhoneInput = z.input<typeof GetIncidentPhoneInput>;
+
+/** What the office knows of that phone, for the Executive to put in the register. */
+export const IncidentPhoneDto = z
+  .object({
+    id: IdSchema,
+    person: z.string(),
+    /** The phone's model as the app reported it, when it did. */
+    name: z.string().nullable(),
+    lastSeenAt: Instant.nullable(),
+    /** What waited on it at its last report, or null when it never said. */
+    waiting: z.object({ changes: Count, photos: Count, reportedAt: Instant }).strict().nullable(),
+    emptyAskedAt: Instant,
+    emptiedAt: Instant.nullable(),
+    /**
+     * The companies of the request its person works in, each with the incident already recorded for
+     * this order, or null.
+     */
+    companies: z.array(
+      z.object({ entityId: EntityIdSchema, incidentId: IdSchema.nullable() }).strict(),
+    ),
+  })
+  .strict();
+export type IncidentPhoneDto = z.infer<typeof IncidentPhoneDto>;
 
 /** `/admin/privacy`: the company's grievance contact, or null while the client has not given it. */
 export const GetPrivacyContactInput = z.object({ entityId: EntityIdSchema }).strict();

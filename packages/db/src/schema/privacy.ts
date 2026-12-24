@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -19,6 +20,7 @@ import { actorsRequired, timestamps } from './columns';
 import { entities } from './entities';
 import { files } from './files';
 import { employees } from './hr';
+import { mobileDevices } from './mobile-devices';
 import { opportunities } from './opportunities';
 import { principals } from './principals';
 
@@ -186,6 +188,13 @@ export const privacyIncidents = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    /** fu-phone-empty: the lost phone the incident is about, set as it is recorded or never. */
+    mobileDeviceId: uuid('mobile_device_id').references(() => mobileDevices.id),
+    /**
+     * When that phone said it was empty, which closes the incident's step for it: copied from the
+     * phone's row by the triggers of the custom migration, whichever of the two comes second.
+     */
+    phoneEmptiedAt: timestamp('phone_emptied_at', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -210,6 +219,18 @@ export const privacyIncidents = pgTable(
     ),
     // The register, newest first.
     index('privacy_incidents_entity_detected_idx').on(t.entityId, t.detectedAt.desc(), t.id.desc()),
+    // fu-phone-empty: one open incident a phone in each company, so two people who answer the same
+    // notice make one; and the incidents of a phone, for the word that it is empty.
+    uniqueIndex('privacy_incidents_open_phone_idx')
+      .on(t.mobileDeviceId, t.entityId)
+      .where(sql`${t.mobileDeviceId} is not null and ${t.closedAt} is null`),
+    index('privacy_incidents_phone_idx')
+      .on(t.mobileDeviceId)
+      .where(sql`${t.mobileDeviceId} is not null`),
+    check(
+      'privacy_incidents_phone_check',
+      sql`${t.phoneEmptiedAt} is null or ${t.mobileDeviceId} is not null`,
+    ),
   ],
 );
 

@@ -29,6 +29,8 @@ const INCIDENT_AUDIT_FIELDS = [
   'peopleNotifiedAt',
   'incidentClosed',
   'stepsRecorded',
+  // fu-phone-empty: the lost phone, by its row's id (a key with "phone" or "mobile" is masked).
+  'lostDeviceId',
 ] as const;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -124,6 +126,28 @@ function assertWithin(ctx: CommandContext, at: Date, from: Date | null): void {
   }
 }
 
+/**
+ * The lost phone an incident is about (fu-phone-empty): one the caller sees, with an order to empty
+ * it standing. That its person works in the incident's company, and that it has no other open
+ * incident there, is held by the row's trigger and index.
+ */
+async function assertPhoneOrdered(ctx: CommandContext, phoneId: string): Promise<void> {
+  const d = schema.mobileDevices;
+  const [phone] = await ctx.tx
+    .select({ emptyAskedAt: d.emptyAskedAt })
+    .from(d)
+    .where(eq(d.id, phoneId))
+    .limit(1);
+  if (!phone) {
+    throw new DomainError('not_found', 'no phone with that id', { reason: 'phone_missing' });
+  }
+  if (phone.emptyAskedAt === null) {
+    throw new DomainError('not_found', 'no order stands on the phone', {
+      reason: 'phone_empty_not_asked',
+    });
+  }
+}
+
 /** `privacy.incident.record`: a breach of personal data, as it was found. */
 export const recordPrivacyIncident = defineCommand({
   name: 'privacy.incident.record',
@@ -138,11 +162,17 @@ export const recordPrivacyIncident = defineCommand({
     detectedAt: input.detectedAt,
     recordsAffected: input.recordsAffected,
     natureLength: input.nature.length,
+    ...(input.phoneId === undefined ? {} : { lostDeviceId: input.phoneId }),
   }),
+  constraintReasons: {
+    privacy_incidents_phone_outside: 'device_outside_scope',
+    privacy_incidents_open_phone_idx: 'privacy_incident_phone_recorded',
+  },
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const detectedAt = new Date(input.detectedAt);
     assertWithin(ctx, detectedAt, null);
+    if (input.phoneId !== undefined) await assertPhoneOrdered(ctx, input.phoneId);
     const { incidentBoardHours, incidentPeopleHours } = WORKSHOP_DEFAULTS.privacy;
     const boardDueAt = new Date(detectedAt.getTime() + incidentBoardHours * HOUR_MS);
     const peopleDueAt = new Date(detectedAt.getTime() + incidentPeopleHours * HOUR_MS);
@@ -155,6 +185,7 @@ export const recordPrivacyIncident = defineCommand({
       recordsAffected: input.recordsAffected,
       boardDueAt,
       peopleDueAt,
+      mobileDeviceId: input.phoneId ?? null,
       createdBy: ctx.principal.id,
     });
     ctx.audit({
@@ -166,6 +197,7 @@ export const recordPrivacyIncident = defineCommand({
         recordsAffected: input.recordsAffected,
         boardDueAt: boardDueAt.toISOString(),
         peopleDueAt: peopleDueAt.toISOString(),
+        ...(input.phoneId === undefined ? {} : { lostDeviceId: input.phoneId }),
       },
     });
     return { id, entityId: input.entityId, closed: false };

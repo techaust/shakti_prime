@@ -6,7 +6,9 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestMobileDevice,
   createTestPrincipal,
+  createTestUser,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -361,6 +363,61 @@ describe('privacy incidents, written', () => {
       sql`steps_json = steps_json || '[{"at":"x","by":"y","note":"Closed"}]'::jsonb, closed_at = now()`,
     );
     expect((await failure(write(sql`people_notified_at = now()`))).message).toMatch(/is closed/);
+  });
+
+  // fu-phone-empty: the lost phone an incident is about.
+  it('hold a phone of a person of their company only, and its word that it is empty from the phone alone', async () => {
+    const exec = await createTestPrincipal('executive', [1, 2]);
+    const person = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }]);
+    const phone = await createTestMobileDevice(person.id);
+    const made: string[] = [];
+    const insert = (entityId: number, device: string) =>
+      asPrincipal(exec, async ({ tx }) => {
+        const id = newId();
+        await tx.execute(sql`
+          insert into privacy_incidents (id, entity_id, detected_at, nature, records_affected,
+              board_due_at, people_due_at, created_by, mobile_device_id, phone_emptied_at)
+            values (${id}, ${entityId}, now(), 'A phone was lost', 0, now(), now(), ${exec.id},
+                    ${device}, now())`);
+        made.push(id);
+        return id;
+      });
+    expect((await failure(insert(2, phone))).message).toMatch(/works in another company/);
+    expect((await failure(insert(1, newId()))).message).toMatch(/works in another company/);
+    const id = await insert(1, phone);
+    const at = () =>
+      asMigrator(async (m) => {
+        const [row] = await m<{ at: Date | null }[]>`
+          select phone_emptied_at as at from privacy_incidents where id = ${id}`;
+        return row?.at ?? null;
+      });
+    // What the insert claimed is dropped, and nobody writes it after.
+    expect(await at()).toBeNull();
+    for (const changes of [sql`phone_emptied_at = now()`, sql`mobile_device_id = null`]) {
+      expect(
+        (
+          await failure(
+            asPrincipal(exec, ({ tx }) =>
+              tx.execute(sql`update privacy_incidents set ${changes} where id = ${id}`),
+            ),
+          )
+        ).message,
+      ).toMatch(/permission denied/);
+    }
+    // One open incident a phone and company.
+    expect((await failure(insert(1, phone))).message).toMatch(/privacy_incidents_open_phone_idx/);
+    // Closed, it is final, but for the phone's own word, once.
+    const write = (changes: string) =>
+      asMigrator((m) => m.unsafe(`update privacy_incidents set ${changes} where id = '${id}'`));
+    await write('closed_at = now()');
+    expect((await failure(write(`nature = 'Changed'`))).message).toMatch(/is closed/);
+    expect((await failure(write(`phone_emptied_at = now(), nature = 'Changed'`))).message).toMatch(
+      /is closed/,
+    );
+    await write('phone_emptied_at = now()');
+    expect(await at()).not.toBeNull();
+    expect((await failure(write('phone_emptied_at = null'))).message).toMatch(/is closed/);
+    await asMigrator((m) => m`delete from privacy_incidents where id in ${m(made)}`);
   });
 });
 

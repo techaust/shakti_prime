@@ -2,7 +2,9 @@ import {
   DomainError,
   FindPrivacySubjectsInput,
   GetPrivacyContactInput,
+  GetIncidentPhoneInput,
   GetPrivacyIncidentInput,
+  IncidentPhoneDto,
   GetPrivacyRequestInput,
   hasGrant,
   ListPrivacyIncidentsInput,
@@ -305,6 +307,8 @@ interface IncidentRecord {
   peopleLate: boolean;
   steps: { at: string; by: string | null; note: string }[];
   closedAt: string | Date | null;
+  hasPhone: boolean;
+  phoneEmptiedAt: string | Date | null;
 }
 
 const INCIDENT_SELECT = sql`
@@ -313,6 +317,7 @@ const INCIDENT_SELECT = sql`
   i.nature, i.records_affected as "recordsAffected", i.board_due_at as "boardDueAt",
   i.people_due_at as "peopleDueAt", i.board_notified_at as "boardNotifiedAt",
   i.people_notified_at as "peopleNotifiedAt", i.closed_at as "closedAt",
+  i.mobile_device_id is not null as "hasPhone", i.phone_emptied_at as "phoneEmptiedAt",
   (i.closed_at is null and i.board_notified_at is null and i.board_due_at < pg_catalog.now()) as "boardLate",
   (i.closed_at is null and i.people_notified_at is null and i.people_due_at < pg_catalog.now()) as "peopleLate",
   coalesce((select json_agg(json_build_object(
@@ -337,6 +342,7 @@ function incident(r: IncidentRecord): PrivacyIncidentDto {
     peopleLate: r.peopleLate,
     steps: r.steps.map((s) => ({ at: new Date(s.at).toISOString(), by: s.by, note: s.note })),
     closedAt: iso(r.closedAt),
+    phone: r.hasPhone ? { emptiedAt: iso(r.phoneEmptiedAt) } : null,
   });
 }
 
@@ -386,6 +392,72 @@ export async function getPrivacyIncident(ctx: Ctx, rawInput: unknown): Promise<P
     });
   }
   return incident(r);
+}
+
+/**
+ * The lost phone the register is opened with (`?phone=`, fu-phone-empty): what the office knows of
+ * it, for the entry an Executive makes, and which of its person's companies already hold one for
+ * this order. It needs both permissions: the register's and the phones'.
+ */
+export async function getIncidentPhone(ctx: Ctx, rawInput: unknown): Promise<IncidentPhoneDto> {
+  const input = parseQueryInput(GetIncidentPhoneInput, rawInput, 'privacy.incident.phone');
+  checkPermission(ctx.principal, 'privacy.write', 'entity');
+  checkPermission(ctx.principal, 'field.device.revoke', 'entity');
+  const [r] = (await ctx.tx.execute(sql`
+    select d.id, p.display_name as person, d.name, d.last_seen_at as "lastSeenAt",
+           d.commands_waiting as changes, d.photos_waiting as photos,
+           d.status_reported_at as "reportedAt", d.empty_asked_at as "emptyAskedAt",
+           d.emptied_at as "emptiedAt",
+           coalesce((select json_agg(json_build_object(
+                              'entityId', c.entity_id,
+                              'incidentId', (select i.id from privacy_incidents i
+                                              where i.mobile_device_id = d.id
+                                                and i.entity_id = c.entity_id
+                                                and (i.closed_at is null
+                                                     or i.created_at >= d.empty_asked_at)
+                                              order by i.created_at desc, i.id desc limit 1))
+                              order by c.entity_id)
+                       from (select distinct uer.entity_id from user_entity_roles uer
+                              where uer.user_id = d.user_id
+                                and uer.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])) c),
+                    '[]') as companies
+      from mobile_devices d
+      join principals p on p.id = d.user_id
+     where d.id = ${input.phoneId}::uuid`)) as unknown as
+    | {
+        id: string;
+        person: string;
+        name: string | null;
+        lastSeenAt: string | Date | null;
+        changes: number | null;
+        photos: number | null;
+        reportedAt: string | Date | null;
+        emptyAskedAt: string | Date | null;
+        emptiedAt: string | Date | null;
+        companies: IncidentPhoneDto['companies'];
+      }[]
+    | [];
+  if (!r) {
+    throw new DomainError('not_found', 'no phone with that id', { reason: 'phone_missing' });
+  }
+  if (r.emptyAskedAt === null) {
+    throw new DomainError('not_found', 'no order stands on the phone', {
+      reason: 'phone_empty_not_asked',
+    });
+  }
+  return IncidentPhoneDto.parse({
+    id: r.id,
+    person: r.person,
+    name: r.name,
+    lastSeenAt: iso(r.lastSeenAt),
+    waiting:
+      r.reportedAt === null || r.changes === null || r.photos === null
+        ? null
+        : { changes: r.changes, photos: r.photos, reportedAt: iso(r.reportedAt) },
+    emptyAskedAt: iso(r.emptyAskedAt),
+    emptiedAt: iso(r.emptiedAt),
+    companies: r.companies,
+  });
 }
 
 /** The company's grievance contact, or null while the client has not given it. */

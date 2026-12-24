@@ -481,6 +481,7 @@ export { setFeatureFlag } from './commands/admin/set-feature-flag';
 export { emptyMobileDevice, withdrawMobileDeviceEmpty } from './commands/field/empty-device';
 export { revokeMobileDevice } from './commands/field/revoke-device';
 export { listMobileDevices } from './queries/field/devices';
+export { listPhonePeople } from './queries/field/phone-people';
 export {
   clickToDialOn,
   readFeatureFlags,
@@ -1683,6 +1684,7 @@ export { zipArchive, type ZipEntry } from './files/zip';
 export { privacyRequestMachine } from './state-machines/machines/privacy-request';
 export {
   findPrivacySubjects,
+  getIncidentPhone,
   getPrivacyContact,
   getPrivacyIncident,
   getPrivacyRequest,

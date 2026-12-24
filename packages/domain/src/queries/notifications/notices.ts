@@ -42,6 +42,8 @@ interface NoticeRow extends Record<string, unknown> {
   company_name: string | null;
   project_no: string | null;
   alert_open: boolean | null;
+  phone_person: string | null;
+  phone_asked_by: string | null;
 }
 
 /**
@@ -76,7 +78,14 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
                and pr.entity_id = p.entity_id) as project_no,
            (select sa.dismissed_at is null from project_sla_alerts sa
              where p.subject_type = 'project_sla_alert' and sa.id = p.subject_id
-               and sa.entity_id = p.entity_id) as alert_open
+               and sa.entity_id = p.entity_id) as alert_open,
+           -- fu-phone-empty: whose phone is being emptied, and who asked.
+           (select pp.display_name from principals pp
+             where p.type = 'phone_being_emptied'
+               and pp.id = (p.payload_json ->> 'personId')::uuid) as phone_person,
+           (select pa.display_name from principals pa
+             where p.type = 'phone_being_emptied'
+               and pa.id = (p.payload_json ->> 'askedById')::uuid) as phone_asked_by
       from (select n.* from notifications n
              where n.user_id = ${ctx.principal.id}::uuid
                and n.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
@@ -218,6 +227,10 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         projectId: payload.projectId ?? null,
         projectNo: r.project_no,
         alertOpen: r.alert_open,
+        phone:
+          r.phone_person === null || r.phone_asked_by === null
+            ? null
+            : { person: r.phone_person, askedBy: r.phone_asked_by },
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });

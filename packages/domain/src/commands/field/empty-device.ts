@@ -2,11 +2,12 @@ import {
   DomainError,
   EmptyMobileDeviceDto,
   EmptyMobileDeviceInput,
+  hasGrant,
   WithdrawMobileDeviceEmptyDto,
   WithdrawMobileDeviceEmptyInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 
@@ -66,9 +67,21 @@ async function writePhone(
   if (rows.length !== 1) throw new DomainError('internal', 'the phone was not written');
 }
 
+/** The companies of the request the phone's person works in, which row security shows no wider. */
+async function companiesOf(ctx: CommandContext, userId: string): Promise<number[]> {
+  const r = schema.userEntityRoles;
+  const rows = await ctx.tx
+    .selectDistinct({ entityId: r.entityId })
+    .from(r)
+    .where(and(eq(r.userId, userId), inArray(r.entityId, [...ctx.entityIds])));
+  return rows.map((row) => row.entityId);
+}
+
 /**
  * `field.device.empty`: signs the phone out if it still is signed in, as `field.device.revoke`
  * does, and gives the order. A phone already signed out, by whoever, keeps its own time and reason.
+ * A lost phone belongs in each company's register of privacy incidents: whoever may write it is
+ * offered the entry on the screen, and for anyone else the people who may are told.
  */
 export const emptyMobileDevice = defineCommand({
   name: 'field.device.empty',
@@ -122,6 +135,17 @@ export const emptyMobileDevice = defineCommand({
         waitingReportedAt: phone.reportedAt,
       },
     });
+    if (!hasGrant(ctx.principal.permissions, 'privacy.write', 'entity')) {
+      for (const entityId of await companiesOf(ctx, phone.userId)) {
+        ctx.emit({
+          type: 'field.device.empty_asked',
+          entityId,
+          aggregateType: 'mobile_device',
+          aggregateId: input.id,
+          payload: { userId: phone.userId, askedById: ctx.principal.id },
+        });
+      }
+    }
     return {
       id: input.id,
       userId: phone.userId,

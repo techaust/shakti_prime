@@ -76,6 +76,8 @@ const Count = z.number().int().min(0);
  *   was confirmed or moved to you or to another time, or a confirmed one was cancelled (F5);
  * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
  * - `material_dispatched`: the material of a project you are on left its hub (F5).
+ * - `phone_being_emptied`: somebody else asked Shakti Field to empty a lost phone of a person of
+ *   your company, for the Executives who keep its register of privacy incidents (fu-phone-empty).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -124,6 +126,8 @@ export const NOTICE_TYPES = [
   'visit_cancelled',
   'qc_rejected',
   'material_dispatched',
+  // fu-phone-empty: a lost phone is being emptied, for the register of privacy incidents.
+  'phone_being_emptied',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -167,13 +171,15 @@ export const NOTICE_SUBJECT_TYPES = [
   'chief_briefing',
   // AG2: the alert of a late step, which Not needed dismisses.
   'project_sla_alert',
+  // fu-phone-empty: a phone of the field app.
+  'mobile_device',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
 
 /**
- * `notifications.payload_json`: the ids the notice's link is made from, nothing else (never a
- * name, a phone number or text a person or a model wrote).
+ * `notifications.payload_json`: the ids the notice's link and names are read by, nothing else (never
+ * a name, a phone number or text a person or a model wrote).
  */
 export const NoticePayloadSchema = z
   .object({
@@ -185,6 +191,9 @@ export const NoticePayloadSchema = z
     actionType: AgentActionTypeSchema.optional(),
     /** AG2 `project_step_late`: the project the late step belongs to. */
     projectId: IdSchema.optional(),
+    /** `phone_being_emptied`: whose phone it is, and who asked for it to be emptied. */
+    personId: IdSchema.optional(),
+    askedById: IdSchema.optional(),
   })
   .strict();
 export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
@@ -238,6 +247,8 @@ export const NoticeDto = z
     projectId: IdSchema.nullable(),
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
+    /** `phone_being_emptied`: whose phone it is and who asked, by name; null on every other notice. */
+    phone: z.object({ person: z.string(), askedBy: z.string() }).strict().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -428,6 +439,8 @@ export const NOTICE_EVENT_TYPES = [
   'projects.visit.cancelled',
   'projects.qc.rejected',
   'inventory.dispatch.departed',
+  // fu-phone-empty: a lost phone is being emptied, asked by somebody who keeps no register.
+  'field.device.empty_asked',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -660,6 +673,16 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       slotId: IdSchema,
       projectId: IdSchema,
       startsAt: z.iso.datetime(),
+    })
+    .strict(),
+  // fu-phone-empty: somebody asked for a lost phone to be emptied: the people who keep the
+  // company's register of incidents are told, once an order, while it stands.
+  z
+    .object({
+      event: z.literal('field.device.empty_asked'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      phoneId: IdSchema,
     })
     .strict(),
   // F5: a confirmed visit cancelled: the same people, once per visit.

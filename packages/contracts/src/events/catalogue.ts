@@ -1501,6 +1501,16 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ screen: HelpScreenSchema, authorId: IdSchema }).strict(),
   },
+  // fu-phone-empty (docs/runs/phase7/fu-phone-empty.md): one event for each company of the request
+  // that the phone's person works in.
+  'field.device.empty_asked': {
+    meaning:
+      'Somebody who does not keep the register of privacy incidents asked Shakti Field to empty a lost phone; the people who keep it are told.',
+    emittedBy: ['field.device.empty'],
+    // The notify worker tells the Executives (`phone_being_emptied`).
+    subscribed: true,
+    payload: z.object({ userId: IdSchema, askedById: IdSchema }).strict(),
+  },
   // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
   'privacy.export.requested': {
     meaning:

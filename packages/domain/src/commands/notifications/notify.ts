@@ -340,6 +340,28 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `feedback_received:${input.feedbackId}`,
       }));
     }
+    case 'field.device.empty_asked': {
+      // fu-phone-empty: the people who may write the company's register of privacy incidents,
+      // while the order stands and the phone's person works in the company; once an order. The
+      // notice carries the two people's ids: the centre reads their names.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, person_id, asked_by, asked_at
+              from app.notice_emptied_phone_people(${input.entityId}::smallint, ${input.phoneId}::uuid)`,
+      )) as unknown as {
+        user_id: string;
+        person_id: string;
+        asked_by: string;
+        asked_at: string | Date;
+      }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'phone_being_emptied',
+        subjectType: 'mobile_device',
+        subjectId: input.phoneId,
+        payload: { personId: p.person_id, askedById: p.asked_by },
+        dedupeKey: `phone_being_emptied:${input.phoneId}:${String(new Date(p.asked_at).getTime())}`,
+      }));
+    }
     case 'agents.action.executed': {
       // AU1: an agent ran a proposal on its own: the person the work was for, else the lead's
       // owner now; once an action. A proposal about a customer has no lead to point at and is

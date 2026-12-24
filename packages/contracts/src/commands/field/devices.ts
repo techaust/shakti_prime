@@ -99,9 +99,64 @@ export const MobileDeviceDto = z
       })
       .strict()
       .nullable(),
+    /**
+     * fu-phone-empty: where the order to empty the phone stands, or null with none. `toldAt` and
+     * `emptied` are the phone's own word; nothing else says that it was reached.
+     */
+    empty: z
+      .object({
+        askedAt: z.iso.datetime(),
+        toldAt: z.iso.datetime().nullable(),
+        /** When the app said it had removed everything, and what had not reached the office. */
+        emptied: z
+          .object({
+            at: z.iso.datetime(),
+            changes: z.number().int().min(0),
+            photos: z.number().int().min(0),
+          })
+          .strict()
+          .nullable(),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type MobileDeviceDto = z.infer<typeof MobileDeviceDto>;
 
 export const MobileDeviceListDto = z.array(MobileDeviceDto);
 export type MobileDeviceListDto = z.infer<typeof MobileDeviceListDto>;
+
+/** The people whose phones the caller may sign out, by name: the page Phones (fu-phone-empty). */
+export const ListPhonePeopleInput = z
+  .object({
+    /** Part of a name. */
+    q: z.string().trim().max(80).optional(),
+    cursor: z.string().max(512).optional(),
+    limit: z.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+export type ListPhonePeopleInput = z.input<typeof ListPhonePeopleInput>;
+
+/**
+ * A person who has signed in to the field app: their name, the companies of the request they work
+ * in, and their phones in short. Never a role, an email, a website sign-in or an invitation, which
+ * stay with Admin › Team members.
+ */
+export const PhonePersonDto = z
+  .object({
+    userId: IdSchema,
+    name: z.string(),
+    entityIds: z.array(z.number().int().positive()),
+    phones: z.number().int().min(1),
+    signedIn: z.number().int().min(0),
+    /** Phones with an order to empty them that they have not said is done. */
+    emptying: z.number().int().min(0),
+    lastSeenAt: z.iso.datetime().nullable(),
+  })
+  .strict();
+export type PhonePersonDto = z.infer<typeof PhonePersonDto>;
+
+export const PhonePeoplePageDto = z
+  .object({ items: z.array(PhonePersonDto), nextCursor: z.string().nullable() })
+  .strict();
+export type PhonePeoplePageDto = z.infer<typeof PhonePeoplePageDto>;

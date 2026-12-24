@@ -83,6 +83,8 @@ describe('the event catalogue', () => {
         'documents.intake.rejected',
         'documents.request.created',
         'messaging.media.checked',
+        // fu-phone-empty: a lost phone is being emptied, told to the keepers of the register.
+        'field.device.empty_asked',
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',

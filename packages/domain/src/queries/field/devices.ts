@@ -40,6 +40,12 @@ export async function listMobileDevices(
       oldestPhotoAt: d.oldestPhotoAt,
       commandsWaiting: d.commandsWaiting,
       statusReportedAt: d.statusReportedAt,
+      // fu-phone-empty: the order to empty it, and what the phone has said of it.
+      emptyAskedAt: d.emptyAskedAt,
+      emptyToldAt: d.emptyToldAt,
+      emptiedAt: d.emptiedAt,
+      emptiedChanges: d.emptiedChanges,
+      emptiedPhotos: d.emptiedPhotos,
     })
     .from(d)
     .where(eq(d.userId, input.userId))
@@ -54,6 +60,11 @@ export async function listMobileDevices(
         oldestPhotoAt,
         commandsWaiting,
         statusReportedAt,
+        emptyAskedAt,
+        emptyToldAt,
+        emptiedAt,
+        emptiedChanges,
+        emptiedPhotos,
         ...r
       }) => ({
         ...r,
@@ -73,6 +84,23 @@ export async function listMobileDevices(
                 photos: photosWaiting,
                 oldestPhotoAt: oldestPhotoAt?.toISOString() ?? null,
                 reportedAt: statusReportedAt.toISOString(),
+              },
+        // The check constraints keep the counts with the word that it is done, and that word with
+        // the order.
+        empty:
+          emptyAskedAt === null
+            ? null
+            : {
+                askedAt: emptyAskedAt.toISOString(),
+                toldAt: emptyToldAt?.toISOString() ?? null,
+                emptied:
+                  emptiedAt === null || emptiedChanges === null || emptiedPhotos === null
+                    ? null
+                    : {
+                        at: emptiedAt.toISOString(),
+                        changes: emptiedChanges,
+                        photos: emptiedPhotos,
+                      },
               },
       }),
     ),

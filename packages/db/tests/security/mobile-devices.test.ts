@@ -526,3 +526,43 @@ describe('the order that empties a phone', () => {
     ).toBe('mobile_devices_emptied_check');
   });
 });
+
+describe('who is told that a phone is being emptied (app.notice_emptied_phone_people)', () => {
+  it('answers the notify worker alone, with the people who keep the register of the company, but the one who asked', async () => {
+    const workers = (entityId: number) => principalFor('system:workers', [entityId]);
+    const executive = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
+    const asking = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
+    const away = await createTestUser([{ entityId: 2, roleKey: 'executive' }]);
+    const gm = await createTestUser([{ entityId: 1, roleKey: 'general_manager' }]);
+    const gone = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
+    await asMigrator((m) => m`update users set status = 'suspended' where id = ${gone.id}`);
+    const id = await phone(engineer.id);
+    const told = async (entityId = 1) =>
+      (
+        (await asPrincipal(workers(entityId), ({ tx }) =>
+          tx.execute(sql`
+            select user_id, person_id, asked_by
+              from app.notice_emptied_phone_people(${entityId}::smallint, ${id}::uuid)`),
+        )) as unknown as { user_id: string; person_id: string; asked_by: string }[]
+      ).map((r) => {
+        expect(r).toMatchObject({ person_id: engineer.id, asked_by: asking.id });
+        return r.user_id;
+      });
+    expect(await told()).toEqual([]);
+    await asPrincipal(principalFor('executive', [1], { id: asking.id }), ({ tx }) =>
+      tx.execute(sql`update mobile_devices
+                        set revoked_at = now(), revoked_reason = 'revoked', revoked_by = ${asking.id},
+                            empty_asked_at = now(), empty_asked_by = ${asking.id} where id = ${id}`),
+    );
+    const people = await told();
+    expect(people).toContain(executive.id);
+    for (const not of [asking, away, gm, gone]) expect(people).not.toContain(not.id);
+    // The person does not work in company 2, whatever its Executives read.
+    expect(await told(2)).toEqual([]);
+    await expect(
+      asPrincipal(principalFor('executive', [1], { id: executive.id }), ({ tx }) =>
+        tx.execute(sql`select * from app.notice_emptied_phone_people(1::smallint, ${id}::uuid)`),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+});
