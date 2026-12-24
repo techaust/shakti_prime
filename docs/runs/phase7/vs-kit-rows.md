@@ -198,3 +198,7 @@ Every list on a phone, so nearly every file that pictures one (some 60), every p
 **Only read:** the parts no page uses yet (`UnitInput`, `NumberStepper`, the switch and the cards, `ListBeside`, `WaitBand`, `FormPage`, `PageMore`), beyond their journeys on `/design`; `Facts`, `keepDates()` and the header; the documents. `momentValues()` ignores the words in its `<time>`: every message that uses it holds `{when}` alone, so none changes. The phone and desktop pictures: some 40 pairs looked at beside `main`'s.
 
 **Not checked:** a screen reader, a real phone, Safari and Firefox. No query, command, schema or permission is in this slice, so the security suite was not run; GitHub's db and web parts passed.
+
+### 24-12-2026, the lead: the mends of the review
+
+Findings 1 to 6 and 8 are mended, drawn at 400 px and at 320 px with text at twice its size. A state in a table keeps one line from 768 px on. The figure's name stands under the figure whatever the name beside it does: under it at once where the name has a line of its own below, else the figure stands on the name's last line. A vendor on Compare quotes has a line of its own with a space over it. Buttons in one box wrap inside the screen, a link among the values is 44 px high, and a value with the line to itself no longer reaches 24 px past it with large text. Finding 7, the heading after a list on Integration health, goes with the settings of the systems, whose page is new.
