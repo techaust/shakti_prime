@@ -1,7 +1,15 @@
 seat: 13
 max_agents: 2
-updated: 24-12-2026 05:59 UTC
+updated: 24-12-2026 06:41 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 871
+role: fix
+branch: feat/vs-field-2
+run_file: docs/runs/phase7/vs-field-2.md
+wait_for: none
+done_when: report: vs-field-2 fixes
+note: First in line, before fu-phone-keeps, which changes the same files: one agent for both, never two at once; commit what phone-keeps has, mend here, then take this branch into it. Seat 10's review stands in the run file, 13 findings: 1 and 2 are high. All of them, each with a test seen to fail. The lead's answers: 1 and 3, a claim the office has is changed and never made again, and what the office knows and what is typed here are shown side by side before either writes over the other. 2, what is being sent stays on the page until the office's own record of it is there, whichever keeper holds it. 4, the comparison is with what the phone knows now. 5, the check-in carries the office's time as the engine knows it, and the phone's beside it. 6 and 7, a job with no site, or one taken away, is named as that job and never becomes the office; the office side may need the job's id without a place: say so if it does. 8 to 13 as proposed. Seat 10 checks the fixes.
 
 lane: 838
 role: build
