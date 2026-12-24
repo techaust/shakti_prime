@@ -486,7 +486,7 @@ Then `report: vs-settings fixes` with your scores and the list of pictures; seat
 
 **Open, first**
 - **H2 is not mended here: a company's bank account can still be overwritten by an older form.** Two people open the bank details; the second to save puts back what the first had changed, with no word said. The helper is mended first on `fix/fu-read-then-done` and merges by itself; the areas then take it from `main`. Its run file's order list has it: "`feat/vs-settings`: the bank account; then tax, channels, templates, callers' profiles".
-- **Migration 0461 stops on a database where two companies have one GSTIN** (`entities_gstin_unique`). Nothing of it is applied then. Whoever runs it: `select id, legal_name, gstin from entities where gstin in (select gstin from entities where gstin is not null group by gstin having count(*) > 1);`, have the Executive hold both against the companies' GST certificates, correct or empty the wrong one in Settings › Companies, with the version already running, and run it again. No hosted database exists.
+- **Migration 0479 stops on a database where two companies have one GSTIN** (`entities_gstin_unique`). Nothing of it is applied then. Whoever runs it: `select id, legal_name, gstin from entities where gstin in (select gstin from entities where gstin is not null group by gstin having count(*) > 1);`, have the Executive hold both against the companies' GST certificates, correct or empty the wrong one in Settings › Companies, with the version already running, and run it again. No hosted database exists.
 - **M1, D4, D6:** the command is `fix/fu-person-leaves`'s. Here are only the sentence and the way in.
 - **The pictures cut a button away that the page has.** `snap.ts` gives a table with a masked time fixed columns, and the column of the row's button, whose heading is not seen, is left with no width: *Sign out* is missing from `profile`, `person` and `team-member-phones` on the desktop. I looked at `profile` itself without the helper: the button is there. The other two use the same table; I did not look at them so. The helper serves every slice, so it is not changed here; best before those pictures are made.
 - **Price lists / Catalogue** stands on Catalogue › Items and not on Kits, the shell's row of tabs. Not this slice's.
@@ -517,7 +517,7 @@ Then `report: vs-settings fixes` with your scores and the list of pictures; seat
 | D8 | The trail says whether an account was recorded and which parts changed, no digit of it | `bank-details.test.ts`: trail, event and notices searched for every figure and the last four digits, which the old trail held |
 | D9 | Numbers out of use, their reference and DLT header by `admin.entities.write` alone, in the read and in the action | `dial-rules.test.ts`, `actions.test.ts`, each role: a General Manager was answered |
 
-**Migrations:** 0459 to 0462, to be renumbered: `planned_to` and its indexes; the two definers that take back and `app.unused_tax_rows()`; a milestone without a template and `entities_gstin_unique`; `app.company_with_gstin()`. 0461 is the one that can stop, above.
+**Migrations:** 0477 to 0480 since `main` was taken in: `planned_to` and its indexes; the two definers that take back and `app.unused_tax_rows()`; a milestone without a template and `entities_gstin_unique`; `app.company_with_gstin()`. 0479 is the one that can stop, above.
 
 **Decided here, for the lead to overrule**
 - Tally's own GSTIN schema stays by shape alone: a mistyped one in the accountant's books must not lose a voucher.
@@ -607,6 +607,61 @@ The 130 by cause:
 ### 25-12-2026, the lead: made ready while it is checked
 
 Seat 4 looks at the fixes; beside it this branch is made ready for `main`, so that nothing waits afterwards: `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check they redefine compared with `main`'s latest text (slice-integration §10); the phone's rows where cards still stand; the page budgets; typecheck, lint, unit tests, build. What the check finds comes on top, by the same lane, medium and more before the merge. The suites and journeys run on GitHub: no database is waited for. The report lists the pictures that are new or changed. `report: vs-settings ready`, once the check stands and its points are in.
+
+### 25-12-2026, seat 16 (lane 1051): made ready for `main`
+
+**All of the list is done but one line: seat 4's check is still under way, and its points come on top.** Until they are in, this slice is not reported ready.
+
+**Open, first**
+- **Two people on one form, the rest:** a number of a company, a template, a rate and a split, a caller's profile, payment terms, a lender, a team's name, a person's roles. The lead gave these to one last round on `fix/fu-read-then-done` ("the rest is one last round here once the areas are on `main`", in its run file), so they are left. Until then the second person still saves over the first there without a word.
+- **`org.entity.update` may clash at the join.** That branch's run file speaks of the command mended on a session's branch of its own, which `main` does not have. Keep this slice's: it has the form with it.
+- **A bank account that no longer opens cannot be replaced by the command any more.** Nobody could do it on the screen before either, since the form reads the account first. It takes a lost key; the way out is a migration that empties `bank_json`, then the form.
+- **`/admin/teams` stands at 209.0 of 210 kB.** Within its limit, with little left.
+- **On a used database `update-entity.test.ts` fails after the journeys:** both give a company the GSTIN `08ABCDE1234F1Z0`, and one GSTIN belongs to one company now. On GitHub each has a database of its own; here I emptied RCREF's and all 11 passed.
+- `check-doc-links.py` names one dead link, in `fu-label-files.md`. It stands on `main` alike.
+
+#### 1. `main` taken in
+`23547e136` (#489 to #491), by the merge commit `eaf6d7b4d`: 24 conflicts, no picture among them. Migrations 0459 to 0462 are **0477 to 0480**, after `main`'s 0476; `pnpm db:generate` finds nothing; `db:docs` and `machines:docs` leave nothing changed.
+
+#### 2. What is on both sides
+| What | `main`'s version | The result |
+|---|---|---|
+| Functions of the migrations (`app.take_back_tax_rate`, `app.take_back_composite_rule`, `app.unused_tax_rows`, `app.company_with_gstin`) | has none of these names | new ones only; no function of `main` is redefined, `app.platform_only_permissions()` among them |
+| Checks and indexes (`tax_rates_planned_check`, `composite_supply_rules_planned_check`, `whatsapp_milestones_active_check`, `entities_gstin_unique`, five indexes on tax lines) | has none of these names | new ones only |
+| `whatsapp_milestones_milestone_check` | 0472 adds `visit_cancelled` | not touched here; `main`'s stands |
+| `whatsapp_milestones.template_id` | not null | null allowed for a message switched off, as this slice has it |
+| `grants.test.ts` | adds `app.team_actuals(…)` | both it and `app.unused_tax_rows()` |
+| `shared-writes.ts`, `right-deciders.test.ts`, `shared-write-commands.ts`, `several-company-reads.ts`, `command-inputs.ts`, `reader-parity.test.ts`, `refusal-coverage.test.ts`, the registry | new entries | every one of `main`'s is there; `listUsers` in `reader-parity` has the arguments of this slice |
+| Message catalogue | compared key by key with the base and both sides | every key `main` added or changed has its text, but `whatsappTemplates.helper.visit_cancelled`: the group is gone here, so its words went into "When it goes out" and "What it carries" |
+| Customer messages | a ninth, *Site visit cancelled* | has its row, its page and its sentences; two unit tests count nine |
+| Open leads (`countOpenLeads`, `TeamRowDto.leadsLeft`, `TeamPeopleDto.leadsLeft`) | null for whoever does not see every lead, never a smaller number | carried into the new pages: Teams says so under the table, the form of roles says it at the team and at *No access* (a new sentence and its test) |
+| What is said once leads have moved | never "none" to whoever sees a part | **no conflict showed this:** the function stood in a new file here, with the old rule. The typecheck found it; `main`'s rule and its test are there |
+| `use-command.ts`, `result.ts` | add `conflicts`, `asRead` | beside this slice's `name` |
+| `audit.ts` | `bankAccount` | taken out on purpose in the fix round: the trail names the parts only |
+| Help and exit-gate actions | name *WhatsApp templates* | the page's name now, *Message templates* |
+
+#### 3. The bank account (H2), by the recipe of `AGENTS.md` §5
+- **What a person meets.** Two people have the form open, one saves another account, the other corrects the branch: nothing is saved, and the form says that it changed, when and by whom, and which parts (*Account number*, *IFSC*), with no value. *Open this page again* reads the account anew: a box nobody changed takes the newer value, a typed one keeps its own with "Saved now: …" under it, and the first that changed has the focus.
+- **How.** The form sends back a mark of each of the four parts (`seen`, `bankFacts()`, `markOf()`); the command reads the account again under the company's lock and calls `assertAsRead()`. The key service is not asked a second time under the lock unless the account changed. `seen` is required with an account and refused without one.
+- **Who changed it** comes from the trail, not from the company's row: that one names whoever last changed anything, an address too. Who may not read the trail is told no name.
+- **Tests, written first:** 6 on Postgres in `bank-details.test.ts` (the older form refused, with a search of the answer and the trail for every value and the last six digits; an address changed since does not take the blame; an account saved again unchanged passes; a first account over somebody's first, and one taken away; a change still open, on two connections; a form of an older version). 6 in `bank-dialog.test.tsx`. One journey with two windows, axe and the focus. Three faults put in one at a time (compared with what was read before the lock, another name, nothing compared) were each caught.
+- The form's own words were wrong since the fix round: "The Activity log keeps only the last four digits". It keeps none, and says so now.
+- **`EXPLAIN (ANALYZE)`** of the query for the name: each month's part by `audit_logs_aggregate_created_idx`, a sequential scan of the one month with 115 rows in it; 0.25 ms.
+
+#### 4. The phone
+Every list of this slice is a `PlainTable`, so the rows of `vs-kit-rows` came by themselves. Looked at in ten pages at 400 px, then chosen: Companies, Lenders and Message templates have the state at the right; what a role is for and what a person needs stand on a line of their own, without the column's name; Companies leaves out the brand name and the GST state code, which its page has.
+
+#### 5. Pictures: none made
+To make again: `tax-rates`, `tax-rates-one-company`, `team-members`, `print-quote`, `print-proforma`, `print-handover-kit`, `print-discom-pack`, `print-proof`, `companies`, `team-member-phones`, `teams`, `roles`, `whatsapp-templates` (one message more), `finance-payment-terms`, `lenders-add`, `profile`, `branding-dialog`, `proof-dialog`, and the shell's five. New: `company`, `company-form-error`, `lenders`, `people-needs-you`, `person`, `person-roles`, `person-fine`, `invite-error`, `whatsapp-message-error`. The kit measures the button's column in a picture now, so *Sign out* should no longer be cut away; I have not seen one.
+
+#### Checks, each through the lock
+- `pnpm typecheck` 12 of 12; whole `pnpm lint`; `format:check`; `copy-lint`; `pnpm build`; `js-budget`, 142 pages within their limits. **No limit raised**; the three new pages have a first one each, from the fix round.
+- **Unit:** domain 4,562, web 3,710 (1 skipped), contracts 395, db 249, ui 275, field 702, tally connector 151 (1 skipped), tokens 218, voice agent 72, voice 51, copy-lint 20. In the one run of all of them at once `unique-numbers.test.ts` passed its 5 seconds; alone it passed three times, then with the whole of db.
+- **Security files that the merge or H2 touches:** db 20 files, 1,329; domain 32 files, 598 (one after the GSTIN above was emptied); web 11 files, 214.
+- **Journeys, pictures ignored, on 54332:** 15 files of the settings, 263 passed, 12 skipped.
+- **Not run:** the whole security suite and the other journeys, which GitHub runs.
+
+**Skill loaded:** `add-command`.
 
 ## Review
 
