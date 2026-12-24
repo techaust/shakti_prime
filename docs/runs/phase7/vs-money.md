@@ -563,9 +563,14 @@ The database on 54332 holds rows named `R876`, paid months and a recorded month 
 - **Matching:** a record altered in Tally, an order that owes less, an order with a payment waived, two people on one record, one record to two orders, an undo pressed twice and from an old page: nothing is paid or taken back twice, and no sum nobody saw.
 - **Month-end stock:** another value, a double press, a colleague who records first, two corrections of one version: one is kept each time, and what was typed stays on the form.
 
-- **Findings 3, 4, 6, 7, 8, 10, 11, 12, 14, 15 and 16 are mended** (ran, each made again as it was found; 16 read). 13 is still to be looked at.
+- **Findings 3, 4, 6, 7, 8, 10, 11, 12, 14, 15 and 16 are mended** (ran, each made again as it was found; 16 read).
 - **The sums:** about 192,000 comparisons of my own sums over the raw rows with what the reads answer (Payments due, claims, months and their files, job costs, the Executive's home, the variance report, Tally work, the month's stock), for one, two and all companies and on the edge days. One sum differs, the known nine seed records of company 3.
 - **Between the page and the press:** no signal, a page of the older version and a right taken away while the question stood open: nothing is paid. The neighbours' commands (waive, proforma, plan, terms, dealer's outstanding): nothing happens twice; terms published from an old page replace a colleague's newer version without a word, as on `main`.
+
+- **The three searches by role:** 18,480 asks (eleven roles, people of one, two and four companies): nobody was told of a record they may not open. Odd input (`%`, `_`, quotes, Hindi, 80 letters) finds what the rows hold; slashes left out find nothing.
+- **Who sees what:** 21 addresses by eleven roles, the page and its data searched for another company's names and sums and for cost figures: none. The assistants and system principals get a refusal or an empty answer from 25 reads.
+- **The neighbours' commands of incentives and salary sheets:** nothing happens twice; an incentive rule is overwritten from an old page, as on `main`.
+- **The screens:** 119 pictures of 17 screens at 1280, 400 and 320 px, light, dark and with the text doubled, looked at; axe on 85 of them has no finding. Finding 13 is mended. Keyboard: the question opens on Not now, Escape gives the focus back.
 
 **Found so far** (numbers and order may change)
 
@@ -575,3 +580,6 @@ The database on 54332 holds rows named `R876`, paid months and a recorded month 
 | Medium, ran, seen | `packages/domain/src/commands/finance/reconciliation.ts` (`linkVoucher`) | A record a colleague has matched meanwhile, or one gone from Tally, is refused with "This Tally entry can't do that in its current status. Refresh the page to see where it stands." It says neither who nor what, and the question still offers Match. Nothing moves |
 | Low, ran | the month's stock form | After a colleague's correction the form says "Refresh the page and try again": the refresh loses what was typed, and pressing again is always refused |
 | Low, ran | `components/finance/month-payments.tsx` (`DownloadToPay`) | The refused list says only that the claims changed, not which sum or who, though the answer holds both |
+| Low, ran | `packages/domain/src/finance/job-cost.ts` (`rollupJobCosts`) | A job credited to zero or below is called "Not billed yet", and "2 of 9 jobs are billed, with a margin on those" counts its credit and costs though it is not one of the two |
+| Low, ran | `components/finance/claim-questions.tsx` (`TurnDownClaim`) | The typed reason is gone after a refusal |
+| Low, ran | `components/finance/tally-work-page.tsx` | The tabs' counts do not follow the search, and changing the tab drops it |
