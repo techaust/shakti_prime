@@ -312,6 +312,7 @@
     "price_tier_missing": "This price tier is not in use. Choose Retail, Dealer or Commercial.",
     "price_list_start_past": "The start date has passed. Choose today or a later date.",
     "price_list_approved": "This price list is already approved.",
+    "price_list_not_draft": "This price was not saved, because the price list has been approved and is no longer a draft. Refresh the page, then use Set a price.",
     "price_list_overlap": "Another approved price list for this tier and company starts on the same date. Choose a different start date.",
     "price_list_version_taken": "Someone started another version of this price list at the same moment. Refresh the page and try again.",
     "catalogue_needs_all_companies": "The catalogue is shared by every company in the group. Choose All companies at the top of the screen, then make the change again. If you do not work in every company, ask an Executive who does.",
