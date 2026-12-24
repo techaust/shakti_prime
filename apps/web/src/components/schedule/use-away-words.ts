@@ -25,7 +25,8 @@ export function useAwayWords(): {
       const [start, end] = [istTime(away.startsAt), istTime(last)];
       if (!endsToday) return t('until', { what, end: formatDate(last) });
       // The whole day, or the rest of it: its end is the day's own.
-      if (end === '23:59') return startsToday && start !== '00:00' ? t('from', { what, start }) : what;
+      if (end === '23:59')
+        return startsToday && start !== '00:00' ? t('from', { what, start }) : what;
       return startsToday && start !== '00:00'
         ? t('between', { what, start, end })
         : t('until', { what, end });

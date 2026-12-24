@@ -39,7 +39,11 @@ function CardWords({ visit, member = false, on, short = false }: Omit<VisitCardP
   const clashWords = useShortClash()(visit.conflicts);
   const place = visit.village;
   const from = istTime(visit.startsAt);
-  const second = clash ? 'text-danger' : visit.state === 'confirmed' ? 'text-accent-text' : 'text-text-muted';
+  const second = clash
+    ? 'text-danger'
+    : visit.state === 'confirmed'
+      ? 'text-accent-text'
+      : 'text-text-muted';
   const lines =
     on === 'day'
       ? [
@@ -51,7 +55,10 @@ function CardWords({ visit, member = false, on, short = false }: Omit<VisitCardP
           place === null ? from : t('board.timePlace', { time: from, place }),
           visit.state === 'confirmed' && !clash
             ? words.work
-            : t('board.workState', { work: words.work, state: clash ? t('clash.word') : words.state }),
+            : t('board.workState', {
+                work: words.work,
+                state: clash ? t('clash.word') : words.state,
+              }),
         ];
   return (
     <>
@@ -72,9 +79,11 @@ function CardWords({ visit, member = false, on, short = false }: Omit<VisitCardP
   );
 }
 
-const box = 'text-caption flex min-w-0 flex-col overflow-hidden rounded-md border px-2 py-1 text-left [overflow-wrap:anywhere]';
+const box =
+  'text-caption flex min-w-0 flex-col overflow-hidden rounded-md border px-2 py-1 text-left [overflow-wrap:anywhere]';
 
-const lookOf = (visit: BoardSlotDto) => (clashes(visit) ? 'bg-surface border-danger' : LOOK[visit.state]);
+const lookOf = (visit: BoardSlotDto) =>
+  clashes(visit) ? 'bg-surface border-danger' : LOOK[visit.state];
 
 /** A visit on the board: a link to its page, with the mouse's drag handed in by the board. */
 export function VisitCard({
@@ -92,7 +101,12 @@ export function VisitCard({
       draggable={false}
       className={cn(box, 'hover:border-border-strong', lookOf(visit), className)}
     >
-      <CardWords visit={visit} on={on} {...(member === undefined ? {} : { member })} {...(short === undefined ? {} : { short })} />
+      <CardWords
+        visit={visit}
+        on={on}
+        {...(member === undefined ? {} : { member })}
+        {...(short === undefined ? {} : { short })}
+      />
     </Link>
   );
 }

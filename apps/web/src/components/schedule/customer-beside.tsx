@@ -53,9 +53,7 @@ export function CustomerBeside({
             </a>
           </Button>
         ) : null}
-        {view.mapPoint === null ? null : (
-          <Directions point={view.mapPoint} name={name} size="sm" />
-        )}
+        {view.mapPoint === null ? null : <Directions point={view.mapPoint} name={name} size="sm" />}
       </div>
     </Section>
   );

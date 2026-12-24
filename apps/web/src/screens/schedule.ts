@@ -111,7 +111,9 @@ export function placeOf(query: Query): VisitPlace | undefined {
 }
 
 /** A move on the board as a place an address carries. */
-export function placeOfMove(move: Pick<SlotMove, 'engineerId' | 'crewId' | 'startsAt'>): VisitPlace {
+export function placeOfMove(
+  move: Pick<SlotMove, 'engineerId' | 'crewId' | 'startsAt'>,
+): VisitPlace {
   return {
     who: whoOf(move.engineerId, move.crewId),
     at: `${istDay(new Date(move.startsAt))}T${istTime(move.startsAt)}`,

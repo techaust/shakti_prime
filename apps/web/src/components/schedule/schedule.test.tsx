@@ -1,0 +1,537 @@
+import { DndContext } from '@dnd-kit/core';
+import type {
+  BoardSlotDto,
+  QueueItemDto,
+  ScheduleBoardDto,
+  ScheduleConflictDto,
+  ScheduleVisitDto,
+  UnavailabilityListItemDto,
+} from '@shakti/contracts';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import { Agenda } from './agenda';
+import { AwayList } from './away-list';
+import { ClashBand } from './clash-band';
+import { ConflictList } from './conflict-list';
+import { CrewList } from './crew-list';
+import { DayColumns } from './day-columns';
+import { DayList } from './day-list';
+import { VisitBand, VisitFacts } from './visit-parts';
+import { WaitingList } from './waiting-list';
+import { WeekTable } from './week-table';
+
+vi.mock('../../actions/schedule', () => ({}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+
+// The schedule's parts, drawn with the catalogue (docs/runs/phase7/vs-visits.md, points 4 to 10).
+function render(node: ReactNode): string {
+  return renderToStaticMarkup(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+      {node}
+    </NextIntlClientProvider>,
+  );
+}
+/** What a person reads: the words alone, a space between two parts. */
+const read = (node: ReactNode) =>
+  render(node)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, ' ');
+
+const RAVI = '01990000-0000-7000-8000-00000000c501';
+const ASHA = '01990000-0000-7000-8000-00000000c502';
+const CREW = '01990000-0000-7000-8000-00000000c503';
+const OTHER = '01990000-0000-7000-8000-00000000c504';
+const DAY = '2026-12-02';
+const at = (ist: string) =>
+  new Date(`${ist.includes('T') ? ist : `${DAY}T${ist}`}:00+05:30`).toISOString();
+const names = { [RAVI]: 'Ravi', [ASHA]: 'Asha' };
+
+const slot: BoardSlotDto = {
+  id: '01990000-0000-7000-8000-00000000c505',
+  projectId: '01990000-0000-7000-8000-00000000c506',
+  milestoneId: '01990000-0000-7000-8000-00000000c507',
+  subsidyStage: null,
+  projectNo: 'PRJ/0001',
+  stepKey: 'survey',
+  stepTitle: null,
+  customerName: 'Kamla Devi',
+  village: 'Sikar',
+  engineerId: RAVI,
+  crewId: null,
+  startsAt: at('10:30'),
+  endsAt: at('11:30'),
+  state: 'proposed',
+  travelMin: null,
+  overrideReason: null,
+  conflicts: [],
+  lat: null,
+  lng: null,
+  byAssistant: false,
+  byOrchestrator: false,
+};
+const clash = (over: Partial<ScheduleConflictDto> = {}): ScheduleConflictDto => ({
+  kind: 'double_booking',
+  personId: RAVI,
+  slotId: OTHER,
+  projectNo: 'PRJ/0002',
+  unavailabilityId: null,
+  unavailabilityKind: null,
+  neededMin: null,
+  gapMin: null,
+  ...over,
+});
+const TRAVEL = clash({ kind: 'travel_time', projectNo: null, neededMin: 47, gapMin: 16 });
+const IN_TRAINING = clash({
+  kind: 'unavailable',
+  slotId: null,
+  projectNo: null,
+  unavailabilityId: OTHER,
+  unavailabilityKind: 'training',
+});
+
+const board: ScheduleBoardDto = {
+  firstDay: DAY,
+  days: 1,
+  view: 'engineer',
+  rows: [
+    { id: RAVI, kind: 'engineer', name: 'Ravi', memberIds: [] },
+    { id: ASHA, kind: 'engineer', name: 'Asha', memberIds: [] },
+  ],
+  slots: [slot],
+  away: [],
+  people: [],
+  crewMembers: [],
+  truncated: false,
+};
+/** 08:00 on the day: the line of now stands in it. */
+const NOW = Date.parse(at('08:00'));
+const dayOf = (over: Partial<ScheduleBoardDto> = {}) => (
+  <DndContext id="test">
+    <DayColumns
+      entityId={1}
+      board={{ ...board, ...over }}
+      day={DAY}
+      now={NOW}
+      names={names}
+      ghost={undefined}
+    />
+  </DndContext>
+);
+const WEEK = ['2026-11-30', '2026-12-01', DAY, '2026-12-03', '2026-12-04', '2026-12-05'];
+const weekOf = (over: Partial<ScheduleBoardDto> = {}, days: readonly string[] = WEEK) => (
+  <DndContext id="test">
+    <WeekTable entityId={1} board={{ ...board, days: 7, ...over }} days={days} today={DAY} />
+  </DndContext>
+);
+
+describe('a clash in words', () => {
+  it('names whom and with what, for each', () => {
+    const words = read(<ConflictList conflicts={[clash(), IN_TRAINING, TRAVEL]} names={names} />);
+    expect(words).toContain('This clashes with 3 other bookings');
+    expect(words).toContain('Ravi already has a visit for PRJ/0002 at this time.');
+    expect(words).toContain('Ravi is in training at this time.');
+    expect(words).toContain('Ravi needs 47 minutes on the road and has 16.');
+  });
+
+  it('says of another company’s booking only that the person is busy or away', () => {
+    const words = read(
+      <ConflictList
+        conflicts={[clash({ projectNo: null }), { ...IN_TRAINING, unavailabilityKind: null }]}
+        names={names}
+      />,
+    );
+    expect(words).toContain('Ravi already has a visit at this time.');
+    expect(words).toContain('Ravi is away at this time.');
+    expect(words).not.toMatch(/training|leave|PRJ/);
+  });
+
+  it('stands above the board one at a time, with the way to the visit', () => {
+    const visits = [
+      { ...slot, conflicts: [clash()] },
+      { ...slot, id: OTHER, customerName: 'Suresh Jat', village: null, conflicts: [TRAVEL] },
+    ];
+    const html = render(<ClashBand entityId={1} visits={visits} names={names} week={false} />);
+    expect(html).toContain('2 visits clash with another booking');
+    expect(html).toContain('Kamla Devi, Sikar, at 10:30.');
+    expect(html).not.toContain('Suresh Jat');
+    expect(html).toContain('Show the next');
+    expect(html).toContain(`href="/projects/schedule/1/${slot.id}"`);
+    const one = read(<ClashBand entityId={1} visits={visits.slice(0, 1)} names={names} week />);
+    expect(one).toContain('Kamla Devi, Sikar, on 02-12-2026 at 10:30.');
+    expect(one).not.toContain('Show the next');
+    expect(render(<ClashBand entityId={1} visits={[]} names={names} week />)).toBe('');
+  });
+});
+
+describe('the day by the hour', () => {
+  it('puts each visit in its engineer’s column as a link that the keyboard opens', () => {
+    const html = render(dayOf());
+    expect(html).toContain('aria-label="Ravi, 1 visit"');
+    expect(html).toContain('aria-label="Asha, No visit"');
+    // Named by what it shows, so its name and its words are the same (axe label-content).
+    expect(html).toMatch(
+      new RegExp(`<a [^>]*href="/projects/schedule/1/${slot.id}"[^>]*>.*?Kamla Devi`, 's'),
+    );
+    const words = read(dayOf());
+    expect(words).toContain('Kamla Devi Site survey, Sikar 10:30 to 11:30 Not confirmed yet');
+    expect(words).toContain('It is 08:00');
+  });
+
+  it('says a clash on the visit itself, and no longer once it is over', () => {
+    const clashing = { ...slot, conflicts: [TRAVEL] };
+    expect(read(dayOf({ slots: [clashing] }))).toContain('Clash: 31 min short');
+    expect(read(dayOf({ slots: [{ ...clashing, state: 'done' }] }))).not.toContain('Clash');
+  });
+
+  it('shows a crew’s visit in the column of each of its people, where it is not dragged', () => {
+    const ofCrew = { ...slot, engineerId: null, crewId: CREW };
+    const crewMembers = [{ crewId: CREW, memberIds: [RAVI, ASHA] }];
+    const html = render(dayOf({ slots: [ofCrew], crewMembers }));
+    expect(html.match(/With the crew/g)).toHaveLength(2);
+    expect(html).not.toContain('cursor-grab');
+    const own = render(
+      dayOf({
+        view: 'crew',
+        rows: [{ id: CREW, kind: 'crew', name: 'Pumps', memberIds: [RAVI, ASHA] }],
+        slots: [ofCrew],
+        crewMembers,
+      }),
+    );
+    expect(own).not.toContain('With the crew');
+    expect(own).toContain('cursor-grab');
+  });
+
+  it('a visit that is over is not dragged', () => {
+    expect(render(dayOf())).toContain('cursor-grab');
+    for (const state of ['done', 'cancelled'] as const) {
+      expect(render(dayOf({ slots: [{ ...slot, state }] }))).not.toContain('cursor-grab');
+    }
+  });
+
+  it('says who is away, and of a crew which of its people', () => {
+    const away = [
+      {
+        id: OTHER,
+        personId: ASHA,
+        startsAt: at('2026-12-01T00:00'),
+        endsAt: at('2026-12-04T00:00'),
+        kind: 'leave' as const,
+        ownCompany: true,
+      },
+    ];
+    expect(read(dayOf({ away }))).toContain('Asha On leave On leave until 03-12-2026');
+    expect(
+      read(
+        dayOf({
+          view: 'crew',
+          rows: [{ id: CREW, kind: 'crew', name: 'Pumps', memberIds: [RAVI, ASHA] }],
+          slots: [],
+          away,
+        }),
+      ),
+    ).toContain('Asha: On leave until 03-12-2026');
+  });
+});
+
+describe('the week', () => {
+  it('is a table of people and days, with each visit in the day it starts', () => {
+    const html = render(weekOf());
+    expect(html).toContain('<th scope="row"');
+    expect(html).toMatch(/<th scope="col"[^>]*>Wed 02-12, today<\/th>/);
+    const cell = html.slice(html.indexOf(`data-cell="${RAVI}|${DAY}"`));
+    expect(cell.slice(0, cell.indexOf('</td>'))).toContain('Kamla Devi');
+    expect(html.match(/Kamla Devi/g)).toHaveLength(1);
+  });
+
+  it('marks the days of an approved leave, and not the day whose midnight ends it', () => {
+    const away = [
+      {
+        id: OTHER,
+        personId: RAVI,
+        // 07-04-2036 to 08-04-2036: midnight to midnight in India.
+        startsAt: '2036-04-06T18:30:00.000Z',
+        endsAt: '2036-04-08T18:30:00.000Z',
+        kind: 'leave' as const,
+        ownCompany: true,
+      },
+    ];
+    const days = ['2036-04-07', '2036-04-08', '2036-04-09', '2036-04-10'];
+    const html = render(weekOf({ slots: [], away }, days));
+    expect(html.match(/>On leave</g)).toHaveLength(2);
+  });
+});
+
+describe('the phone’s list', () => {
+  const agenda = (over: Partial<ScheduleBoardDto> = {}, days: readonly string[] = [DAY]) => (
+    <Agenda
+      entityId={1}
+      board={{ ...board, ...over }}
+      days={days}
+      names={names}
+      crews={{ [CREW]: 'Pumps' }}
+    />
+  );
+
+  it('has every visit in order, each opening its page, and nothing to drag', () => {
+    const later = {
+      ...slot,
+      id: OTHER,
+      customerName: 'Suresh Jat',
+      village: null,
+      engineerId: null,
+      crewId: CREW,
+      state: 'confirmed' as const,
+      startsAt: at('14:00'),
+      endsAt: at('15:00'),
+    };
+    const html = render(agenda({ slots: [slot, later] }));
+    expect(html).toContain(`href="/projects/schedule/1/${slot.id}"`);
+    expect(html).not.toContain('cursor-grab');
+    expect(read(agenda({ slots: [slot, later] }))).toMatch(
+      /10:30 11:30 Kamla Devi, Sikar Site survey, Ravi Not confirmed yet .*14:00 15:00 Suresh Jat Site survey, Pumps Booked/,
+    );
+  });
+
+  it('says that a day or a week has no visit', () => {
+    expect(read(agenda({ slots: [] }))).toContain('No visit is booked for this day.');
+    expect(read(agenda({ slots: [] }, WEEK))).toContain('No visit is booked in this week.');
+    expect(read(agenda({}, WEEK))).toContain('Wednesday, 02-12');
+  });
+});
+
+describe('the projects that wait for a visit', () => {
+  const item = (over: Partial<QueueItemDto> = {}): QueueItemDto => ({
+    projectId: slot.projectId,
+    projectNo: 'PRJ/0001',
+    milestoneId: slot.milestoneId,
+    subsidyStage: null,
+    stepKey: 'survey',
+    stepTitle: null,
+    customerName: 'Kamla Devi',
+    village: 'Sikar',
+    waitingSince: at('2026-11-20T10:00'),
+    daysWaited: 12,
+    late: true,
+    ...over,
+  });
+  const list = (items: QueueItemDto[], total = items.length) => (
+    <WaitingList entityId={1} items={items} total={total} />
+  );
+
+  it('says whose, what for and since when, with Book named for the customer', () => {
+    const html = render(list([item()]));
+    expect(html).toContain('aria-label="Book a visit to Kamla Devi, Sikar"');
+    expect(html).toContain(`href="/projects/schedule/new?company=1&amp;project=${slot.projectId}"`);
+    expect(read(list([item()]))).toContain('Site survey 12 days, late');
+    expect(read(list([item({ late: false, daysWaited: 0 })]))).toContain('Since today');
+  });
+
+  it('names the subsidy stage a PM Surya Ghar project waits at', () => {
+    const qc = item({ milestoneId: null, subsidyStage: 'qc', stepKey: 'qc', customerName: null });
+    const words = read(list([qc]));
+    expect(words).toContain('Quality check');
+    expect(words).toContain('Customer details removed, Sikar');
+  });
+
+  it('keeps a long list short, and says so when not all of it is here', () => {
+    const many = Array.from({ length: 10 }, (_, i) =>
+      item({ projectId: `${slot.projectId.slice(0, -2)}${String(10 + i)}` }),
+    );
+    expect(read(list(many))).toContain('2 more');
+    expect(read(list(many))).not.toContain('longest are shown');
+    expect(read(list(many, 130))).toContain('The 10 that have waited longest are shown.');
+    expect(read(list([]))).toContain('No project waits for a visit now.');
+  });
+});
+
+describe('time away', () => {
+  const away = (over: Partial<UnavailabilityListItemDto>): UnavailabilityListItemDto => ({
+    id: OTHER,
+    entityId: 1,
+    personId: RAVI,
+    startsAt: '2036-04-06T18:30:00.000Z',
+    endsAt: '2036-04-08T18:30:00.000Z',
+    kind: 'leave',
+    note: null,
+    createdBy: ASHA,
+    createdAt: '2036-03-01T04:00:00.000Z',
+    approvedLeave: true,
+    leaveRequestId: CREW,
+    ...over,
+  });
+  const list = (item: UnavailabilityListItemDto, today = '2036-04-01') => (
+    <AwayList entityId={1} items={[item]} names={names} today={today} />
+  );
+  const REMOVE = 'aria-label="Remove the time away of Ravi"';
+
+  it('ends approved leave on its last day, leads to HR and offers no Remove', () => {
+    const html = render(list(away({})));
+    expect(read(list(away({})))).toContain('07-04-2036 to 08-04-2036 2 days');
+    expect(html).not.toContain('09-04-2036');
+    expect(html).toContain('href="/hr/leave"');
+    expect(html).not.toContain(REMOVE);
+    // Without a request the reader may open, the words stay and the link goes.
+    const unread = render(list(away({ leaveRequestId: null })));
+    expect(unread).toContain('From approved leave');
+    expect(unread).not.toContain('href="/hr/leave"');
+  });
+
+  it('keeps the Remove of time away a person recorded, and says hours where they are not days', () => {
+    const own = away({
+      approvedLeave: false,
+      leaveRequestId: null,
+      kind: 'training',
+      startsAt: at('2036-04-07T10:00'),
+      endsAt: at('2036-04-07T13:30'),
+    });
+    expect(render(list(own))).toContain(REMOVE);
+    expect(read(list(own, '2036-04-07'))).toMatch(/Training .*07-04-2036, 10:00 to 13:30 Now/);
+  });
+});
+
+describe('the crews', () => {
+  it('says who leads, who is in it and its next visit', () => {
+    const crew = {
+      id: CREW,
+      entityId: 1,
+      name: 'Pumps',
+      leadId: RAVI,
+      memberIds: [ASHA, RAVI],
+      archived: false,
+      nextVisit: {
+        id: slot.id,
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+        customerName: 'Kamla Devi',
+        village: 'Sikar',
+      },
+    };
+    const words = read(
+      <CrewList
+        entityId={1}
+        crews={[crew, { ...crew, id: OTHER, name: 'Roofs', memberIds: [RAVI], nextVisit: null }]}
+        names={names}
+      />,
+    );
+    expect(words).toContain(
+      'Pumps Ravi leads, with Asha Next visit 02-12-2026 at 10:30, Kamla Devi, Sikar',
+    );
+    expect(words).toContain('Roofs Ravi leads No visit booked');
+  });
+});
+
+describe('one visit', () => {
+  const visit = (over: Partial<ScheduleVisitDto> = {}, of: Partial<BoardSlotDto> = {}) =>
+    ({
+      visit: { ...slot, ...of },
+      who: 'Ravi',
+      people: [{ id: RAVI, name: 'Ravi' }],
+      projectState: 'active',
+      passed: false,
+      confirmedAt: null,
+      doneAt: null,
+      doneNote: null,
+      cancelReason: null,
+      day: [],
+      away: [],
+      moveTo: null,
+      ...over,
+    }) as ScheduleVisitDto;
+  const band = (seen: ScheduleVisitDto, clashing = false) => (
+    <VisitBand
+      read={seen}
+      acted={{ entityId: 1, visit: seen.visit, who: 'Ravi' }}
+      clashing={clashing}
+    />
+  );
+
+  it('its band says what it needs, or how it ended', () => {
+    expect(read(band(visit()))).toContain('The time is kept, and nobody is told yet');
+    expect(read(band(visit({ passed: true })))).toContain('gone by without being confirmed');
+    expect(render(band(visit({}, { state: 'confirmed' })))).toBe('');
+    expect(read(band(visit({ passed: true }, { state: 'confirmed' })))).toContain(
+      'This visit should be over',
+    );
+    expect(read(band(visit({ doneNote: 'Roof measured' }, { state: 'done' })))).toContain(
+      'This visit is done Roof measured',
+    );
+    expect(
+      read(band(visit({ cancelReason: 'The customer is away' }, { state: 'cancelled' }))),
+    ).toContain('This visit is cancelled The customer is away');
+    expect(read(band(visit({ projectState: 'on_hold' })))).toContain('is on hold');
+    expect(read(band(visit({ projectState: 'completed' })))).toContain('has ended');
+  });
+
+  it('a clash comes with the first free time, or the way to look for one', () => {
+    const at1 = { startsAt: at('14:00'), endsAt: at('15:00') };
+    const clashing = visit({ moveTo: at1 }, { conflicts: [clash()] });
+    const words = read(band(clashing, true));
+    expect(words).toContain('Ravi already has a visit for PRJ/0002 at this time.');
+    expect(words).toContain('It is not confirmed yet.');
+    expect(words).toContain('Move it to 14:00');
+    const nextDay = visit({
+      moveTo: { startsAt: at('2026-12-03T09:00'), endsAt: at('2026-12-03T10:00') },
+    });
+    expect(read(band(nextDay, true))).toContain('Move it to 03-12-2026, 09:00');
+    expect(render(band(visit(), true))).toContain(`href="/projects/schedule/1/${slot.id}/move"`);
+  });
+
+  it('its facts say when, who, what for and who chose the time', () => {
+    const facts = (of: Partial<BoardSlotDto>, over: Partial<ScheduleVisitDto> = {}) =>
+      read(<VisitFacts entityId={1} read={visit(over, of)} />);
+    const plain = facts({ travelMin: 25 });
+    expect(plain).toContain('Wednesday 02-12-2026, 10:30 to 11:30');
+    expect(plain).toContain('25 minutes from the visit before');
+    expect(plain).not.toContain('Who chose it');
+    expect(facts({ byAssistant: true })).toContain('The customer chose this time on WhatsApp.');
+    expect(facts({ byOrchestrator: true })).toContain('Proposed by the assistant.');
+    expect(facts({ overrideReason: 'Next door' })).toContain('Next door');
+    expect(
+      facts(
+        { engineerId: null, crewId: CREW },
+        {
+          who: 'Pumps',
+          people: [
+            { id: RAVI, name: 'Ravi' },
+            { id: ASHA, name: 'Asha' },
+          ],
+        },
+      ),
+    ).toContain('Pumps: Ravi, Asha');
+  });
+
+  it('the day around it stands in order, and another company’s visit only by its time', () => {
+    const day = [
+      {
+        startsAt: at('08:30'),
+        endsAt: at('09:30'),
+        personIds: [RAVI],
+        visit: null,
+      },
+      {
+        startsAt: at('13:00'),
+        endsAt: at('14:00'),
+        personIds: [RAVI],
+        visit: {
+          id: OTHER,
+          customerName: 'Suresh Jat',
+          village: 'Chomu',
+          stepKey: 'install',
+          stepTitle: null,
+        },
+      },
+    ];
+    const words = read(
+      <DayList entityId={1} read={visit({ day: day as unknown as ScheduleVisitDto['day'] })} />,
+    );
+    expect(words).toMatch(
+      /08:30 Busy with another visit 08:30 to 09:30 10:30 This visit 10:30 to 11:30 13:00 Suresh Jat, Chomu/,
+    );
+  });
+});

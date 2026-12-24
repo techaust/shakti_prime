@@ -41,9 +41,8 @@ import {
   scheduleQueue,
   scheduleVisit,
 } from '../../src/queries/projects/schedule-board';
-import { getSubsidyFlow, listSubsidyQueue } from '../../src/queries/projects/subsidy';
+import { getSubsidyFlow } from '../../src/queries/projects/subsidy';
 import { listCustomerDocuments } from '../../src/queries/documents/documents';
-import { listDocumentQueue } from '../../src/queries/documents/queue';
 import { fieldAppProfile } from '../../src/queries/field/me';
 import { stockMove } from '../../src/stock/move';
 import { SYNC_REGISTRY } from '../../src/sync/collections';
@@ -467,7 +466,6 @@ const QUERIES: Readonly<Record<string, (ctx: ReadCtx) => Promise<unknown>>> = {
   'projects.cost.list': (ctx) => getProjectCosts(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.subsidy.get': (ctx) =>
     getSubsidyFlow(ctx, { entityId: 1, projectId: projectA.project }),
-  'projects.subsidy.queue': (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
   'projects.handover.get': (ctx) =>
     getProjectHandover(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.cmc.list': (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'active' }),
@@ -487,7 +485,6 @@ const QUERIES: Readonly<Record<string, (ctx: ReadCtx) => Promise<unknown>>> = {
   'projects.unavailability.list': (ctx) => listUnavailability(ctx, { entityId: 1 }),
   'documents.customer.list': (ctx) =>
     listCustomerDocuments(ctx, { entityId: 1, accountId: projectA.account }),
-  'documents.queue.list': (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
   // Every company of the caller, so another company's row would show.
   'projects.approvals': (ctx) => readApprovalsQueue(ctx, {}),
   'projects.approvals.waiting': (ctx) => readApprovalsQueue(ctx, { side: 'waiting' }),

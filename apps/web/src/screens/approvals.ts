@@ -76,10 +76,7 @@ export function paperHref(
   paper: { entityId: number; intakeId: string },
   filters: ApprovalsFilters = {},
 ): Route {
-  return withFilters(
-    `/projects/approvals/${String(paper.entityId)}/${paper.intakeId}`,
-    filters,
-  );
+  return withFilters(`/projects/approvals/${String(paper.entityId)}/${paper.intakeId}`, filters);
 }
 
 const isSensitive = (kind: DocumentKind) =>

@@ -17,7 +17,8 @@ export function ScheduleTabs({
   return (
     <PageTabs label={t('tabsLabel')}>
       {SCHEDULE_TABS.map((tab) => {
-        const count = counts !== undefined && (tab === 'away' || tab === 'crews') ? counts[tab] : null;
+        const count =
+          counts !== undefined && (tab === 'away' || tab === 'crews') ? counts[tab] : null;
         return (
           <PageTab
             key={tab}

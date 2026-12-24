@@ -24,9 +24,7 @@ export function useConflictWords(names: Names): (conflict: ScheduleConflictDto) 
 }
 
 /** The first clash of a visit in the few words that its card on the board has room for. */
-export function useShortClash(): (
-  conflicts: readonly ScheduleConflictDto[],
-) => string | undefined {
+export function useShortClash(): (conflicts: readonly ScheduleConflictDto[]) => string | undefined {
   const t = useTranslations('schedule.clash');
   return ([first]) => {
     if (first === undefined) return undefined;

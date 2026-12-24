@@ -242,8 +242,7 @@ export function VisitForm({
         time: istTime(time.startsAt),
         who: names[time.engineerId] ?? '',
       }),
-      detail:
-        time.travelMin === null ? t('freeFirst') : t('freeRoad', { minutes: time.travelMin }),
+      detail: time.travelMin === null ? t('freeFirst') : t('freeRoad', { minutes: time.travelMin }),
     })),
     { value: OTHER, label: t('anotherTime') },
   ];

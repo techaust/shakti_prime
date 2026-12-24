@@ -72,7 +72,6 @@ describe('the board days', () => {
     expect(isDay('28-02-2026')).toBe(false);
     expect(isDay(undefined)).toBe(false);
   });
-
 });
 
 describe('the addresses of the schedule', () => {
@@ -115,11 +114,7 @@ describe('the addresses of the schedule', () => {
       day,
       undefined,
     ]);
-    expect(old({ tab: 'board', day, range: 'week', view: 'crew' })).toEqual([
-      'week',
-      day,
-      'crews',
-    ]);
+    expect(old({ tab: 'board', day, range: 'week', view: 'crew' })).toEqual(['week', day, 'crews']);
     expect(old({ tab: 'board', day })).toEqual(['week', day, undefined]);
     expect(old({ day })).toEqual(['day', day, undefined]);
     expect(old({ tab: 'away' })).toEqual(['away', TODAY, undefined]);

@@ -23,14 +23,7 @@ export interface ActedVisit {
   entityId: number;
   visit: Pick<
     BoardSlotDto,
-    | 'id'
-    | 'state'
-    | 'customerName'
-    | 'village'
-    | 'startsAt'
-    | 'endsAt'
-    | 'engineerId'
-    | 'crewId'
+    'id' | 'state' | 'customerName' | 'village' | 'startsAt' | 'endsAt' | 'engineerId' | 'crewId'
   >;
   /** The engineer or the crew. */
   who: string;

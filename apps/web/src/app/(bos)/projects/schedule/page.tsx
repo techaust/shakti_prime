@@ -291,8 +291,7 @@ async function BoardView({
           points={points}
           missing={board.slots.filter(
             (visit) =>
-              (visit.lat === null || visit.lng === null) &&
-              minutesInDay(visit, day) !== undefined,
+              (visit.lat === null || visit.lng === null) && minutesInDay(visit, day) !== undefined,
           )}
         />
       )}
@@ -300,13 +299,7 @@ async function BoardView({
       {/* A phone has the list by the hour; the board, which the mouse moves, is a computer's. */}
       <div className="flex min-w-0 flex-col gap-8 md:hidden">
         {board.rows.length === 0 ? null : (
-          <Agenda
-            entityId={entityId}
-            board={board}
-            days={days}
-            names={names}
-            crews={crewNames}
-          />
+          <Agenda entityId={entityId} board={board} days={days} names={names} crews={crewNames} />
         )}
         {waiting === undefined ? null : (
           <WaitingList id="waiting" entityId={entityId} {...waiting} />

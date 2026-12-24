@@ -36,7 +36,7 @@ import {
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
 
-// Thin wrappers (docs/06-api.md §4) for J4's Subsidy tab and `/projects/subsidy`: parse → request
+// Thin wrappers (docs/06-api.md §4) for J4's subsidy steps: parse → request
 // context → command or query → DTO, each in a request narrowed to the company the input names.
 
 async function companyCommand(

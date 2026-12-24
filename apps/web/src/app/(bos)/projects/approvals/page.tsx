@@ -77,9 +77,7 @@ export default async function ApprovalsPage({
 
 async function CountedTabs({ side, filters, queue }: Address & { queue: Queue }) {
   const read = await queue;
-  return (
-    <SideTabs side={side} filters={filters} counts={read.ok ? read.data.counts : undefined} />
-  );
+  return <SideTabs side={side} filters={filters} counts={read.ok ? read.data.counts : undefined} />;
 }
 
 async function List({

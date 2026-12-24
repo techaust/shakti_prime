@@ -33,7 +33,10 @@ export function DayList({ entityId, read }: { entityId: number; read: ScheduleVi
     crew
       ? t('agenda.workWho', {
           work: words,
-          who: ids.map((id) => names[id] ?? '').filter((name) => name !== '').join(', '),
+          who: ids
+            .map((id) => names[id] ?? '')
+            .filter((name) => name !== '')
+            .join(', '),
         })
       : words;
   const day = istDay(new Date(visit.startsAt));
@@ -54,7 +57,10 @@ export function DayList({ entityId, read }: { entityId: number; read: ScheduleVi
         one.visit === null ? (
           t('visit.otherVisit')
         ) : (
-          <Link href={visitHref(entityId, one.visit.id)} className="text-accent-text hover:underline">
+          <Link
+            href={visitHref(entityId, one.visit.id)}
+            className="text-accent-text hover:underline"
+          >
             {nameOf(one.visit)}
           </Link>
         ),

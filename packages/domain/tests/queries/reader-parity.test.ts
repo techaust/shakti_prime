@@ -120,11 +120,7 @@ import {
   readDocument,
 } from '../../src/queries/documents/documents';
 // J7 document collection on WhatsApp.
-import {
-  listDocumentQueue,
-  readDocumentSettings,
-  readProjectDocumentAsks,
-} from '../../src/queries/documents/queue';
+import { readDocumentSettings, readProjectDocumentAsks } from '../../src/queries/documents/queue';
 // U2 purchase orders and goods receipt.
 import {
   getPurchaseOrder,
@@ -456,11 +452,7 @@ import {
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
 // J4 PM Surya Ghar and subsidy gates
-import {
-  getSubsidyFlow,
-  listSubsidyQueue,
-  readSubsidyFlow,
-} from '../../src/queries/projects/subsidy';
+import { getSubsidyFlow, readSubsidyFlow } from '../../src/queries/projects/subsidy';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 // J10 DISCOM packs
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
@@ -589,8 +581,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J3: a customer's documents, one document and the company's requirements.
   listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
-  // J7: the documents waiting for a person and a project's asks.
-  listDocumentQueue: (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
+  // J7: a project's asks for papers.
   readProjectDocumentAsks: (ctx) =>
     readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
@@ -985,7 +976,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
-  listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
   // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
   getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
   listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),

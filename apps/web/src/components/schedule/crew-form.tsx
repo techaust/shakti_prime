@@ -92,9 +92,7 @@ export function CrewForm({
       back={back}
       changes={form.changes}
       more={
-        crew === undefined ? undefined : (
-          <ArchiveCrew entityId={entityId} crew={crew} back={back} />
-        )
+        crew === undefined ? undefined : <ArchiveCrew entityId={entityId} crew={crew} back={back} />
       }
       cancel={
         <Button
@@ -176,11 +174,7 @@ export function CrewForm({
         </fieldset>
         <ActFailure failure={formFailure} />
         {clashing ? (
-          <Field
-            id="crew-reason"
-            label={t('clashReason')}
-            helper={t('clashReasonHelper')}
-          >
+          <Field id="crew-reason" label={t('clashReason')} helper={t('clashReasonHelper')}>
             <Textarea
               rows={3}
               maxLength={REASON_MAX}

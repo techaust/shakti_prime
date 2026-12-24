@@ -117,7 +117,9 @@ export function DayColumns({
           ghost={ghost?.rowId === row.id ? ghost : undefined}
         />
       ))}
-      {line === undefined ? null : <p className="sr-only">{t('now', { time: istTime(new Date(now)) })}</p>}
+      {line === undefined ? null : (
+        <p className="sr-only">{t('now', { time: istTime(new Date(now)) })}</p>
+      )}
     </div>
   );
 }

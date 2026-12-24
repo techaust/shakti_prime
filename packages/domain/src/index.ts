@@ -440,12 +440,7 @@ export {
   rejectDocumentIntake,
   viewDocumentIntake,
 } from './commands/documents/queue';
-export {
-  listDocumentQueue,
-  readDocumentSettings,
-  readProjectDocumentAsks,
-  waitingDocumentCounts,
-} from './queries/documents/queue';
+export { readDocumentSettings, readProjectDocumentAsks } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.
@@ -1709,7 +1704,7 @@ export {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from './commands/projects/subsidy-gates';
-export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+export { getSubsidyFlow, readSubsidyFlow } from './queries/projects/subsidy';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export { exportReport } from './commands/reports/export-report';
 export {

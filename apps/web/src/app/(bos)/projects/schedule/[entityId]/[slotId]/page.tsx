@@ -128,9 +128,7 @@ export default async function VisitPage({ params }: Props) {
             <VisitFacts read={read.data} entityId={entityId} />
             <Section
               title={people.length > 1 ? t('visit.dayCrew') : t('visit.dayOf', { who })}
-              link={
-                <Link href={visitDayHref(entityId, visit.startsAt)}>{t('visit.seeDay')}</Link>
-              }
+              link={<Link href={visitDayHref(entityId, visit.startsAt)}>{t('visit.seeDay')}</Link>}
             >
               <DayList entityId={entityId} read={read.data} />
             </Section>

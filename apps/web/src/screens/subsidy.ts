@@ -1,5 +1,5 @@
-// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1): the Subsidy tab's
-// and `/projects/subsidy`'s badges, links and the stage move each stage offers, and to whom. Pure
+// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1): the subsidy steps'
+// badges and the stage move each stage offers, and to whom. Pure
 // functions, so the screens and their tests share them. Browser code: types only from the
 // contracts.
 

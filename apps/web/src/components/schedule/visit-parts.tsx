@@ -90,7 +90,11 @@ export function VisitBand({
   }
   if (projectState !== 'active') {
     return (
-      <NoticeBand tone="plain" title={t(projectState === 'on_hold' ? 'heldTitle' : 'endedTitle')} detail={t(projectState === 'on_hold' ? 'held' : 'ended')} />
+      <NoticeBand
+        tone="plain"
+        title={t(projectState === 'on_hold' ? 'heldTitle' : 'endedTitle')}
+        detail={t(projectState === 'on_hold' ? 'held' : 'ended')}
+      />
     );
   }
   if (clashing) {
@@ -120,9 +124,7 @@ export function VisitBand({
       />
     );
   }
-  return passed ? (
-    <WaitBand tone="others" title={t('passed')} detail={t('passedDetail')} />
-  ) : null;
+  return passed ? <WaitBand tone="others" title={t('passed')} detail={t('passedDetail')} /> : null;
 }
 
 /** The visit in facts, with the way to its project. */

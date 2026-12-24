@@ -10,10 +10,9 @@ import type { Names } from './use-conflict-words';
 import { useVisitName } from './use-visit-words';
 
 /** The people of a crew in a sentence, who leads it first. */
-export function useCrewPeople(names: Names): (crew: {
-  leadId: string;
-  memberIds: readonly string[];
-}) => string {
+export function useCrewPeople(
+  names: Names,
+): (crew: { leadId: string; memberIds: readonly string[] }) => string {
   const t = useTranslations('schedule.crews');
   const someone = useTranslations('schedule')('someone');
   return ({ leadId, memberIds }) => {

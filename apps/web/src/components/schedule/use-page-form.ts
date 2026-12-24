@@ -16,8 +16,9 @@ export function usePageForm<V extends Record<string, unknown>>(start: V) {
   const [saved, setSaved] = useState(false);
   const changes = saved
     ? 0
-    : Object.keys(values).filter((key) => JSON.stringify(values[key]) !== JSON.stringify(start[key]))
-        .length;
+    : Object.keys(values).filter(
+        (key) => JSON.stringify(values[key]) !== JSON.stringify(start[key]),
+      ).length;
   const guard = useLeaveGuard(changes > 0);
   return {
     values,

@@ -41,8 +41,7 @@ async function openPaper({ params, searchParams }: Props) {
   if (!principal.entityIds.includes(entityId) || !isId(intakeId)) notFound();
   const asked = approvalsAddress(await searchParams).filters;
   // The filters of another company would send the next paper elsewhere than this one's list.
-  const filters: ApprovalsFilters =
-    asked.entityId === undefined ? asked : { ...asked, entityId };
+  const filters: ApprovalsFilters = asked.entityId === undefined ? asked : { ...asked, entityId };
   const read = await readPaper(entityId, intakeId, filters.entityId !== undefined, filters.q);
   return { read, filters };
 }

@@ -82,11 +82,11 @@ export function PaperForm({
   );
 
   const others = kindsFor(paper).filter((kind) => !choices.some((one) => one.kind === kind));
-  const kind =
-    values.pick === ANOTHER ? others.find((one) => one === values.other) : values.pick;
+  const kind = values.pick === ANOTHER ? others.find((one) => one === values.other) : values.pick;
   const counts = kind === undefined ? [] : countsFor(paper, kind);
   const requirementKey = counts.find((key) => key === values.counts) ?? counts[0] ?? null;
-  const next = paper.next === null ? approvalsHref('todo', filters) : paperHref(paper.next, filters);
+  const next =
+    paper.next === null ? approvalsHref('todo', filters) : paperHref(paper.next, filters);
   const back = { href: approvalsHref('todo', filters), label: t('backToList') };
 
   const why = (choice: PaperChoice) =>
@@ -183,7 +183,13 @@ export function PaperForm({
                   })),
                   ...(others.length === 0
                     ? []
-                    : [{ value: ANOTHER, label: t('another'), detail: t('anotherDetail') } as const]),
+                    : [
+                        {
+                          value: ANOTHER,
+                          label: t('another'),
+                          detail: t('anotherDetail'),
+                        } as const,
+                      ]),
                 ]}
                 error={values.pick === ANOTHER ? undefined : wrong}
               />

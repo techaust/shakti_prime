@@ -173,7 +173,10 @@ export const PaperToCheckDto = z
     /** What each of those takes in this company, so a kind of paper goes where it is accepted. */
     accepts: z.array(
       z
-        .object({ requirementKey: DocumentRequirementKeySchema, kinds: z.array(DocumentKindSchema) })
+        .object({
+          requirementKey: DocumentRequirementKeySchema,
+          kinds: z.array(DocumentKindSchema),
+        })
         .strict(),
     ),
     /**

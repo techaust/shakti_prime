@@ -22,8 +22,7 @@ const read = cache((entityId: number, slotId: string): Promise<ActionResult<Sche
 
 function refOf({ entityId: raw, slotId }: VisitParams) {
   const entityId = Number(raw);
-  const known =
-    Number.isInteger(entityId) && entityId >= 1 && entityId <= 32_767 && isId(slotId);
+  const known = Number.isInteger(entityId) && entityId >= 1 && entityId <= 32_767 && isId(slotId);
   return known ? { entityId, slotId } : undefined;
 }
 
