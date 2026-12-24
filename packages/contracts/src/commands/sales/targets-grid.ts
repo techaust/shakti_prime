@@ -34,10 +34,9 @@ export type PeriodGoneDto = z.infer<typeof PeriodGoneDto>;
 
 /**
  * One box of the grid: the target that holds and what was done against it. `actual` is null for a
- * period that has not begun, and for a team with more callers than the grid lists. `behind` is
- * whether less was done than the share of the period gone by yesterday, so nobody is behind by a
- * day that is not over; false without a target and for a period of one day. `lastTarget` is what
- * stood at the start of the period before, null for none.
+ * period that has not begun. `behind` is whether less was done than the share of the period gone by
+ * yesterday, so nobody is behind by a day that is not over; false without a target and for a period
+ * of one day. `lastTarget` is what stood at the start of the period before, null for none.
  */
 export const TargetCellDto = MetricProgressDto.extend({
   actual: z.number().nullable(),

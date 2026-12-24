@@ -14,7 +14,8 @@ What each caller and each team is aiming for: calls, leads qualified, orders con
 
 - A target holds from its first day on, until you change it, so there is no need to set it again each month.
 - A caller must be in a team before a target can be set for them. An Executive makes the teams.
-- A team's progress counts the work of the people who are in it now, so a caller's calls move with them to a new team.
+- A team's progress counts the work people did while they were in it. When a caller changes team, their earlier work stays with the old team, and their work from that moment counts for the new one. So a team's progress can differ from its callers' added up.
+- [Reports](/reports) count differently: a report follows the leads and orders you can see now, and Home follows the days a person was in the team, so the two can differ for the same dates.
 - If one box cannot be saved, the others are, and that box says why.
 - A team lead sees and sets their own team's targets.
 - Each person sees their progress on [Home](/home) as they work.

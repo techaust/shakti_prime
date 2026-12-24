@@ -16,6 +16,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  writeTeamHistory,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -730,5 +731,35 @@ describe('the grid of the Targets page', () => {
       await expect(grid(who)).rejects.toMatchObject({ code: 'forbidden' });
     }
     await expect(grid(lead, { entityId: 1 })).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('counts each team for the days a caller was in it, as Home does, and the caller for all theirs', async () => {
+    const before = await grid(lead);
+    const user = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc', teamId: team }], {
+      name: 'Grid Mover',
+    });
+    await writeTeamHistory(user.id, E, [
+      { teamId: elsewhere, from: '2031-01-01T00:00:00+05:30' },
+      { teamId: team, from: '2031-05-14T00:00:00+05:30' },
+    ]);
+    await asMigrator(async (m) => {
+      const [on] = await m<{ id: string }[]>`
+        select opportunity_id as id from calls where caller_id = ${slow.id} limit 1`;
+      for (const day of ['05', '06', '07', '16']) {
+        await m`insert into calls (id, entity_id, opportunity_id, caller_id, direction, number_series, disposition_id, attempt_no, started_at)
+          values (${newId()}, ${E}, ${on?.id ?? ''}, ${user.id}, 'outbound', 'manual', ${outcome}, 1, ${`2031-05-${day}T12:00:00+05:30`})`;
+      }
+    });
+    // The lead reads what was done in their team, which is the figure on their Home.
+    const mine = await grid(lead);
+    expect(cell(mine, user.id)?.actual).toBe(1);
+    expect(cell(mine, team)?.actual).toBe((cell(before, team)?.actual ?? 0) + 1);
+    const [home] = await asPrincipal(lead, (ctx) => teamProgress(ctx, { period: 'month' }, AT));
+    expect(cell(mine, team)).toMatchObject(home?.team.find((m) => m.metric === 'calls') ?? {});
+    // Whoever sets the company's targets reads the caller's whole month, and both teams.
+    const all = await grid(gm);
+    expect(cell(all, user.id)?.actual).toBe(4);
+    expect(cell(all, team)).toEqual(cell(mine, team));
+    expect(cell(all, elsewhere)?.actual).toBe(3);
   });
 });

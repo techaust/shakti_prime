@@ -1,0 +1,596 @@
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type InboundWhatsAppRecorded,
+  type Principal,
+  type WhatsAppMilestoneSent,
+  type WhatsAppTemplateDto,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestUser,
+  principalFor,
+  testTag,
+  tierId,
+  whatsappChannel,
+  whatsappCustomer,
+  type WhatsAppChannelFixture,
+  type WhatsAppCustomerFixture,
+} from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { AnyCommand } from '../../src/command/define-command';
+import { executeQuery } from '../../src/command/execute';
+import { runCommand } from '../../src/command/run-command';
+import {
+  sendWhatsAppMilestone,
+  setWhatsAppMilestone,
+} from '../../src/commands/messaging/milestones';
+import { recordInboundWhatsApp, recordWhatsAppOptOut } from '../../src/commands/messaging/platform';
+import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
+import { notifyEvent } from '../../src/commands/notifications/notify';
+import { cancelForOrder } from '../../src/commands/projects/cancel-for-order';
+import { cancelProject } from '../../src/commands/projects/move-project';
+import { cancelSlot } from '../../src/commands/projects/schedule-slots';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { visitCancelCheck } from '../../src/queries/projects/project-visits';
+import { heldCommand, meets } from '../held-command';
+
+// What a cancelled visit gives its customer's message (docs/runs/phase7/fu-visit-cancelled.md), on
+// real Postgres: the act's event, the rules of the milestone `visit_cancelled`, the check a person
+// reads before they cancel against what the queue then answers, and the races, with two
+// transactions really open. The whole way from the event to WhatsApp is
+// apps/web/tests/visit-cancelled.test.ts. Company 4 is the suite's, company 1 the wrong one. Every
+// name and number here is made up.
+const E = 4;
+const OTHER = 1;
+const DAY_MS = 86_400_000;
+const RUN = testTag(8);
+
+let exec: Principal;
+let manager: Principal;
+let otherManager: Principal;
+let engineer: Principal;
+let caller: Principal;
+let channel: WhatsAppChannelFixture;
+let approved: WhatsAppTemplateDto;
+
+const workers = (entityIds: number[] = [E]): Principal => ({
+  ...principalFor('system:workers', entityIds),
+  id: SYSTEM_WORKERS_PRINCIPAL_ID,
+  kind: 'system',
+});
+
+function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox, hosted: false }, input),
+  ) as Promise<T>;
+}
+
+async function template(name: string, ok: boolean): Promise<WhatsAppTemplateDto> {
+  const made = await run<WhatsAppTemplateDto>(exec, registerWhatsAppTemplate, {
+    entityId: E,
+    name: `${name}_${RUN}`,
+    label: 'Cancelled visit test template',
+    category: 'utility',
+    params: ['Days'],
+  });
+  if (ok) {
+    await asMigrator(
+      (m) => m`update whatsapp_templates set status = 'approved' where id = ${made.id}`,
+    );
+  }
+  return made;
+}
+
+const mapTo = (made: WhatsAppTemplateDto, isActive = true) =>
+  run(exec, setWhatsAppMilestone, {
+    entityId: E,
+    milestone: 'visit_cancelled',
+    templateId: made.id,
+    isActive,
+  });
+
+beforeAll(async () => {
+  exec = await createTestPrincipal('executive');
+  const person = async (entityId: number, role: 'project_manager' | 'field_engineer') => {
+    const user = await createTestUser([{ entityId, roleKey: role }]);
+    return principalFor(role, [entityId], { id: user.id });
+  };
+  manager = await person(E, 'project_manager');
+  otherManager = await person(OTHER, 'project_manager');
+  engineer = await person(E, 'field_engineer');
+  caller = await createTestPrincipal('tele_caller_cc', [E]);
+  channel = await whatsappChannel(E);
+  approved = await template('fvcd_approved', true);
+});
+
+beforeEach(async () => {
+  await mapTo(approved);
+});
+
+afterAll(async () => {
+  await asMigrator(
+    (m) => m`delete from whatsapp_milestones where template_id in
+      (select id from whatsapp_templates where name like ${`fvcd\\_%\\_${RUN}`})`,
+  );
+  await closeDb();
+});
+
+interface Customer extends WhatsAppCustomerFixture {
+  threadId: string | null;
+}
+
+async function customer(options: { chat?: boolean; consent?: boolean } = {}): Promise<Customer> {
+  const fixture = await whatsappCustomer(E);
+  if (options.consent !== false) {
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)
+               values (${newId()}, ${fixture.contactId}, 'whatsapp', 'service', 'whatsapp_opt_in',
+                       'cancelled-visit-test', now() - interval '1 day', ${fixture.owner.id})`,
+    );
+  }
+  if (options.chat === false) return { ...fixture, threadId: null };
+  const inbound = await run<InboundWhatsAppRecorded>(workers(), recordInboundWhatsApp, {
+    phoneNumberId: channel.phoneNumberId,
+    waId: fixture.waId,
+    providerMessageId: `wamid.${newId()}`,
+    kind: 'text',
+    body: 'When can someone come?',
+    buttonPayload: null,
+    sentAt: new Date().toISOString(),
+    handledBy: 'people',
+  });
+  return { ...fixture, threadId: inbound.threadId };
+}
+
+interface Project {
+  projectId: string;
+  orderId: string;
+  stepId: string;
+}
+
+async function projectOf(accountId: string, entityId = E): Promise<Project> {
+  const p = { projectId: newId(), orderId: newId(), stepId: newId() };
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
+                 round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${p.orderId}, ${entityId}, ${`VD/SO/2098-99/${p.orderId.slice(-8)}`}, '2098-99', ${accountId},
+                'farm', ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(),
+                ${manager.id}, ${manager.id})`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                 scheme, flow, state, owner_id, created_at, state_changed_at, created_by)
+        values (${p.projectId}, ${entityId}, ${`VD/PRJ/2098-99/${p.projectId.slice(-8)}`}, '2098-99', ${p.orderId},
+                ${accountId}, 'farmer_pumps', 'none', 'standard', 'active', ${manager.id},
+                now() - interval '20 days', now() - interval '20 days', ${manager.id})`;
+      await tx`insert into project_milestones (id, entity_id, project_id, position, key, state)
+        values (${p.stepId}, ${entityId}, ${p.projectId}, 1, 'survey', 'open')`;
+    }),
+  );
+  return p;
+}
+
+interface Visit {
+  id: string;
+  startsAt: Date;
+}
+
+async function visitOf(
+  project: Project,
+  inMs: number | Date,
+  state: 'confirmed' | 'proposed' = 'confirmed',
+): Promise<Visit> {
+  const person = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }]);
+  const id = newId();
+  const startsAt = inMs instanceof Date ? inMs : new Date(Date.now() + inMs);
+  startsAt.setUTCSeconds(0, 0);
+  const at = state === 'confirmed' ? new Date() : null;
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at,
+             ends_at, state, proposed_by, confirmed_at, confirmed_by, created_by)
+      values (${id}, ${E}, ${project.projectId}, ${project.stepId}, ${person.id}, ${startsAt},
+              ${new Date(startsAt.getTime() + 3_600_000)}, ${state}, ${manager.id}, ${at},
+              ${at === null ? null : manager.id}, ${manager.id})`,
+  );
+  return { id, startsAt };
+}
+
+const byHand = (visit: Visit) => ({
+  entityId: E,
+  slotId: visit.id,
+  reason: 'The engineer is unwell',
+});
+const theEnd = (project: Project) => ({
+  entityId: E,
+  projectId: project.projectId,
+  reason: 'The customer left',
+});
+
+async function payloadsOf(visits: readonly Visit[]) {
+  const rows = await asOutboxPublisher(
+    (p) => p<{ visit: string; payload: Record<string, unknown> }[]>`
+      select aggregate_id::text as visit, payload_json as payload from outbox_events
+       where type = 'projects.visit.cancelled'
+         and aggregate_id = any(${visits.map((v) => v.id)}::text[])
+       order by sequence`,
+  );
+  return rows.map((r) => ({
+    visit: r.visit,
+    cancelledBy: r.payload.cancelledBy,
+    visits: r.payload.visits,
+  }));
+}
+const listed = (visits: readonly Visit[]) =>
+  visits.map((v) => ({ slotId: v.id, startsAt: v.startsAt.toISOString() }));
+
+/** What the visit worker asks for one cancelled visit. */
+const ask = (project: Project, visit: Visit, more: Record<string, unknown> = {}) => ({
+  entityId: E,
+  milestone: 'visit_cancelled',
+  subjectKind: 'project',
+  subjectId: project.projectId,
+  values: ['Thursday 03-12-2026, 10:30 am'],
+  requestedBy: manager.id,
+  slotId: visit.id,
+  visitTimes: [visit.startsAt.toISOString()],
+  ...more,
+});
+const queue = (project: Project, visit: Visit, more: Record<string, unknown> = {}) =>
+  run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, ask(project, visit, more));
+
+async function check(principal: Principal, projectId: string, entityId = E) {
+  const [row] = (await asPrincipal(principal, (ctx) =>
+    ctx.tx.execute(
+      sql`select app.visit_cancel_check(${entityId}::smallint, ${projectId}::uuid) as answer`,
+    ),
+  )) as unknown as { answer: string | null }[];
+  return row?.answer ?? null;
+}
+
+const sendsOf = (project: Project) =>
+  asMigrator(
+    (m) => m<{ outcome: string; thread_id: string | null }[]>`
+      select outcome, thread_id::text as thread_id from whatsapp_milestone_sends
+       where milestone = 'visit_cancelled' and subject_id = ${project.projectId}`,
+  );
+
+describe('the event of a cancelled visit names its act', () => {
+  it('by hand: the person and the one visit, also when its time has come', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    const past = await visitOf(project, -DAY_MS);
+    const proposed = await visitOf(project, 4 * DAY_MS, 'proposed');
+    for (const v of [visit, past, proposed]) await run(manager, cancelSlot, byHand(v));
+    expect(await payloadsOf([visit, past, proposed])).toEqual([
+      { visit: visit.id, cancelledBy: manager.id, visits: listed([visit]) },
+      // The customer may have been told a later time, which only the visit worker knows.
+      { visit: past.id, cancelledBy: manager.id, visits: listed([past]) },
+    ]);
+  });
+
+  it('a project ended by a person: every confirmed visit to come, on the last event alone', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const later = await visitOf(project, 8 * DAY_MS);
+    const first = await visitOf(project, 2 * DAY_MS);
+    const others = [
+      await visitOf(project, 9 * DAY_MS, 'proposed'),
+      await visitOf(project, -DAY_MS),
+    ];
+    await run(manager, cancelProject, theEnd(project));
+    expect(await payloadsOf([later, first, ...others])).toEqual([
+      { visit: first.id, cancelledBy: manager.id, visits: [] },
+      { visit: later.id, cancelledBy: manager.id, visits: listed([first, later]) },
+    ]);
+  });
+
+  it('a project ended by the platform with its order: nobody', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 2 * DAY_MS);
+    await asMigrator(
+      (m) => m`update sales_orders set state = 'cancelled', cancel_reason = 'cancelled visit suite'
+                where id = ${project.orderId}`,
+    );
+    await run(workers(), cancelForOrder, { entityId: E, orderId: project.orderId });
+    expect(await payloadsOf([visit])).toEqual([
+      { visit: visit.id, cancelledBy: null, visits: listed([visit]) },
+    ]);
+  });
+});
+
+describe('the milestone visit_cancelled', () => {
+  it('is due for a cancelled visit still to come alone, at the time the message says', async () => {
+    const c = await customer();
+    const project = await projectOf(c.accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    expect(await queue(project, visit)).toMatchObject({ outcome: 'not_due' });
+    await run(manager, cancelSlot, byHand(visit));
+    const at = new Date(visit.startsAt.getTime() + 3_600_000).toISOString();
+    expect(await queue(project, visit, { visitTimes: [at] })).toMatchObject({ outcome: 'not_due' });
+    const past = await visitOf(project, -DAY_MS);
+    await run(manager, cancelSlot, byHand(past));
+    expect(await queue(project, past)).toMatchObject({ outcome: 'not_due' });
+    expect(await sendsOf(project)).toEqual([]);
+
+    expect(await queue(project, visit)).toMatchObject({
+      outcome: 'queued',
+      threadId: c.threadId,
+    });
+    expect(await queue(project, visit)).toMatchObject({ outcome: 'already', messageId: null });
+  });
+
+  it('goes to the project’s own customer, on this company’s chat', async () => {
+    const c = await customer();
+    // The customer has a later chat with another company, and another customer one with this one.
+    const elsewhere = await whatsappChannel(OTHER);
+    await run(workers([OTHER]), recordInboundWhatsApp, {
+      phoneNumberId: elsewhere.phoneNumberId,
+      waId: c.waId,
+      providerMessageId: `wamid.${newId()}`,
+      kind: 'text',
+      body: 'Hello',
+      buttonPayload: null,
+      sentAt: new Date().toISOString(),
+      handledBy: 'people',
+    });
+    const stranger = await customer();
+    const project = await projectOf(c.accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    expect(await queue(project, visit, { threadId: stranger.threadId })).toMatchObject({
+      outcome: 'queued',
+      threadId: c.threadId,
+    });
+    // A visit of another project is no subject of this one.
+    const other = await projectOf(stranger.accountId);
+    await expect(queue(other, visit)).rejects.toThrow();
+  });
+
+  it('is not due while another visit of the project is confirmed for the same start', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    // A visit only proposed for that time, or another project's, says nothing of this one.
+    await visitOf(project, visit.startsAt, 'proposed');
+    await visitOf(await projectOf((await customer()).accountId), visit.startsAt);
+    const again = await visitOf(project, visit.startsAt);
+    expect(await queue(project, visit)).toMatchObject({ outcome: 'not_due' });
+    await run(manager, cancelSlot, byHand(again));
+    expect(await queue(project, visit)).toMatchObject({ outcome: 'queued' });
+  });
+
+  it('held answers held each time, and stays held', async () => {
+    await mapTo(await template('fvcd_waiting', false));
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    expect(await queue(project, visit)).toMatchObject({ outcome: 'held' });
+    expect(await queue(project, visit)).toMatchObject({ outcome: 'held' });
+    await mapTo(approved);
+    expect(await queue(project, visit)).toMatchObject({ outcome: 'held', messageId: null });
+    expect((await sendsOf(project)).map((s) => s.outcome)).toEqual(['held']);
+  });
+});
+
+describe('the check before a visit is cancelled', () => {
+  const CASES: readonly { answer: string; make: () => Promise<Customer> }[] = [
+    { answer: 'queued', make: () => customer() },
+    {
+      answer: 'not_mapped',
+      make: async () => {
+        await mapTo(approved, false);
+        return customer();
+      },
+    },
+    {
+      answer: 'held',
+      make: async () => {
+        await mapTo(await template('fvcd_check', false));
+        return customer();
+      },
+    },
+    { answer: 'no_chat', make: () => customer({ chat: false }) },
+    { answer: 'no_consent', make: () => customer({ consent: false }) },
+    {
+      answer: 'opted_out',
+      make: async () => {
+        const c = await customer();
+        await run(workers(), recordWhatsAppOptOut, {
+          entityId: E,
+          threadId: c.threadId,
+          at: new Date().toISOString(),
+        });
+        return c;
+      },
+    },
+  ];
+
+  it.each(CASES)('answers what the queue then does: $answer', async ({ answer, make }) => {
+    const project = await projectOf((await make()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    expect(await check(manager, project.projectId)).toBe(answer);
+    await run(manager, cancelSlot, byHand(visit));
+    expect(await queue(project, visit)).toMatchObject({ outcome: answer });
+  });
+
+  it('is for a person who runs the company’s projects or its schedule, never an agent', async () => {
+    const project = await projectOf((await customer()).accountId);
+    expect(await check(exec, project.projectId)).toBe('queued');
+    const agent = principalFor('agent:orchestrator', [E], {
+      id: AGENT_PRINCIPAL_IDS['agent:orchestrator'],
+      kind: 'agent',
+    });
+    for (const refused of [engineer, caller, agent, workers()]) {
+      await expect(check(refused, project.projectId)).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+    }
+  });
+
+  it('says so in the question, on both pools, to one who only books visits too', async () => {
+    const said = (who: Principal, projectId: string, entityId = E) =>
+      Promise.all(
+        (['reader', 'app_user'] as const).map((pool) =>
+          executeQuery(who, {}, (ctx) => visitCancelCheck(ctx, { entityId, projectId }), {
+            name: 'visitCancelCheck',
+            pool,
+          }),
+        ),
+      );
+    const told = await projectOf((await customer()).accountId);
+    const noChat = await projectOf((await customer({ chat: false })).accountId);
+    // Neither the project's own right nor the customer's: the answer names nobody.
+    const booker: Principal = {
+      ...manager,
+      permissions: [{ key: 'projects.schedule.write', scope: 'entity' }],
+    };
+    for (const who of [manager, booker]) {
+      expect(await said(who, told.projectId)).toEqual([{ answer: 'queued' }, { answer: 'queued' }]);
+      expect(await said(who, noChat.projectId)).toEqual([
+        { answer: 'no_chat' },
+        { answer: 'no_chat' },
+      ]);
+    }
+    for (const refused of [engineer, caller, workers()]) {
+      await expect(said(refused, told.projectId)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(said(otherManager, told.projectId, OTHER)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(said(manager, told.projectId, OTHER)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('answers nothing for another company’s project, or one there is not', async () => {
+    const project = await projectOf((await customer()).accountId);
+    expect(await check(otherManager, project.projectId)).toBeNull();
+    expect(await check(otherManager, project.projectId, OTHER)).toBeNull();
+    expect(await check(manager, project.projectId, OTHER)).toBeNull();
+    expect(await check(manager, newId())).toBeNull();
+  });
+});
+
+describe('the notice that a customer was not told', () => {
+  const input = (project: Project, visit: Visit, cancelledBy: string | null) => ({
+    event: 'projects.visit.cancel_not_told',
+    entityId: E,
+    eventId: newId(),
+    projectId: project.projectId,
+    slotId: visit.id,
+    cancelledBy,
+  });
+
+  it('is written by the platform alone, once, for whoever cancelled or the project’s people', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const [mine, platforms] = [await visitOf(project, DAY_MS), await visitOf(project, 2 * DAY_MS)];
+    await expect(run(manager, notifyEvent, input(project, mine, manager.id))).rejects.toMatchObject(
+      { code: 'forbidden' },
+    );
+    await expect(
+      run(workers([OTHER]), notifyEvent, input(project, mine, manager.id)),
+    ).rejects.toThrow();
+    const user = await createTestUser([{ entityId: E, roleKey: 'general_manager' }]);
+    for (const [visit, by] of [
+      [mine, user.id],
+      [mine, user.id],
+      [platforms, null],
+      [platforms, null],
+    ] as const) {
+      await run(workers(), notifyEvent, input(project, visit, by));
+    }
+    const rows = await asMigrator(
+      (m) => m<{ user_id: string; dedupe_key: string }[]>`
+        select user_id::text as user_id, dedupe_key from notifications
+         where type = 'visit_cancel_not_told' and subject_id = ${project.projectId}`,
+    );
+    expect(
+      rows.map((r) => ({ ...r })).sort((a, b) => a.dedupe_key.localeCompare(b.dedupe_key)),
+    ).toEqual(
+      [
+        { user_id: user.id, dedupe_key: `visit_cancel_not_told:${mine.id}` },
+        { user_id: manager.id, dedupe_key: `visit_cancel_not_told:${platforms.id}` },
+      ].sort((a, b) => a.dedupe_key.localeCompare(b.dedupe_key)),
+    );
+  });
+});
+
+describe('two things at the same moment', () => {
+  it('a visit cancelled by hand as its project ends is in one act alone', async () => {
+    // By hand first: the end waits, and names only the other visit.
+    const one = await projectOf((await customer()).accountId);
+    const [hand, rest] = [await visitOf(one, 3 * DAY_MS), await visitOf(one, 5 * DAY_MS)];
+    const first = await meets(await heldCommand(manager, cancelSlot, byHand(hand)), () =>
+      run(exec, cancelProject, theEnd(one)),
+    );
+    expect(first).toMatchObject({ waited: true, refused: undefined });
+    expect(await payloadsOf([hand, rest])).toEqual([
+      { visit: hand.id, cancelledBy: manager.id, visits: listed([hand]) },
+      { visit: rest.id, cancelledBy: exec.id, visits: listed([rest]) },
+    ]);
+    // The end first: the person's cancel waits and is refused, and the end names both.
+    const two = await projectOf((await customer()).accountId);
+    const nearer = await visitOf(two, 3 * DAY_MS);
+    const both = [nearer, await visitOf(two, 5 * DAY_MS)];
+    const second = await meets(await heldCommand(exec, cancelProject, theEnd(two)), () =>
+      run(manager, cancelSlot, byHand(nearer)),
+    );
+    expect(second.waited).toBe(true);
+    expect(second.refused).toBeDefined();
+    expect(await payloadsOf(both)).toEqual([
+      { visit: both[0]?.id, cancelledBy: exec.id, visits: [] },
+      { visit: both[1]?.id, cancelledBy: exec.id, visits: listed(both) },
+    ]);
+  });
+
+  it('two workers with the event queue one message', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const met = await meets(
+      await heldCommand<WhatsAppMilestoneSent>(
+        workers(),
+        sendWhatsAppMilestone,
+        ask(project, visit),
+      ),
+      () => queue(project, visit),
+    );
+    expect(met).toMatchObject({
+      waited: true,
+      held: { outcome: 'queued' },
+      other: { outcome: 'already', messageId: null },
+    });
+    expect(await sendsOf(project)).toHaveLength(1);
+  });
+
+  it('two workers with a template not approved both hear that it is held', async () => {
+    await mapTo(await template('fvcd_race', false));
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const met = await meets(
+      await heldCommand<WhatsAppMilestoneSent>(
+        workers(),
+        sendWhatsAppMilestone,
+        ask(project, visit),
+      ),
+      () => queue(project, visit),
+    );
+    expect(met).toMatchObject({
+      waited: true,
+      held: { outcome: 'held' },
+      other: { outcome: 'held' },
+    });
+    expect(await sendsOf(project)).toHaveLength(1);
+  });
+});

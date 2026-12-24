@@ -38,6 +38,7 @@ import {
   targetActualsSql,
   targetHistorySql,
   targetsGrid,
+  teamActualsSql,
   currentStarts,
 } from '../../src/queries/sales/targets';
 
@@ -177,14 +178,14 @@ async function main() {
     targetActualsSql(E, day.from, day.to, [caller.id]),
   );
   await explain(
-    'target_actuals, the team lead for 25 callers, today',
+    'team_actuals, the team lead for 25 callers, today',
     lead,
-    targetActualsSql(E, day.from, day.to, ids),
+    teamActualsSql(E, team, day.from, day.to),
   );
   await explain(
-    'target_actuals, the team lead for 25 callers, this month',
+    'team_actuals, the team lead for 25 callers, this month',
     lead,
-    targetActualsSql(E, month.from, month.to, ids),
+    teamActualsSql(E, team, month.from, month.to),
   );
   await explain(
     'targets in force, the team lead, 25 callers',

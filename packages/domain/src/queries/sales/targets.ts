@@ -17,9 +17,10 @@ import {
   type TargetMetric,
   type TargetPeriod,
   type TargetSubjectDto,
+  type WhyNoTarget,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import {
   isBehind,
@@ -39,7 +40,7 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 const PERIODS = TargetPeriodSchema.options;
 const METRICS = TargetMetricSchema.options;
-/** The most callers one team lists. */
+/** The most people one team lists; its sum counts everybody. */
 const MAX_CALLERS = 200;
 
 /** Targets are for people; an agent has none. */
@@ -143,8 +144,8 @@ export interface Actuals {
 const NONE: Actuals = { calls: 0, qualified: 0, orders: 0, kw: 0 };
 
 /**
- * The actuals of `userIds` for one period (`app.target_actuals()`, the one place they are counted):
- * a caller's own, or a team lead's team. The database refuses anyone else.
+ * The actuals of `userIds` for one period (`app.target_actuals()`): a person's own, whichever team
+ * they were in. A team's are `teamActualsSql()`; the database refuses anyone else.
  */
 export function targetActualsSql(
   entityId: number,
@@ -184,6 +185,67 @@ async function actualsOf(
     });
   }
   return out;
+}
+
+/**
+ * What was done in a team in one period (`app.team_actuals()`), for each person who was in it then:
+ * the work of their days in it alone. The kW is added up before it is rounded, so the team's figure
+ * is rounded once. A start or an end of a stay is inside the period, never `-infinity`.
+ * Exported so the plan can be read (`tests/spike/targets-explain.ts`).
+ */
+export function teamActualsSql(entityId: number, teamId: string, from: Date, to: Date) {
+  return sql`
+    select a.subject_id, a.calls_n, a.qualified_n, a.orders_n, round(a.kw_n, 2)::text as kw_n,
+           round(sum(a.kw_n) over (), 2)::text as team_kw, a.joined_at, a.left_at
+      from app.team_actuals(${entityId}::smallint, ${teamId}::uuid,
+                            ${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz) a`;
+}
+
+/** A person's work in a team in a period, and when they came or left inside it. */
+interface TeamWork {
+  actuals: Actuals;
+  joinedAt: string | null;
+  leftAt: string | null;
+}
+
+/** The work of a team in a period: everybody's together, and each person's. */
+async function teamWorkOf(
+  ctx: Ctx,
+  entityId: number,
+  teamId: string,
+  period: TargetPeriod,
+  startsOn: string,
+): Promise<{ sum: Actuals; people: Map<string, TeamWork> }> {
+  const { from, to } = periodBounds(period, startsOn);
+  const rows = (await ctx.tx.execute(teamActualsSql(entityId, teamId, from, to))) as unknown as {
+    subject_id: string;
+    calls_n: number;
+    qualified_n: number;
+    orders_n: number;
+    kw_n: string;
+    team_kw: string;
+    joined_at: Date | string | null;
+    left_at: Date | string | null;
+  }[];
+  const iso = (at: Date | string | null) => (at === null ? null : new Date(at).toISOString());
+  const sum: Actuals = { ...NONE, kw: Number(rows[0]?.team_kw ?? 0) };
+  const people = new Map<string, TeamWork>();
+  for (const r of rows) {
+    sum.calls += r.calls_n;
+    sum.qualified += r.qualified_n;
+    sum.orders += r.orders_n;
+    people.set(r.subject_id, {
+      actuals: {
+        calls: r.calls_n,
+        qualified: r.qualified_n,
+        orders: r.orders_n,
+        kw: Number(r.kw_n),
+      },
+      joinedAt: iso(r.joined_at),
+      leftAt: iso(r.left_at),
+    });
+  }
+  return { sum, people };
 }
 
 function metricProgress(
@@ -242,7 +304,7 @@ interface Member {
   name: string;
 }
 
-/** The people of a team in a company who log calls: the team lead's callers. */
+/** The people who are in a team in a company now and log calls: the team lead's callers. */
 async function teamCallers(ctx: Ctx, entityId: number, teamId: string): Promise<Member[]> {
   const uer = schema.userEntityRoles;
   const rp = schema.rolePermissions;
@@ -260,10 +322,56 @@ async function teamCallers(ctx: Ctx, entityId: number, teamId: string): Promise<
 }
 
 /**
+ * Of people who are not among a team's callers, those who are in it all the same, each with why
+ * they show no target. Whether somebody can sign in is all that is asked of their account: the
+ * reader may not read more of it.
+ */
+async function whyNoTargetOf(
+  ctx: Ctx,
+  entityId: number,
+  teamId: string,
+  ids: readonly string[],
+): Promise<Map<string, WhyNoTarget>> {
+  const why = new Map<string, WhyNoTarget>();
+  if (ids.length === 0) return why;
+  const uer = schema.userEntityRoles;
+  const rp = schema.rolePermissions;
+  const rows = await ctx.tx
+    .select({
+      id: uer.userId,
+      signsIn: sql<boolean>`app.user_is_active(${uer.userId})`,
+      callsWith: rp.permissionKey,
+    })
+    .from(uer)
+    .leftJoin(rp, and(eq(rp.roleId, uer.roleId), eq(rp.permissionKey, 'calls.log')))
+    .where(and(eq(uer.entityId, entityId), eq(uer.teamId, teamId), inArray(uer.userId, [...ids])));
+  for (const { id, signsIn, callsWith } of rows) {
+    if (!signsIn) why.set(id, 'cannot_sign_in');
+    else if (callsWith === null) why.set(id, 'logs_no_calls');
+    // A caller past the most a team lists has neither reason.
+  }
+  return why;
+}
+
+/** The names of people who are not among a team's callers now; an archived one keeps theirs. */
+async function namesOf(ctx: Ctx, ids: readonly string[]): Promise<Member[]> {
+  if (ids.length === 0) return [];
+  const p = schema.principals;
+  return ctx.tx
+    .select({ id: p.id, name: p.displayName })
+    .from(p)
+    .where(inArray(p.id, [...ids]));
+}
+
+/**
  * The team lead's progress (`sales.targets.write` at team scope or wider): in each company where
- * the reader has a team, the team's target for each metric against the sum of its callers' figures
- * for the period, and a leaderboard of the callers ranked by `metric` (highest first, then by
- * name), each with their own target and figures.
+ * the reader has a team, the team's target for each metric against the work done in the team in the
+ * period, and a leaderboard ranked by `metric` (highest first, then by name). Work counts for the
+ * team its person was in at the moment of the work, so somebody who has left, is suspended or logs
+ * no calls now still counts with their days here. The leaderboard lists the team's callers of now,
+ * each with their own target, and whoever else did work here, with none. The target of somebody who
+ * left belongs to the team they are in now; somebody still in the team who is no caller of it, and
+ * a caller with none set, are given with the reason why none is shown.
  */
 export async function teamProgress(
   ctx: Ctx,
@@ -288,36 +396,46 @@ export async function teamProgress(
       .limit(1);
     const members = await teamCallers(ctx, entityId, teamId);
     const ids = members.map((m) => m.id);
-    const [callerTargets, teamTargets, actuals] = await Promise.all([
+    const [callerTargets, teamTargets, { sum, people }] = await Promise.all([
       effectiveTargets(ctx, entityId, 'caller', ids, starts),
       effectiveTargets(ctx, entityId, 'team', [teamId], starts),
-      actualsOf(ctx, entityId, input.period, startsOn, ids),
+      teamWorkOf(ctx, entityId, teamId, input.period, startsOn),
     ]);
-    const sum: Actuals = { calls: 0, qualified: 0, orders: 0, kw: 0 };
-    for (const a of actuals.values()) {
-      sum.calls += a.calls;
-      sum.qualified += a.qualified;
-      sum.orders += a.orders;
-      sum.kw += a.kw;
-    }
-    const leaderboard = members
-      .map((m) => {
-        const a = actuals.get(m.id) ?? NONE;
-        return {
-          callerId: m.id,
-          callerName: m.name,
-          metrics: METRICS.map((metric) =>
-            metricProgress(metric, a, callerTargets.get(keyOf(m.id, metric, input.period))),
-          ),
-        };
-      })
+    const here = new Set(ids);
+    const others = [...people].flatMap(([id, { actuals }]) =>
+      !here.has(id) && METRICS.some((metric) => actuals[metric] > 0) ? [id] : [],
+    );
+    const figuresOf = (id: string): Actuals => people.get(id)?.actuals ?? NONE;
+    const targetOf = (id: string, metric: TargetMetric): number | undefined =>
+      callerTargets.get(keyOf(id, metric, input.period));
+    const [names, reasons] = await Promise.all([
+      namesOf(ctx, others),
+      whyNoTargetOf(ctx, entityId, teamId, others),
+    ]);
+    const whyNoTarget = (id: string): WhyNoTarget | null => {
+      if (!here.has(id)) return reasons.get(id) ?? null;
+      return METRICS.some((metric) => targetOf(id, metric) !== undefined) ? null : 'not_set';
+    };
+    const leaderboard = [...members, ...names]
       .sort(
         (x, y) =>
-          (actuals.get(y.callerId) ?? NONE)[input.metric] -
-            (actuals.get(x.callerId) ?? NONE)[input.metric] ||
-          x.callerName.localeCompare(y.callerName),
+          figuresOf(y.id)[input.metric] - figuresOf(x.id)[input.metric] ||
+          x.name.localeCompare(y.name),
       )
-      .map((row) => LeaderboardRowDto.parse(row));
+      .slice(0, MAX_CALLERS)
+      .map((m) =>
+        LeaderboardRowDto.parse({
+          callerId: m.id,
+          callerName: m.name,
+          inTeam: here.has(m.id),
+          joinedAt: people.get(m.id)?.joinedAt ?? null,
+          leftAt: people.get(m.id)?.leftAt ?? null,
+          whyNoTarget: whyNoTarget(m.id),
+          metrics: METRICS.map((metric) =>
+            metricProgress(metric, figuresOf(m.id), targetOf(m.id, metric)),
+          ),
+        }),
+      );
     out.push(
       TeamProgressDto.parse({
         entityId,
@@ -567,10 +685,10 @@ async function companyPeriodGone(
  * The Targets page as one grid (`sales.targets.write`, docs/runs/phase7/vs-insight.md point 9): for
  * one company and one length of period, this one or the next, every team and person the reader may
  * set a target for, with each measure's target, what was done against it, whether they are behind,
- * and what stood at the start of the period before. The people's figures are one count for all of
- * them (`actualsOf()`, the one place this file asks for them) and a team's is their sum, as the
- * leaderboard gives it. A lead sees their own team: the subjects are theirs, and the database
- * refuses anyone else's figures.
+ * and what stood at the start of the period before. A team's figure is the work done in it, by the
+ * people who were in it then (`teamWorkOf()`), as the leaderboard gives it. A person's is their own,
+ * whichever team they were in (`actualsOf()`), for whoever sets the company's targets; a lead reads
+ * what a caller did in the lead's own team, since the database answers a lead for no other work.
  */
 export async function targetsGrid(
   ctx: Ctx,
@@ -589,29 +707,36 @@ export async function targetsGrid(
   const endsOn = periodEndOn(period, startsOn);
   const last = currentStarts(new Date(periodBounds(period, startsOn).from.getTime() - 1));
   const { subjects, truncated } = await targetSubjects(ctx, entityId);
+  const wide = hasGrant(ctx.principal.permissions, 'sales.targets.write', 'entity');
   const idsOf = (scope: 'caller' | 'team') =>
     subjects.filter((s) => s.scope === scope).map((s) => s.id);
   const [callers, teams] = [idsOf('caller'), idsOf('team')];
-  const [callerNow, teamNow, callerLast, teamLast, actuals, gone, historyRows] = await Promise.all([
-    effectiveTargets(ctx, entityId, 'caller', callers, starts),
-    effectiveTargets(ctx, entityId, 'team', teams, starts),
-    effectiveTargets(ctx, entityId, 'caller', callers, last),
-    effectiveTargets(ctx, entityId, 'team', teams, last),
-    begun ? actualsOf(ctx, entityId, period, startsOn, callers) : null,
-    begun && period !== 'day' ? companyPeriodGone(ctx, entityId, startsOn, endsOn, now) : null,
-    ctx.tx.execute(targetHistorySql(entityId, input.historyLimit)) as unknown as Promise<
-      ChangeRow[]
-    >,
-  ]);
-  /** What a row did: a person's own figure, or a team's callers together. */
+  const [callerNow, teamNow, callerLast, teamLast, own, works, gone, historyRows] =
+    await Promise.all([
+      effectiveTargets(ctx, entityId, 'caller', callers, starts),
+      effectiveTargets(ctx, entityId, 'team', teams, starts),
+      effectiveTargets(ctx, entityId, 'caller', callers, last),
+      effectiveTargets(ctx, entityId, 'team', teams, last),
+      begun && wide ? actualsOf(ctx, entityId, period, startsOn, callers) : null,
+      begun
+        ? Promise.all(
+            teams.map(
+              async (id) => [id, await teamWorkOf(ctx, entityId, id, period, startsOn)] as const,
+            ),
+          )
+        : null,
+      begun && period !== 'day' ? companyPeriodGone(ctx, entityId, startsOn, endsOn, now) : null,
+      ctx.tx.execute(targetHistorySql(entityId, input.historyLimit)) as unknown as Promise<
+        ChangeRow[]
+      >,
+    ]);
+  const workOf = works === null ? null : new Map(works);
+  /** What a row did; null for a period that has not begun. */
   const doneBy = (row: TargetSubjectDto, metric: TargetMetric): number | null => {
-    if (actuals === null) return null;
-    if (row.scope === 'caller') return (actuals.get(row.id) ?? NONE)[metric];
-    // With callers left out a team's sum would be short, so it is not given.
-    if (truncated) return null;
-    return subjects
-      .filter((s) => s.scope === 'caller' && s.teamId === row.id)
-      .reduce((sum, s) => sum + (actuals.get(s.id) ?? NONE)[metric], 0);
+    if (workOf === null) return null;
+    const team = workOf.get(row.teamId);
+    if (row.scope === 'team') return (team?.sum ?? NONE)[metric];
+    return ((own === null ? team?.people.get(row.id)?.actuals : own.get(row.id)) ?? NONE)[metric];
   };
   return TargetsGridDto.parse({
     entityId,

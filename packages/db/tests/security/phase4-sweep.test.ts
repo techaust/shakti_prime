@@ -557,11 +557,17 @@ const CLOSED: Readonly<Record<string, string>> = {
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.goes_on_visits(uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.handover_certificate_file(uuid,text)':
     'J11: a certificate’s file, for the kit’s printer and its gaps, which check their callers',
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.on_visit_board(uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
+  'app.sync_leave_unavailability(smallint,uuid[])':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
 };
 
 const DEFINERS: Readonly<Record<string, DefinerRule>> = {
@@ -819,6 +825,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.rejectedCheck) }),
   },
+  'app.notice_visit_cancel_people(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject), 2: sql`null::uuid` }),
+  },
   'app.notice_sla_people(smallint,uuid)': {
     of: 'AG2, the notify worker',
     control: { by: 'system:workers' },
@@ -993,6 +1004,36 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.retiredFile)}]` }),
   },
+  'app.record_person_leave_unavailability(smallint,uuid,uuid)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+    // The staff record or the person, exactly one of the two.
+    args: () => ({ 1: uuid(PHASE5_RECORDS.managedEmployee), 2: sql`null::uuid` }),
+  },
+  'app.settle_leave_unavailability(smallint)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+  },
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    of: "J5, HR1's approved leave",
+    // A visit on the fixture's day of approved leave.
+    args: () => ({
+      1: sql`array[${uuid(PHASE5_RECORDS.otherUser)}]`,
+      2: sql`'2098-02-02T04:00:00Z'::timestamptz`,
+      3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
+    }),
+  },
+  'app.leave_under_way(smallint)': { of: "J5, HR1's approved leave" },
+  'app.person_leave_companies(uuid)': {
+    of: "J5, HR1's approved leave",
+    group: 'company ids alone: a visit of one company moves the person’s leave in each',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(PHASE5_RECORDS.otherUser) }),
+  },
+  'app.visit_only_people(smallint,uuid[])': {
+    of: "J5, HR1's approved leave",
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
+  },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',
     args: () => ({
@@ -1016,6 +1057,19 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:executive' },
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
+  },
+  'app.visit_cancel_check(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
+  'app.visit_messages_told(smallint,uuid,uuid[])': {
+    of: 'fu-visit-cancelled, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.project),
+      2: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
+    }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
@@ -1101,8 +1155,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 0: uuid(SWEEP_RECORDS.video) }),
   },
-  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
+  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text,timestamp with time zone[])':
     { of: 'S3, J9, J11', control: { by: 'system:workers' } },
+  'app.whatsapp_send_extras(uuid)': {
+    of: 'S3, and the visit a message is about (fu-visit-cancelled)',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.outboundMessage) }),
+  },
 };
 
 /** The arguments a definer is called with: company 1's records of one of its projects. */
