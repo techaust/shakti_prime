@@ -77,6 +77,8 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await page.goto('/inventory/stock?view=items');
     await (await hydrated(page.getByLabel('Item name or code'))).fill(j.sku);
     const item = rowOf(dataGrid(page, 'Stock by item'), j.sku);
+    // The list has answered: a click while it draws again is lost.
+    await expect(page.getByText('Clear them')).toBeVisible();
     await expect(item).toHaveCount(1);
     await item.getByRole('link', { name: j.pump }).click();
     await (await hydrated(page.getByRole('button', { name: 'Adjust stock' }))).click();
@@ -164,7 +166,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await settle.getByLabel('A new one in its place').check();
     await settle.getByLabel('Serial number of the one that came').fill('NOT-A-SERIAL');
     await settle.getByRole('button', { name: 'Close the claim' }).click();
-    await expect(settle.getByText('We couldn’t find this serial number')).toBeVisible();
+    await expect(settle.getByText("We couldn't find this serial number")).toBeVisible();
     await settle.getByLabel('A credit note').check();
     await snap(page, 'warranty-answer-dialog', { element: settle });
     await settle.getByLabel('Amount of the credit note').fill('12,400.00');

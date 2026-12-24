@@ -145,7 +145,7 @@ test.describe('returns and leftover stock', () => {
       await expectNoAxeViolations(page);
       await page.getByRole('button', { name: 'Log leftovers' }).click();
       await expect(page).toHaveURL(/\/inventory\/returns\?company=1&view=leftovers/);
-      await expect(page.getByText(RETURNS_JOURNEY.panel[project].name).first()).toBeVisible();
+      await expect(seen(page.getByText(RETURNS_JOURNEY.panel[project].name)).first()).toBeVisible();
       await expectNoAxeViolations(page);
     });
 
@@ -198,6 +198,7 @@ test.describe('returns and leftover stock', () => {
       await expect(page.getByText('They leave with the vehicle’s number.')).toBeVisible();
       await (await hydrated(page.getByRole('button', { name: 'Send it' }))).click();
       const dialog = asked(page);
+      await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await snap(page, 'return-send-dialog', { element: dialog });
       await dialog.getByRole('button', { name: 'Send it' }).click();
@@ -228,7 +229,7 @@ test.describe('returns and leftover stock', () => {
       // The list's button opens the same question.
       const mine = new URL(page.url()).pathname;
       await page.goto('/inventory/returns?company=1');
-      await page.locator(`a[href="${mine}?act=receive"]`).click();
+      await seen(page.locator(`a[href="${mine}?act=receive"]`)).click();
       await asked(page).getByRole('button', { name: 'Take them in' }).click();
       await expect(page.getByText('1 item to decide', { exact: true })).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`${mine}$`));
@@ -266,7 +267,7 @@ test.describe('returns and leftover stock', () => {
         await (await hydrated(more)).click();
         await expect.poll(() => rows.count()).toBeGreaterThan(shown);
       }
-      await expect(oldest).toBeVisible();
+      await expect(seen(oldest)).toBeVisible();
       await expectNoAxeViolations(page);
     });
 
