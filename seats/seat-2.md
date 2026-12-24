@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 24-12-2026 12:35 UTC
+updated: 24-12-2026 12:41 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 887
@@ -42,3 +42,11 @@ run_file: docs/runs/phase7/vs-home-work.md
 wait_for: report: vs-home-work done
 done_when: review: vs-home-work done
 note: Opens when the six homes are reported done. As a Store Manager at nine in the morning, an Inventory Manager, a Project Manager, a Field Engineer on a bad line, Accounts and HR, each on a busy, a quiet and a first day, of one company and two: is the first thing on the page the first thing to do; every number against its list, by a script of your own; what each may not see. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
+
+lane: 956
+role: build
+branch: fix/fu-told-whatsapp
+run_file: docs/runs/phase7/fu-told-whatsapp.md
+wait_for: none
+done_when: report: fu-told-whatsapp done
+note: Beside the lost phone. Small gaps, each the customer whom nobody tells. Tests first, each seen to fail.

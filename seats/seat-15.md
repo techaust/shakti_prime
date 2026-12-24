@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 11:28 UTC
+updated: 24-12-2026 12:41 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 915
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-projects.md
 wait_for: none
 done_when: report: vs-projects fixes
 note: Beside the review of the leads. Your own area, with two reviews in hand and the lead's rulings at the end of the reports. S1 and S2 first.
+
+lane: 957
+role: review
+branch: feat/vs-buying
+run_file: docs/runs/phase7/vs-buying.md
+wait_for: none
+done_when: review: vs-buying data and rights done
+note: Beside the fixes of Projects: start now. The second review of a Tier A slice, by data and not by eye: seat 4 looks at the screens, so write under a heading of your own. Who gets a rate, a value or a margin, in every read, file, letter and trail, by each of the eleven roles, of one company, another and both; orders received in parts, too much, too little, taken back, by two people at once; stock and value against the receipts, by your own sums; vendors shared by the companies, archived, brought in, undone; an import between its check and its adding, with somebody else adding the same; the definers and the two migrations. Then the plans, once.
