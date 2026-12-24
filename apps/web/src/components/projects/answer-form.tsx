@@ -116,7 +116,8 @@ export function AnswerForm({
     }
   }
 
-  const said = (key: Problem) => (problem === key ? t(`wrong.${key}`, { load: load ?? '' }) : null);
+  const sentWith = load === null ? '' : String(Number(load));
+  const said = (key: Problem) => (problem === key ? t(`wrong.${key}`, { load: sentWith }) : null);
   return (
     <FormPage
       title={t(portal ? 'titlePortal' : 'title')}
@@ -195,7 +196,7 @@ export function AnswerForm({
                 helper={
                   load === null
                     ? t('loadHelper')
-                    : t('loadSentWith', { load: String(Number(load)) })
+                    : t('loadSentWith', { load: sentWith })
                 }
                 error={said('load') ?? said('loadDiffers') ?? fieldError('sanctionedLoadKw')}
               >

@@ -282,25 +282,25 @@ The app keeps every change and photo on the phone and sends them when it can: ch
 
 ## 21. The electricity company returned a subsidy step
 A PM Surya Ghar project waits at each approval (portal registration, feasibility, net meter) until the portal or the electricity company (the DISCOM) approves it. A return is recorded with what they said, the documents are put right, and the step is sent again.
-- **What it looks like:** the portal or the DISCOM's letter or message says the application was returned, with a reason. No alert names it. On the project's **Subsidy** tab, the approval reads **Returned** with "Why it was returned: …" once recorded; **Subsidy approvals** (Projects) lists the company's approvals by state.
+- **What it looks like:** the portal or the DISCOM's letter or message says the application was returned, with a reason. No alert names it. Once it is recorded, the project stands under **Needs attention** in **Projects** as **Papers sent back**, and its page says "The papers for … were sent back" with what they said; **Subsidy approvals** (Projects) lists the company's approvals by state.
 - **Who acts:** the Project Manager (or General Manager) who runs the project records the return; someone other than the person who sent it records approvals and returns.
-1. Open the project › **Subsidy** › **Approvals**, and on the returned approval press **Record return**. Write what the portal or the DISCOM said (3 to 300 characters) and press **Record return**: "Return recorded." The reason stays in the **History** and in **Admin › Activity log** ("Subsidy approval returned").
-2. Put the documents right: **Documents this stage needs** lists each as **Filed** or **Missing**; **Open the customer's documents** to upload the right one, or unfile a wrong one (§22). A pack the DISCOM asked for is made again on the same tab, under **Packs for the electricity company**, with **Prepare again**.
-3. Press **Send again** on the approval once the application is resubmitted on the portal or to the DISCOM: it reads **Waiting for approval** again.
+1. Open the project and press **Record the answer** (**Record what came back** for whoever sent the papers), choose **Sent back**, write what the portal or the DISCOM said (3 to 300 characters) and press **Record the return**: "It is recorded that the papers came back." The reason stays under **What has happened** and in **Admin › Activity log** ("Subsidy approval returned").
+2. Put the papers right: the project's **Papers** tab lists what is needed now and what is filed; **File it** adds the right one, and **Take off this project** under a paper's **More** takes a wrong one off (§22). A pack the DISCOM asked for is made again on the page that **Put it right** opens.
+3. Once the application is resubmitted on the portal or to the DISCOM, press **Put it right**, enter the day and press **Send again**: the project waits for their answer again.
 4. Tell the customer, by phone or in their WhatsApp chat (**Messages**), what was returned and what they need to give, in plain words; the app sends the customer nothing on a return.
 - **Meanwhile:** the project stays at its stage; nothing that waits for the approval (the next stage, dispatch where a loan or DCR gate holds it) moves on.
-- **When it has recovered:** the approval reads **Approved** with who recorded it, and "The project moved on." on the next stage.
+- **When it has recovered:** someone other than the sender has recorded the approval, and the project stands at its next step.
 
 ## 22. A customer's document was filed wrongly
 A paper filed for the wrong customer, as the wrong kind, or a photo of another family member. Papers come in two ways: uploaded and filed on the customer's page, or sent by the customer on WhatsApp, where the classifier suggests what each is and a person files it from **Documents to check**.
-- **What it looks like:** a person notices it on the customer's page under **Documents**, on the project's **Documents** or **Subsidy** tab, or the DISCOM returns a step for it (§21). No alert names it.
+- **What it looks like:** a person notices it on the customer's page under **Documents**, on the project's **Papers** tab, or the DISCOM returns a step for it (§21). No alert names it.
 - **Who acts:** the Project Manager or whoever files documents for the company; only people who may see identity and bank papers open those. The Executive for a paper filed against the wrong person (step 4).
 1. Open the document on the customer's page › **Documents** and press **Unfile**. Write why ("Say what was wrong, such as a photo of another family member.") and press **Unfile**: "Document unfiled." It stays on the customer's record as **Unfiled: …** with the reason; **Admin › Activity log** keeps "Unfiled a customer document" with "Why it was unfiled", who and when. Nothing is deleted.
 2. Upload and file the right paper for the right customer, or, for one the customer sent on WhatsApp, file it from **Documents to check** (Projects) with **File it**, choosing **What the paper is** and **Filed as**; one that is not a document at all is turned down with **Reject** and a reason (the copy kept is removed; the message stays in the chat).
 3. A step marked done on the strength of the wrong paper stays done; a subsidy step waiting on it is §21.
 4. **A paper filed against the wrong person** showed one customer's paper on another's record. An identity or bank paper is only ever kept masked (the last four digits), and only people who may see such papers open it. The Executive records it as a privacy incident: **Admin › Privacy** › **Privacy incidents** › **Record incident**, with the records affected and each step taken; whether and when the customer is told is set there by the incident's timelines. Tell the developer.
-- **Meanwhile:** the unfiled paper no longer counts as filed: a stage that needs it shows it **Missing**, and a step needing it waits ("Some documents this step needs are not filed yet." on the phone).
-- **When it has recovered:** the right paper shows **Filed** on the customer's page and on the stage's **Documents this stage needs**; the wrong one shows **Unfiled** with its reason.
+- **Meanwhile:** the unfiled paper no longer counts as filed: the step that needs it lists it under **Needed now**, and a step needing it waits ("Some documents this step needs are not filed yet." on the phone).
+- **When it has recovered:** the right paper shows **Filed** on the customer's page and stands under **Filed** on the project's **Papers** tab; the wrong one shows **Unfiled** with its reason.
 
 ## 23. A visit was missed
 A confirmed visit the engineer did not make: the engineer was held up, the customer was away, or the visit was never told to the customer.
