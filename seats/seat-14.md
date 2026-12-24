@@ -1,6 +1,6 @@
 seat: 14
 max_agents: 2
-updated: 24-12-2026 19:36 UTC
+updated: 24-12-2026 19:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 909
@@ -10,14 +10,6 @@ run_file: docs/runs/phase7/vs-customers.md
 wait_for: report: vs-customers done
 done_when: review: vs-customers done
 note: Beside the frame's panels, opens when Customers is reported done. As a caller who looks a customer up with the phone at the ear, a Store Manager, a Team Lead, Accounts, of one company and two: a customer of two companies, two customers with one name, one merged, one erased, one who asked not to be called; who sees a number, a chat, a price, a colleague's customer, in every answer. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
-
-lane: 1006
-role: review
-branch: feat/vs-projects
-run_file: docs/runs/phase7/vs-projects.md
-wait_for: none
-done_when: review: vs-projects check
-note: Moved here from seat 2: start now, the review it follows stands in the run file. S1 to S17 by the ways you found them, D1 to D6 of seat 7 with two people at once, then what the fixes brought with them, and your scores. An excellent review.
 
 lane: 1012
 role: review
