@@ -320,7 +320,9 @@ Read in the code; the look on the screen and the journeys are still to come.
 `apps/web/tests/no-order-amounts.test.ts`, new on `main`, lists what every milestone sends: it has the cancellation's days now.
 
 #### Checks so far
-`pnpm typecheck`: 11 of 12, `web` failing on that list alone, then `web` passed after the mend. `pnpm build` and `js-budget`: passed, 137 pages. `pnpm test:security`: db passed, 120 files; domain running, none failed; web to come.
+`pnpm typecheck`: 11 of 12, `web` failing on that list alone, then `web` passed after the mend. `pnpm build` and `js-budget`: passed, 137 pages. `pnpm test:security`: **all passed**: db 3,898 tests, domain 3,322, web 881 and 3 skipped (the three skipped before).
+
+Waiting in the queue for the machine (01:15 UTC): the look at every question, then typecheck, unit tests, format, copy lint, the generated files and the whole lint.
 
 
 ## Review
