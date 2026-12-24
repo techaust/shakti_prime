@@ -124,6 +124,8 @@ describe('One price list', () => {
     expect(page).not.toContain('data-price-box');
     expect(page).not.toContain(words.approve);
     expect(page).toContain(words.inUse.title);
-    expect(page).toContain('Approved by Asha Rao on 30-03-2026.');
+    expect(page).toContain(
+      'Approved by Asha Rao on <span class="whitespace-nowrap">30-03-2026</span>.',
+    );
   });
 });
