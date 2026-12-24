@@ -861,6 +861,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.po.close': { purchaseOrderId: newId(), reason: 'The rest is not needed' },
   'procurement.grn.post': {
     purchaseOrderId: newId(),
+    seen: { received: [] },
     lines: [{ poLineId: newId(), qty: '1', serialNos: ['SN-0001'] }],
   },
   'procurement.grn.reverse': { receiptId: newId(), reason: 'Posted against the wrong order' },

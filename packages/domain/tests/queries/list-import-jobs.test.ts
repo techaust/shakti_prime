@@ -175,6 +175,50 @@ describe('the two lists of the import screen', () => {
     expect(await ids('ended')).not.toContain(open.id);
   });
 
+  it('counts one that stopped part way among those to finish', async () => {
+    const before = await asPrincipal(gm, (ctx) => readImportTabs(ctx));
+    const job = await uploadedJob(gm, 1, [`Luni,${phone()},Jalor`]);
+    await asMigrator((m) => m`update import_jobs set state = 'failed' where id = ${job.id}`);
+    expect(await asPrincipal(gm, (ctx) => readImportTabs(ctx))).toEqual({
+      toFinish: before.toFinish + 1,
+      ended: before.ended,
+    });
+    const ids = async (which: ImportJobStage) =>
+      (await stage(gm, { stage: which })).items.map((one) => one.id);
+    expect(await ids('to_finish')).toContain(job.id);
+    expect(await ids('ended')).not.toContain(job.id);
+  });
+
+  it('neither counts an opening stock file nor gives it a place on a page for who reads no costs', async () => {
+    const lead = await uploadedJob(gm, 1, [`Sabarmati,${phone()},Sirohi`]);
+    const before = await asPrincipal(gm, (ctx) => readImportTabs(ctx));
+    const seenBefore = await asPrincipal(executive, (ctx) => readImportTabs(ctx));
+    // Three of them, newer than the last import a General Manager may see.
+    const hidden: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const job = await run(executive, createImportJob, {
+        entityId: 1,
+        kind: 'opening_stock',
+        fileId: await createReadyImportFile(1, executive.id, { name: `costs-${newId()}.csv` }),
+        format: 'csv',
+        columns: ['Item', 'Quantity', 'Cost'],
+        rows: [['A', '1', '10']],
+      });
+      hidden.push(job.id);
+    }
+    expect(await asPrincipal(gm, (ctx) => readImportTabs(ctx))).toEqual(before);
+    const page = await stage(gm, { entityId: 1, limit: 3 });
+    expect(page.items).toHaveLength(3);
+    expect(page.items[0]?.id).toBe(lead.id);
+    expect((await stage(gm, { kind: 'opening_stock' })).items).toEqual([]);
+    // Whoever reads costs has them on both.
+    expect((await asPrincipal(executive, (ctx) => readImportTabs(ctx))).toFinish).toBe(
+      seenBefore.toFinish + 3,
+    );
+    const all = await stage(executive, { entityId: 1, limit: 3 });
+    expect(all.items.map((job) => job.id)).toEqual(hidden.toReversed());
+  });
+
   it('finds an import by its kind and by part of the name of its file, taken as it is typed', async () => {
     const job = await uploadedJob(gm, 1, [`Chambal,${phone()},Kota`]);
     const name = job.file.name.slice(0, -4).toUpperCase();

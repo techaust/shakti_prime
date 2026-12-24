@@ -23,7 +23,8 @@ import { createImportJob } from '../../src/commands/imports/create-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
 import { previewImportJob } from '../../src/commands/imports/preview-job';
 import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
-import { archiveVendor, createVendor } from '../../src/commands/procurement/vendors';
+import { setVendorContacts } from '../../src/commands/procurement/vendor-links';
+import { archiveVendor, createVendor, updateVendor } from '../../src/commands/procurement/vendors';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
@@ -49,12 +50,11 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   );
 }
 
-/** This run's word in every name, in capitals. */
+/** This run's word in every name, in capitals; every digit a letter of its own past F. */
 const tag = newId()
-  .slice(-5)
+  .slice(-8)
   .toUpperCase()
-  .replace(/[^A-Z]/g, 'K')
-  .padEnd(5, 'K');
+  .replace(/\d/g, (digit) => 'GHJKLMNPQR'[Number(digit)] ?? 'K');
 /** A GSTIN of state 08 no other test or earlier run holds. */
 const fresh = () => testGstin('08').gstin;
 
@@ -511,12 +511,17 @@ describe('the vendors import kind', () => {
   });
 
   it('takes the vendors in one order when it adds and when it undoes, whatever the order of the file', async () => {
-    const gstins = [fresh(), fresh(), fresh()];
-    const ids: string[] = [];
-    for (const gstin of gstins) {
-      ids.push((await run(executive, createVendor, { name: `Order ${gstin}`, gstin })).id);
+    // As the database would come upon them by itself, by their GSTIN and as they were written, the
+    // vendor with the highest id is the first.
+    const gstins = [fresh(), fresh(), fresh()].sort();
+    const ids = [newId(), newId(), newId()].sort().reverse();
+    for (const [i, gstin] of gstins.entries()) {
+      await asMigrator(
+        (m) => m`insert into vendors (id, name, gstin, state_code, created_by)
+                 values (${ids[i] ?? ''}, ${`Order ${gstin}`}, ${gstin}, '08', ${executive.id})`,
+      );
     }
-    const [first, , last] = [...ids].sort();
+    const [last, , first] = ids;
     // The file names the vendor with the highest id first, and the lowest last.
     const byId = gstins.map((gstin, i) => ({ gstin, id: ids[i] ?? '' }));
     byId.sort((x, y) => (x.id < y.id ? 1 : -1));
@@ -555,6 +560,157 @@ describe('the vendors import kind', () => {
     const undoing = await lastIsFree(() => run(executive, rollbackImportJob, ref));
     expect(undoing.after?.state).toBe('rolled_back');
     expect({ adding: adding.free, undoing: undoing.free }).toEqual({ adding: true, undoing: true });
+  });
+
+  describe('what a colleague wrote since', () => {
+    const FULL = { ...MAPPING };
+    const HEAD = 'Supplier,GSTIN,City,Lead days,Person,Mobile';
+    let colleague: Principal;
+    beforeAll(async () => {
+      colleague = await createTestPrincipal('inventory_manager');
+    });
+
+    async function added(rows: string[]) {
+      const ref = {
+        entityId: 1,
+        jobId: (await startedJob(executive, [HEAD, ...rows].join('\n'))).id,
+      };
+      await run(executive, mapImportJob, { ...ref, mapping: FULL });
+      await run(executive, previewImportJob, ref);
+      expect((await addedJob(ref)).state).toBe('committed');
+      return ref;
+    }
+    const peopleOf = async (id: string) =>
+      (
+        await asMigrator(
+          (m) => m<{ name: string; phone: string | null }[]>`
+            select name, phone_e164 as phone from vendor_contacts where vendor_id = ${id}
+             order by position`,
+        )
+      ).map((p) => [p.name, p.phone]);
+    const keptRows = async (ref: { entityId: number; jobId: string }) =>
+      (await asPrincipal(executive, (ctx) => listImportRows(ctx, { ...ref, limit: 50 }))).rows.map(
+        (row) => row.kept,
+      );
+
+    it('keeps the people they added to a vendor the file changed, and takes off its own', async () => {
+      const [gstin, edited] = [fresh(), fresh()];
+      const vendor = await run(executive, createVendor, { name: `People ${tag}`, gstin });
+      const second = await run(executive, createVendor, { name: `Edited ${tag}`, gstin: edited });
+      const first = { name: 'Kamla Devi', role: 'Owner', phone: '+919829044441', email: null };
+      await run(executive, setVendorContacts, { vendorId: vendor.id, contacts: [first] });
+      const ref = await added([
+        `People new ${tag},${gstin},Jaipur,4,Anil Verma,9829011111`,
+        `Edited new ${tag},${edited},Jaipur,4,Sunita Rao,9829022222`,
+      ]);
+      const mine = { name: 'Anil Verma', role: null, phone: '+919829011111', email: null };
+      const theirs = { name: 'Harish', role: 'Dispatch', phone: '+919829033333', email: null };
+      await run(colleague, setVendorContacts, {
+        vendorId: vendor.id,
+        contacts: [first, mine, theirs],
+      });
+      // They corrected the number of the person the second row had added.
+      await run(colleague, setVendorContacts, {
+        vendorId: second.id,
+        contacts: [{ ...mine, name: 'Sunita Rao', phone: '+919829055555' }],
+      });
+
+      await run(executive, rollbackImportJob, ref);
+      expect(await peopleOf(vendor.id)).toEqual([
+        ['Kamla Devi', '+919829044441'],
+        ['Harish', '+919829033333'],
+      ]);
+      expect(await peopleOf(second.id)).toEqual([['Sunita Rao', '+919829055555']]);
+      expect(await keptRows(ref)).toEqual([false, true]);
+      const back = await asMigrator(
+        (m) => m<{ name: string }[]>`
+          select name from vendors where id in (${vendor.id}, ${second.id}) order by name desc`,
+      );
+      expect(back.map((v) => v.name)).toEqual([`People ${tag}`, `Edited ${tag}`]);
+    });
+
+    it('archives a vendor the file added once they wrote in it or its people, and says it was kept', async () => {
+      const [free, filled, manned] = [fresh(), fresh(), fresh()];
+      const ref = await added([
+        `Free ${tag},${free},Jaipur,4,Anil Verma,9829011111`,
+        `Filled ${tag},${filled},Jaipur,4,,`,
+        `Manned ${tag},${manned},Jaipur,4,,`,
+      ]);
+      const [filledId, mannedId] = [(await vendorId(filled)) ?? '', (await vendorId(manned)) ?? ''];
+      await run(colleague, updateVendor, {
+        vendorId: filledId,
+        name: `Filled ${tag}`,
+        gstin: filled,
+        address: { line1: 'Plot 4, RIICO', city: 'Jaipur' },
+        paymentTermsDays: 45,
+        notes: 'Pays on delivery only.',
+      });
+      const person = { name: 'Harish', role: null, phone: '+919829033333', email: null };
+      await run(colleague, setVendorContacts, { vendorId: mannedId, contacts: [person] });
+
+      await run(executive, rollbackImportJob, ref);
+      expect(await vendorId(free)).toBeUndefined();
+      const left = await asMigrator(
+        (m) => m<{ active: boolean; notes: string | null; terms: number | null }[]>`
+          select is_active as active, notes, payment_terms_days as terms from vendors
+           where id = ${filledId}`,
+      );
+      expect(left).toEqual([{ active: false, notes: 'Pays on delivery only.', terms: 45 }]);
+      expect(await activeOf(manned)).toBe(false);
+      expect(await peopleOf(mannedId)).toEqual([['Harish', '+919829033333']]);
+      expect(await keptRows(ref)).toEqual([false, true, true]);
+      expect(
+        await asPrincipal(executive, (ctx) => getImportReconciliation(ctx, ref)),
+      ).toMatchObject({ undone: 1, kept: 2 });
+    });
+
+    it('holds back a row whose GSTIN they entered since the check, and shows whose it is', async () => {
+      const [gstin, other] = [fresh(), fresh()];
+      const ref = await checkedJob(
+        ['Supplier,GSTIN,City', `Theirs ${tag},${gstin},Kota`, `Alone ${tag},${other},Kota`].join(
+          '\n',
+        ),
+      );
+      const theirs = await run(colleague, createVendor, {
+        name: `Hand made ${tag}`,
+        gstin,
+        address: { city: 'Pali' },
+      });
+      const nameNow = async () =>
+        (
+          await asMigrator(
+            (m) => m<{ name: string }[]>`select name from vendors where id = ${theirs.id}`,
+          )
+        )[0]?.name;
+
+      expect((await run(executive, commitImportJob, ref)).state).toBe('previewed');
+      expect(await nameNow()).toBe(`Hand made ${tag}`);
+      const page = await asPrincipal(executive, (ctx) =>
+        listImportRows(ctx, { ...ref, limit: 50 }),
+      );
+      expect(page.rows.map((r) => r.dedupe)).toEqual([
+        { inFileRowNo: null, existing: [], updates: theirs.id },
+        null,
+      ]);
+      expect(page.vendors[theirs.id]).toMatchObject({ name: `Hand made ${tag}`, city: 'Pali' });
+      // Shown who it is, the person adds the rows, and the vendor is changed as the row says.
+      expect(await addedJob(ref)).toMatchObject({ state: 'committed', committedRows: 2 });
+      expect(await nameNow()).toBe(`Theirs ${tag}`);
+    });
+
+    it('holds it back too when they enter it while the rows go in', async () => {
+      const gstin = fresh();
+      const ref = await checkedJob(['Supplier,GSTIN,City', `Late ${tag},${gstin},Kota`].join('\n'));
+      await run(executive, commitImportJob, ref);
+      const theirs = await run(colleague, createVendor, { name: `Late hand ${tag}`, gstin });
+      let current = await run(executive, commitImportBatch, ref);
+      while (current.state === 'committing') current = await run(executive, commitImportBatch, ref);
+      expect(current).toMatchObject({ state: 'previewed', committedRows: 0 });
+      const [row] = await asMigrator(
+        (m) => m<{ name: string }[]>`select name from vendors where id = ${theirs.id}`,
+      );
+      expect(row?.name).toBe(`Late hand ${tag}`);
+    });
   });
 
   it('merges an address cell by cell: a blank cell keeps what the vendor has (review M5)', async () => {

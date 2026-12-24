@@ -3,12 +3,14 @@ import {
   GoodsReceiptRefDto,
   newId,
   PostGoodsReceiptInput,
+  ReceivedAsReadDto,
   ReverseGoodsReceiptInput,
   type PurchaseOrderState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
+import { assertAsRead, type ChangedBy } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { serialMatchesPattern } from '../../catalogue/serial-pattern';
 import { toScaled } from '../../money/paise';
@@ -125,9 +127,10 @@ interface CheckedLine {
 async function checkLines(
   ctx: CommandContext,
   order: OrderRow,
+  ordered: readonly LineRow[],
   lines: readonly PostGoodsReceiptInput['lines'][number][],
 ): Promise<CheckedLine[]> {
-  const orderLinesById = new Map((await orderLines(ctx, order.id)).map((l) => [l.id, l]));
+  const orderLinesById = new Map(ordered.map((l) => [l.id, l]));
   const i = schema.items;
   const items = new Map(
     (
@@ -260,6 +263,21 @@ async function companyCode(ctx: CommandContext, entityId: number): Promise<strin
   return row.code;
 }
 
+/** Who last saved a receipt of the order or took one back, and when: the order's lock holds both. */
+async function lastReceiver(ctx: CommandContext, orderId: string): Promise<ChangedBy> {
+  const r = schema.goodsReceipts;
+  const [last] = await ctx.tx
+    .select({
+      id: sql<string>`coalesce(${r.reversedBy}, ${r.receivedBy})`,
+      at: sql<string>`coalesce(${r.reversedAt}, ${r.receivedAt})`,
+    })
+    .from(r)
+    .where(eq(r.poId, orderId))
+    .orderBy(sql`coalesce(${r.reversedAt}, ${r.receivedAt}) desc`, sql`${r.id} desc`)
+    .limit(1);
+  return last ?? {};
+}
+
 /** `procurement.grn.post`: goods received against a sent order, into stock at the order's rate. */
 export const postGoodsReceipt = defineCommand({
   name: 'procurement.grn.post',
@@ -274,8 +292,15 @@ export const postGoodsReceipt = defineCommand({
   constraintReasons: RECEIPT_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const order = await lockOrder(ctx, input.purchaseOrderId);
-    const checked = await checkLines(ctx, order, input.lines);
     const lines = await orderLines(ctx, order.id);
+    // What another person saved since the count began is not counted a second time.
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { received: lines.map((l) => ({ poLineId: l.id, qty: l.qtyReceived })) },
+      dto: ReceivedAsReadDto,
+      by: await lastReceiver(ctx, order.id),
+    });
+    const checked = await checkLines(ctx, order, lines, input.lines);
     const after = receivedAfter(
       lines,
       new Map(checked.map((c) => [c.line.id, toScaled(c.qty, 3)])),

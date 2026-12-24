@@ -79,7 +79,8 @@ export type ImportRowErrorDto = z.infer<typeof ImportRowErrorDto>;
  * village, each with the reason it was suggested. Suggestions only, but for a customers file:
  * a row whose mobile number belongs to a customer the caller can see is linked to that customer
  * (`linkedTo`), and a row with a site that is folded or linked says what became of it (`site`).
- * A vendors row with no GSTIN is suggested the vendors of its name (`vendors`) and another row of
+ * A vendors row with a GSTIN already on the list says which vendor it changes (`updates`); one with
+ * no GSTIN is suggested the vendors of its name (`vendors`) and another row of
  * the file with it (`sameNameRowNo`); it still adds a vendor of its own when the rows are added.
  */
 export const ImportDedupeDto = z
@@ -94,6 +95,8 @@ export const ImportDedupeDto = z
      * customer's sites stay as they are.
      */
     site: z.enum(['added', 'same', 'too_many', 'kept']).optional(),
+    /** A vendors row whose GSTIN is a vendor's already: the vendor whose details it changes. */
+    updates: IdSchema.optional(),
     /** A vendors row with no GSTIN: the vendors with its name, archived ones too. */
     vendors: z.array(IdSchema).min(1).max(5).optional(),
     /** A vendors row with no GSTIN: the first other row of the file that adds a vendor of its name. */

@@ -29,6 +29,7 @@ import { commitImportBatch, commitImportJob } from '../../src/commands/imports/c
 import { createImportJob } from '../../src/commands/imports/create-job';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { discardImportJob } from '../../src/commands/imports/discard';
+import { assertImportKindRights } from '../../src/commands/imports/kind-rights';
 import { failImportJob } from '../../src/commands/imports/fail-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
 import { maskImportIdentity } from '../../src/commands/imports/mask-identity';
@@ -249,6 +250,45 @@ describe('who may throw an import away', () => {
       }
       expect((await run(everywhere, discardImportJob, ref(job))).state, kind).toBe('discarded');
     }
+  });
+
+  it('keeps an opening stock file from whoever moves stock and reads no costs', async () => {
+    const everywhere: Principal = { ...executive, entityIds: [...ALL_ENTITY_IDS] };
+    const job = await uploaded(everywhere, 'opening_stock');
+    // No role is made so today: the two rights of a kind are asked one by one.
+    const mover = principalFor('general_manager', [1], {
+      permissions: [
+        ...gm.permissions,
+        { key: 'inventory.stock.adjust', scope: 'entity' },
+        { key: 'inventory.stock.read', scope: 'entity' },
+      ],
+    });
+    expect(mover.permissions.some((g) => g.key === 'finance.cost.read')).toBe(false);
+    expect(await asPrincipal(mover, (ctx) => listImportKinds(ctx))).not.toContain('opening_stock');
+    await expect(
+      asPrincipal(mover, (ctx) => assertImportKindRights(ctx, 'opening_stock')),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(run(mover, discardImportJob, ref(job))).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    expect(await kept(job.id)).toMatchObject({ said: 3, job: 'uploaded' });
+  });
+
+  it('asks imports.write in the database itself, of a person who holds every other right', async () => {
+    const job = await uploaded();
+    const almost: Principal = {
+      ...executive,
+      entityIds: [1],
+      permissions: executive.permissions.filter((g) => g.key !== 'imports.write'),
+    };
+    await expect(
+      asPrincipal(almost, ({ tx }) =>
+        tx.execute(sql`select app.discard_import_job(1::smallint, ${job.id}::uuid)`),
+      ),
+    ).rejects.toMatchObject({
+      cause: { code: '42501', message: expect.stringContaining('imports.write') as string },
+    });
+    expect(await kept(job.id)).toMatchObject({ said: 3, job: 'uploaded' });
   });
 });
 

@@ -91,7 +91,13 @@ const FIXTURES: Fixture[] = [
   // U2: a complete order below the limit, drafted by someone else; cancel and close give a reason.
   {
     machine: purchaseOrderMachine,
-    record: { lineCount: 2, linesComplete: true, grandTotalPaise: 100_000n, draftedBy: newId() },
+    record: {
+      lineCount: 2,
+      linesComplete: true,
+      grandTotalPaise: 100_000n,
+      vendorActive: true,
+      draftedBy: newId(),
+    },
     params: { reason: 'The vendor cannot supply' },
   },
   // R2: a customer return with part of a line still to decide; it closes when nothing is left, a
@@ -1430,6 +1436,14 @@ const GUARDS: GuardCase[] = [
     record: { lineCount: 0 },
     code: 'validation_failed',
     reason: 'po_lines_missing',
+  },
+  {
+    fixture: 'purchase_order',
+    from: 'draft',
+    event: 'approve',
+    record: { vendorActive: false },
+    code: 'conflict',
+    reason: 'purchase_order_vendor_inactive',
   },
   {
     fixture: 'purchase_order',

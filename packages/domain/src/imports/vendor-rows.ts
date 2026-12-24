@@ -37,24 +37,30 @@ export async function lockFileVendors(tx: RequestTx, rows: readonly BatchRow[]):
 }
 
 /**
- * Undoes the vendors a job added (review M4): the ones nothing refers to yet are removed, the rest
- * archived (`app.import_vendors_undo()`). Answers how many of each.
+ * Undoes the vendors a job added (review M4): the ones nothing refers to and nobody wrote in since
+ * are removed, the rest archived (`app.import_vendors_undo()`). Answers how many of each, and which
+ * were archived with what somebody wrote in them since.
  */
 export async function undoVendorRows(
   tx: RequestTx,
   entityId: number,
   jobId: string,
   ids: readonly string[],
-): Promise<{ removed: number; archived: number }> {
-  if (ids.length === 0) return { removed: 0, archived: 0 };
+): Promise<{ removed: number; archived: number; written: ReadonlySet<string> }> {
+  if (ids.length === 0) return { removed: 0, archived: 0, written: new Set() };
   const [row] = (await tx.execute(sql`
-    select removed, archived from app.import_vendors_undo(
+    select removed, archived, written from app.import_vendors_undo(
       ${entityId}::smallint, ${jobId}::uuid,
       array(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))::uuid[])`)) as unknown as {
     removed: number;
     archived: number;
+    written: string[];
   }[];
-  return { removed: row?.removed ?? 0, archived: row?.archived ?? 0 };
+  return {
+    removed: row?.removed ?? 0,
+    archived: row?.archived ?? 0,
+    written: new Set(row?.written),
+  };
 }
 
 /**

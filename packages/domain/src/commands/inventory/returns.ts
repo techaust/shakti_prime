@@ -439,6 +439,7 @@ export const sendReturn = defineCommand({
         lineCount: 1,
         linesComplete: true,
         grandTotalPaise: null,
+        vendorActive: true,
         draftedBy: '',
       },
       'return_goods',
