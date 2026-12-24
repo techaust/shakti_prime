@@ -5,10 +5,12 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getProject } from '../actions/projects';
 import type { ActionResult } from '../actions/result';
+import type { PageBack } from '../components/shell/page-header-parts';
 import { navRequires } from '../nav';
 import { screenAccess, screenTitle, type ScreenAccess } from './access';
 import { projectView, type ProjectView } from './project-list';
 import { projectRights, type ProjectRights } from './project-page';
+import { projectHref } from './projects';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -91,4 +93,12 @@ export async function projectTitle(
   if (!result.ok) return own;
   const name = await nameOf(result.data);
   return { title: title === undefined ? name : title(name) };
+}
+
+/** The way back from one of a project's own pages: to the project, by its name. */
+export function projectBack(
+  { ref, from }: Pick<OpenProject, 'ref' | 'from'>,
+  name: string,
+): PageBack {
+  return { href: projectHref(ref.entityId, ref.projectId, { from }), label: name };
 }

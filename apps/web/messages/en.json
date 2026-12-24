@@ -10906,7 +10906,9 @@
       "more": "More for {name}",
       "projectNo": "project {projectNo}",
       "orderNo": "order {soNo}",
-      "messageCustomer": "Message the customer"
+      "messageCustomer": "Message the customer",
+      "loadingProject": "The project is loading.",
+      "loadingForm": "The page is loading."
     },
     "tabs": {
       "label": "Project sections",
@@ -10999,7 +11001,7 @@
         "signed_off": "Signed off",
         "rejected": "Sent back"
       },
-      "submittedBy": "Submitted on {date} by {name}",
+      "submittedBy": "Filled in on {date} by {name}",
       "signedBy": "Signed off on {date} by {name}",
       "sentBackBy": "Sent back on {date} by {name}",
       "sentBackReason": "What to put right: {reason}",
@@ -11007,16 +11009,16 @@
       "yes": "Yes",
       "no": "No",
       "openPhoto": "Open photo",
-      "fill": "Fill the checklist",
-      "fillTitle": "Quality checklist for {step}",
-      "fillIntro": "Answer every item. Each photo is checked once uploaded; submit when all photos are added.",
+      "fill": "Fill in the check",
+      "fillTitle": "Check of {step}",
+      "fillIntro": "Answer every question. Each photo is checked once it is added. Send it when all of them are there.",
       "choose": "Choose",
       "range": "Between {min} and {max}",
       "atLeast": "At least {min}",
       "atMost": "At most {max}",
       "photoHint": "One clear photo of what the item asks for.",
-      "submit": "Submit for sign-off",
-      "submitted": "Quality check submitted.",
+      "submit": "Send for sign-off",
+      "submitted": "The check is sent for its sign-off.",
       "answerMissing": "Answer this item.",
       "numberWrong": "Enter a number in the range shown.",
       "photoMissing": "Add a photo, and wait until it is checked.",
@@ -11029,10 +11031,34 @@
       "sendBackSubmit": "Send back",
       "signedOff": "Quality check signed off.",
       "sentBack": "Quality check sent back.",
-      "ownCheck": "You submitted this check, so a colleague signs it off.",
+      "ownCheck": "You filled in this check, so someone else signs it off.",
       "earlier": "Earlier checks",
       "answers": "Answers",
-      "photoAdded": "A photo was added. The project manager can open it."
+      "photoAdded": "A photo was added. The project manager can open it.",
+      "emptyTitle": "No quality checks",
+      "checkOf": "{step}: the check",
+      "neverFilled": "This check was never filled in.",
+      "notFilled": "{count, plural, one {Not filled in yet. It has # question.} other {Not filled in yet. It has # questions.}}",
+      "fillAgain": "Fill it in again",
+      "notAnswered": "Not answered",
+      "signAndClose": "Sign off and close step",
+      "signedAndClosed": "Signed off. {step} is done.",
+      "ask": {
+        "signTitle": "Sign off the check of {step}?",
+        "signDetail": "It is recorded under your name and cannot be taken back.",
+        "closes": "The step {step} is done with this, and the next one can start.",
+        "stillPapers": "The step {step} stays open, because it still needs: {papers}.",
+        "stillOpen": "The step {step} is marked done on its own.",
+        "backTitle": "Send this check back to {name}?",
+        "backDetail": "They see your words and fill in the check again.",
+        "backHelper": "Name the answer or the photo."
+      },
+      "needs": {
+        "papers": "Signed off. The step still needs: {papers}.",
+        "earlier_step": "Signed off. An earlier step is still open, so this one stays open.",
+        "project": "Signed off. The project is not in progress, so the step stays open.",
+        "permission": "Signed off. Someone who works on the project marks the step done."
+      }
     },
     "costs": {
       "intro": "Labour, contractor and other direct charges on this project, newest first. A wrong charge is reversed, never changed.",
@@ -11072,15 +11098,18 @@
       "rateWrong": "Enter a rate above zero, such as 850 or 850.50.",
       "contractorMissing": "Choose the contractor.",
       "reverse": "Reverse",
-      "reverseTitle": "Reverse this charge",
-      "reverseIntro": "A reversal line takes the charge back. Both stay on record.",
-      "reverseNote": "Why it is reversed",
+      "reverseTitle": "Take this charge back?",
+      "reverseIntro": "{charge}, {amount}. A second line takes it out of the total. Both lines stay on record.",
+      "reverseNote": "Why is it taken back? (optional)",
       "reverseCharge": "Reverse charge",
       "reversedToast": "Charge reversed.",
-      "cut": "Showing the newest {shown} of {count} charges. The total covers every charge."
+      "cut": "Showing the newest {shown} of {count} charges. The total covers every charge.",
+      "title": "Charges on this project",
+      "kindOf": "{kind}, {name}",
+      "reverseNamed": "Reverse: {charge}, {amount}"
     },
     "survey": {
-      "empty": "No survey yet. The engineer fills it in on the field app at the site.",
+      "empty": "The engineer fills it in on the field app at the site.",
       "states": {
         "open": "Being filled in",
         "submitted": "Submitted"
@@ -11097,7 +11126,10 @@
       "photoNumber": "Photo {number}",
       "sitePhoto": "Counts as a site photo",
       "openPhoto": "Open photo",
-      "photoNotYours": "Taken by someone else"
+      "photoNotYours": "Taken by someone else",
+      "emptyTitle": "No survey yet",
+      "photoAlt": "Site photo {number} of {count}",
+      "photosNotYours": "{count, plural, one {# more photo was taken by someone else.} other {# more photos were taken by someone else.}}"
     },
     "signature": {
       "signedBy": "Signed by {signer} on {date}, recorded by {name}",
@@ -11122,7 +11154,11 @@
         "serial": "Serial number",
         "from": "Warranty from",
         "until": "Warranty until",
-        "notRecorded": "Not recorded yet"
+        "notRecorded": "Not recorded yet",
+        "since": {
+          "handover": "From the handover day, {date}",
+          "delivery": "From the delivery day. Handed over on {date}"
+        }
       },
       "kit": {
         "title": "Handover kit",
@@ -11147,7 +11183,7 @@
         "kitNotSent": "The kit did not reach the customer on WhatsApp. Open it to share it another way."
       },
       "cmc": {
-        "title": "Maintenance contract (CMC)",
+        "title": "Maintenance contract",
         "state": "Status",
         "states": {
           "active": "Running",
@@ -11161,7 +11197,9 @@
         "years": "{count, plural, one {# year} other {# years}}",
         "renew": "Renew",
         "renewed": "The maintenance contract was renewed."
-      }
+      },
+      "signedTitle": "Signed by the customer",
+      "notYetTitle": "Not handed over yet"
     },
     "cmc": {
       "title": "CMC register",
@@ -11607,6 +11645,166 @@
       "signOffQc": {
         "title": "Sign off the quality check?",
         "detail": "It is recorded under your name, and the project moves on to the net meter."
+      }
+    },
+    "papers": {
+      "now": "Needed now",
+      "nowNone": "This step needs no other paper.",
+      "nowEnded": "No step is left, so nothing more is needed.",
+      "giver": {
+        "customer": "The customer gives it.",
+        "engineer": "The engineer adds it from the site.",
+        "company": "It comes from the electricity company."
+      },
+      "laterFrom": "{step}. {who}",
+      "file": "File it",
+      "fileNamed": "File it: {paper}",
+      "fileAnother": "File another paper",
+      "askFor": "Ask on WhatsApp for {step}",
+      "asked": "Asked on {date}.",
+      "askTomorrow": "You can ask again tomorrow.",
+      "toFile": "{count, plural, one {# paper of this project waits to be checked} other {# papers of this project wait to be checked}}",
+      "check": "Check",
+      "filed": "Filed",
+      "filedNone": "No paper is filed yet.",
+      "filedOn": "Filed on {date}.",
+      "filedBy": "Filed on {date} by {name}.",
+      "lastFour": "Its number ends in {digits}.",
+      "ofCustomer": "It belongs to the customer, and counts here too.",
+      "unseen": "It is filed. You do not have access to open it.",
+      "open": "Open",
+      "openNamed": "Open: {paper}",
+      "moreFor": "More for {paper}",
+      "takeOff": "Take off this project",
+      "later": "Needed later",
+      "off": {
+        "title": "Take off: {paper}?",
+        "detail": "It no longer counts as filed. It stays on the customer’s record with your reason, and the right one can then be filed.",
+        "reason": "Why is it taken off?",
+        "reasonHelper": "Say what is wrong with it, such as a photo of another person.",
+        "reasonMissing": "Write why it is taken off.",
+        "confirm": "Take it off",
+        "done": "The paper is taken off."
+      }
+    },
+    "gateSent": {
+      "by": "sent by {name}",
+      "handedIn": "handed in on {date}",
+      "sent": "sent on {date}"
+    },
+    "answer": {
+      "title": "Record the answer of the electricity company",
+      "titlePortal": "Record the answer of the subsidy portal",
+      "tab": "Answer, {name}",
+      "question": "What did the electricity company answer?",
+      "questionPortal": "What did the subsidy portal answer?",
+      "approved": "Approved",
+      "approvedOwn": "You sent these papers, so someone else records an approval.",
+      "returned": "Sent back",
+      "returnedDetail": "The papers are put right and sent again.",
+      "next": {
+        "portal_registration": "The project moves on to the feasibility.",
+        "feasibility": "The project moves on to the agreement.",
+        "net_metering": "The project is handed over, and waits for the subsidy."
+      },
+      "day": "Approved on",
+      "dayHelper": "The day on their letter, as DD-MM-YYYY.",
+      "load": "Load they allow (kW)",
+      "loadHelper": "It is fixed once you record the approval.",
+      "loadSentWith": "The papers were sent with {load} kW. It is fixed once you record the approval.",
+      "reason": "What did they say?",
+      "reasonHelper": "Their words, so that the papers can be put right. Between 3 and 300 characters.",
+      "paperMissing": "Not filed yet: {papers}",
+      "paperMissingDetail": "File it first. The approval is recorded once every paper of this step is here.",
+      "seePapers": "See the papers",
+      "saveApproved": "Record the approval",
+      "saveReturned": "Record the return",
+      "approvedDone": "The approval is recorded. The project moved on.",
+      "returnedDone": "It is recorded that the papers came back.",
+      "wrong": {
+        "day": "Enter the day as DD-MM-YYYY.",
+        "future": "The day cannot be later than today.",
+        "load": "Enter the load in kW, such as 3 or 5.5.",
+        "loadDiffers": "The papers were sent with {load} kW. For another load, record that the papers came back, change the load and send them again.",
+        "reason": "Write what they said, at least 3 characters."
+      }
+    },
+    "send": {
+      "title": "Send the papers to the electricity company",
+      "titlePortal": "Send the papers to the subsidy portal",
+      "tab": "Send for approval, {name}",
+      "subtitle": "{gate} for {name}",
+      "cameBack": "They came back last time: {reason}",
+      "papers": "Papers of this approval",
+      "noPapers": "This approval asks for no papers.",
+      "notFiled": "Not filed yet",
+      "openPapers": "Open the papers",
+      "part": {
+        "papers": "The papers are complete",
+        "pack": "Look at the pack",
+        "day": "Hand it in, then record the day",
+        "dayPortal": "Enter it on the portal, then record the day"
+      },
+      "filedOf": "{filed} of {total} filed",
+      "day": "Handed in on",
+      "dayPortal": "Entered on",
+      "dayHelper": "As DD-MM-YYYY. Someone other than you records the answer when it comes.",
+      "papersFirst": "{count, plural, one {# paper is not filed yet. File it first, then send.} other {# papers are not filed yet. File them first, then send.}}",
+      "save": "Send for approval",
+      "saveAgain": "Send again",
+      "done": "Recorded as sent. The answer is recorded when it comes.",
+      "wrong": {
+        "day": "Enter the day as DD-MM-YYYY.",
+        "future": "The day cannot be later than today."
+      },
+      "packs": "What was sent",
+      "packsIntro": "The papers of each approval, in one file.",
+      "noneTitle": "Nothing has been sent yet",
+      "none": "The pack of each approval stands here once its papers are sent."
+    },
+    "details": {
+      "title": "On the portal and the bill",
+      "tab": "Portal details, {name}",
+      "done": "Details saved."
+    },
+    "people": {
+      "title": "People on the project",
+      "tab": "People, {name}",
+      "intro": "{name}. Each person sees the project in their own list.",
+      "manager": "Project manager",
+      "nobody": "Nobody yet",
+      "find": "Find a person",
+      "findHelper": "By name. Engineers stand first.",
+      "on": "Who works on it",
+      "someone": "Someone",
+      "about": "{role}, on {count, plural, =0 {no other project} one {# project} other {# projects}}.",
+      "away": "Away on {date}, the day of the next visit.",
+      "none": "Nobody of the company has this name.",
+      "more": "More people match. Type a name to find them.",
+      "save": "Save people",
+      "done": "People saved."
+    },
+    "missing": {
+      "title": "This project is not here",
+      "body": "It may have been removed, or it may not be one you can open.",
+      "back": "Back to Projects"
+    },
+    "unavailable": {
+      "notYours": {
+        "title": "You cannot change this",
+        "message": "A project manager does this. Go back to the project to see where it stands."
+      },
+      "noAnswer": {
+        "title": "No answer is waited for",
+        "message": "The papers are not with anyone now, or their answer is already recorded."
+      },
+      "noApprovals": {
+        "title": "Nothing to send here",
+        "message": "Only a rooftop under PM Surya Ghar has approvals, once its subsidy steps have started."
+      },
+      "ended": {
+        "title": "This project has ended",
+        "message": "Its details can no longer change."
       }
     }
   },
@@ -12808,7 +13006,26 @@
       "costsTab": {
         "title": "This job's figures",
         "intro": "The figures of this project's order with every project of it, as Job costs shows them.",
-        "open": "Open the job sheet"
+        "open": "Open the job sheet",
+        "severalProjects": "These figures are of the whole order, which has {count} projects.",
+        "byKind": "Cost by kind",
+        "byKindSummary": "All costs together come to {amount}.",
+        "kind": "Kind",
+        "amount": "Cost",
+        "noCost": "No cost is recorded yet.",
+        "noBudget": "No budget is set for the material",
+        "onBudget": "The material is exactly on its budget",
+        "underBudget": "The material is {amount} under its budget",
+        "overBudget": "The material is {amount} over its budget",
+        "cost": "Cost so far",
+        "revenue": "Revenue",
+        "withoutGst": "Without GST",
+        "noRevenue": "Nothing has been billed yet",
+        "profit": "Profit so far",
+        "loss": "Loss so far",
+        "noShare": "Measured once there is revenue",
+        "profitShare": "{share} of the revenue",
+        "lossShare": "{share} of the revenue lost"
       }
     }
   },
@@ -15006,7 +15223,9 @@
     "prepared": "The pack is being prepared.",
     "preparePack": "Prepare the pack",
     "openPack": "Open the pack",
-    "prepareAgain": "Prepare again"
+    "prepareAgain": "Prepare again",
+    "reading": "The packs are loading.",
+    "earlier": "Earlier packs"
   },
   "incentives": {
     "title": "Incentives",

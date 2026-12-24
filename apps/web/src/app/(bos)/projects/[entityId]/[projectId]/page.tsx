@@ -30,7 +30,13 @@ import { Directions, ProjectBeside } from '../../../../../components/projects/pr
 import { ProjectLine } from '../../../../../components/projects/project-line';
 import { ProjectMore } from '../../../../../components/projects/project-more';
 import { ReadFailed } from '../../../../../components/projects/read-failed';
+import { ChecksTab } from '../../../../../components/projects/checks-tab';
+import { CostsTab } from '../../../../../components/projects/costs-tab';
+import { HandoverTab } from '../../../../../components/projects/handover-tab';
+import { PapersTab } from '../../../../../components/projects/papers-tab';
 import { StepsTab } from '../../../../../components/projects/steps-tab';
+import { SurveyTab } from '../../../../../components/projects/survey-tab';
+import { JobCostsTabSummary } from '../../../../../components/finance/job-costs-tab-summary';
 import { Page } from '../../../../../components/shell/page';
 import { companyNames } from '../../../../../screens/access';
 import { PROJECT_ORDER_CANCELLED_REASON } from '../../../../../screens/contract-values';
@@ -127,6 +133,7 @@ export default async function ProjectPage({
     row,
     visits: valueOf(visits),
     papers: valueOf(papers),
+    papersRead: papers,
     subsidy: subsidyView,
     move: inBand ? undefined : move,
   };
@@ -234,6 +241,8 @@ interface Shown {
   row: ProjectBoardRowDto | null | undefined;
   visits: ProjectVisitsDto | undefined;
   papers: ProjectPapersDto | undefined;
+  /** The same read as it came, for the tab to say why it is not here. */
+  papersRead: ActionResult<ProjectPapersDto>;
   subsidy: SubsidyViewDto | undefined;
   /** The step's own move, where the band does not hold it. */
   move: ProjectMove | undefined;
@@ -354,7 +363,7 @@ type BodyProps = Shown & {
 
 /** The open tab's content, read as the tab opens. */
 async function TabBody({ tab, survey, subsidyFailed, ...shown }: BodyProps) {
-  const { ref, view, rights, me } = shown;
+  const { ref, view, rights, name } = shown;
   const { project } = view;
   switch (tab) {
     case 'steps': {
@@ -372,7 +381,121 @@ async function TabBody({ tab, survey, subsidyFailed, ...shown }: BodyProps) {
         />
       );
     }
-    default:
-      return null;
+    case 'survey': {
+      const read = survey ?? (await getProjectSurvey(ref));
+      return read.ok ? <SurveyTab view={read.data} /> : <ReadFailed failure={firstFailure(read)} />;
+    }
+    case 'papers':
+      return <Papers {...shown} />;
+    case 'checks':
+      return <Checks {...shown} />;
+    case 'costs':
+      return <Costs {...shown} />;
+    case 'handover': {
+      const [handover, signature] = await Promise.all([
+        getProjectHandover(ref),
+        getHandoverSignature(ref),
+      ]);
+      return handover.ok ? (
+        <HandoverTab
+          key={handover.data.handover?.id ?? 'before'}
+          initial={handover.data}
+          signature={valueOf(signature)}
+          name={name}
+          canOpenKit={rights.readsAnyCustomer}
+          manages={rights.manages}
+        />
+      ) : (
+        <ReadFailed failure={firstFailure(handover)} />
+      );
+    }
   }
+}
+
+/** A file's limits, from the one table the upload itself is checked by. */
+function limitOf(purpose: 'customer_document' | 'qc_photo') {
+  const found = UPLOAD_LIMITS[purpose];
+  if (found === undefined) throw new Error(`no upload limits for ${purpose}`);
+  return { contentTypes: [...found.contentTypes], maxBytes: found.maxBytes };
+}
+
+async function Papers({ view, rights, papersRead }: Shown) {
+  if (!papersRead.ok) return <ReadFailed failure={firstFailure(papersRead)} />;
+  const { project } = view;
+  return (
+    <PapersTab
+      papers={papersRead.data}
+      customer={view.customerName}
+      flow={project.flow}
+      steps={project.milestones.map(({ key, title, position }) => ({ key, title, position }))}
+      canAsk={rights.writes && (project.state === 'active' || project.state === 'on_hold')}
+      canFile={rights.files}
+      limit={limitOf('customer_document')}
+    />
+  );
+}
+
+async function Checks({ ref, view, rights, me, papers }: Shown) {
+  const qc = await getProjectQc(ref);
+  if (!qc.ok) return <ReadFailed failure={firstFailure(qc)} />;
+  const photoIds = qc.data.steps.flatMap((step) =>
+    step.inspections.flatMap((inspection) =>
+      inspection.answers.flatMap((answer) => (Array.isArray(answer.value) ? answer.value : [])),
+    ),
+  );
+  const captures =
+    photoIds.length === 0
+      ? undefined
+      : valueOf(
+          await getPhotoCaptures({ entityId: ref.entityId, fileIds: photoIds.slice(0, 200) }),
+        );
+  const { project } = view;
+  const going = project.state === 'active';
+  const open = going ? project.milestones.find((m) => m.state === 'open') : undefined;
+  return (
+    <ChecksTab
+      entityId={ref.entityId}
+      projectId={ref.projectId}
+      qc={qc.data}
+      rights={{
+        me,
+        fills: rights.writes && going,
+        signs: rights.signs,
+        readsAllPhotos: rights.readsCompany,
+      }}
+      openStep={
+        open === undefined || papers === undefined
+          ? undefined
+          : {
+              key: open.key,
+              missingPapers: papers.neededNow.map((need) => need.requirementKey),
+              closes: rights.writes,
+            }
+      }
+      uploadLimit={limitOf('qc_photo')}
+      captures={Object.fromEntries((captures?.captures ?? []).map((c) => [c.fileId, c.capture]))}
+    />
+  );
+}
+
+async function Costs({ ref, view, rights }: Shown) {
+  const [costs, contractors] = await Promise.all([
+    getProjectCosts(ref),
+    rights.writesCosts ? listContractors({ entityId: ref.entityId }) : undefined,
+  ]);
+  if (!costs.ok) return <ReadFailed failure={firstFailure(costs)} />;
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      {rights.readsMoney ? (
+        <JobCostsTabSummary entityId={ref.entityId} orderId={view.project.salesOrderId} />
+      ) : null}
+      <CostsTab
+        entityId={ref.entityId}
+        projectId={ref.projectId}
+        costs={costs.data}
+        contractors={valueOf(contractors)?.contractors ?? []}
+        canWrite={rights.writesCosts}
+      />
+    </div>
+  );
 }

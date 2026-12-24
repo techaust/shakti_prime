@@ -23,12 +23,14 @@ export function RenewContract({
   contract,
   name,
   label,
+  onDone,
   ...look
 }: {
   contract: { id: string; entityId: number; endsOn: string; state: CmcState };
   /** The customer it is with. */
   name: string;
   label?: string;
+  onDone?: (renewed: RenewedCmcDto) => void;
 } & Pick<ButtonProps, 'size' | 'variant'>) {
   const t = useTranslations('projects.contractsView.ask');
   const words = useTranslations('projects.cmc');
@@ -38,6 +40,7 @@ export function RenewContract({
       {...look}
       label={label}
       action={renewCmc}
+      onDone={onDone}
       input={() => ({ entityId: contract.entityId, cmcId: contract.id, years: Number(years) })}
       title={t('title', { name })}
       detail={words(contract.state === 'expired' ? 'renew.introExpired' : 'renew.introDue', {
