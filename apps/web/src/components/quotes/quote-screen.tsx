@@ -1,40 +1,39 @@
 'use client';
 
 import type { LineAvailabilityDto, QuoteDto } from '@shakti/contracts';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  StatusBadge,
-  Textarea,
-  toast,
-} from '@shakti/ui';
+import { Button, StatusBadge, toast } from '@shakti/ui';
+import { Facts } from '@shakti/ui/facts';
+import { MessagesIcon, QuotesIcon } from '@shakti/ui/icons';
+import type { MoreItem } from '@shakti/ui/more-menu';
+import { NoticeBand } from '@shakti/ui/notice-band';
+import { Question } from '@shakti/ui/question';
+import { Section } from '@shakti/ui/section';
+import { WaitBand } from '@shakti/ui/wait-band';
+import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { getQuote, requoteQuote, withdrawQuote } from '../../actions/quotes';
 import { customerHref } from '../../screens/customers';
-import { formatDate, formatDateTime } from '../../screens/format';
+import { formatDate, formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
+import { quoteBand, quoteEvents } from '../../screens/quote-record';
 import { QUOTE_STATE_TONE, quoteHref } from '../../screens/quotes';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { useOpenFile } from '../files/use-open-file';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
-import { formText } from '../screens/form-data';
+import { LinesWithTotals } from '../sales-builder/lines';
+import { Happened } from '../sales-lists/happened';
+import { moreButton, useRefusal } from '../sales-lists/use-refusal';
+import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
-import { QuoteLinesTable, QuoteTotals } from './quote-tables';
+import { PageMore } from '../shell/page-more';
 
-// The signed copy's uploader is loaded only when someone records an acceptance.
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
+// The signed copy's uploader is loaded only when someone records an acceptance.
 const AcceptDialog = dynamic(() => import('./accept-dialog').then((m) => m.AcceptDialog));
 // The send dialog, with its WhatsApp check, is loaded only when someone sends the quote.
 const SendDialog = dynamic(() => import('./send-dialog').then((m) => m.SendDialog));
@@ -43,20 +42,13 @@ const SendDialog = dynamic(() => import('./send-dialog').then((m) => m.SendDialo
 const PDF_POLL_MS = 3_000;
 const PDF_POLL_TRIES = 20;
 
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-text-muted text-sm">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
-  );
-}
+type Asking = 'send' | 'accept' | 'requote' | 'withdraw';
 
 /**
- * The quote page (docs/03-roadmap-appendix/phase1.md §7.3): the quote as it was made, its document once the
- * render worker has printed it (the page asks again every few seconds until then), and the moves
- * the caller may make: send it (by WhatsApp or handed over and recorded, phase2.md §7.1), re-quote
- * it at today's prices, or withdraw it; an accepted quote shows how it was accepted.
+ * The page of one quote (docs/03-roadmap-appendix/phase1.md §7.3): who it is for, what it waits for
+ * and how much, in that order. The one main button is the step its state allows the caller: send it,
+ * record the acceptance, quote again once it ran out, or open what it became. The document is made
+ * by the render worker, so the page asks again every few seconds until it is there.
  */
 export function QuoteScreen({
   initial,
@@ -64,27 +56,30 @@ export function QuoteScreen({
   company,
   placeOfSupply,
   acceptLimit,
+  chatHref,
 }: {
   initial: QuoteDto;
-  /** H2: each line's availability, as the reader may see it. */
+  /** H2: each line's stock, as the reader may see it. */
   availability?: LineAvailabilityDto | undefined;
   company: string;
   /** The state of supply in words, as the quotation prints it. */
   placeOfSupply: string;
   /** The limits of a signed copy, for a caller who may record an acceptance. */
   acceptLimit?: UploadLimitView;
+  /** The customer's WhatsApp chat, for someone who may answer it. */
+  chatHref?: Route | undefined;
 }) {
   const t = useTranslations('quotes');
+  const orders = useTranslations('orders');
+  const common = useTranslations('common');
   const router = useRouter();
   const [quote, setQuote] = useState(initial);
   const [tries, setTries] = useState(0);
-  const [withdrawing, setWithdrawing] = useState(false);
-  const [accepting, setAccepting] = useState(false);
-  const [sending, setSending] = useState(false);
-  const orders = useTranslations('orders');
-  const common = useTranslations('common');
-  const requote = useCommand(requoteQuote);
+  const [asking, setAsking] = useState<Asking | undefined>();
   const pdf = useOpenFile();
+  const close = () => {
+    setAsking(undefined);
+  };
 
   // Until the document is attached, read the quote again every few seconds.
   const waiting = quote.pdfFileId === null && quote.state === 'draft';
@@ -106,277 +101,421 @@ export function QuoteScreen({
     };
   }, [waiting, tries, quote.entityId, quote.id]);
 
-  const failure = requote.failure ?? pdf.failure;
+  const mayAccept = quote.canAccept && acceptLimit !== undefined;
+  const ask = (what: Asking, label: string) => (
+    <Button
+      onClick={() => {
+        setAsking(what);
+      }}
+    >
+      {label}
+    </Button>
+  );
+  const goTo = (href: Route, label: string) => (
+    <Button asChild>
+      <Link href={href}>{label}</Link>
+    </Button>
+  );
+  /** The one main button, by the state of the quote and what the caller may do. */
+  const primary = (): ReactNode => {
+    if (quote.canSend) return ask('send', t('page.send'));
+    if (mayAccept) return ask('accept', orders('accept.open'));
+    if (quote.state === 'expired' && quote.canRequote) return ask('requote', t('page.requote'));
+    if (quote.orderId !== null) {
+      return goTo(orderHref(quote.entityId, quote.orderId), t('page.openOrder'));
+    }
+    if (quote.supersededById !== null) {
+      return goTo(quoteHref(quote.entityId, quote.supersededById), t('page.openNewer'));
+    }
+    return null;
+  };
+  const more: MoreItem[] = [
+    ...(quote.canRequote && quote.state !== 'expired'
+      ? [
+          {
+            id: 'requote',
+            label: t('page.requote'),
+            onSelect: () => {
+              setAsking('requote');
+            },
+          },
+        ]
+      : []),
+    ...(quote.canWithdraw
+      ? [
+          {
+            id: 'withdraw',
+            label: t('page.withdraw'),
+            serious: true,
+            onSelect: () => {
+              setAsking('withdraw');
+            },
+          },
+        ]
+      : []),
+  ];
+  const moreLabel = t('page.more', { number: quote.quoteNo });
+  const { pdfFileId } = quote;
+
   return (
     <Page
       width="detail"
-      title={quote.quoteNo}
-      description={
-        <span className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={QUOTE_STATE_TONE[quote.state]}>
-            {t(`state.${quote.state}`)}
-          </StatusBadge>
-          <Link
-            href={customerHref(quote.accountId, quote.entityId)}
-            className="text-accent-text hover:underline"
+      back={{ href: '/quotes', label: t('list.title') }}
+      title={quote.customerName}
+      badge={
+        <StatusBadge tone={QUOTE_STATE_TONE[quote.state]}>{t(`state.${quote.state}`)}</StatusBadge>
+      }
+      description={t(quote.createdByName === null ? 'page.aboutNobody' : 'page.about', {
+        number: quote.quoteNo,
+        day: formatDate(quote.createdAt),
+        company,
+        name: quote.createdByName ?? '',
+      })}
+      primary={primary()}
+      secondary={
+        pdfFileId === null ? null : (
+          <Button
+            variant="secondary"
+            pending={pdf.opening}
+            onClick={() => {
+              pdf.open(pdfFileId);
+            }}
           >
-            {quote.customerName}
-          </Link>
-        </span>
-      }
-      actions={
-        <>
-          <Button asChild variant="secondary">
-            <Link href="/quotes">{t('page.back')}</Link>
+            <QuotesIcon aria-hidden />
+            {t('page.open')}
           </Button>
-          {quote.canWithdraw ? (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setWithdrawing(true);
-              }}
-            >
-              {t('page.withdraw')}
-            </Button>
-          ) : null}
-          {quote.canRequote ? (
-            <Button
-              variant={quote.state === 'expired' ? 'primary' : 'secondary'}
-              pending={requote.pending}
-              onClick={() => {
-                requote.run({ entityId: quote.entityId, quoteId: quote.id }, (next) => {
-                  toast.success(t('page.requoted', { number: next.quoteNo }));
-                  router.push(quoteHref(next.entityId, next.id));
-                });
-              }}
-            >
-              {t('page.requote')}
-            </Button>
-          ) : null}
-          {quote.canAccept && acceptLimit !== undefined ? (
-            <Button
-              onClick={() => {
-                setAccepting(true);
-              }}
-            >
-              {orders('accept.open')}
-            </Button>
-          ) : null}
-          {quote.canSend ? (
-            <Button
-              onClick={() => {
-                setSending(true);
-              }}
-            >
-              {t('page.send')}
-            </Button>
-          ) : null}
-        </>
+        )
       }
+      more={more.length === 0 ? null : <PageMore label={moreLabel} items={more} />}
     >
-      <FailureMessage failure={failure} />
-      {quote.state === 'expired' ? (
-        <p role="note" className="text-text-muted">
-          {t('page.expiredNote')}
-        </p>
-      ) : null}
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Detail label={t('page.company')}>{company}</Detail>
-        <Detail label={t('page.madeOn')}>
-          <time dateTime={quote.createdAt}>{formatDateTime(quote.createdAt)}</time>
-        </Detail>
-        <Detail label={t('page.madeBy')}>{quote.createdByName ?? ''}</Detail>
-        <Detail label={t('page.validUntil')}>
-          <time dateTime={quote.validUntil}>{formatDate(quote.validUntil)}</time>
-        </Detail>
-        {quote.tierName === null ? null : <Detail label={t('page.tier')}>{quote.tierName}</Detail>}
-        <Detail label={t('page.placeOfSupply')}>{placeOfSupply}</Detail>
-        <Detail label={t('page.scheme')}>{t(`builder.schemes.${quote.scheme}`)}</Detail>
-        {quote.supersedesId === null ? null : (
-          <Detail label={t('page.replaces')}>
-            <Link
-              href={quoteHref(quote.entityId, quote.supersedesId)}
-              className="text-accent-text hover:underline"
-            >
-              {quote.supersedesNo ?? ''}
-            </Link>
-          </Detail>
-        )}
-        {quote.supersededById === null ? null : (
-          <Detail label={t('page.replacedBy')}>
-            <Link
-              href={quoteHref(quote.entityId, quote.supersededById)}
-              className="text-accent-text hover:underline"
-            >
-              {quote.supersededByNo ?? ''}
-            </Link>
-          </Detail>
-        )}
-        {quote.withdrawnReason === null ? null : (
-          <Detail label={t('page.withdrawnBecause')}>{quote.withdrawnReason}</Detail>
-        )}
-        {quote.withdrawnForId === null ? null : (
-          <Detail label={t('page.withdrawnFor')}>
-            <Link
-              href={quoteHref(quote.entityId, quote.withdrawnForId)}
-              className="text-accent-text hover:underline"
-            >
-              {quote.withdrawnForNo ?? ''}
-            </Link>
-          </Detail>
-        )}
-        {quote.acceptedVia === null ? null : (
-          <Detail label={t('page.acceptedVia')}>
-            {t(`page.acceptedHow.${quote.acceptedVia}`)}
-          </Detail>
-        )}
-        {quote.orderId === null ? null : (
-          <Detail label={orders('accept.order')}>
-            <Link
-              href={orderHref(quote.entityId, quote.orderId)}
-              className="text-accent-text tabular-nums hover:underline"
-            >
-              {quote.orderNo ?? ''}
-            </Link>
-          </Detail>
-        )}
-      </dl>
-      {quote.canAccept && acceptLimit !== undefined ? (
-        <p className="text-text-muted text-sm">{orders('accept.pageIntro')}</p>
-      ) : null}
-
-      <section aria-labelledby="quote-document" className="flex flex-col gap-2">
-        <h2 id="quote-document" className="text-h3">
-          {t('page.pdfHeading')}
-        </h2>
-        {quote.pdfFileId !== null ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p role="status">{t('page.pdfReady')}</p>
-            <Button
-              variant="secondary"
-              pending={pdf.opening}
-              onClick={() => {
-                if (quote.pdfFileId !== null) pdf.open(quote.pdfFileId);
-              }}
-            >
-              {t('page.open')}
-            </Button>
-          </div>
-        ) : waiting ? (
-          <p role="status" className="text-text-muted">
-            {tries >= PDF_POLL_TRIES ? t('page.pdfLate') : t('page.pdfWaiting')}
-          </p>
-        ) : null}
-        {quote.canSend ? <p className="text-text-muted text-sm">{t('page.sendIntro')}</p> : null}
-        {quote.canRequote ? (
-          <>
-            <p className="text-text-muted text-sm">{t('page.requoteIntro')}</p>
+      <FailureMessage failure={pdf.failure} />
+      <Standing quote={quote} late={tries >= PDF_POLL_TRIES} mayAccept={mayAccept} />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+        <div className="flex min-w-0 flex-col gap-7">
+          <Section title={t('page.items')}>
+            <LinesWithTotals
+              lines={quote.lines}
+              totals={quote.totals}
+              supplyKind={quote.supplyKind}
+              caption={t('page.items')}
+              availability={availability}
+            />
+          </Section>
+          {quote.canRequote ? (
             <PaperGaps paper={{ paper: 'quote', entityId: quote.entityId }} />
-          </>
-        ) : null}
-      </section>
+          ) : null}
+          <WhatHappened quote={quote} />
+        </div>
+        {/* The total comes first for the eye on a phone too. */}
+        <aside
+          aria-label={t('page.atAGlance')}
+          className="flex min-w-0 flex-col gap-6 max-lg:order-first"
+        >
+          <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
+            <p className="flex flex-col">
+              <span className="text-text-muted">{t('page.withGst')}</span>
+              <span className="text-figure tabular-nums">
+                {formatRupees(quote.totals.grandTotal)}
+              </span>
+            </p>
+            <Facts
+              items={[
+                {
+                  id: 'validUntil',
+                  label: t('page.validUntil'),
+                  value: formatDate(quote.validUntil),
+                  numeric: true,
+                },
+                ...(quote.tierName === null
+                  ? []
+                  : [{ id: 'tier', label: t('page.tier'), value: quote.tierName }]),
+                {
+                  id: 'scheme',
+                  label: t('page.scheme'),
+                  value: t(`builder.schemes.${quote.scheme}`),
+                },
+                { id: 'supply', label: t('page.placeOfSupply'), value: placeOfSupply },
+              ]}
+            />
+          </div>
+          <Section title={t('page.customer')}>
+            <Link
+              href={customerHref(quote.accountId, quote.entityId)}
+              className="text-accent-text max-md:min-h-control-phone inline-flex items-center self-start font-medium underline-offset-4 hover:underline"
+            >
+              {quote.customerName}
+            </Link>
+            {chatHref === undefined ? null : (
+              <Button asChild variant="secondary" size="sm" className="self-start">
+                <Link href={chatHref}>
+                  <MessagesIcon aria-hidden />
+                  {t('page.message')}
+                </Link>
+              </Button>
+            )}
+          </Section>
+        </aside>
+      </div>
 
-      <QuoteLinesTable
-        lines={quote.lines}
-        caption={t('page.linesCaption')}
-        availability={availability}
-      />
-      <QuoteTotals totals={quote.totals} supplyKind={quote.supplyKind} />
-
-      {accepting && acceptLimit !== undefined ? (
+      {asking === 'accept' && acceptLimit !== undefined ? (
         <AcceptDialog
           quote={quote}
           limit={acceptLimit}
           closeLabel={common('close')}
-          onCancel={() => {
-            setAccepting(false);
-          }}
+          onCancel={close}
           onDone={(accepted) => {
-            setAccepting(false);
+            close();
             setQuote(accepted);
             toast.success(orders('accept.done', { number: accepted.orderNo ?? '' }));
           }}
         />
       ) : null}
-      {sending ? (
+      {asking === 'send' ? (
         <SendDialog
           quote={quote}
           closeLabel={common('close')}
-          onCancel={() => {
-            setSending(false);
-          }}
+          onCancel={close}
           onDone={(sent, channel) => {
-            setSending(false);
+            close();
             setQuote(sent);
             toast.success(channel === 'whatsapp' ? t('page.sentWhatsApp') : t('page.sent'));
           }}
         />
       ) : null}
-      {withdrawing ? (
-        <WithdrawDialog
-          quote={quote}
-          onCancel={() => {
-            setWithdrawing(false);
-          }}
-          onDone={(withdrawn) => {
-            setWithdrawing(false);
-            setQuote(withdrawn);
-            toast.success(t('page.withdrawn'));
-          }}
-        />
-      ) : null}
+      <RequoteQuestion
+        quote={quote}
+        open={asking === 'requote'}
+        moreLabel={moreLabel}
+        onClose={close}
+        onDone={(next) => {
+          toast.success(t('page.requoted', { number: next.quoteNo }));
+          router.push(quoteHref(next.entityId, next.id));
+        }}
+      />
+      <WithdrawQuestion
+        quote={quote}
+        open={asking === 'withdraw'}
+        moreLabel={moreLabel}
+        onClose={close}
+        onDone={(withdrawn) => {
+          close();
+          setQuote(withdrawn);
+          toast.success(t('page.withdrawn'));
+        }}
+      />
     </Page>
   );
 }
 
-function WithdrawDialog({
+/** What the quote waits for and who moves it on; or what became of it. */
+function Standing({
   quote,
-  onCancel,
-  onDone,
+  late,
+  mayAccept,
 }: {
   quote: QuoteDto;
-  onCancel: () => void;
-  onDone: (quote: QuoteDto) => void;
+  late: boolean;
+  mayAccept: boolean;
 }) {
-  const t = useTranslations('quotes.page');
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(withdrawQuote);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const reason = formText(new FormData(e.currentTarget), 'reason').trim();
-    run({ entityId: quote.entityId, quoteId: quote.id, reason }, onDone);
+  const t = useTranslations('quotes.page.band');
+  const how = useTranslations('quotes.page.acceptedHow');
+  const day = formatDate(quote.validUntil);
+  switch (quoteBand(quote, late)) {
+    case 'preparing':
+      return (
+        <div role="status">
+          <WaitBand tone="others" title={t('preparing')} detail={t('preparingDetail')} />
+        </div>
+      );
+    case 'late':
+      return <WaitBand tone="failed" title={t('late')} detail={t('lateDetail')} />;
+    case 'send':
+      return <WaitBand tone="you" title={t('send')} detail={t('until', { day })} />;
+    case 'notSent':
+      return (
+        <WaitBand
+          tone="others"
+          title={t('notSent')}
+          detail={t('until', { day })}
+          who={t('whoSends')}
+        />
+      );
+    case 'answer':
+      return (
+        <WaitBand
+          tone={mayAccept ? 'you' : 'others'}
+          title={t('answer')}
+          detail={
+            <>
+              {t('until', { day })}
+              {mayAccept ? ` ${t('signed')}` : null}
+            </>
+          }
+          {...(mayAccept ? {} : { who: t('whoRecords') })}
+        />
+      );
+    case 'ranOut':
+      return (
+        <WaitBand
+          tone={quote.canRequote ? 'you' : 'others'}
+          title={t('ranOut', { day })}
+          detail={t('ranOutDetail')}
+          {...(quote.canRequote ? {} : { who: t('whoRequotes') })}
+        />
+      );
+    case undefined:
   }
-
+  if (quote.state === 'accepted') {
+    return (
+      <NoticeBand
+        tone="done"
+        title={t('accepted')}
+        detail={
+          <>
+            {quote.acceptedVia === null ? null : `${how(quote.acceptedVia)}. `}
+            {quote.orderNo === null ? null : t('acceptedOrder', { number: quote.orderNo })}
+          </>
+        }
+      />
+    );
+  }
   return (
-    <Dialog
-      open
+    <NoticeBand
+      tone="plain"
+      title={t(quote.state === 'superseded' ? 'superseded' : 'withdrawn')}
+      detail={
+        quote.state === 'superseded'
+          ? t('supersededBy', { number: quote.supersededByNo ?? '' })
+          : (quote.withdrawnReason ?? t('withdrawnFor', { number: quote.withdrawnForNo ?? '' }))
+      }
+    />
+  );
+}
+
+/** The quote's own dates in words, the newest first. */
+function WhatHappened({ quote }: { quote: QuoteDto }) {
+  const t = useTranslations('quotes.page.happened');
+  const how = useTranslations('quotes.page.acceptedHow');
+  const to = (id: string | null, number: string | null) =>
+    id === null ? null : (
+      <Link
+        href={quoteHref(quote.entityId, id)}
+        className="text-accent-text tabular-nums underline-offset-4 hover:underline"
+      >
+        {number}
+      </Link>
+    );
+  const text = (what: ReturnType<typeof quoteEvents>[number]['what']): ReactNode => {
+    switch (what) {
+      case 'made':
+        return (
+          <>
+            {quote.createdByName === null ? t('made') : t('madeBy', { name: quote.createdByName })}
+            {quote.supersedesId === null ? null : (
+              <>
+                {' '}
+                {t('inPlaceOf')} {to(quote.supersedesId, quote.supersedesNo)}
+              </>
+            )}
+          </>
+        );
+      case 'accepted':
+        return quote.acceptedVia === null
+          ? t('accepted')
+          : t('acceptedHow', { how: how(quote.acceptedVia) });
+      case 'superseded':
+        return (
+          <>
+            {t('superseded')} {to(quote.supersededById, quote.supersededByNo)}
+          </>
+        );
+      case 'withdrawnFor':
+        return (
+          <>
+            {t('withdrawnFor')} {to(quote.withdrawnForId, quote.withdrawnForNo)}
+          </>
+        );
+      case 'withdrawn':
+        return quote.withdrawnReason === null
+          ? t('withdrawn')
+          : t('withdrawnBecause', { reason: quote.withdrawnReason });
+      case 'sent':
+      case 'ranOut':
+        return t(what);
+    }
+  };
+  return (
+    <Happened
+      title={t('title')}
+      events={quoteEvents(quote).map(({ what, at }) => ({ key: what, at, text: text(what) }))}
+    />
+  );
+}
+
+interface QuestionOf {
+  quote: QuoteDto;
+  open: boolean;
+  /** The menu the question was asked from, which takes the focus back. */
+  moreLabel: string;
+  onClose: () => void;
+  onDone: (quote: QuoteDto) => void;
+}
+
+/** Quoting again keeps this quote as replaced and prices the same items as they stand today. */
+function RequoteQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf) {
+  const t = useTranslations('quotes.page');
+  const refusal = useRefusal();
+  const { run, pending, failure } = useCommand(requoteQuote);
+  return (
+    <Question
+      open={open}
       onOpenChange={(isOpen) => {
-        if (!isOpen) onCancel();
+        if (!isOpen) onClose();
       }}
-    >
-      <DialogContent closeLabel={common('close')}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>{t('withdrawTitle')}</DialogTitle>
-            <DialogDescription>{t('withdrawIntro')}</DialogDescription>
-          </DialogHeader>
-          <Field id="withdraw-reason" label={t('withdrawReason')} error={fieldError('reason')}>
-            <Textarea name="reason" maxLength={300} rows={3} required />
-          </Field>
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onCancel}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" variant="danger" pending={pending}>
-              {t('submitWithdraw')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      title={t('requoteTitle', { number: quote.quoteNo })}
+      detail={t('requoteIntro')}
+      confirmLabel={t('requote')}
+      keepLabel={t('keepQuote')}
+      pending={pending}
+      error={refusal(failure)}
+      onConfirm={() => {
+        run({ entityId: quote.entityId, quoteId: quote.id }, onDone);
+      }}
+      returnFocusTo={moreButton(moreLabel)}
+      failed={t('questionFailed')}
+    />
+  );
+}
+
+/** A withdrawn quote can no longer be sent or accepted, so it asks why. */
+function WithdrawQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf) {
+  const t = useTranslations('quotes.page');
+  const refusal = useRefusal();
+  const { run, pending, failure } = useCommand(withdrawQuote);
+  return (
+    <Question
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+      title={t('withdrawTitle', { number: quote.quoteNo })}
+      detail={t('withdrawIntro')}
+      confirmLabel={t('submitWithdraw')}
+      keepLabel={t('keepQuote')}
+      serious
+      pending={pending}
+      error={refusal(failure)}
+      reason={{
+        label: t('withdrawReason'),
+        required: true,
+        maxLength: 300,
+        missingText: t('withdrawReasonMissing'),
+      }}
+      onConfirm={(reason) => {
+        run({ entityId: quote.entityId, quoteId: quote.id, reason }, onDone);
+      }}
+      returnFocusTo={moreButton(moreLabel)}
+      failed={t('questionFailed')}
+    />
   );
 }

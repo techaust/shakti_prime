@@ -135,6 +135,8 @@ export const QuoteDto = z
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
     stateChangedAt: z.iso.datetime(),
+    /** When it was sent; null for a draft and for a quote sent before the time was kept. */
+    sentAt: z.iso.datetime().nullable(),
     /** What the caller may do with it now (the commands check again). */
     canSend: z.boolean(),
     canRequote: z.boolean(),

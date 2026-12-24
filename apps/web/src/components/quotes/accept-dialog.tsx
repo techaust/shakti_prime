@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { acceptQuote } from '../../actions/orders';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { formatRupees } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
@@ -104,8 +105,13 @@ export function AcceptDialog({
       <DialogContent closeLabel={closeLabel}>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
-            <DialogTitle>{t('title')}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
+            <DialogTitle>{t('title', { number: quote.quoteNo })}</DialogTitle>
+            <DialogDescription>
+              {t('intro', {
+                name: quote.customerName,
+                total: formatRupees(quote.totals.grandTotal),
+              })}
+            </DialogDescription>
           </DialogHeader>
           <Uploader
             id={`signed-copy-${quote.id}`}

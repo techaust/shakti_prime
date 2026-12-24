@@ -10,9 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@shakti/ui';
+import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { quoteSendOptions, sendQuote } from '../../actions/quotes';
+import { formatDate, formatRupees } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
@@ -96,55 +98,34 @@ export function SendDialog({
       <DialogContent closeLabel={closeLabel}>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
-            <DialogTitle>{t('title')}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
+            <DialogTitle>
+              {t('title', { number: quote.quoteNo, name: quote.customerName })}
+            </DialogTitle>
+            <DialogDescription>
+              {t('intro', {
+                total: formatRupees(quote.totals.grandTotal),
+                day: formatDate(quote.validUntil),
+              })}
+            </DialogDescription>
           </DialogHeader>
-          <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 font-medium">{t('how')}</legend>
-            <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="channel"
-                  value="whatsapp"
-                  className="accent-accent size-4"
-                  checked={channel === 'whatsapp'}
-                  disabled={whatsapp !== 'ready'}
-                  aria-describedby="send-whatsapp-note"
-                  onChange={() => {
-                    setChannel('whatsapp');
-                  }}
-                />
-                {t('whatsapp')}
-              </label>
-              <p
-                id="send-whatsapp-note"
-                role={whatsapp === 'checking' ? 'status' : undefined}
-                className="text-text-muted ps-6 text-sm"
-              >
-                {whatsappNote}
-              </p>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="channel"
-                  value="recorded"
-                  className="accent-accent size-4"
-                  checked={channel === 'recorded'}
-                  aria-describedby="send-recorded-note"
-                  onChange={() => {
-                    setChannel('recorded');
-                  }}
-                />
-                {t('recorded')}
-              </label>
-              <p id="send-recorded-note" className="text-text-muted ps-6 text-sm">
-                {t('recordedHelper')}
-              </p>
-            </div>
-          </fieldset>
+          {/* The answer arrives a moment after the question opens, and is read out then. */}
+          <div aria-live="polite">
+            <RadioField
+              legend={t('how')}
+              name="channel"
+              value={channel}
+              onValueChange={setChannel}
+              options={[
+                {
+                  value: 'whatsapp',
+                  label: t('whatsapp'),
+                  detail: whatsappNote,
+                  disabled: whatsapp !== 'ready',
+                },
+                { value: 'recorded', label: t('recorded'), detail: t('recordedHelper') },
+              ]}
+            />
+          </div>
           <FailureMessage failure={failure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onCancel}>

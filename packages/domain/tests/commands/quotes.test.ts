@@ -808,6 +808,11 @@ describe('sending, withdrawing and re-quoting', () => {
     const quote = await sentQuote();
     const sent = await timesOf(quote.id);
     expect(sent.sent_at).toEqual(sent.state_changed_at);
+    // The quote's page tells the day; a draft has none.
+    const shown = (quoteId: string) =>
+      asPrincipal(lc, (ctx) => getQuote(ctx, { entityId: E, quoteId }));
+    expect((await shown(quote.id)).sentAt).toBe(sent.sent_at?.toISOString());
+    expect((await shown(draft.id)).sentAt).toBeNull();
     // Sending again is refused and leaves the time as it was.
     expect(await failure(lc, sendQuote, { entityId: E, quoteId: quote.id })).toMatchObject({
       code: 'conflict',

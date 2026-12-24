@@ -17,8 +17,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { previewLineAvailability } from '../../actions/reservations';
-import type { ErrorKey } from '../../i18n/types';
 import { formatRupees } from '../../screens/format';
+import { useRefusal } from '../sales-lists/use-refusal';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
@@ -417,22 +417,13 @@ export function SalesBuilder<P extends Preview>({
 /** The document was not made: why, over the lines, where the person pressed. */
 function MakeFailed({ kind, failure }: { kind: 'quote' | 'order'; failure: CommandFailure }) {
   const t = useTranslations('salesBuilder');
-  const errors = useTranslations('errors');
-  const app = useTranslations('app');
-  const key = failure.error as ErrorKey;
+  const refusal = useRefusal();
   return (
     <NoticeBand
       key={failure.attempt}
       tone="failed"
       title={t(`notMade.${kind}`)}
-      detail={
-        <>
-          {errors(errors.has(key) ? key : 'internal')}
-          {failure.reference === undefined ? null : (
-            <span className="block">{app('reference', { reference: failure.reference })}</span>
-          )}
-        </>
-      }
+      detail={refusal(failure)}
     />
   );
 }
