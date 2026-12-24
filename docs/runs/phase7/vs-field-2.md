@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it sends a person's own check-ins and colleagues' names to the phone |
 | Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 13, Opus 5.6 at high, 23-12-2026; the fix round by seat 13, Opus 5.6 at high, 24-12-2026 |
 | State | the review's 13 findings are mended and the checks are green (Report, the fix round) |
-| Next step | the re-check of the fixes |
+| Next step | seat 20 looks at the last mends |
 
 ## Brief
 Part two of [the field app's screens](vs-field.md), whole as that brief had it: Check in, Claims, the list of what the phone keeps, and Changes to check, with two small server reads. It stands on part one's parts (`apps/field/src/components`). Read what `vs-field.md` names first, its report, and [the borders](visual-borders.md), whose rows `field` hold where this brief says otherwise. No package is installed.
@@ -299,6 +299,38 @@ A round that ran each new test on the old code first. "For the lead", 1 to 4, go
 ### 24-12-2026, the lead: the check, and the last mends
 
 Seventeen scenarios that fail on the old code and pass on the new, and one that the round itself brought: exactly why it is looked at twice. **N1 and N2 now, and what else the check lists as new:** a choice between two versions is part of the claim until the office has it; a later change of the same claim builds on the version chosen, and none is ever sent that the person did not choose. For N2 the phone asks what the office holds when the answer to a first sending was lost, before it changes anything on it. Each with the reviewer's scenario as the test. `report: vs-field-2 last mends`; seat 20 looks at these alone, and then it merges.
+
+### 24-12-2026, seat 13: the last mends (lane 981)
+Opus 5.6 at high, in the cloud worktree `vs-field-2`. N1 to N6 are mended. **Nothing outside `apps/field` and one line of `phase4.md` §7.4 changed, so no suite on Postgres was run.**
+
+| # | The mend | Its test |
+|---|---|---|
+| N1 | A claim of two versions is neither changed nor sent before the choice. Its row in My claims says "Choose which one to keep" and opens Changes to check (`claims.ts` `waitingClaims()`, `handOverClaim()`, `sendClaim()`; `claim-list.tsx`). The phone shows the person's version until then, so whatever comes after stands on it. A spend being typed as the choice comes up stays open and stays typed, and goes on from the version chosen: after the office's, `buildOnTheirs()` adds it to that one. Where a spend of the version given up was changed too, the person is asked again | `day-hands.test.tsx`: "of two versions …" (the reviewer's three ways; the app locked, and closed); "whose second version comes as a spend is typed …". `claim-versions.test.ts` (new): "a claim that waits for a choice", with another change in the outbox already, and changed on the website between the choice and its sending |
+| N2 | A waiting `create` whose claim the office has is compared too: with what it holds, and with the changes behind it (`engine.ts` `holdCrossedClaims()`). The one kept is then a change, never a second `create`. The same holds when only its sending for approval waits behind it: that would have sent a spend the person never saw | `claim-versions.test.ts`: "a claim whose first sending the office answered to nobody" |
+| N3 | The office's claim is the person's own when it equals what they began from or any of the changes that wait | "a change of a claim whose answer was lost" |
+| N4 | The spend is put back only when it was left out for being empty; else its photo goes | `day-hands.test.tsx`: "stays without a spend removed while its photo was still being kept" |
+| N5 | `settle` looks for each row first | "an engine of before a lock" |
+| N6 | A claim whose `create` was refused is made again and not changed; taking the refusal off clears what the draft noted | "a claim whose first sending was refused", changed before and after |
+
+**One more, found by these tests:** a complete spend left open as the app was put away closed by itself for a moment's old reading, back to the claim. Nothing was lost. The page now goes by the draft until the phone has read again (`claimWork()`).
+
+**Seen to fail on `d860ac2e3`:** 19 of the 23 new tests, each at what the office then holds or at the choice that is missing; that of N5 with the store's own error. For that run three names the tests import were given the old behaviour. Four pass there too, and are kept as guards: the office has the claim as it was sent; both changed it after a lost answer; the office's chosen, then a spend; changed again on the website before the sending.
+
+**What the change does to the review's findings:** 1: `known` is still read from the phone, and only a refused `create` makes a claim new again. 2: the readings are in the same order; a claim that waits for a choice is read beside the outbox, in the store's one turn. 3: a draft with nothing unsaved still gives way, but not to a reading older than itself. 4: untouched. 11: the second press still finds the first; a claim that waits for a choice is not said to be sent. 12: a claim sent from the website shows both as before.
+
+**Left, for the lead:** when the website sends the claim for approval while the choice still waits, "mine" can no longer be made: the office refuses it, and Changes to check says so. It was so before.
+
+**Checks,** at `da87c9d30`; after it only this report
+
+| Check | Exit | Result |
+|---|---|---|
+| `day-hands`, `capture-screens`, `conflicts-screen`, each by itself, five times | 0, all fifteen | 24, 24 and 7 passed each time |
+| The field app's whole suite, three times | 0, three times | 702 passed each time |
+| `pnpm typecheck`, all workspaces; `pnpm lint`, the whole repository | 0, 0 | no out-of-memory line in either log |
+| `pnpm format:check`, `pnpm copy-lint` | 0, 0 | |
+| `check-doc-links.py` | 1 | the one line of `fu-label-files.md`, as before |
+
+**The sheet,** at commit `847a6664a` and out of the tree since, 320 and 360 px, at 1, 1.3 and 2 times the text; I opened both, and nothing is cut, off the screen or under 44 px: [the row of a claim of two versions](https://github.com/techaust/shakti_prime/blob/847a6664a7fd88c47b5c42a9fe5d443318f5ba76/docs/14-reviews/2026-12-vs-field-2/last-01-two-versions-sizes.png), [dark and higher contrast](https://github.com/techaust/shakti_prime/blob/847a6664a7fd88c47b5c42a9fe5d443318f5ba76/docs/14-reviews/2026-12-vs-field-2/last-02-looks.png). **Not run:** the app on a phone or an emulator.
 
 ## Review
 
