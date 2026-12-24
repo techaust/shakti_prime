@@ -98,7 +98,7 @@ export function ListFilters({
   const kept = search === undefined ? '' : chosen(search.param);
   const [typed, setTyped] = useState(kept);
   const [seen, setSeen] = useState(kept);
-  // The way back, or "Clear them", changed the search: the box follows it.
+  // The way back, or "Clear", changed the search: the box follows it.
   if (seen !== kept) {
     setSeen(kept);
     if (searchToKeep(typed, search?.least ?? 0) !== kept) setTyped(kept);
@@ -128,7 +128,12 @@ export function ListFilters({
         className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
       >
         {search === undefined ? null : (
-          <span className="relative flex w-60 max-md:w-52">
+          <span className="relative flex max-w-full min-w-60 flex-col max-md:min-w-52">
+            {/* Unseen, it makes the box as wide as its hint. The browser's own cross, which keeps
+                its room even while the box is empty, comes with the first letter. */}
+            <span aria-hidden className="invisible h-0 pr-4 pl-9 whitespace-nowrap">
+              {search.label}
+            </span>
             <SearchIcon
               aria-hidden
               className="text-text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -142,7 +147,7 @@ export function ListFilters({
               onChange={(event) => {
                 setTyped(event.target.value);
               }}
-              className="pl-9"
+              className="pl-9 placeholder-shown:[&::-webkit-search-cancel-button]:hidden"
             />
           </span>
         )}
@@ -158,7 +163,8 @@ export function ListFilters({
               {filter.label}
             </FilterToggle>
           ) : (
-            <span key={filter.param} className="flex w-auto max-w-52">
+            // As wide as its longest choice, so that none is cut.
+            <span key={filter.param} className="flex w-auto max-w-full">
               <Select
                 aria-label={filter.label}
                 value={chosen(filter.param)}

@@ -1385,7 +1385,7 @@
       "contrastHint": "For a phone in the sun."
     },
     "filters": {
-      "clear": "Clear them",
+      "clear": "Clear",
       "tooShort": "Type {least} letters or more to search."
     },
     "companies": "Companies you can see",
@@ -1950,11 +1950,12 @@
       "filters": "Search and filters of a list",
       "filter": {
         "label": "Find orders",
-        "search": "Find an order",
+        "searchHint": "Find by order number or customer",
         "company": "Company",
         "allCompanies": "All companies",
         "supreme": "Shakti Supreme",
         "agro": "Agro Solar Hub",
+        "motor": "Shakti Motor Pumps Limited",
         "waiting": "Waiting for payment",
         "mine": "My orders"
       },

@@ -326,7 +326,7 @@ export async function WideParts() {
       <Shelf title={t('filters')}>
         <ListFilters
           label={t('filter.label')}
-          search={{ param: 'find', label: t('filter.search'), least: 2 }}
+          search={{ param: 'find', label: t('filter.searchHint'), least: 2 }}
           filters={[
             {
               param: 'company',
@@ -335,6 +335,7 @@ export async function WideParts() {
               options: [
                 { value: 'supreme', label: t('filter.supreme') },
                 { value: 'agro', label: t('filter.agro') },
+                { value: 'motor', label: t('filter.motor') },
               ],
             },
             { param: 'waiting', label: t('filter.waiting') },

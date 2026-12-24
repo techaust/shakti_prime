@@ -1340,14 +1340,52 @@ test.describe("a page's header", () => {
 
 test.describe('the search box and filters of a list', () => {
   test.use(signedInAs('executive'));
+  const FIND_ORDER = 'Find by order number or customer';
+
+  test('show the whole hint and the whole of each choice', async ({ page }) => {
+    await page.goto('/design?view=parts');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const company = row.getByRole('combobox', { name: 'Company' });
+    await hydrated(company);
+    /** How much wider the browser would make the control for its widest words, its own parts with it. */
+    const cut = (control: Locator) =>
+      control.evaluate((el: HTMLElement) => {
+        const has = el.getBoundingClientRect().width;
+        const kept = el.getAttribute('style');
+        // A choice is measured at its longest option, a search box at its hint.
+        el.style.cssText =
+          el.tagName === 'SELECT'
+            ? 'position: absolute; width: max-content'
+            : 'position: absolute; width: auto; field-sizing: content';
+        const needs = el.getBoundingClientRect().width;
+        if (kept === null) el.removeAttribute('style');
+        else el.setAttribute('style', kept);
+        return needs - has;
+      });
+    for (const width of isPhone() ? [360, 400] : [1280, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      const box = row.getByRole('searchbox', { name: FIND_ORDER });
+      expect(await cut(box), `the hint at ${String(width)}`).toBeLessThanOrEqual(0.5);
+      expect(await cut(company), `the choices at ${String(width)}`).toBeLessThanOrEqual(0.5);
+      expect(await tooWide(page)).toBeLessThanOrEqual(0);
+    }
+    // The cross that empties a search box takes no room from the hint: without it the empty box
+    // looks the same. No size tells its room, so the picture does.
+    const box = row.getByRole('searchbox', { name: FIND_ORDER });
+    const before = await box.screenshot({ animations: 'disabled' });
+    await page.addStyleTag({
+      content: 'input::-webkit-search-cancel-button { display: none !important; }',
+    });
+    expect(before.equals(await box.screenshot({ animations: 'disabled' }))).toBe(true);
+  });
 
   test('apply at once, stay in the address, and are cleared together', async ({ page }) => {
     await page.goto('/design?view=parts');
     const row = page.getByRole('search', { name: 'Find orders' });
-    const box = row.getByRole('searchbox', { name: 'Find an order' });
+    const box = row.getByRole('searchbox', { name: FIND_ORDER });
     await (await hydrated(box)).fill('p');
     await expect(row.getByRole('status')).toHaveText('Type 2 letters or more to search.');
-    await expect(row.getByRole('button', { name: 'Clear them' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Clear' })).toHaveCount(0);
     await box.pressSequentially('ump');
     await expect(page).toHaveURL(/view=parts&find=pump$/, { timeout: 30_000 });
     await expect(row.getByRole('status')).toHaveText('');
@@ -1362,7 +1400,7 @@ test.describe('the search box and filters of a list', () => {
     await expect(box).toHaveValue('pump');
     await expect(row.getByRole('combobox', { name: 'Company' })).toHaveValue('agro');
     if (isPhone()) expect(await tooWide(page)).toBeLessThanOrEqual(0);
-    await (await hydrated(row.getByRole('button', { name: 'Clear them' }))).click();
+    await (await hydrated(row.getByRole('button', { name: 'Clear' }))).click();
     await expect(page).toHaveURL(/\/design\?view=parts$/, { timeout: 30_000 });
     await expect(box).toHaveValue('');
     await expect(row.getByRole('button', { name: 'My orders', pressed: false })).toBeVisible();
@@ -1373,7 +1411,7 @@ test.describe('the search box and filters of a list', () => {
   test('keep the last choice, when it takes back one still on its way', async ({ page }) => {
     await page.goto('/design?view=parts');
     const row = page.getByRole('search', { name: 'Find orders' });
-    const box = await hydrated(row.getByRole('searchbox', { name: 'Find an order' }));
+    const box = await hydrated(row.getByRole('searchbox', { name: FIND_ORDER }));
     const mine = row.getByRole('button', { name: 'My orders' });
     // Every read of the page takes this long, as over a weak signal.
     const slow = 800;
@@ -1403,7 +1441,7 @@ test.describe('the search box and filters of a list', () => {
 
     await box.fill('marudhar');
     await page.waitForTimeout(500);
-    await row.getByRole('button', { name: 'Clear them' }).click();
+    await row.getByRole('button', { name: 'Clear' }).click();
     await untouched();
   });
 });
