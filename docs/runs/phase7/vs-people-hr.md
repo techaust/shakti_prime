@@ -143,6 +143,21 @@ Point 6 is axe in light, dark and on a phone in the journeys, with the keyboard'
 
 Skills loaded: `vercel-react-best-practices`, `web-design-guidelines` (its rules are fetched from a site this session may not reach, so `docs/08-design-system.md` and axe stood in).
 
+### 24-12-2026, the lead: the review, and the fix round
+
+Every number counted a second time from the raw tables, and they hold; what the pages say about them does not always. **1 and 3 to 16 now,** by the reviewer's fixes, with these words where a choice was left:
+
+- **1.** What waits is everything that can still change the sheet: any check-in, check-out or correction not yet decided in the month, on whatever kind of day, and leave asked for in it. "Nothing waits." is said only after all of them were asked.
+- **2 goes to `fix/fu-person-leaves`,** which owns what leaving does: until the last day has passed the person works as before. Here the question already says so in the words of that branch once it is on `main`; until then it refuses a last day still to come ("Enter this on or after the last day").
+- **3.** By the shared helper (`fix/fu-read-then-done`, merging tonight): the form sends what it was opened with.
+- **4.** The button leads to the record that is there, to link its sign-in.
+- **7.** The question names the people, the sums and what is still open.
+- **13.** The company; the manager and the shift with their reason in the report.
+
+**The questions:** the reason of a leave stays with those who decide it. *Leave left* gives the paid days alone as its figure, the unpaid under it. Somebody on two companies' staff is told of on the page of the sheet, in one line. A new shift: the question says that days of a month whose sheet is not made are counted anew. How leave stands beside working days on the sheet is the client's accountant's to say; it is on their list.
+
+The three fixes of `feat/vs-people` come in with its last mends (`report: vs-people last mends`), and 1 is looked at again on them. `report: vs-people-hr fixes`.
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
