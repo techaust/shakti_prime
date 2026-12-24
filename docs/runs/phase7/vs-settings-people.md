@@ -424,6 +424,7 @@ All fourteen findings of part 1 are mended but for one part of 9, a holiday (bel
 | Six suite files on Postgres, before the screens | 235 passed |
 | `test:security`, the whole run on a fresh database, at `a952e1524` | **1 failed, this round's own:** db 121 files, 3,919 passed; domain 220 files, 3,654 passed and 1 failed (`phase5-isolation.test.ts`, below); web 80 files, 893 passed and 3 skipped |
 | After the mend, on a database made new, the files it can reach and no whole run again | domain 10 files, 255 passed; db 7 files, 897 passed; web `phase5-isolation` 43 passed |
+| Journeys `settings-hr`, `hr`, `attendance`, `incentives` and `shell`, three projects, on another fresh database, pictures not compared | 240 passed, the 19 sign-ins and set-up among them, 36 of them in `settings-hr`; none failed and none needed a second try; 25 skipped, all in `shell.spec.ts` by its own rules for a phone or a desktop |
 | `pnpm lint`, whole repository, no warning allowed | clean; the four files changed after it, by themselves, clean |
 | `pnpm build`, `js-budget` | every page within its limit; no limit changed |
 | `pnpm format:check` | clean |
