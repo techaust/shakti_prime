@@ -17,6 +17,7 @@ import {
   storageStatePath,
   type SignedInRole,
 } from './support/users';
+import { serverAnswer } from './support/server-answer';
 
 // HR1's screens (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02). The seed puts the
 // tele-caller on company 1's staff, reporting to the team lead, with a leave type of each project's
@@ -547,7 +548,7 @@ test.describe('as HR, holidays', () => {
     };
     await page.route('**/hr/holidays**', async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
-      const response = await route.fetch();
+      const response = await serverAnswer(route);
       const group = { id: null, entityId: null, date: iso, name: `${name} of the group` };
       const body = (await response.text()).replace(
         // The company's own holiday is in the answer of its year alone.

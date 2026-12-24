@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { serverAnswer } from './support/server-answer';
 
 // Ask the Business (docs/03-roadmap-appendix/phase2.md §6.5, PRD AI-02). The journeys' app runs
 // with the fake AI transport (`AI_TRANSPORT=fake`), which plays Ask's stand-in recording: the
@@ -123,7 +124,7 @@ test.describe('as an Executive', () => {
     let held = false;
     let delivered = false;
     await page.route('**/api/v1/ask', async (route) => {
-      const response = await route.fetch();
+      const response = await serverAnswer(route);
       held = true;
       await left;
       await route.fulfill({ response });

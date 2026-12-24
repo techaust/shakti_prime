@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
+import { serverAnswer } from './support/server-answer';
 import {
   dataGrid,
   expect,
@@ -70,14 +71,18 @@ async function answersOf(page: Page, of = /^\/orders(\/|$)/): Promise<Answer[]> 
     ({ pathname }) => of.test(pathname),
     async (route) => {
       const request = route.request();
-      const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
-      // The page closed or gave the part up: it never reached the browser.
-      if (response === undefined) return;
-      seen.push({
-        kind: request.method() === 'POST' ? 'action' : request.resourceType(),
-        text: await response.text(),
-      });
-      await route.fulfill({ response }).catch(() => undefined);
+      try {
+        const response = await serverAnswer(route, { maxRedirects: 0 });
+        seen.push({
+          kind: request.method() === 'POST' ? 'action' : request.resourceType(),
+          text: await response.text(),
+        });
+        await route.fulfill({ response });
+      } catch {
+        // No answer came, or the page has closed: the part never reaches the browser. The route is
+        // still ended, since `unrouteAll` waits without a limit for one that is not.
+        await route.abort().catch(() => undefined);
+      }
     },
   );
   return seen;
