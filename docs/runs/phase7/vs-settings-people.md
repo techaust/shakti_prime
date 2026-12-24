@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) and the screens by seat 5 (lane 875), in the cloud, Opus 5.6 at high, 24-12-2026; the review by seat 20 (lane 910) and the fixes by seat 1 (lane 921), the check by seat 7 (lane 971) and the last mends by seat 18 (lane 986) and their end by seat 6 (lane 1058), in the cloud, Opus 5.6 at high, 24-12-2026 |
-| State | built, reviewed, checked and the last mends in, with `main`, `feat/vs-kit-rows` and `feat/vs-people`, 24-12-2026 |
-| Next step | once `vs-people` is on `main`, the prep with the Linux pictures |
+| State | built, reviewed, checked and the last mends in, with `main`, `feat/vs-kit-rows` and `feat/vs-people` as pull request #492 has it, 25-12-2026 |
+| Next step | the lead makes the seven new pictures and opens the pull request, once #492 is on `main` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives five settings pages of HR their new form: Shifts, Kinds of leave, Holidays, Offices and Incentive rules. No other brief has them: `vs-settings` leaves them to `vs-money`, and `vs-money` leaves them to `vs-settings` (border 2 of `git show origin/docs/visual-borders:docs/runs/phase7/visual-borders.md`).
@@ -488,6 +488,7 @@ Each guard was taken out once and its test seen to fail, the Postgres ones on th
 | `origin/feat/vs-people` 3452ae395 | 1162b856a |
 | `origin/main` 50bb35da5 (vs-print #489) | 50147258b |
 | `origin/feat/vs-people` fc671f34f (its last mends, Money, `main` up to #491), by seat 6 | f67cf6bfc |
+| `origin/feat/vs-people` 344b9ccf1 (as pull request #492 has it), by seat 6, on the lead's note below | 0d0f31173 |
 
 - `packages/db/migrations` is `main`'s, file for file. This branch's three leave migrations, and vs-people's four, were the same word for word as `main`'s 0466 to 0469 and gave way. `pnpm db:generate` reports no changes.
 - The calendar is vs-people's, as ordered.
@@ -499,25 +500,28 @@ Each guard was taken out once and its test seen to fail, the Postgres ones on th
 - The page offers *Do not stop* only for the newest version, while it is still to come, and a replaced rule is left out of *Earlier versions* only when its month pays that very rule again.
 - It needs no `seen` of the shared helper: `expectedVersion` names the stop, and a version is never changed, so what the stop took away cannot have moved since it was read. No test asks for the helper, for this command or for those of N4.
 
-**The merge of vs-people, by hand:**
+**The merge of vs-people (fc671f34f), by hand;** its second, 344b9ccf1, had no conflict, brought no migration, and every key of `en.json` stands as it did or as vs-people changed it:
 - `en.json` by key, from the three bases the two branches have: no key was changed on both sides, none is new on either side and gone here, none has a value that neither side has. `merge-json.py` cannot read the joined base git makes here, so this was done with a script of its own.
 - `client-namespaces.ts`: `/hr` has both sides' groups. `copy-lint.config.json`: the 508 button keys of vs-people and this slice's six. `result.test.ts`, the page test of the month's stock and the 22 pictures: vs-people's.
 - **One clash with no marker:** both sides had an `ExpectedUpdatedAtSchema`. This slice's own is gone; the three settings, the holiday and the office use the shared one of `contracts/src/as-read.ts`, which is the same.
-- **Two tests of vs-people fail on its commit too:** `sizing.test.tsx` looked for a time as it was drawn before the shared rows, and `expense-approval.test.ts` turned a claim down without the step it was read at. vs-people has mended both since (e9aa6914b, 0ab2e60c0); the same lines are here, word for word, and nothing else of its newer commits.
+- **Two tests of vs-people fail on its commit too:** `sizing.test.tsx` looked for a time as it was drawn before the shared rows, and `expense-approval.test.ts` turned a claim down without the step it was read at. vs-people has mended both since (e9aa6914b, 0ab2e60c0); the same lines were taken here, word for word; both came again with the second merge.
 - `packages/db/migrations` and `docs/data` are `main`'s and vs-people's, file for file.
 
-**Checks,** each on the merged tree
+**What ran on which commit**
 
-| Check | Result |
-|---|---|
-| Whole typecheck, whole lint | 12 of 12 tasks; clean |
-| `format:check`, copy-lint | clean |
-| `db:generate`, `db:docs`, `machines:docs` | no change to the schema, no difference |
-| Document links | one bad link, in `fu-label-files.md`, not this slice's |
-| All unit tests | all passed: web 3,978, domain 4,605, field 702, contracts 392, ui 275, db 249, tokens 218, tally-connector 151, voice-agent 72, voice 51, copy-lint 20; 2 skipped, not this slice's |
-| Build and page limits | 154 pages within their limits; no limit rises, and five fall against vs-people's |
-| `pnpm test:security --continue`, once, new database | `db` 122 files, 3,970 passed. `domain` 224 files, 3,844 passed, 1 failed: vs-people's own, below; its file run again after the mend, 46 passed. `web` 84 files, 1,011 passed, 3 skipped |
-| Journeys, another new database, pictures not compared | to come, once the database is made new: `settings-hr`, `hr`, `attendance`, `incentives`, `my-work`, `leave-guard` in the three projects |
+| Commit | Check | Result |
+|---|---|---|
+| f67cf6bfc, the first merge | whole typecheck, whole lint, `format:check`, copy-lint | passed |
+| | `db:generate`, `db:docs`, `machines:docs` | no change to the schema, no difference |
+| | `pnpm test:security --continue`, once, new database | `db` 122 files, 3,970 passed. `domain` 224 files, 3,844 passed, 1 failed: vs-people's own, above; its file run again after the mend, 46 passed. `web` 84 files, 1,011 passed, 3 skipped |
+| 7281cc3bd, on GitHub (run 51679484279) | the three suites, lint, unit tests, build | passed |
+| | journeys of the whole product | five of the six parts ran: they fail on pictures alone, those of the list below and vs-people's, but for the manager's claim that fails only at its second try, after its picture. The sixth, *phone, part 1*, ran no journey: its build passed the job's 8 minutes |
+| 0d0f31173, the second merge | whole typecheck | 12 of 12 tasks |
+| | build and page limits | 154 pages within their limits; no limit rises, and five fall against vs-people's |
+| | all unit tests | all passed: web 4,001, domain 4,605, field 702, contracts 392, ui 275, db 249, tokens 218, tally-connector 151, voice-agent 72, voice 51, copy-lint 20; 2 skipped, not this slice's |
+| | journeys `settings-hr`, `hr`, `attendance`, `incentives`, `my-work` and `leave-guard`, new database, pictures not compared, 60 tests in each project | desktop-light 58 passed, 1 at its second try, 1 skipped; desktop-dark 59 passed, 1 skipped; phone 59 passed, 1 failed. All of `settings-hr` passed at once in all three. The two that did not are not this slice's: open points 5 and 6 |
+
+**GitHub's, for the second merge:** the suites on Postgres, the lint, the format and copy checks, and the journeys with their pictures. Of them nothing was run here on 0d0f31173. Document links: one bad link, in `fu-label-files.md`, not this slice's.
 
 No new list or search was added, so there is no new `EXPLAIN`: the page's read of the rules is the one there was, now shared with the commands.
 
@@ -528,14 +532,16 @@ No new list or search was added, so there is no new `EXPLAIN`: the page's read o
   - phone: the seven
 - **Removed, 15:** `hr.spec.ts/holiday-add-dialog`, `hr-shifts` and `hr-leave-types`, `attendance.spec.ts/attendance-office-dialog` and `incentives.spec.ts/incentive-rule-publish`, each in all three projects.
 - **To change for this slice's own work:** none.
-- **From the branch taken in, not this slice's:** My people's and Money's pictures stand as vs-people has them at fc671f34f. `my-work-overview` and `my-work-claims-empty` have no picture in any project; the list of the rest stands in [vs-people](vs-people.md), and its own prep makes them. This branch then takes that work with `main`.
+- **From the branch taken in, not this slice's:** My people's and Money's pictures are made, and stand here as vs-people has them at 344b9ccf1, `my-work-overview` and `my-work-claims-empty` among them. None is left to make.
 - Counted against vs-people, this branch differs in those 15 files alone.
 
 **Open points**
 1. **The palette's search test on `main` fails by chance**, 2 of 6 runs here (`apps/web/tests/actions.test.ts`, *search the palette for a stock reader …*). It searches six random letters and expects no customer, but the search also finds names that are only like what was typed, and other tests leave customers with random names. Not this slice's. A search text like no name would end it.
-2. **The calendar at 320 px and twice the text** (vs-people's `month-calendar.tsx`): the two month buttons stand 16 px outside their box at the left, though inside the page, and the weekdays and numbers lie over each other. The heading's `min-w-36` is wider than the box; `min-w-[min(100%,9rem)]` in `MonthSteps` should bring the buttons back. **Looked at again after the merge: not mended there,** neither at fc671f34f nor in the commits after it; the file is the same. Not changed here, since it is vs-people's.
+2. **The calendar at 320 px and twice the text** (vs-people's `month-calendar.tsx`): the two month buttons stand 16 px outside their box at the left, though inside the page, and the weekdays and numbers lie over each other. The heading's `min-w-36` is wider than the box; `min-w-[min(100%,9rem)]` in `MonthSteps` should bring the buttons back. **Looked at again after both merges: not mended there;** the file is the same. Not changed here, since it is vs-people's.
 3. `tally-record-questions.test.tsx` (vs-money's) failed once in the first whole run and passed every time since.
 4. *Unused days do not carry over* still stands in nearly every row of Kinds of leave, as the check says.
+5. **The top bar at twice the text** (`main`'s, `components/shell`): with a count of two digits on the bell, the count runs 20 px past the side of a 400 px phone. So `my-work.spec.ts`, *her month stays in its squares …*, failed twice here: her bell stood at 72 after three projects on one database. The calendar itself passed. On a database of its own the count is small and the test passes, as in vs-people's own run.
+6. **Leave to decide** (vs-people's page): once, the first time in desktop-light, a leave approved on its row still stood in the list 15 seconds after *Leave approved.* The second try and the other two projects passed (`hr.spec.ts`, *HR asks for a day of leave …*). This slice does not touch that page.
 
 ### 25-12-2026, the lead: GitHub in place of the fresh database
 
