@@ -394,7 +394,7 @@ function as(...roles: readonly (readonly [number, StaffRoleKey])[]) {
     grants: [...grantsForRole(roleKey)],
   }));
   world.held = entities;
-  world.permissions = intersectGrants(entities.map((e) => ({ ...e, teamId: undefined })) as never);
+  world.permissions = intersectGrants(entities.map((e) => ({ ...e, teamId: null })));
 }
 
 async function html(query: Record<string, string> = {}): Promise<string> {

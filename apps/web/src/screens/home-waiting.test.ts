@@ -63,6 +63,8 @@ const part = (
 const reach = (roles: Record<number, StaffRoleKey>, viewed = Object.keys(roles).map(Number)) => {
   const entities = Object.entries(roles).map(([id, roleKey]) => ({
     entityId: Number(id),
+    entityName: 'A company',
+    teamId: null,
     roleKey,
     grants: [...grantsForRole(roleKey)],
   }));

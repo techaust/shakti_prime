@@ -16,6 +16,7 @@ import {
   getLeaveScreen,
   HOME_WAITING_READS,
   homeCaller,
+  intersectGrants,
   listCallQueue,
   listExpenseClaims,
   listTeamQueues,
@@ -235,9 +236,10 @@ describe('every line counts what its list shows', () => {
     expect(companies('orders_held')).toEqual([E]);
     expect(companies('callbacks_late')).toEqual([OTHER]);
     // The line's own list, never the orders page that would hold both companies.
+    const company = { entityName: 'A company', teamId: null };
     const entities = [
-      { entityId: E, roleKey: 'executive', grants: d.both.permissions },
-      { entityId: OTHER, roleKey: 'tele_caller_cc', grants: twin.both.permissions },
+      { ...company, entityId: E, roleKey: 'executive', grants: d.both.permissions },
+      { ...company, entityId: OTHER, roleKey: 'tele_caller_cc', grants: twin.both.permissions },
     ] as const;
     const reach = homeReach(entities, [OTHER, E], d.both.id, intersectGrants(entities));
     const line = lines.find((l) => l.kind === 'orders_held');
