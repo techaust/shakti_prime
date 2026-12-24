@@ -448,6 +448,10 @@ The first finished area sets the measure, so **every finding is mended, the low 
 - *Stock on hand*, the older report, is asked with the way of the new lists, if that is the one change; else say so.
 Then your scores again, with what keeps each from 10.
 
+### 24-12-2026, the lead: and the number box of the kit
+
+`NumberStepper` and `settled()` in `packages/ui` may change for the first point, for every page that uses them: the steps are for the two buttons, what is typed stays as typed and is refused in words when it cannot be. Name the pages that use it in the report.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
