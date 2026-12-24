@@ -1,6 +1,6 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 19:50 UTC
+updated: 24-12-2026 20:37 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 998
@@ -34,3 +34,11 @@ run_file: docs/runs/phase7/vs-settings.md
 wait_for: none
 done_when: report: vs-settings ready
 note: Start now: make your slice ready for main while seat 4 checks its fixes; the check's points come on top. The lead's word at the end of the run file says how.
+
+lane: 1060
+role: fix
+branch: fix/fu-joined-retention
+run_file: docs/runs/phase7/fu-joined-retention.md
+wait_for: none
+done_when: report: fu-joined-retention ready
+note: Start now, beside your settings: five last mends, then made ready for main once the erasure it stands on is. The check of seat 10 and the lead's word stand at the end of the run file.
