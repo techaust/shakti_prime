@@ -36,7 +36,8 @@ test.describe('as the Inventory Manager of company 1', () => {
     const name = `Journey supplier ${projectName()} ${String(Date.now()).slice(-6)}`;
     await page.goto('/procurement/vendors');
     await expect(page.getByRole('heading', { name: 'Procurement', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Vendors' })).toHaveAttribute(
+    const tabs = page.getByRole('navigation', { name: 'Procurement pages' });
+    await expect(tabs.getByRole('link', { name: 'Vendors' })).toHaveAttribute(
       'aria-current',
       'page',
     );
