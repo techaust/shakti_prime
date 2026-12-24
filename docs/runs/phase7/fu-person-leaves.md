@@ -121,6 +121,19 @@ Five races and twelve rules, each broken once: this is what the way in deserves.
 
 **The owner has not answered yet** whether the sign-in closes by itself: `tell` stands. The screens now, on `main` as it is (the frame and, within hours, `feat/vs-kit-rows`). `feat/vs-people-hr` draws the staff list and the person's page anew: put the question, the band of who can still sign in and the list of what stands in their name into parts of their own, so that it only has to place them. Then `report: fu-person-leaves done`.
 
+### 24-12-2026, the lead: the first review, into the build to done
+
+Forty rounds of Executives closing each other, and one always remained: the core holds. **All sixteen join the build,** DR1 first, by the reviewer's fixes; the rulings:
+
+1. **DR1 with answer 1:** a person is found by the staff lists as a whole and by an open sign-in, never by a role in the company they left. No live staff record, at least one that ended, and a sign-in that opens: they are listed and told of, whatever roles remain where.
+2. **DR2 and DR3:** the night never closes a sign-in that holds the Executive role in a live company, whoever is the widest. The Executives are told, and one of them does it by hand.
+3. **DR4:** HR's question says that no sign-in is linked and offers to link one; a sign-in taken off a record is told as a leaving is, if the record ends within 30 days.
+4. **DR6** with `hr.employee.reinstate`, both under one lock. **DR9:** the Executives and HR read each morning who was closed that night, with *Put back*.
+5. **DR14:** the group's row keeps "left" as a yes; the day stands on HR's row.
+6. **DR5, DR7, DR8, DR10 to DR13, DR15, DR16** as the reviewer says.
+
+The setting stays `tell`. The second review looks at the screens too.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
