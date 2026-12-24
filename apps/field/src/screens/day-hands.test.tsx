@@ -205,9 +205,10 @@ describe('a claim the office has', () => {
       await press(t('expenses.send'));
       await waitFor(async () => {
         await at.phone.wake();
-        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+        expect(await outbox()).toEqual([]);
       });
       expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Lunch for two 180.00']]);
+      expect(claimsAt(at)[0]?.record.state).toBe('submitted');
     },
     TEST_MS,
   );
