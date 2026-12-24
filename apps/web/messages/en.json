@@ -15760,8 +15760,8 @@
       "filteredNote": "Choose another business line, status or period.",
       "showAll": "Show all jobs",
       "lastYear": "Show the last year",
-      "search": "No job found for “{text}”",
-      "searchNote": "Only orders confirmed in the chosen period are looked through. Choose a longer one, or type less."
+      "notFound": "No job found for “{text}”",
+      "notFoundNote": "Only orders confirmed in the chosen period are looked through. Choose a longer one, or type less."
     },
     "types": {
       "material": "Material",
@@ -15878,10 +15878,10 @@
     "close": "Close",
     "someone": "a colleague",
     "claimsPaid": "{count, plural, one {{shown} claim of {total} was paid by {by}.} other {{shown} claims, {total} in all, were paid by {by}.}} Nothing was paid now.",
-    "record": "This record is now {amount} in Tally. Nothing was matched.",
     "order": "{any, select, no {Nothing is owed on this order any more.} other {This order now owes {owed}.}} Nothing was matched.",
     "claim": "{state, select, manager_approved {This claim was approved by {by}, as its manager.} approved {This claim was approved for Accounts by {by}.} rejected {This claim was turned down by {by}.} other {This claim is already paid.}} Nothing was changed now.",
     "records": "{count, plural, =0 {No record is left to mark removed.} one {It would now mark {count, number} record as removed.} other {It would now mark {count, number} records as removed.}}",
-    "payments": "{count, plural, =0 {No payment would change.} one {{count, number} payment would come off its order.} other {{count, number} payments would come off their orders.}} Nothing was marked."
+    "payments": "{count, plural, =0 {No payment would change.} one {{count, number} payment would come off its order.} other {{count, number} payments would come off their orders.}} Nothing was marked.",
+    "recordNow": "This record is now {amount} in Tally. Nothing was matched."
   }
 }

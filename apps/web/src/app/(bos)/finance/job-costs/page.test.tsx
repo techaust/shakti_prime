@@ -189,6 +189,20 @@ describe('job costs', () => {
     expect(text).toContain('href="/finance/job-costs?view=segment&state=dispatched"');
   });
 
+  it('finds jobs by customer or order number under both lists, and says when none is found', async () => {
+    const found = await list({ q: ' lal ' });
+    expect(costs.listJobsOverBudget).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'lal' }));
+    expect(found).toContain('Customer or order number');
+    expect(found).toContain('href="/finance/job-costs?view=jobs&q=lal"');
+    costs.listJobCosts.mockReturnValue(page([]));
+    const none = await list({ view: 'jobs', q: 'zzz' });
+    expect(costs.listJobCosts).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'zzz' }));
+    expect(none).toContain('No job found for “zzz”');
+    expect(none).not.toContain('No order was confirmed');
+    // The totals hold the whole period, so there is nothing to search there.
+    expect(await list({ view: 'segment', q: 'lal' })).not.toContain('Customer or order number');
+  });
+
   it('takes an older link that names two days to the same days', async () => {
     await expect(
       list({ view: 'segment', from: '2025-01-01', to: '2025-03-31', company: '1' }),

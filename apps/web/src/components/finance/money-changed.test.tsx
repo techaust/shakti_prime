@@ -4,7 +4,7 @@ import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
-import type { ErrorKey } from '../../i18n/error-words';
+import type { ErrorKey } from '../../i18n/types';
 import { button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
 import { MarkRemoved } from '../tally/mark-removed';
 import { TurnDownClaim } from './claim-questions';

@@ -35,7 +35,7 @@ export function useChangeWords(): (change: MoneyChangeDto) => string {
           by: by(change.by),
         });
       case 'record':
-        return t('record', { amount: formatRupees(change.amount) });
+        return t('recordNow', { amount: formatRupees(change.amount) });
       case 'order':
         return t('order', {
           any: Number(change.owed) === 0 ? 'no' : 'yes',

@@ -1,4 +1,4 @@
-import { SEARCH_MIN_CHARS, type TallyWorkCountsDto } from '@shakti/contracts';
+import type { TallyWorkCountsDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { readTallyLastRead, readTallyWorkCounts } from '../../actions/reconciliation';
 import type { ActionResult } from '../../actions/result';
+import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatCount, formatDateTime, formatTime } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import type { MoneyCompany } from '../../screens/money-company';

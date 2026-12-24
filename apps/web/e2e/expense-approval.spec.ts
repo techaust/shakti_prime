@@ -361,7 +361,7 @@ test.describe('the monthly payment', () => {
       await question.getByRole('button', { name: 'See it now' }).click();
       await expect(question).toHaveCount(0);
       await expect(page.getByText('This month is paid')).toBeVisible();
-      await expect(page.getByText(`${sum}`).first()).toBeVisible();
+      await expect(page.getByText(sum).first()).toBeVisible();
       // The paid month's file holds the same mark as the list it was paid from.
       const paidFile = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Download the list', exact: true }).click();

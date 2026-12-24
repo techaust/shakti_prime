@@ -138,9 +138,9 @@ describe('the records to match', () => {
   });
 
   it('says in the question what the row says is then paid', async () => {
-    const { match } = await recordWords();
+    const words = await recordWords();
     const asked = (owed: string, over: Partial<ReconQueueItemDto> = {}) =>
-      match({ ...record, ...over }, { soNo: 'SO-1179', customerName: 'Asha Verma', owed }).words
+      words.match({ ...record, ...over }, { soNo: 'SO-1179', customerName: 'Asha Verma', owed }).words
         .detail;
     expect(asked('36500.00')).toBe(
       'Receipt RCT-0412 of ₹36,000.00 from Asha Verma Bassi is then matched to order SO-1179 of Asha Verma. It owes ₹36,500.00, so ₹500.00 stays to be paid.',

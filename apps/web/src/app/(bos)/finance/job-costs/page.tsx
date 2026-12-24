@@ -340,8 +340,8 @@ async function Nothing({
   if (place.q !== undefined) {
     return (
       <EmptyState
-        title={t('search', { text: place.q })}
-        message={t('searchNote')}
+        title={t('notFound', { text: place.q })}
+        message={t('notFoundNote')}
         action={
           <Button asChild variant="secondary">
             <Link href={jobCostsHref(company, { ...place, view: 'jobs', q: undefined })}>

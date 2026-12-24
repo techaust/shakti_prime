@@ -31,9 +31,9 @@ import {
  * rejection with a reason at either step. Nobody decides their own claim: the machine's claimant
  * is the claim's person (their `employees.user_id`), read here, never the one acting. The whole
  * claim is decided, never one line, and at the step the person was shown it at: one that has moved
- * on is refused with where it stands (`expense_claim_moved`), not decided as something else. The database holds the same rules for any write
- * (`app.expense_claims_guard()`). Audited with the claim's state, total and the reason, never a
- * line's amount or a cost. People only; no event.
+ * on is refused with where it stands (`expense_claim_moved`), not decided as something else. The
+ * database holds the same rules for any write (`app.expense_claims_guard()`). Audited with the
+ * claim's state, total and the reason, never a line's amount or a cost. People only; no event.
  */
 
 type ClaimRow = typeof schema.expenseClaims.$inferSelect;
