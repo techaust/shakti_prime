@@ -331,7 +331,11 @@ export function CallingScreen({
               openId={openId}
               companies={rowsNamed ? companies : undefined}
               onOpen={open}
-              more={queue.nextCursor === null ? undefined : { load: loadMore, pending: moreQuery.pending }}
+              more={
+                queue.nextCursor === null
+                  ? undefined
+                  : { load: loadMore, pending: moreQuery.pending }
+              }
             />
           </QueueFrame>
           <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>

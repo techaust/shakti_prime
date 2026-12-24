@@ -1,10 +1,6 @@
 'use client';
 
-import type {
-  ConvertingBoardDto,
-  LeadPageDto,
-  NextActionDto,
-} from '@shakti/contracts';
+import type { ConvertingBoardDto, LeadPageDto, NextActionDto } from '@shakti/contracts';
 import { EmptyState, Skeleton } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';

@@ -365,7 +365,12 @@ describe('listMyTasks', () => {
       ['callback', 2],
       ['follow_up', 24],
     ] as const) {
-      await run(owner, createTask, { entityId: 1, opportunityId: k.leadId, kind, dueAt: callBackIn(h) });
+      await run(owner, createTask, {
+        entityId: 1,
+        opportunityId: k.leadId,
+        kind,
+        dueAt: callBackIn(h),
+      });
     }
     const first = (await read(owner, listMyTasks, { limit: 2 })) as {
       items: { kind: string; accountName: string }[];

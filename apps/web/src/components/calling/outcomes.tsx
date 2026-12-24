@@ -138,8 +138,7 @@ export function Outcomes({
   const { lead, logging } = call;
   if (lead?.canLog !== true) return null;
   const { picked, saving, onItsWay, leaving, failure } = logging;
-  const off =
-    saving || onItsWay || leaving || lead.consentWithdrawn || call.dialling.placing;
+  const off = saving || onItsWay || leaving || lead.consentWithdrawn || call.dialling.placing;
   // What was refused is the one to press again.
   const marked = logging.failedOutcomeId ?? suggestedId;
   return (

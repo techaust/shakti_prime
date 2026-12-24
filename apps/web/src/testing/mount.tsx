@@ -46,8 +46,7 @@ export async function mount(screen: ReactNode): Promise<void> {
 }
 
 /** Draws the mounted screen again with other details, as its page does when they change. */
-export const again = (screen: ReactNode): Promise<void> =>
-  acted(() => root?.render(words(screen)));
+export const again = (screen: ReactNode): Promise<void> => acted(() => root?.render(words(screen)));
 
 /** Shows the server's page first, does `early` before React takes it over, then lets it. */
 export async function mountAfter(screen: ReactNode, early: () => void): Promise<void> {

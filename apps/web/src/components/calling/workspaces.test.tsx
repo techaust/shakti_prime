@@ -896,22 +896,27 @@ describe('Calling, one call after another', () => {
   it.each([
     ['a key', () => press('3')],
     ['the pointer or a thumb', () => click(button('Not reachable'))],
-  ])('asks at a second press on the next customer, and saves the first alone, by %s', async (_, choose) => {
-    atOnce.set('dialReadiness', () => NO_LINE);
-    await mount(calling());
-    await press('d');
-    await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
-    await choose();
-    expect(heading()).toContain(NAMES.b);
-    await choose();
-    expect((await question())?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.b));
-    // A third press of the same finger, on the question that has just come, leaves it standing.
-    await answer(NOT_CALLED.save, 0);
-    expect(asked()).not.toBeNull();
-    await answer(NOT_CALLED.keep);
-    await sendNow();
-    expect(calls('logCall').map((call) => call.input.opportunityId)).toEqual([leadId('a')]);
-  });
+  ])(
+    'asks at a second press on the next customer, and saves the first alone, by %s',
+    async (_, choose) => {
+      atOnce.set('dialReadiness', () => NO_LINE);
+      await mount(calling());
+      await press('d');
+      await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
+      await choose();
+      expect(heading()).toContain(NAMES.b);
+      await choose();
+      expect((await question())?.textContent).toContain(
+        NOT_CALLED.title.replace('{name}', NAMES.b),
+      );
+      // A third press of the same finger, on the question that has just come, leaves it standing.
+      await answer(NOT_CALLED.save, 0);
+      expect(asked()).not.toBeNull();
+      await answer(NOT_CALLED.keep);
+      await sendNow();
+      expect(calls('logCall').map((call) => call.input.opportunityId)).toEqual([leadId('a')]);
+    },
+  );
 
   it('does not repeat a lead whose place changed between two pages of the queue', async () => {
     const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };

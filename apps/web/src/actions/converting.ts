@@ -13,7 +13,14 @@ import {
   loadConvertingTeamAcross,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { companyRead, parseInput, requestMeta, signedIn, signedInQuietly, testNow } from './support';
+import {
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+  testNow,
+} from './support';
 
 /**
  * The Lead Converter workspace's board (`/converting`, PRD TEL-03): the converter's open leads with

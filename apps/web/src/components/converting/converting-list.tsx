@@ -59,9 +59,7 @@ export function ConvertingList({
   return (
     <>
       {board.actions.length === 0 && board.leads.length > 0 ? (
-        <p className="text-text-muted">
-          {t(view === 'todo' ? 'next.empty' : 'next.emptyAll')}
-        </p>
+        <p className="text-text-muted">{t(view === 'todo' ? 'next.empty' : 'next.emptyAll')}</p>
       ) : null}
       {board.leads.length === 0 ? (
         <p className="text-text-muted">{t('board.empty')}</p>

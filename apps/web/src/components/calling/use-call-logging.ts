@@ -267,9 +267,7 @@ export function useCallLogging(
       const linked = dialled?.opportunityId === opportunityId ? dialled : undefined;
       const refused = failures.find((call) => call.opportunityId === opportunityId)?.press;
       const called =
-        meant ||
-        (linked ?? number ?? refused) !== undefined ||
-        takenBack.current === opportunityId;
+        meant || (linked ?? number ?? refused) !== undefined || takenBack.current === opportunityId;
       const need = outcomeNeeds(outcome.nextAction, lead.state) ?? (called ? undefined : 'called');
       if (need !== undefined) {
         setPicked({ opportunityId, outcome, need });

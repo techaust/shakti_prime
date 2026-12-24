@@ -108,7 +108,8 @@ export function LeadBody({
   useEffect(() => {
     if (wasQuoting.current === quoting) return;
     wasQuoting.current = quoting;
-    if (document.activeElement === document.body) (quoting ? closeQuote : quoteButton).current?.focus();
+    if (document.activeElement === document.body)
+      (quoting ? closeQuote : quoteButton).current?.focus();
   }, [quoting, quoteButton]);
 
   /** The tab opens here; a new window or a shared link opens the lead's own page at it. */

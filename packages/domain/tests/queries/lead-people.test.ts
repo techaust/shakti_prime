@@ -146,7 +146,11 @@ describe('listLeadPeople', () => {
     const user = await createTestUser(
       [
         { entityId: 4, roleKey: 'tele_caller_cc', teamId: team },
-        { entityId: 2, roleKey: 'tele_caller_cc', teamId: await createTestTeam(2, 'lead people 2') },
+        {
+          entityId: 2,
+          roleKey: 'tele_caller_cc',
+          teamId: await createTestTeam(2, 'lead people 2'),
+        },
       ],
       { name: 'Tara Two Companies' },
     );

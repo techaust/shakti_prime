@@ -102,9 +102,7 @@ export const WhatsAppThread = forwardRef<
   const t = useTranslations('messaging.thread');
   useLoadedAhead(OPENS_LATER);
   const [chat, setChat] = useState<ShownChat | undefined>(
-    initial === undefined
-      ? undefined
-      : { view: initial, earlier: [], cursor: initial.nextCursor },
+    initial === undefined ? undefined : { view: initial, earlier: [], cursor: initial.nextCursor },
   );
   const { view, earlier = [], cursor = null } = chat ?? {};
   // How often the chat was read again: the assistant's draft is read with it.

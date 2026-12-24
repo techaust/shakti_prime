@@ -152,7 +152,9 @@ describe('loadCallingTeamAcross', () => {
     // Nobody recorded a presence for the third, who made a call today.
     const theirs = await leadOf(called ?? quiet, 1);
     await asMigrator(
-      (m) => m`insert into calls (id, entity_id, opportunity_id, caller_id, direction, number_series,
+      (
+        m,
+      ) => m`insert into calls (id, entity_id, opportunity_id, caller_id, direction, number_series,
                                   disposition_id, attempt_no, started_at)
                select ${newId()}, 1, ${theirs}, ${called?.id ?? ''}, 'outbound', 'manual', d.id, 1, ${NOW}
                  from call_dispositions d where d.next_action = 'retry' and d.archived_at is null limit 1`,

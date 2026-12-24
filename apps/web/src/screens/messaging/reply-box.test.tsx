@@ -2,7 +2,15 @@
 import type { ThreadViewDto } from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { acted, again as shownAgain, button, click, mount, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  again as shownAgain,
+  button,
+  click,
+  mount,
+  settled,
+  unmount,
+} from '../../testing/mount';
 
 const sent = vi.hoisted(() => {
   const done = () => Promise.resolve({ ok: true, data: {} });
