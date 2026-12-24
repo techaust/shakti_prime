@@ -1457,6 +1457,16 @@ export {
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
+// HR's settings pages (docs/03-roadmap-appendix/phase5.md §5 and §8.3).
+export { countShiftPeople } from './queries/hr/settings';
+export {
+  incentiveMonthAt,
+  incentiveRuleStandings,
+  newVersionEffect,
+  type NewVersionEffect,
+  type RuleStanding,
+  type RuleVersion,
+} from './hr/incentive-rule-standing';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,

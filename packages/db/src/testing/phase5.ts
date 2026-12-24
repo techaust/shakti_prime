@@ -1810,6 +1810,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     fields: words('archived carriesForward daysPerYear entityId id leaveTypes name paid'),
   },
   HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name') },
+  ShiftPeopleDto: { slice: 'HR1', fields: words('people shiftId shifts withoutShift') },
   MyAttendanceMonthDto: {
     slice: 'HR2',
     fields: words(`absent atSite checkIns date days daysPresent distanceM employeeId entityId

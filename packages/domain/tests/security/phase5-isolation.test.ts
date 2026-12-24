@@ -58,6 +58,7 @@ import * as attendanceQ from '../../src/queries/hr/attendance';
 import * as hrQ from '../../src/queries/hr/hr';
 import * as incentivesQ from '../../src/queries/hr/incentives';
 import * as salarySheetsQ from '../../src/queries/hr/salary-sheets';
+import * as hrSettingsQ from '../../src/queries/hr/settings';
 import * as tallyQ from '../../src/queries/tally/connector';
 import * as tallyReleasesQ from '../../src/queries/tally/releases';
 
@@ -258,6 +259,7 @@ const QUERIES: Readonly<Record<string, Query>> = {
   listShifts: { dto: 'ShiftListDto', run: (ctx) => hrQ.listShifts(ctx, {}) },
   listLeaveTypes: { dto: 'LeaveTypeListDto', run: (ctx) => hrQ.listLeaveTypes(ctx, {}) },
   listHolidays: { dto: 'HolidayListDto', run: (ctx) => hrQ.listHolidays(ctx, { year: 2098 }) },
+  countShiftPeople: { dto: 'ShiftPeopleDto', run: (ctx) => hrSettingsQ.countShiftPeople(ctx) },
   // HR2
   readMyAttendanceMonth: {
     dto: 'MyAttendanceMonthDto',
@@ -367,6 +369,7 @@ const QUERY_MODULES = {
   stockValuationQ,
   attendanceQ,
   hrQ,
+  hrSettingsQ,
   incentivesQ,
   salarySheetsQ,
   tallyQ,

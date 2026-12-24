@@ -64,6 +64,8 @@ export * from './hr/incentives';
 export * from './hr/attendance-review';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export * from './hr/salary-sheets';
+// HR's settings pages (docs/03-roadmap-appendix/phase5.md §5).
+export * from './hr/settings-screens';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
