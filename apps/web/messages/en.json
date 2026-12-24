@@ -5403,6 +5403,7 @@
       "termValidity": "Prices and taxes on this quotation hold until {date}."
     },
     "label": {
+      "challan": "Challan number",
       "serial": "Serial number",
       "hub": "Hub",
       "packageOf": "{n} of {count}",
