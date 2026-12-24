@@ -49,8 +49,9 @@ test.describe('the agents’ runs, as an Executive', () => {
     await snap(page, 'agent-runs', { element: page.locator('main') });
 
     await run.getByRole('link').click();
+    // The page is named by what was done.
     await expect(
-      page.getByRole('heading', { name: 'What the assistant did', level: 1 }),
+      page.getByRole('heading', { name: 'Make a draft quote from a sizing', level: 1 }),
     ).toBeVisible();
     // Why it ended as it did, in one sentence, over what it was for.
     await expect(
