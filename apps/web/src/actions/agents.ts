@@ -14,6 +14,7 @@ import {
   ShadowReportInput,
   SignOffPromotionInput,
   AgentSettingsInput,
+  type Principal,
   type PromotionSignoffDto,
   type AgentConfigDto,
   type AgentSettingsDto,
@@ -22,6 +23,7 @@ import {
   type InboxCountDto,
   type InboxDecisionDto,
   type InboxItemDoneDto,
+  type InboxItemDto,
   type InboxPageDto,
   type QuoteSuggestionDto,
   type SavedAgentSettingsDto,
@@ -30,12 +32,12 @@ import {
 import {
   approveInboxItem as approveCommand,
   completeInboxItem as completeCommand,
-  countInbox as countInboxQuery,
+  countInboxAcross,
   dismissInboxItem as dismissCommand,
   editInboxItem as editCommand,
   executeCommand,
   executeQuery,
-  listInbox as listInboxQuery,
+  listInboxAcross,
   loadAgentSettings as loadAgentSettingsQuery,
   loadAgentSpendSummary as loadAgentSpendSummaryQuery,
   loadAgentWeeks as loadAgentWeeksQuery,
@@ -50,18 +52,42 @@ import {
 } from '@shakti/domain';
 import { inboxCountKey, inboxCounts } from './inbox-count-cache';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+  type Schema,
+} from './support';
 
 /** The caller's open inbox items in the companies being viewed, newest first, a page at a time. */
 export async function listInbox(rawInput: unknown): Promise<ActionResult<InboxPageDto>> {
-  return toResult('listInbox', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListInboxInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listInboxQuery(context, input), {
-      name: 'listInbox',
+  return toResult('listInbox', async () => inboxPage(await signedIn(), rawInput));
+}
+
+/**
+ * What each drafted reply of the caller's inbox answers now, and whether the visit it is about has
+ * ended, read again while the inbox is in view so its card says when the customer has written
+ * since or it cannot be sent. Never extends the session (WEB-8).
+ */
+export async function recheckAnsweredMessages(): Promise<
+  ActionResult<Pick<InboxItemDto, 'id' | 'answers' | 'visitEnded'>[]>
+> {
+  return toResult('recheckAnsweredMessages', async () => {
+    const page = await inboxPage(await signedInQuietly(), {
+      agent: 'agent:concierge',
+      limit: 100,
     });
+    return page.items.map(({ id, answers, visitEnded }) => ({ id, answers, visitEnded }));
   });
+}
+
+async function inboxPage(principal: Principal, rawInput: unknown): Promise<InboxPageDto> {
+  const input = parseInput(ListInboxInput, rawInput);
+  const { requestId } = await requestMeta();
+  return listInboxAcross(principal, companyRead(principal, requestId, 'listInbox'), input);
 }
 
 /**
@@ -95,11 +121,9 @@ export async function inboxCount(): Promise<ActionResult<InboxCountDto>> {
     const kept = inboxCounts.get(key, Date.now());
     if (kept !== undefined) return { open: kept };
     const { requestId } = await requestMeta();
-    const count = await executeQuery(
+    const count = await countInboxAcross(
       principal,
-      { requestId },
-      (context) => countInboxQuery(context),
-      { name: 'inboxCount' },
+      companyRead(principal, requestId, 'inboxCount'),
     );
     inboxCounts.set(key, count.open, Date.now());
     return count;
