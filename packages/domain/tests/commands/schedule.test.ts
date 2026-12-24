@@ -1941,6 +1941,28 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       }
     });
 
+    it('Time away names the leave it came from to whoever reads that leave, on either pool', async () => {
+      const engineer = await person('field_engineer');
+      const { leave, today } = await underWay(engineer);
+      const user = await createTestUser([{ entityId: E, roleKey: 'general_manager' }], {
+        name: 'schedule suite reader',
+      });
+      const approver = principalFor('general_manager', [E], { id: user.id });
+      for (const pool of ['app_user', 'app_reader'] as const) {
+        for (const [who, leaveRequestId] of [
+          [approver, leave],
+          [manager, null],
+        ] as const) {
+          const { items } = await asPrincipalOn(who, pool, (ctx) =>
+            listUnavailability(ctx, { entityId: E }),
+          );
+          expect(items.filter((i) => i.personId === engineer.id)).toEqual([
+            expect.objectContaining({ startsAt: today.toISOString(), leaveRequestId }),
+          ]);
+        }
+      }
+    });
+
     it('busy times start it today', async () => {
       const engineer = await person('field_engineer');
       const { today, now } = await underWay(engineer);

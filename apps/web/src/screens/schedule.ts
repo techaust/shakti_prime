@@ -5,8 +5,10 @@
 import type {
   BoardSlotDto,
   ProjectState,
+  ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
+  SeenAway,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
