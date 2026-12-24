@@ -477,7 +477,7 @@ describe('projects.slot.propose', () => {
         proposeSlot,
         visit(held, { engineerId: engineer.id }, '10:00', '11:00'),
       ),
-    ).toMatchObject({ code: 'conflict', reason: 'slot_project_not_active' });
+    ).toMatchObject({ code: 'conflict', reason: 'slot_project_on_hold' });
   });
 
   it('refuses an engineer outside the company and a visit with neither or both of an engineer and a crew', async () => {
@@ -511,12 +511,22 @@ describe('the Orchestrator only proposes', () => {
       state: 'proposed',
       proposedBy: AGENT_PRINCIPAL_IDS['agent:orchestrator'],
     });
+    const clash = {
+      ...visit(await makeProject(), { engineerId: engineer.id }, '10:30', '11:30'),
+      overrideReason: 'the agent insists',
+    };
+    expect(await failure(orchestrator(), proposeSlot, clash)).toMatchObject({
+      code: 'conflict',
+      reason: 'schedule_conflict',
+    });
+    // Nor a second visit for a step that has one, at a time that is free.
     expect(
-      await failure(orchestrator(), proposeSlot, {
-        ...visit(project, { engineerId: engineer.id }, '10:30', '11:30'),
-        overrideReason: 'the agent insists',
-      }),
-    ).toMatchObject({ code: 'conflict', reason: 'schedule_conflict' });
+      await failure(
+        orchestrator(),
+        proposeSlot,
+        visit(project, { engineerId: engineer.id }, '16:00', '17:00'),
+      ),
+    ).toMatchObject({ code: 'conflict', reason: 'slot_step_has_visit' });
     const ref = { entityId: E, slotId: proposed.id };
     for (const [command, input] of [
       [confirmSlot, ref],
@@ -1237,7 +1247,7 @@ describe('review fixes', () => {
     const ref = { entityId: E, slotId: slot.id };
     expect(await failure(manager, confirmSlot, ref)).toMatchObject({
       code: 'conflict',
-      reason: 'slot_project_not_active',
+      reason: 'slot_project_on_hold',
     });
     expect(
       await failure(manager, moveSlot, {
@@ -1246,7 +1256,7 @@ describe('review fixes', () => {
         startsAt: at('15:00'),
         endsAt: at('16:00'),
       }),
-    ).toMatchObject({ code: 'conflict', reason: 'slot_project_not_active' });
+    ).toMatchObject({ code: 'conflict', reason: 'slot_project_on_hold' });
     // A visit of a step since done.
     const done = await makeProject();
     const second = await run<ScheduleSlotDto>(
@@ -1519,7 +1529,19 @@ describe('a project’s own visits', () => {
     ]);
   });
 
-  it('a project that ended still names the visits left booked, and each can then be cancelled', async () => {
+  it('a project that ends names no visit left booked: its end cancelled them', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    await run(manager, bookVisit, visit(project, { engineerId: engineer.id }, '10:00', '11:00'));
+    await run(manager, cancelProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'schedule suite',
+    });
+    expect(await visitsOf(manager, project)).toMatchObject({ next: null, open: [] });
+  });
+
+  it('a project that ended before its end cancelled visits still names those left booked, and each can then be cancelled', async () => {
     const engineer = await person('field_engineer');
     const project = await makeProject();
     const slot = await run<ScheduleSlotDto>(
@@ -1527,11 +1549,14 @@ describe('a project’s own visits', () => {
       bookVisit,
       visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
     );
-    await run(manager, cancelProject, {
-      entityId: E,
-      projectId: project.projectId,
-      reason: 'schedule suite',
-    });
+    // As the records of a project cancelled before `cancelVisitsToCome()` stand.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set state = 'cancelled', state_changed_at = now(),
+                        cancel_reason = 'schedule suite' where id = ${project.projectId}`;
+      }),
+    );
     expect(await visitsOf(manager, project)).toMatchObject({
       next: null,
       open: [{ id: slot.id, state: 'confirmed' }],

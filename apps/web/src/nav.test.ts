@@ -36,6 +36,11 @@ describe('visibleNav', () => {
     expect(ids([{ key: 'admin.roles.write', scope: 'all' }])).toContain('admin-roles');
     expect(ids([{ key: 'pricing.read', scope: 'own' }])).not.toContain('price-master');
     expect(ids([{ key: 'pricing.read', scope: 'all' }])).toContain('price-master');
+    // The catalogue opens for whoever keeps it, who may read no price.
+    expect(ids([{ key: 'pricing.read', scope: 'entity' }])).toContain('catalogue');
+    const keeps = ids([{ key: 'catalogue.write', scope: 'entity' }]);
+    expect(keeps).toContain('catalogue');
+    expect(keeps).not.toContain('price-master');
     expect(ids([{ key: 'audit.read', scope: 'entity' }])).toContain('admin-activity');
     expect(ids([{ key: 'imports.write', scope: 'entity' }])).toContain('imports');
     expect(ids([{ key: 'admin.entities.write', scope: 'all' }])).toContain('settings-companies');

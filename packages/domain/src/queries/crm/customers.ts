@@ -36,6 +36,10 @@ import {
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { accountSalesOrders } from '../sales/list-orders';
+import {
+  accountOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from '../sales/orders-without-prices';
 import { accountQuotes } from '../sales/list-quotes';
 import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
 import { requestCoversAllCompanies } from '../tax/tax-settings';
@@ -580,11 +584,15 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     (hasGrant(perms, key, 'own') && here.ownerId === ctx.principal.id);
 
   // The customer's quotes in this company, read with their leads (docs/03-roadmap-appendix/phase1.md §7.3).
-  const quotes = hasGrant(perms, 'crm.lead.read', 'own')
-    ? await accountQuotes(ctx, accountId, entityId)
-    : [];
-  // Its orders in this company, read with their leads or, for a dealer's own order, with it.
-  const orders = await accountSalesOrders(ctx, accountId, entityId);
+  const readsLeads = hasGrant(perms, 'crm.lead.read', 'own');
+  const quotes = readsLeads ? await accountQuotes(ctx, accountId, entityId) : [];
+  // Its orders in this company, read with their leads or, for a dealer's own order, with it; for
+  // whoever sends them without reading every one, without a price.
+  const withoutPrices = seesOrdersWithoutPrices(ctx.principal);
+  const orders = withoutPrices ? [] : await accountSalesOrders(ctx, accountId, entityId);
+  const ordersWithoutPrices = withoutPrices
+    ? await accountOrdersWithoutPrices(ctx, { entityId, accountId, limit: 20 })
+    : null;
 
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
@@ -604,10 +612,12 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     canSetTier: hasGrant(perms, 'pricing.write', 'all') && covers('crm.account.write'),
     // Whether a customer is a dealer decides their credit check: the Executive's (owner, 13-10-2026).
     canChangeDealer: hasGrant(perms, 'sales.credit.write', 'entity') && covers('crm.account.write'),
+    readsLeads,
     canQuote: hasGrant(perms, 'sales.quote.create', 'own'),
     quotes,
     canOrder: here.account.type === 'dealer' && covers('sales.order.create'),
     orders,
+    ordersWithoutPrices,
     contacts: contacts.map((x) => ({
       ...x,
       phones: phones

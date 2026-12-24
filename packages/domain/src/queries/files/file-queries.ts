@@ -149,3 +149,23 @@ export async function retiredFilesDue(
                                  ${limit}::integer)`);
   return rows.map((row) => RetiredFileDueDto.parse(row));
 }
+
+/**
+ * At most `limit` package label files (`package_label_sheet`) of the request's companies kept in
+ * `bucket`, stored before `before` and at least 30 days ago by the database's clock, whose bytes
+ * are not yet recorded deleted, in an order that changes with the hour of `before`. Through
+ * `app.package_labels_due()` (`files.process`, the worker's): what the hourly files sweep deletes
+ * after the replaced files.
+ */
+export async function packageLabelsDue(
+  ctx: Pick<RequestContext, 'tx'>,
+  bucket: string,
+  before: Date,
+  limit: number,
+): Promise<RetiredFileDueDto[]> {
+  const rows = await ctx.tx.execute(sql`
+    select file_id as "fileId", entity_id as "entityId", bucket, key
+      from app.package_labels_due(${bucket}::text, ${before.toISOString()}::timestamptz,
+                                  ${limit}::integer)`);
+  return rows.map((row) => RetiredFileDueDto.parse(row));
+}

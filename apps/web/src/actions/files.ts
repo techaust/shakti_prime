@@ -117,6 +117,12 @@ export async function openFile(
     const file = await executeQuery(principal, { requestId }, (ctx) => getStoredFile(ctx, fileId), {
       name: 'openFile',
     });
+    // Its days are over (`files.package_label.expire`): the person is told so, and what to do.
+    if (file?.purpose === 'package_label_sheet' && file.deletedAt !== null) {
+      throw new DomainError('not_found', 'package labels deleted after their days', {
+        reason: 'package_labels_deleted',
+      });
+    }
     // A customer document opens only through its document (`documents.document.view`), so the opening of
     // an identity or bank paper is audited (J3, DATABASE §4.3); a customer's voice note plays only
     // through its message (`messaging.voice_note.play`), which audits each listen; and a vault file

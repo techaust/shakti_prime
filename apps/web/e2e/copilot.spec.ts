@@ -179,6 +179,7 @@ test.describe('the Caller Co-pilot as a Lead Converter', () => {
       accountId: null,
       assigneeId: null,
       refusalReason: null,
+      visitEnded: false,
       project: null,
       summary: [],
       fields: [{ name: 'title', kind: 'text', value: COPILOT_JOURNEY.followUp, maxLength: 200 }],

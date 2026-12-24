@@ -1396,8 +1396,15 @@ const eventCatalogue = {
   // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
   'projects.visit.cancelled': {
     meaning:
-      "A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications.",
-    emittedBy: ['projects.slot.cancel'],
+      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications.",
+    emittedBy: [
+      'projects.slot.cancel',
+      'projects.project.complete',
+      'projects.project.cancel',
+      'projects.project.cancel_for_order',
+      'projects.subsidy.credit',
+      'projects.subsidy.cancel',
+    ],
     subscribed: true,
     payload: z.object({ projectId: IdSchema }).strict(),
   },

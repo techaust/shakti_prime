@@ -95,6 +95,8 @@ function checkVisit(
 /**
  * `projects.slot.propose`: a visit to a project's step or stage, by an engineer or a crew. A person
  * or the Orchestrator proposes; nothing is booked until a person confirms (PRJ-04).
+ * `agentActionId` is the agent's suggestion a person approved, filled in by the approval itself; a
+ * suggestion is refused for a step that has a visit, which a person may give a second one.
  */
 export const ProposeSlotInput = z
   .object({
@@ -104,6 +106,7 @@ export const ProposeSlotInput = z
     ...assignee,
     ...when,
     ...override,
+    agentActionId: IdSchema.nullable().default(null),
   })
   .strict()
   .superRefine((v, ctx) => {

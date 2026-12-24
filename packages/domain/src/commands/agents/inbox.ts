@@ -1,4 +1,5 @@
 import {
+  type AgentActionOvertaken,
   AgentRoleKeySchema,
   DomainError,
   EditInboxItemInput,
@@ -18,6 +19,7 @@ import { transition } from '../../state-machines/define-machine';
 import { agentActionMachine } from '../../state-machines/machines/agent-action';
 import { inboxItemMachine } from '../../state-machines/machines/inbox-item';
 import { requireEntity } from '../crm/opportunity-shared';
+import { overtakenBy } from './overtaken';
 
 type ItemRow = typeof schema.inboxItems.$inferSelect;
 type ActionRow = typeof schema.agentActions.$inferSelect;
@@ -129,6 +131,7 @@ async function record(
     state: 'approved' | 'rejected' | 'dismissed';
     edited: boolean;
     input?: Record<string, unknown>;
+    overtakenBy?: AgentActionOvertaken | null;
   },
 ): Promise<InboxDecisionDto> {
   const a = schema.agentActions;
@@ -138,6 +141,7 @@ async function record(
       state: decision.state,
       edited: decision.edited,
       decidedInputJson: decision.input ?? null,
+      ...(decision.overtakenBy == null ? {} : { overtakenBy: decision.overtakenBy }),
       decidedBy: ctx.principal.id,
       decidedAt: ctx.now,
     })
@@ -234,7 +238,11 @@ export const editInboxItem = defineCommand({
   handler: (ctx, input) => approve(ctx, input, input.changes),
 });
 
-/** `agents.inbox.reject`: nothing runs; a Needs approval suggestion is closed as rejected. */
+/**
+ * `agents.inbox.reject`: nothing runs; a Needs approval suggestion is closed as rejected. One the
+ * Orchestrator made before its step got a visit, or before its project ended, could only be
+ * rejected, so the rejection is marked and left out of the agent's record (`overtakenBy()`).
+ */
 export const rejectInboxItem = defineCommand({
   name: 'agents.inbox.reject',
   permission: 'agents.inbox.act',
@@ -247,7 +255,11 @@ export const rejectInboxItem = defineCommand({
     const { item, action } = await lockSuggestion(ctx, input);
     decide(ctx, item, action, 'reject');
     await assertDecidable(ctx, item);
-    return record(ctx, item, action, { state: 'rejected', edited: false });
+    return record(ctx, item, action, {
+      state: 'rejected',
+      edited: false,
+      overtakenBy: await overtakenBy(ctx.tx, action),
+    });
   },
 });
 

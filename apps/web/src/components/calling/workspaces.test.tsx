@@ -224,6 +224,7 @@ const suggestion = (who: Who, n: number): InboxItemDto => ({
   accountId: null,
   assigneeId: null,
   refusalReason: null,
+  visitEnded: false,
   project: null,
   summary: [],
   fields: [],

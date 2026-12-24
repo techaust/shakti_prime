@@ -213,6 +213,9 @@ async function withinRuns(input: ConciergeRunInput, now: Date, kv: KeyValue): Pr
 export const conciergeVisitKey = (eventId: string): string =>
   agentStepKey(eventId, 'agent:concierge', 'projects.visit');
 
+/** What the visit tool made, for the run's reply to be bound to: its offer, or the visit picked. */
+type VisitBinding = { batchId: string } | { slotId: string };
+
 /** The refusals the visit tool can meet: the chat then goes to people, who arrange the visit. */
 const VISIT_REFUSALS: ReadonlySet<string> = new Set([
   'validation_failed',
@@ -222,52 +225,65 @@ const VISIT_REFUSALS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The answer with no reply, and the chat for people: the model wrote its reply before anything was
+ * known of the visit, so it may thank the customer for a time nobody keeps, and a draft waiting for
+ * approval is soon sent.
+ */
+const leftToPeople = (verdicts: ConciergeVerdicts): ConciergeVerdicts => ({
+  ...verdicts,
+  reply: null,
+  handoff: verdicts.handoff ?? 'other',
+});
+
+/**
  * J9: the visit tool's step of a run (docs/03-roadmap-appendix/phase4.md §8.2), as the Concierge
  * in the run bound to the chat, once per message (`conciergeVisitKey()`): an offer of free times
  * for a project the run listed, whose times then make the reply in the catalogue's words; or the
  * customer's pick of the open offer, recorded as a proposed visit a person confirms. When the
- * finder has no free time, or the pick is refused (lapsed, taken, not sent, a clash since), the
- * chat goes to people. Nothing of the customer's words reaches the tool: only a project the run
- * read and an offer's own id.
+ * finder has no free time, the offer's words do not stand, or the pick is refused (lapsed, taken,
+ * not sent, a clash since), the chat goes to people and the run records no reply
+ * (`leftToPeople()`). Nothing of the customer's words reaches the tool: only a project the run read
+ * and an offer's own id. `made` is told what the tool made, which the reply is then bound to.
  */
 async function useVisitTool(
   verdicts: ConciergeVerdicts,
   input: ConciergeRunInput,
   facts: ConciergeFilterFacts,
   deps: ConciergeDeps,
-  offered: (batchId: string) => void,
+  made: (binding: VisitBinding) => void,
 ): Promise<ConciergeVerdicts> {
   const ask = verdicts.visit;
   if (ask === null) return verdicts;
   const principal = agentPrincipal('agent:concierge', input.entityId);
   const scope = { entityIds: [input.entityId], agentThreadId: input.threadId };
   const options = { idempotencyKey: conciergeVisitKey(input.eventId) };
-  const toPeople = (): ConciergeVerdicts => ({ ...verdicts, handoff: verdicts.handoff ?? 'other' });
   try {
     if (ask.kind === 'pick') {
-      await executeCommand(
+      const visit = await executeCommand(
         principal,
         scope,
         proposeVisit,
         { entityId: input.entityId, threadId: input.threadId, offerId: ask.offerId },
         options,
       );
+      // The reply is the thanks for this pick, and is not sent once its project has ended.
+      made({ slotId: visit.id });
       return verdicts;
     }
-    const made = await executeCommand(
+    const offer = await executeCommand(
       principal,
       scope,
       offerVisit,
       { entityId: input.entityId, threadId: input.threadId, projectId: ask.projectId },
       options,
     );
-    if (made.offers.length === 0 || made.batchId === null) return toPeople();
-    const words = deps.visitOfferWords?.(made.offers);
+    if (offer.offers.length === 0 || offer.batchId === null) return leftToPeople(verdicts);
+    const words = deps.visitOfferWords?.(offer.offers);
     if (words === undefined) return verdicts;
     const body = ConciergeReplyBodySchema.safeParse(words);
-    if (!body.success) return toPeople();
+    if (!body.success) return leftToPeople(verdicts);
     // The offer is bound to this reply once the run records it (`projects.visit.bind`).
-    offered(made.batchId);
+    made({ batchId: offer.batchId });
     return {
       ...verdicts,
       reply: {
@@ -290,7 +306,7 @@ async function useVisitTool(
       code: error.code,
       reason: error.details?.reason,
     });
-    return toPeople();
+    return leftToPeople(verdicts);
   }
 }
 
@@ -383,8 +399,15 @@ export async function runConcierge(
   let answer: Promise<string> | undefined;
   let verdicts: ConciergeVerdicts | undefined;
   let visitStep: Promise<ConciergeVerdicts> | undefined;
-  // J9: the offer this run made, bound to its reply's draft once the reply is recorded.
-  let offeredBatch: string | undefined;
+  // J9: the offer this run made or the visit picked in it, bound to its reply's draft once the
+  // reply is recorded.
+  let binding: VisitBinding | undefined;
+  const runs: ConciergeRunResult['runs'] = {};
+  // The steps this delivery decided: a step an earlier delivery recorded is not decided again.
+  const decided = new Set<ConciergeProposalKind>();
+  /** An earlier delivery recorded that the customer gets no reply, and stopped before its end. */
+  const leftUnanswered = (): boolean =>
+    !decided.has('reply') && runs.reply?.outcome === 'nothing_to_do';
   const verdictsOf = async (model: RunModel): Promise<ConciergeVerdicts> => {
     answer ??= keptAnswer(input.eventId, promptHash, deps).then(
       (kept) =>
@@ -406,17 +429,23 @@ export async function runConcierge(
     );
     const text = await answer;
     const filtered = verdicts ?? filterConciergeAnswer(text, filterFacts);
-    // J9: the visit tool runs once, before any proposal is recorded, since an offer makes the reply.
-    visitStep ??= useVisitTool(filtered, input, filterFacts, deps, (batchId) => {
-      offeredBatch = batchId;
-    });
+    // J9: the visit tool runs once, before any proposal is recorded, since an offer makes the reply;
+    // never after an earlier delivery left the customer without one, since nothing would tell them
+    // of the pick or the times.
+    // An ask the run cannot carry on (a pick of an offer that closed before the message) is a
+    // refused pick, unless an earlier delivery recorded the reply: that one's pick may stand.
+    visitStep ??=
+      leftUnanswered() || (filtered.visitUnkept && !decided.has('reply'))
+        ? Promise.resolve(filtered)
+        : filtered.visitUnkept
+          ? Promise.resolve(leftToPeople(filtered))
+          : useVisitTool(filtered, input, filterFacts, deps, (made) => {
+              binding = made;
+            });
     verdicts = await visitStep;
     return verdicts;
   };
 
-  const runs: ConciergeRunResult['runs'] = {};
-  // The steps this delivery decided: a step an earlier delivery recorded is not decided again.
-  const decided = new Set<ConciergeProposalKind>();
   for (const kind of CONCIERGE_PROPOSAL_KINDS) {
     runs[kind] = await runAgentStep(
       {
@@ -438,9 +467,10 @@ export async function runConcierge(
 
   // J9: the offer goes with the reply that carries its times, as the reply's autonomy decides: in
   // Shadow it is recorded and never sent, so no time of it can be picked; otherwise a time is
-  // picked only once a person sent that very draft (`app.visit_offer_choose()`).
+  // picked only once a person sent that very draft (`app.visit_offer_choose()`). The thanks for a
+  // pick are bound to its visit, so they are not sent once the project has ended.
   const replyAction = runs.reply?.actionId ?? null;
-  if (offeredBatch !== undefined && replyAction !== null) {
+  if (binding !== undefined && replyAction !== null) {
     await executeCommand(
       agentPrincipal('agent:concierge', input.entityId),
       { entityIds: [input.entityId], agentThreadId: input.threadId },
@@ -448,7 +478,7 @@ export async function runConcierge(
       {
         entityId: input.entityId,
         threadId: input.threadId,
-        batchId: offeredBatch,
+        ...binding,
         actionId: replyAction,
       },
       { idempotencyKey: agentStepKey(input.eventId, 'agent:concierge', 'projects.visit.bind') },
@@ -476,9 +506,14 @@ export async function runConcierge(
   // finds the reply recorded so hands over too, in case the first stopped before it did.
   const replyEnded = runs.reply?.outcome;
   const assistantDown = replyEnded === 'unavailable' || replyEnded === 'cap_reached';
+  // A redelivery that finds no reply recorded hands over as well: the first delivery may have
+  // stopped between a refused pick and the hand-off, and either way the customer waits for an
+  // answer. So does a reply step that failed, the visit tool's fault included.
+  const unanswered = leftUnanswered() || replyEnded === 'failed';
   const cause: ConciergeHandoff | null = assistantDown
     ? 'unavailable'
-    : (verdicts?.handoff ?? (refusedInARow >= d.refusalsInARow ? 'refusals' : null));
+    : (verdicts?.handoff ??
+      (refusedInARow >= d.refusalsInARow ? 'refusals' : unanswered ? 'other' : null));
   if (cause === null) return { outcome: 'ran', runs };
   await handOff(cause);
   return { outcome: 'ran', runs, handoff: cause };

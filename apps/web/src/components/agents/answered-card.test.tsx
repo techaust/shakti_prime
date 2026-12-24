@@ -30,6 +30,7 @@ function reply(answers: InboxItemDto['answers']): InboxItemDto {
     accountId: '01990000-0000-7000-8000-00000000d003',
     assigneeId: '01990000-0000-7000-8000-00000000d004',
     refusalReason: null,
+    visitEnded: false,
     project: null,
     answers,
     summary: [],
