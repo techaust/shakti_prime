@@ -215,3 +215,12 @@ After it the phone's bar, the top bar, the search with nothing found, the notice
 **Not done:** the pictures (the prep's), Lighthouse (not installed here), a real phone, a real screen reader. The other journeys of the app were not run on the final code.
 
 ## Review
+
+### Data and weight, seat 11, lane 1001 (in progress, 24-12-2026)
+Read at `512319e00`, and built and served on 3031 on a fresh seed. The raw answers by role are still to be read; what stands here so far:
+
+| # | Severity | Where | What is wrong | How it shows | Fix | Evidence |
+|---|---|---|---|---|---|---|
+| D1 | medium | `apps/web/src/components/notifications/notice-row.tsx` (`late()`), `packages/domain/src/commands/projects/sla-alerts.ts` (`dismissLateStep`) | "Yes, I am on it" says that the alert was right, and the command counts it as an undoing of the assistant's act: `recordReversal()` runs whatever the reason is. Before this slice the same choice stood under "Not needed: tell us why" | Where the Project Orchestrator raises late steps under Automatic, a Project Manager's honest "Yes" puts it back to asking for approval in that company, and its Executives get the notice of it | `recordReversal()` for `not_late` alone; a rule of the command, so the lead confirms it | read from the button to `agents.reversal.note`; not run yet |
+
+**Pages with under 1 kB left** (`js-budget` on this build, kB): an order's page 0.1, `/settings/notifications` 0.1, `/calling` 0.2, `/settings/payment-terms` 0.2, `/customers/[accountId]` 0.4, `/settings/lead-sources` 0.4, `/admin/integrations/tally` 0.6, `/admin/teams` 0.8, `/converting` 0.9, `/inventory/surplus` 0.9.
