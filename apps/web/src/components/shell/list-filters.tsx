@@ -191,10 +191,10 @@ export function ListFilters({
           {filter.label}
         </FilterToggle>
       ) : (
-        // As wide as what is chosen, which is never cut; a browser that cannot takes the longest.
+        // As wide as what is chosen, which is never cut (`globals.css`); a browser that cannot takes
+        // the longest.
         <span key={filter.param} className="flex w-auto max-w-full">
           <Select
-            className="field-sizing-content"
             aria-label={filter.label}
             value={chosen(filter.param)}
             onChange={(event) => {

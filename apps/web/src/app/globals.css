@@ -120,6 +120,11 @@ html:has([data-shell]) {
   }
 }
 
+/* A choice in a list's filters is as wide as what is chosen (`ListFilters`). */
+[data-slides] select {
+  field-sizing: content;
+}
+
 /* A row that slides sideways (the tabs of a page, a list's filters on a phone) fades at the side
    where there is more of it. A row that fits has nothing to slide, so nothing of it fades. */
 @property --fade-start {
