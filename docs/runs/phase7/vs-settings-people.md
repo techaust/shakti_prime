@@ -537,6 +537,10 @@ No new list or search was added, so there is no new `EXPLAIN`: the page's read o
 3. `tally-record-questions.test.tsx` (vs-money's) failed once in the first whole run and passed every time since.
 4. *Unused days do not carry over* still stands in nearly every row of Kinds of leave, as the check says.
 
+### 25-12-2026, the lead: GitHub in place of the fresh database
+
+Not to be waited for: every suite and every journey runs on GitHub for this commit, each on an empty database of its own; the lead writes here what it finds beside pictures. Money and My people are in pull request #492 (`feat/vs-people`, 04:00): take that branch in once more, then report `vs-settings-people last mends` with the list of pictures.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 910), Opus 5.6 at high
