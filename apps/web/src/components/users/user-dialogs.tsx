@@ -348,7 +348,7 @@ export function InviteAgainForm(props: {
   const t = useTranslations('users.inviteAgainDialog');
   const { user } = props;
   const send = useCallback(
-    (_: { userId: string }, idempotencyKey?: unknown) =>
+    (_: unknown, idempotencyKey?: unknown) =>
       inviteUser(
         {
           email: user.email,

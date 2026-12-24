@@ -5,7 +5,6 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type CloseLeftSignInsDto,
   type EmployeeDto,
-  type EntityRoleInput,
   type NoticeBatchDto,
   type Principal,
   type RoleKey,
@@ -13,7 +12,6 @@ import {
 } from '@shakti/contracts';
 import { loadUserGrants } from '@shakti/db/grants';
 import {
-  ALL_ENTITY_IDS,
   asMigrator,
   asOutboxPublisher,
   asPrincipal,
@@ -171,7 +169,7 @@ const unlinkedDaysAgo = (employeeId: string, days: number) =>
     (m) => m`update employees set former_user_on = ${day(-days)} where id = ${employeeId}`,
   );
 
-const inCompany = (...entityIds: number[]): EntityRoleInput[] =>
+const inCompany = (...entityIds: number[]): { entityId: number; roleKey: 'store_manager' }[] =>
   entityIds.map((entityId) => ({ entityId, roleKey: 'store_manager' as const }));
 
 const statusOf = async (userId: string) => {

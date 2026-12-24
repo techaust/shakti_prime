@@ -1,5 +1,6 @@
 import {
   DomainError,
+  hasGrant,
   IdSchema,
   ListNoticesInput,
   NOTICE_COUNT_LIMIT,

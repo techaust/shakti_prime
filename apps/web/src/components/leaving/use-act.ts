@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import type { ActionResult } from '../../actions/result';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { useCommand } from '../screens/use-command';
@@ -9,13 +10,16 @@ export function useAct<T>(
   action: (input: unknown, idempotencyKey?: unknown) => Promise<ActionResult<T>>,
 ) {
   const { run, pending, failure } = useCommand(action);
+  const app = useTranslations('app');
   const words = useErrorWords(failure?.error);
+  const said =
+    failure === undefined ? undefined : words(failure.error, { reference: failure.reference });
   return {
     run,
     pending,
     refusal:
-      failure === undefined
-        ? undefined
-        : words(failure.error, { reference: failure.reference, count: failure.count }),
+      said === undefined || failure?.reference === undefined
+        ? said
+        : `${said} ${app('reference', { reference: failure.reference })}`,
   };
 }

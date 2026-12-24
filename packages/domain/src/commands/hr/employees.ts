@@ -379,8 +379,9 @@ export const deactivateEmployee = defineCommand({
 /**
  * `hr.employee.reinstate`: a person marked as left goes back on the staff list, a slip of HR's or
  * somebody who returns: the same record, from a day after their last one and not still to come, with
- * the reason in the trail. A last day not over yet is taken back by `hr.employee.leaving.cancel`. Leave and incentives of the days between stay as they are, and nothing
- * the leaving ended comes back by itself: a sign-in closed meanwhile is an Executive's to open.
+ * the reason in the trail. A last day not over yet is taken back by `hr.employee.leaving.cancel`.
+ * Leave and incentives of the days between stay as they are, and nothing the leaving ended comes back
+ * by itself: a sign-in closed meanwhile is an Executive's to open.
  * It takes the lock of every change of a sign-in first, so the night's closing and a person put back
  * never pass each other. Nobody puts themselves back.
  */
