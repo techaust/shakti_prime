@@ -5,9 +5,9 @@
 | Branch | `fix/fu-files-certain` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stored papers that name a customer, their retention and an erasure's reach |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of fu-label-files and fu-small-ones |
-| State | briefed |
-| Next step | the build |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of fu-label-files and fu-small-ones; built on seat 15, Opus 5.6 at high |
+| State | building |
+| Next step | the build, then the review |
 
 ## Brief
 An erasure, the months a file is kept and the clean start all find a file by its row. A paper in the store with no row is found by none of them, and it names a customer.
@@ -36,5 +36,25 @@ The production bucket's rights are in `infra/aws/files.yaml`: if point 5 needs a
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 24-12-2026, seat 15: every place that puts bytes under a key
+Read on `50bb35da5`. A row stands before the bytes in four of the twelve.
+
+| # | Place | What it stores | Row before the bytes today |
+|---|---|---|---|
+| 1 | `apps/web/src/workers/pdf/render-job.ts` | every paper the app prints: quote, proforma, purchase order, challan, DISCOM pack, handover kit, proof page, guide, label sheets | only the package labels (`rowFirst`) |
+| 2 | `apps/web/src/workers/privacy/export-event.ts` | a person's export | no |
+| 3 | `apps/web/src/workers/webhooks/exotel-status.ts` | a call's recording | no |
+| 4 | `apps/web/src/workers/webhooks/whatsapp.ts` | a file a customer sent on WhatsApp | no; the bytes are deleted when the attach fails, not when the process dies |
+| 5 | `packages/domain/src/documents/take-in.ts` | the masked copy of a paper sent on WhatsApp | no; the same |
+| 6 | `packages/domain/src/ai/copilot/summarise-call.ts` | a call's transcript | yes (`calls.transcript.reserve`) |
+| 7 | `apps/web/src/actions/salary-sheets.ts` | the month's salary sheet | no |
+| 8 | `apps/web/src/workers/files/handle-file-uploaded.ts` | the checked or masked copy, beside its upload | the upload's row stands; it does not name the copy, and an erasure between the two leaves the copy |
+| 9 | `apps/web/src/workers/files/mask-pdf-pages.ts` | the masked pages kept between two deliveries | the upload's row stands, as in 8 |
+| 10 | `apps/web/src/files/uploads.ts` | a browser's or a phone's own upload (imports, selfies, photos, receipts, vault files), to a signed address | yes (`files.upload.begin`) |
+| 11 | `apps/web/src/files/local-route.ts` | the same upload on a developer's machine | yes, as 10 |
+| 12 | `tools/load/seed/volume.ts` | the load test's upload | yes, as 10 |
+
+The voice worker, the Tally connector and the scripts reach no file store. `apps/web/src/files/store-writes.test.ts` holds the list: it fails today on 1 to 9 and on any new place.
 
 ## Review
