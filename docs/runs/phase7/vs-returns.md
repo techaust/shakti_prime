@@ -5,9 +5,9 @@
 | Branch | `feat/vs-returns` on GitHub, from `main` after `feat/vs-stock` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high |
-| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys; the reads with no screen are gone |
-| Next step | a review by another seat, then the pictures in the Linux image |
+| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high; the fixes built by seat 10 (lane 903), Opus 5.6 at high |
+| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys; the reads with no screen are gone; the review's fifteen findings, the rulings and the owner's 15 days are built, on vs-stock's fixes |
+| Next step | the same reviewer's look at the mends, then the pictures in the Linux image; it merges after vs-stock |
 
 ## Brief
 This is part A2 of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-returns <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -367,7 +367,7 @@ Then `report: vs-returns fixes`, with the scores you would now give. The same re
 
 ### 24-12-2026, seat 10 (lane 903), in the cloud: the fifteen findings, the lead's rulings and the 15 days
 
-**A draft: the last checks still run.** On `feat/vs-stock` at 126b5b3c6, taken in once by a merge commit, with `main` as it holds it (63a819c69) and nothing beyond. This slice's five migrations stand after vs-stock's last, with journal times after it. The failing tests were committed first, finding 1 before the rest.
+Built and checked on **7ad670d47**; the commits after it change only this file, or nothing. On `feat/vs-stock` at 126b5b3c6, taken in once by a merge commit, with `main` as it holds it (63a819c69) and nothing beyond. This slice's five migrations stand after vs-stock's last, with journal times after it. The failing tests were committed first, finding 1 before the rest.
 
 #### Finding by finding
 | No. | Mended | Tested |
@@ -432,7 +432,22 @@ The volumes of the early check, 100 runs of each on both pools under the viewer'
 The rows of the open tab go by `stock_returns_entity_kind_state_idx`, `surplus_pool_entity_state_idx` and `warranty_claims_list_idx`, a returned serial by its key, a customer's products by `serials_account_idx`; no plan asked for an index. **Once, before that last mend, one connection answered a Store Manager's first page of leftovers in 436 ms** at p95; five later runs stayed at 95 to 146 ms. The cause was not proven: most likely the plan `app.stock_count_hidden()` keeps for each connection, which is vs-stock's function and was left as it is. The lists with no search, their tab numbers and their first pages stand as before without the two indexes that went.
 
 #### Checks
-To be filled in from the last run.
+On **7ad670d47** unless a commit is named; each heavy one through the lock.
+
+| Check | Result |
+|---|---|
+| Typecheck, whole | clean on 91260b77c; `web` alone again after the certificate's form, the only code that changed since |
+| Lint, one package per command, `web` in four parts | clean on the same commit, in every part; the two folders of the certificate's form again |
+| Format, copy lint, generated documents, documents' links | clean; nothing to generate; one broken link, not this slice's (*Open*) |
+| Unit tests | contracts 382, ui 256 (both on 91260b77c); db 249; domain 4,466; web 3,632 passed, 1 skipped |
+| Security suite whole, on the integration script's own database | on 91260b77c: db 3,975 and domain 3,832 passed, web 987 passed, 3 skipped, **1 failed by chance** (*Open*); `dbverify` clean. The script therefore ended INTEGRATION FAILED |
+| The web part whole again | **988 passed, 3 skipped**, all green, on the slot's own Postgres. A run before it, on a scratch database, had one red case: that database has a stand-in for `pg_cron` without the column `tests/jobs-check.test.ts` writes; the palette's case passed in both |
+| Build and page weights | clean; 140 of 140 pages |
+| Journeys `returns.spec` and `warranty.spec`, retries off, axe on each page and question | on 91260b77c: 34 of 34 on a computer in light, in dark and on a phone |
+| The eleven older specs around them (`customers`, `dispatch`, `dispatch-gates`, `inventory`, `inventory-home`, `job-costs`, `labels`, `orders`, `procurement`, `purchase-orders`, `stock-counts`) | on 91260b77c: 98 of 98 on a computer in light; 96 passed and 2 skipped, as they are written, on a phone |
+| `dispatch-gates`, `orders` and `dispatch` once more, after the certificate's form | 45 of 45 on a computer in light, 45 of 45 on a phone |
+
+Each run of the journeys started from its own copy of one newly seeded database. Two unit cases were red on the first go and are mended: the approved defaults did not hold the 15 days yet, and the generated documents were older than the last migration. **Not run:** the older specs in dark, Lighthouse, and the pictures against the Linux baselines, which the lead's prep makes.
 
 #### My scores now
 | | Returns and leftovers | Record a return, log leftovers | One return | Warranty claims | Start a claim | One claim |
@@ -462,7 +477,7 @@ What keeps each from 10:
 - **For vs-stock, which has said the same of its area:** nothing here sends what a person last read (`seen`); the helper of `fix/fu-read-then-done` is reported and reviewed on its branch, but not on `main` or on vs-stock, and taking that branch in was no small step. What this slice's commands take is bound by what is left at the moment of saving, and a step a claim or a return is past is refused (*Refresh the page to see where it stands*). Two people who each decide 2 of the same 5 metres still do so twice: that is what `seen` would catch. Left to it: *update*, *receive*, *send* and *decide* of a return, and *put back* of a held leftover.
 - **For the lead:** `app.stock_count_hidden()` and its plan for each connection, above, should a counter's page be slow one day.
 - **For the lead, a test of `main` that fails by chance:** `apps/web/tests/actions.test.ts`, *search the palette for a stock reader*, was the one red case of 991 in the web suite's first run. It searches by the last six letters of its random tag and expects no customer. The customer search also finds a name that resembles the text (`pg_trgm` word similarity of 0.4 or more), and three shared runs of letters are enough: tried with 200,000 random tags, about 2 in 10,000 resemble one given name of the suites, and 6 of 1,000 resembled one of the 22 seed customers. With some hundreds of customers that other suites make in company 1 that is a few in a hundred runs. **No read opened too much:** an Inventory Manager holds `crm.account.read` for the company, so the customer is theirs to read. Neither this slice nor vs-stock touched the search, its definer, the policy or the test. The mend is one line: search by the whole tag.
-- **For the lead, the order page's weight** (`/orders/[entityId]/[orderId]`, limit 212 kB): 210.9 kB on vs-stock, 212.1 kB here, with **the very same 61 modules** on the page and not one of this slice. The bundler put them in two files instead of one, and two compress worse than one by 1.2 kB. The form that records a DCR certificate number is therefore fetched when it is asked for, as on a serial number's page; that part is vs-stock's (`serial-dcr.tsx`), its button now stands in a file of its own.
+- **For the lead, the order page's weight** (`/orders/[entityId]/[orderId]`, limit 212 kB): 210.9 kB on vs-stock, 212.1 kB here, with **the very same 61 modules** on the page and not one of this slice. The bundler put them in two files instead of one, and two compress worse than one by 1.2 kB. The form that records a DCR certificate number is therefore fetched when it is asked for, as on a serial number's page; the page is at 210.6 kB, 140 of 140 pages are within their limits and no limit was changed; that part is vs-stock's (`serial-dcr.tsx`), its button now stands in a file of its own.
 - **A link in another run file is broken** (`fu-label-files.md` names a branch as if it were a document); not this slice's.
 - **The lead's prep:** the Linux pictures of both specs. The new and changed ones: the two lists (their search box), `warranty-replace-dialog` (the hub, then the bin) and the first return, now of two items.
 - *Usage:* Opus 5.6 at high, seat 10 (lane 903).
