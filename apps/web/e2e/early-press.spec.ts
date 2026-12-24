@@ -105,6 +105,60 @@ test.describe('a new lead on a slow line', () => {
   });
 });
 
+test.describe('a page whose scripts never come', () => {
+  test.use(signedInAs('executive'));
+
+  test('says that the press waits, then frees the button, and no press ever goes by the address', async ({
+    page,
+  }) => {
+    const { name, phone } = someone();
+    const addresses = addressesOf(page);
+    await page.clock.install();
+    await page.route('**/_next/static/**/*.js*', (route) => route.abort());
+    await page.goto('/leads/new', { waitUntil: 'commit' });
+    const save = page.getByRole('button', { name: 'Save lead' });
+    await page.getByLabel('Customer name').fill(name);
+    await page.getByLabel('Mobile number').fill(phone);
+    for (let press = 0; press < 2; press += 1) {
+      await save.click();
+      await expect(save).toHaveAttribute('data-pressed-early', '');
+      await page.clock.runFor(1_000);
+      await expect(page.getByRole('status')).toHaveText(
+        'The page is still loading. What you pressed is done as soon as it is ready.',
+      );
+      await page.clock.runFor(19_000);
+      await expect(page.getByRole('status')).toHaveText(
+        'The page did not load fully, so nothing was sent. Check your signal, then press the button again. If that does not help, refresh the page.',
+      );
+      await expect(save).not.toHaveAttribute('data-pressed-early');
+    }
+    await expect(page.getByLabel('Customer name')).toHaveValue(name);
+    await expect(page).toHaveURL(/\/leads\/new$/);
+    for (const address of await addresses()) {
+      expect(address).not.toContain(name.split(' ')[0]);
+      expect(address).not.toContain(phone);
+    }
+  });
+
+  test('sends a visitor who is not signed in nothing of this', async ({
+    request,
+    playwright,
+    baseURL,
+  }) => {
+    expect(await (await request.get('/leads/new')).text()).toContain('data-pressed-early');
+    const visitor = await playwright.request.newContext({
+      baseURL,
+      storageState: signedOut.storageState,
+    });
+    for (const path of ['/', '/privacy', '/sign-in', '/forgot-password', '/set-password']) {
+      const answer = await visitor.get(path);
+      expect(answer.ok()).toBe(true);
+      expect(await answer.text()).not.toMatch(/data-pressed-early|formReady/);
+    }
+    await visitor.dispose();
+  });
+});
+
 test.describe('a walk-in on a slow line', () => {
   test.use(signedInAs('storeManager'));
 

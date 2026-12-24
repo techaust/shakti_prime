@@ -1,5 +1,5 @@
 import { hasGrant, ThemeSchema } from '@shakti/contracts';
-import { EARLY_PRESS_SCRIPT } from '@shakti/ui/early-press';
+import { earlyPressScript } from '@shakti/ui/early-press';
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -63,13 +63,15 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
     hasGrant(principal.permissions, 'agents.inbox.act', 'own') ? inboxCount() : undefined,
     noticeCount(),
   ]);
+  const early = await getTranslations('earlyPress');
+  const words = { waits: early('waits'), freed: early('freed') };
   return (
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
     <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>
       {/* Before any form, so that none ever sends itself. The browser hides the nonce it was given. */}
       <script
         nonce={await requestNonce()}
-        dangerouslySetInnerHTML={{ __html: EARLY_PRESS_SCRIPT }}
+        dangerouslySetInnerHTML={{ __html: earlyPressScript(words) }}
         suppressHydrationWarning
       />
       <ThemeSync saved={theme} />

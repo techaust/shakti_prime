@@ -16,6 +16,21 @@ button[data-pressed-early] {
   cursor: progress;
 }
 
+/* What the page says of such a press. It never covers a button: a press goes through it. */
+output[data-early-note]:not(:empty) {
+  position: fixed;
+  z-index: 50;
+  inset: 4.5rem 1rem auto;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  pointer-events: none;
+}
+
 @keyframes ui-fade-in {
   from {
     opacity: 0;

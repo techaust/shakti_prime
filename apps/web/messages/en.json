@@ -2480,6 +2480,10 @@
       "longEnough": "Long enough. It is also checked against leaked passwords when you save."
     }
   },
+  "earlyPress": {
+    "waits": "The page is still loading. What you pressed is done as soon as it is ready.",
+    "freed": "The page did not load fully, so nothing was sent. Check your signal, then press the button again. If that does not help, refresh the page."
+  },
   "common": {
     "loadMore": "Load more",
     "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",

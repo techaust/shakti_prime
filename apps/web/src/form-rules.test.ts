@@ -191,7 +191,7 @@ describe('a form pressed before the page is ready', () => {
     const layout = screens.find(({ name }) => name === 'app/(bos)/layout.tsx');
     const drawn = layout === undefined ? [] : tags(layout.file).map(({ called }) => called);
     expect(drawn.slice(0, 2)).toEqual(['ClientMessages', 'script']);
-    expect(layout?.file.text).toContain('__html: EARLY_PRESS_SCRIPT');
+    expect(layout?.file.text).toContain('__html: earlyPressScript(');
   });
 
   it('is kept by React on a public page, which has no such script', () => {

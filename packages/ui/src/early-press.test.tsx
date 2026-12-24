@@ -5,7 +5,7 @@ import { hydrateRoot, createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button';
-import { EARLY_PRESS_SCRIPT } from './early-press';
+import { earlyPressScript } from './early-press';
 import { FormReady } from './form-ready';
 import { Input, Select, Textarea } from './input';
 
@@ -17,6 +17,9 @@ import { Input, Select, Textarea } from './input';
 /** How the script marks the button of a held press; the look of it is in `styles.css`. */
 const PRESSED = 'data-pressed-early';
 
+const WORDS = { waits: 'Still loading', freed: 'Nothing was sent </script>' };
+const SCRIPT = earlyPressScript(WORDS);
+
 /** The forms the browser itself would have sent: jsdom, too, sends none that is held back. */
 const sentByBrowser = vi.fn();
 let root: Root | undefined;
@@ -24,8 +27,12 @@ let page: HTMLElement;
 
 beforeAll(() => {
   // In the page it is an inline script, the first thing of its body.
-  runInNewContext(EARLY_PRESS_SCRIPT, {
+  runInNewContext(SCRIPT, {
     window,
+    document,
+    clearTimeout: (id: number) => {
+      clearTimeout(id);
+    },
     addEventListener: window.addEventListener.bind(window),
     queueMicrotask,
     setTimeout,
@@ -45,7 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
-  document.body.replaceChildren();
+  page.remove();
   sentByBrowser.mockClear();
 });
 
@@ -277,6 +284,41 @@ describe('a form pressed before the page is ready', () => {
     expect(sentByBrowser).not.toHaveBeenCalled();
   });
 
+  it('says that it waits, and is free again with a word when the page does not come', async () => {
+    const saved = vi.fn();
+    const said = () => document.querySelector('output')?.textContent;
+    vi.useFakeTimers();
+    try {
+      draw(<Lead onSave={saved} />);
+      typeAll();
+      for (const press of ['first', 'second']) {
+        save().click();
+        expect(said(), press).toBe('');
+        vi.advanceTimersByTime(1_000);
+        expect(said(), press).toBe(WORDS.waits);
+        vi.advanceTimersByTime(18_000);
+        expect(save().hasAttribute(PRESSED), press).toBe(true);
+        vi.advanceTimersByTime(1_000);
+        expect(said(), press).toBe(WORDS.freed);
+        expect(save().hasAttribute(PRESSED), press).toBe(false);
+        expect(sentByBrowser).not.toHaveBeenCalled();
+        expect(shown()).toEqual(TYPED);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    // It comes after all: the press that was given up is not made for the person.
+    await ready(<Lead onSave={saved} />);
+    expect(saved).not.toHaveBeenCalled();
+    expect(said()).toBe('');
+    expect(shown()).toEqual(TYPED);
+    await act(async () => {
+      save().click();
+      await Promise.resolve();
+    });
+    expect(saved.mock.calls).toEqual([[TYPED]]);
+  });
+
   it('goes from a page that is one form, whose Save is no part of the form', async () => {
     const saved = vi.fn();
     const page = createRef<HTMLDivElement>();
@@ -356,6 +398,6 @@ describe('the script that holds an early press', () => {
   });
 
   it('holds nothing that would end the tag it is written in', () => {
-    expect(EARLY_PRESS_SCRIPT).not.toContain('</');
+    expect(SCRIPT).not.toContain('</');
   });
 });
