@@ -570,6 +570,19 @@ The db and domain suites have not failed. **The journeys:** all others are pictu
 
 The shared rows, with their review's mends, are on `main` (`feat/vs-kit-rows` is gone). Take `origin/main` in now, mend the three points of GitHub's run, and report `vs-home fixes` with the list of pictures. No database is needed for it: the lead runs everything on GitHub once the report stands.
 
+### 25-12-2026, the lead: the check's four points, before Home merges
+
+4,412 figures and not one differs. **N1 to N4 and the rest of H1 now, and nothing else but what the browser part still finds;** Home merges tonight or in the morning without a label, and Prices waits for its pictures.
+
+- **N1 and N2, in one place.** `homeReach()` takes the grants held in every company viewed (`principal.permissions`) as a fourth argument, and `opens()` is true only where the company's own grants **and** those open the screen, as `screenAccess()` will ask. **Every** link of Home goes through it, the ones written as a plain address too (`/calling`, `/converting`, `/reports`, `/orders`, `/leads`, `/targets`, `/inbox`, a caller's queue, a project, the team's attendance): one small part for a link that may not open, which then leaves the words without it. What Home can show by itself stays a link: its own lists (`?list=`), whose rows have a button only where it opens. `lateCallsHref()` leads to the queue only where `calling` opens, else to Home's list.
+- **What the person is told:** when viewing several companies takes away screens their role opens in one of them, one line under the day says so: "Some pages open for one company at a time. Choose the company at the top to open them." Not when nothing is taken away.
+- **A test that walks:** for each of the 20 pairs of day roles, every address on Home's page answers a page and not "not found" (the unit of the links by `visibleNav()`, and one journey with a person of two roles).
+- **N3.** The steps of several companies in Converting's own order (`next-best-action.ts`), then by time; one function of the domain says the order, for both pages.
+- **N4.** "and n more" of the callbacks has no link, but for a converter, where it leads to Converting.
+- **H1.** A team's target of the month shows as the persons' do: every period with a target, the role's own first; "No target" only when no period has one.
+
+The pictures are in (8a7834f2a); name those that change. `report: vs-home ready`. Seat 20 looks at N1 to N4 alone.
+
 ## Review
 
 ### 24-12-2026, seat 17
