@@ -358,13 +358,62 @@ Code under `apps/web/src` and `packages/*/src` is the same from `d05b2f6b9` to t
 
 ## Review
 
-Under way (24-12-2026), on `d3947c34b`, on the production build with the journeys' seed. Findings so far, all met in the browser and compared with the database's rows:
+Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shell...HEAD`), on the production build with the journeys' seed. Findings were met in the browser and compared with the database's rows, unless marked as read.
 
-1. **High, confirmed.** A number key held down, or an outcome pressed twice, saves the outcome on the next customers too. A tele-caller held `3` for 1.8 seconds: six outcomes were saved on six customers, and Undo takes back the last one only. Two presses of Not reachable 200 to 700 ms apart saved two customers. `shortcutFor()` (`apps/web/src/screens/calling.ts`) does not look at `event.repeat`, and the next lead's outcomes can be pressed at once.
-2. **Medium, confirmed.** A call that rings takes a person off a lead's own page while their own call is on the line, and the call bar is gone (`apps/web/src/calls/auto-open.ts`).
-3. **Medium, confirmed.** In Answered today an open chat never shows what the customer writes next, and a lead's Messages tab never does (`messages-screen.tsx`, `whatsapp-chats.tsx`).
-4. **Medium, confirmed.** A draft that comes while a person writes their own reply stays after it is sent, and then stands in the box to be sent as a second answer (`reply-box.tsx`).
-5. **Medium, confirmed (on `main` too).** Save pressed on New lead or Walk-in before the scripts arrive puts the customer's name and whole number in the address (question 2 of 24-12-2026).
-6. **Low, confirmed.** The lead that is open is not read again when a colleague takes it; the keys act while the More menu is open; DATABASE names migration 0447 where it is 0459.
+**Verdict: not yet. Finding 1 must be mended first; it blocks. Findings 2 to 5 are small and worth mending in the same round. The rest can follow.**
 
-Sound so far: fifty calls in a row by keyboard and by thumb (50 wanted, 50 saved, none lost or doubled, five taken back and none of those saved, about 185 ms to the next lead, the focus on its name each time); an outcome with the page reloaded, left or closed inside the ten seconds is saved once; an answer lost on the way is said, and the same outcome pressed again is saved once.
+### Findings
+
+| # | Severity | Where | What happens, and how a person meets it | Evidence | Smallest mending |
+|---|---|---|---|---|---|
+| 1 | **High**, confirmed | `apps/web/src/screens/calling.ts:49` (`shortcutFor`), `components/calling/calling-screen.tsx:255` (`onKey`) and its `pick` | On Calling a key held a moment too long, or an outcome pressed twice, saves the outcome on the next customers too, whom nobody called. The next lead now opens at once and its outcomes can be pressed at once, and each new outcome sends the one before, so Undo reaches the last only | `3` held 1.8 seconds: 6 calls saved on 6 customers. `8` (Qualified) held 1.5 seconds: 3 leads handed to a converter. Two presses of Not reachable 200, 300, 450 and 700 ms apart: 2 customers each time (120 ms: 1). A held Not reachable uses up a customer's tries. Outcomes that ask first (Wrong number, Not interested, Call back later) are safe, and so are Converting and a lead's own page, where the lead stays | Take no key with `event.repeat`, and no outcome for about 700 ms after a lead opened. A test for each |
+| 2 | Medium, confirmed | `apps/web/src/calls/auto-open.ts:17` | A customer rings while the caller is on another lead's own page with a call on the line: the page changes to the customer who rings, and the call bar is gone with the call's length, before its outcome is saved. Calling and Converting stay | From a lead's page with "On the line", the simulated ring opened `/customers/…`; back on the lead, nothing asks for the first call's outcome. The brief asked for the address in this list, when the page had no call bar | Take the address out of `QUIET_PAGES`, or do not open while a call, a question or a held outcome stands |
+| 3 | Medium, confirmed | `screens/messaging/messages-screen.tsx:284` (`heardAt`), `screens/messaging/whatsapp-chats.tsx:63` | In Answered today, what the customer writes next is not shown in the open chat: the chat leaves the list, and its time with it. A lead's Messages tab never reads again. The person answers without having seen it | Stored within 5 seconds, not shown after 60 (Answered today) and 65 (a lead's Messages); in All chats it came within 17 seconds. Only the lead's tab was so before (as on a customer's page) | Read the open chat again on the list's own 15 seconds, wherever its row is; the same in `WhatsAppChats` |
+| 4 | Medium, confirmed | `screens/messaging/reply-box.tsx:94` (`draft`) and `submit()` | The assistant's draft comes while a person writes. They send their own reply, the box empties, and the draft fills it: one more press sends the customer a second answer. The code's own comment says the draft must be set aside first | Own words sent (1 message stored), then the box held "Thank you for writing to us. How deep is the bore…" | In `submit()` ask `read`, not `draft`, whether a draft waits, and set that one aside |
+| 5 | Medium, confirmed; `main`'s too | `components/leads/new-lead-form.tsx:136`, `walk-in-form.tsx:129` | Question 2 of 24-12-2026: Save pressed before the scripts arrive loads the page again with the customer's name and whole mobile number in its address, so in the browser's history and any log of addresses, and everything typed is lost | With the scripts 9 seconds late: `GET /leads/new?…name=…&phone=…`, the same for a walk-in. The sign-in form is safe: React puts an address of its own on a form with an `action` | `method="post"` on these two now; the other staff forms built with `onSubmit` in a slice of their own |
+| 6 | Low, confirmed | `components/calling/use-open-lead.ts`, `converting-screen.tsx`, `lead-page-screen.tsx` | The open lead is not read again, only the list is. A lead a colleague took, or one called in another tab, stands as it was until a press is refused; "You may call until 9 PM" still stands at 21:03 | After 65 seconds the taken lead still stood; `D` then says it may have moved, and nothing is saved. Two tabs saved two outcomes for one lead, one from each. At 21:03 `D` is refused with the reason | Read the open lead with the list's poll when nothing is held or typed |
+| 7 | Low, confirmed | `calling-screen.tsx:257`, `converting-screen.tsx:267`, `lead-page-screen.tsx:80` | With the More menu open, a letter or a number still works on the page: `N` skips the lead, `3` holds an outcome | Both seen; the outcome was taken back | Add `[role="menu"]` to the check for a dialog |
+| 8 | Low, confirmed | `components/leads/lead-body.tsx` (quote), `quote-panel.tsx` | Make a quote and Back to the lead lose the keyboard's place: the focus falls to the page's start, in a workspace made for the keyboard (WCAG 2.4.3) | The focused element was `BODY` five seconds after each, on Converting and on a lead's page | Focus Back to the lead as the quote opens, and Make a quote as it closes |
+| 9 | Low, confirmed | `components/sizing/sizing-panel.tsx` | Size: the headings go from 1 to 3 (axe, moderate); Pump and Rooftop solar are 36 px high on a phone where 44 is the rule; at 1280 px "In the borewell (submersible)" is cut | axe on Converting and a lead's page, all widths; measured at 400 and 320 px | A level 2 heading, the phone's control height, two columns below the wide width |
+| 10 | Low, confirmed | `components/converting/team-table.tsx`, `components/calling/outcomes.tsx` | Text at twice its size on a phone: the badge "1 lead needs a size" runs out of its card and the page moves sideways by 14 px; outcome names break inside a word ("Interest-ed") | Pictures at 400 px | Let the badge wrap; one column of outcomes when they do not fit |
+| 11 | Low, confirmed | `packages/domain/src/queries/calls/calling-team.ts:50` | "The person who is most behind comes first", but people who are away stand above those at work when nobody is late, and a person with 14 calls today is "Away" where no presence was recorded | Team lead's Calling: three away people first, then the one on time with 19 to call | Put those away after those present at equal places |
+| 12 | Low, confirmed | `docs/05-database.md:785`, and this file's table of part 1 | The index is said to be in 0447, which is another slice's migration; it is `0459_vs_leads_chats_index` | The migrations folder | One number, twice |
+| 13 | Low, confirmed | `components/calling/use-call-logging.ts` (`heldInput`) | An outcome with no call placed now carries the computer's own time as the call's start. A clock two hours slow stores the call two hours early; before 9 AM by that clock it would be refused (read) | Clock 120 minutes slow: `started_at` 120 minutes before `created_at` | Send how long ago it was pressed, or leave the start out when the outcome goes at once |
+
+**In others' work, not this slice's:** the leads list gives each number as a `tel:` link, which asks neither the hours, nor consent, nor the do-not-disturb list (`leads-screen.tsx:123`, `main`'s; the list is vs-customers's). A call left on the line by `N` is named nowhere afterwards, so its outcome is easily forgotten (`main`'s behaviour too). `docs/runs/phase7/fu-label-files.md` names a branch that the link check reads as a missing file.
+
+### The questions and the test left open
+
+1. **`LOAD_PATHS`:** confirmed and mended by `d1b3ff33f`, which adds `leads-page` to the one pattern and nothing else; `ci-journeys.test.ts` passes. It needs the owner's `checks-ok`, as the new line of `js-budget.json` does.
+2. **A form pressed before its scripts:** confirmed in a browser, finding 5.
+3. **`main`'s test that fails by chance** (`actions.test.ts`, "search the palette for a stock reader"): confirmed. It passed here. Of 2,000 random tags of six letters, 38 (2 %) resemble a name among this database's 214 customers of company 1 by the search's own limit (0.4); with more customers of random letters, more. It is `main`'s and says nothing of this slice.
+
+### Tried and found sound
+
+- **Fifty calls in a row**, by keyboard and by thumb: 50 wanted and 50 saved each time, none lost, doubled or on another customer; five taken back each time and none of those saved; about 185 ms to the next lead (333 at most); the focus on its name each time.
+- **What is stored:** an outcome with the page reloaded, closed or left inside the ten seconds is saved once. With no signal the page says so, keeps the lead, and names the call that may not be saved; an answer lost on the way is said, and the same outcome pressed again is saved once. A lead taken by a colleague takes no outcome, and the caller is told.
+- **Every way to a call** (the button, `D`, an outcome, on Calling, Converting and a lead's page): nothing is dialled or saved at 08:30 or 21:30, nothing is dialled to a number on the do-not-disturb list, and each reason is said. `D` held down places one call. All calls were the simulated provider's.
+- **Messages:** a STOP that comes while a reply is written stops it, with the reason; past the 24 hours only a ready message is offered.
+- **Who sees what:** the answers the browser gets, for twelve roles over eight addresses. No whole number on Calling, Converting, Messages' lists or a lead's page before a call; own-scope roles get their own leads only; the team lead gets the team's; a lead of another company, or a colleague's, answers "We couldn't find this screen" with nothing of it. An open chat shows the customer's whole number, as on `main`.
+- **Looks:** eleven screens at 1280 light and dark, 400 light and dark, 320, a 200 % zoom and twice the text: axe finds only the heading of finding 9, and nothing runs off the side but at twice the text (finding 10, and 4 px on a lead's page).
+
+### Checks
+
+Lint, the format, the copy lint, the budgets and the planted changes are still running; their results follow.
+
+### Scores beside the drawing
+
+| Screen | Builder | Review | What takes the points |
+|---|---|---|---|
+| Calling, a lead | 9 | 7 | finding 1; finding 6 |
+| Calling, the team | 9 | 8 | finding 11; the target's bar, as the builder says |
+| Converting, a lead | 9 | 8 | findings 8 and 9 |
+| Converting, the team | 9 | 8 | finding 10 |
+| Messages | 9 | 7 | findings 3 and 4; the list's width, the kit's |
+| A lead's own page | 9 | 7 | findings 2 and 3; 8 and 9 |
+| No signal | 9 | 9 | the same reason as the builder's |
+| New lead, Walk-in customer | 9 | 8 | finding 5 |
+
+With findings 1 to 5, 8 and 9 mended each stands at 9. The differences from the drawing that the builder names were looked at and hold.
+
+**Not checked:** Lighthouse, the Linux baselines (not made yet), the voice and Realtime paths, a session that ends while an outcome is held, and a real phone or provider. Read only: the plans in `calling.md`, the Co-pilot's panel, and the leads board.
