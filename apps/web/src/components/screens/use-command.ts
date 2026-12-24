@@ -5,7 +5,7 @@ import { useCallback, useRef, useState, useTransition } from 'react';
 import type { SentWith } from '@shakti/contracts';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
-import { lookAgain } from './company-tabs';
+import { lookAgain } from './company-look';
 import { useOpenedFor } from './opened-for';
 import { settle } from './settle';
 

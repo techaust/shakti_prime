@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ComponentType } from 'react';
 import type { InView } from '../screens/company-tabs';
-import { leftFields, watchFields } from '../screens/work-in-hand';
+import { leftFields, watchFields } from '../screens/typed-fields';
 import type { CompanyOption } from './menu-triggers';
 import type { OtherTabProps } from './other-tab-question';
 
@@ -30,7 +30,7 @@ export function OtherTabCompany({
 
 function Follow({ companies, shown }: { companies: readonly CompanyOption[]; shown: InView }) {
   const pathname = usePathname();
-  useEffect(() => watchFields(document), []);
+  useEffect(() => watchFields(), []);
   useEffect(() => leftFields, [pathname]);
 
   const [Loaded, setLoaded] = useState<ComponentType<OtherTabProps>>();

@@ -1,3 +1,5 @@
+import { COMPANY_LOOK } from './company-look';
+
 /**
  * What the tabs of one browser tell each other about the company in view, which is a cookie they
  * share (docs/07-security.md §3.1). A message says only that it is worth asking the server: the
@@ -34,14 +36,6 @@ export function choseHere(company: InView): boolean {
   return choosing?.company === company;
 }
 
-/** What a save that was refused for the company says to the page (`useCommand()`). */
-const LOOK = 'shakti:company-look';
-
-/** Asks the page to look again which company is in view. */
-export function lookAgain(): void {
-  window.dispatchEvent(new Event(LOOK));
-}
-
 /**
  * Runs `look` whenever another company may be in view: another tab says so, this tab comes back to
  * the front, or a save was refused for it. `heard` is what the other tab said; without one the
@@ -69,7 +63,7 @@ export function onOtherCompany(look: (heard?: InView) => void): () => void {
     },
     { signal },
   );
-  window.addEventListener(LOOK, back, { signal });
+  window.addEventListener(COMPANY_LOOK, back, { signal });
   return () => {
     listeners.abort();
   };

@@ -59,7 +59,8 @@ class FakeChannel extends EventTarget {
 vi.stubGlobal('BroadcastChannel', FakeChannel);
 
 const { mountHook } = await import('../screens/mount-hook');
-const { chooseHere, lookAgain } = await import('../screens/company-tabs');
+const { lookAgain } = await import('../screens/company-look');
+const { chooseHere } = await import('../screens/company-tabs');
 const { keepTab } = await import('../screens/work-in-hand');
 const { useOtherTab } = await import('./use-other-tab');
 

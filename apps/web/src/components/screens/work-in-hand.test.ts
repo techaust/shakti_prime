@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leftFields, watchFields } from './typed-fields';
 import { unsavedParts } from './unsaved';
-import { keepTab, leftFields, watchFields, workInHand } from './work-in-hand';
+import { keepTab, workInHand } from './work-in-hand';
 
 /** A field as far as this reads it: what it is, what it holds, and what it stands in. */
 class FakeField extends EventTarget {
@@ -14,10 +15,10 @@ class FakeField extends EventTarget {
     super();
   }
   matches(selector: string) {
-    return selector.split(', ').includes(this.tag);
+    return selector.split(', ').some((s) => s === this.tag || s === `[type="${this.type}"]`);
   }
   closest(selector: string) {
-    return this.inside !== '' && selector.includes(this.inside) ? this : null;
+    return this.matches(selector) || selector.split(', ').includes(this.inside) ? this : null;
   }
 }
 
@@ -40,7 +41,7 @@ beforeEach(() => {
   page = new FakePage();
   vi.stubGlobal('Element', FakeField);
   vi.stubGlobal('document', page);
-  stop = watchFields(page as unknown as Document);
+  stop = watchFields();
 });
 afterEach(() => {
   stop();
@@ -72,10 +73,17 @@ describe('what a tab holds that would be lost', () => {
     expect(workInHand()).toBe(false);
   });
 
-  it('is a tick, also one set by its label without coming to the box', () => {
+  it('is a tick set by its label, without coming to the box', () => {
     const box = new FakeField('input', 'checkbox', 'on');
     box.checked = true;
     page.tell('input', box);
+    expect(workInHand()).toBe(true);
+  });
+
+  it('is a tick, until it is set back', () => {
+    const box = new FakeField('input', 'checkbox', 'on');
+    page.tell('pointerdown', box);
+    box.checked = true;
     expect(workInHand()).toBe(true);
     box.checked = false;
     expect(workInHand()).toBe(false);
@@ -97,6 +105,13 @@ describe('what a tab holds that would be lost', () => {
     type(new FakeField('input', 'text', '', '[role="dialog"]'), 'Asked for a call back');
     expect(workInHand()).toBe(true);
     page.dialog = false;
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is no field that was filled and emptied again', () => {
+    const box = new FakeField('textarea', 'textarea', 'Sent since');
+    page.tell('input', box);
+    box.value = '';
     expect(workInHand()).toBe(false);
   });
 
