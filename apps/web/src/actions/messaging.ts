@@ -21,7 +21,7 @@ import {
   executeQuery,
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
-  listWaitingThreads as listWaitingThreadsQuery,
+  listWaitingThreadsAcross,
   playVoiceNote,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
@@ -30,7 +30,14 @@ import { defaultAuthDeps } from '../auth/deps';
 import { fileStore } from '../files/store';
 import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+} from './support';
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
@@ -57,11 +64,10 @@ export async function recheckWaitingThreads(
 
 async function waitingPage(principal: Principal, rawInput: unknown): Promise<WaitingThreadPageDto> {
   const { requestId } = await requestMeta();
-  return executeQuery(
+  return listWaitingThreadsAcross(
     principal,
-    { requestId },
-    (context) => listWaitingThreadsQuery(context, rawInput),
-    { name: 'listWaitingThreads' },
+    companyRead(principal, requestId, 'listWaitingThreads'),
+    rawInput,
   );
 }
 
