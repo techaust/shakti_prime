@@ -5,9 +5,9 @@
 | Branch | `feat/vs-prices` on GitHub, from `main`; the lead opens it |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 776), Opus 5.6 at high |
-| State | the definer, the five screens and the journeys are built (lane 830, 24-12-2026); the full security suite is green; the journeys wait for a fresh database; the early check was built and approved on 24-12-2026; the brief was drafted as part 2 of [vs-sales.md](vs-sales.md) and moved here whole on 23-12-2026 |
-| Next step | the journeys in three projects on a fresh database, then the report. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
+| State | built and reported on 24-12-2026: the definer, the five screens and their journeys; waits for the review |
+| Next step | the review by another seat, then the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -273,8 +273,86 @@ Approved, and well stopped at R14.
 2. **They get the items and kits without prices:** `/catalogue` stays the one page for whoever keeps the catalogue and reads no price, in the new form; whoever reads prices is led to Prices and items, where keeping the catalogue has its place too. No price, and no word that one is hidden.
 3. The later of the two moves its number.
 
-### 24-12-2026, seat 9: the screens (in the cloud, worktree `vs-prices`), in progress
+### 24-12-2026, seat 9: the definer, the screens and the journeys (in the cloud, worktree `vs-prices`)
 
-**The full `pnpm test:security`** on the final code (`608b555e9`), on 54332 made fresh for it, with nothing run on it before: 26 minutes, 4 tasks of 4. db 122 files, 3,916 passed; domain 207 files, 3,384 passed; web 79 files, 870 passed and 3 skipped (none of them this slice's). After it only journeys, their seed and this page changed.
+Points 8 to 12 are built, with the definer of answer 1, on `main` at `4ca005c5c` and `feat/vs-shell` as merged at `7abb5f81f` (its `b53d380c0`).
+
+**What was built**
+| Point | Where |
+|---|---|
+| Answer 1, one definer for many dealers: `app.dealer_credit_positions()`, held to `app.dealer_credit_position()` dealer by dealer; R14, R15 and `homeCredit()` read it | the migration `dealer_credit_positions_rls`; `queries/sales/{dealer-credit,dealer-standings}.ts` |
+| 8. Items, Kits, Price lists | `app/(bos)/price-master/{page,kits/page,lists/page}.tsx`, `components/pricing/` |
+| 9. One item or kit, its edit page, Set a price, Stop selling | `price-master/{items,kits}/`, `components/{pricing,catalogue}/` |
+| 10. A price list typed down, approved, withdrawn | `price-master/lists/[id]/`, `components/pricing/{price-sheet,price-box,use-typed-prices,sheet-actions}` |
+| 11, 12. Dealer credit, one dealer | `dealer-credit/`, `components/dealer-credit/`, `screens/dealer-credit.ts`, `actions/dealer-credit.ts` |
+| Answer 2: `/catalogue` and its item, kit and form pages for whoever keeps the items and reads no price; whoever reads prices is led to the same place under `/price-master`, with the search | `catalogue/`, `screens/items-access.ts` |
+
+Help is rewritten for the three screens (`help/{price-master,catalogue,dealer-credit}.md`).
+
+**Plans of the definer**, `EXPLAIN (ANALYZE)` under `app_user` with row security on: 200 dealers by hand 21 to 25 ms, in Tally 48 to 51 ms; 2,000 by hand 54 ms, in Tally 140 to 148 ms, against the line of 500 ms (it was cancelled at 30 s before); one dealer among 2,000, 24 ms. No plan asked for the two indexes, so none was added.
+
+**Tests added:** `dealer-credit-positions` (7 cases on Postgres); 41 unit cases in `screens/{prices,typed-price,dealer-credit}`, `components/{pricing,catalogue,dealer-credit}` and the Dealer credit page; the journeys `price-master` (5) and `catalogue` (its item, kit and page steps) rewritten, `dealer-credit` (4) new. Dealer credit's steps moved there from `orders.spec.ts`; `uat` and `orders-without-prices` follow the new pages.
+
+**Checks**
+- `pnpm test:security` in full on `608b555e9`, on 54332 fresh with nothing run on it before, 26 minutes, 4 tasks of 4: db 122 files, 3,916 passed; domain 207 files, 3,384 passed; web 79 files, 870 passed and 3 skipped (none of them this slice's).
+- **Product code changed after it in one place:** two class names in `components/dealer-credit/dealer-parts.tsx`, so that a date keeps its line. No suite on Postgres reads it. Run again after it: build, js-budget, whole lint, typecheck, format, copy-lint, the unit tests of `web` and the journeys of the three areas.
+- Journeys in light, dark and phone with no retry, on 54332 made fresh again: `price-master`, `catalogue`, `dealer-credit`, `orders`, `orders-without-prices`, `uat`: 144 passed, 1 failed, 3 did not run after it (below); after its mend that journey passed, and on the final build the first three again: 76 passed.
+- Unit tests of every package, forced, on `98192e795`: 12 tasks of 12; `web` again on the final code: 323 files, 2,969 passed and 1 skipped.
+- `pnpm db:docs`, `machines:docs`, `db:generate`: nothing to write. `check-doc-links.py`: bad 1, `docs/runs/phase7/fu-label-files.md -> docs/status-23-12`, from `main` and left.
+- **Not run:** Lighthouse, which CI runs; the Linux baselines, which are the prep's.
+
+**"A dealer's own order … Send off" was a race in the journey, not a used-up row,** as first supposed. It failed on the fresh database too, with its stock untouched. The trace shows `page.unrouteAll({ behavior: 'wait' })` never coming back: a page part fetched ahead was still being read, the browser let go of it, the helper's `fulfill` was refused with "Route is already handled!" and swallowed, and Playwright waits for ever for a request that nobody ends. It hits whichever project is unlucky (light once, dark once), and the file on `main` has it. `answersOf()` now counts what it reads and waits for that itself; every answer begun is still checked. The other journey with the helper then passed 10 times in each project.
+
+**For the prep**
+- **The seed:** `e2e/setup/seed.ts` calls `e2e/setup/dealer-credit.ts`, which adds two dealers and one held order to RCREF. Among the seeded people who read customers or orders, only the first Executive sees RCREF. The journeys of theirs that open RCREF, every company or Home ran after it in all three projects: `phase6-reports`, `targets`, `margins`, `reports`, `shell`, `help`, `customers`, `deferred-menus`, `chief-briefing`, `tally`: 400 passed. Their pictures were not compared with the Linux baselines, whose fonts are not this VM's.
+- **Pictures:** 12 baselines no journey takes any more are deleted (`catalogue-kits`, `catalogue-read-only`, `catalogue-item-stock`, `orders.spec.ts`'s `dealer-credit`, three each). To make, three each: `price-master-{executive,read-only,item,kits-empty}`, `price-list-{in-use,typed-down,approve}`; `catalogue-{items,item,add-item}`, `imports-new-items`, `tax-rates`, `tax-rates-one-company`; `dealer-credit`, `dealer-credit-{dealer,nobody,attention,held,no-limit}`; `order-without-prices`. None of this VM's is in a commit.
+- **`js-budget.json` is a checks file: the pull request needs the owner's `checks-ok`.** No limit of an existing page was raised; `/price-master` went from 213 to 207. New lines, at their weight plus 5 %: `/price-master/{kits,lists,lists/[id]}`, the item and kit pages with `new` and `edit` under `/price-master` (6) and `/catalogue` (6), `/dealer-credit/[entityId]/[accountId]`. (`/settings` is new against `main` too, and is `vs-shell`'s.)
+
+**Beside the drawing: each difference and why**
+- The tiers are Retail, Dealer, Commercial, not Farmer (question 1); a price list is named by tier and company with its state as a badge.
+- No expected day and no "Can be made in Jaipur" (the brief's table); the stock is the company's count as a badge, with no totals by hub.
+- On a computer the code has a column of its own; on a phone each row is a card with labels.
+- One item shows "What waits", which names the list and the day, in place of a dated column; hub and bin stay on the item's stock page.
+- The line on how to type stands above the table. While prices are typed the names are plain text, so that Tab goes from box to box.
+- Dealer credit has no company filter (the top bar's, ruled) and no town where a dealer has no site. The reason is a second line under the badge.
+- One dealer's main button is Enter dues, so Open the order in the band is a second one. A held order is named in the band and is not in the bar, which shows what counts against the limit. Earlier figures have who and when, and none from Tally, which are not kept.
+- Amounts carry paise everywhere.
+
+**The 10/10 checklist** (the critique by eye against the drawing: `design:design-critique` is not in this session)
+| Point | Prices and items | One item, its form | A price list | Dealer credit | One dealer |
+|---|---|---|---|---|---|
+| 1 to 4: parts, layout, actions, place | yes | yes | yes | yes | yes |
+| 5: plain words; empty, loading, failed | yes | yes | yes | yes | yes |
+| 6: axe in the journeys, by keyboard | clean | clean | clean | clean | clean |
+| 7: js-budget; Lighthouse is CI's | inside | inside | inside | inside | inside |
+| 8: journey and pictures looked at | yes | yes, a kit's page by hand only | yes | yes | yes |
+| 9: differences named | above | above | above | above | above |
+| 10: critique | 9 | 9 | 9 | 9 | 9 |
+
+What keeps each from 10:
+- **Prices and items:** two notices can stand above the list for an Executive with one company chosen, and on a phone the filters slide out of sight. With a fourth and fifth tier the table slides sideways.
+- **One item:** on a phone the stock comes after the price changes; the form of a pump is long.
+- **A price list:** on a phone the sentence on Enter and Escape speaks of keys a phone lacks.
+- **Dealer credit:** an invoice that is late and an order that is held share one small line.
+- **One dealer:** what is left or over is said three times (the bar, the sentence, the box).
+
+**Seen as:** Executive, Accounts, tele-caller, Store Manager and Inventory Manager. The General Manager, Team Lead, Lead Converter, Project Manager and Field Engineer hold their rights by the tests of the reads and were not opened by hand here. A lost signal was tried on the typed list only, by its journey.
+
+**What the second to merge does**
+- **With `feat/vs-sales` (`739783873`):** its `0455_dealer_order_credit_rls` is our `0461` word for word: the second drops its own copy. Both branches changed: `messages/en.json`, `i18n/client-namespaces.ts`, `components/sales-lists/{list-failed,paged-rows,use-refusal,view-tabs}.tsx` and `screens/sales-lists.ts` with its test (our copies of theirs, `use-refusal` with one line for lint), `components/screens/list-failure.test.tsx`, `screens/contract-values*`, `web/tests/actions.test.ts`, `e2e/{orders,orders-without-prices,uat}.spec.ts`, `packages/{contracts,domain}/src/index.ts`, `reader-parity`, `grants`, the two explain scripts, the journal, DATABASE, SECURITY and `docs/data`. Dealer credit's writes stay in `actions/orders.ts`: the second moves them to `actions/dealer-credit.ts` and drops `listDealerCredit()` there, which no screen calls now.
+- **With `fix/fu-stock-lists`:** it holds a 0461 too; the later moves (answer 3).
+- **With `feat/vs-shell`,** now at `b43156d7d` and not taken in: a trial merge conflicts in 12 files: `messages/en.json`, `(bos)/design/page.tsx`, `components/dealer-credit/credit-forms.tsx`, `components/orders/order-without-prices-screen.tsx`, `i18n/client-namespaces.ts`, `nav.ts`, `docs/08-design-system.md`, `docs/data/{data-dictionary,erd}.md`, `migrations/meta/_journal.json`, `reader-parity.test.ts`, `copy-lint.config.json`. Its migrations end at 0458, before ours in number and in time.
+
+**After #480** (open, so not used): these read the `errors` words themselves and move to `useSayError()` or `useErrorWords()`, all under `apps/web/src/components/`: `pricing/use-typed-prices.ts` lines 44 and 129 (the reason beside a box, or a toast once the page is left); `pricing/sheet-actions.tsx` lines 28 and 51 (a toast); `sales-lists/use-refusal.tsx` lines 13 and 20 (drawn in a question). The forms go through `FailureMessage` and `useFieldFailure()`.
+
+**The shell's files touched,** as each new address has to be known there: `shell/record-place.ts` with its test, and its contract and query, for a price list and a dealer. `nav.ts` is unchanged, since answer 2 overrides mark 16's one line. **What the shell or the kit lacks, not built here:** the Inventory Manager's menu says "Prices and items" over a page named "Items and kits" (`menu.ts`); `Input` has no place for a rupee sign, drawn in `price-box.tsx`; there is no import icon.
+
+**Decisions the page did not settle**
+- A draft whose start day has passed is read only, and the band offers a new list; that list starts from the prices in force, not from the old draft's.
+- An item that is not archived reads "Still sold". The rules for the shape of serial numbers fold out in the form, since the help's text cannot show the marks.
+- `/dealer-credit?company=` with every company chosen says that only that company is shown, with a way to all.
+- Nothing is withdrawn or stopped on one press; Withdraw is under More.
+
+**Skills loaded:** `vercel-react-best-practices`, `vercel-composition-patterns`. `web-design-guidelines` and `writing-guidelines` only fetch their rules from a site outside the registries, which a builder may not reach, so they were not applied.
 
 ## Review
