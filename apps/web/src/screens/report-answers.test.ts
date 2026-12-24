@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import {
   deliveryAnswer,
+  jobGroupsAnswer,
   jobsAnswer,
   leadsAnswer,
   loansStanding,
@@ -306,5 +307,22 @@ describe('the other answers', () => {
     expect(jobs({ jobs: 500 }, true)).toBe(
       'Of the first 500 jobs, 4 used more material than their budget, *₹61,000.00 together*.',
     );
+  });
+
+  it('the jobs added up, and how many are in the margin with their costs alone', () => {
+    const groups = (jobs: number, noRevenueJobs: number) =>
+      read(
+        jobGroupsAnswer({
+          totals: { jobs, noRevenueJobs },
+        } as JobCostsAgainstBudgetDto['answer']),
+      );
+    expect(groups(98, 97)).toBe(
+      '*98 jobs* were confirmed in these days. 97 are not invoiced yet, so only their costs are in the margin.',
+    );
+    expect(groups(1, 1)).toBe(
+      '*1 job* was confirmed in these days. 1 is not invoiced yet, so only its costs are in the margin.',
+    );
+    expect(groups(4, 0)).toBe('*4 jobs* were confirmed in these days.');
+    expect(groups(0, 0)).toBe('No orders were confirmed in these days.');
   });
 });

@@ -276,7 +276,8 @@ export function TargetsGrid({
               <span key={metric}>{t(`metric.${metric}`)}</span>
             ))}
           </div>
-          <ul aria-label={t('grid')} className="flex flex-col">
+          {/* The first row stands as close to the headings as the others to each other. */}
+          <ul aria-label={t('grid')} className="flex flex-col md:-mt-2">
             {rows.map((row) => (
               <TargetRow
                 key={row.id}

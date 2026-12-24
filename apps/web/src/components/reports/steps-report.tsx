@@ -96,7 +96,7 @@ export async function StepsReport({
         ) : (
           <Link
             href={waitingHref(entityId, kind, row.key)}
-            className="text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium underline-offset-4 hover:underline"
+            className="text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium underline-offset-4 hover:underline max-md:-my-2.5"
           >
             {t('table.projects', {
               n: row.waitingNow,

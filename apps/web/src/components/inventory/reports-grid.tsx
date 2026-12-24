@@ -9,7 +9,8 @@ type Row = ReportTable['rows'][number];
 /**
  * A stock report's table (H4): the server's rows as plain text, quantities in each item's stock
  * unit and money in lakh and crore, a date as `<time>`, an order's number a link to the order.
- * The first column names the row.
+ * An item goes by its name, with its code after it; any other row by its first column. The file
+ * keeps the order it had.
  */
 export function InventoryReportGrid({
   table,
@@ -20,10 +21,17 @@ export function InventoryReportGrid({
   caption: string;
   empty: string;
 }) {
-  const columns: DataGridColumn<Row>[] = table.columns.map((column, i) => ({
+  const item = table.columns.findIndex((column) => column.id === 'item');
+  const named = item === -1 ? 0 : item;
+  const inOrder = table.columns.map((column, i) => ({ column, i }));
+  // The name people use stands before the code beside it.
+  if (item > 0 && table.columns[item - 1]?.id === 'code') {
+    inOrder.splice(item - 1, 0, ...inOrder.splice(item, 1));
+  }
+  const columns: DataGridColumn<Row>[] = inOrder.map(({ column, i }) => ({
     id: column.id,
     header: column.heading,
-    primary: i === 0,
+    primary: i === named,
     numeric: column.numeric,
     align: column.numeric ? 'end' : 'start',
     cell: (row) => {

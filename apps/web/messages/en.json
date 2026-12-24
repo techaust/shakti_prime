@@ -15487,6 +15487,8 @@
       "jobsOver": "{overText} of {jobs, plural, one {{jobsText} job} other {{jobsText} jobs}} used more material than {jobs, plural, one {its} other {their}} budget, <b>{overBy} together</b>.",
       "firstJobsWithin": "Of the first {readText} jobs, all {jobsText} with a full budget kept to it.",
       "firstJobsOver": "Of the first {readText} jobs, {overText} used more material than {over, plural, one {its} other {their}} budget, <b>{overBy} together</b>.",
+      "jobsConfirmed": "{jobs, plural, one {<b>{jobsText} job</b> was} other {<b>{jobsText} jobs</b> were}} confirmed in these days.",
+      "jobsNotInvoiced": "{jobs, plural, one {{jobsText} is not invoiced yet, so only its costs are in the margin.} other {{jobsText} are not invoiced yet, so only their costs are in the margin.}}",
       "stepsQuick": "Every step done so far usually took less than a day."
     },
     "figures": {
@@ -15531,7 +15533,7 @@
       "daysTitle": "Days, step by step",
       "deliveryTitle": "Days to deliver, by business line",
       "approvalsTitle": "Days for each approval",
-      "daysSummary": "The thick mark is the usual days: half take less. The thin one is the slow ones: 1 in 10 takes longer.",
+      "daysSummary": "The thick bar is the usual days: half take less. The thin one is the slow ones: 1 in 10 takes longer.",
       "days": "{n, plural, =0 {Under a day} one {{nText} day} other {{nText} days}}",
       "slow": "slow ones {n, plural, =0 {under a day} one {{nText} day} other {{nText} days}}",
       "daysHeading": "Usual days",
@@ -15544,9 +15546,9 @@
       "usedText": "₹{n}",
       "jobsLeft": "{n, plural, one {1 more job is in the table below.} other {{shown} more jobs are in the table below.}}",
       "empty": "Nothing to show for these days.",
-      "besideSummary": "The thick mark is these days, the thin one the days before.",
-      "leadsAlone": "Each mark counts the leads that got that far.",
-      "quotesAlone": "Each mark counts the quotes that got that far."
+      "besideSummary": "The thick bar is these days, the thin one the days before.",
+      "leadsAlone": "Each bar counts the leads that got that far.",
+      "quotesAlone": "Each bar counts the quotes that got that far."
     },
     "table": {
       "title": "The same, in figures",

@@ -72,7 +72,7 @@ export const TargetRow = memo(function TargetRow({
               document.getElementById(boxId(row.id, firstShut.metric))?.focus();
             });
           }}
-          className="justify-self-start md:hidden"
+          className="-ml-3 justify-self-start md:hidden"
         >
           <AddIcon aria-hidden />
           {t('add')}

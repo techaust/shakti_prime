@@ -12,7 +12,7 @@ import { isOneOf } from '../../screens/customers';
 import { formatCount, formatRupees } from '../../screens/format';
 import { otherCosts, usedOfHundred } from '../../screens/job-budget';
 import { marginShareText } from '../../screens/job-costs';
-import { jobsAnswer } from '../../screens/report-answers';
+import { jobGroupsAnswer, jobsAnswer } from '../../screens/report-answers';
 import { REPORT_SEGMENTS } from '../../screens/reports';
 import { ReportAnswer, ReportNote, RestOfRows, rowsShown } from './report-parts';
 
@@ -275,36 +275,38 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
       return share === null ? formatRupees(g.margin) : `${formatRupees(g.margin)} (${share})`;
     },
   };
-  return answer.groups.length === 0 ? (
-    <ReportAnswer answer={[{ say: 'noJobs', values: {} }]} />
-  ) : (
-    <Section title={title}>
-      <PlainTable
-        caption={title}
-        rows={answer.groups}
-        rowKey={(group) => group.key}
-        columns={[
-          {
-            id: 'group',
-            header: t(byEngineer ? 'jobs.columns.engineer' : 'jobs.columns.segment'),
-            primary: true,
-            cell: (group) => <span className="font-semibold">{nameOf(group)}</span>,
-          },
-          ...GROUP_COLUMNS.map((id) => ({
-            id,
-            header: t(`jobs.columns.${id}`),
-            align: 'end' as const,
-            numeric: true,
-            cell: (group: JobCostGroupDto) => FIGURES[id](group),
-          })),
-        ]}
-        foot={{
-          label: t('jobs.totals'),
-          values: Object.fromEntries(GROUP_COLUMNS.map((id) => [id, FIGURES[id](answer.totals)])),
-        }}
-      />
-      {byEngineer ? <ReportNote>{t('jobs.engineers')}</ReportNote> : null}
-      <ReportNote>{t('jobs.revenue')}</ReportNote>
-    </Section>
+  if (answer.groups.length === 0) return <ReportAnswer answer={jobGroupsAnswer(answer)} />;
+  return (
+    <>
+      <ReportAnswer answer={jobGroupsAnswer(answer)} />
+      <Section title={title}>
+        <PlainTable
+          caption={title}
+          rows={answer.groups}
+          rowKey={(group) => group.key}
+          columns={[
+            {
+              id: 'group',
+              header: t(byEngineer ? 'jobs.columns.engineer' : 'jobs.columns.segment'),
+              primary: true,
+              cell: (group) => <span className="font-semibold">{nameOf(group)}</span>,
+            },
+            ...GROUP_COLUMNS.map((id) => ({
+              id,
+              header: t(`jobs.columns.${id}`),
+              align: 'end' as const,
+              numeric: true,
+              cell: (group: JobCostGroupDto) => FIGURES[id](group),
+            })),
+          ]}
+          foot={{
+            label: t('jobs.totals'),
+            values: Object.fromEntries(GROUP_COLUMNS.map((id) => [id, FIGURES[id](answer.totals)])),
+          }}
+        />
+        {byEngineer ? <ReportNote>{t('jobs.engineers')}</ReportNote> : null}
+        <ReportNote>{t('jobs.revenue')}</ReportNote>
+      </Section>
+    </>
   );
 }

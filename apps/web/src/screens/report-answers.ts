@@ -268,3 +268,17 @@ export function jobsAnswer({ answer, budget }: JobCostsAgainstBudgetDto): Said[]
   }
   return [said(budget.over === 0 ? 'jobsWithin' : 'jobsOver', values)];
 }
+
+/**
+ * The jobs added up by business line or engineer: how many there are, and how many of them are in the
+ * margin with their costs alone, since a margin read without that looks worse than it is.
+ */
+export function jobGroupsAnswer({ totals }: JobCostsAgainstBudgetDto['answer']): Said[] {
+  if (totals.jobs === 0) return [said('noJobs')];
+  return [
+    said('jobsConfirmed', counted('jobs', totals.jobs)),
+    ...(totals.noRevenueJobs === 0
+      ? []
+      : [said('jobsNotInvoiced', counted('jobs', totals.noRevenueJobs))]),
+  ];
+}

@@ -124,7 +124,8 @@ export function ReportChoices(props: ReportChoicesProps) {
               },
             );
           }}
-          className="w-full justify-between gap-3 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone max-md:py-2"
+          // The words fill the button, so that its arrow stands at the end of the line.
+          className="w-full text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone max-md:py-2 [&>span]:w-full [&>span]:justify-between"
         >
           <span className="min-w-0 grow break-words">{line.join(', ')}</span>
           <OpenDownIcon aria-hidden className="shrink-0" />
