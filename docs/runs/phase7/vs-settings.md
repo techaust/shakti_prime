@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds reads across companies. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026 |
-| State | brief cut to part A |
-| Next step | the lead reads the brief and the points under *For the lead*; then the early check, once everything it waits for (under *Needs*) is on `main` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 19 (lane 825), Opus 5.6 at high, 24-12-2026 |
+| State | early check built, but for the part that waits for `fu-teams`; ready for the suites |
+| Next step | the three security suites on fresh databases; then the lead reads the early check; then, with `fu-teams` on `main`, the need of a team and the screens |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S3 to S5, S7, S8, S10 to S12, S14, S20 to S23 and S25).
@@ -240,5 +240,61 @@ The brief stood in this file at `7129170f9`, with this slice as its part A. What
 | Not in this area | the settings of HR, hubs and imports, who takes leads, the settings list; notification settings are point 11 | what a Project Manager may read to `vs-settings-work` |
 
 ## Report
+
+### Early check, 24-12-2026, seat 19 (lane 825)
+Built from `main` at `4ca005c5c` (#475), taken in by a merge commit. No migration, no index, no definer, no command, no screen and no message key.
+
+**What the brief waits for, as it is on `main` today:** `vs-shared`, `fu-group-writes` and `fu-shell-search` are there. `fu-settings-safety` is **not**; nothing here needs it. `fu-teams` is not.
+
+**Built**
+
+| What | Where |
+|---|---|
+| `admin.users.list` takes `view` (`needs_you`, `working`, `invited`, `suspended`, `all`), `q`, `entityId`, `roleKey`; each row carries `needs` | `listUsers()` in `packages/domain/src/queries/admin/list-users.ts`; `packages/contracts/src/dto/people.ts` and `reads.ts` |
+| `admin.users.counts`, under the same filters | `countUsers()`, same file |
+| `admin.user.read`: the person, their needs, their open leads by company | `readUser()`, same file |
+| What a person needs: the one rule for the list, the counts and the page | `personNeeds()` in `queries/admin/person-needs.ts` |
+| What a company's papers lack, one pure function | `missingPaperDetails()` in `queries/org/missing-paper-details.ts`, asked by `companyPaperGaps()`; it takes an `EntityDto`, so the page can ask it with no read |
+
+The needs are three facts: `sign_in_refused` with its time, `leaves_open_leads` with their number, `never_signed_in` with the day of the invitation. `users-screen.tsx` changed by one type on one line; it shows what it showed. `docs/07-security.md` §2 says where the refusal is read from.
+
+**The lock's refusals** are read through the caller's own rights: `audit_logs_read` and `audit.read:all`. Without that grant no query runs and the answer is the same as for nobody refused. No definer was needed.
+
+**Tests:** `packages/domain/tests/queries/people.test.ts` (25, on Postgres) and `missing-paper-details.test.ts` (4, unit). Each line of the brief's *Early check* but the team one has a case: six roles refused, the General Manager among them; a company outside the request; one person's page for someone outside it, answered exactly as an unknown id; a suspended owner with leads in two companies, one of them in the request; a lift and a sign-in that end the band, and a later refusal that starts it again; the account's cap; a try that names no account; an administrator without `audit.read:all`; the gaps from the list of companies and before a quote. Beside them: every view's count equals its list, under six filters in three requests. `reader-parity.test.ts` has the two new reads and the view `needs_you`, with a refused person in its data; `admin-lists.test.ts` names the new field.
+
+**Plans,** as `app_reader` with row policies on, by `packages/domain/tests/spike/people-explain.ts` as committed: 1,303 people, 80,000 leads, 1.23 million rows of the audit trail over 90 days, 3,000 refused tries within the hour on one account. The database held an earlier run of the script, so this is twice what it makes, and several times the staff there will be.
+
+| Statement (`Execution Time`) | Executive, four companies | Executive, one company | How |
+|---|---|---|---|
+| Refused by the lock | 48.0 ms (1,127 people) | 10.2 ms (427) | one look-up a person on `audit_logs_actor_created_idx`, in the partitions the last hour can be in; the lifts on `audit_logs_aggregate_created_idx`, by the same hour |
+| Open leads of suspended people | 11.4 ms (176) | 0.4 ms (26) | `opportunities_queue_idx` |
+| Everyone of a filter | 1.5 ms | 1.1 ms | the staff list whole |
+| A page of the list | 8.6 ms | 3.7 ms | sorted whole, `canChangeAccess` asked of the 51 rows alone |
+| A page by name, role and company | 4.9 ms | 4.6 ms | as above |
+
+| Read, middle of 20 runs (longest) | Four companies | One company |
+|---|---|---|
+| The counts | 49.6 ms (123.1) | 24.2 ms (28.4) |
+| The list, `needs_you` | 66.9 ms (123.9) | 33.6 ms (49.2) |
+| The list, `working` | 17.1 ms (28.3) | 19.4 ms (35.6) |
+| The list, `all` | 20.3 ms (31.4) | 20.6 ms (37.1) |
+| One person | 9.7 ms (16.2) | 10.6 ms (23.8) |
+
+At half the volume (642 people) the refusals took 10.3 ms, the counts 25.6 ms and `needs_you` 33.2 ms. No plan asks for an index. The first plan read the lifts over every month of the trail; the look-up is now bound to the hour.
+
+**Checks:** CHECKS_HERE
+
+**Waits for `fu-teams`:** the fourth need (`needsTeam()` with `TeamGapSchema`: the company and why), its share of the count and of the view, and the test *a person who needs a team at one company of two*. Its place: one more kind in `PersonNeedSchema` and one more read in `personNeeds()`; the list, the counts and the page then follow by themselves. The team of each role is on the rows today as an id (`entityRoles[].teamId`); its name comes from `listTeamOptions`. Its gap `may_do_without` is not one of the two the brief counts.
+
+**Assumptions, for the lead**
+1. *Invited and never signed in* is the state Invited. Who has set a password and not signed in yet is Working, with no last sign-in, and is not in Needs you.
+2. The view Suspended leaves out a person who has left; All shows them, and Needs you while they have open leads. No command sets that state today.
+3. Someone suspended or gone is not said to be refused by the lock: they cannot sign in whatever it says, and lifting it would change nothing.
+4. Open leads are counted only for a reader who sees every lead of the companies (`crm.lead.read` for a company or wider). Any other administrator gets no number, never a smaller one.
+5. A company outside the request, as a filter, is refused (`forbidden`), as `openLeadsByPerson()` does.
+6. The counts take the list's filters. The page asks without them to choose the view it opens on.
+7. The server actions for `countUsers()` and `readUser()` come with the screens that call them.
+
+**Seen, not touched:** `SIGN_IN_DETAILS` in `apps/web/src/screens/audit.ts` has no `account_capped`, so the activity log shows that refusal as "Account capped", from the code itself; it is `vs-settings-systems`' screen. `check-doc-links.py` finds one broken link, in `fu-label-files.md`, which is on `main`.
 
 ## Review
