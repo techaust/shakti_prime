@@ -1,9 +1,4 @@
-import {
-  newId,
-  SYSTEM_WORKERS_PRINCIPAL_ID,
-  type FilePurpose,
-  type RefusedFilesDto,
-} from '@shakti/contracts';
+import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type FilePurpose } from '@shakti/contracts';
 import { asMigrator, closeDb, principalFor, testTag } from '@shakti/db/testing';
 import {
   dropFileBytes,
