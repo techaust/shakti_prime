@@ -6,6 +6,8 @@ import {
   signedInAs,
   snap,
   test,
+  rowOf,
+  tableOrCards,
 } from './support/fixtures';
 import { pdfOf } from './support/pdf';
 import { solidPng } from './support/png';
@@ -129,27 +131,43 @@ test.describe('a customer’s documents, for the Field Engineer who looks after 
   });
 });
 
-test.describe('Settings › Document requirements, for the Executive', () => {
+test.describe('Settings › Papers to collect, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('lists each step’s requirements and saves one', async ({ page }) => {
+  test('lists the papers under their steps, and saves one', async ({ page }) => {
     await page.goto('/settings/document-requirements');
-    await expect(
-      page.getByRole('heading', { name: 'Document requirements', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Papers to collect', level: 1 })).toBeVisible();
     // The page's title streams in after its content; axe needs it (document-title).
-    await expect(page).toHaveTitle(/^Document requirements · /);
-    const survey = page.getByRole('region', { name: 'Survey' });
-    await expect(survey.getByText('Electricity bill', { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle(/^Papers to collect · /);
+    const survey = tableOrCards(page, 'Papers of Survey');
+    await expect(rowOf(survey, 'Electricity bill').first()).toContainText('Must have');
     await expectNoAxeViolations(page);
     await snap(page, 'document-requirements');
 
-    await (await hydrated(survey.getByRole('button', { name: 'Edit Property papers' }))).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Edit Property papers' })).toBeVisible();
+    await (await hydrated(survey.getByRole('link', { name: 'Property papers' }))).click();
+    await expect(page.getByRole('heading', { name: 'Property papers', level: 1 })).toBeVisible();
+    const must = page.getByLabel('The step cannot finish without it');
+    await hydrated(must);
+    const was = await must.isChecked();
     await expectNoAxeViolations(page);
-    // Saved as it stands, so the seeded requirements are the same on every run.
-    await dialog.getByRole('button', { name: 'Save requirement' }).click();
-    await expect(page.getByText('Requirement saved.')).toBeVisible();
+    // Nothing changed is said, not saved; a tick is counted, and put back it is none.
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Nothing has changed, so there is nothing to save.')).toBeVisible();
+    await must.setChecked(!was);
+    await expect(
+      page.getByRole('status').filter({ hasText: '1 change not saved', visible: true }),
+    ).toBeVisible();
+    await must.setChecked(was);
+    // Another kind of paper is accepted and taken off again, so every run finds the seeded ones.
+    const kind = page.getByLabel('Agreement', { exact: true });
+    for (const on of [true, false]) {
+      await (await hydrated(kind)).setChecked(on);
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByText('Property papers is saved.').first()).toBeVisible();
+      await expect(rowOf(survey, 'Property papers')).toContainText(
+        on ? 'Property papers or agreement' : 'Property papers',
+      );
+      if (on) await survey.getByRole('link', { name: 'Property papers' }).click();
+    }
   });
 });

@@ -7,6 +7,8 @@ import {
   showCompany,
   signedInAs,
   test,
+  snap,
+  tableOrCards,
 } from './support/fixtures';
 import { screenReads } from './support/reads';
 
@@ -30,120 +32,100 @@ function notLoaded(page: Page) {
   return page.getByText(NOT_LOADED);
 }
 
-test.describe('Settings › Document requirements, for the Executive', () => {
+test.describe('Settings › Papers to collect, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('Add offers only the documents the step does not list yet', async ({ page }) => {
+  test('a paper the step asks for already cannot be added, and leads to its change', async ({
+    page,
+  }) => {
     await page.goto('/settings/document-requirements');
-    const survey = page.getByRole('region', { name: 'Survey' });
-    await expect(survey.getByRole('button', { name: 'Edit Electricity bill' })).toBeVisible();
-    await (await hydrated(page.getByRole('button', { name: 'Add a requirement' }))).click();
-    const dialog = page.getByRole('dialog');
-    const offered = dialog.getByLabel('Requirement', { exact: true }).getByRole('option');
-    await expect(dialog.getByLabel('Step', { exact: true })).toHaveValue('survey');
-    // The survey lists the bill already, so it is changed with Edit, never added again.
-    await expect(offered.filter({ hasText: 'Bank proof' })).toHaveCount(1);
-    await expect(offered.filter({ hasText: 'Electricity bill' })).toHaveCount(0);
-    // Another step has documents of its own, so what is offered follows the step.
-    await dialog.getByLabel('Step', { exact: true }).selectOption({ label: 'Dispatch' });
-    await expect(offered.filter({ hasText: 'Electricity bill' })).toHaveCount(1);
+    await (await hydrated(page.getByRole('link', { name: 'Ask for another paper' }))).click();
+    const step = await hydrated(page.getByLabel('Which step waits for it?'));
+    const offered = page.getByLabel('Paper', { exact: true }).getByRole('option');
+    await expect(step).toHaveValue('survey');
+    await expect(offered.filter({ hasText: /^Bank proof$/ })).toBeEnabled();
+    await expect(
+      offered.filter({ hasText: 'Electricity bill (already asked for)' }),
+    ).toBeDisabled();
+    // Another step has papers of its own, so what is offered follows the step.
+    await step.selectOption({ label: 'Dispatch' });
+    await expect(offered.filter({ hasText: /^Electricity bill$/ })).toBeEnabled();
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await step.selectOption({ label: 'Survey' });
+    await snap(page, 'document-requirements-new');
+    await page.getByRole('main').getByRole('link', { name: 'Electricity bill' }).click();
+    // A step chosen and put back is no change, so nothing is asked.
+    await expect(page.getByRole('heading', { name: 'Electricity bill', level: 1 })).toBeVisible();
   });
 
-  test('a company whose list does not load shows nothing of the one before', async ({ page }) => {
-    const reads = await screenReads(page);
-    await page.goto('/settings/document-requirements');
-    const edits = page.getByRole('button', { name: /^Edit / });
-    await expect(edits.first()).toBeVisible();
-    const company = await hydrated(page.locator('#requirements-company'));
-    reads.stop();
-    await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await expect(edits).toHaveCount(0);
-    await expect(notLoaded(page)).toBeVisible();
-    await expect(page.getByText('This step asks for no documents.')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add a requirement' })).toBeDisabled();
-    await expectNoAxeViolations(page);
-
-    reads.pass();
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(edits.first()).toBeVisible();
-    await expect(notLoaded(page)).toHaveCount(0);
-    await expect(company).toHaveValue('2');
-    // Try again goes with the failure, so the keyboard's place is the company it is about.
-    await expect(company).toBeFocused();
+  test('a paper moves up and down in its step', async ({ page }) => {
+    // Each project moves the papers of a company of its own, and puts them back.
+    const company = { 'desktop-light': 2, 'desktop-dark': 3, phone: 4 }[projectName()];
+    await page.goto(`/settings/document-requirements?company=${String(company)}`);
+    const survey = tableOrCards(page, 'Papers of Survey');
+    const papers = () => survey.getByRole('link').allTextContents();
+    await hydrated(survey.getByRole('link').first());
+    const before = await papers();
+    const [first = '', second = ''] = before;
+    for (const [way, after] of [
+      ['Move up', [second, first, ...before.slice(2)]],
+      ['Move down', before],
+    ] as const) {
+      const more = survey.getByRole('button', { name: `Actions for ${second}` });
+      await more.click();
+      await page.getByRole('menuitem', { name: way }).click();
+      await expect.poll(papers, { timeout: 30_000 }).toEqual(after);
+    }
   });
 
-  test('an answer for a company left meanwhile is dropped', async ({ page }) => {
-    const reads = await screenReads(page);
+  test('with no signal the page stays, and says so', async ({ page, context }) => {
     await page.goto('/settings/document-requirements');
-    const edits = page.getByRole('button', { name: /^Edit / });
-    await expect(edits.first()).toBeVisible();
-    const company = await hydrated(page.locator('#requirements-company'));
-    const answer = reads.hold();
-    await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await expect(edits).toHaveCount(0);
-    await expect(loading(page)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add a requirement' })).toBeDisabled();
-    // The third company is chosen while the second one's list is on its way, and its own read fails.
-    await company.selectOption({ label: 'Agro Solar Hub' });
-    reads.stop();
-    answer();
-    await expect(notLoaded(page)).toBeVisible();
-    await expect(edits).toHaveCount(0);
+    const companies = page.getByRole('navigation', { name: 'Companies' });
+    const survey = tableOrCards(page, 'Papers of Survey');
+    await hydrated(companies.getByRole('link', { name: 'Shakti Motor Pumps' }));
+    await context.setOffline(true);
+    await companies.getByRole('link', { name: 'Shakti Motor Pumps' }).click();
+    const said = page.getByText('You are not connected to the internet, so this page stays open.');
+    await expect(said).toBeVisible();
+    await expect(companies.getByRole('link', { name: 'Shakti Supreme' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(survey).toBeVisible();
+    await context.setOffline(false);
+    await companies.getByRole('link', { name: 'Shakti Motor Pumps' }).click();
+    await expect(page).toHaveURL(/company=2/);
+    await expect(companies.getByRole('link', { name: 'Shakti Motor Pumps' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 });
 
-test.describe('Settings › Pipelines, for the Executive', () => {
-  test.use(signedInAs('executive'));
+for (const { path, what } of [
+  { path: '/settings/document-requirements', what: 'papers' },
+  { path: '/settings/lead-sources', what: 'lead sources' },
+  { path: '/settings/project-steps', what: 'project steps' },
+  { path: '/settings/checklists', what: 'checklists' },
+]) {
+  test.describe(`${what} of a company on its way`, () => {
+    test.use(signedInAs('executive'));
 
-  test('call outcomes of a company that do not load cannot be saved over it', async ({ page }) => {
-    const reads = await screenReads(page);
-    await page.goto('/settings/pipelines');
-    const outcomes = page.getByRole('region', { name: 'Call outcomes' });
-    const names = outcomes.getByLabel('Call outcome', { exact: true });
-    await expect(names.first()).toBeVisible();
-    const company = await hydrated(outcomes.getByLabel('Company', { exact: true }));
-    reads.stop();
-    await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await expect(names).toHaveCount(0);
-    await expect(outcomes.getByText(NOT_LOADED)).toBeVisible();
-    await expect(outcomes.getByText(/There is no list here/)).toHaveCount(0);
-    await expect(outcomes.getByRole('button', { name: 'Save outcomes' })).toBeDisabled();
-    await expect(outcomes.getByRole('button', { name: 'Add outcome' })).toBeDisabled();
-    await expectNoAxeViolations(page);
-
-    reads.pass();
-    await outcomes.getByRole('button', { name: 'Try again' }).click();
-    await expect(outcomes.getByText(NOT_LOADED)).toHaveCount(0);
-    await expect(outcomes.getByRole('button', { name: 'Save outcomes' })).toBeEnabled();
-    await expect(company).toBeFocused();
+    test('stand under no other name: the tab changes with what is shown', async ({ page }) => {
+      const reads = await screenReads(page);
+      await page.goto(path);
+      const tab = (name: string) =>
+        page.getByRole('navigation', { name: 'Companies' }).getByRole('link', { name });
+      await hydrated(tab('RCREF'));
+      const answer = reads.hold();
+      await tab('RCREF').click();
+      await expect(tab('RCREF')).not.toHaveAttribute('aria-current', 'page');
+      answer();
+      await expect(tab('RCREF')).toHaveAttribute('aria-current', 'page');
+      await expect(page).toHaveURL(/company=4/);
+    });
   });
-
-  test('score rules of a company that do not load cannot be saved over it', async ({ page }) => {
-    const reads = await screenReads(page);
-    await page.goto('/settings/pipelines');
-    const scores = page.getByRole('region', { name: 'Lead score' });
-    await (await hydrated(scores.getByRole('button', { name: 'Add rule' }))).click();
-    const points = scores.getByLabel('Points');
-    await expect(points).toHaveCount(1);
-    const answer = reads.hold();
-    await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'RCREF' });
-    // The rule just added is not saved, so leaving it is asked first.
-    await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
-    await expect(points).toHaveCount(0);
-    await expect(scores.getByRole('status').filter({ hasText: LOADING })).toBeVisible();
-    await expect(scores.getByRole('button', { name: 'Save rules' })).toBeDisabled();
-    reads.stop();
-    await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'Agro Solar Hub' });
-    answer();
-    await expect(scores.getByText(NOT_LOADED)).toBeVisible();
-    await expect(points).toHaveCount(0);
-    await expect(scores.getByText(/There are no rules here/)).toHaveCount(0);
-    await expect(scores.getByRole('button', { name: 'Save rules' })).toBeDisabled();
-    await expect(scores.getByRole('button', { name: 'Add rule' })).toBeDisabled();
-  });
-});
+}
 
 test.describe('the other settings kept for each company, for the Executive', () => {
   test.use(signedInAs('executive'));
@@ -206,93 +188,55 @@ test.describe('the other settings kept for each company, for the Executive', () 
     await expect(notLoaded(page)).toBeVisible();
     await expect(change).toHaveCount(0);
   });
-
-  test('Lead sources: a list that does not load is asked for again', async ({ page }) => {
-    const reads = await screenReads(page);
-    await page.goto('/settings/lead-sources');
-    const company = await hydrated(page.getByLabel('Company', { exact: true }));
-    const forms = page.getByRole('heading', { name: 'Forms and websites' });
-    await expect(forms).toBeVisible();
-    reads.stop();
-    await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await expect(notLoaded(page)).toBeVisible();
-    await expect(forms).toHaveCount(0);
-    // Another company is being read again, so the sentence of the last one goes.
-    reads.pass();
-    const answer = reads.hold();
-    await company.selectOption({ label: 'Agro Solar Hub' });
-    await expect(loading(page)).toBeVisible();
-    await expect(notLoaded(page)).toHaveCount(0);
-    answer();
-    await expect(forms).toBeVisible();
-  });
-
-  for (const { path, title, edit, publish } of [
-    {
-      path: '/settings/project-steps',
-      title: 'Project steps',
-      edit: 'Change steps',
-      publish: 'Publish steps',
-    },
-    {
-      path: '/settings/checklists',
-      title: 'Quality checklists',
-      edit: 'Edit checklist',
-      publish: 'Publish checklist',
-    },
-  ]) {
-    test(`${title}: an open editor goes as soon as another company is chosen`, async ({ page }) => {
-      const reads = await screenReads(page);
-      await page.goto(path);
-      await (await hydrated(page.getByRole('button', { name: edit }).first())).click();
-      await expect(page.getByRole('button', { name: publish })).toBeVisible();
-      const answer = reads.hold();
-      await page
-        .getByLabel('Company', { exact: true })
-        .selectOption({ label: 'Shakti Motor Pumps' });
-      await expect(page.getByRole('button', { name: publish })).toHaveCount(0);
-      await expect(loading(page)).toBeVisible();
-      answer();
-      await expect(page.getByRole('button', { name: edit }).first()).toBeVisible();
-      await expect(page).toHaveURL(/company=2/);
-      await expect(page.getByRole('button', { name: publish })).toHaveCount(0);
-    });
-  }
 });
 
 test.describe('names on a phone, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  for (const { path, edit, box } of [
-    { path: '/settings/project-steps', edit: 'Change steps', box: 'Step 1' },
-    { path: '/settings/checklists', edit: 'Edit checklist', box: 'Item 1' },
+  for (const { path, box, add } of [
+    { path: 'pipelines/farmer_pumps/edit', box: 'Name of stage 1', add: 'Add a stage' },
+    {
+      path: 'project-steps/edit?company=1&line=farmer_pumps',
+      box: 'Name of step 1',
+      add: 'Add a step',
+    },
+    {
+      path: 'checklists/edit?company=1&line=farmer_pumps&step=survey',
+      box: 'Item 1',
+      add: 'Add an item',
+    },
   ]) {
     test(`${path}: the name's box is wide enough to read and type in`, async ({ page }) => {
-      await page.goto(path);
-      await (await hydrated(page.getByRole('button', { name: edit }).first())).click();
-      const editor = page.getByRole('form');
-      const name = editor.getByLabel(box, { exact: true });
-      const up = editor.getByRole('button', { name: 'Move up' }).first();
+      await page.goto(`/settings/${path}`);
+      const more = await hydrated(page.getByRole('button', { name: add }));
+      const name = page.getByLabel(box, { exact: true });
       // A checklist nobody has written yet has no item to rename.
-      if ((await name.count()) === 0) {
-        await editor.getByRole('button', { name: 'Add an item' }).click();
-      }
-      await name.fill('Structure bolted and earthed');
-      await expect(name).toHaveValue('Structure bolted and earthed');
+      if ((await name.count()) === 0) await more.click();
+      const long = 'Structure bolted, levelled and earthed on both sides';
+      await name.fill(long);
+      await expect(name).toHaveValue(long);
+      const line = page.getByRole('main').getByRole('list').getByRole('listitem').first();
       const at = await name.boundingBox();
-      const button = await up.boundingBox();
-      const line = await editor.getByRole('listitem').first().boundingBox();
-      if (at === null || button === null || line === null) throw new Error('nothing is drawn');
+      const button = await line.getByRole('button', { name: /down$/ }).boundingBox();
+      const row = await line.boundingBox();
+      if (at === null || button === null || row === null) throw new Error('nothing is drawn');
       if (projectName() === 'phone') {
-        // The box has the whole line (less its card's own edge), and the buttons go under it.
-        expect(at.width).toBeGreaterThan(line.width - 30);
+        // The box has the whole line but for its number, and the buttons go under it, each wide
+        // enough for a thumb.
+        expect(at.width).toBeGreaterThan(row.width - 40);
         expect(button.y).toBeGreaterThanOrEqual(at.y + at.height);
+        expect(button.width).toBeGreaterThanOrEqual(44);
+        expect(button.height).toBeGreaterThanOrEqual(44);
       } else {
-        expect(at.width).toBeGreaterThan(300);
+        expect(at.width).toBeGreaterThan(280);
         expect(button.y).toBeLessThan(at.y + at.height);
       }
       await expectNoAxeViolations(page);
-      await editor.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('link', { name: 'Cancel' }).click();
+      await page
+        .getByRole('dialog', { name: 'Leave without saving?' })
+        .getByRole('button', { name: 'Leave' })
+        .click();
     });
   }
 });
@@ -377,34 +321,22 @@ test.describe('who can change what every company shares', () => {
 test.describe('Save always answers, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('a pipeline saved with nothing changed says so', async ({ page }) => {
-    await page.goto('/settings/pipelines');
-    const farmer = page.getByRole('article', { name: 'Farmer Pumps' });
-    await (await hydrated(farmer.getByRole('button', { name: 'Save pipeline' }))).click();
-    await expect(page.getByText('Nothing has changed, so there is nothing to save.')).toBeVisible();
-  });
-
-  test('points typed while the rules are being saved are kept, and still to be saved', async ({
+  test('points typed while the score is being saved are kept, and still to be saved', async ({
     page,
   }) => {
-    // Each project saves the rules of a business line of its own, and takes them out again.
+    // Each project saves the score of a business line of its own, and takes it out again.
     const line = {
-      'desktop-light': 'Farmer pumps',
-      'desktop-dark': 'Home rooftop solar',
-      phone: 'Commercial solar projects',
+      'desktop-light': 'farmer_pumps',
+      'desktop-dark': 'residential_rooftop',
+      phone: 'commercial_epc',
     }[projectName()];
     const reads = await screenReads(page);
-    await page.goto('/settings/pipelines');
-    const scores = page.getByRole('region', { name: 'Lead score' });
-    await (
-      await hydrated(scores.getByLabel('Company', { exact: true }))
-    ).selectOption({ label: 'RCREF' });
-    await scores.getByLabel('Business line', { exact: true }).selectOption({ label: line });
-    const save = scores.getByRole('button', { name: 'Save rules' });
-    await expect(save).toBeEnabled();
-    const rules = scores.getByRole('group', { name: /^Rule \d+$/ });
+    await page.goto(`/settings/call-results/score?company=4&line=${line}`);
+    const save = page.getByRole('button', { name: 'Save the score' });
+    const rules = page.getByRole('group', { name: /^Line \d+$/ });
+    const add = await hydrated(page.getByRole('button', { name: 'Add a line' }));
     const count = await rules.count();
-    await scores.getByRole('button', { name: 'Add rule' }).click();
+    await add.click();
     const rule = rules.last();
     await rule
       .getByLabel('Looks at', { exact: true })
@@ -416,20 +348,18 @@ test.describe('Save always answers, for the Executive', () => {
     await save.click();
     await points.fill('12');
     answer();
-    const said = page.getByText(/^The rules are saved\./);
-    await expect(said).toBeVisible();
+    await expect(page.getByText(/^The score is saved\./)).toBeVisible();
     await expect(points).toHaveValue('12');
-    // What was typed since is not saved yet, so it is asked about.
-    await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'Agro Solar Hub' });
+    // What was typed since is not saved yet, so the form stays and leaving it asks.
+    await page.getByRole('link', { name: 'Cancel' }).click();
     const question = page.getByRole('dialog', { name: 'Leave without saving?' });
     await question.getByRole('button', { name: 'Keep editing' }).click();
     reads.pass();
     await rule.getByRole('button', { name: /^Remove / }).click();
-    await save.click();
-    await expect(save).toBeEnabled();
     await expect(rules).toHaveCount(count);
-    await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'Agro Solar Hub' });
-    await expect(question).toHaveCount(0);
+    await save.click();
+    // All of it is saved, so the person is back where the score is read.
+    await expect(page).toHaveURL(/settings\/call-results\?/);
   });
 
   test('a WhatsApp update with no template says it is not sent', async ({ page }) => {

@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
+import {
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  rowOf,
+  signedInAs,
+  tableOrCards,
+  test,
+} from './support/fixtures';
 import { snap } from './support/snap';
 
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2): an
@@ -14,12 +22,16 @@ function freshMobile(): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
 }
 
+/** Lead sources of company 4, whose sources and keys are this journey's alone. */
 async function openLeadSources(page: Page): Promise<void> {
   await page.goto('/settings/lead-sources');
   await expect(page.getByRole('heading', { name: 'Lead sources', level: 1 })).toBeVisible();
-  const company = await hydrated(page.getByLabel('Company', { exact: true }));
-  await company.selectOption({ label: 'RCREF' });
-  await expect(page.getByRole('heading', { name: 'Forms and websites' })).toBeVisible();
+  const companies = page.getByRole('navigation', { name: 'Companies' });
+  await (await hydrated(companies.getByRole('link', { name: 'RCREF' }))).click();
+  await expect(companies.getByRole('link', { name: 'RCREF' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 }
 
 test.describe('lead sources as an Executive', () => {
@@ -38,43 +50,35 @@ test.describe('lead sources as an Executive', () => {
     const host = `rcref-${run}.example`;
     const name = `RCREF website ${run}`;
 
-    await page.getByRole('button', { name: 'Connect a form' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Connect a form' })).toBeVisible();
-    await dialog.getByLabel('Kind of form').selectOption({ label: 'Company website' });
-    await dialog.getByLabel('Website address').fill(host);
-    await dialog.getByLabel('Name shown here').fill(name);
-    await dialog.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
+    await page.getByRole('link', { name: 'Add a source' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Add a source', level: 1 })).toBeVisible();
+    const kind = await hydrated(page.getByLabel('Kind of form'));
+    await kind.selectOption({ label: 'Company website' });
+    await page.getByLabel('Website address').fill(host);
+    await page.getByLabel('Name shown here').fill(name);
+    await page.getByLabel('Line of business').selectOption({ label: 'Farmer pumps' });
     // No lead has come in, so the questions are added by their IDs.
-    await expect(dialog.getByText(/No lead has come in yet/)).toBeVisible();
+    await expect(page.getByText(/No lead has come in yet/)).toBeVisible();
     for (const key of ['name', 'mobile', 'agree']) {
-      await dialog.getByLabel('Add a question').fill(key);
-      await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByLabel('Add a question').fill(key);
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
     }
-    await expect(dialog.getByText(/Match a name question and the mobile number/)).toBeVisible();
-    await dialog.getByLabel('name', { exact: true }).selectOption({ label: 'Full name' });
-    await dialog.getByLabel('mobile', { exact: true }).selectOption({ label: 'Mobile number' });
-    await expect(dialog.getByText(/Match a name question and the mobile number/)).toHaveCount(0);
-    await dialog.getByLabel('Consent question').selectOption({ label: 'agree' });
-    await dialog.getByLabel('Version of the consent wording').fill('2026-11 website');
-    await dialog.getByLabel('Calls').check();
+    await expect(page.getByText(/Match a name question and the mobile number/)).toBeVisible();
+    await page.getByLabel('name', { exact: true }).selectOption({ label: 'Full name' });
+    await page.getByLabel('mobile', { exact: true }).selectOption({ label: 'Mobile number' });
+    await expect(page.getByText(/Match a name question and the mobile number/)).toHaveCount(0);
+    await page.getByLabel('Consent question').selectOption({ label: 'agree' });
+    await page.getByLabel('Version of the consent wording').fill('2026-11 website');
+    await page.getByLabel('Calls').check();
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Save form' }).click();
+    await page.getByRole('button', { name: 'Save form' }).click();
     await expect(page.getByText(`${name} is saved.`)).toBeVisible();
 
-    const item = page
-      .getByRole('list', { name: 'Forms and websites' })
-      .getByRole('listitem')
-      .filter({ hasText: name });
-    await expect(item.getByText('Name and phone matched')).toBeVisible();
-    await expect(item.getByText('Has a consent question')).toBeVisible();
-    await expect(item.getByText('No lead has come in from it yet.')).toBeVisible();
-
-    // A key, shown once, then listed by its last four characters, and turned off.
+    // A website sends nothing without a key, so its own page opens next and says so.
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(page.getByText('Website key off')).toBeVisible();
     const label = `Website key ${run}`;
-    // The key is for the website just connected.
-    await page.getByLabel('Website the key is for').selectOption({ label: name });
-    await page.getByLabel('Name of the new key').fill(label);
+    await (await hydrated(page.getByLabel('Name of the new key'))).fill(label);
     await page.getByRole('button', { name: 'Make a key' }).click();
     const shown = page.getByRole('status').filter({ hasText: `The key for ${label}` });
     await expect(shown).toBeVisible();
@@ -88,64 +92,81 @@ test.describe('lead sources as an Executive', () => {
       .getByRole('listitem')
       .filter({ hasText: label });
     await expect(key.getByText(`Ends with ${secret.slice(-4)}`)).toBeVisible();
-    await expect(key.getByText(`For ${name}`)).toBeVisible();
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+
+    // The list shows the source with where its leads go and that they arrive.
+    const back = page.getByRole('main').getByRole('link', { name: 'Lead sources' });
+    await back.click();
+    const row = rowOf(tableOrCards(page, 'Forms and websites'), name);
+    await expect(row).toContainText('Farmer pumps');
+    await expect(row).toContainText('No lead yet');
+    await expect(row).toContainText('Connected');
+    await row.getByRole('link', { name }).click();
+
     // It says what stops and asks first; saying no leaves the key as it was.
     const question = page.getByRole('dialog');
     const turnOff = key.getByRole('button', { name: `Turn off ${label}` });
-    await turnOff.click();
+    await (await hydrated(turnOff)).click();
     await expect(question.getByRole('heading', { name: `Turn off ${label}?` })).toBeVisible();
     await expect(question).toContainText('The key cannot be turned on again');
     await expectNoAxeViolations(page);
     await question.getByRole('button', { name: 'Cancel' }).click();
     await expect(turnOff).toBeFocused();
-    await expect(key.getByText(/^Turned off on /)).toHaveCount(0);
     await turnOff.click();
     await question.getByRole('button', { name: 'Turn off' }).dblclick();
-    await expect(key.getByText(/^Turned off on /)).toBeVisible();
+    await expect(page.getByText('Website key off')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Website keys' })).toBeFocused();
+    await page.getByText('Keys turned off').click();
+    await expect(
+      page
+        .getByRole('list', { name: 'Keys turned off' })
+        .getByRole('listitem')
+        .filter({ hasText: label })
+        .getByText(/Turned off on /),
+    ).toBeVisible();
 
     // Disconnected, the website leaves the list.
-    await item.getByRole('button', { name: `Disconnect ${name}` }).click();
+    await page.getByRole('button', { name: `More for ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Disconnect' }).click();
     await expect(question).toContainText('Leads already here stay.');
     await question.getByRole('button', { name: 'Disconnect' }).click();
     await expect(page.getByText(`${name} is disconnected.`)).toBeVisible();
-    await expect(item).toHaveCount(0);
+    await expect(page).toHaveURL(/lead-sources\?company=4$/);
+    await expect(row).toHaveCount(0);
   });
 
   test('shows the screen', async ({ page }) => {
     await openLeadSources(page);
-    await expect(page.getByRole('heading', { name: 'Website keys' })).toBeVisible();
-    // A key of its own, so the picture always shows a list of keys (masked), never the empty
-    // state the first run on a fresh database would otherwise show.
+    await expect(page.getByRole('heading', { name: 'Keys for no website' })).toBeVisible();
+    // A key of its own, so the picture always shows a list of keys (masked), never the sentence
+    // that there are none, which the first run on a fresh database would otherwise show.
     const label = `Snapshot key ${String(Date.now()).slice(-6)}`;
-    await page.getByLabel('Name of the new key').fill(label);
+    await (await hydrated(page.getByLabel('Name of the new key'))).fill(label);
     await page.getByRole('button', { name: 'Make a key' }).click();
     const shown = page.getByRole('status').filter({ hasText: `The key for ${label}` });
     await shown.getByRole('button', { name: 'I have copied it' }).click();
-    await expect(
-      page
-        .getByRole('list', { name: 'Website keys' })
-        .getByRole('listitem')
-        .filter({ hasText: label }),
-    ).toBeVisible();
+    const keys = page.getByRole('list', { name: 'Website keys' });
+    await expect(keys.getByRole('listitem').filter({ hasText: label })).toBeVisible();
     await expectNoAxeViolations(page);
-    // The lists are masked, and the other journeys add forms and keys to this company in the same
-    // run, so each list is held at one height and the picture keeps one size.
-    for (const name of ['Forms and websites', 'Website keys']) {
-      await page.getByRole('list', { name }).evaluateAll((lists) => {
-        for (const list of lists) {
-          Object.assign((list as HTMLElement).style, { height: '120px', overflow: 'hidden' });
-        }
-      });
-    }
-    await snap(page, 'lead-sources', {
-      // The viewport only: an empty list and a list of keys differ in height below the fold.
-      fullPage: false,
-      mask: [
-        page.getByRole('list', { name: 'Forms and websites' }),
-        page.getByRole('list', { name: 'Website keys' }),
-      ],
+    // The keys are masked, and the other journeys make some in the same run, so their list is held
+    // at one height; the forms turned off by an earlier run stand below it, out of the picture.
+    await keys.evaluateAll((lists) => {
+      for (const list of lists) {
+        Object.assign((list as HTMLElement).style, { height: '120px', overflow: 'hidden' });
+      }
     });
+    await snap(page, 'lead-sources', { fullPage: false, mask: [keys] });
+  });
+
+  test('the page of a new source, and leaving it asks', async ({ page }) => {
+    await page.goto('/settings/lead-sources/new?company=4');
+    await (await hydrated(page.getByLabel('Name shown here'))).fill('Pump enquiries, Jaipur');
+    await expectNoAxeViolations(page);
+    await snap(page, 'lead-source-new');
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL(/lead-sources\?company=4$/);
   });
 
   test('lists the leads from other systems that nobody owns on Integration health', async ({
