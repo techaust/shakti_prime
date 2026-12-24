@@ -6191,7 +6191,7 @@
       "caption": "Each company's WhatsApp number",
       "budget": "{used} of today's {limit} new chats started by the companies are used.",
       "budgetStarting": "{used} of {limit} new chats started by the companies are used today. The limit is the starting one until WhatsApp reports the companies' own.",
-      "noNumbers": "No company has a WhatsApp number yet. An Executive adds them in Companies.",
+      "noNumbers": "No company has a WhatsApp number yet. An Executive adds them in Settings › Companies.",
       "notSentHeading": "Messages not sent in the last 24 hours",
       "noneHeld": "Every message was sent.",
       "failed": "Not delivered:",

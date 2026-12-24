@@ -1,8 +1,8 @@
-import { AGENT_RUN_OUTCOMES, type AgentRoleKey } from '@shakti/contracts';
+import type { AgentRoleKey } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { agentRuns } from '../../actions/agent-runs';
-import { AGENT_ROLES, agentNameKey } from '../../screens/contract-values';
+import { AGENT_ROLES, AGENT_RUN_OUTCOME_VALUES, agentNameKey } from '../../screens/contract-values';
 import { firstFailure } from '../../screens/result';
 import { FailedRead } from '../integrations/failed-read';
 import { ListFilters, type ListFilter } from '../shell/list-filters';
@@ -28,7 +28,7 @@ export async function AssistantRuns({
 }) {
   const t = await getTranslations('agents.runs');
   const agents = await getTranslations('agents');
-  const outcome = AGENT_RUN_OUTCOMES.find((o) => o === query.outcome);
+  const outcome = AGENT_RUN_OUTCOME_VALUES.find((o) => o === query.outcome);
   const chosen = agent ?? AGENT_ROLES.find((a) => a === query.agent);
   const asked = {
     entityId,
@@ -54,7 +54,7 @@ export async function AssistantRuns({
       param: 'outcome',
       label: t('outcomeFilter'),
       all: t('allOutcomes'),
-      options: AGENT_RUN_OUTCOMES.map((o) => ({ value: o, label: agents(`outcome.${o}`) })),
+      options: AGENT_RUN_OUTCOME_VALUES.map((o) => ({ value: o, label: agents(`outcome.${o}`) })),
     },
   ];
   return (

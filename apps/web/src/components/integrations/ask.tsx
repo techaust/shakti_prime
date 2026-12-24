@@ -6,7 +6,7 @@ import { Question, type QuestionProps } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { useCommand, type CommandFailure } from '../screens/use-command';
@@ -153,18 +153,23 @@ export function AskMore({ label, items }: { label: string; items: readonly AskIt
               },
         )}
       />
-      {items.map(({ id, question }) => (
-        <Fragment key={id}>
-          {question?.({
-            open: asking === id,
-            onOpenChange: (open) => {
+      {items.map(({ id, question }) =>
+        question === undefined ? null : (
+          <Asked
+            key={id}
+            question={question}
+            open={asking === id}
+            onOpenChange={(open) => {
               setAsking(open ? id : undefined);
-            },
+            }}
             // The item that asked has gone with its menu by then.
-            returnFocusTo: () => [button.current],
-          })}
-        </Fragment>
-      ))}
+            returnFocusTo={() => [button.current]}
+          />
+        ),
+      )}
     </>
   );
 }
+
+const Asked = ({ question, ...by }: AskedBy & { question: (by: AskedBy) => ReactNode }) =>
+  question(by);

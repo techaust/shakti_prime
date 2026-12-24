@@ -29,7 +29,7 @@ export async function AgentRunTrace({
   const { run, entityId } = trace;
   return (
     <>
-      <p className="max-w-form text-body-lg">
+      <p className="max-w-form">
         {run.filterReason === null
           ? t(`why.${run.outcome}`)
           : t('whyRefused', { reason: reasons(run.filterReason) })}

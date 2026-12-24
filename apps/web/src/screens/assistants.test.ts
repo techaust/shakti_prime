@@ -26,8 +26,6 @@ const kind = (given: Partial<Kind> = {}): Kind => ({
   unedited: 0,
   uneditedShare: null,
   meetsRule: false,
-  demotionDecided: 0,
-  demotionUneditedShare: null,
   lastDemotion: null,
   ...given,
 });
@@ -106,7 +104,14 @@ describe('what a row says an assistant may do', () => {
       standingOf(
         setting({
           actionTypes: [
-            kind({ shadowOnly: true, effective: { autonomy: 'needs_approval', source: 'agent_company', automaticHeld: false } }),
+            kind({
+              shadowOnly: true,
+              effective: {
+                autonomy: 'needs_approval',
+                source: 'agent_company',
+                automaticHeld: false,
+              },
+            }),
           ],
         }),
       ),

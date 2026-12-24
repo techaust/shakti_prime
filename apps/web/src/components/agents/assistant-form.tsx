@@ -181,7 +181,7 @@ export function AssistantForm({
                 aria-hidden
                 className="text-text-muted pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
               >
-                ₹
+                {'₹'}
               </span>
               <Input
                 inputMode="decimal"

@@ -365,7 +365,7 @@ async function Verdict({
     days: formatCount(rule.windowDays),
   };
   return (
-    <p className="max-w-form text-body-lg">
+    <p className="max-w-form">
       <strong className="font-semibold">{t(`${found.verdict}Title`)}</strong>{' '}
       {found.verdict === 'never'
         ? t('never')

@@ -194,7 +194,7 @@ describe('the first load of every signed-in page', () => {
   it("holds the Activity log's tables only where changes and events are named", () => {
     expect(pagesLoading('apps/web/src/screens/audit.ts')).toEqual([
       '/admin/activity',
-      '/admin/integrations',
+      '/admin/integrations/details',
     ]);
   });
 });

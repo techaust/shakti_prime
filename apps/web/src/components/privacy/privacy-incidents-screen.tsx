@@ -37,6 +37,29 @@ const StepDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.StepD
 
 const PAGE_SIZE = 50;
 
+/** Records that a party has been told; it says which button to go back to when it is called off. */
+function TellButton({
+  party,
+  main,
+  onPress,
+}: {
+  party: PrivacyIncidentParty;
+  main: boolean;
+  onPress: (button: HTMLButtonElement) => void;
+}) {
+  const t = useTranslations('privacy.incidents');
+  return (
+    <Button
+      variant={main ? 'primary' : 'secondary'}
+      onClick={(event) => {
+        onPress(event.currentTarget);
+      }}
+    >
+      {t(party === 'board' ? 'tellBoard' : 'tellPeople')}
+    </Button>
+  );
+}
+
 /** When a party was told, or by when they are to be, marked once that time has passed. */
 function Told({ told, due, late }: { told: string | null; due: string; late: boolean }) {
   const t = useTranslations('privacy.incidents');
@@ -199,8 +222,6 @@ export function PrivacyIncidentScreen({
   const shell = useTranslations('shell');
   const router = useRouter();
   const [open, setOpen] = useState<Open>();
-  const boardButton = useRef<HTMLButtonElement>(null);
-  const peopleButton = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const live = incident.closedAt === null;
   const peopleTold = incident.peopleNotifiedAt !== null;
@@ -218,26 +239,17 @@ export function PrivacyIncidentScreen({
   };
 
   const tell = (party: PrivacyIncidentParty) => (
-    <Button
-      ref={party === 'board' ? boardButton : peopleButton}
-      variant={party === next ? 'primary' : 'secondary'}
-      onClick={() => {
-        setOpen({
-          kind: 'told',
-          party,
-          returnFocusTo: () => [
-            (party === 'board' ? boardButton : peopleButton).current,
-            more.current,
-          ],
-        });
+    <TellButton
+      party={party}
+      main={party === next}
+      onPress={(button) => {
+        setOpen({ kind: 'told', party, returnFocusTo: () => [button, more.current] });
       }}
-    >
-      {t(party === 'board' ? 'tellBoard' : 'tellPeople')}
-    </Button>
+    />
   );
-  const under = (kind: 'note' | 'close') => () => {
+  function openUnderMore(kind: 'note' | 'close') {
     setOpen({ kind, returnFocusTo: () => [more.current] });
-  };
+  }
 
   return (
     <Page
@@ -254,7 +266,13 @@ export function PrivacyIncidentScreen({
       description={t('foundAt', { at: formatDateTime(incident.detectedAt), company })}
       primary={
         !canWrite || !live ? undefined : next === undefined ? (
-          <Button onClick={under('close')}>{t('close')}</Button>
+          <Button
+            onClick={() => {
+              openUnderMore('close');
+            }}
+          >
+            {t('close')}
+          </Button>
         ) : (
           tell(next)
         )
@@ -267,10 +285,25 @@ export function PrivacyIncidentScreen({
             buttonRef={more}
             failed={shell('moreFailed')}
             items={[
-              { id: 'note', label: t('addStep'), onSelect: under('note') },
+              {
+                id: 'note',
+                label: t('addStep'),
+                onSelect: () => {
+                  openUnderMore('note');
+                },
+              },
               ...(next === undefined
                 ? []
-                : [{ id: 'close', label: t('close'), serious: true, onSelect: under('close') }]),
+                : [
+                    {
+                      id: 'close',
+                      label: t('close'),
+                      serious: true,
+                      onSelect: () => {
+                        openUnderMore('close');
+                      },
+                    },
+                  ]),
             ]}
           />
         ) : undefined
