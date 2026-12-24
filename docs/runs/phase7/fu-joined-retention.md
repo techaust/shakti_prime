@@ -362,6 +362,12 @@ What this slice changes for an erasure once both are on `main`:
 #### For fix/fu-erase-assistants
 My version of R5 stands in commit `9e060497a`: `app.agent_words_gone()`, `app.remove_agent_words()`, `app.remove_chat_words()`, the two append-only guards widened for exactly them, their tests, and `concierge.ts`, whose list of open drafts must pass over one without its text. **It was never seen green:** its two tests failed on their own made-up rows and were taken out before a green run. The indexes it reads by, `agent_actions_account_idx` and `agent_actions_thread_idx`, stay here.
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+**N1 to N5 now, N2 and N3 too, though both are older:** a customer who rang or wrote today is never blanked tonight. N3: the inbound call keeps which number of whose it was (`contact_phone_id`, when one person has it; when several have it, each of them counts as in contact), and the test goes through the real command, not SQL. N2: a message on a number counts for every customer who has that number, whatever became of the duplicate card. N1 in the shared list that both ways of emptying use, so a chat photo is no special case.
+
+**Then this branch is made ready, by the same lane.** It stands on `fix/fu-erase-own`, whose last mends are being made (`report: fu-erase-own ready`): take that in when it is there, then `origin/main` (with #489 to #491) by a merge commit; migrations after its last, journal times too, `pnpm db:generate` finding nothing, `pnpm db:docs`; every function redefined compared with the text that stands after those merges. Typecheck, lint, unit tests, build; the whole suites run on GitHub. `report: fu-joined-retention ready`; no further look but the lead's. `fix/fu-erase-assistants` stands on this.
+
 ## Review
 ### Review by data (seat 7)
 24-12-2026 (UTC), lane 932, by data and not by eye. **One high finding, which blocks the merge. Four medium and three low.** The code tested is `dac653551`; `1777aeab8` above it is this lane's start.
