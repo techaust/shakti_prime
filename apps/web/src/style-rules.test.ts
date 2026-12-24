@@ -91,7 +91,6 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/reports',
   'components/returns',
   'components/roles',
-  'components/schedule',
   'components/screens',
   'components/sizing',
   'components/tally',

@@ -242,7 +242,7 @@ export function Board({ entityId, board, days, today, now: drawnAt, names, waiti
               role="region"
               aria-label={t(day === undefined ? 'board.weekLabel' : 'board.label')}
               tabIndex={scrolls ? 0 : undefined}
-              className="max-h-[85dvh] overflow-auto"
+              className="max-h-[calc(100dvh-8rem)] overflow-auto"
             >
               {day === undefined ? (
                 <WeekTable entityId={entityId} board={board} days={days} today={today} />

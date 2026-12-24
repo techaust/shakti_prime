@@ -4,6 +4,7 @@ import { IdSchema } from '../ids';
 /** The kinds of record that open on a page of their own and belong to a company. */
 export const RECORD_KINDS = [
   'agentRun',
+  'crew',
   'customer',
   'dispatch',
   'employee',
@@ -12,6 +13,7 @@ export const RECORD_KINDS = [
   'knowledgeFile',
   'lead',
   'order',
+  'paper',
   'privacyCase',
   'privacyIncident',
   'project',
@@ -20,6 +22,7 @@ export const RECORD_KINDS = [
   'serial',
   'stockCount',
   'stockReturn',
+  'visit',
   'warrantyClaim',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];

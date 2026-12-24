@@ -2360,6 +2360,7 @@
   "recordPlace": {
     "title": {
       "agentRun": "This agent run belongs to {company}",
+      "crew": "This crew belongs to {company}",
       "customer": "This customer belongs to {company}",
       "dispatch": "This dispatch belongs to {company}",
       "employee": "This person works for {company}",
@@ -2368,6 +2369,7 @@
       "knowledgeFile": "This file belongs to {company}",
       "lead": "This lead belongs to {company}",
       "order": "This order belongs to {company}",
+      "paper": "This paper belongs to {company}",
       "privacyCase": "This privacy case belongs to {company}",
       "privacyIncident": "This incident belongs to {company}",
       "project": "This project belongs to {company}",
@@ -2376,6 +2378,7 @@
       "serial": "This item belongs to {company}",
       "stockCount": "This stock count belongs to {company}",
       "stockReturn": "This return belongs to {company}",
+      "visit": "This visit belongs to {company}",
       "warrantyClaim": "This warranty claim belongs to {company}"
     },
     "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",

@@ -26,6 +26,7 @@ import { recordIsHere } from '../../src/queries/shell/record-place';
 /** The table of each kind, and the column that holds the record's id. */
 const TABLES: Record<RecordKind, [table: string, id?: string]> = {
   agentRun: ['agent_runs'],
+  crew: ['crews'],
   customer: ['account_entities', 'account_id'],
   dispatch: ['dispatches'],
   employee: ['employees'],
@@ -34,6 +35,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string]> = {
   knowledgeFile: ['knowledge_files'],
   lead: ['opportunities'],
   order: ['sales_orders'],
+  paper: ['document_intakes'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
   project: ['projects'],
@@ -42,6 +44,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string]> = {
   serial: ['serials'],
   stockCount: ['stock_counts'],
   stockReturn: ['stock_returns'],
+  visit: ['schedule_slots'],
   warrantyClaim: ['warranty_claims'],
 };
 
