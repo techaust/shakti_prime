@@ -338,17 +338,20 @@ export function VisitForm({
             </Field>
           </div>
           <div aria-busy={looking.pending} className="flex min-w-0 flex-col items-start gap-3">
-            <RadioField
-              legend={t('freeTimes')}
-              look="cards"
-              name="visit-time"
-              value={values.pick}
-              onValueChange={(pick) => {
-                change({ pick });
-              }}
-              options={options}
-              error={wrong === 'pick' ? t('timeMissing') : undefined}
-            />
+            {/* Too narrow for two cards side by side, so each time stands on lines of its own. */}
+            <div className="w-full max-w-104">
+              <RadioField
+                legend={t('freeTimes')}
+                look="cards"
+                name="visit-time"
+                value={values.pick}
+                onValueChange={(pick) => {
+                  change({ pick });
+                }}
+                options={options}
+                error={wrong === 'pick' ? t('timeMissing') : undefined}
+              />
+            </div>
             {free.times.length === 0 ? (
               <p role="status" className="text-text-muted">
                 {`${t('noFreeTitle')}. ${t('noFree')}`}

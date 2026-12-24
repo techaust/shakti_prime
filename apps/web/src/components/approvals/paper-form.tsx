@@ -171,33 +171,36 @@ export function PaperForm({
             }}
           >
             <div className="flex min-w-0 flex-col gap-4">
-              <RadioField
-                legend={t('question')}
-                look="cards"
-                name="paper-kind"
-                value={values.pick}
-                onValueChange={(pick) => {
-                  setMissing(false);
-                  set({ pick, counts: '' });
-                }}
-                options={[
-                  ...choices.map((choice) => ({
-                    value: choice.kind,
-                    label: documents(`kind.${choice.kind}`),
-                    detail: why(choice),
-                  })),
-                  ...(others.length === 0
-                    ? []
-                    : [
-                        {
-                          value: ANOTHER,
-                          label: t('another'),
-                          detail: t('anotherDetail'),
-                        } as const,
-                      ]),
-                ]}
-                error={values.pick === ANOTHER ? undefined : wrong}
-              />
+              {/* Too narrow for two cards side by side: one kind under the other. */}
+              <div className="w-full max-w-104">
+                <RadioField
+                  legend={t('question')}
+                  look="cards"
+                  name="paper-kind"
+                  value={values.pick}
+                  onValueChange={(pick) => {
+                    setMissing(false);
+                    set({ pick, counts: '' });
+                  }}
+                  options={[
+                    ...choices.map((choice) => ({
+                      value: choice.kind,
+                      label: documents(`kind.${choice.kind}`),
+                      detail: why(choice),
+                    })),
+                    ...(others.length === 0
+                      ? []
+                      : [
+                          {
+                            value: ANOTHER,
+                            label: t('another'),
+                            detail: t('anotherDetail'),
+                          } as const,
+                        ]),
+                  ]}
+                  error={values.pick === ANOTHER ? undefined : wrong}
+                />
+              </div>
               {values.pick === ANOTHER ? (
                 <Field id="paper-other" label={t('anotherKind')} error={wrong}>
                   <Select
@@ -279,7 +282,11 @@ export function PaperForm({
           </form>
         </div>
       ) : (
-        <NoticeBand tone="plain" title={t('protectedTitle')} detail={t('protected')} />
+        <NoticeBand
+          tone="plain"
+          title={t('protectedTitle')}
+          detail={t(paper.sensitive ? 'protected' : 'othersCustomer')}
+        />
       )}
       {form.question}
     </FormPage>

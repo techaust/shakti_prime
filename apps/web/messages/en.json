@@ -16395,6 +16395,7 @@
       "whatsapp": "Sent on WhatsApp",
       "otherNumber": "Sent on WhatsApp from another number",
       "protected": "Someone who may see identity and bank papers checks it",
+      "othersCustomer": "Someone who looks after this customer checks it",
       "filledIn": "Filled in by {name}",
       "filledInOn": "Filled in on {date}",
       "ownCheck": "You filled it in, so someone else signs it off",
@@ -16454,6 +16455,7 @@
       },
       "protectedTitle": "You cannot open this paper",
       "protected": "It shows an identity or bank number. Someone who may see such papers checks it.",
+      "othersCustomer": "The customer is not one of yours. Someone who looks after them checks it.",
       "goneTitle": "This paper no longer waits",
       "gone": "Someone has filed or rejected it already.",
       "backToList": "Papers and approvals"

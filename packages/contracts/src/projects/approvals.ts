@@ -93,7 +93,7 @@ export const ApprovalsRowDto = z.discriminatedUnion('kind', [
     .object({
       ...RowBase,
       kind: z.literal('paper_to_check'),
-      /** Null for an identity or bank paper the reader may not open. */
+      /** Null for an identity or bank paper the reader may not open, and for another's customer. */
       action: z.literal('file_papers').nullable(),
       suggestedKind: DocumentKindSchema.nullable(),
       reviewReason: DocumentReviewReasonSchema.nullable(),

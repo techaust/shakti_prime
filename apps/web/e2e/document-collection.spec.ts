@@ -22,8 +22,9 @@ import {
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): the Project
 // Manager checks the papers customers sent back on WhatsApp one after another under Papers and
 // approvals, files two and rejects one, and asks a project's customer on WhatsApp for a step's
-// papers; a Field Engineer finds there the papers of their own projects and no others; the
-// Executive switches the company's trial off and on again.
+// papers; a Field Engineer finds there the papers of their own projects and no others, and no way
+// to check those of a customer who is not theirs; the Executive switches the company's trial off
+// and on again.
 
 // One after the other: the papers are looked for by the Executive and by the engineer before any is
 // filed or rejected, and the ask comes before the filing and the rejection, which change the
@@ -83,7 +84,13 @@ test.describe('Papers and approvals for a Field Engineer', () => {
     await signInThroughScreens(page, emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key));
     const { projectNo, customer } = journey();
     await page.goto(queueOf(projectNo));
-    await expect(linesOf(page, TO_DO).filter({ hasText: customer })).toHaveCount(3);
+    // The project is theirs and its customer is not, so someone else checks the papers.
+    await expect(page.getByRole('link', { name: /^For you to do/ })).toHaveText(/0$/);
+    await page.goto(`${queueOf(projectNo)}&side=waiting`);
+    const papers = linesOf(page, WAITING).filter({ hasText: customer });
+    await expect(papers).toHaveCount(3);
+    await expect(papers.first()).toContainText('checks it');
+    await expect(papers.getByRole('link', { name: /^Check/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     // Projects of the same company that they are not on.
     for (const other of [
