@@ -10,5 +10,5 @@ The offices and hubs people check in at, each with how far from it a check-in st
 
 ## Good to know
 
-- A check-in farther than the distance, or placed less precisely than it, waits for review on [Team attendance](/hr/attendance/team).
+- A check-in farther than the distance, or placed less precisely than it, waits for review on [Attendance](/hr/attendance/team).
 - Until an office is set, every office check-in waits for review.

@@ -28,7 +28,8 @@ export function CompanyTriggerButton({
     >
       <CompanyIcon aria-hidden />
       <span className="truncate">{current?.label ?? t('allCompanies')}</span>
-      <OpenDownIcon aria-hidden />
+      {/* Left out where the bar has no room for it: a small phone, or text at twice its size. */}
+      <OpenDownIcon aria-hidden className="hidden @min-[22rem]:block" />
     </Button>
   );
 }
@@ -40,16 +41,19 @@ export function CompanyTriggerButton({
 export function PersonTriggerButton({
   name,
   role,
+  current = false,
   collapsed = false,
   ...props
-}: { name: string; role: string; collapsed?: boolean } & ButtonProps) {
+}: { name: string; role: string; current?: boolean; collapsed?: boolean } & ButtonProps) {
   const t = useTranslations('shell');
   return (
     <span className="relative flex">
       <Button
         variant="ghost"
         data-name={collapsed ? name : undefined}
+        aria-current={current ? 'true' : undefined}
         className={cn(
+          'aria-[current=true]:bg-surface aria-[current=true]:border-border-strong aria-[current=true]:border',
           'h-11.5 w-full justify-start pr-2 pl-11.5 text-left max-md:h-13 [&>span]:min-w-0',
           collapsed && 'px-0',
         )}
