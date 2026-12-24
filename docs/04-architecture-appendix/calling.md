@@ -45,12 +45,12 @@ The chats (`packages/domain/tests/spike/whatsapp-explain.ts`: 20,000 chats of on
 
 | Statement (`chatsSql`, a page of 25; `waitingCountSql`) | General Manager | Team lead of all 20,000 | Caller of 400 chats | Caller of two |
 |---|---|---|---|---|
-| Waiting for us | 34 | 546 | 53 | 33 |
-| Answered today | 4 | 8 | 63 | 62 |
-| All chats | 3 | 9 | 11 | 88 |
-| How many wait | 19 | 541 | 45 | 31 |
+| Waiting for us | 29 | 524 | 51 | 32 |
+| Answered today | 4 | 8 | 10 | 5 |
+| All chats | 3 | 8 | 11 | 87 |
+| How many wait | 16 | 505 | 45 | 32 |
 
-- Answered today and All chats read `whatsapp_threads_entity_latest_idx` backwards and stop at the page's last row (26 rows read for the General Manager); a caller whose chats do not fill a page reads the whole company's index, 63 to 88 ms for these 20,000 (the caller of 400 had no chat answered since midnight on this run, and 9 ms on a run that had). The customer's last message is one probe of each month's index for each of those rows.
+- Answered today and All chats read `whatsapp_threads_entity_latest_idx` backwards and stop at the page's last row (26 rows read for the General Manager). The start of the day in India is a bound of the index, so a caller whose chats do not fill a page of Answered today reads the day's chats alone, 5 ms where the whole company's index took 62; All chats has no such bound, and a caller of two reads the whole index, 87 ms for these 20,000. The index and the query write "when the customer last wrote, or when the chat began" as `case`: Postgres does not count `coalesce()` as safe under row-level security, and asked its bound of each row. The customer's last message is one probe of each month's index for each of those rows.
 - A team lead pays about 0.08 ms for each waiting chat of the team, since `app.whatsapp_send_scope_ok()` is asked for each: 200 waiting chats take about 16 ms, and the 6,600 of this fill, all in one team, are not a team's day. A reader of the whole company is asked once.
 
 ### Run of 06-10-2026, 12:01 IST (after the review's fixes)
