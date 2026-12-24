@@ -335,4 +335,14 @@ At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of 
 The probes of each way a lead is made, of the rights by role and pool, and of the erasure and the copy are written and wait for the machine's lock. Nothing of them is claimed here yet.
 ### Review, people (seat 4, lane 980)
 
-Under way: the production build is made, the database migrated and seeded, and the households made through the commands (four behind one number, a farmer and his son, a dealer's three staff, two people of one name, two brothers).
+24-12-2026, Opus 5.6 at high, on `37edd9074`, the production build in the cloud VM. Written as it is found; the verdict comes last.
+
+**Found so far** (all confirmed on the screens; numbers and words in the table to come)
+- Calling and Converting head a lead with the customer's name and give the number of the person who asked: the father's name stands over the son's number.
+- Leads of one family are the same line in the queue, the search and the Converting board; the leads list shows the Owner as the contact where nobody is known to have asked.
+- The name a website form gives, when it is not the holder's, is kept nowhere.
+- A privacy case about a lead shows the first person's number whoever the lead names, and its copy holds the brother's notes.
+- The asker's own copy leaves out their own enquiry once a brother has asked again on it, and says nothing of it.
+- A quote on WhatsApp for a person without a chat goes to another of the family, and the dialog does not say so.
+
+**Still to run:** joins undone, a lead given to a colleague, visits, narrow widths and axe, planted names, the journeys and suites.
