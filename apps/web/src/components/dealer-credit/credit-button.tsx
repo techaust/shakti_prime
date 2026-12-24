@@ -57,6 +57,7 @@ export function CreditButton({
             setOpen(false);
             onSaved();
           }}
+          onMaybeSaved={onSaved}
         />
       ) : null}
     </>

@@ -19,8 +19,10 @@ import {
 } from '../../screens/catalogue-values';
 import { ITEM_CATEGORIES, ITEM_UNITS } from '../../screens/contract-values';
 import { kindHref, recordHref, type ItemsBase } from '../../screens/prices';
+import { setsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { mayBeSaved } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -74,11 +76,12 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
   const common = useTranslations('common');
   const router = useRouter();
   const { form, changes, onInput, toFirstWrong } = useFormChanges();
-  const guard = useLeaveGuard(changes > 0);
   const text = useCatalogueText();
   const create = useCommand(createItem);
   const update = useCommand(updateItem);
   const { pending, failure } = item === undefined ? create : update;
+  // After a lost answer the old details typed back are a change too.
+  const guard = useLeaveGuard(changes > 0 || (failure !== undefined && mayBeSaved(failure)));
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [category, setCategory] = useState<ItemCategory>(item?.category ?? 'pump');
   const [specProblems, setSpecProblems] = useState<Record<string, string>>({});
@@ -191,7 +194,16 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
       router.push(recordHref(base, 'items', saved.id));
     };
     if (item === undefined) create.run(input, done);
-    else update.run({ itemId: item.id, ...input }, done);
+    else {
+      const change = { itemId: item.id, ...input };
+      update.run(
+        change,
+        done,
+        setsWhatStands(change, () => {
+          router.refresh();
+        }),
+      );
+    }
   }
 
   const back =

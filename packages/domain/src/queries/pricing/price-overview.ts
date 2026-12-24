@@ -109,13 +109,15 @@ export function pricesOnListsQuery(
       join price_tiers t on t.id = l.tier_id
       left join price_list_items p on p.price_list_id = l.id and ${own}
      where (select app.require_price_reader()) and ${openOn(today)} and ${listsOfScope(entityId)}
+       and (l.approved_at is not null or l.effective_from >= ${today}::date)
      order by ${placeOn(today)}, l.effective_from, t.name, l.entity_id nulls first, l.id`;
 }
 
 /**
  * One item or kit on its own page: each tier's price today and whose list it is, and its price on
  * every list that may still change, so a price waiting on a draft or a list to come shows its day,
- * and Set a price can choose among them; and whether one of it is there, as its row on the list
+ * and Set a price can choose among them (a draft whose start day has passed can never be approved,
+ * so it is left out); and whether one of it is there, as its row on the list
  * says. Selling prices only.
  */
 export async function readPricesOnLists(

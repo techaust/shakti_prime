@@ -23,6 +23,7 @@ import { listNameOf } from '../../screens/price-words';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { setsWhatStands } from '../sales-lists/after-lost';
 
 type ListWithPrice = PricesOnListsDto['lists'][number];
 
@@ -115,12 +116,30 @@ function SetPriceForm({
     setTypedWrong(wrong);
     if (wrong) return;
     const reason = formText(data, 'reason').trim();
+    const input = {
+      priceListId: list.id,
+      ...target.key,
+      price,
+      ...(reason === '' ? {} : { reason }),
+      // What the form said of a draft is not true of a list approved meanwhile.
+      ...(list.state === 'draft' ? { draftOnly: true } : {}),
+    };
+    const again = setsWhatStands(input, () => {
+      router.refresh();
+    });
     run(
-      { priceListId: list.id, ...target.key, price, ...(reason === '' ? {} : { reason }) },
+      input,
       (saved: PriceListItemDto) => {
         toast.success(t('done', { price: formatRupees(saved.price), item: target.name }));
         onClose();
         router.refresh();
+      },
+      {
+        ...again,
+        onFailed: (failure) => {
+          again.onFailed(failure);
+          if (failure.error === 'price_list_not_draft') router.refresh();
+        },
       },
     );
   }

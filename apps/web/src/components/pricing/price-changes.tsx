@@ -7,7 +7,8 @@ import { formatDate, formatRupees } from '../../screens/format';
 import { listNameOf } from '../../screens/price-words';
 import { PagedRows } from '../sales-lists/paged-rows';
 
-/** Every change of one item's or kit's price, newest first: on which list, by whom and why. */
+/** Every change of one item's or kit's price, newest first: on which version of which list,
+ * from which day it counts, by whom and why. A price on a draft is none yet. */
 export function PriceChanges({
   first,
   target,
@@ -35,27 +36,22 @@ export function PriceChanges({
               </time>
               <span className="min-w-0 grow basis-64 break-words">
                 <span className="tabular-nums">
-                  {c.oldPrice === null
-                    ? t('changes.first', {
-                        list: listNameOf(t, c, companies),
-                        to: formatRupees(c.newPrice),
-                      })
-                    : t('changes.moved', {
-                        list: listNameOf(t, c, companies),
-                        from: formatRupees(c.oldPrice),
-                        to: formatRupees(c.newPrice),
-                      })}
+                  {t(c.oldPrice === null ? 'changes.first' : 'changes.moved', {
+                    list: listNameOf(t, c, companies),
+                    version: c.version,
+                    from: c.oldPrice === null ? '' : formatRupees(c.oldPrice),
+                    to: formatRupees(c.newPrice),
+                  })}
                 </span>
-                {c.changedByName === null && c.reason === null ? null : (
-                  <span className="text-text-muted text-body-dense block">
-                    {[
-                      ...(c.changedByName === null
-                        ? []
-                        : [t('changes.by', { name: c.changedByName })]),
-                      ...(c.reason === null ? [] : [t('changes.reason', { reason: c.reason })]),
-                    ].join('. ')}
-                  </span>
-                )}
+                <span className="text-text-muted text-body-dense block">
+                  {[
+                    t('changes.countsFrom', { from: formatDate(c.countsFrom) }),
+                    ...(c.changedByName === null
+                      ? []
+                      : [t('changes.by', { name: c.changedByName })]),
+                    ...(c.reason === null ? [] : [t('changes.reason', { reason: c.reason })]),
+                  ].join('. ')}
+                </span>
               </span>
             </li>
           ))}

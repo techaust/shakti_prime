@@ -9,8 +9,10 @@ import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { createKit, updateKit } from '../../actions/catalogue';
 import { kitQuantity } from '../../screens/catalogue';
 import { kindHref, recordHref, type ItemsBase } from '../../screens/prices';
+import { setsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { mayBeSaved } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -62,7 +64,8 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
   const [first] = useState(() => held(lines));
   // What the kit holds is one change, however many lines of it moved.
   const changes = boxes + (held(lines) === first ? 0 : 1);
-  const guard = useLeaveGuard(changes > 0);
+  // After a lost answer the old details typed back are a change too.
+  const guard = useLeaveGuard(changes > 0 || (failure !== undefined && mayBeSaved(failure)));
   const back =
     kit === undefined
       ? { href: kindHref(base, 'kits'), label: words('views.kits') }
@@ -94,7 +97,16 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
       router.push(recordHref(base, 'kits', saved.id));
     };
     if (kit === undefined) create.run(input, done);
-    else update.run({ kitId: kit.id, ...input }, done);
+    else {
+      const change = { kitId: kit.id, ...input };
+      update.run(
+        change,
+        done,
+        setsWhatStands(change, () => {
+          router.refresh();
+        }),
+      );
+    }
   }
 
   return (

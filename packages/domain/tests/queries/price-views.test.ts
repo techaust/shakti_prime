@@ -450,8 +450,8 @@ describe('the price lists', () => {
       [null, null, null],
     ]);
     const on = page.lists.filter((l) => l.tierName.startsWith(T));
+    // Not `aGroupDraft`: its day was yesterday, so it can never be approved.
     expect(on.map((l) => [nameOf(l.id), l.state, l.effectiveFrom, l.price])).toEqual([
-      ['aGroupDraft', 'draft', '2026-11-19', null],
       ['bOwnDraft', 'draft', '2026-11-20', '1300.00'],
       ['cGroupDraft', 'draft', '2026-12-01', null],
       ['aOwnDraft', 'draft', '2027-01-01', '899.95'],

@@ -198,7 +198,7 @@ export const PricesOnListsDto = z
   .object({
     /** Each tier in use, its list today and the price on it. */
     today: z.array(TierListDto.extend({ price: MoneySchema.nullable() }).strict()),
-    /** Every list whose prices may still change, the drafts first, with this price on each. */
+    /** The lists a price may still be set on, the drafts first, with this price on each. */
     lists: z.array(PriceListDto.extend({ price: MoneySchema.nullable() }).strict()),
     /** With every company: the companies in which a list of their own is used instead. */
     ownListEntityIds: z.array(EntityIdSchema),

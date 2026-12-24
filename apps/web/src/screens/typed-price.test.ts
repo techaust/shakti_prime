@@ -14,6 +14,7 @@ describe('a price typed on a list', () => {
     ['24,750.505', null, { do: 'wrong' }],
     ['-20', null, { do: 'wrong' }],
     ['forty', null, { do: 'wrong' }],
+    ['100 200 300', '24750.00', { do: 'wrong' }],
   ] as const)('%j over %j', (typed, stored, what) => {
     expect(readTypedPrice(typed, stored)).toEqual(what);
   });

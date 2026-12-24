@@ -70,7 +70,7 @@ export async function PriceOnLists({
                     <PriceCell price={l.price} />
                     <Link
                       href={priceListHref(l.id)}
-                      className="text-text-muted hover:text-text text-body-dense block font-normal underline-offset-4 hover:underline"
+                      className="text-text-muted hover:text-text text-body-dense max-md:min-h-control-phone block content-center font-normal underline-offset-4 hover:underline"
                     >
                       {t(l.state === 'draft' ? 'onLists.draftFrom' : 'onLists.from', {
                         from: formatDate(l.effectiveFrom),

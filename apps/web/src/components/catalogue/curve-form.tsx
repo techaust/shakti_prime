@@ -15,12 +15,15 @@ import {
 } from '@shakti/ui';
 import { LessIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { setPumpCurve } from '../../actions/catalogue';
 import { readCurve, type CurveProblem } from '../../screens/catalogue';
 import { FailureMessage } from '../screens/failure';
+import { mayBeSaved } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
+import { setsWhatStands } from '../sales-lists/after-lost';
 
 const row = (flow: string, head: string): Row => ({ key: crypto.randomUUID(), flow, head });
 
@@ -44,6 +47,7 @@ export function CurveFormDialog({
 }) {
   const t = useTranslations('catalogue.curveForm');
   const common = useTranslations('common');
+  const router = useRouter();
   const { run, pending, failure } = useCommand(setPumpCurve);
   const [rows, setRows] = useState<Row[]>(() =>
     item.curve.length >= 2
@@ -54,7 +58,9 @@ export function CurveFormDialog({
   const problemId = useId();
   const typed = (all: readonly Row[]) => JSON.stringify(all.map((r) => [r.flow, r.head]));
   const [first] = useState(() => typed(rows));
-  const guard = useLeaveGuard(typed(rows) !== first);
+  const guard = useLeaveGuard(
+    typed(rows) !== first || (failure !== undefined && mayBeSaved(failure)),
+  );
   const close = () => {
     guard.ask(onClose);
   };
@@ -70,10 +76,17 @@ export function CurveFormDialog({
     const read = readCurve(rows);
     setProblem(read.ok ? undefined : read.problem);
     if (!read.ok) return;
-    run({ itemId: item.id, points: read.points }, (saved) => {
-      toast.success(t('saved', { name: item.name }));
-      onSaved(saved);
-    });
+    const input = { itemId: item.id, points: read.points };
+    run(
+      input,
+      (saved) => {
+        toast.success(t('saved', { name: item.name }));
+        onSaved(saved);
+      },
+      setsWhatStands(input, () => {
+        router.refresh();
+      }),
+    );
   }
 
   return (
