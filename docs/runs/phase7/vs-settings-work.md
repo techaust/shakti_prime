@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026; the fixes of both reviews on seat 14 (lane 929), Opus 5.6 at high, 24-12-2026 |
-| State | done: the screens, their journeys and all checks |
-| Next step | the first review; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
+| State | the fixes of both reviews are done |
+| Next step | the same reviewer looks again; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).
@@ -386,10 +386,10 @@ Good that two saves at once hold everywhere it was tried. All six join the round
 
 ### 24-12-2026, seat 14 (lane 929), Opus 5.6 at high: the fixes of both reviews (cloud worktree)
 
-All fourteen findings of the first review and the six asked for of the second are mended. No migration, no new command, no limit moved. Skill loaded: `add-command` (read as a file).
+All fourteen findings of the first review and the six asked for of the second are mended. No migration, no new command, no limit moved. The recipe of `add-command` was followed, read from its file.
 
 #### One rule for every setting saved as a whole
-A form or a move sends what it was opened on. The command holds the setting (`lockSetting()`, an advisory lock on the company and the line or step), compares, and refuses a difference with `conflict`; nothing is written and what was typed stays. The refusal carries who and what (`ChangedMeanwhile`, `packages/domain/src/command/changed-meanwhile.ts`), and the page says it: "{name} changed these steps after you opened them on this page. Changed: … Added: … Removed: … The order is different." `fix/fu-read-then-done` had only its brief, so there was no helper to match.
+A form or a move sends what it was opened on. The command holds the setting (`lockSetting()`, an advisory lock on the company and the line or step), compares, and refuses a difference with `conflict`; nothing is written and what was typed stays. The refusal carries who and what (`ChangedMeanwhile`, `packages/domain/src/command/changed-meanwhile.ts`), and the page says it: "{name} changed these steps after you opened them on this page. Changed: … Added: … Removed: … The order is different." When this was built `fix/fu-read-then-done` had only its brief. It has a helper of its own since (`as-read.ts`); see *For the lead*, 1.
 
 | Command | Sends | Reason of the refusal |
 |---|---|---|
@@ -426,7 +426,7 @@ A form or a move sends what it was opened on. The command holds the setting (`lo
 | second 4 | the lead and its website's last lead are one transaction; one refused, sent twice or joined to an open lead writes none | `apps/web/tests/lead-ingest.test.ts` |
 | second 5, 6 | a website needs no matched questions; its leads go to its line "unless the enquiry names another one" | `lead-sources.test.ts` |
 
-Every guard was taken out once and its test seen to fail: 28 breaks. Two were not caught at first (the locks on steps and papers) and got a stronger test.
+Every guard was taken out once: 28 breaks, all caught in the end. Two were not at first (the locks on steps and papers) and got a stronger test. Findings 9 and 11 are words alone and have none of their own; a journey of 12 measures the box, seen in a picture to be too narrow after my first try.
 
 #### The last day of a commission rule (money)
 - A person types and reads the **last day**; the table keeps the day after, as before, turned at one place (`tax/last-day.ts`, the same file as on `feat/vs-settings`). `app.order_commission_rule()` is not changed.
@@ -440,6 +440,57 @@ Every guard was taken out once and its test seen to fail: 28 breaks. Two were no
 - The details a caller typed for a result that is gone (a time to call back) are not kept: the result they belonged to is not there.
 - `crm.source.set` compares the Page's key only when a new one is sent.
 - The step's names of finding 11 are also in the customer's papers and in the inbox.
+
+#### Checks, on `bcbee3515`; after it only this file changed
+| Check | Result |
+|---|---|
+| Full security suite, first thing on a new database, the three parts in one run | green: db 3,906, domain 3,520, web 892 (3 skipped) |
+| Whole lint, format, copy lint | clean |
+| Typecheck of the whole repository; `web` and `domain` again on the last code | clean |
+| Unit tests | contracts 385, db 240, domain 4,433, ui 253, tokens 218, copy lint 20, voice 51, web 3,206 (1 skipped) |
+| Build and `js-budget` | JOURNEY_BUILD |
+| The slice's ten journeys, three projects, new seed, no picture compared | JOURNEY_MAIN |
+| The five of Calling whose expected words changed (`calling`, `converting`, `click-to-dial`, `channels`, `copilot`) | JOURNEY_CALLING |
+| Document links | one finding, not of this slice (`fu-label-files.md`) |
+
+**Failed on the way, all mended:**
+- Two of my new web unit tests: one did not wait for the code of the reason dialog, one needed `scrollIntoView`, which the tests' browser lacks.
+- Two of my new journey checks counted the unseen placeholder of "changes not saved".
+- `refusal-coverage.test.ts`: its reader takes an apostrophe in a pattern of `orders.test.ts` for the start of a text, so my case below it was counted to another. I moved my case above; its list is unchanged.
+- The two layout classes of finding 12 did nothing together, so *What happens next* had the width of the key on a phone. Seen in my pictures and mended.
+
+**Not run:** Lighthouse, a screen reader, a real phone, the Linux pictures.
+
+#### Scores against the 10/10 checklist
+From pictures of my own: the changed pages at 1440 and 400 px in light and dark, at 320 px, and with double text at 400 px. No page scrolled sideways. The other pages keep their first scores.
+
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Pipelines and stages | 9 | the kit's boxes on a phone |
+| A pipeline's form | 9 | the row of Qualified is long when it says what callers lose |
+| Call results and scores | 9 | the boxes |
+| Call results, the form | 8.5 | with double text at 400 px the choice of what happens next is cut until it is opened, since Remove stands beside it |
+| Lead score, the form | 9 | nothing of weight |
+| Referral partners, commission rules | 9 | the boxes |
+| Lead sources | 8.5 | the keys without a website take much room |
+| A source and its keys | 9 | a website still shows the questions, for the consent alone |
+| Project steps and its form | 9 | its length on a phone |
+| Checklists and their form | 9 | the boxes |
+| Papers to collect | 9 | More has a line of its own in each card |
+| A paper's form | 9 | nothing of weight |
+
+#### Pictures for the prep
+- **To make,** as before: `settings-call-results`, `settings-call-results-edit`, `settings-referrals`, `settings-pipeline-edit`, `project-steps-edit`, `checklists-edit`, `lead-source-new`, `document-requirements-new`.
+- **To remake,** as before: `settings-pipelines`, `lead-sources`, `project-steps`, `checklists`, `document-requirements`, and those with "Dealers and wholesale". **New in this round:** `calling`, `converting-board`, `call-bar-ended`, `copilot-panel`, `copilot-report` ("call result"), `project-documents`, `customer-documents`, `documents-to-check` (the steps' names), where the words show.
+- **To remove:** none.
+
+#### For the lead
+1. **Two helpers for one rule.** `as-read.ts` of `fix/fu-read-then-done` says which facts of one record changed and how they are now. This one compares lists and names what was added, removed or moved. Neither is on `main`. Shall these eight commands move to it once it is there, or do both stay, one for a record and one for a list? Its check of the commands that send nothing will ask about these too.
+2. **`feat/vs-projects` holds an early copy of `changed-meanwhile.ts`,** without the rule on whose name may be given. At the merge this branch's file must win.
+3. **`AGENTS.md` §5 has a line more** (`lockSetting()` and `changedMeanwhile()`), and `fix/fu-read-then-done` adds a recipe at the same place.
+4. **What clashes in a trial merge:** `en.json` with every branch; `actions/result.ts` and `use-command.ts` with `main`, `vs-shell` and others, where each side adds a field and both stay; with `vs-leads` and `vs-customers` the Calling screens and journeys ("call result", the list read again); with `vs-settings` also `audit.ts` (`lastDay`) and `client-namespaces.ts`.
+5. **Rules already stored with a last day** now show the day before the one that was typed, which is the day they always ended on. Whoever set one should look at it.
+6. **Open, of the second review:** 7 (the steps' page is untrue for PM Surya Ghar), 8 (a checklist counts at once for running projects, unsaid), 9 (a wrong commission rule cannot be put right for the day it starts), 10 (a score line for the system size fits no lead).
 
 ## Review
 
