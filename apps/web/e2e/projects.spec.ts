@@ -201,10 +201,12 @@ test.describe('as the Project Manager, a drafted project', () => {
       page.getByRole('heading', { name: 'People on the project', level: 1 }),
     ).toBeVisible();
     const people = page.getByRole('group', { name: 'Who works on it' });
-    // Engineers until a name is searched, each with how many projects they are on now.
+    // Engineers until a name is searched, each with how many other projects they are on now.
     const engineer = people.getByRole('checkbox', { name: /^Ravi Meena/ });
     await expect(engineer).not.toBeChecked();
-    await expect(people.getByText(/^Field Engineer, on \d+ projects?\.$/).first()).toBeVisible();
+    await expect(
+      people.getByText(/^Field Engineer, on (?:no|\d+) other projects?\.$/).first(),
+    ).toBeVisible();
     await expect(people.getByRole('checkbox', { name: /^Kishan Verma/ })).toHaveCount(0);
     await (await hydrated(page.getByLabel('Find a person'))).fill('Kishan');
     await expect(people.getByRole('checkbox', { name: /^Kishan Verma/ })).toBeVisible();
