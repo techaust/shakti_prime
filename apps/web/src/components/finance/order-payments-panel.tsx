@@ -286,9 +286,7 @@ function Milestones({
           amount: formatRupees(m.amount),
           paid: formatRupees(m.paidAmount),
           due: dueText(m, t),
-          ...(m.dueOn === null
-            ? {}
-            : { dueOn: <Day at={m.dueOn} /> }),
+          ...(m.dueOn === null ? {} : { dueOn: <Day at={m.dueOn} /> }),
         },
         ...(canWaive && milestoneOpen(m.state)
           ? {
