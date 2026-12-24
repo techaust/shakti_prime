@@ -329,7 +329,7 @@ Read in the code; the look on the screen and the journeys are still to come.
 | `pnpm db:generate`, `db:docs`, `machines:docs` | nothing left to write |
 | `pnpm build`, `pnpm --filter web js-budget` | passed; 137 pages within budget |
 | `check-doc-links.py` | one bad path, `main`'s: `fu-label-files.md` names `docs/status-23-12` |
-| `pnpm lint` | running |
+| `pnpm lint` | passed (seat 6, 24-12-2026) |
 
 Still to come: the look at every question, then the journeys on a fresh database.
 
