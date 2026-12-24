@@ -198,6 +198,8 @@ describe('a claim that cannot be saved', () => {
     await create.answer(0, { ok: true, data: saved });
     await settled();
     expect(window.location.pathname).toBe('/my-work/claims');
+    // The list it goes to is read again, with the claim on it.
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing more once the refused spend is taken off', async () => {

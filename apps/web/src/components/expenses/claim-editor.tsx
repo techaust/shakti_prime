@@ -256,8 +256,12 @@ export function ClaimEditor({
       setDraft((d) => ({ ...d, known: true }));
       setLastSaved(draft);
       setSaved(claim.updatedAt);
-      if (!draft.known && stillShown())
+      if (!stillShown()) {
+        // Where the person goes was read before the claim was saved.
+        router.refresh();
+      } else if (!draft.known) {
         window.history.replaceState(null, '', myClaimHref(claim.id));
+      }
       if (!andSubmit) {
         toast.success(t('savedDraft'));
         return;

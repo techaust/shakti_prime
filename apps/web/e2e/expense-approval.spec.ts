@@ -209,8 +209,10 @@ test.describe('the person', () => {
       page
         .getByRole('list', { name: 'What waits for you' })
         .getByRole('listitem')
-        .filter({ hasText: shownRupees(J.reject(projectName()).total) }),
-    ).toContainText('was turned down');
+        .filter({ hasText: 'was turned down' })
+        .filter({ hasText: shownRupees(J.reject(projectName()).total) })
+        .first(),
+    ).toBeVisible();
   });
 
   test('opens it, copies it to a new claim with its receipt, and cannot copy it twice', async ({
