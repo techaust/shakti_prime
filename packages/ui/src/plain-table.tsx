@@ -1,6 +1,7 @@
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
 import { ICON_SIZE, OpenDownIcon, RisingIcon, SortableIcon } from './icons';
 import { join } from './join';
+import { keepDates } from './keep-dates';
 import { phoneField, PhoneRow, type PhoneColumn } from './phone-rows';
 
 /** Sorting by a column. The table never sorts its rows itself: the caller gives them in order. */
@@ -214,7 +215,7 @@ export function PlainTable<T>({
                       c.align === 'end' ? 'text-right' : 'text-left',
                       c.numeric === true && 'whitespace-nowrap tabular-nums',
                     ),
-                    children: c.cell(row),
+                    children: keepDates(c.cell(row)),
                   };
                   return c === title ? (
                     <th key={c.id} scope="row" {...cell} />

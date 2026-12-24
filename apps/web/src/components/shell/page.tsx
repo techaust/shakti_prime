@@ -1,4 +1,5 @@
 import { cn } from '@shakti/ui';
+import { keepDates } from '@shakti/ui/keep-dates';
 import type { ReactNode, Ref } from 'react';
 import { HeaderBack, HeaderTabs, type PageBack } from './page-header-parts';
 
@@ -108,19 +109,28 @@ export function PageLayout({
         )}
       >
         <HeaderBack back={back} />
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div
+          className={cn(
+            'flex flex-wrap items-start justify-between gap-x-4 gap-y-3',
+            // More alone stands beside the title, however long the line under it is.
+            !hasBar && !drawn(actions) && 'flex-nowrap',
+          )}
+        >
           <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <h1 className="text-h1 min-w-0 tracking-[-0.018em] break-words">{title}</h1>
-              {badge}
+            <div className="flex items-start gap-x-2.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <h1 className="text-h1 min-w-0 tracking-[-0.018em] break-words">{title}</h1>
+                {badge}
+              </div>
               {form ? (
-                <span role="status" className="max-md:hidden">
+                // Beside the title and never under it, where its empty place would be a gap.
+                <span role="status" className="flex h-8 shrink-0 items-center max-md:hidden">
                   {form.count ?? form.noCount}
                 </span>
               ) : null}
             </div>
             {drawn(description) ? (
-              <p className="text-text-muted max-w-form">{description}</p>
+              <p className="text-text-muted max-w-form">{keepDates(description)}</p>
             ) : null}
           </div>
           {drawn(actions) ? (
@@ -133,6 +143,9 @@ export function PageLayout({
               className={cn(
                 'foot-bar:bg-surface foot-bar:border-border flex min-w-0 shrink-0 flex-wrap items-center gap-2 foot-bar:fixed foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
                 form && 'foot-bar:flex-col',
+                // A button may be one that this person does not get and draws nothing: More then
+                // stands beside the title, never alone in the bar.
+                'foot-bar:not-has-[[data-action]:not(:empty)]:static foot-bar:not-has-[[data-action]:not(:empty)]:border-0 foot-bar:not-has-[[data-action]:not(:empty)]:p-0',
               )}
             >
               {form ? (
@@ -165,7 +178,10 @@ export function PageLayout({
 /** One button's place: as wide as its words, and on a phone sharing the whole bar. */
 function ActionPlace({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 max-md:flex-auto max-md:[&>*]:h-auto max-md:[&>*]:min-h-control-phone max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:px-2 max-md:[&>*]:py-1 max-md:[&>*]:text-center max-md:[&>*]:whitespace-normal">
+    <div
+      data-action
+      className="flex min-w-0 empty:hidden max-md:flex-auto max-md:[&>*]:h-auto max-md:[&>*]:min-h-control-phone max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:px-2 max-md:[&>*]:py-1 max-md:[&>*]:text-center max-md:[&>*]:whitespace-normal"
+    >
       {children}
     </div>
   );

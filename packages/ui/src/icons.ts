@@ -69,6 +69,7 @@ export {
   Eye as LookIcon,
   Navigation as DirectionsIcon,
   RefreshCw as TryAgainIcon,
+  RotateCcw as UndoIcon,
   SlidersHorizontal as FiltersIcon,
   LogOut as SignOutIcon,
   Minus as LessIcon,

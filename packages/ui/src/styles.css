@@ -10,6 +10,13 @@
   --animate-sheet-in-left: ui-sheet-in-left var(--motion-panel) ease-out;
 }
 
+/* A date alone is never broken at its hyphens (`keep-dates.tsx`); one with its time holds them apart. */
+@layer base {
+  time:not(:has(*)) {
+    white-space: nowrap;
+  }
+}
+
 /* A phone's row (`phone-rows.tsx`), here and not in its script, which every list downloads. */
 @utility phone-row {
   @apply border-border @container flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3;

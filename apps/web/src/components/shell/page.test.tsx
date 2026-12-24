@@ -40,6 +40,14 @@ describe('the page’s header', () => {
     expect(places[0]).toBeGreaterThan(0);
   });
 
+  it('keeps More beside the title where there is no other button', () => {
+    const more = <button type="button">More</button>;
+    expect(draw({ more })).toMatch(/justify-between[^"]*flex-nowrap/);
+    expect(draw({ more, primary: more })).not.toContain(
+      'justify-between gap-x-4 gap-y-3 flex-nowrap',
+    );
+  });
+
   it('keeps the way back 44 px high on a phone and as near the title as on a wide screen', () => {
     const page = draw({ back: { href: '/orders', label: 'Orders' } });
     expect(page).toMatch(/<a class="[^"]*max-md:min-h-control-phone[^"]*max-md:-mb-3/);

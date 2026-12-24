@@ -36,10 +36,13 @@ function alwaysMasked(page: Page): Locator[] {
  * The places of a mask that a picture shows: all of them on a whole page, and in a picture of one
  * element only those inside it. A mask is drawn over everything, so a time on the page behind a
  * dialog would otherwise stand as a block across the dialog's own words, and move with the page.
+ * What a closed fold holds has a place in the page's layout and is not drawn: its mask would be a
+ * stray strip.
  */
-function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
-  if (element === undefined) return places;
-  return places.map((place) => place.and(element.locator('*')));
+export function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
+  return places
+    .map((place) => (element === undefined ? place : place.and(element.locator('*'))))
+    .map((place) => place.filter({ visible: true }));
 }
 
 /**

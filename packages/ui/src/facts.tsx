@@ -1,5 +1,6 @@
 import type { CardField } from './phone-rows';
 import { join, roomForLinks } from './join';
+import { keepDates } from './keep-dates';
 
 /**
  * A list of labels with their values (docs/08-design-system.md §6). In a `line` the label stands at
@@ -35,7 +36,7 @@ export function Facts({
               'max-md:has-[a]:py-1',
             )}
           >
-            {item.value}
+            {keepDates(item.value)}
           </dd>
         </div>
       ))}

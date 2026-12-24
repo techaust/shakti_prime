@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { join, roomForButtons } from './join';
+import { keepDates } from './keep-dates';
 
 /**
  * Where a value stands in a phone's row: at the right of the name (`end`, the one figure or state
@@ -80,7 +81,7 @@ function Value({ field }: { field: CardField }) {
           field.labelHidden === true && 'text-text-muted',
         )}
       >
-        {field.value}
+        {keepDates(field.value)}
       </dd>
     </div>
   );
@@ -124,7 +125,7 @@ export function PhoneRow({
         {tick}
         {/* Read in the order of the columns: the figure stands beside the name for the eye alone. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
-          {nothing(title) ? null : <div className="phone-name">{title}</div>}
+          {nothing(title) ? null : <div className="phone-name">{keepDates(title)}</div>}
           <div className="phone-line">
             {end === undefined || end.labelHidden === true ? null : (
               // Its name under the figure, where the eye looks for it; the values flow beside it.
@@ -141,7 +142,9 @@ export function PhoneRow({
           {end === undefined ? null : (
             <dl className="phone-end">
               <dt className="sr-only">{end.label}</dt>
-              <dd className={end.numeric === true ? 'tabular-nums' : undefined}>{end.value}</dd>
+              <dd className={end.numeric === true ? 'tabular-nums' : undefined}>
+                {keepDates(end.value)}
+              </dd>
             </dl>
           )}
         </div>

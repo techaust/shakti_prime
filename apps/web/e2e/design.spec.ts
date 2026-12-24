@@ -9,7 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { markFixedWidths } from './support/snap';
+import { markFixedWidths, shownIn } from './support/snap';
 
 /*
  * The shared parts of docs/08-design-system.md §6 on their view of the design preview: pictured,
@@ -1021,6 +1021,50 @@ test('a picture keeps the room of the button in the last column', async ({ page 
     }),
   );
   expect(outside).toHaveLength(0);
+});
+
+test('a picture masks nothing that a closed fold holds', async ({ page }) => {
+  await openMore(page);
+  const fold = light(page).locator('details', { hasText: 'Earlier rates' }).first();
+  await fold.evaluate((el) => {
+    const moment = document.createElement('time');
+    moment.textContent = '24-12-2026 10:42';
+    el.append(moment);
+  });
+  const [masked] = shownIn(undefined, [fold.locator('time')]);
+  if (masked === undefined) throw new Error('One place was given, so one is masked.');
+  await expect(fold).not.toHaveAttribute('open');
+  await expect(masked).toHaveCount(0);
+  await fold.locator('summary').press('Enter');
+  await expect(masked).toHaveCount(1);
+});
+
+test('a date keeps to one line however little room it has', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openRows(page);
+  const day = light(page).getByText('21-12-2026').filter({ visible: true }).first();
+  const lines = await day.evaluate((el) => {
+    // As little room as a narrow column gives.
+    const box = el.closest('dd') ?? el;
+    box.style.maxWidth = '3rem';
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size;
+  });
+  expect(lines).toBe(1);
+});
+
+test('More never stands alone in the bar of a phone', async ({ page }) => {
+  test.skip(projectName() !== 'phone', 'Only a phone has the bar.');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openRows(page);
+  const bar = page.locator('[data-action-bar]');
+  await expect(bar).toHaveCSS('position', 'fixed');
+  // A button that this person does not get draws nothing in its place.
+  await bar.locator('[data-action]').evaluate((place) => {
+    place.replaceChildren();
+  });
+  await expect(bar).toHaveCSS('position', 'static');
 });
 
 test('the list beside an item is as wide as drawn', async ({ page }) => {

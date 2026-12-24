@@ -87,11 +87,20 @@ describe('the bands', () => {
     expect(new Set(signs).size).toBe(5);
   });
 
+  it('is a place of the page with a name when it says what a record waits for', () => {
+    const band = html(<WaitBand tone="you" title="This order waits for you" />);
+    const id = /role="region" aria-labelledby="([^"]+)"/.exec(band)?.[1] ?? '-';
+    expect(band).toContain(`<p id="${id}"`);
+    // One that went wrong is still read out at once; a notice is no place of its own.
+    expect(html(<WaitBand tone="failed" title="It did not go" />)).toContain('role="alert"');
+    expect(html(<NoticeBand tone="plain" title="Good to know" />)).not.toContain('role=');
+  });
+
   it('is amber while it waits for somebody else, with who decides at the end of the line', () => {
     const band = html(
       <WaitBand tone="others" title="Waits for approval" who="An Executive decides" />,
     );
-    expect(band).toMatch(/^<div class="[^"]*bg-warning-soft/);
+    expect(band).toMatch(/^<div role="region" aria-labelledby="[^"]+" class="[^"]*bg-warning-soft/);
     expect(band).toMatch(/<\/div><p class="[^"]*">An Executive decides<\/p><\/div>$/);
   });
 

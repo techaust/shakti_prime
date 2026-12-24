@@ -19,6 +19,7 @@ import {
   type GridSort,
 } from './data-grid-state';
 import { DeferredMenu } from './deferred-menu';
+import { keepDates } from './keep-dates';
 import { phoneField, PhoneRow, type PhoneColumn } from './phone-rows';
 import { Skeleton } from './skeleton';
 import { useDrawnParts } from './use-is-phone';
@@ -386,7 +387,7 @@ export function DataGrid<T>({
                               c.className,
                             )}
                           >
-                            {c.cell(row)}
+                            {keepDates(c.cell(row))}
                           </td>
                         ))}
                       </tr>

@@ -4,7 +4,9 @@ import { renderToStaticMarkup as html } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CardList } from './card-list';
 import { DataGrid, type DataGridColumn } from './data-grid';
+import { Facts } from './facts';
 import { Field } from './field';
+import { keepDates } from './keep-dates';
 import { endField, phoneField, PhoneRow, type CardField } from './phone-rows';
 import { UnitInput } from './unit-input';
 
@@ -186,6 +188,20 @@ describe('the column of a row’s buttons', () => {
     expect(rows(button())).toContain('phone-actions');
     expect(heard(rows(button(undefined, 'open')))).toBe('Chomu What to do Rename');
     expect(heard(rows(button(false)))).toBe('Chomu What to do Rename');
+  });
+});
+
+describe('a date', () => {
+  const held = '<span class="whitespace-nowrap">24-12-2026</span>';
+
+  it('is held together in words, in a row and in facts, and nothing else is touched', () => {
+    expect(html(<p>{keepDates('Held since 24-12-2026, by Kavita')}</p>)).toBe(
+      `<p>Held since ${held}, by Kavita</p>`,
+    );
+    expect(keepDates('SO-1184')).toBe('SO-1184');
+    expect(keepDates(3)).toBe(3);
+    expect(html(<PhoneRow title="Chomu" fields={[field('day', '24-12-2026')]} />)).toContain(held);
+    expect(html(<Facts items={[field('day', '24-12-2026')]} />)).toContain(held);
   });
 });
 
