@@ -6,7 +6,7 @@ import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { addressId } from '../../../../../screens/buying-list';
 import { companyParam } from '../../../../../screens/customers';
-import { PURCHASES_PATH } from '../../../../../screens/purchase-orders';
+import { PURCHASES_PATH } from '../../../../../screens/buying-links';
 import { orderWriterCompanies, startCompany } from '../../companies';
 import { orderFormHubs, orderFormVendor } from '../order-form-data';
 

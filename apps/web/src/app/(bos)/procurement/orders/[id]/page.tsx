@@ -27,12 +27,8 @@ import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { addressId, buyingAddress } from '../../../../../screens/buying-list';
 import { istToday } from '../../../../../screens/ist';
-import {
-  approvalNotes,
-  hasRates,
-  orderActions,
-  purchaseHref,
-} from '../../../../../screens/purchase-orders';
+import { purchaseHref } from '../../../../../screens/buying-links';
+import { approvalNotes, hasRates, orderActions } from '../../../../../screens/purchase-orders';
 import { firstFailure } from '../../../../../screens/result';
 import { supplierReturnHref } from '../../../../../screens/returns';
 import { orderCompanies } from '../../companies';

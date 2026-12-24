@@ -4,7 +4,7 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatCount, formatPhone } from '../../screens/format';
-import { vendorHref } from '../../screens/procurement';
+import { vendorHref } from '../../screens/buying-links';
 import { CallButton } from './call-button';
 
 const muted = 'text-text-muted text-body-dense';

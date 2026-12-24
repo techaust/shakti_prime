@@ -1,16 +1,11 @@
 import { NextIntlClientProvider } from 'next-intl';
-import { lazy, type ComponentProps, type ComponentType } from 'react';
+import type { ComponentProps } from 'react';
 import { text } from 'node:stream/consumers';
 import { prerenderToNodeStream } from 'react-dom/static';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { OrderForm, type VendorSheet } from './order-form';
 
-// As the app loads a part whose code comes on its own: the page waits for it on the server.
-vi.mock('next/dynamic', () => ({
-  default: (load: () => Promise<ComponentType>) =>
-    lazy(() => load().then((part) => ({ default: part }))),
-}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 vi.mock('../../actions/procurement', () => ({ getVendor: vi.fn(), listVendors: vi.fn() }));
 vi.mock('../../actions/purchase-orders', () => ({
@@ -68,7 +63,14 @@ function chosenHub(html: string): string | undefined {
 }
 
 const draft = (hubId: string) => ({
-  draft: { id: 'order', hubId, expectedAt: null, notes: null, lines: [] },
+  draft: {
+    id: 'order',
+    vendor: { id: 'v', name: 'Rajputana Cables' },
+    hubId,
+    expectedAt: null,
+    notes: null,
+    lines: [],
+  },
 });
 
 describe('OrderForm', () => {
@@ -114,5 +116,15 @@ describe('OrderForm', () => {
     const none = await render({ sheet, itemId: 'cable', canRate: false });
     expect(none).toContain('Cable 6 sq mm');
     expect(none).not.toMatch(/rate|quote|amount/i);
+  });
+
+  it('keeps a draft’s lines and vendor when what the vendor supplies could not be read', async () => {
+    const line = { itemId: 'cable', name: 'Cable 6 sq mm', sku: 'CAB-006', unit: 'metre' } as const;
+    const saved = draft('south').draft;
+    const html = await render({ draft: { ...saved, lines: [{ ...line, qty: '40' }] } });
+    expect(html).toContain('Cable 6 sq mm');
+    expect(html).toContain(words.tryAgain);
+    expect(html).not.toContain(words.vendorFirst);
+    expect(html).not.toContain(words.readingItems);
   });
 });

@@ -24,7 +24,7 @@ import {
   stepsAsked,
 } from '../../../../screens/buying-list';
 import { ITEM_CATEGORIES } from '../../../../screens/contract-values';
-import { vendorHref, VENDORS_PATH } from '../../../../screens/procurement';
+import { VENDORS_PATH, vendorHref } from '../../../../screens/buying-links';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';

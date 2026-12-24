@@ -14,7 +14,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatDate, formatPhone, formatRupees } from '../../screens/format';
 import { formatRate, QUOTE_STATUS_TONE } from '../../screens/procurement';
-import { purchaseHref } from '../../screens/purchase-orders';
+import { purchaseHref } from '../../screens/buying-links';
 import { quantityWords } from '../../screens/quantity-words';
 import type { SuppliedRow } from '../../screens/vendor-supplies';
 import { CallButton } from './call-button';

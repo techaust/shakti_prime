@@ -3,14 +3,15 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPurchaseOrder } from '../../../../../../actions/purchase-orders';
-import { ReadAgain } from '../../../../../../components/procurement/read-again';
+import { ReadAgainLater } from '../../../../../../components/procurement/read-again-later';
 import { OrderForm } from '../../../../../../components/procurement/order-form';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
 import { addressId } from '../../../../../../screens/buying-list';
 import { savedLine } from '../../../../../../screens/order-draft';
-import { hasRates, purchaseHref } from '../../../../../../screens/purchase-orders';
+import { purchaseHref } from '../../../../../../screens/buying-links';
+import { hasRates } from '../../../../../../screens/purchase-orders';
 import { firstFailure } from '../../../../../../screens/result';
 import { orderFormHubs, orderFormVendor } from '../../order-form-data';
 
@@ -45,7 +46,7 @@ export default async function EditPurchaseOrderPage({
         title={t('editTitle')}
         back={{ href: purchaseHref(id), label: order('title') }}
       >
-        <ReadAgain
+        <ReadAgainLater
           title={order('failed')}
           failure={firstFailure(result) ?? { error: 'internal', attempt: 0 }}
         />
@@ -73,6 +74,7 @@ export default async function EditPurchaseOrderPage({
       canRate={hasGrant(grants, 'procurement.rate.read', 'entity')}
       draft={{
         id: order.id,
+        vendor: { id: order.vendorId, name: order.vendorName },
         hubId: order.deliverToWarehouseId,
         expectedAt: order.expectedAt,
         notes: order.notes,

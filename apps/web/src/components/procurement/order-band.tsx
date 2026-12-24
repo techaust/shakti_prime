@@ -7,12 +7,12 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { formatDate, formatRupees } from '../../screens/format';
 import { quantityWords } from '../../screens/quantity-words';
+import { purchaseHref } from '../../screens/buying-links';
 import {
   daysBetween,
   hasRates,
   ORDER_STATE_TONE,
   outstanding,
-  purchaseHref,
   type ApprovalNote,
   type OrderActions,
 } from '../../screens/purchase-orders';

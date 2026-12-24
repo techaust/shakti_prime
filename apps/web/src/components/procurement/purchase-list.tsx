@@ -7,7 +7,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { PurchaseTab } from '../../screens/buying-list';
 import { formatDate, formatRupees } from '../../screens/format';
-import { purchaseHref } from '../../screens/purchase-orders';
+import { purchaseHref } from '../../screens/buying-links';
 
 const muted = 'text-text-muted text-body-dense';
 

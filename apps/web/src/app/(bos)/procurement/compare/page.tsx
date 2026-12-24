@@ -8,7 +8,7 @@ import { ReadAgain } from '../../../../components/procurement/read-again';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
-import { VENDORS_PATH } from '../../../../screens/procurement';
+import { VENDORS_PATH } from '../../../../screens/buying-links';
 import { firstFailure } from '../../../../screens/result';
 import { rateCompanies } from '../companies';
 

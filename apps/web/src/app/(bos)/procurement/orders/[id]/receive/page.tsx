@@ -9,7 +9,7 @@ import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
 import { addressId } from '../../../../../../screens/buying-list';
-import { purchaseHref } from '../../../../../../screens/purchase-orders';
+import { purchaseHref } from '../../../../../../screens/buying-links';
 import { firstFailure } from '../../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';

@@ -8,14 +8,13 @@ import type {
   VendorSheetDto,
   VendorSheetWithQuotesDto,
 } from '@shakti/contracts';
-import { Button, DateInput, Field, Input, Select, Textarea, toast } from '@shakti/ui';
-import { Question } from '@shakti/ui/question';
-import { RadioField } from '@shakti/ui/radio-field';
+import { Button, DateInput, Field, Select, Textarea, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -33,8 +32,7 @@ import {
   quoteFor,
   type DraftLine,
 } from '../../screens/order-draft';
-import { vendorHref } from '../../screens/procurement';
-import { purchaseHref } from '../../screens/purchase-orders';
+import { purchaseHref } from '../../screens/buying-links';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -53,6 +51,8 @@ export type VendorSheet = VendorSheetDto | VendorSheetWithQuotesDto;
 /** The draft being changed. */
 export interface SavedDraft {
   id: string;
+  /** Its vendor, who stays also when what they supply could not be read. */
+  vendor: { id: string; name: string };
   hubId: string;
   expectedAt: string | null;
   notes: string | null;
@@ -70,11 +70,10 @@ const lineOf = (item: ItemVendorDto): DraftLine => ({
   qty: '',
 });
 
-// The lines and the two searches come when they are needed: the lines once there is one, the search
-// for a vendor on a new order, the search for an item once its vendor is known.
-const VendorPicker = dynamic(() => import('./order-pickers').then((m) => m.VendorPicker));
-const ItemPicker = dynamic(() => import('./order-pickers').then((m) => m.ItemPicker));
-const OrderLines = dynamic(() => import('./order-lines').then((m) => m.OrderLines));
+// What a new order starts with, and the items once a vendor is known, come when they are needed.
+// `lazy` alone, since Next.js's `dynamic` weighs more here than the smaller parts it would fetch.
+const OrderStart = lazy(() => import('./order-start').then((m) => ({ default: m.OrderStart })));
+const OrderItems = lazy(() => import('./order-lines').then((m) => ({ default: m.OrderItems })));
 
 /**
  * Drafts a purchase order, or changes a draft (docs/03-roadmap-appendix/phase3.md §7.2): the vendor
@@ -129,7 +128,7 @@ export function OrderForm({
   };
   const [companyId, setCompanyId] = useState(entityId);
   const [vendor, setVendor] = useState<Pick<VendorDto, 'id' | 'name'> | undefined>(
-    startSheet?.vendor,
+    draft?.vendor ?? startSheet?.vendor,
   );
   const [sheet, setSheet] = useState(startSheet);
   // The one hub there is, or the draft's own while it is still in use; else the person chooses.
@@ -143,8 +142,6 @@ export function OrderForm({
   // What is wrong is said once Save was pressed, and goes from a box as soon as it is put right.
   const [checked, setChecked] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [askVendor, setAskVendor] = useState(false);
-  const changeButton = useRef<HTMLButtonElement>(null);
   // What takes the keyboard's place once it is drawn, as a line that was added does.
   const next = useRef<string | undefined>(undefined);
   const takeFocus = () => {
@@ -158,11 +155,14 @@ export function OrderForm({
 
   const canRate = companies?.find((c) => c.id === companyId)?.canRate ?? canRateHere;
   const quoteOf = (itemId: string) => quoteFor(quotesOf(sheet), itemId, companyId);
-  const items = sheet?.items ?? [];
-  const addable = items.filter((i) => !lines.some((l) => l.itemId === i.itemId));
+  // A page that came without the vendor's items could not read them; the person may try again.
+  const unread =
+    sheet !== undefined || reading.pending
+      ? undefined
+      : (reading.failure ?? (draft === undefined ? undefined : { error: 'internal', attempt: 0 }));
   const changes =
     Number(companyId !== entityId) +
-    Number(vendor?.id !== startSheet?.vendor.id) +
+    Number(vendor?.id !== (draft?.vendor ?? startSheet?.vendor)?.id) +
     Number(hubId !== startHub) +
     Number(
       expected.iso !== (draft?.expectedAt ?? undefined) ||
@@ -222,7 +222,6 @@ export function OrderForm({
   };
   /** Each vendor supplies its own items, so the lines go with the vendor. */
   const dropVendor = () => {
-    setAskVendor(false);
     setVendor(undefined);
     setSheet(undefined);
     setLines([]);
@@ -288,49 +287,21 @@ export function OrderForm({
       }
     >
       <form id={FORM} onSubmit={save} className="flex flex-col gap-5" noValidate>
-        {companies === undefined ? null : (
-          <div id="order-company">
-            <RadioField
-              legend={t('company')}
-              name="entityId"
-              look="chips"
-              value={companyId === undefined ? undefined : String(companyId)}
-              onValueChange={(value) => {
-                setCompanyId(Number(value));
-              }}
-              options={companies.map((c) => ({ value: String(c.id), label: c.name }))}
-              error={wrongIn('order-company')}
+        {draft !== undefined ? null : (
+          <Suspense>
+            <OrderStart
+              companies={companies}
+              companyId={companyId}
+              onCompany={setCompanyId}
+              vendor={vendor}
+              lines={lines.length}
+              onVendor={chooseVendor}
+              onAnotherVendor={dropVendor}
+              wrongIn={wrongIn}
+              refused={fieldError('vendorId')}
+              onShown={takeFocus}
             />
-          </div>
-        )}
-        {draft !== undefined ? null : vendor === undefined ? (
-          <VendorPicker
-            error={wrongIn('order-vendor')}
-            onChoose={chooseVendor}
-            onShown={takeFocus}
-          />
-        ) : (
-          <Field
-            id="order-vendor"
-            label={t('vendor')}
-            error={fieldError('vendorId')}
-            actions={
-              <Button
-                ref={changeButton}
-                id="order-change-vendor"
-                variant="secondary"
-                aria-label={t('vendorConfirm')}
-                onClick={() => {
-                  if (lines.length === 0) dropVendor();
-                  else setAskVendor(true);
-                }}
-              >
-                {t('change')}
-              </Button>
-            }
-          >
-            <Input readOnly value={vendor.name} />
-          </Field>
+          </Suspense>
         )}
         <div className="grid gap-5 sm:grid-cols-2">
           <Field
@@ -372,60 +343,31 @@ export function OrderForm({
           <h2 id="order-lines" className="text-h3">
             {t('lines')}
           </h2>
-          {lines.length === 0 ? null : (
-            <OrderLines
-              lines={lines}
-              canRate={canRate}
-              quoteOf={quoteOf}
-              quotesRead={sheet !== undefined}
-              wrongIn={wrongIn}
-              onChange={setLine}
-              onRemove={removeLine}
-              onShown={takeFocus}
-            />
-          )}
-          {reading.failure !== undefined && vendor !== undefined && sheet === undefined ? (
-            <div className="flex flex-col items-start gap-3">
-              <FailureMessage failure={reading.failure} />
-              <Button
-                variant="secondary"
-                onClick={() => {
+          {vendor === undefined ? (
+            <p className="text-text-muted">{t('vendorFirst')}</p>
+          ) : (
+            <Suspense>
+              <OrderItems
+                vendorId={vendor.id}
+                items={sheet?.items}
+                unread={unread}
+                onReadAgain={() => {
                   readVendor(vendor);
                 }}
-              >
-                {t('tryAgain')}
-              </Button>
-            </div>
-          ) : vendor === undefined ? (
-            <p className="text-text-muted">{t('vendorFirst')}</p>
-          ) : sheet === undefined ? (
-            <p role="status" className="text-text-muted">
-              {t('readingItems')}
-            </p>
-          ) : items.length === 0 && lines.length === 0 ? (
-            <p className="text-text-muted">
-              {t.rich('noItems', {
-                link: (words) => (
-                  <Link href={vendorHref(vendor.id)} className="text-accent-text underline">
-                    {words}
-                  </Link>
-                ),
-              })}
-            </p>
-          ) : addable.length === 0 ? (
-            <p className="text-text-muted">{t('allAdded')}</p>
-          ) : (
-            <ItemPicker
-              items={addable}
-              error={wrongIn('order-add-item')}
-              onChoose={(item) => {
-                setLines((now) => [...now, lineOf(item)]);
-                next.current = lineBox('qty', item.itemId);
-              }}
-              onShown={takeFocus}
-            />
+                lines={lines}
+                canRate={canRate}
+                quoteOf={quoteOf}
+                wrongIn={wrongIn}
+                onAdd={(item) => {
+                  setLines((now) => [...now, lineOf(item)]);
+                  next.current = lineBox('qty', item.itemId);
+                }}
+                onChange={setLine}
+                onRemove={removeLine}
+                onShown={takeFocus}
+              />
+            </Suspense>
           )}
-          {canRate && lines.length > 0 ? <p className="text-text-muted">{t('sumsLater')}</p> : null}
         </section>
 
         <Field
@@ -446,17 +388,6 @@ export function OrderForm({
         <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
-      <Question
-        open={askVendor}
-        onOpenChange={setAskVendor}
-        title={t('vendorTitle')}
-        detail={t('vendorIntro', { count: lines.length })}
-        confirmLabel={t('vendorConfirm')}
-        keepLabel={t('vendorKeep')}
-        failed={common('openFailed')}
-        returnFocusTo={() => [changeButton.current]}
-        onConfirm={dropVendor}
-      />
     </FormPage>
   );
 }

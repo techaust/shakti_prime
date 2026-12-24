@@ -25,7 +25,7 @@ import { orderHref } from './orders';
 import { wordsFor } from './palette-words';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
-import { vendorHref } from './procurement';
+import { vendorHref } from './buying-links';
 
 /** How long typing must pause before the palette searches, so each key press is not a read. */
 export const PALETTE_DEBOUNCE_MS = 250;

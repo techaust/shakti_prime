@@ -6,7 +6,7 @@ import { AddIcon } from '@shakti/ui/icons';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { vendorHref } from '../../screens/procurement';
+import { vendorHref } from '../../screens/buying-links';
 
 // Its code comes when the form is first opened.
 const VendorFormDialog = dynamic(() => import('./vendor-form').then((m) => m.VendorFormDialog));

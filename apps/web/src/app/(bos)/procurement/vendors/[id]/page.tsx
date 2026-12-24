@@ -25,7 +25,7 @@ import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { addressId, buyingAddress } from '../../../../../screens/buying-list';
 import { formatDate } from '../../../../../screens/format';
-import { VENDORS_PATH } from '../../../../../screens/procurement';
+import { VENDORS_PATH } from '../../../../../screens/buying-links';
 import { firstFailure } from '../../../../../screens/result';
 import { endedRows, suppliedRows } from '../../../../../screens/vendor-supplies';
 import { orderCompanies, quoteCompanies } from '../../companies';

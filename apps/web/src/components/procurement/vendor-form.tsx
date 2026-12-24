@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useState, type SyntheticEvent } from 'react';
 import { createVendor, findVendorsNamed, updateVendor } from '../../actions/procurement';
 import { VENDOR_KINDS } from '../../screens/contract-values';
-import { vendorHref } from '../../screens/procurement';
+import { vendorHref } from '../../screens/buying-links';
 import { lookUpFirst, namesakeWords } from '../../screens/vendor-namesakes';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';

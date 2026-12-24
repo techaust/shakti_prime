@@ -14,7 +14,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { recordVendorQuote } from '../../actions/procurement';
 import { fileTypeKey, sizeParts } from '../../screens/files';
-import { rateFromTyped } from '../../screens/procurement';
+import { rateFromTyped } from '../../screens/typed-rate';
 import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';

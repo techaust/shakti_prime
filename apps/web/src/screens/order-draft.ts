@@ -3,7 +3,7 @@
 // and no tax is worked out here; the server does both when the draft is saved.
 import type { ItemUnit, PurchaseOrderLineInput, VendorQuoteDto } from '@shakti/contracts';
 import { quantityFromTyped } from './inventory';
-import { rateFromTyped } from './procurement';
+import { rateFromTyped } from './typed-rate';
 
 /** A line as the form keeps it. */
 export interface DraftLine {

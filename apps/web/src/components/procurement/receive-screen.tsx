@@ -11,7 +11,8 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { postGoodsReceipt } from '../../actions/purchase-orders';
 import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
-import { outstanding, plainQty, purchaseHref } from '../../screens/purchase-orders';
+import { purchaseHref } from '../../screens/buying-links';
+import { outstanding, plainQty } from '../../screens/purchase-orders';
 import { quantityWords } from '../../screens/quantity-words';
 import {
   readReceipt,
