@@ -2,18 +2,16 @@
 // price, credit limit and outstanding figure here is a test value for the journeys alone, never a
 // client figure (SALE-4, SALE-6): the dealers are priced from the journeys' own tier (`QUOTE_TIER`).
 // Per project, a fresh sized lead in the journeys' company whose quote the journey makes, accepts
-// and confirms; a dealer there with a small limit, whose orders are always held; and a dealer of
-// company 1 for Accounts. In the snapshot company, one dealer with terms, an outstanding entry and
-// one draft order, made once, for the screenshots.
+// and confirms; a dealer there with a small limit, whose orders are always held; a dealer of company
+// 1 for Accounts; and one of company 1 the Store Manager looks after, with one confirmed order. In
+// the snapshot company, one dealer with terms, an outstanding entry and one draft order, made once,
+// for the screenshots.
 import { newId, type Principal } from '@shakti/contracts';
 import { asMigrator, principalFor } from '@shakti/db/testing';
 import {
-  createLead,
   createSalesOrder,
   executeCommand,
   recordDealerOutstanding,
-  recordSizing,
-  setAccountTier,
   setDealerTerms,
 } from '@shakti/domain';
 import {
@@ -24,9 +22,11 @@ import {
   QUOTE_JOURNEY_COMPANY,
   SNAPSHOT_COMPANY,
   SNAPSHOT_DEALER,
+  STORE_DEALERS,
   type OrderJourneySeed,
 } from '../support/users';
-import { QUOTE_JOURNEY_IDS } from './quotes';
+import { ensureConfirmedOrder, ensureDealer as ensureDealerOf } from './finance';
+import { freshLead, QUOTE_JOURNEY_IDS, sizeRooftop } from './quotes';
 
 /** A dealer of one company on the journeys' tier, made once and found again by its name. */
 async function ensureDealer(
@@ -59,41 +59,26 @@ async function freshSizedLead(
   executive: Principal,
   name: string,
 ): Promise<{ leadId: string; accountId: string }> {
-  const entityId = QUOTE_JOURNEY_COMPANY.entityId;
-  const scope = { entityIds: [entityId] };
-  // A number of its own each run, so the enquiry never joins an earlier run's lead.
-  const phone = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  const lead = await executeCommand(executive, scope, createLead, {
-    entityId,
+  const lead = await freshLead(executive, {
+    name,
+    village: 'Sanganer',
     pipelineKey: 'residential_rooftop',
-    contact: { name, phone },
-    account: { type: 'household' },
-    site: { type: 'rooftop', village: 'Sanganer', pin: '302029' },
-    sourceCode: 'walk_in',
   });
-  await executeCommand(executive, scope, recordSizing, {
-    entityId,
-    opportunityId: lead.id,
-    sizing: {
-      kind: 'rooftop',
-      inputs: { monthlyUnitsKwh: 300, roofAreaSqm: 40, sanctionedLoadKw: 5 },
-    },
-  });
-  await executeCommand(executive, {}, setAccountTier, {
-    entityId,
-    accountId: lead.account.id,
-    tierId: QUOTE_JOURNEY_IDS.tier,
-  });
-  return { leadId: lead.id, accountId: lead.account.id };
+  await sizeRooftop(executive, QUOTE_JOURNEY_COMPANY.entityId, lead.leadId);
+  return lead;
 }
 
 /** Makes the order fixtures and answers what the journeys need of them. */
-export async function ensureOrderJourneys(executiveId: string): Promise<OrderJourneySeed> {
+export async function ensureOrderJourneys(
+  executiveId: string,
+  storeManagerId: string,
+): Promise<OrderJourneySeed> {
   const executive = principalFor('executive', [1, 2, 3, 4], { id: executiveId });
 
   const acceptLeads = {} as OrderJourneySeed['acceptLeads'];
   const heldDealers = {} as OrderJourneySeed['heldDealers'];
   const creditDealers = {} as OrderJourneySeed['creditDealers'];
+  const storeOrders = {} as OrderJourneySeed['storeOrders'];
   for (const project of PROJECTS) {
     const name = ORDER_JOURNEY_LEADS[project];
     acceptLeads[project] = { ...(await freshSizedLead(executive, name)), name };
@@ -121,6 +106,10 @@ export async function ensureOrderJourneys(executiveId: string): Promise<OrderJou
 
     const credit = await ensureDealer(executive, 1, CREDIT_DEALERS[project]);
     creditDealers[project] = { accountId: credit.accountId, name: CREDIT_DEALERS[project] };
+
+    const store = STORE_DEALERS[project];
+    const storeDealer = await ensureDealerOf(executiveId, storeManagerId, store.name);
+    storeOrders[project] = await ensureConfirmedOrder(storeManagerId, storeDealer, store.orderNo);
   }
 
   const snapshotScope = { entityIds: [SNAPSHOT_COMPANY.entityId] };
@@ -162,6 +151,7 @@ export async function ensureOrderJourneys(executiveId: string): Promise<OrderJou
     acceptLeads,
     heldDealers,
     creditDealers,
+    storeOrders,
     snapshotDealerId: snapshot.accountId,
     snapshotOrderId: snapshotOrder.id,
     snapshotOrderNo: snapshotOrder.so_no,

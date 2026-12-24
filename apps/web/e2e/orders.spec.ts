@@ -19,6 +19,7 @@ import {
   numberOnPage,
   pickMore,
   quotationReady,
+  recordNumbers,
   recordSent,
 } from './support/sales';
 import {
@@ -94,9 +95,15 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     // The checks run in the app itself on this machine (no queue), then the uploader says so.
     await expect(dialog.getByText('The signed copy is ready.')).toBeVisible({ timeout: 45_000 });
     await expect(dialog.getByText('Signed quote.png')).toBeVisible();
+    await snap(page, 'quote-accept-question', { mask: [recordNumbers(page)], element: dialog });
     await dialog.getByRole('button', { name: 'Record acceptance' }).click();
     await expect(page.getByText(/^Quote accepted\. Order SMP\/SO\//)).toBeVisible();
     await expect(page.getByText('Accepted', { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expect(page.getByText(/^Quote accepted\. Order SMP\/SO\//)).toBeHidden({
+      timeout: 30_000,
+    });
+    await snap(page, 'quote-page-accepted', { mask: [recordNumbers(page)] });
 
     await page.getByRole('link', { name: 'Open the order' }).click();
     await expect(page).toHaveURL(/\/orders\//, { timeout: 30_000 });
@@ -199,6 +206,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     // Confirming again would only hold it again, so it is not offered until the hold is released.
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await snap(page, 'order-page-held', { mask: [recordNumbers(page)] });
 
     // The list of held orders holds it, and no order that is not held.
     const orderUrl = page.url();
@@ -228,6 +236,17 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await expect(page.getByText('Order confirmed.')).toBeVisible();
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
 
+    // Each view is there and reads its own part.
+    const views = page.getByRole('navigation', { name: 'Views of this order' });
+    for (const view of ['Items', 'Dispatch', 'Payments', 'Papers'] as const) {
+      await views.getByRole('link', { name: view }).click();
+      await expect(views.getByRole('link', { name: view })).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByText('We could not show this part')).toHaveCount(0);
+      await expectNoAxeViolations(page);
+      await expect(page.getByText('Order confirmed.')).toBeHidden({ timeout: 30_000 });
+      await snap(page, `order-page-${view.toLowerCase()}`, { mask: [recordNumbers(page)] });
+    }
+
     // What happened is told from the order's own rows, and only the open view stands in the address.
     await page.getByRole('link', { name: 'History', exact: true }).click();
     await expect(page).toHaveURL(/\?view=history$/);
@@ -237,6 +256,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
       happened.getByText(/^Credit hold released by .+: Paid by cheque at the counter today$/),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+    await snap(page, 'order-page-history', { mask: [recordNumbers(page)] });
 
     // A link to the order's loan, as older pages write it, opens the view that holds the loan.
     await page.goto(`${orderUrl}#order-loan`);

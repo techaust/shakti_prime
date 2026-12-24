@@ -551,6 +551,35 @@ export const QUOTE_JOURNEY_LEADS: Record<ProjectName, { name: string; phone: str
 };
 
 /**
+ * Per project, in the journeys' company and in a village of their own, so a search for it lists them
+ * alone: a sized lead on the journeys' tier, whose quote is made by keyboard; a pump lead on the tier
+ * with no size yet; and one whose quote has run out. New ones each seed.
+ */
+export const QUOTE_START_LEADS: Record<
+  ProjectName,
+  { village: string; ready: string; unsized: string; ranOut: string }
+> = {
+  'desktop-light': {
+    village: 'Bandikui',
+    ready: 'Prabhu Dayal Sharma',
+    unsized: 'Gopal Lal Mali',
+    ranOut: 'Hanuman Sahay Raigar',
+  },
+  'desktop-dark': {
+    village: 'Kotputli',
+    ready: 'Ramkaran Swami',
+    unsized: 'Suresh Chand Koli',
+    ranOut: 'Nathu Lal Dhobi',
+  },
+  phone: {
+    village: 'Nadbai',
+    ready: 'Bhanwar Lal Regar',
+    unsized: 'Chhotu Ram Balai',
+    ranOut: 'Moti Lal Khatik',
+  },
+};
+
+/**
  * AG1: the Sizing & Quote agent's journeys (`e2e/sizing-agent.spec.ts`). In company 1 the Lead
  * Converter owns, per project, four sized rooftop leads whose customers are on the seed's own tier;
  * the seed files the agent's suggested quote for each (`e2e/setup/sizing-agent.ts`), one under
@@ -591,6 +620,8 @@ export interface QuoteJourneySeed {
   snapshotQuoteId: string;
   snapshotQuoteNo: string;
   journeyLeads: Record<ProjectName, { accountId: string; name: string }>;
+  /** Per project: the pump lead with no size, and the quote that has run out. */
+  start: Record<ProjectName, { unsizedLeadId: string; ranOutQuoteId: string }>;
 }
 
 /**
@@ -675,8 +706,19 @@ export interface LoanJourneySeed {
 /** The dealer the seed keeps in the snapshot company, with one draft order, for the screenshots. */
 export const SNAPSHOT_DEALER = 'Shekhawati Solar Distributors';
 
+/**
+ * Per project: a dealer of company 1 the Store Manager looks after, with one confirmed order, which
+ * they open with its total and no payment figure.
+ */
+export const STORE_DEALERS: Record<ProjectName, { name: string; orderNo: string }> = {
+  'desktop-light': { name: 'Bagru Solar Bhandar', orderNo: 'SS/SO/2026-27/9141' },
+  'desktop-dark': { name: 'Lalsot Pump House', orderNo: 'SS/SO/2026-27/9142' },
+  phone: { name: 'Malpura Krishi Bhandar', orderNo: 'SS/SO/2026-27/9143' },
+};
+
 /** What the order journeys need of the seed's order fixtures. */
 export interface OrderJourneySeed {
+  storeOrders: Record<ProjectName, string>;
   acceptLeads: Record<ProjectName, { leadId: string; accountId: string; name: string }>;
   heldDealers: Record<ProjectName, { accountId: string; name: string }>;
   creditDealers: Record<ProjectName, { accountId: string; name: string }>;

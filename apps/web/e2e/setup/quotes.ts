@@ -5,13 +5,14 @@
 // snapshot company, one sized lead with one quote made by the seed's Executive, for the screenshots
 // of the list, the quote and the builder, and the quotation printed from that real quote; and, in
 // the journeys' company, one sized lead per project with no tier yet, which the journey prices.
-import type { Principal } from '@shakti/contracts';
+import { SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
 import { asMigrator, principalFor } from '@shakti/db/testing';
 import {
   createQuote,
   createLead,
   executeCommand,
   executeQuery,
+  expireQuotes,
   loadCompanyForPrint,
   loadQuoteForPrint,
   recordSizing,
@@ -28,6 +29,7 @@ import {
   PROJECTS,
   QUOTE_JOURNEY_COMPANY,
   QUOTE_JOURNEY_LEADS,
+  QUOTE_START_LEADS,
   QUOTE_TIER,
   SNAPSHOT_COMPANY,
   SNAPSHOT_QUOTE_LEAD,
@@ -132,11 +134,7 @@ export async function ensureSizedLead(
     });
     leadId = made.id;
     accountId = made.account.id;
-    await executeCommand(owner, scope, recordSizing, {
-      entityId,
-      opportunityId: leadId,
-      sizing: { kind: 'rooftop', inputs: { ...ROOFTOP } },
-    });
+    await sizeRooftop(owner, entityId, leadId);
   }
   // The journeys set the tier themselves on Account 360, so it is cleared for every run.
   await executeCommand(owner, {}, setAccountTier, {
@@ -145,6 +143,96 @@ export async function ensureSizedLead(
     tierId: tier ? QUOTE_JOURNEY_IDS.tier : null,
   });
   return { leadId, accountId };
+}
+
+/** The size every rooftop lead of these journeys is given. */
+export async function sizeRooftop(
+  owner: Principal,
+  entityId: number,
+  leadId: string,
+): Promise<void> {
+  await executeCommand(owner, { entityIds: [entityId] }, recordSizing, {
+    entityId,
+    opportunityId: leadId,
+    sizing: { kind: 'rooftop', inputs: { ...ROOFTOP } },
+  });
+}
+
+/** A qualified lead of the journeys' company on the journeys' tier, made afresh each run. */
+export async function freshLead(
+  owner: Principal,
+  { name, village, pipelineKey }: { name: string; village: string; pipelineKey: string },
+): Promise<{ leadId: string; accountId: string }> {
+  const entityId = QUOTE_JOURNEY_COMPANY.entityId;
+  // A number of its own each run, so the enquiry never joins an earlier run's lead.
+  const phone = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+  const lead = await executeCommand(owner, { entityIds: [entityId] }, createLead, {
+    entityId,
+    pipelineKey,
+    contact: { name, phone },
+    account: { type: 'household' },
+    site: { type: pipelineKey === 'farmer_pumps' ? 'borewell' : 'rooftop', village, pin: '302029' },
+    sourceCode: 'walk_in',
+  });
+  await executeCommand(owner, {}, setAccountTier, {
+    entityId,
+    accountId: lead.account.id,
+    tierId: QUOTE_JOURNEY_IDS.tier,
+  });
+  return { leadId: lead.id, accountId: lead.account.id };
+}
+
+/** A quote is due from the Qualified stage on, so who a new quote is for shows these leads. */
+async function qualify(leadIds: readonly string[]): Promise<void> {
+  await asMigrator(
+    (m) => m`update opportunities o set stage_id = q.id
+               from pipeline_stages q
+              where q.pipeline_id = o.pipeline_id and q.key = 'qualified' and q.archived_at is null
+                and o.id = any(${[...leadIds]}::uuid[])`,
+  );
+}
+
+/** Per project: the leads a new quote starts from, and one whose quote has run out. */
+async function ensureStartLeads(owner: Principal): Promise<QuoteJourneySeed['start']> {
+  const entityId = QUOTE_JOURNEY_COMPANY.entityId;
+  const start = {} as QuoteJourneySeed['start'];
+  const lapsed: string[] = [];
+  for (const project of PROJECTS) {
+    const { village, ...names } = QUOTE_START_LEADS[project];
+    const rooftop = { village, pipelineKey: 'residential_rooftop' };
+    const unsized = await freshLead(owner, {
+      name: names.unsized,
+      village,
+      pipelineKey: 'farmer_pumps',
+    });
+    const ready = await freshLead(owner, { name: names.ready, ...rooftop });
+    // Not at Qualified, so it is not among those a new quote may be for.
+    const ranOut = await freshLead(owner, { name: names.ranOut, ...rooftop });
+    for (const { leadId } of [ready, ranOut]) await sizeRooftop(owner, entityId, leadId);
+    await qualify([ready.leadId, unsized.leadId]);
+    const quote = await executeCommand(owner, { entityIds: [entityId] }, createQuote, {
+      entityId,
+      opportunityId: ranOut.leadId,
+      lines: [
+        { itemId: QUOTE_JOURNEY_IDS.module, qty: '4' },
+        { itemId: QUOTE_JOURNEY_IDS.cable, qty: '30' },
+      ],
+    });
+    lapsed.push(quote.id);
+    start[project] = { unsizedLeadId: unsized.leadId, ranOutQuoteId: quote.id };
+  }
+  await asMigrator(
+    (m) => m`update quotes set valid_until = now() - interval '1 day'
+              where id = any(${lapsed}::uuid[])`,
+  );
+  // As the daily job marks them.
+  await executeCommand(
+    principalFor('system:workers', [entityId], { id: SYSTEM_WORKERS_PRINCIPAL_ID }),
+    { entityIds: [entityId] },
+    expireQuotes,
+    { entityId },
+  );
+  return start;
 }
 
 /** The quotation page printed from the snapshot quote with the real loader, for `print.spec.ts`. */
@@ -220,5 +308,6 @@ export async function ensureQuoteJourneys(executiveId: string): Promise<QuoteJou
     snapshotQuoteId: snapshotQuote.id,
     snapshotQuoteNo: snapshotQuote.quote_no,
     journeyLeads,
+    start: await ensureStartLeads(executive),
   };
 }

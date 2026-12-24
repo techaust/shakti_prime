@@ -17,6 +17,7 @@ import {
   pickMore,
   quantityOf,
   quotationReady,
+  recordNumbers,
 } from './support/sales';
 import {
   QUOTE_JOURNEY_COMPANY,
@@ -138,6 +139,9 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
     await expect(page.getByText("This quote waits for the customer's answer")).toBeVisible();
     await expect(section(page, 'What happened').getByText('Sent to the customer')).toBeVisible();
+    await expect(page.getByText('Quote marked as sent.')).toBeHidden({ timeout: 30_000 });
+    await snap(page, 'quote-page-sent', { mask: [recordNumbers(page)] });
+    const sentUrl = page.url();
 
     // ⌘K finds the quote by its number (RPT-03).
     await page
@@ -177,6 +181,16 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
     await expect(page.getByText('Quote withdrawn.')).toBeVisible();
     await expect(page.getByText('Withdrawn', { exact: true })).toBeVisible();
     await expect(page.getByText('Withdrawn: The customer chose a smaller system')).toBeVisible();
+    await expect(page.getByText('Quote withdrawn.')).toBeHidden({ timeout: 30_000 });
+    await snap(page, 'quote-page-withdrawn', { mask: [recordNumbers(page)] });
+
+    // The first quote says which one took its place, and leads there.
+    await page.goto(sentUrl);
+    await expect(page.getByText('Replaced', { exact: true })).toBeVisible();
+    await expect(page.getByText('A newer quote took its place')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the newer quote' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'quote-page-replaced', { mask: [recordNumbers(page)] });
   });
 });
 

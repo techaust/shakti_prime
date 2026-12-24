@@ -57,6 +57,10 @@ export async function numberOnPage(page: Page, kind: keyof typeof NUMBER): Promi
   return NUMBER[kind].exec((await line.textContent()) ?? '')?.[0] ?? '';
 }
 
+/** The number of every quote, order and project in sight: it moves with each run, so a picture masks it. */
+export const recordNumbers = (on: In): Locator =>
+  on.getByText(/\b[A-Z]+\/(Q|SO|PRJ)\/\d{4}-\d{2}\/\d+/);
+
 /** Waits for a new quote's document, which the app prints a moment after the quote is made. */
 export async function quotationReady(page: Page): Promise<void> {
   await expect(page.getByText('The quotation is ready. Send it.')).toBeVisible({ timeout: 90_000 });

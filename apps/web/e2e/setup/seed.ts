@@ -1041,7 +1041,7 @@ progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
 progress('the orders and dealers');
-const orders = await ensureOrderJourneys(ids.executive ?? '');
+const orders = await ensureOrderJourneys(ids.executive ?? '', ids.storeManager ?? '');
 
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
