@@ -8,6 +8,7 @@ import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { searchCallLeads } from '../../actions/calling';
+import type { ViewedCompanies } from '../../screens/calling';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { useQuery } from '../screens/use-command';
 import { Key } from './key';
@@ -159,11 +160,14 @@ export function QueueRow({
 export function LeadSearch({
   inputRef,
   keys,
+  companies,
   onOpen,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   /** The keys are on, so `/` is shown beside the label. */
   keys: boolean;
+  /** Where several companies are viewed, a customer can be a lead of each: these tell them apart. */
+  companies: ViewedCompanies;
   onOpen: (hit: LeadSearchHitDto) => void;
 }) {
   const t = useTranslations('calling.search');
@@ -238,7 +242,9 @@ export function LeadSearch({
               key={hit.id}
               id={`found-${hit.id}`}
               name={hit.customerName}
-              line={hit.village ?? ''}
+              line={[hit.village, companies?.[hit.entityId]]
+                .filter((part) => part !== undefined && part !== null)
+                .join(', ')}
               chosen={false}
               onOpen={() => {
                 setHits(undefined);

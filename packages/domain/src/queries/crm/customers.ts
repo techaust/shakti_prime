@@ -16,20 +16,27 @@ import {
   type ActivityDto as Activity,
   type CustomerPageDto,
   type MyTaskPageDto,
+  type PermissionKey,
+  type Principal,
   type TimelinePageDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { playableRecordings } from '../calls/provider-calls';
 import { callTranscriptStates } from '../calls/transcript-states';
 import {
   afterCursor,
   keysetOrder,
+  mergeParts,
   nextCursor,
   orderTerms,
+  placesByText,
   sortText,
+  type MergeOrder,
+  type RowPlace,
   type SortKeys,
 } from '../keyset-sort';
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
@@ -59,6 +66,9 @@ const CUSTOMER_SORT_KEYS: SortKeys<'name'> = {
   name: { expr: schema.accounts.name, type: 'text', nullable: false },
 };
 
+/** What the customers screens' rows are read under: the customer's scope, or a lead of theirs. */
+export const CUSTOMER_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
+
 /**
  * Either customer read or lead read at own scope or wider opens the customers screens; an agent
  * never does (docs/07-security.md §3.3: agents work on leads without customers' names or phones).
@@ -85,13 +95,79 @@ export async function listCustomers(
   now: Date = new Date(),
 ): Promise<CustomerPageDto> {
   const input = parseQueryInput(ListCustomersInput, rawInput, 'crm.customers.list');
-  checkCustomerRead(ctx);
-  const a = schema.accounts;
-  const ae = schema.accountEntities;
-  const order = keysetOrder(CUSTOMER_SORT_KEYS, ae.id, input.sort, {
+  return customerPage(input, await readCustomers(ctx, input, now));
+}
+
+/**
+ * The customers list of a whole request (`/customers`): a team reader's is read company by company
+ * (`readAcrossCompanies()`), so it shows what each company's own list shows them, a customer of two
+ * companies once for each. The companies' pages are put in one order by the database, which alone
+ * knows how it sorts names.
+ */
+export async function listCustomersAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown = {},
+  now: Date = new Date(),
+): Promise<CustomerPageDto> {
+  const input = parseQueryInput(ListCustomersInput, rawInput, 'crm.customers.list');
+  const parts = await readAcrossCompanies(principal, CUSTOMER_READ, undefined, read, (ctx) =>
+    readCustomers(ctx, input, now),
+  );
+  const [first] = parts;
+  if (first !== undefined && parts.length === 1) return customerPage(input, first);
+  const order = customerOrder(input);
+  const filled = parts.filter((p) => p.rows.length > 0);
+  // One company's rows are in order as they are.
+  const places =
+    filled.length < 2
+      ? new Map((filled[0]?.rows ?? []).map((r, n) => [r.place.id, n]))
+      : await read({}, (ctx) =>
+          placesByText(
+            ctx,
+            order,
+            filled.flatMap((p) => p.rows.map((r) => r.place)),
+          ),
+        );
+  return customerPage(input, {
+    ...mergeParts(order, parts, input.limit, places),
+    truncated: parts.some((p) => p.truncated),
+  });
+}
+
+type CustomerListInput = z.output<typeof ListCustomersInput>;
+
+/** One read's page of the list, each row with its place in it. */
+interface ListedCustomers {
+  rows: { place: RowPlace; item: CustomerRowDto }[];
+  more: boolean;
+  truncated: boolean;
+}
+
+const customerOrder = (input: CustomerListInput) =>
+  keysetOrder(CUSTOMER_SORT_KEYS, schema.accountEntities.id, input.sort, {
     column: 'name',
     direction: 'asc',
   });
+
+function customerPage(input: CustomerListInput, page: ListedCustomers): CustomerPageDto {
+  return {
+    items: page.rows.map((r) => r.item),
+    nextCursor: nextCursor(customerOrder(input), page.more, page.rows.at(-1)?.place),
+    truncated: page.truncated,
+  };
+}
+
+/** One request context's page of customers after the cursor, in order. */
+async function readCustomers(
+  ctx: Ctx,
+  input: CustomerListInput,
+  now: Date,
+): Promise<ListedCustomers> {
+  checkCustomerRead(ctx);
+  const a = schema.accounts;
+  const ae = schema.accountEntities;
+  const order = customerOrder(input);
 
   const { where: found, truncated } = await customersAmong(ctx, input);
 
@@ -119,14 +195,12 @@ export async function listCustomers(
     .limit(input.limit + 1);
   const page = rows.slice(0, input.limit);
   const items = await customerRows(ctx, page, now);
-  const last = page.at(-1);
   return {
-    items,
-    nextCursor: nextCursor(
-      order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.id },
-    ),
+    rows: page.flatMap((r, n) => {
+      const item = items[n];
+      return item === undefined ? [] : [{ place: { value: r.sortValue, id: r.id }, item }];
+    }),
+    more: rows.length > input.limit,
     truncated,
   };
 }
@@ -519,6 +593,51 @@ const MyTasksCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict()
  */
 export async function listMyTasks(ctx: Ctx, rawInput: unknown = {}): Promise<MyTaskPageDto> {
   const input = parseQueryInput(ListMyTasksInput, rawInput, 'crm.tasks.mine');
+  return taskPage(input, [await readMyTasks(ctx, input)]);
+}
+
+/**
+ * The same tasks for a whole request: a task is read with its lead, so a team reader's are read
+ * company by company (`readAcrossCompanies()`), or their own tasks on a teammate's leads would be
+ * missing.
+ */
+export async function listMyTasksAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown = {},
+): Promise<MyTaskPageDto> {
+  const input = parseQueryInput(ListMyTasksInput, rawInput, 'crm.tasks.mine');
+  return taskPage(
+    input,
+    await readAcrossCompanies(principal, ['crm.lead.read'], undefined, read, (ctx) =>
+      readMyTasks(ctx, input),
+    ),
+  );
+}
+
+type MyTasksInput = z.output<typeof ListMyTasksInput>;
+
+interface ListedTasks {
+  rows: { place: RowPlace; item: MyTaskDto }[];
+  more: boolean;
+}
+
+const TASK_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'asc',
+};
+
+function taskPage(input: MyTasksInput, parts: readonly ListedTasks[]): MyTaskPageDto {
+  const { rows, more } = mergeParts(TASK_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of the caller's open tasks after the cursor, in order. */
+async function readMyTasks(ctx: Ctx, input: MyTasksInput): Promise<ListedTasks> {
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   const t = schema.tasks;
   const a = schema.accounts;
@@ -542,13 +661,11 @@ export async function listMyTasks(ctx: Ctx, rawInput: unknown = {}): Promise<MyT
     )
     .orderBy(asc(t.dueAt), asc(t.id))
     .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
   return {
-    items: page.map((r) => MyTaskDto.parse({ ...taskDto(r.task), accountName: r.accountName })),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.dueText, id: last.task.id })
-        : null,
+    rows: rows.slice(0, input.limit).map((r) => ({
+      place: { value: r.dueText, id: r.task.id },
+      item: MyTaskDto.parse({ ...taskDto(r.task), accountName: r.accountName }),
+    })),
+    more: rows.length > input.limit,
   };
 }

@@ -269,8 +269,7 @@ export function CopilotPanel({
   }, [first, decide, keys]);
 
   if (lead === null) return null;
-  const refused =
-    copilot.askFailure ?? approve.failure ?? reject.failure ?? dismiss.failure;
+  const refused = copilot.askFailure ?? approve.failure ?? reject.failure ?? dismiss.failure;
   const unread = panel === undefined ? copilot.load.failure : undefined;
   const brief = panel?.brief ?? null;
   const summary = panel?.summary ?? null;
@@ -301,9 +300,7 @@ export function CopilotPanel({
                 key={item.id}
                 className="border-border flex min-w-0 flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0"
               >
-                <p className="font-medium">
-                  {name === undefined ? t('suggestion') : types(name)}
-                </p>
+                <p className="font-medium">{name === undefined ? t('suggestion') : types(name)}</p>
                 <SuggestionBody item={item} facts={panel?.suggestedFacts[item.id]} />
                 <div className="flex flex-wrap gap-2">
                   {item.autonomy === 'needs_approval' ? (

@@ -19,7 +19,10 @@ import {
   nextLead,
   outcomeForKey,
   queueGroups,
+  queueInput,
   shortcutFor,
+  withNextPage,
+  type MemberQueue,
 } from '../../screens/calling';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
 import { leadPageHref } from '../../screens/lead-page';
@@ -91,20 +94,21 @@ export function CallingScreen({
   initialQueue,
   initialLead,
   companies,
-  callerId,
+  showCompany,
+  member,
   callerName,
-  entityId,
   back,
 }: {
   initialQueue: CallQueuePageDto;
   initialLead: LeadPageDto | null;
   /** The names of the reader's companies. */
   companies: Record<number, string>;
-  /** A team member whose queue a team lead is viewing; absent for the reader's own. */
-  callerId?: string;
+  /** Several companies are viewed, so a lead that is found names its own. */
+  showCompany: boolean;
+  /** The team member whose queue a team lead is viewing; absent for the reader's own. */
+  member?: MemberQueue;
+  /** The member's name, with the company where several are viewed. */
   callerName?: string;
-  /** The company the page was opened on, kept when the queue is read again. */
-  entityId?: number;
   back?: PageBack;
 }) {
   const t = useTranslations('calling');
@@ -124,18 +128,9 @@ export function CallingScreen({
 
   const readQueue = useCallback(
     (which: CallQueueView) => {
-      loadQueue(
-        () =>
-          listCallQueue({
-            view: which,
-            limit: 50,
-            ...(callerId === undefined ? {} : { callerId }),
-            ...(entityId === undefined ? {} : { entityId }),
-          }),
-        setQueue,
-      );
+      loadQueue(() => listCallQueue({ view: which, ...queueInput(member) }), setQueue);
     },
-    [loadQueue, callerId, entityId],
+    [loadQueue, member],
   );
 
   useEffect(() => {
@@ -264,16 +259,9 @@ export function CallingScreen({
     const cursor = queue.nextCursor;
     if (cursor === null) return;
     moreQuery.load(
-      () =>
-        listCallQueue({
-          view,
-          limit: 50,
-          cursor,
-          ...(callerId === undefined ? {} : { callerId }),
-          ...(entityId === undefined ? {} : { entityId }),
-        }),
+      () => listCallQueue({ view, ...queueInput(member, cursor) }),
       (page) => {
-        setQueue((before) => ({ ...page, items: [...before.items, ...page.items] }));
+        setQueue((before) => withNextPage(before, page));
       },
     );
   }
@@ -330,6 +318,7 @@ export function CallingScreen({
             <LeadSearch
               inputRef={searchRef}
               keys={keysOn}
+              companies={showCompany ? companies : undefined}
               onOpen={(hit) => {
                 open({ entityId: hit.entityId, opportunityId: hit.id });
               }}

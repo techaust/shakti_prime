@@ -24,13 +24,10 @@ import {
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
 import { openWorkSql, pressingWorkSql } from './customer-work';
-import { countOpenDuplicates } from './duplicate-pair';
-import { checkCustomerRead, customerRows, customersAmong } from './customers';
+import { openPairPlaces } from './duplicates';
+import { checkCustomerRead, CUSTOMER_READ, customerRows, customersAmong } from './customers';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** `/customers` is read under the customer's own scope or a lead of theirs. */
-const CUSTOMER_READ = ['crm.account.read', 'crm.lead.read'] as const;
 
 /**
  * The views of the customers list a reader is offered (vs-customers point 12): what is open for
@@ -195,10 +192,14 @@ export async function countCustomerViews(
       const [customers] = await customerCountsQuery(ctx, where);
       counts.set('dealers', customers?.dealers ?? 0);
       counts.set('all', customers?.all ?? 0);
-      if (views.includes('may_be_same')) counts.set('may_be_same', await countOpenDuplicates(ctx));
       return counts;
     },
   );
+  if (views.includes('may_be_same')) {
+    // A pair can be read in two parts of a request, so the pairs are counted as their list has them.
+    const pairs = await openPairPlaces(principal, read);
+    parts.push(new Map([['may_be_same', pairs.length]]));
+  }
   return CustomerViewCountsDto.parse(
     views.map((view) => ({
       view,

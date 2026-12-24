@@ -11,8 +11,7 @@ function Row({ item }: { item: ActivityDto }) {
   const t = useTranslations('customers.timeline');
   const { payload } = item;
   const call = item.type === 'call_logged';
-  const outcome =
-    call && typeof payload.outcomeName === 'string' ? payload.outcomeName : undefined;
+  const outcome = call && typeof payload.outcomeName === 'string' ? payload.outcomeName : undefined;
   const transcript = call ? transcriptStateOf(payload) : undefined;
   const providerCallId =
     call && typeof payload.providerCallId === 'string' ? payload.providerCallId : undefined;

@@ -10,13 +10,11 @@ import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { memberOf, memberTeamInput } from '../../../screens/calling';
 import { boardInput, groupByStage, MY_LEADS_HREF } from '../../../screens/converting';
-import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
 
 export const dynamic = 'force-dynamic';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('converting'), (await getTranslations('converting'))('pageTitle'));
@@ -37,12 +35,10 @@ export default async function ConvertingPage({
   const query = await searchParams;
   const t = await getTranslations('converting');
   const canTeam = can('calls.log', 'team');
-  const ownerParam = typeof query.owner === 'string' ? query.owner : undefined;
-  const ownerId =
-    canTeam && ownerParam !== undefined && UUID.test(ownerParam) && ownerParam !== principal.id
-      ? ownerParam
-      : undefined;
-  const mine = !canTeam || query.view === 'mine' || ownerParam === principal.id;
+  const member = canTeam ? memberOf(query.owner, query.company, principal.id) : undefined;
+  const { callerId: ownerId, entityId } = member ?? {};
+  const own = typeof query.owner === 'string' && query.owner.toLowerCase() === principal.id;
+  const mine = !canTeam || query.view === 'mine' || own;
   const companies = companyNames(access);
 
   if (ownerId === undefined && !mine) {
@@ -70,12 +66,9 @@ export default async function ConvertingPage({
     );
   }
 
-  const entityId = ownerId === undefined ? undefined : companyParam(query.company);
   const [board, members] = await Promise.all([
     loadConvertingBoard(boardInput({ ownerId, entityId })),
-    ownerId === undefined
-      ? undefined
-      : loadConvertingTeam(entityId === undefined ? {} : { entityId }),
+    member === undefined ? undefined : loadConvertingTeam(memberTeamInput(member)),
   ]);
   const back = canTeam ? { href: '/converting' as const, label: t('backToTeam') } : undefined;
   if (!board.ok) {
@@ -93,14 +86,23 @@ export default async function ConvertingPage({
       : await loadLeadPage({ entityId: first.entityId, opportunityId: first.opportunityId });
   const ownerName =
     members?.ok === true ? members.data.people.find((m) => m.userId === ownerId)?.name : undefined;
+  const names = await getTranslations('calling');
+  const company =
+    entityId === undefined || principal.entityIds.length < 2 ? undefined : companies[entityId];
   return (
     <ConvertingScreen
       key={ownerId ?? 'mine'}
       initialBoard={board.data}
       initialLead={lead?.ok === true ? lead.data : null}
       companies={companies}
+      showCompany={principal.entityIds.length > 1}
       {...(ownerId === undefined ? {} : { ownerId })}
-      {...(ownerName === undefined ? {} : { ownerName })}
+      {...(ownerName === undefined
+        ? {}
+        : {
+            ownerName:
+              company === undefined ? ownerName : names('personIn', { name: ownerName, company }),
+          })}
       {...(entityId === undefined ? {} : { entityId })}
       {...(back === undefined ? {} : { back })}
     />

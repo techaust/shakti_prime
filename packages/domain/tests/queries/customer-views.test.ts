@@ -37,7 +37,12 @@ import {
   loadCustomerPeople,
   loadCustomerSales,
 } from '../../src/queries/crm/customer-page';
-import { listCustomers, listTimeline, loadAccount360 } from '../../src/queries/crm/customers';
+import {
+  listCustomers,
+  listCustomersAcross,
+  listTimeline,
+  loadAccount360,
+} from '../../src/queries/crm/customers';
 
 // The customers list by view and a customer's page by view (docs/runs/phase7/vs-customers.md, reads
 // R10 to R12): what is open for each reader and in which order, that each count is what its view
@@ -276,15 +281,13 @@ describe('the views’ counts', () => {
       for (const filter of [{}, { ownerId: caller.id }, { type: 'farm' }, { type: 'dealer' }]) {
         const shown = await counts(who, filter);
         const listed = async (input: object) => {
-          const parts = who === leadOfTwo ? who.entityIds.map((e) => [e]) : [who.entityIds];
-          const pages = await Promise.all(
-            parts.map((entityIds) =>
-              withRequestContext(who, { entityIds }, (ctx) =>
-                listCustomers(ctx, { q: tag, limit: 200, ...filter, ...input }, NOW),
-              ),
-            ),
+          const page = await listCustomersAcross(
+            who,
+            read(who),
+            { q: tag, limit: 100, ...filter, ...input },
+            NOW,
           );
-          return pages.flatMap((page) => page.items).length;
+          return page.items.length;
         };
         expect({ filter, all: shown.all, work: shown.with_work }).toEqual({
           filter,

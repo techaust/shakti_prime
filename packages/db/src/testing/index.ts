@@ -19,6 +19,8 @@ export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+export { ACROSS_ORDER, teamLeadAcross } from './team-lead-fixture';
+export type { AcrossCustomer, AcrossRow, TeamLeadAcross } from './team-lead-fixture';
 // J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
 export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';
 export type { DcrDispatchFixture, DcrDispatchSpec, DcrModuleSpec } from './dcr-fixture';

@@ -44,8 +44,9 @@ import {
   listCustomersWithWork,
   withWorkQuery,
 } from '../../src/queries/crm/customer-views';
-import { listCustomers, listTimeline } from '../../src/queries/crm/customers';
-import { loadDuplicatePair, openPairsCountQuery } from '../../src/queries/crm/duplicate-pair';
+import { listCustomersAcross, listTimeline } from '../../src/queries/crm/customers';
+import { loadDuplicatePair } from '../../src/queries/crm/duplicate-pair';
+import { openPairPlacesQuery } from '../../src/queries/crm/duplicates';
 import {
   countLeadViews,
   leadScope,
@@ -313,15 +314,10 @@ async function leads(label: string, who: Principal): Promise<void> {
   await explain(`R10 with open work, ${label}`, who, (ctx) =>
     Promise.resolve(withWorkQuery(ctx, { limit: 25 }, undefined)),
   );
-  // The list as the screen of today reads it, and the dealers.
-  const whole = customerScope(who, who.entityIds[0]);
   for (const type of [undefined, 'dealer'] as const) {
-    await time(`R10 ${type === undefined ? 'all' : 'dealers'}, ${label}`, () =>
-      withRequestContext(
-        who,
-        whole,
-        async (ctx) => (await listCustomers(ctx, { limit: 25, type }, now)).items.length,
-      ),
+    await time(
+      `R10 ${type === undefined ? 'all' : 'dealers'}, ${label}`,
+      async () => (await listCustomersAcross(who, read, { type }, now)).items.length,
     );
   }
   await time(`R10 the views' counts (${customerViewsOf(who).join(', ')}), ${label}`, async () =>
@@ -426,8 +422,8 @@ async function main(): Promise<void> {
       });
       return page.place?.of ?? 0;
     });
-    await explain(`R13 count of the open pairs, ${label}`, who, (ctx) =>
-      Promise.resolve(openPairsCountQuery(ctx).getSQL()),
+    await explain(`R13 the open pairs, ${label}`, who, (ctx) =>
+      Promise.resolve(openPairPlacesQuery(ctx).getSQL()),
     );
   }
 }

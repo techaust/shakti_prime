@@ -17,9 +17,10 @@ import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { dismissDuplicate } from '../../src/commands/crm/duplicates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import type { CompanyRead } from '../../src/queries/across-companies';
 import { countCustomerViews } from '../../src/queries/crm/customer-views';
 import { loadDuplicatePair } from '../../src/queries/crm/duplicate-pair';
-import { listDuplicates } from '../../src/queries/crm/duplicates';
+import { listDuplicates, listDuplicatesAcross } from '../../src/queries/crm/duplicates';
 
 // One pair on its own page (docs/runs/phase7/vs-customers.md, read R13): what tells the two apart,
 // its place among the reader's open pairs and the one that follows, for customers and for leads. The
@@ -35,11 +36,12 @@ let leadOfTwo: Principal;
 const pairs: Record<string, string> = {};
 const paper = newId();
 
+const reader =
+  (who: Principal): CompanyRead =>
+  (scope, fn) =>
+    withRequestContext(who, scope, fn);
 const load = (who: Principal, entityId: number, candidateId: string | undefined) =>
-  loadDuplicatePair(who, (scope, fn) => withRequestContext(who, scope, fn), {
-    entityId,
-    candidateId,
-  });
+  loadDuplicatePair(who, reader(who), { entityId, candidateId });
 
 const run = (who: Principal, command: AnyCommand, input: unknown) =>
   asPrincipal(who, (context) => runCommand(command, { context, audit, outbox }, input)) as Promise<{
@@ -97,6 +99,16 @@ beforeAll(async () => {
   await pair('sure', 1, 92, { kind: 'customer', first: a.account.id, second: b.account.id });
   await pair('abroad', 2, 80, { kind: 'customer', first: x.account.id, second: y.account.id });
   await pair('leads', 1, 70, { kind: 'lead', first: c.id, second: d.id });
+  // The team lead's own two, one in each company, which no company shows by itself.
+  const [p, q] = [await leadOf(caller, 1, 'Pair p'), await leadOf(abroad, 2, 'Pair q')];
+  await asMigrator(async (m) => {
+    const theirs = [p.account.id, q.account.id];
+    await m`update account_entities set owner_id = ${leadOfTwo.id}
+             where account_id = any(${theirs}::uuid[])`;
+    await m`update opportunities set owner_id = ${leadOfTwo.id}
+             where account_id = any(${theirs}::uuid[])`;
+  });
+  await pair('own', 1, 60, { kind: 'customer', first: p.account.id, second: q.account.id });
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // A paper without its file, which no query here opens.
@@ -150,20 +162,27 @@ describe('loadDuplicatePair', () => {
     });
   });
 
-  it('counts a lead of two companies the pairs of both, as their view does', async () => {
-    const inOrder = [pairs.sure, pairs.abroad, pairs.leads];
+  it('counts a lead of two companies the pairs of both and of the two together', async () => {
+    const inOrder = [pairs.sure, pairs.abroad, pairs.leads, pairs.own];
     for (const [n, id] of inOrder.entries()) {
       const entityId = id === pairs.abroad ? 2 : 1;
       const page = await load(leadOfTwo, entityId, id);
-      expect(page.place).toEqual({ number: n + 1, of: 3 });
-      expect(page.next?.candidateId).toBe(inOrder[(n + 1) % 3]);
+      expect(page.place).toEqual({ number: n + 1, of: 4 });
+      expect(page.next?.candidateId).toBe(inOrder[(n + 1) % 4]);
     }
-    const views = await countCustomerViews(
-      leadOfTwo,
-      (scope, fn) => withRequestContext(leadOfTwo, scope, fn),
-      {},
-    );
-    expect(views.find((v) => v.view === 'may_be_same')?.count).toBe(3);
+    const views = await countCustomerViews(leadOfTwo, reader(leadOfTwo), {});
+    expect(views.find((v) => v.view === 'may_be_same')?.count).toBe(4);
+    const across = await listDuplicatesAcross(leadOfTwo, reader(leadOfTwo), {});
+    expect(across.items.map((row) => row.id)).toEqual(inOrder);
+    // The page's card is the list's, with whose work the merge is.
+    for (const card of across.items) {
+      expect((await load(leadOfTwo, card.entityId, card.id)).pair).toEqual(card);
+    }
+    const own = await load(leadOfTwo, 1, pairs.own);
+    expect([own.facts.first, own.facts.second].map((side) => side.lookedAfterBy)).toEqual([
+      'test sales_team_lead',
+      'test sales_team_lead',
+    ]);
     const listed = await asPrincipal(lead1, (ctx) => listDuplicates(ctx, { limit: 50 }));
     expect(listed.items.map((row) => row.id)).toEqual([pairs.sure, pairs.leads]);
   });

@@ -93,6 +93,7 @@ export function ConvertingScreen({
   initialBoard,
   initialLead,
   companies,
+  showCompany,
   ownerId,
   ownerName,
   entityId,
@@ -102,8 +103,11 @@ export function ConvertingScreen({
   initialLead: LeadPageDto | null;
   /** The names of the reader's companies. */
   companies: Record<number, string>;
+  /** Several companies are viewed, so a lead that is found names its own. */
+  showCompany: boolean;
   /** A person of the team whose leads a team lead is viewing; absent for the reader's own. */
   ownerId?: string;
+  /** The person's name, with the company where several are viewed. */
   ownerName?: string;
   /** The company the page was opened on (`?company=`), kept when the board is read again. */
   entityId?: number;
@@ -329,6 +333,7 @@ export function ConvertingScreen({
             <LeadSearch
               inputRef={searchRef}
               keys={keysOn}
+              companies={showCompany ? companies : undefined}
               onOpen={(hit) => {
                 openLead({ entityId: hit.entityId, opportunityId: hit.id });
               }}
