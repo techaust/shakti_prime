@@ -526,7 +526,8 @@ The seven specs in update mode, in the Linux image, on a new database, on the co
 ### 24-12-2026, seat 7 (lane 824): the verify runs on the final code
 The seven specs, in the Linux image, on the code of `e8b6692d8`, no picture written (`--update-snapshots=none`).
 
-- **Desktop light: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` with `main`'s picture among them. The 2 skipped are the phone's own checks at 320 pixels. The database was new, and its seed ran twice: the first try waited 27 minutes for the lock and was cut off by its own time limit while it seeded. That seed was left to finish, no journey had run, and the second try seeded again and ran them all.
+- **Desktop light: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` with `main`'s picture among them. The 2 skipped are the phone's own checks at 320 pixels. The database was new, and its seed ran twice: the first try waited 27 minutes for the lock and was cut off by its own time limit while it seeded. That seed was left to finish, no journey had run, and the second try seeded again and ran them all. The seed is made to be run again, so the run counts (the coordinator's word).
+- **Desktop dark: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` among them, on a new database seeded once. The skipped are the same two.
 
 ### 24-12-2026, the lead: what a person read is what happens
 
