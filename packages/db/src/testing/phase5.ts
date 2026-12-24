@@ -1618,6 +1618,11 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'hr-incentive-rules',
     requires: [g('hr.incentive.manage', 'all')],
   },
+  'hr/incentive-rules/new': {
+    slice: 'HR3',
+    nav: 'hr-incentive-rules',
+    requires: [g('hr.incentive.manage', 'all')],
+  },
   'hr/salary-sheets': {
     slice: 'HR4',
     nav: 'hr-salary-sheets',

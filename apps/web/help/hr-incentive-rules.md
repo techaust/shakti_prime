@@ -1,18 +1,19 @@
 # Incentive rules
 
-What each role earns for calls, leads qualified, orders or kW against each person's monthly target, and when it is released.
+What each role earns for its work against the monthly target, and when it is paid out.
 
 ## What you can do
 
-- See the company's incentive rules, newest first, with their slabs.
-- Publish a rule: choose the role, what it counts, how the slabs pay, when it is released and the month it starts.
-- Give each slab a percentage of the target and an amount in rupees.
-- Stop a rule from a month you choose.
+- Read for each role the rule in force, the one coming and, under Earlier versions, those before.
+- Press New rule to publish one: the role, what is counted, the levels, how the levels pay, when it is paid out and the month it starts. The page writes the rule out in words before you publish.
+- Press Change to publish a new version that starts with the values of the rule there is.
+- Stop a rule from a month you choose, under More.
 
 ## Good to know
 
-- A rule starts on the first day of the month you choose, this month or later, and replaces that role's rule for the same measure from then on.
-- A payment can release only orders and kW. For calls and leads qualified, the incentive is released when HR confirms the month.
+- A level is a share of the monthly target with an amount in rupees. A person with no monthly target earns nothing.
+- A rule starts on the first day of its month, this month or later, and takes the place of the rule for the same role and work from then on.
+- The rule published last counts. A rule that was to begin after it then never begins, and shows as Replaced before it began.
+- A customer's payment can release only orders and kW. Calls and leads qualified are paid out once HR confirms the month.
 - A stopped rule pays nothing from its month. Months already worked out keep what they earned.
-- No rule is set until the company's incentive policy is given.
-- People see what they earned on [Incentives](/hr/incentives).
+- What people earned is on [Incentives](/hr/incentives).

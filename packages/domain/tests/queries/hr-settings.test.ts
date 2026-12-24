@@ -29,6 +29,7 @@ import { setShift } from '../../src/commands/hr/settings';
 import { incentiveMonthAt, incentiveRuleStandings } from '../../src/hr/incentive-rule-standing';
 import { listIncentiveRules } from '../../src/queries/hr/incentives';
 import { countShiftPeople } from '../../src/queries/hr/settings';
+import { listStaff } from '../../src/queries/hr/staff';
 
 // HR's settings pages (docs/03-roadmap-appendix/phase5.md §5 and §8.3): the people counted by
 // shift, under each reader's own grants and companies, and the version of an incentive rule in
@@ -154,6 +155,17 @@ describe('countShiftPeople', () => {
     expect(after.map((c) => c.shifts)).toEqual(before.map((c) => c.shifts));
     await run(deactivateEmployee, { id: person.id, leftOn: '2031-02-01' });
     expect((await count(hr, [E])).withoutShift).toBe(before[1]?.withoutShift);
+  });
+
+  it('says the same number without a shift as the staff list, for each choice of companies', async () => {
+    await employee(E, 'No shift for both', null);
+    for (const entityIds of [undefined, [E], [OTHER], [E, OTHER]]) {
+      const staff = await executeQuery(hr, entityIds === undefined ? {} : { entityIds }, (ctx) =>
+        listStaff(ctx, { view: 'missing', lacks: 'shift' }),
+      );
+      expect(staff.counts.missing?.shift).toBeGreaterThanOrEqual(0);
+      expect((await count(hr, entityIds)).withoutShift).toBe(staff.counts.missing?.shift);
+    }
   });
 
   it('adds up to everyone on the staff, as the table owner counts them', async () => {
