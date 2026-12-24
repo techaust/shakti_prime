@@ -117,6 +117,12 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
   {
     rule: 'company',
     reason:
+      'A form belongs to one company, and only the messages that name it are read again (`app.ingest_source_release()`).',
+    commands: ['crm.source.set'],
+  },
+  {
+    rule: 'company',
+    reason:
       'Undoing or deciding what an agent did demotes the agent in that company alone (`app.agent_note_reversal()`).',
     commands: [
       'agents.inbox.approve',

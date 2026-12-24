@@ -1,11 +1,13 @@
 // The plans of the assistants' pages (docs/runs/phase7/vs-settings-systems.md points 4, 6 and 7):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/assistants-explain.ts`. Fills the local
 // database with made-up rows and prints `EXPLAIN (ANALYZE, BUFFERS)` of every statement
-// `loadAgentSpendSummary()`, `loadAgentWeeks()` and `listAgentRuns()` run, as an Executive and a
+// `loadAgentSettings()`, `loadAgentSpendSummary()`, `loadAgentWeeks()` and `listAgentRuns()` run, as an Executive and a
 // General Manager under the policies: 400,000 runs of four agents in four companies over a year,
 // 100,000 of them company 2's with a trace about one of its 3,000 leads, and in company 2 over 92
 // days 9,000 practised proposals each of the Triage agent and the Co-pilot and 9,000 decisions on
-// the Co-pilot's. Everything it made is removed at the end. Local database only (prepareDatabase
+// the Co-pilot's. And the definers of Is everything working? over 200,000 messages of Google's lead
+// forms, 2,000 of them set aside for one form: the whole time of each, since a plan shows only the
+// call. Everything it made is removed at the end. Local database only (prepareDatabase
 // refuses any other host). Not part of CI.
 import { AGENT_PRINCIPAL_IDS, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -22,12 +24,17 @@ import {
 import { sql, type SQL } from 'drizzle-orm';
 import { listAgentRuns } from '../../src/queries/agents/runs';
 import { loadAgentWeeks } from '../../src/queries/agents/record-weeks';
+import { loadAgentSettings } from '../../src/queries/agents/settings';
 import { loadAgentSpendSummary } from '../../src/queries/agents/spend';
+import { readWebhookHealth } from '../../src/queries/platform/webhook-health';
 
 const E = 2;
 const TRIAGE = AGENT_PRINCIPAL_IDS['agent:triage'];
 const COPILOT = AGENT_PRINCIPAL_IDS['agent:copilot'];
 const PURPOSE = 'explain_assistants';
+/** The lead form its messages wait for, and the id its connection gets. */
+const FORM = '799990001';
+const SOURCE = '0197a000-0000-7000-8000-00000000e001';
 
 /** Runs `read` with each of its raw statements explained first, exactly as it sends them. */
 async function explained(
@@ -69,6 +76,8 @@ async function clean(): Promise<void> {
       await tx`delete from opportunities where account_id in (select id from accounts where name like 'EXPLA %')`;
       await tx`delete from account_entities where account_id in (select id from accounts where name like 'EXPLA %')`;
       await tx`delete from accounts where name like 'EXPLA %'`;
+      await tx`delete from ingest_sources where id = ${SOURCE}`;
+      await tx`delete from webhook_inbox where provider_event_id like ${`${PURPOSE}%`}`;
     }),
   );
 }
@@ -132,9 +141,23 @@ async function fill(by: string): Promise<void> {
                ${COPILOT}, d.at
           from (select g, now() - random() * interval '92 days' as at from generate_series(1, 18000) g) d
           join expla_leads l on l.n = 1 + d.g % 3000`;
+      await tx`insert into ingest_sources (id, entity_id, provider, external_id, name, pipeline_id, created_by)
+        values (${SOURCE}, ${E}, 'google_leadform', ${FORM}, 'Explained form', ${pipeline.id}, ${by})`;
+      // One in a hundred waits for the form; the rest were read over the last 90 days.
+      await tx`insert into webhook_inbox (id, provider, provider_event_id, payload_json, payload_sha256,
+                                          signature_ok, attempts, received_at, processed_at, failed_at,
+                                          error_code)
+        select gen_random_uuid(), 'google_leadform', ${PURPOSE} || g,
+               jsonb_build_object('form_id', case when g % 100 = 0 then ${FORM}::bigint else 799990002 end),
+               encode(sha256(convert_to(${PURPOSE} || g, 'UTF8')), 'hex'), true, 1, d.at,
+               case when g % 100 <> 0 then d.at end, case when g % 100 = 0 then d.at end,
+               case when g % 100 = 0 then 'form_unmapped' end
+          from generate_series(1, 200000) g,
+               lateral (select now() - (g % 90) * interval '1 day' - interval '1 hour' as at) d`;
     }),
   );
   await asMigrator(async (m) => {
+    await m`analyze webhook_inbox`;
     await m`analyze accounts`;
     await m`analyze account_entities`;
     await m`analyze opportunities`;
@@ -152,6 +175,23 @@ async function main(): Promise<void> {
   const gm = await createTestPrincipal('general_manager', [E]);
   await fill(exec.id);
   try {
+    await explained('settings and standings, every company, the Executive', exec, (c) =>
+      loadAgentSettings(c),
+    );
+    await explained('messages by cause, every company, the Executive', exec, readWebhookHealth);
+    await asPrincipal(inCompany, async ({ tx }) => {
+      const started = performance.now();
+      const ids = (await tx.execute(
+        sql`select inbox_id from app.ingest_source_release(${SOURCE}::uuid, '{form_unmapped}'::text[])`,
+      )) as unknown as { inbox_id: string }[];
+      const released = performance.now();
+      await tx.execute(
+        sql`select * from app.ingest_source_outcomes(${SOURCE}::uuid, ${`{${ids.map((r) => r.inbox_id).join(',')}}`}::uuid[])`,
+      );
+      process.stdout.write(
+        `\n### ${String(ids.length)} messages put back: ${(released - started).toFixed(1)} ms, counted: ${(performance.now() - released).toFixed(1)} ms\n`,
+      );
+    });
     await explained('spend, every company, the Executive', exec, (c) => loadAgentSpendSummary(c));
     await explained('spend, one company, the General Manager', gm, (c) => loadAgentSpendSummary(c));
     const day = (back: number) =>

@@ -101,7 +101,6 @@ const SENDERS = {
   voice: ['livekit'],
 } as const satisfies Partial<Record<Connection, readonly WebhookProvider[]>>;
 type Sender = keyof typeof SENDERS;
-const SENDER_NAMES = Object.keys(SENDERS) as Sender[];
 
 /** One line of the table's test: the state of the world, and what may be said of it. */
 interface Line {

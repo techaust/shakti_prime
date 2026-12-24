@@ -2,7 +2,6 @@ import {
   ErrorEnvelope,
   newId,
   type IngestKeyDto,
-  type IngestSourceDto,
   type Principal,
   type SavedIngestSourceDto,
 } from '@shakti/contracts';

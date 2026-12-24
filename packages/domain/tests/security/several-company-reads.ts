@@ -275,7 +275,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.aiSpend readAgentSpend',
-        'readIntegrationHealth.connectors readTallyConnectorHealth',
+        'readIntegrationHealth.connectors readTallyConnectorHealth, readUnlinkedTallyConnectors, readVoiceStoppedAt',
         'readIntegrationHealth.jobs readScheduledJobs',
         'readIntegrationHealth.outbox readOutboxHealth',
         'readIntegrationHealth.stored readWebhookHealth',

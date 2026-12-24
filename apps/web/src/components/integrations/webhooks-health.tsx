@@ -159,7 +159,8 @@ export function WebhooksHealth({
         // Every system has a row, with zeros when nothing came in.
         empty={null}
       />
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      {/* Further from the list it follows than from what it heads. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-4">
         <h3 id="integrations-webhooks-failed" className="font-medium">
           {t('webhooks.failedHeading')}
         </h3>

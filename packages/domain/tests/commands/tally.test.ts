@@ -1047,7 +1047,7 @@ describe('what Is everything working? reads of the computers', () => {
           connectorId: spare.id,
           name: spare.name,
           lastHeartbeatAt: null,
-          health: 'never_connected',
+          health: 'never_seen',
         },
       ]);
       // To a request for one company the linked ones of the others would look unlinked too.

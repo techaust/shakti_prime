@@ -106,7 +106,8 @@ export function WhatsAppHealth({
           empty={t('noNumbers')}
         />
       )}
-      <h3 className="font-medium">{t('notSentHeading')}</h3>
+      {/* Further from the list it follows than from what it heads. */}
+      <h3 className="pt-4 font-medium">{t('notSentHeading')}</h3>
       {unread ? (
         <p className="text-text-muted">{parts('partUnread')}</p>
       ) : refused.length === 0 && budget.failed === 0 ? (

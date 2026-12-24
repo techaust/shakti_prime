@@ -768,6 +768,7 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: BOTH,
     callers: anyOf(CONNECTOR, allOf(PERSON, grant('finance.recon.write', 'entity'))),
   },
+  'app.tally_company_unreachable()': { slice: 'TC2', kind: 'trigger' },
   'app.tally_voucher_tombstones_guard()': { slice: 'TC2', kind: 'trigger' },
   // ---- FN1 -----------------------------------------------------------------------------------
   'app.attach_proforma_pdf(smallint,uuid,uuid)': {

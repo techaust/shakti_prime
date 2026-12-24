@@ -414,7 +414,8 @@ export function AiSpend({
         rowKey={(r) => `${r.agent}-${String(r.entityId)}`}
         empty={<EmptyState message={t('aiSpend.empty')} />}
       />
-      <h3 className="font-medium">{t('aiSpend.voiceHeading')}</h3>
+      {/* Further from the list it follows than from what it heads. */}
+      <h3 className="pt-4 font-medium">{t('aiSpend.voiceHeading')}</h3>
       <p data-dynamic className="text-text-muted">
         {t('aiSpend.voice', {
           today: formatRupees(spend.voice.today),

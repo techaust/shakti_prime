@@ -56,7 +56,7 @@ import {
 import { loadAgentWeeks } from '../../src/queries/agents/record-weeks';
 import { loadAgentSpendSummary, readAgentSpend } from '../../src/queries/agents/spend';
 import { readVoiceSpend } from '../../src/queries/voice/spend';
-import { readVoiceStopped } from '../../src/queries/voice/stop';
+import { readVoiceStopped, readVoiceStoppedAt } from '../../src/queries/voice/stop';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';
 import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
@@ -225,6 +225,7 @@ import {
 import { dialFacts } from '../../src/queries/calls/dial-plan';
 import {
   listIngestSources,
+  readWaitingLeads,
   listUnownedIngestLeads,
   readLeadQualification,
 } from '../../src/queries/crm/ingest-sources';
@@ -673,6 +674,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listOutOfUseEntityChannels: (ctx) => listOutOfUseEntityChannels(ctx, { entityId: 1 }),
   // Settings › Lead sources, Integration health's leads with no owner and the qualification card (I1).
   listIngestSources: (ctx) => listIngestSources(ctx, { entityId: 1 }),
+  readWaitingLeads: (ctx) =>
+    readWaitingLeads(ctx, { entityId: 1, sourceId: newId(), inboxIds: [newId()] }),
   listUnownedIngestLeads: (ctx) => listUnownedIngestLeads(ctx),
   readLeadQualification: (ctx) =>
     readLeadQualification(ctx, { entityId: 1, opportunityId: newId() }),
@@ -761,6 +764,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
   readVoiceSpend: (ctx) => readVoiceSpend(ctx, new Date(NOW)),
   readVoiceStopped: (ctx) => readVoiceStopped(ctx),
+  readVoiceStoppedAt: (ctx) => readVoiceStoppedAt(ctx),
   readTriageFacts: (ctx) =>
     readTriageFacts(
       ctx.tx,
