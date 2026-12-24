@@ -45,17 +45,39 @@ async function leadNow(
   return row === undefined ? undefined : { accountId: row.account_id, ownerId: row.owner_id };
 }
 
-/** Who calls a visit's customer whom WhatsApp did not tell, and the visit that stands for its act. */
-async function customerNotToldPeople(
+/**
+ * The notice that asks a person to call the customer whom WhatsApp did not tell of these visits
+ * (`app.notice_visit_call_people()`): once for each visit and reason, whoever asks for it and
+ * whoever it goes to. It keeps the visits it is about, and how many others of the customer were
+ * told of them, since they may wait as well.
+ */
+async function visitCallDrafts(
   ctx: CommandContext,
-  visit: { entityId: number; projectId: string; slotId: string },
+  type: 'visit_cancel_not_told' | 'visit_time_not_told',
+  about: { entityId: number; projectId: string; peopleTold: number; startsAt: string | null },
+  visitIds: readonly string[],
   who: string | null,
-): Promise<{ user_id: string; about: string }[]> {
-  return (await ctx.tx.execute(
-    sql`select user_id, about
-          from app.notice_visit_cancel_people(${visit.entityId}::smallint, ${visit.projectId}::uuid,
-                                              ${who}::uuid, ${visit.slotId}::uuid)`,
-  )) as unknown as { user_id: string; about: string }[];
+): Promise<NoticeDraft[]> {
+  const people = (await ctx.tx.execute(
+    sql`select user_id, visit_ids, told_before
+          from app.notice_visit_call_people(${about.entityId}::smallint, ${about.projectId}::uuid,
+                                            ${who}::uuid, ${`{${visitIds.join(',')}}`}::uuid[],
+                                            ${about.startsAt}::timestamptz)`,
+  )) as unknown as { user_id: string; visit_ids: string[]; told_before: number }[];
+  const others = about.peopleTold - 1;
+  return people.map((p) => ({
+    userId: p.user_id,
+    type,
+    subjectType: 'project',
+    subjectId: about.projectId,
+    payload: {
+      visitIds: p.visit_ids,
+      ...(about.startsAt === null ? {} : { startsAt: about.startsAt }),
+      ...(others > 0 ? { othersTold: others } : {}),
+    },
+    // The first of its visits stands for them all, since no other notice names it.
+    dedupeKey: `${type}:${p.visit_ids[0] ?? ''}${about.startsAt === null ? '' : `:${String(p.told_before)}`}`,
+  }));
 }
 
 /** Who one event's notice is for, found from the records when the worker runs. */
@@ -459,32 +481,18 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
     case 'projects.visit.cancel_not_told': {
       // The customer of a cancelled visit was not told on WhatsApp: whoever cancelled it calls
       // them, or the project's people when the platform did or that person may get no notice, and
-      // nobody when the customer was erased (`app.notice_visit_cancel_people()`); once for the
-      // visits of one act (`about`), whichever worker says so and for whichever of them. It says
-      // when others of the customer were told too, since they may wait as well.
-      const people = await customerNotToldPeople(ctx, input, input.cancelledBy);
-      const others = input.peopleTold - 1;
-      return people.map((p) => ({
-        userId: p.user_id,
-        type: 'visit_cancel_not_told',
-        subjectType: 'project',
-        subjectId: input.projectId,
-        payload: others > 0 ? { othersTold: others } : {},
-        dedupeKey: `visit_cancel_not_told:${p.about}`,
-      }));
+      // nobody when the customer was erased.
+      return visitCallDrafts(
+        ctx,
+        'visit_cancel_not_told',
+        { ...input, startsAt: null },
+        input.visitIds,
+        input.cancelledBy,
+      );
     }
     case 'projects.visit.time_not_told': {
-      // The customer of a visit booked or moved was not told, and expects otherwise: the same
-      // people, once for each start of the visit.
-      const people = await customerNotToldPeople(ctx, input, input.changedBy);
-      return people.map((p) => ({
-        userId: p.user_id,
-        type: 'visit_time_not_told',
-        subjectType: 'project',
-        subjectId: input.projectId,
-        payload: {},
-        dedupeKey: `visit_time_not_told:${input.slotId}:${input.startsAt}`,
-      }));
+      // The customer of a visit booked or moved was not told, and expects otherwise.
+      return visitCallDrafts(ctx, 'visit_time_not_told', input, [input.slotId], input.changedBy);
     }
     case 'projects.qc.rejected': {
       // F5: the person who submitted the turned-down check, while on its project; once a check.

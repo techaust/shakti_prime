@@ -57,6 +57,7 @@ import {
   toldTo,
   toldVisit,
   tellAgain,
+  timeNotTold,
   notDelivered,
   cancelledWords,
   prepareVisitMessages,
@@ -239,7 +240,7 @@ describe('when the customer cannot be told, a person is', () => {
       (m) => m<{ payload: unknown }[]>`select payload_json as payload from notifications
         where type = 'visit_cancel_not_told' and subject_id = ${project.projectId}`,
     );
-    expect(rows.map((r) => r.payload)).toEqual([{}]);
+    expect(rows.map((r) => r.payload)).toEqual([{ visitIds: [visit.id] }]);
   });
 
   it('when a STOP comes between the queuing and the sending', async () => {
@@ -449,9 +450,13 @@ describe('the day named is the one the customer was told', () => {
                     where id = ${moved ?? ''}`,
       );
     }
+    // Of the last two the office was asked to give the new day by phone, so the customer may know it.
+    const asked = how !== 'refused';
+    expect(await timeNotTold(project)).toEqual(asked ? [manager.id] : []);
     await cancelByHand(visit);
     await deliver(await eventsOf([visit]));
-    expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
+    const days = [visit.startsAt, ...(asked ? [daysLater(visit.startsAt, 1)] : [])];
+    expect(await cancelledWords(project)).toEqual([[days.map(visitTimeWords).join(' and ')]]);
   });
 
   it('and the new day once the move’s message was sent', async () => {

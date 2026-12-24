@@ -1292,6 +1292,7 @@ export {
   readMilestoneSubject,
   readVisitsTold,
   readVisitUntold,
+  visitProjectsWaiting,
   readStatusSummary,
   type CancelledAct,
   type MilestoneSubject,

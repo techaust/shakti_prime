@@ -126,7 +126,7 @@ describe('why a visit’s waiting message may no longer go', () => {
     startsAt: new Date('2026-12-03T05:00:00Z'),
     with: 'Field Engineer One',
     stands: true,
-    replaced: false,
+    toCall: [],
     firstTime: new Date('2026-12-03T05:00:00Z'),
   };
   const before = new Date('2026-12-03T04:59:59Z');

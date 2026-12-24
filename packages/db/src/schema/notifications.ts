@@ -70,6 +70,10 @@ export const notifications = pgTable(
     index('notifications_push_pending_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.channelSentJson} ->> 'push' = 'pending'`),
+    // Whether the office was asked to call about a project's visit (`app.visit_called_about()`).
+    index('notifications_visit_call_idx')
+      .on(t.subjectId)
+      .where(sql`${t.type} in ('visit_cancel_not_told', 'visit_time_not_told')`),
   ],
 );
 

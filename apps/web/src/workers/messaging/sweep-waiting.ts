@@ -1,15 +1,18 @@
+import { newId } from '@shakti/contracts';
 import {
   companyStanding,
   executeCommand,
   executeQuery,
   readSendExtras,
   recordWhatsAppSend,
+  visitProjectsWaiting,
   waitingOutOfUse,
   waitingUnanswered,
   type Logger,
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
+import { tellWhoWaits } from './milestones';
 import { tellNotReached } from './not-reached';
 
 /** Messages a call reads at a time. */
@@ -30,9 +33,13 @@ export interface WaitingSweepResult {
   refused: number;
   /** Messages recorded as not known to have arrived, each once. */
   unanswered: number;
+  /** Projects with a cancelled visit somebody still waited for, each told of or called about. */
+  waited: number;
   /**
-   * Messages that failed, each logged by its id. One that was not recorded is found again the next
-   * hour; one that was recorded and whose notice failed is not, so its log line is all that is left.
+   * Messages and projects that failed, each logged by its id. One that was not recorded is found
+   * again the next hour. One that was recorded and whose notice failed is found again as a visit
+   * somebody still waits for when it was a cancellation; for any other its log line is all that is
+   * left.
    */
   failures: number;
 }
@@ -57,16 +64,18 @@ const KINDS = [
  * Settles the messages to customers that nothing else will (docs/03-roadmap-appendix/phase2.md
  * §6.1), run with the files sweep every hour by the worker principal (`messaging.process`), for each
  * company in turn in a request for that company alone:
- * - those that wait on a WhatsApp number their company put out of use are refused
- *   (`number_out_of_use`). The messaging worker refuses such a message when it comes to it; the ones
+ * - those that wait on a WhatsApp number their company put out of use, or whose WhatsApp id it took
+ *   away, are refused (`number_out_of_use`). The messaging worker refuses such a message when it comes to it; the ones
  *   it came to before the number was out of use, and gave up on, are found here. A number back in
  *   use meanwhile keeps its messages.
  * - those a worker took over an hour ago and recorded no answer for, since it stopped, are recorded
  *   as failed: nobody knows whether they arrived.
  *
  * Whoever each was for is told, as for any other message that did not reach its customer
- * (`tellNotReached()`). Nothing is ever sent from here, and a message settled is found no more, so a
- * second run changes nothing.
+ * (`tellNotReached()`). Then whoever still waits for a cancelled visit with no message of it and no
+ * call asked for (`tellWhoWaits()`): the visit that stood at its time became another customer's, or a
+ * worker stopped between its record and its notice. No message is ever sent again from here, and
+ * what is settled is found no more, so a second run changes nothing.
  */
 export async function sweepWaitingMessages(deps: WaitingSweepDeps): Promise<WaitingSweepResult> {
   const log = deps.logger ?? appLogger;
@@ -74,7 +83,13 @@ export async function sweepWaitingMessages(deps: WaitingSweepDeps): Promise<Wait
   const page = deps.page ?? PAGE;
   const started = now().getTime();
   const spent = () => deps.budgetMs !== undefined && now().getTime() - started >= deps.budgetMs;
-  const result: WaitingSweepResult = { companies: 0, refused: 0, unanswered: 0, failures: 0 };
+  const result: WaitingSweepResult = {
+    companies: 0,
+    refused: 0,
+    unanswered: 0,
+    waited: 0,
+    failures: 0,
+  };
 
   for (let entityId = 1; !spent(); entityId += 1) {
     const principal = systemWorkersPrincipal(entityId);
@@ -129,6 +144,34 @@ export async function sweepWaitingMessages(deps: WaitingSweepDeps): Promise<Wait
         }
         if (waiting.length < page) break;
       }
+    }
+    let afterId: string | null = null;
+    while (!spent()) {
+      const projects: string[] = await executeQuery(
+        principal,
+        scope,
+        (ctx) => visitProjectsWaiting(ctx, { entityId, afterId, limit: page }),
+        { name: 'messaging.waiting.visits', pool: 'app_user' },
+      );
+      for (const projectId of projects) {
+        if (spent()) break;
+        afterId = projectId;
+        const at = now();
+        const work = { entityId, eventId: newId(), principal, requestId: deps.requestId, now: at };
+        try {
+          await tellWhoWaits(work, projectId, at, log);
+          result.waited += 1;
+        } catch (error) {
+          result.failures += 1;
+          log.log('error', 'messaging.waiting_failed', {
+            requestId: deps.requestId,
+            entityId,
+            projectId,
+            error,
+          });
+        }
+      }
+      if (projects.length < page) break;
     }
   }
   log.log('info', 'messaging.waiting_run', { requestId: deps.requestId, ...result });

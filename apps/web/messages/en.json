@@ -8688,6 +8688,7 @@
     "orderLine": "Order {orderNo}",
     "companyLine": "In {company}",
     "othersTold": "{count, plural, one {The customer and one more person} other {The customer and # more people}} knew of this visit. Make sure each of them hears that it is cancelled.",
+    "othersToldTime": "{count, plural, one {The customer and one more person} other {The customer and # more people}} knew of this visit. Make sure each of them hears when it is now.",
     "types": {
       "lead_assigned": "A lead was given to you",
       "duplicate_found": "A customer or lead of yours may be a duplicate",
@@ -9025,7 +9026,8 @@
     },
     "visit_time_not_told": {
       "title": "Call a customer about the time of a visit",
-      "body": "A visit was booked or moved, and the customer was not told on WhatsApp. They may expect another time, or nobody. Open the project and call them. If they asked not to be called, call once, about this visit only."
+      "body": "A visit was booked or moved, and the customer was not told on WhatsApp. They may expect another time, or nobody. Open the project and call them. If they asked not to be called, call once, about this visit only.",
+      "bodyOthers": "A visit was booked or moved, and not everybody we told of it heard so on WhatsApp. The customer and at least one more person knew of it. Open the project and call them, once, about this visit only."
     },
     "qc_rejected": {
       "title": "Quality check turned down",

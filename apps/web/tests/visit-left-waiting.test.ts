@@ -265,7 +265,7 @@ describe('a notice goes once for one visit and one reason', () => {
     await Promise.all([deliver(events), deliver(events), deliver(events)]);
     expect(await notTold(project)).toEqual([gone.id]);
     // They leave, so the project's people would be told now.
-    await asMigrator((m) => m`update users set status = 'disabled' where id = ${gone.id}`);
+    await asMigrator((m) => m`update users set status = 'suspended' where id = ${gone.id}`);
     await deliver(events);
     expect(await notTold(project)).toEqual([gone.id]);
   });

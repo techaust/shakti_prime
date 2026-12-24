@@ -912,6 +912,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.visit_cancel_check(smallint,uuid,uuid)',
       // What the customer was told of cancelled visits, read before the visit worker writes to them.
       'app.visit_messages_told(smallint,uuid,uuid[])',
+      // The projects with a cancelled visit a customer may still wait for, for the hourly sweep.
+      'app.visit_projects_waiting(smallint,uuid,integer)',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
       // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).

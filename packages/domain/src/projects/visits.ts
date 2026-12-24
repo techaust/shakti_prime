@@ -118,8 +118,11 @@ export interface MessagedVisit {
    * cancellation names, and each is still the one its person was last told.
    */
   stands: boolean;
-  /** Somebody else comes at every time a cancellation's person knows of: nothing to call off. */
-  replaced: boolean;
+  /**
+   * The visits of a cancellation to call its person about should it not go: none when somebody else
+   * comes at every time they know of, so there is nothing to call off.
+   */
+  toCall: string[];
   /** The first time the message names, as the customer reads it. */
   firstTime: Date;
 }

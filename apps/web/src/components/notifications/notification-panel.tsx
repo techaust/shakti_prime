@@ -261,7 +261,11 @@ function NoticeRow({
       </Link>
       {detail === null ? null : <p className="text-text text-sm">{detail}</p>}
       {notice.othersTold === null ? null : (
-        <p className="text-text text-sm">{t('othersTold', { count: notice.othersTold })}</p>
+        <p className="text-text text-sm">
+          {t(notice.type === 'visit_time_not_told' ? 'othersToldTime' : 'othersTold', {
+            count: notice.othersTold,
+          })}
+        </p>
       )}
       {notice.feedback === null ? null : (
         // HP1: what the person wrote, and who wrote it about which screen.

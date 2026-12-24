@@ -34,7 +34,6 @@ import {
   toldVisit,
   prepareVisitMessages,
   visitOf,
-  workers,
   writes,
   type Customer,
   type Project,
@@ -539,10 +538,11 @@ describe('the notice', () => {
   const people = async (project: Project) =>
     (
       await asMigrator(
-        (m) => m<{ payload_json: unknown }[]>`select payload_json from notifications
-          where type = 'visit_cancel_not_told' and subject_id = ${project.projectId}`,
+        (m) => m<{ others: number | null }[]>`
+          select (payload_json ->> 'othersTold')::int as others from notifications
+           where type = 'visit_cancel_not_told' and subject_id = ${project.projectId}`,
       )
-    ).map((r) => r.payload_json);
+    ).map((r) => r.others);
 
   it('says that others were told too, and only then', async () => {
     const c = await customer();
@@ -554,7 +554,7 @@ describe('the notice', () => {
     await stops(c.threadId);
     await cancelByHand(visit);
     await deliver(await eventsOf([visit]), 2);
-    expect(await people(project)).toEqual([{ othersTold: 1 }]);
+    expect(await people(project)).toEqual([1]);
     expect(await seen(project)).toEqual([
       { othersTold: 1, alert: expect.stringContaining('at least one more person') as string },
     ]);
@@ -565,7 +565,7 @@ describe('the notice', () => {
     await cancelByHand(other);
     await deliver(await eventsOf([other]));
     await sender(undefined, { refuses: true }).send((await cancellations(second))[0]?.id);
-    expect(await people(second)).toEqual([{}]);
+    expect(await people(second)).toEqual([null]);
     expect(await seen(second)).toEqual([
       { othersTold: null, alert: expect.not.stringContaining('one more person') as string },
     ]);

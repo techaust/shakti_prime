@@ -825,13 +825,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.rejectedCheck) }),
   },
-  'app.notice_visit_cancel_people(smallint,uuid,uuid,uuid)': {
-    of: 'fu-visit-cancelled, the notify worker',
+  'app.notice_visit_call_people(smallint,uuid,uuid,uuid[],timestamp with time zone)': {
+    of: 'fu-told-whatsapp, the notify worker',
     control: { by: 'system:workers' },
     args: () => ({
-      1: uuid(SWEEP_RECORDS.unvisitedProject),
+      1: uuid(SWEEP_RECORDS.project),
       2: sql`null::uuid`,
-      3: uuid(SWEEP_RECORDS.visit),
+      3: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
     }),
   },
   'app.notice_sla_people(smallint,uuid)': {
@@ -1077,6 +1077,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     people: true,
     control: { by: 'owner:project_manager' },
   },
+  'app.visit_projects_waiting(smallint,uuid,integer)': {
+    of: 'fu-told-whatsapp, the hourly sweep',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`null::uuid` }),
+  },
   'app.visit_messages_told(smallint,uuid,uuid[])': {
     of: 'fu-visit-cancelled, the visit worker',
     control: { by: 'system:workers' },
@@ -1175,6 +1180,17 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'fu-told-whatsapp, the visits a message is about held as it is taken',
     control: { by: 'system:workers' },
     args: () => ({ 0: uuid(SWEEP_RECORDS.sendableMessage) }),
+  },
+  'app.whatsapp_record_send(uuid,text,text,text,integer)': {
+    of: 'fu-told-whatsapp, the visits a refusal rests on held as it is recorded',
+    control: { by: 'system:workers' },
+    args: () => ({
+      0: uuid(SWEEP_RECORDS.outboundMessage),
+      1: sql`'refused'`,
+      2: sql`null::text`,
+      3: sql`'opted_out'`,
+      4: sql`null::integer`,
+    }),
   },
   'app.whatsapp_send_extras(uuid)': {
     of: 'S3, and the visit a message is about (fu-visit-cancelled)',

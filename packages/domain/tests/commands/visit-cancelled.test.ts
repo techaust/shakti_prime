@@ -46,7 +46,11 @@ import { cancelForOrder } from '../../src/commands/projects/cancel-for-order';
 import { cancelProject } from '../../src/commands/projects/move-project';
 import { cancelSlot } from '../../src/commands/projects/schedule-slots';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { readActsWaiting, readVisitUntold } from '../../src/queries/messaging/milestones';
+import {
+  readActsWaiting,
+  readVisitUntold,
+  visitProjectsWaiting,
+} from '../../src/queries/messaging/milestones';
 import { waitingOutOfUse, waitingUnanswered } from '../../src/queries/messaging/whatsapp';
 import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
@@ -584,9 +588,15 @@ describe('what the visit worker and the sweep read', () => {
       asPrincipal(who, (ctx) => waitingUnanswered(ctx, { entityId, afterId: null, limit: 500 }));
     expect(await list(workers())).toContain(messageId);
     expect(await list(workers([OTHER]), OTHER)).not.toContain(messageId);
-    for (const who of [exec, manager, agent])
-      await expect(list(who)).rejects.toMatchObject(refused);
-    await expect(list(workers([OTHER]))).rejects.toMatchObject(refused);
+    const projects = (who: Principal, entityId = E) =>
+      asPrincipal(who, (ctx) => visitProjectsWaiting(ctx, { entityId, afterId: null, limit: 500 }));
+    // The visit's cancellation waits, so nobody is left without a word of it.
+    expect(await projects(workers())).not.toContain(project.projectId);
+    for (const read of [list, projects]) {
+      for (const who of [exec, manager, agent])
+        await expect(read(who)).rejects.toMatchObject(refused);
+      await expect(read(workers([OTHER]))).rejects.toMatchObject(refused);
+    }
   });
 });
 
@@ -596,7 +606,7 @@ describe('the notice that a customer was not told', () => {
     entityId: E,
     eventId: newId(),
     projectId: project.projectId,
-    slotId: visit.id,
+    visitIds: [visit.id],
     cancelledBy,
   });
 
@@ -610,9 +620,13 @@ describe('the notice that a customer was not told', () => {
       run(workers([OTHER]), notifyEvent, input(project, mine, manager.id)),
     ).rejects.toThrow();
     const user = await createTestUser([{ entityId: E, roleKey: 'general_manager' }]);
+    // Of a visit that still stands there is nothing to call about.
+    await run(workers(), notifyEvent, input(project, mine, user.id));
+    for (const visit of [mine, platforms]) await run(manager, cancelSlot, byHand(visit));
+    // Another person named the second time is asked for nothing: once for the visit, whoever.
     for (const [visit, by] of [
       [mine, user.id],
-      [mine, user.id],
+      [mine, manager.id],
       [platforms, null],
       [platforms, null],
     ] as const) {

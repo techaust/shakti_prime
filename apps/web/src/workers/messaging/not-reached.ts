@@ -28,13 +28,13 @@ export type NotReachedWhy = MessagingRefusal | 'failed' | null;
  * The notice for such a message. A quote refused or held: its sender is told that it did not reach
  * the customer (`whatsapp_quote_not_sent`, once a quote); one that failed shows so on its chat, as
  * every message does. A cancelled visit, in all three cases: whoever cancelled, or the project's
- * people, is told to call (`visit_cancel_not_told`, once for the visits of one act), but not when
- * somebody comes at that time after all, so there is nothing to call off. A booking or a reminder
+ * people, is told to call (`visit_cancel_not_told`, once for each visit), but of no visit whose time
+ * somebody else comes at after all, so there is nothing to call off. A booking or a reminder
  * WhatsApp reports as not delivered once the cancellation of its visit went: the customer was then
  * last told another day than the cancellation named, so the same people are told to call. A booking
  * or a move that is still so and did not reach a customer who was told otherwise before: whoever
- * changed the visit, or the project's people, is told to call (`visit_time_not_told`, once for each
- * start). Else a visit's message tells nobody, nor does one that comes too late, since there is
+ * changed the visit, or the project's people, is told to call (`visit_time_not_told`, once each time
+ * it comes to such a start). Else a visit's message tells nobody, nor does one that comes too late, since there is
  * nothing left to call about.
  * Undefined for any other message and for a quote no person sent.
  */
@@ -54,12 +54,13 @@ export function notReachedNotice(
       sentBy: milestone.requestedBy,
     };
   }
-  if (milestone.name === 'visit_cancelled' && extras?.visit?.replaced === false) {
+  if (milestone.name === 'visit_cancelled' && extras?.visit != null) {
+    if (extras.visit.toCall.length === 0) return undefined;
     return {
       ...base,
       event: 'projects.visit.cancel_not_told',
       projectId: milestone.subjectId,
-      slotId: extras.visit.slotId,
+      visitIds: extras.visit.toCall,
       cancelledBy: milestone.requestedBy,
       peopleTold: extras.peopleTold,
     };
@@ -69,7 +70,7 @@ export function notReachedNotice(
       ...base,
       event: 'projects.visit.cancel_not_told',
       projectId: milestone.subjectId,
-      slotId: extras.miscalled.slotId,
+      visitIds: [extras.miscalled.slotId],
       cancelledBy: extras.miscalled.cancelledBy,
       peopleTold: extras.peopleTold,
     };
@@ -82,6 +83,7 @@ export function notReachedNotice(
       slotId: extras.visit.slotId,
       startsAt: extras.untold.startsAt.toISOString(),
       changedBy: extras.untold.changedBy,
+      peopleTold: extras.peopleTold,
     };
   }
   return undefined;

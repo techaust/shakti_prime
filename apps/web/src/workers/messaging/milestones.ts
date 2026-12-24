@@ -4,6 +4,7 @@ import {
   VisitCancelledPayload,
   type DeliveredEvent,
   type NotifyEventInput,
+  type Principal,
   type WhatsAppMilestoneOutcome,
   type WhatsAppMilestoneSubject,
 } from '@shakti/contracts';
@@ -149,7 +150,7 @@ export async function handleQuoteSent(
  *
  * When it cannot be queued for somebody who was told otherwise before, whoever changed the visit is
  * told to call (`visit_time_not_told`). And a move leaves a time: whoever still waits then for a
- * visit cancelled before is told now (`lookAgain()`).
+ * visit cancelled before is told now (`tellWhoWaits()`).
  */
 export async function handleVisitBooked(
   event: DeliveredEvent,
@@ -159,9 +160,28 @@ export async function handleVisitBooked(
   const projectId = typeof event.payload.projectId === 'string' ? event.payload.projectId : null;
   if (projectId === null) return 'not_found';
   const outcome = await tellOfBooking(event, ctx, projectId, log);
-  await lookAgain(event, ctx, projectId, log);
+  await tellWhoWaits(workOf(event, ctx), projectId, idTime(event.id), log);
   return outcome;
 }
+
+/** Who tells a customer of a company's visits, for an event of a visit or in the hourly sweep. */
+export interface VisitWork {
+  entityId: number;
+  /** The event it is for, or the run. */
+  eventId: string;
+  /** `system:workers` scoped to the company. */
+  principal: Principal;
+  requestId: string;
+  now: Date;
+}
+
+const workOf = (event: DeliveredEvent, ctx: EventHandlerContext): VisitWork => ({
+  entityId: event.entityId,
+  eventId: event.id,
+  principal: ctx.principal,
+  requestId: ctx.requestId,
+  now: ctx.now,
+});
 
 async function tellOfBooking(
   event: DeliveredEvent,
@@ -191,6 +211,8 @@ async function tellOfBooking(
   );
   const visit = known.visit;
   if (visit === null) return 'not_found';
+  // Whoever that message is for hears of the change too, once it is known that they were told.
+  if (known.told.answerWaited) throw comesAgain(ANSWER_WAITED);
   const told = new Set(known.told.visits.map((v) => v.threadId).filter((chat) => chat !== null));
   const outcomes: WhatsAppMilestoneOutcome[] = [];
   for (const threadId of told.size === 0 ? [null] : told) {
@@ -222,12 +244,13 @@ async function tellOfBooking(
       name: 'messaging.visit_untold',
     });
     if (untold !== null) {
-      await tellToCall(event, ctx, {
+      await tellToCall(workOf(event, ctx), {
         event: 'projects.visit.time_not_told',
         projectId,
         slotId,
         startsAt: untold.startsAt.toISOString(),
         changedBy: untold.changedBy,
+        peopleTold: told.size,
       });
     }
   }
@@ -245,37 +268,33 @@ type CustomerNotTold =
     >;
 
 /** The notice that asks a person to call the customer, written and pushed. */
-async function tellToCall(
-  event: DeliveredEvent,
-  ctx: EventHandlerContext,
-  notice: CustomerNotTold,
-): Promise<void> {
+async function tellToCall(work: VisitWork, notice: CustomerNotTold): Promise<void> {
   const batch = await executeCommand(
-    ctx.principal,
-    { entityIds: [event.entityId], requestId: ctx.requestId },
+    work.principal,
+    { entityIds: [work.entityId], requestId: work.requestId },
     notifyEvent,
-    { ...notice, entityId: event.entityId, eventId: event.id },
+    { ...notice, entityId: work.entityId, eventId: work.eventId },
   );
-  await deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId });
+  await deliverNoticeBatch(work.principal, batch, { requestId: work.requestId });
 }
 
 /** What the customer knows of an act's visits, as one reading of it. */
 async function visitsTold(
-  event: DeliveredEvent,
-  ctx: EventHandlerContext,
+  work: VisitWork,
   projectId: string,
   slotIds: readonly string[],
 ): Promise<VisitsTold> {
   const known = await executeQuery(
-    ctx.principal,
-    { entityIds: [event.entityId], requestId: ctx.requestId },
-    (tx) => readVisitsTold(tx, { entityId: event.entityId, projectId, slotIds }),
+    work.principal,
+    { entityIds: [work.entityId], requestId: work.requestId },
+    (tx) => readVisitsTold(tx, { entityId: work.entityId, projectId, slotIds }),
     { name: 'messaging.visits_told' },
   );
-  if (known.answerWaited)
-    throw comesAgain('WhatsApp has not answered for a message of the visit yet');
+  if (known.answerWaited) throw comesAgain(ANSWER_WAITED);
   return known;
 }
+
+const ANSWER_WAITED = 'WhatsApp has not answered for a message of the visit yet';
 
 const comesAgain = (why: string) =>
   new DomainError('conflict', why, { reason: 'event_in_progress' });
@@ -315,12 +334,13 @@ function byChat(
  * (`not_due`), nor to a person who knows already that nobody comes (`already`).
  *
  * When one of them cannot be told, or a visit's time came before they were, whoever cancelled is
- * told to call them, or the project's people, once (`visit_cancel_not_told`); the milestone keeps
- * who it was, so a message that does not reach the customer later tells them too
- * (`not-reached.ts`). A visit cancelled after its time had come tells nobody but its crew.
+ * told to call them, or the project's people, once for each visit (`visit_cancel_not_told`), and
+ * nothing more is sent of a visit they were asked to call about; the milestone keeps who it was, so
+ * a message that does not reach the customer later tells them too (`not-reached.ts`). A visit
+ * cancelled after its time had come tells nobody but its crew.
  *
  * The visit also leaves its time, so whoever was told nothing of another cancelled visit because
- * this one stood there is told now (`lookAgain()`).
+ * this one stood there is told now (`tellWhoWaits()`).
  */
 export async function handleVisitCancelled(
   event: DeliveredEvent,
@@ -332,9 +352,9 @@ export async function handleVisitCancelled(
   // The act's last event lists its visits; the others have nothing to tell.
   if (visits.length === 0) return 'none_to_come';
   const cancelledAt = idTime(event.id);
+  const work = workOf(event, ctx);
   const outcome = await tellOfCancelled(
-    event,
-    ctx,
+    work,
     {
       projectId,
       cancelledBy,
@@ -344,36 +364,35 @@ export async function handleVisitCancelled(
     cancelledAt,
     log,
   );
-  await lookAgain(event, ctx, projectId, log);
+  await tellWhoWaits(work, projectId, cancelledAt, log);
   return outcome;
 }
 
 /**
  * After a visit was booked, moved or cancelled: the acts of the same customer that cancelled a visit
- * somebody may still wait for, with no other visit at that time any more, are told of as when they
- * happened (`tellOfCancelled()`), which says nothing twice. Each of the events that changes the
- * visits runs this after its change is committed, so whichever comes last sees them all.
+ * somebody may still wait for after `since`, with no other visit at that time any more, are told of
+ * as when they happened (`tellOfCancelled()`), which says nothing twice. Each of the events that
+ * changes the visits runs this after its change is committed, so whichever comes last sees them
+ * all; the hourly sweep runs it for whatever no event told of (`sweep-waiting.ts`).
  */
-async function lookAgain(
-  event: DeliveredEvent,
-  ctx: EventHandlerContext,
+export async function tellWhoWaits(
+  work: VisitWork,
   projectId: string,
+  since: Date,
   log: Logger,
 ): Promise<void> {
-  const since = idTime(event.id);
   const acts = await executeQuery(
-    ctx.principal,
-    { entityIds: [event.entityId], requestId: ctx.requestId },
-    (tx) => readActsWaiting(tx, { entityId: event.entityId, projectId, since }),
+    work.principal,
+    { entityIds: [work.entityId], requestId: work.requestId },
+    (tx) => readActsWaiting(tx, { entityId: work.entityId, projectId, since }),
     { name: 'messaging.visit_acts_waiting' },
   );
-  for (const act of acts) await tellOfCancelled(event, ctx, act, since, log);
+  for (const act of acts) await tellOfCancelled(work, act, since, log);
 }
 
 /** Tells the customer of one act, `since` the moment it was to be told. */
 async function tellOfCancelled(
-  event: DeliveredEvent,
-  ctx: EventHandlerContext,
+  work: VisitWork,
   act: CancelledAct,
   since: Date,
   log: Logger,
@@ -382,24 +401,27 @@ async function tellOfCancelled(
   // The act's visit that its messages are kept with, however often this runs.
   const last = visits.at(-1);
   if (last === undefined) return 'none_to_come';
-  const scope = { entityIds: [event.entityId], requestId: ctx.requestId };
+  const scope = { entityIds: [work.entityId], requestId: work.requestId };
   const slotIds = visits.map((visit) => visit.slotId);
-  const known = await visitsTold(event, ctx, projectId, slotIds);
+  const known = await visitsTold(work, projectId, slotIds);
   if (new Set(known.visits.map((visit) => visit.slotId)).size !== visits.length) return 'not_found';
   const from = new Date(Math.max(act.cancelledAt.getTime(), since.getTime()));
   const told = known.visits.map((visit) => {
     const own = visits.find((v) => v.slotId === visit.slotId)?.startsAt ?? new Date(0);
     const at = visit.toldAt ?? own;
-    const ahead = at > ctx.now;
+    const ahead = at > work.now;
     const calledOff = visit.calledOff.some((time) => time.getTime() === at.getTime());
+    // Nothing more is said of a visit the office was asked to call about.
+    const open = !visit.taken && !visit.called;
+    // The visit's own time counts for whoever was last told of it: the others know their own day.
+    const missed = !ahead && !calledOff && (at > from || (visit.lastWord && own > from));
     return {
       slotId: visit.slotId,
       at,
       threadId: visit.threadId,
-      ahead: ahead && !visit.taken,
+      ahead: ahead && open && !visit.lost,
       taken: ahead && visit.taken,
-      // The visit's own time counts for whoever was last told of it: the others know their own day.
-      missed: !ahead && !visit.taken && !calledOff && (at > from || (visit.lastWord && own > from)),
+      callNow: open && (ahead ? visit.lost : missed),
     };
   });
 
@@ -407,8 +429,8 @@ async function tellOfCancelled(
   let moved = false;
   for (const [threadId, toCallOff] of byChat(told.filter((visit) => visit.ahead))) {
     const times = distinctTimes(toCallOff.map((visit) => visit.at));
-    const { outcome } = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
-      entityId: event.entityId,
+    const { outcome } = await executeCommand(work.principal, scope, sendWhatsAppMilestone, {
+      entityId: work.entityId,
       milestone: 'visit_cancelled',
       subjectKind: 'project',
       subjectId: projectId,
@@ -423,7 +445,7 @@ async function tellOfCancelled(
     outcomes.push(outcome);
     moved ||= outcome === 'not_due';
     log.log('info', 'messaging.milestone', {
-      requestId: ctx.requestId,
+      requestId: work.requestId,
       milestone: 'visit_cancelled',
       subjectId: projectId,
       outcome,
@@ -432,17 +454,18 @@ async function tellOfCancelled(
   // Not due because somebody else comes since, or because WhatsApp reported meanwhile that a
   // message did not arrive, so the person knows another day than the one asked for.
   if (moved) {
-    const now = await visitsTold(event, ctx, projectId, slotIds);
+    const now = await visitsTold(work, projectId, slotIds);
     const days = (read: VisitsTold) =>
       JSON.stringify(read.visits.map((v) => [v.slotId, v.threadId, v.toldAt, v.taken]));
     if (days(now) !== days(known)) throw comesAgain('what the customer was told has changed');
   }
   const notTold = outcomes.find((outcome) => (NOT_TOLD as readonly string[]).includes(outcome));
-  if (told.some((visit) => visit.missed) || notTold !== undefined) {
-    await tellToCall(event, ctx, {
+  if (told.some((visit) => visit.callNow) || notTold !== undefined) {
+    await tellToCall(work, {
       event: 'projects.visit.cancel_not_told',
       projectId,
-      slotId: last.slotId,
+      // All it was to tell of now: whoever calls asks for each person who knew of them.
+      visitIds: [...new Set(told.filter((v) => v.ahead || v.callNow).map((visit) => visit.slotId))],
       cancelledBy,
       peopleTold: new Set(known.visits.map((v) => v.threadId).filter((chat) => chat !== null)).size,
     });

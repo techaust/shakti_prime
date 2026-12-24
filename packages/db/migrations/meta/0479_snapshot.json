@@ -1,5 +1,5 @@
 {
-  "id": "19c851a1-b0f4-4bba-8223-c6231da65577",
+  "id": "eff45363-10ef-4953-91b2-251627c8773d",
   "prevId": "78d28dc1-6d59-4d7f-bf1c-7464a0697232",
   "version": "7",
   "dialect": "postgresql",
@@ -21264,6 +21264,22 @@
           ],
           "isUnique": false,
           "where": "\"notifications\".\"channel_sent_json\" ->> 'push' = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notifications_visit_call_idx": {
+          "name": "notifications_visit_call_idx",
+          "columns": [
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notifications\".\"type\" in ('visit_cancel_not_told', 'visit_time_not_told')",
           "concurrently": false,
           "method": "btree",
           "with": {}

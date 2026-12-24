@@ -110,6 +110,13 @@ export const SWEEP_RECORDS = {
   /** A message that may be sent, on the number the company uses; the chat above is on one it left. */
   sendableChat: at(0x6a),
   sendableMessage: at(0x6b),
+  /** A visit cancelled with no word to the customer, who was told of it, as they were of another
+   *  start of the visit above. */
+  untoldVisit: at(0x6c),
+  untoldBooking: at(0x6d),
+  untoldSend: at(0x6e),
+  movedBooking: at(0x6f),
+  movedSend: at(0x70),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -274,6 +281,28 @@ export async function addSweepRecords(): Promise<void> {
         select ${R.visit}, 1, ${R.project}, ${R.projectStep}, ${R.person}, d.day + interval '10 hours',
           d.day + interval '12 hours', 'confirmed', ${owner}, now(), ${owner}, ${owner}
           from (select (${tx.unsafe(TODAY)} + 1)::timestamp at time zone 'Asia/Kolkata' as day) d`;
+      await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at,
+          state, cancel_reason, proposed_by, created_by)
+        select ${R.untoldVisit}, 1, ${R.project}, ${R.projectStep}, ${R.person}, d.day + interval '10 hours',
+          d.day + interval '12 hours', 'cancelled', 'matrix', ${owner}, ${owner}
+          from (select (${tx.unsafe(TODAY)} + 6)::timestamp at time zone 'Asia/Kolkata' as day) d`;
+      // Written as sent, which the guard of a message's life lets the messaging worker alone do.
+      await tx`set local session_replication_role = replica`;
+      for (const [message, send, visit, days] of [
+        [R.untoldBooking, R.untoldSend, R.untoldVisit, 6],
+        [R.movedBooking, R.movedSend, R.visit, 9],
+      ] as const) {
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status,
+            sent_by, send_attempted_at, provider_message_id)
+          values (${message}, 1, ${R.thread}, 'outbound', 'text', 'matrix message', 'sent', ${owner}, now(),
+            ${`matrix.${message}`})`;
+        await tx`insert into whatsapp_milestone_sends (id, entity_id, milestone, subject_kind, subject_id,
+            occasion, visit_times, thread_id, message_id, outcome, created_by)
+          values (${send}, 1, 'visit_booked', 'project', ${R.project}, ${`${visit}@matrix`},
+            array[(${tx.unsafe(TODAY)} + ${days}::integer)::timestamp at time zone 'Asia/Kolkata' + interval '10 hours'],
+            ${R.thread}, ${message}, 'queued', ${owner})`;
+      }
+      await tx`set local session_replication_role = origin`;
       await tx`insert into qc_inspections (id, entity_id, project_id, milestone_id, checklist_id, state,
           answers_json, submitted_at, submitted_by, decided_at, decided_by, reject_reason)
         values (${R.rejectedCheck}, 1, ${R.project}, ${R.projectStep}, ${matrixId(1, 0xa0)}, 'rejected',

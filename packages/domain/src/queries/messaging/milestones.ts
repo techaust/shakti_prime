@@ -123,6 +123,10 @@ export interface VisitsTold {
     calledOff: Date[];
     /** Somebody else comes at the start, or at the visit's own, so there is nothing to call off. */
     taken: boolean;
+    /** The office was asked to call about the visit, for everybody who was told of it. */
+    called: boolean;
+    /** This person's cancellation for the start failed or was refused, so nothing goes again. */
+    lost: boolean;
   }[];
   /** WhatsApp has a message of one of them and its answer is not recorded yet. */
   answerWaited: boolean;
@@ -131,7 +135,8 @@ export interface VisitsTold {
 /**
  * What the customer was last really told of a project's visits through `app.visit_messages_told()`
  * (`messaging.process`): the messages WhatsApp took, and those it never answered for, never one that
- * waits or that was refused, held or not delivered. A visit that is not the project's, or a project of another company, has no row.
+ * waits or that was refused, held or not delivered. A visit that is not the project's, or a project
+ * of another company, has no row.
  */
 export async function readVisitsTold(
   ctx: Ctx,
@@ -139,7 +144,7 @@ export async function readVisitsTold(
 ): Promise<VisitsTold> {
   const rows = (await ctx.tx.execute(sql`
     select visit_id, told_at, thread_id, last_word, answer_waited, to_json(called_off) as called_off,
-           taken
+           taken, called, lost
       from app.visit_messages_told(${input.entityId}::smallint, ${input.projectId}::uuid,
                                    ${`{${input.slotIds.join(',')}}`}::uuid[])`)) as unknown as {
     visit_id: string;
@@ -149,6 +154,8 @@ export async function readVisitsTold(
     answer_waited: boolean;
     called_off: string[] | null;
     taken: boolean;
+    called: boolean;
+    lost: boolean;
   }[];
   return {
     visits: rows.map((r) => ({
@@ -158,6 +165,8 @@ export async function readVisitsTold(
       lastWord: r.last_word,
       calledOff: (r.called_off ?? []).map((at) => new Date(at)),
       taken: r.taken,
+      called: r.called,
+      lost: r.lost,
     })),
     answerWaited: rows.some((r) => r.answer_waited),
   };
@@ -200,6 +209,23 @@ export async function readActsWaiting(
       startsAt: new Date(r.visit_starts[i] ?? r.cancelled_at),
     })),
   }));
+}
+
+/**
+ * The company's projects with such a visit still to come, by id after the one named, through
+ * `app.visit_projects_waiting()` (`messaging.process`), for the hourly sweep.
+ */
+export async function visitProjectsWaiting(
+  ctx: Ctx,
+  input: { entityId: number; afterId: string | null; limit: number },
+): Promise<string[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select project_id from app.visit_projects_waiting(${input.entityId}::smallint,
+                                                      ${input.afterId}::uuid,
+                                                      ${input.limit}::integer)`)) as unknown as {
+    project_id: string;
+  }[];
+  return rows.map((r) => r.project_id);
 }
 
 /**

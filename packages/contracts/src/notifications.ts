@@ -195,7 +195,13 @@ export const NoticePayloadSchema = z
     actionType: AgentActionTypeSchema.optional(),
     /** AG2 `project_step_late`: the project the late step belongs to. */
     projectId: IdSchema.optional(),
-    /** `visit_cancel_not_told`: how many people of the customer besides one were told of the visit. */
+    /**
+     * `visit_cancel_not_told`, `visit_time_not_told`: the visits the office is asked to call about,
+     * so it is asked once; the start to tell of (`visit_time_not_told`); and how many people of the
+     * customer besides one were told of them.
+     */
+    visitIds: z.array(IdSchema).min(1).max(200).optional(),
+    startsAt: z.iso.datetime().optional(),
     othersTold: z.number().int().min(1).optional(),
   })
   .strict();
@@ -250,7 +256,7 @@ export const NoticeDto = z
     projectId: IdSchema.nullable(),
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
-    /** `visit_cancel_not_told`: the people told of the visit besides one; null when there are none. */
+    /** Of both `visit_…_not_told`: the people told of the visit besides one; null when none were. */
     othersTold: z.number().int().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
@@ -687,23 +693,23 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
     })
     .strict(),
   // A visit cancelled whose customer was not told on WhatsApp: whoever cancelled it is told, or
-  // the project's people when the platform did or that person may get no notice, once for the act's
-  // visits (`slotId` is the last of them); nobody once the customer was erased. The milestone,
-  // messaging and webhook workers ask for it themselves, naming their event or the message.
+  // the project's people when the platform did or that person may get no notice, once for each visit
+  // (`visitIds`, of one act), whoever asks; nobody once the customer was erased. The milestone,
+  // messaging and webhook workers and the hourly sweep ask for it themselves.
   z
     .object({
       event: z.literal('projects.visit.cancel_not_told'),
       entityId: EntityIdSchema,
       eventId: IdSchema,
       projectId: IdSchema,
-      slotId: IdSchema,
+      visitIds: z.array(IdSchema).min(1).max(200),
       cancelledBy: IdSchema.nullable(),
       /** How many people of the customer were told of the visits, each in a chat of their own. */
       peopleTold: z.number().int().min(0).default(0),
     })
     .strict(),
   // A visit booked or moved whose customer was told otherwise before and not of this: whoever
-  // changed it last is told, or the project's people, once for each start.
+  // changed it last is told, or the project's people, once each time it comes to such a start.
   z
     .object({
       event: z.literal('projects.visit.time_not_told'),
@@ -713,6 +719,7 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       slotId: IdSchema,
       startsAt: z.iso.datetime(),
       changedBy: IdSchema.nullable(),
+      peopleTold: z.number().int().min(0).default(0),
     })
     .strict(),
   // F5: a quality check turned down: the person who submitted it, while on its project.
