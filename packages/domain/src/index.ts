@@ -464,6 +464,8 @@ export { setCompositeRule } from './commands/tax/set-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
+export { archiveTeam, createTeam, renameTeam } from './commands/admin/teams';
+export { needsTeam } from './auth/needs-team';
 export { suspendUser, reactivateUser } from './commands/admin/user-status';
 export { revokeSession } from './commands/admin/revoke-session';
 export { resetTwoFactor } from './commands/admin/two-factor-reset';
@@ -719,6 +721,12 @@ export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
 export { listUsers, listUserSessions } from './queries/admin/list-users';
+export {
+  countOpenLeads,
+  listTeamOptions,
+  listTeamPeople,
+  teamsScreen,
+} from './queries/admin/teams';
 export { getRoleGrants, listRoles } from './queries/admin/roles';
 export { listPipelines, listLeadSources } from './queries/crm/list-pipelines';
 export {

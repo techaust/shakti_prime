@@ -13,7 +13,7 @@ import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
-import { inLetters } from './tag';
+import { inLetters, testTag } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
@@ -230,11 +230,15 @@ export function principalFor(
   };
 }
 
-/** A team row for team-scope tests, written with the migrator connection. */
+/**
+ * A team row for team-scope tests, written with the migrator connection. A tag follows the name,
+ * since two live teams of a company never share one and a local database keeps the last run's.
+ */
 export async function createTestTeam(entityId: number | null, name = 'team'): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${name})`,
+    (m) =>
+      m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${`${name} ${testTag(8)}`})`,
   );
   return id;
 }

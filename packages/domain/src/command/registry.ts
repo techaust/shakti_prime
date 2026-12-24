@@ -27,6 +27,7 @@ import { setFeatureFlag } from '../commands/admin/set-feature-flag';
 import { revokeMobileDevice } from '../commands/field/revoke-device';
 import { setRolePermissions } from '../commands/admin/set-role-permissions';
 import { setUserRoles } from '../commands/admin/set-user-roles';
+import { archiveTeam, createTeam, renameTeam } from '../commands/admin/teams';
 import { resetTwoFactor } from '../commands/admin/two-factor-reset';
 import { reactivateUser, suspendUser } from '../commands/admin/user-status';
 import { dialCall } from '../commands/calls/dial-call';
@@ -696,6 +697,9 @@ export const commands = Object.freeze({
   [setCompositeRule.name]: setCompositeRule,
   [inviteUser.name]: inviteUser,
   [setUserRoles.name]: setUserRoles,
+  [createTeam.name]: createTeam,
+  [renameTeam.name]: renameTeam,
+  [archiveTeam.name]: archiveTeam,
   [setRolePermissions.name]: setRolePermissions,
   [suspendUser.name]: suspendUser,
   [reactivateUser.name]: reactivateUser,
