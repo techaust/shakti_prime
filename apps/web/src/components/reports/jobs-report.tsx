@@ -154,64 +154,67 @@ export async function JobsReport({
             )
           ) : (
             <>
-              <div className="max-md:hidden">
-                <PlainTable
-                  caption={t(onlyOver ? 'jobs.overTitle' : 'jobs.allTitle')}
-                  columns={columns}
-                  rows={drawn}
-                  rowKey={(job) => job.orderId}
-                />
-              </div>
-              <ul className="divide-border border-border divide-y border-y md:hidden">
-                {drawn.map((job) => (
-                  <li key={job.orderId} className="py-1">
-                    <Fold
-                      title={
-                        <span className="flex flex-col">
-                          <span className="font-semibold">{nameOf(job)}</span>
-                          <span className="text-text-muted text-body-dense font-normal">
-                            {orderOf(job)}
+              {/* Six columns of money need the width; under it each job is a row that opens. */}
+              <div className="@container">
+                <div className="@max-3xl:hidden">
+                  <PlainTable
+                    caption={t(onlyOver ? 'jobs.overTitle' : 'jobs.allTitle')}
+                    columns={columns}
+                    rows={drawn}
+                    rowKey={(job) => job.orderId}
+                  />
+                </div>
+                <ul className="divide-border border-border divide-y border-y @3xl:hidden">
+                  {drawn.map((job) => (
+                    <li key={job.orderId} className="py-1">
+                      <Fold
+                        title={
+                          <span className="flex flex-col">
+                            <span className="font-semibold">{nameOf(job)}</span>
+                            <span className="text-text-muted text-body-dense font-normal">
+                              {orderOf(job)}
+                            </span>
+                            <span className="text-body-dense font-normal">
+                              {isOver.has(job.orderId)
+                                ? t.rich('jobs.overOf', {
+                                    over: formatRupees(job.rollup.variance ?? '0.00'),
+                                    budget: formatRupees(job.rollup.budget ?? '0.00'),
+                                    b: (words) => <strong>{words}</strong>,
+                                  })
+                                : overBy(job)}
+                            </span>
                           </span>
-                          <span className="text-body-dense font-normal">
-                            {isOver.has(job.orderId)
-                              ? t.rich('jobs.overOf', {
-                                  over: formatRupees(job.rollup.variance ?? '0.00'),
-                                  budget: formatRupees(job.rollup.budget ?? '0.00'),
-                                  b: (words) => <strong>{words}</strong>,
-                                })
-                              : overBy(job)}
-                          </span>
-                        </span>
-                      }
-                    >
-                      <Facts
-                        items={[
-                          ...(job.projectNo === null
-                            ? []
-                            : [
-                                {
-                                  id: 'project',
-                                  label: t('jobs.columns.project'),
-                                  value: job.projectNo,
-                                },
-                              ]),
-                          ...figures.map(([id, cell]) => ({
-                            id,
-                            label: t(`jobs.columns.${id}`),
-                            value: cell(job),
-                          })),
-                        ]}
-                      />
-                      <Link
-                        href={href(job)}
-                        className={`${LINK} min-h-control-phone inline-flex items-center`}
+                        }
                       >
-                        {t('jobs.open')}
-                      </Link>
-                    </Fold>
-                  </li>
-                ))}
-              </ul>
+                        <Facts
+                          items={[
+                            ...(job.projectNo === null
+                              ? []
+                              : [
+                                  {
+                                    id: 'project',
+                                    label: t('jobs.columns.project'),
+                                    value: job.projectNo,
+                                  },
+                                ]),
+                            ...figures.map(([id, cell]) => ({
+                              id,
+                              label: t(`jobs.columns.${id}`),
+                              value: cell(job),
+                            })),
+                          ]}
+                        />
+                        <Link
+                          href={href(job)}
+                          className={`${LINK} min-h-control-phone inline-flex items-center`}
+                        >
+                          {t('jobs.open')}
+                        </Link>
+                      </Fold>
+                    </li>
+                  ))}
+                </ul>
+              </div>
               <RestOfRows count={rows.length} all={allRows} href={allRowsHref} />
             </>
           )}
