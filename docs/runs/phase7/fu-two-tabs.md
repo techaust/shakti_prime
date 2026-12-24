@@ -168,6 +168,12 @@ Until a contrast is chosen the switch shows what the device asks for, on the pro
 - **A person's roles changed meanwhile:** the form sends the roles and teams it was filled in from (`rolesRead`, required by the action), and `admin.user.role.set` compares them after its lock and refuses with `user_roles_changed_meanwhile`. Nothing is written and nobody signed out. The form then reads the person again and says company by company what was and what is, keeps what was chosen in it, and takes the change over where nothing was chosen; the second press saves. Seen to fail first on Postgres: the second Executive's save went through.
 - **A file opened after the sign-in ended:** both addresses that answer a file on the staff pages (a salary sheet, a purchase order's PDF) go to the sign-in page and back, or to the authenticator page (`download-caller.ts`); a test finds any new one. Seen to fail first: both answered an empty 401. Their links no longer ask for a download themselves, since a browser would then have saved the sign-in page as the file; the address answers a download anyway. A file that is not there answers a sentence in place of an empty page.
 
+#### Page weight
+The build first put 37 pages over their JavaScript budget. No budget was raised (`js-budget.json` is untouched); what no page waits for now comes after it:
+- The question and its hook, the guard for a link with no signal, and the call card that already came late, through one part, `AfterPage` (`screens/after-page.tsx`). With no signal it asks again when the tab comes back to the front. Only the noting of what is typed (`typed-fields.ts`) is there from the start.
+- The way back to sign-in (`signInAfter()`, now in `screens/sign-in-after.ts`) is fetched when a sign-in has ended, and no longer by every page with a form. The checks on the address in `session-gate.ts` are unchanged. If the code does not come, the person goes to sign-in without a way back.
+- The least room left is on `/calling`: 198.7 kB of 199. A slice that adds to the shell will meet that limit first.
+
 #### Assumptions
 - A tab with nothing in hand in front of the person, in a second window, moves too: the company is one for the browser.
 - After a form was saved and stays on the page with its words, the tab still asks. Asking once too often was taken over losing work once.
@@ -176,10 +182,30 @@ Until a contrast is chosen the switch shows what the device asks for, on the pro
 
 #### Limits
 - `navigator.onLine` can say "online" on a network that is dead; the press then gives the browser's own page as before.
+- The guard for a link with no signal comes just after the page: a signal lost in that moment gives the browser's own page.
 - What a person has chosen by buttons alone, outside a dialog and on a page that guards nothing, is not seen as work in hand.
 
 #### Pictures that change
 None is expected: no page looks different as it opens. The question, the list of changes in Change roles and the switch on a device set to more contrast are in no picture.
+
+#### Checks
+Run in the cloud worktree, through the lock. The three suites as a whole and every journey are still to run.
+
+| Check | Result |
+|---|---|
+| Typecheck, all 12 workspaces | passed before the last changes; `web` again on the last code, `@shakti/domain` after its own last change |
+| Lint of the folders changed | clean, `apps/web/e2e` included; the whole repository in one run: not run |
+| Unit tests, `web` | 3,512 passed, 1 skipped |
+| Unit tests, contracts, domain, db, tokens, ui | 382, 4,455, 249, 219 and 253 passed, before the last changes to the roles' command |
+| Postgres, domain: `admin-users`, `company-of-a-write` | 423 passed |
+| Postgres, domain: `teams` with those two | 443 passed, before the last type change in the roles' command |
+| Postgres, web: `two-tabs`, `actions` | 63 passed |
+| Postgres, web: `auth-actions`, `field-push`, `mobile-auth` with those two | 164 passed, on an earlier commit of this part |
+| Build and `js-budget` | passed, every page in its budget |
+| `copy-lint`, `format:check` | passed |
+| Document links | one bad link, in `fu-label-files.md`, on `main` before this slice |
+| `pnpm test:security` as a whole, on this head | not run |
+| Journeys (`two-tabs`, `profile`, `teams`, `leave-guard`) and pictures | written and lint-clean, never run |
 
 #### Skills
 Loaded: none this time either; the slice adds no table and no command (one command gained an optional field).
