@@ -24,7 +24,7 @@ import { useCommand } from '../screens/use-command';
  * G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §40):
  * the confirmation that reads one linked Tally company again from its first record, saying what
  * happens and asking why. An Executive's (`admin.integrations.write` at every company); the
- * command refuses everyone else. Opened by `ReadAgainButton`, which fetches it on first use.
+ * command refuses everyone else. Fetched when the row's More first asks for it.
  */
 export function ReadAgainDialog({
   connectorId,
@@ -36,7 +36,7 @@ export function ReadAgainDialog({
   connectorId: string;
   entityId: number;
   tallyCompany: string;
-  returnFocusTo: ReturnFocusTo;
+  returnFocusTo?: ReturnFocusTo;
   onClose: () => void;
 }) {
   const t = useTranslations('tallyConnectors.readAgain');
@@ -65,7 +65,7 @@ export function ReadAgainDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+      <DialogContent closeLabel={common('close')} {...(returnFocusTo === undefined ? {} : { returnFocusTo })}>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('title', { tally: tallyCompany })}</DialogTitle>

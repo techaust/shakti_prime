@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { filesAwaitingChecks } from '../../../../actions/files';
 import { integrationHealth } from '../../../../actions/integrations';
-import { unownedIngestLeads } from '../../../../actions/lead-sources';
-import { FilesRecheck } from '../../../../components/files/files-recheck';
-import { IntegrationsScreen } from '../../../../components/integrations/integrations-screen';
-import { UnownedLeads } from '../../../../components/integrations/unowned-leads';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { CheckAgain, ConnectionsMore } from '../../../../components/integrations/connection-acts';
+import { ConnectionsOverview } from '../../../../components/integrations/connections-overview';
+import { FailedRead } from '../../../../components/integrations/failed-read';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
+import { connectionsVerdict, type ConnectionsVerdict } from '../../../../observability/connections';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { momentValues } from '../../../../components/date-time';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -17,44 +16,51 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(
     navRequires('admin-integrations'),
-    (await getTranslations('integrations'))('title'),
+    (await getTranslations('systems.connections'))('title'),
   );
 }
 
 /**
- * Admin › Integration health (`admin.integrations.write`, docs/03-roadmap-appendix/phase1.md §5.2): the
- * updates waiting to go out by kind, the held-back updates with Send again, the last sending
- * round and the delivery check; the files still waiting for their checks, with Check files
- * again; and the leads from other systems that nobody owns (I1). The database answers the outbox part through
- * `app.outbox_health()`, which checks the permission itself.
+ * Settings › Is everything working? (docs/runs/phase7/vs-settings-systems.md point 1): the answer
+ * in the first line, what to do about it, and every connection. What the repairs need, and today's
+ * other buttons, stand on See the details.
  */
 export default async function IntegrationsPage() {
-  const { access, activeEntityId } = await screenAccess(navRequires('admin-integrations'));
-  const t = await getTranslations('integrations');
-  const [health, waiting, unowned] = await Promise.all([
-    integrationHealth({ limit: 50 }),
-    filesAwaitingChecks(),
-    unownedIngestLeads(),
-  ]);
+  const { access } = await screenAccess(navRequires('admin-integrations'));
+  const t = await getTranslations('systems.connections');
+  const read = await integrationHealth({ limit: 50 });
+  const health = read.ok ? read.data : null;
+  const verdict = connectionsVerdict(health);
   return (
-    <Page title={t('title')} description={t('intro')}>
-      {health.ok ? (
-        <div className="flex flex-col gap-8">
-          <IntegrationsScreen
-            initial={health.data}
-            companies={companyNames(access)}
-            oneCompany={activeEntityId !== undefined}
-          />
-          {unowned.ok ? (
-            <UnownedLeads initial={unowned.data} companies={companyNames(access)} />
-          ) : (
-            <FailureMessage failure={firstFailure(unowned)} />
-          )}
-          {waiting.ok ? <FilesRecheck initialCount={waiting.data.count} /> : null}
-        </div>
-      ) : (
-        <FailureMessage failure={firstFailure(health)} />
-      )}
+    <Page
+      title={t('title')}
+      description={<Answer verdict={verdict} />}
+      secondary={<CheckAgain />}
+      more={<ConnectionsMore />}
+    >
+      {read.ok ? null : <FailedRead failure={firstFailure(read)} title={t('nothingRead')} />}
+      <ConnectionsOverview verdict={verdict} health={health} companies={companyNames(access)} />
     </Page>
+  );
+}
+
+/** The answer to the page's own name. A part that could not be read is never a Yes. */
+async function Answer({ verdict }: { verdict: ConnectionsVerdict }) {
+  const t = await getTranslations('systems.connections.answer');
+  const { answer, needPerson, unread, total, checkedAt } = verdict;
+  return (
+    <span role="status">
+      {answer === 'yes' ? t('yes') : null}
+      {answer === 'no' ? t('no', { count: needPerson, total }) : null}
+      {unread === 0 ? null : (
+        <>
+          {answer === 'no' ? ' ' : null}
+          {t('unread', { count: unread })}
+        </>
+      )}
+      {checkedAt === null ? null : (
+        <span data-dynamic> {t.rich('checked', momentValues(checkedAt))}</span>
+      )}
+    </span>
   );
 }

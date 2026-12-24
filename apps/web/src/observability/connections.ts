@@ -24,7 +24,7 @@ export const CONNECTIONS = [
 export type Connection = (typeof CONNECTIONS)[number];
 
 /** The systems that send each connection its messages. */
-const PROVIDERS: Readonly<Partial<Record<Connection, readonly WebhookProvider[]>>> = {
+export const PROVIDERS_OF: Readonly<Partial<Record<Connection, readonly WebhookProvider[]>>> = {
   whatsapp: ['meta_whatsapp'],
   facebook_forms: ['meta_leadgen'],
   google_forms: ['google_leadform'],
@@ -33,7 +33,7 @@ const PROVIDERS: Readonly<Partial<Record<Connection, readonly WebhookProvider[]>
 };
 
 /** Why a lead form's message was set aside until its source is finished on Lead sources. */
-const SOURCE_UNFINISHED: ReadonlySet<string> = new Set([
+export const SOURCE_UNFINISHED: ReadonlySet<string> = new Set([
   'form_unmapped',
   'form_map_incomplete',
   'page_token_missing',
@@ -134,7 +134,7 @@ const task = (
 
 /** What the messages of a connection's senders ask of a person. */
 function deliveryTasks(health: Health, connection: Connection): ConnectionTask[] {
-  const providers = PROVIDERS[connection] ?? [];
+  const providers = PROVIDERS_OF[connection] ?? [];
   const counted = health.webhooks.providers.filter((p) => providers.includes(p.provider));
   const listed = health.webhooks.failed.items.filter((i) => providers.includes(i.provider));
   const unfinished = listed.filter((i) => SOURCE_UNFINISHED.has(i.errorCode));
@@ -228,7 +228,7 @@ function isUnread(health: Health, connection: Connection): boolean {
       case 'messaging':
         return connection === 'whatsapp';
       case 'refused':
-        return PROVIDERS[connection] !== undefined;
+        return PROVIDERS_OF[connection] !== undefined;
       case 'publisher_run':
       case 'delivery_check':
         return connection === 'updates';
@@ -241,7 +241,7 @@ function rowOf(
   connection: Connection,
   tasks: readonly ConnectionTask[],
 ): ConnectionRow {
-  const providers = PROVIDERS[connection];
+  const providers = PROVIDERS_OF[connection];
   const counted = health.webhooks.providers.filter((p) => providers?.includes(p.provider));
   const sum = (of: (p: (typeof counted)[number]) => number) =>
     counted.reduce((n, p) => n + of(p), 0);

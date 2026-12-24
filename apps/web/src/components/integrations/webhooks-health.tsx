@@ -18,7 +18,14 @@ import { useCommand } from '../screens/use-command';
  * while acting for the companies chosen (ADR 0016). Counts and times change from minute to minute,
  * so screenshots mask them.
  */
-export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
+export function WebhooksHealth({
+  initial,
+  refusedUnread,
+}: {
+  initial: WebhookHealth;
+  /** How many were turned away could not be read, so no count stands there. */
+  refusedUnread: boolean;
+}) {
   const t = useTranslations('integrations');
   const [rows, setRows] = useState(initial.failed.items);
   const [total, setTotal] = useState(initial.failed.total);
@@ -45,7 +52,7 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
     {
       id: 'refused',
       header: t('columns.refused'),
-      cell: (r) => count(r.refused24h),
+      cell: (r) => (refusedUnread ? t('notRead') : count(r.refused24h)),
       numeric: true,
     },
     { id: 'waiting', header: t('columns.waiting'), cell: (r) => count(r.waiting), numeric: true },

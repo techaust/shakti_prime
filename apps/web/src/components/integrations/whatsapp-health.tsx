@@ -30,13 +30,17 @@ const QUALITY_TONE: Record<WhatsAppNumberHealth['quality'], StatusTone> = {
 export function WhatsAppHealth({
   numbers,
   budget,
+  unread,
   companies,
 }: {
   numbers: WhatsAppNumberHealth[];
   budget: WhatsAppBudgetHealth;
+  /** What went out today could not be read, so nothing is said of it. */
+  unread: boolean;
   companies: Record<number, string>;
 }) {
   const t = useTranslations('integrations.whatsapp');
+  const parts = useTranslations('integrations');
   const thread = useTranslations('messaging.thread');
   const count = (n: number) => <span data-dynamic>{formatCount(n)}</span>;
   const columns: DataGridColumn<WhatsAppNumberHealth>[] = [
@@ -82,7 +86,9 @@ export function WhatsAppHealth({
         {t('heading')}
       </h2>
       <p className="text-text-muted text-sm">
-        {budget.limitReported
+        {unread
+          ? parts('partUnread')
+          : budget.limitReported
           ? t('budget', { used: formatCount(budget.used), limit: formatCount(budget.limit) })
           : t('budgetStarting', {
               used: formatCount(budget.used),
@@ -101,7 +107,9 @@ export function WhatsAppHealth({
         />
       )}
       <h3 className="font-medium">{t('notSentHeading')}</h3>
-      {refused.length === 0 && budget.failed === 0 ? (
+      {unread ? (
+        <p className="text-text-muted">{parts('partUnread')}</p>
+      ) : refused.length === 0 && budget.failed === 0 ? (
         <p className="text-text-muted text-sm">{t('noneHeld')}</p>
       ) : (
         <ul className="flex flex-col gap-1 text-sm">

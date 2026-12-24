@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { AiSpend } from './integrations-screen';
+import { AiSpend } from './connection-details';
 
 vi.mock('../../actions/integrations', () => ({
   integrationHealth: vi.fn(),

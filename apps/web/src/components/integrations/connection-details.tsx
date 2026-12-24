@@ -46,11 +46,11 @@ function useUpdateName() {
 }
 
 /**
- * Admin › Integration health: the updates waiting by kind, the last sending round, the delivery
+ * Everything the connections' page stands on, for whoever repairs one: the updates waiting by kind, the last sending round, the delivery
  * check, the held-back updates with Send again, and the messages other systems send in with
  * Process again.
  */
-export function IntegrationsScreen({
+export function ConnectionDetails({
   initial,
   companies,
   oneCompany,
@@ -102,7 +102,9 @@ export function IntegrationsScreen({
         {/* data-dynamic: the last round changes from minute to minute, so screenshots mask it. */}
         <p data-dynamic className="text-text-muted">
           <span className="font-medium text-text">{t('lastRun.heading')}: </span>
-          {run === null
+          {initial.unread.includes('publisher_run')
+            ? t('partUnread')
+            : run === null
             ? t('lastRun.none')
             : t('lastRun.summary', {
                 at: formatDateTime(run.at),
@@ -112,12 +114,19 @@ export function IntegrationsScreen({
               })}
         </p>
       </section>
-      <DeliverySpeed initial={initial.deliveryCheck} />
+      <DeliverySpeed
+        initial={initial.deliveryCheck}
+        unread={initial.unread.includes('delivery_check')}
+      />
       <HeldUpdates initial={initial.deadLetters} companies={companies} />
-      <WebhooksHealth initial={initial.webhooks} />
+      <WebhooksHealth
+        initial={initial.webhooks}
+        refusedUnread={initial.unread.includes('refused')}
+      />
       <WhatsAppHealth
         numbers={initial.whatsapp}
         budget={initial.whatsappBudget}
+        unread={initial.unread.includes('messaging')}
         companies={companies}
       />
       <TallyHealth connectors={initial.connectors} companies={companies} />
@@ -128,7 +137,14 @@ export function IntegrationsScreen({
 }
 
 /** The delivery check: one update sent through the system and timed, asked again until it lands. */
-function DeliverySpeed({ initial }: { initial: DeliveryCheck | null }) {
+function DeliverySpeed({
+  initial,
+  unread,
+}: {
+  initial: DeliveryCheck | null;
+  /** The last check could not be read, which is not "Not checked yet". */
+  unread: boolean;
+}) {
   const t = useTranslations('integrations');
   const [check, setCheck] = useState(initial);
   const { run, pending, failure } = useCommand(runDeliveryCheck);
@@ -171,7 +187,7 @@ function DeliverySpeed({ initial }: { initial: DeliveryCheck | null }) {
         {/* data-dynamic: each check's time and speed differ, so screenshots mask it. */}
         <p role="status" data-dynamic className="text-text">
           {check === null
-            ? t('delivery.none')
+            ? t(unread ? 'partUnread' : 'delivery.none')
             : check.state === 'arrived'
               ? t('delivery.arrived', {
                   milliseconds: check.milliseconds ?? 0,
