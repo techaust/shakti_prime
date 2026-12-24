@@ -727,7 +727,7 @@ describe('finance.read and the gates', () => {
     ).toBeNull();
   });
 
-  it('replaces a proforma’s PDF only with one printed after its cancel', async () => {
+  it('takes a proforma’s PDF as issued while it is live, and the marked one alone once it is cancelled', async () => {
     const orderId = await confirmedOrder();
     const id = newId();
     await asPrincipal(accounts, async ({ tx }) => {
@@ -745,25 +745,60 @@ describe('finance.read and the gates', () => {
       );
       return fileId;
     };
-    const attach = async (fileId: string) =>
+    const attach = async (fileId: string, version: number) =>
       (
-        await one<{ x: boolean }>(
+        await one<{ x: string }>(
           workers(),
-          sql`select app.attach_proforma_pdf(${E}::smallint, ${id}::uuid, ${fileId}::uuid) as x`,
+          sql`select app.attach_proforma_pdf(${E}::smallint, ${id}::uuid, ${fileId}::uuid,
+                                             ${version}) as x`,
         )
       )?.x;
+    const named = async () =>
+      (
+        await asMigrator(
+          (m) => m<{ x: string | null }[]>`select pdf_file_id as x from proformas where id = ${id}`,
+        )
+      )[0]?.x;
+    // A live proforma takes no marked one, and no version the worker does not print.
+    expect(await attach(await file(), 2)).toBe('refused');
+    expect(await attach(await file(), 3)).toBe('refused');
+    expect(await named()).toBeNull();
     const live = await file();
-    expect(await attach(live)).toBe(true);
-    expect(await attach(await file())).toBe(false);
-    const early = await file();
+    expect(await attach(live, 1)).toBe('attached');
+    expect(await attach(live, 1)).toBe('attached');
+    expect(await attach(await file(), 1)).toBe('refused');
     await asPrincipal(accounts, async ({ tx }) =>
       tx.execute(sql`update proformas set state = 'cancelled', cancel_reason = 'wrong address',
                        cancelled_at = now(), cancelled_by = ${accounts.id}, updated_by = ${accounts.id}
                       where id = ${id}`),
     );
-    // A file recorded before the cancel is not the cancelled copy.
-    expect(await attach(early)).toBe(false);
-    expect(await attach(await file())).toBe(true);
+    // One as issued, though its print ended after the cancel, is not the marked one: neither in place
+    // of the first, nor in place of the marked one, nor the first file itself delivered again.
+    expect(await attach(await file(), 1)).toBe('superseded');
+    expect(await named()).toBe(live);
+    const marked = await file();
+    expect(await attach(marked, 2)).toBe('attached');
+    expect(await attach(marked, 2)).toBe('attached');
+    expect(await attach(await file(), 1)).toBe('superseded');
+    expect(await attach(live, 1)).toBe('superseded');
+    expect(await named()).toBe(marked);
+    // Another company's request, and a proforma that is not there, answer nothing of it.
+    expect(
+      await failure(
+        one(
+          { ...workers(), entityIds: [1] },
+          sql`select app.attach_proforma_pdf(${E}::smallint, ${id}::uuid, ${live}::uuid, 1) as x`,
+        ),
+      ),
+    ).toMatch(/outside the request/);
+    expect(
+      (
+        await one<{ x: string }>(
+          workers(),
+          sql`select app.attach_proforma_pdf(${E}::smallint, ${newId()}::uuid, ${live}::uuid, 1) as x`,
+        )
+      )?.x,
+    ).toBe('refused');
   });
 
   it('app.order_loan_gate() answers the platform planning milestones', async () => {

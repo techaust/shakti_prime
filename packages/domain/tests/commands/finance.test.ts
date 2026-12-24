@@ -7,6 +7,7 @@ import {
   type PlannedMilestonesDto,
   type Principal,
   type ProformaDto,
+  type ProformaPdfDto,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -765,7 +766,12 @@ describe('the proforma PDF (finance.proforma.pdf.attach and its print loader)', 
   it('is attached by the render worker alone: refused to Accounts, the Executive and an agent', async () => {
     const orderId = await order();
     const proforma = await run<ProformaDto>(accounts, issueProforma, { entityId: E, orderId });
-    const input = { entityId: E, proformaId: proforma.id, fileId: await renderedFile() };
+    const input = {
+      entityId: E,
+      proformaId: proforma.id,
+      fileId: await renderedFile(),
+      version: 1,
+    };
     for (const who of [accounts, exec, principalFor('agent:orchestrator', [E])]) {
       expect(await failure(who, attachProformaPdf, input)).toMatchObject({ code: 'forbidden' });
     }
@@ -783,16 +789,28 @@ describe('the proforma PDF (finance.proforma.pdf.attach and its print loader)', 
         entityId: E,
         proformaId: proforma.id,
         fileId: await renderedFile('quote_pdf'),
+        version: 1,
       }),
     ).toMatchObject({ code: 'conflict', reason: 'proforma_pdf_mismatch' });
-    await run(workers(), attachProformaPdf, { entityId: E, proformaId: proforma.id, fileId: file });
+    await run(workers(), attachProformaPdf, {
+      entityId: E,
+      proformaId: proforma.id,
+      fileId: file,
+      version: 1,
+    });
     // A delivery that runs again attaches the same file and nothing else.
-    await run(workers(), attachProformaPdf, { entityId: E, proformaId: proforma.id, fileId: file });
+    await run(workers(), attachProformaPdf, {
+      entityId: E,
+      proformaId: proforma.id,
+      fileId: file,
+      version: 1,
+    });
     expect(
       await failure(workers(), attachProformaPdf, {
         entityId: E,
         proformaId: proforma.id,
         fileId: await renderedFile(),
+        version: 1,
       }),
     ).toMatchObject({ code: 'conflict', reason: 'proforma_pdf_mismatch' });
     const [seen] = await asPrincipal(lc, (ctx) => readOrderProformas(ctx, E, orderId));
@@ -913,10 +931,12 @@ describe('the platform’s follow-ups of an order (the review of 27-11-2026)', (
   it('offers a cancelled proforma’s PDF only once it is printed “Cancelled”', async () => {
     const orderId = await order();
     const proforma = await run<ProformaDto>(accounts, issueProforma, { entityId: E, orderId });
+    const first = await renderedFile();
     await run(workers(), attachProformaPdf, {
       entityId: E,
       proformaId: proforma.id,
-      fileId: await renderedFile(),
+      fileId: first,
+      version: 1,
     });
     await run(accounts, cancelProforma, {
       entityId: E,
@@ -926,13 +946,28 @@ describe('the platform’s follow-ups of an order (the review of 27-11-2026)', (
     const read = async () =>
       (await asPrincipal(accounts, (ctx) => readOrderProformas(ctx, E, orderId)))[0]?.pdfFileId;
     expect(await read()).toBeNull();
+    const attach = (fileId: string, version: number) =>
+      run<ProformaPdfDto>(workers(), attachProformaPdf, {
+        entityId: E,
+        proformaId: proforma.id,
+        fileId,
+        version,
+      });
+    // One as issued whose print ended after the cancel is left out: no failure, and nothing to audit.
+    const late = await renderedFile();
+    expect(await attach(late, 1)).toMatchObject({ attached: false });
+    expect(await read()).toBeNull();
     const reprint = await renderedFile();
-    await run(workers(), attachProformaPdf, {
-      entityId: E,
-      proformaId: proforma.id,
-      fileId: reprint,
-    });
+    expect(await attach(reprint, 2)).toMatchObject({ pdfFileId: reprint, attached: true });
+    expect(await attach(late, 1)).toMatchObject({ attached: false });
     expect(await read()).toBe(reprint);
+    const trail = await asMigrator(
+      (m) => m<{ file: string }[]>`
+        select after_json ->> 'pdfFileId' as file from audit_logs
+         where aggregate_id = ${proforma.id} and command = 'finance.proforma.pdf.attach'
+         order by created_at`,
+    );
+    expect(trail.map((t) => t.file)).toEqual([first, reprint]);
   });
 
   it('brings a waiting payment due once its loan no longer holds it, and leaves the others waiting', async () => {

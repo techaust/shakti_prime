@@ -9,6 +9,8 @@ import {
   DomainError,
   guideOfVersion,
   PO_PDF_AS_APPROVED,
+  PROFORMA_PDF_AS_ISSUED,
+  PROFORMA_PDF_CANCELLED,
   type ChallanForPrint,
   type ChallanPdfVersion,
   type Guide,
@@ -20,6 +22,7 @@ import {
   type PdfDocumentType,
   type PdfRenderJob,
   type Principal,
+  type ProformaPdfVersion,
   type PurchaseOrderPdfVersion,
   type RenderedFilePurpose,
 } from '@shakti/contracts';
@@ -535,6 +538,25 @@ export function proformaPrintOf(
   };
 }
 
+/** A job's version of a proforma's PDF; any other number is a type no loader prints. */
+function proformaVersion(target: DocumentTarget): ProformaPdfVersion {
+  if (target.version === PROFORMA_PDF_AS_ISSUED || target.version === PROFORMA_PDF_CANCELLED) {
+    return target.version;
+  }
+  throw new DomainError('not_found', `a proforma has no version ${target.version}`, {
+    reason: 'document_type_unknown',
+  });
+}
+
+function readProforma(target: DocumentTarget, ctx: ReadContext): Promise<ProformaForPrint> {
+  return executeQuery(
+    ctx.principal,
+    { entityIds: [ctx.entityId], requestId: ctx.requestId },
+    (q) => loadProformaForPrint(q, target.documentId),
+    { name: 'print.proforma.load' },
+  );
+}
+
 const proformaDocument: DocumentType<ProformaPrint> = {
   purpose: 'proforma_pdf',
   // One file per request to print: a delivery that runs again finds the file it recorded.
@@ -542,33 +564,36 @@ const proformaDocument: DocumentType<ProformaPrint> = {
   fileName: (data) =>
     printCopy()('proforma.fileName', { number: data.number.replaceAll('/', '-') }),
   load: async (target, ctx) => {
-    const scope = { entityIds: [ctx.entityId], requestId: ctx.requestId };
-    const proforma = await executeQuery(
-      ctx.principal,
-      scope,
-      (q) => loadProformaForPrint(q, target.documentId),
-      { name: 'print.proforma.load' },
-    );
+    const proforma = await readProforma(target, ctx);
     if (proforma.entityId !== ctx.entityId) {
       throw new DomainError('internal', 'the print loader read another company');
     }
-    const read: CompanyForPrint = await executeQuery(
-      ctx.principal,
-      scope,
-      (q) => loadCompanyForPrint(q, ctx.entityId),
-      { name: 'print.company.load' },
-    );
+    const read = await readCompanyForPrint(ctx);
     return proformaPrintOf(proforma, await companyPrintOf(read, ctx), read.entity.upiId, ctx.today);
   },
   render: (data) => renderProforma(data),
+  // Cancelled before the first print: only the marked one is printed, by the job of the cancel.
+  outdated: async (target, ctx) =>
+    proformaVersion(target) === PROFORMA_PDF_AS_ISSUED &&
+    (await readProforma(target, ctx)).state === 'cancelled',
   attach: async (target, fileId, ctx) => {
-    await executeCommand(
+    const { attached } = await executeCommand(
       ctx.principal,
       { entityIds: [ctx.entityId], requestId: ctx.requestId },
       attachProformaPdf,
-      { entityId: ctx.entityId, proformaId: target.documentId, fileId },
+      {
+        entityId: ctx.entityId,
+        proformaId: target.documentId,
+        fileId,
+        version: proformaVersion(target),
+      },
       { hosted: ctx.hosted },
     );
+    // Cancelled while it was printing, or delivered again after the cancel: the job is done, and
+    // the proforma opens the one marked cancelled.
+    if (!attached) {
+      ctx.logger.log('info', 'print.superseded', { requestId: ctx.requestId, fileId });
+    }
   },
 };
 

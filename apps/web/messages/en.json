@@ -5114,6 +5114,7 @@
       "title": "Proforma invoice",
       "upi": "UPI ID",
       "payHeading": "Pay by UPI",
+      "upiHeading": "Our UPI ID",
       "schedule": "Payments",
       "scheduleColumns": {
         "payment": "Payment",

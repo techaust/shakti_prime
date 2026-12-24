@@ -205,6 +205,32 @@ describe('proforma template (FN1)', () => {
     expect(next).toContain('₹100<');
   });
 
+  it('heads the UPI ID of a company with no bank account with words that ask only when it asks', async () => {
+    const proforma = spikeProforma();
+    const heading = async (ask: ProformaPrint['ask'], bank = false) =>
+      /<div class="where">\s*<p class="label">\s*([^<]*?)\s*<\/p>/.exec(
+        (
+          await renderProforma({
+            ...proforma,
+            ask,
+            payLink: null,
+            ...(bank ? {} : { company: { ...proforma.company, bank: null } }),
+          })
+        ).html,
+      )?.[1];
+    const nothingDue: ProformaPrint['ask'][] = [
+      { kind: 'next', amount: '100.00', position: 1, of: 2 },
+      { kind: 'loan', until: 'disbursed', position: 1, of: 2 },
+      { kind: 'settled' },
+    ];
+    for (const ask of nothingDue) expect(await heading(ask), ask.kind).toBe('Our UPI ID');
+    expect(await heading({ kind: 'total', amount: proforma.totals.total })).toBe('Pay by UPI');
+    // With a bank account the heading is the account's, whether or not something is due.
+    for (const ask of [...nothingDue, proforma.ask]) {
+      expect(await heading(ask, true), ask.kind).toBe(en.print.company.bankHeading);
+    }
+  });
+
   it('says that a payment waits for the loan, and names no amount to pay now', async () => {
     const proforma = spikeProforma();
     const box = async (ask: ProformaPrint['ask']) =>

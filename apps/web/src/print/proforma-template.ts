@@ -164,6 +164,9 @@ async function payBox(proforma: ProformaPrint, t: PrintCopy): Promise<Html> {
       ? []
       : [[t('proforma.upi'), upiId] as [string, string]]),
   ];
+  // With nothing due the UPI ID still stands, for who wants to pay early, under words that ask for
+  // nothing.
+  const asks = ask.kind === 'now' || ask.kind === 'total';
   return html`<section class="pay">
     <div class="what">${whatToPay(proforma, t)}</div>
     ${
@@ -171,7 +174,11 @@ async function payBox(proforma: ProformaPrint, t: PrintCopy): Promise<Html> {
         ? ''
         : html`<div class="where">
             <p class="label">
-              ${company.bank === null ? t('proforma.payHeading') : t('company.bankHeading')}
+              ${
+                company.bank !== null
+                  ? t('company.bankHeading')
+                  : t(asks ? 'proforma.payHeading' : 'proforma.upiHeading')
+              }
             </p>
             <dl>
               ${where.map(
