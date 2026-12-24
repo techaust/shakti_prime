@@ -281,7 +281,7 @@ describe('the rehearsal', () => {
     const plain = (all: string[]) =>
       all.map((line) =>
         // PostgreSQL sets the brackets of `a and b and c` anew when it reads a rule back.
-        line.startsWith('constraint: ')
+        /^(constraint|policy): /.test(line)
           ? line.replace(/[()]/g, '')
           : line.replace(/^(schema: public .*) \| standard public schema$/, '$1'),
       );
