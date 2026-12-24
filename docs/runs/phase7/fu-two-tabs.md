@@ -78,20 +78,32 @@ The registry holds **454** commands; all were looked at. `packages/domain/tests/
 - **Reads whose answer feeds a write.** Prices, tax, numbers, the pipeline and its stage are read inside the command for the company the form names. To try what a list of the other company can put into a form, the first run also sent every company form for company 2 with company 1's records, both in view: 38 were accepted. 35 of them name no record of a company. The other three (a vault file indexed again or archived, a directive retired) act on the record's own company and file their audit row there.
 - **A customers import** may name any company in view, row by row; a row that names none goes to the job's own company (`preview-job.ts:694`).
 - **How I know none is left out.** The test walks the registry. A second part reads the source with the scanner of `command-writes.ts`, which now also finds every place that takes a company from the request: 29 places, each listed with why it is safe. A new command, or a new such place, fails until it is listed.
-- **In numbers:** looked at 454; safe before 448 (333 of them now say why they refuse); landed 6, mended 6; open 0.
+- **In numbers:** looked at 454; safe before 448; landed 6, mended 6; open 0. The 331 of the first four rows are to answer with the new sentence (two of them, feedback and the guide, are among the six); the run that counts them on the final test waits for the lock, below.
 
 #### The mend
 **A form says which companies it was opened for, and the one entry point compares.** `useCommand()` sends `{ key, openedFor }` where it sent the key; `commandOptions()` reads it; `executeCommand()` answers `company_changed` ("This was opened for a company you are not viewing now. Choose that company at the top of the screen, then try again."). The six writes that took the view run in exactly `openedFor`, and are refused when it is not said. The companies sent are only compared: the request context still refuses any that the person does not have in view (tried: a person of one company naming another).
 - `openedFor` is taken when the form opens and stays the form's own. So a page drawn again for company 2 around what was typed for company 1 cannot save it into company 2.
 - A form opened for company 1 still saves there when all companies are in view.
 - A repeat of a save under its key gives its first answer. The sentence does not say "nothing was saved", since a repeat of a save whose answer was lost may follow a change of company.
-- **Weighed against it:** refusing every write once the cookie differs (refuses right writes, such as company 1 with all in view); a company field on the six alone (smaller, but the other 333 keep the misleading sentence, a redrawn page stays open, and a new write starts unprotected); binding the company to the address (right in the long run, but every link changes).
+- **Weighed against it:** refusing every write once the cookie differs (refuses right writes, such as company 1 with all in view); a company field on the six alone (smaller, but the others keep the misleading sentence, a redrawn page stays open, and a new write starts unprotected); binding the company to the address (right in the long run, but every link changes).
 
 #### Points 4 and 5
 - **4:** `signInPath()` leads a salary sheet's download back to `/hr/salary-sheets/{month}` (`session-gate.ts`, `DOWNLOAD_OF`). A purchase order's PDF is named by its path alone and still opens. Merges with `feat/vs-public` without a conflict.
 - **5:** seen in Chromium: the review sheet printed from the dark theme with background graphics on has an edge of `rgb(18, 18, 18)`, and white after the mend. `LightOnPaper` is on `feat/vs-public` only, so the root is made light by one line in `print-sheet.tsx`; no copy of the component. **Once vs-public is on `main`,** that line gives way to `<LightOnPaper />` in the sheet.
 
-CHECKS
+#### Checks (measured so far; the VM's lock is held by another seat's `pnpm test:security`)
+| Check | Result |
+|---|---|
+| Typecheck, all 12 tasks | passed, before the last small edits; to run again |
+| `two-tabs`, `notifications`, `ask-route`, `guide-request`, `actions`, `list-actions` on Postgres | 95 of 96; the one failure was a wrong variable name in the test, mended since; to run again |
+| `company-of-a-write` and `shared-writes` on Postgres | 370 of 371; the one failure was `agents.run.record`, sent by no page, listed so since. The test then got real records of company 1 for the writes that name only a record; to run again |
+| Unit tests of the parts touched | the first run 198 of 199, `opened-for` 4 of 4 after its mend; `session-gate` and `proxy` 20 of 20; `print-sheet` 1 of 1 |
+| `pnpm copy-lint`, `pnpm format:check` | clean, before the last edits; to run again |
+| Lint of the folders touched | 11 errors, all mended; to run again |
+| `check-doc-links.py` | 1 bad link, on `main` before this slice: `docs/runs/phase7/fu-label-files.md` names `docs/status-23-12` |
+| `pnpm test:security` in full, all unit tests, build, js-budget, journeys | not run yet, waiting for the lock |
+
+Written meanwhile, not part of the early check and not tested yet: the server and stylesheet part of point 3 (one migration: `users.contrast` is empty until the person has chosen; its backfill, tried in a transaction undone after, emptied 43 of 44 people and kept the one who had chosen) and a guard for links pressed with no signal, both outside `components/shell`.
 
 #### Assumptions
 - Actions keep the parameter name `idempotencyKey`, though it may now hold the key with the companies: a new name would touch 40 files for nothing a reader gains.
