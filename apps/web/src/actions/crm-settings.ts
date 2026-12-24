@@ -62,41 +62,35 @@ export interface PipelinesView {
 }
 
 /** The pipelines with the leads each stage holds, of the companies in view. */
-function readPipelines(
-  name: string,
+async function readPipelines(
+  context: Parameters<typeof openLeadsByStage>[0],
   states: readonly OpportunityState[],
-): Promise<ActionResult<PipelinesView>> {
-  return toResult(name, async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    const readsLeads = hasGrant(principal.permissions, 'crm.lead.read', 'own');
-    return executeQuery(
-      principal,
-      { requestId },
-      async (context) => {
-        const pipelines = await listPipelineSettings(context);
-        const pipelineIds = pipelines.map((p) => p.pipeline.id);
-        const held = readsLeads
-          ? await openLeadsByStage(context, { pipelineIds, states })
-          : undefined;
-        const leads: Record<string, number> = {};
-        for (const { stageId, leads: count } of held ?? []) {
-          leads[stageId] = (leads[stageId] ?? 0) + count;
-        }
-        return {
-          pipelines,
-          leads: held === undefined ? null : leads,
-          coversAll: await requestCoversAllCompanies(context),
-        };
-      },
-      { name },
-    );
-  });
+): Promise<PipelinesView> {
+  const pipelines = await listPipelineSettings(context);
+  const leads: Record<string, number> = {};
+  const readsLeads = hasGrant(context.principal.permissions, 'crm.lead.read', 'own');
+  if (readsLeads) {
+    const pipelineIds = pipelines.map((p) => p.pipeline.id);
+    for (const held of await openLeadsByStage(context, { pipelineIds, states })) {
+      leads[held.stageId] = (leads[held.stageId] ?? 0) + held.leads;
+    }
+  }
+  return {
+    pipelines,
+    leads: readsLeads ? leads : null,
+    coversAll: await requestCoversAllCompanies(context),
+  };
 }
 
 /** Settings › Pipelines and stages: every pipeline with its open leads. */
 export async function pipelineSettings(): Promise<ActionResult<PipelinesView>> {
-  return readPipelines('pipelineSettings', ['open']);
+  return toResult('pipelineSettings', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (context) => readPipelines(context, ['open']), {
+      name: 'pipelineSettings',
+    });
+  });
 }
 
 /**
@@ -104,7 +98,16 @@ export async function pipelineSettings(): Promise<ActionResult<PipelinesView>> {
  * a stage that holds one cannot be removed either.
  */
 export async function pipelinesToChange(): Promise<ActionResult<PipelinesView>> {
-  return readPipelines('pipelinesToChange', ['open', 'nurture']);
+  return toResult('pipelinesToChange', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => readPipelines(context, ['open', 'nurture']),
+      { name: 'pipelinesToChange' },
+    );
+  });
 }
 
 export interface ScoreView {

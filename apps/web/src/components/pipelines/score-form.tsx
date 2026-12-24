@@ -297,11 +297,7 @@ function RuleRow({
         <p className="text-text-muted">{t('sizeNotRecorded')}</p>
       ) : null}
       <div className="flex justify-end">
-        <Button
-          variant="ghost"
-          aria-label={t('removeLabel', { name: legend })}
-          onClick={onRemove}
-        >
+        <Button variant="ghost" aria-label={t('removeLabel', { name: legend })} onClick={onRemove}>
           {t('remove')}
         </Button>
       </div>

@@ -53,9 +53,9 @@ export function useSettingForm<F>({
     },
     changes,
     question: guard.question,
-    saved: (sent, stored, message, { onto = (typed) => typed, to = back } = {}) => {
+    saved: (sent, stored, message, { onto, to = back } = {}) => {
       const same = now.current === sent;
-      const form = same ? stored : onto(now.current);
+      const form = same ? stored : (onto?.(now.current) ?? now.current);
       now.current = form;
       setState({ form, saved: stored });
       toast.success(message);

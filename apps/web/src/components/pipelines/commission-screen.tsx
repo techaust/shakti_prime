@@ -79,11 +79,7 @@ export function CommissionScreen({
     >
       {note}
       {rules.length === 0 ? (
-        <EmptyState
-          title={t('commissionNone')}
-          message={t('commissionEmpty')}
-          action={addButton}
-        />
+        <EmptyState title={t('commissionNone')} message={t('commissionEmpty')} action={addButton} />
       ) : (
         <PlainTable<CommissionRuleRowDto>
           caption={t('commission')}

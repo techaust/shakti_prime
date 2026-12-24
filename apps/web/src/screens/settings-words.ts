@@ -6,7 +6,10 @@ export function inSentence(name: string): string {
 }
 
 /** Names as one phrase that begins a line: "Village, pump depth and PIN code". */
-export function listed(names: readonly string[], type: Intl.ListFormatType = 'conjunction'): string {
+export function listed(
+  names: readonly string[],
+  type: Intl.ListFormatType = 'conjunction',
+): string {
   const text = new Intl.ListFormat('en-GB', { type }).format(names.map(inSentence));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

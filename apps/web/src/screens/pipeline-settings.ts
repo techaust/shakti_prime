@@ -77,9 +77,7 @@ export function rowsChanged<T extends { rowId: string }>(
       .filter((r) => after.has(r.rowId))
       .map((r) => r.rowId)
       .join();
-  return (
-    now.length - kept.length + (saved.length - kept.length) + changed.length + (moved ? 1 : 0)
-  );
+  return now.length - kept.length + (saved.length - kept.length) + changed.length + (moved ? 1 : 0);
 }
 
 // --- Pipelines and stages --------------------------------------------------------------------
@@ -158,13 +156,13 @@ export function stageStays(
   index: number,
   /** Leads by stage id, the ones to follow up later too; null when they cannot be read. */
   leads: Readonly<Record<string, number>> | null,
-): { reason: 'kept' | 'first' } | { reason: 'leads'; count: number } | undefined {
+): { because: 'kept' | 'first' } | { because: 'leads'; count: number } | undefined {
   if (stage.id === null) return undefined;
   const kept: readonly string[] = PROTECTED_STAGE_KEYS;
-  if (stage.key !== null && kept.includes(stage.key)) return { reason: 'kept' };
-  if (index === 0) return { reason: 'first' };
+  if (stage.key !== null && kept.includes(stage.key)) return { because: 'kept' };
+  if (index === 0) return { because: 'first' };
   const count = leads?.[stage.id] ?? 0;
-  return count === 0 ? undefined : { reason: 'leads', count };
+  return count === 0 ? undefined : { because: 'leads', count };
 }
 
 /** The form with the stage at `index` taken out: a new one is gone, another goes with Save. */
@@ -253,7 +251,9 @@ export function savePipelineInput(
       firstContactSlaMinutes: wholeOrEmpty(form.firstContactSlaMinutes),
       stages: [
         ...form.stages.map(kept),
-        ...form.removed.flatMap((s) => (s.id === null ? [] : [{ removed: true as const, id: s.id }])),
+        ...form.removed.flatMap((s) =>
+          s.id === null ? [] : [{ removed: true as const, id: s.id }],
+        ),
         ...form.closing.map(kept),
       ],
     },
@@ -262,10 +262,7 @@ export function savePipelineInput(
 }
 
 /** The form as it was stored: each row keeps its place on the page, and a new stage has its id. */
-export function savedPipelineForm(
-  sent: PipelineForm,
-  view: PipelineSettingsViewDto,
-): PipelineForm {
+export function savedPipelineForm(sent: PipelineForm, view: PipelineSettingsViewDto): PipelineForm {
   const rows = [...sent.stages, ...sent.closing];
   const stored = pipelineForm(view);
   const named = (list: StageDraft[], from: number) =>
@@ -301,8 +298,7 @@ export function pipelineLabels<
   /** The words for one company's own: "Farmer pumps, RCREF". */
   ownName: (line: string, entityId: number) => string,
 ): { pipeline: P; label: string }[] {
-  const place = (p: P) =>
-    (p.entityId === null ? 0 : SEGMENTS.length) + SEGMENTS.indexOf(p.segment);
+  const place = (p: P) => (p.entityId === null ? 0 : SEGMENTS.length) + SEGMENTS.indexOf(p.segment);
   const named = [...pipelines]
     .sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name, 'en'))
     .map((pipeline) => {

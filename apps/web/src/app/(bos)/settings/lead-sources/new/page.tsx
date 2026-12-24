@@ -33,11 +33,7 @@ export default async function NewLeadSourcePage({
   const options = await leadFormOptions();
   if (!options.ok) {
     return (
-      <Page
-        title={t('addSource')}
-        back={{ href: back as Route, label: t('title') }}
-        width="form"
-      >
+      <Page title={t('addSource')} back={{ href: back as Route, label: t('title') }} width="form">
         <ReadFailed failure={firstFailure(options)} />
       </Page>
     );

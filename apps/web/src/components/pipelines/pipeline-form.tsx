@@ -214,9 +214,9 @@ export function PipelineForm({
                   </p>
                   {stays === undefined ? null : (
                     <p className="text-text-subtle">
-                      {stays.reason === 'leads'
+                      {stays.because === 'leads'
                         ? t('stays.leads', { count: stays.count })
-                        : t(`stays.${stays.reason}`)}
+                        : t(`stays.${stays.because}`)}
                     </p>
                   )}
                 </div>

@@ -30,9 +30,7 @@ export function CallResultsTable({ results }: { results: readonly DispositionDto
         {
           id: 'next',
           header: t('outcomeNext'),
-          cell: (r) => (
-            <span className="text-text-muted">{t(`nextAction.${r.nextAction}`)}</span>
-          ),
+          cell: (r) => <span className="text-text-muted">{t(`nextAction.${r.nextAction}`)}</span>,
         },
       ]}
     />
