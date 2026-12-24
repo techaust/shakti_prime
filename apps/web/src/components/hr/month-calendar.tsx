@@ -92,7 +92,7 @@ export function MonthCalendar({
   }
 
   return (
-    <table ref={table} className="w-full table-fixed border-separate border-spacing-1">
+    <table ref={table} className="w-full table-fixed border-separate border-spacing-[4px]">
       <caption className="sr-only">{label}</caption>
       <thead>
         <tr>

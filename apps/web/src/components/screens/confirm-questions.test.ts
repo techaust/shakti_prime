@@ -86,6 +86,9 @@ describe('how a question reaches the screen', () => {
     'finance/tally-record-questions.tsx',
     'finance/claim-questions.tsx',
     'finance/month-payments.tsx',
+    'my-work/take-back.tsx',
+    'hr/attendance-questions.tsx',
+    'hr/leave-questions.tsx',
     'tally/mark-removed.tsx',
   ])('%s asks with the question of the kit, which fetches itself in its place', (path) => {
     const text = source(path);
@@ -96,7 +99,7 @@ describe('how a question reaches the screen', () => {
 
   it('the question before leaving a claim comes as the form opens, so it asks with no signal', () => {
     const editor = source('expenses/claim-editor.tsx');
-    expect(editor).toContain('const guard = useLeaveGuard(unsaved);');
+    expect(editor).toContain('const guard = useLeaveGuard(changes > 0);');
     expect(editor).toContain('{guard.question}');
     expect(editor).not.toContain('next/dynamic');
     // Fetched by the guard in an effect of its own, which waits for nothing to be unsaved or asked.

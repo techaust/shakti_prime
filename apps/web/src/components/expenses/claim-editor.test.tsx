@@ -10,6 +10,15 @@ import type { Editing } from './claim-lines';
 // point 3): the sentence stands at that spend, the focus goes there, and that spend alone no
 // longer says its receipt is saved. The spend is known by itself, not by its place in the form.
 
+// The browser's own, which the page's header measures itself with and jsdom has not.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
+
 const actions = vi.hoisted(() => ({
   createExpenseClaim: vi.fn(),
   updateExpenseClaim: vi.fn(),
@@ -254,6 +263,7 @@ describe('a claim that cannot be saved', () => {
     expect(window.location.pathname).toBe(`/my-work/claims/${copy.id}`);
     expect(router.push).not.toHaveBeenCalled();
     await save();
+    await settled();
     expect(actions.updateExpenseClaim).toHaveBeenCalledOnce();
     expect(create.action).toHaveBeenCalledOnce();
   });

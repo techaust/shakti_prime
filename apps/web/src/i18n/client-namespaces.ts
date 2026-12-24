@@ -93,7 +93,6 @@ export const CLIENT_SCOPES = {
   // HR3: the incentive statements and rules.
   '/hr': [
     'common',
-    'files',
     'hr',
     'incentives',
     'leaveToDecide',
@@ -151,6 +150,8 @@ export const CLIENT_SCOPES = {
   // FN5: the expense claims, their payments and the months' names.
   // The month's stock form counts what is not saved and asks before it is left; a claim's receipts
   // open larger.
+  // One page, which leads on to My work.
+  '/expenses': [],
   '/finance': [
     'collections',
     'common',

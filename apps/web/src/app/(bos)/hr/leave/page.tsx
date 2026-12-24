@@ -1,7 +1,7 @@
 import { EmptyState, Skeleton } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { getLeaveScreen } from '../../../../actions/hr';
 import { ListPlace } from '../../../../components/finance/list-place';
@@ -33,12 +33,9 @@ export default async function LeaveToDecidePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const screen = await screenAccess();
-  const required = navRequires('hr-leave');
-  if (![required].flat().every((g) => g === undefined || screen.can(g.key, g.scope))) {
-    if (screen.can('hr.leave.request', 'own')) redirect(MY_LEAVE_HREF);
-    notFound();
-  }
+  const { can } = await screenAccess();
+  if (!can('hr.leave.approve', 'team') && can('hr.leave.request', 'own')) redirect(MY_LEAVE_HREF);
+  const screen = await screenAccess(navRequires('hr-leave'));
   const query = await searchParams;
   const { entityId, choice } = moneyCompany(screen, query.company);
   const [t, read] = await Promise.all([getTranslations('leaveToDecide'), getLeaveScreen()]);
