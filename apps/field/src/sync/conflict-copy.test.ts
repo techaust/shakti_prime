@@ -33,11 +33,23 @@ describe('the conflict reasons', () => {
 
   it('names every key the conflict screen can show from the catalogue', () => {
     const keys: MessageKey[] = [];
-    for (const name of ['projects.milestone.complete', 'crm.site.upsert', 'other.command.name']) {
+    for (const name of [
+      'projects.milestone.complete',
+      'crm.site.upsert',
+      'hr.attendance.check_in',
+      'finance.expense.claim.create',
+      'finance.expense.claim.submit',
+      'other.command.name',
+    ]) {
       for (const [status, reason] of [
         ['conflict', 'state_changed'],
         ['conflict', 'field_newer_on_server'],
         ['rejected', 'forbidden'],
+        ['rejected', 'own_employee_missing'],
+        ['rejected', 'attendance_visit_missing'],
+        ['rejected', 'attendance_selfie_missing'],
+        ['rejected', 'expense_receipt_missing'],
+        ['rejected', 'expense_project_missing'],
         ['rejected', 'something_new'],
       ] as const) {
         const view = describeConflict({

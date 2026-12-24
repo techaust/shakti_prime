@@ -606,7 +606,20 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
         invoiceNo: null,
       },
       canRelease: false,
+      // Confirming it now would only hold it again.
+      canConfirm: false,
     });
+    const read = (who: Principal) =>
+      asPrincipal(who, (context) =>
+        getSalesOrder(context, { entityId: E, orderId: second.id }),
+      ).then((o) => ({
+        held: o.creditHold !== null,
+        canConfirm: o.canConfirm,
+        canRelease: o.canRelease,
+      }));
+    expect(await read(lc)).toEqual({ held: true, canConfirm: false, canRelease: false });
+    expect(await read(exec)).toEqual({ held: true, canConfirm: false, canRelease: true });
+    expect(await read(accounts)).toEqual({ held: true, canConfirm: false, canRelease: false });
     const events = await eventsOf(second.id);
     expect(events.at(-1)).toEqual({
       type: 'sales.order.credit_held',
@@ -622,6 +635,18 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
       oldestUnpaidInvoiceNo: null,
       asOf: today(),
     });
+    // What the hold waited for is in: Confirm is offered again, to those who may confirm it. A
+    // person whose reading is wider than what they may confirm reads the order without it.
+    expect(await read(lc)).toEqual({ held: true, canConfirm: true, canRelease: false });
+    expect(await read(accounts)).toEqual({ held: true, canConfirm: false, canRelease: false });
+    const wideReader: Principal = {
+      ...otherLc,
+      permissions: [
+        ...otherLc.permissions.filter((g) => g.key !== 'crm.account.read'),
+        { key: 'crm.account.read', scope: 'entity' },
+      ],
+    };
+    expect(await read(wideReader)).toEqual({ held: true, canConfirm: false, canRelease: false });
     const passed = await run<ConfirmSalesOrderDto>(lc, confirmSalesOrder, {
       entityId: E,
       orderId: second.id,

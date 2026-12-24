@@ -29,7 +29,7 @@ export interface QuoteSizingContext {
 }
 
 /** The kind of sizing a segment's quote relies on; the others rely on none. */
-const SIZED_KIND: Partial<Record<Segment, SizingKind>> = {
+export const SIZED_KIND: Partial<Record<Segment, SizingKind>> = {
   farmer_pumps: 'pump',
   residential_rooftop: 'rooftop',
 };

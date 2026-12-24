@@ -1,4 +1,5 @@
 import {
+  HIDDEN_AMOUNT,
   // DP1 privacy rights
   PRIVACY_ERASED_RECORDS as CONTRACT_PRIVACY_ERASED_RECORDS,
   PRIVACY_EXPORT_SECTIONS as CONTRACT_PRIVACY_EXPORT_SECTIONS,
@@ -111,7 +112,9 @@ import {
   WhatsAppMessageDirectionSchema,
   WhatsAppMessageKindSchema,
   WhatsAppMessageStatusSchema,
+  WhatsAppTemplateButtonSchema,
   WhatsAppTemplateCategorySchema,
+  WhatsAppTemplateHeaderSchema,
   WhatsAppTemplatePurposeSchema,
   WhatsAppMilestoneSchema,
   WHATSAPP_LIVE_MILESTONES,
@@ -124,10 +127,12 @@ import {
   COPILOT_NOTE_KINDS,
   COPILOT_OUTCOME_AGREEMENTS,
   COPILOT_TEMPLATE_OCCASIONS,
+  CALL_TRANSCRIPT_FAILURES,
   PROVIDER_CALL_STATUSES,
   INBOUND_CALL_SERIES,
   VOICE_SESSION_MODES,
   VOICE_DATA_TOPIC,
+  VOICE_FAULTS,
   VOICE_STATES,
   VOICE_END_REASONS,
   ASK_SOURCE_KINDS,
@@ -172,6 +177,7 @@ import {
   PRICE_SORT_COLUMNS as CONTRACT_PRICE_SORT_COLUMNS,
   SavedViewScreenSchema,
   QUOTE_MAX_QTY as CONTRACT_QUOTE_MAX_QTY,
+  SEARCH_MAX_CHARS as CONTRACT_SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS as CONTRACT_SEARCH_MIN_CHARS,
   SegmentSchema,
   SessionRevokeReasonSchema,
@@ -274,6 +280,7 @@ import {
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
+  CLICK_TO_DIAL_FLAG as contractClickToDialFlag,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -309,9 +316,13 @@ import {
   MESSAGING_REFUSALS,
   WHATSAPP_HANDOFF_REASONS,
   WHATSAPP_MESSAGE_DIRECTIONS,
+  CLICK_TO_DIAL_FLAG,
   WHATSAPP_MESSAGE_KINDS,
+  WHATSAPP_BUTTON_KINDS,
+  HIDDEN_AMOUNT_MARK,
   WHATSAPP_MESSAGE_STATUSES,
   WHATSAPP_TEMPLATE_CATEGORIES,
+  WHATSAPP_TEMPLATE_HEADERS,
   WHATSAPP_TEMPLATE_PURPOSES,
   WHATSAPP_TEMPLATE_STATUSES,
   WHATSAPP_THREAD_HANDLERS,
@@ -322,6 +333,7 @@ import {
   INGEST_SOURCE_PROVIDERS,
   LEAD_QUALIFICATION_FACTS,
   CALL_PURPOSE_VALUES,
+  CALL_TRANSCRIPT_FAILURE_VALUES,
   PROVIDER_CALL_STATUS_VALUES,
   COPILOT_FACT_VALUES,
   COPILOT_NOTE_KIND_VALUES,
@@ -365,6 +377,7 @@ import {
   SAVED_VIEW_SCREENS,
   SCOPE_VALUES,
   QUOTE_MAX_QTY,
+  SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   SEGMENTS,
   SESSION_REVOKE_REASONS,
@@ -563,6 +576,7 @@ import {
 import {
   ASK_SOURCE_KIND_VALUES,
   VOICE_END_REASON_VALUES,
+  VOICE_FAULT_VALUES,
   VOICE_STATE_VALUES,
   VOICE_TOPIC,
 } from './voice-values';
@@ -634,10 +648,14 @@ describe('the contract values copied for the browser', () => {
     expect(WHATSAPP_THREAD_HANDLERS).toEqual(WhatsAppThreadHandlerSchema.options);
     expect(WHATSAPP_HANDOFF_REASONS).toEqual(WhatsAppHandoffReasonSchema.options);
     expect(WHATSAPP_MESSAGE_DIRECTIONS).toEqual(WhatsAppMessageDirectionSchema.options);
+    expect(CLICK_TO_DIAL_FLAG).toBe(contractClickToDialFlag);
     expect(WHATSAPP_MESSAGE_KINDS).toEqual(WhatsAppMessageKindSchema.options);
     expect(WHATSAPP_MESSAGE_STATUSES).toEqual(WhatsAppMessageStatusSchema.options);
     expect(WHATSAPP_TEMPLATE_CATEGORIES).toEqual(WhatsAppTemplateCategorySchema.options);
     expect(WHATSAPP_TEMPLATE_STATUSES).toEqual(WhatsAppTemplateStatusSchema.options);
+    expect(WHATSAPP_TEMPLATE_HEADERS).toEqual(WhatsAppTemplateHeaderSchema.options);
+    expect(WHATSAPP_BUTTON_KINDS).toEqual(WhatsAppTemplateButtonSchema.shape.kind.options);
+    expect(HIDDEN_AMOUNT_MARK).toBe(HIDDEN_AMOUNT);
     expect(WHATSAPP_TEMPLATE_PURPOSES).toEqual(WhatsAppTemplatePurposeSchema.options);
     expect(WHATSAPP_MILESTONES).toEqual(WhatsAppMilestoneSchema.options);
     expect(Object.keys(WHATSAPP_LIVE_MILESTONE_VALUES)).toEqual([...WHATSAPP_LIVE_MILESTONES]);
@@ -659,10 +677,12 @@ describe('the contract values copied for the browser', () => {
     expect(COPILOT_FACT_VALUES).toEqual(COPILOT_FACTS);
     expect(COPILOT_OUTCOME_AGREEMENT_VALUES).toEqual(COPILOT_OUTCOME_AGREEMENTS);
     expect(PROVIDER_CALL_STATUS_VALUES).toEqual(PROVIDER_CALL_STATUSES);
+    expect(CALL_TRANSCRIPT_FAILURE_VALUES).toEqual(CALL_TRANSCRIPT_FAILURES);
     expect(INBOUND_CALL_SERIES_VALUES).toEqual(INBOUND_CALL_SERIES);
     expect(VOICE_SESSION_MODE_VALUES).toEqual(VOICE_SESSION_MODES);
     expect(VOICE_TOPIC).toBe(VOICE_DATA_TOPIC);
     expect(VOICE_STATE_VALUES).toEqual(VOICE_STATES);
+    expect(VOICE_FAULT_VALUES).toEqual(VOICE_FAULTS);
     expect(VOICE_END_REASON_VALUES).toEqual(VOICE_END_REASONS);
     expect(ASK_SOURCE_KIND_VALUES).toEqual(ASK_SOURCE_KINDS);
     expect(CONSENT_PURPOSES).toEqual(ConsentPurposeSchema.options);
@@ -850,6 +870,7 @@ describe('the contract values copied for the browser', () => {
     );
     expect(PASSWORD_MIN_LENGTH).toBe(CONTRACT_PASSWORD_MIN_LENGTH);
     expect(SEARCH_MIN_CHARS).toBe(CONTRACT_SEARCH_MIN_CHARS);
+    expect(SEARCH_MAX_CHARS).toBe(CONTRACT_SEARCH_MAX_CHARS);
     expect(QUOTE_MAX_QTY).toBe(CONTRACT_QUOTE_MAX_QTY);
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
     expect(SCOPE_VALUES).toEqual(SCOPES);

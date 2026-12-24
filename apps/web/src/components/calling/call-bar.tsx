@@ -29,6 +29,8 @@ export interface DialledCall {
 
 type Refusals = Extract<DialOutcomeDto, { kind: 'refused' }>['refusals'];
 
+/** How long after a failed ask the bar asks again whether Call is offered. */
+export const READY_RETRY_MS = 20_000;
 /** How often the bar reads the call again while the provider reports it. */
 const POLL_MS = 2_000;
 /**
@@ -55,6 +57,32 @@ const TONE: Record<ProviderCallDto['status'], StatusTone> = {
   failed: 'danger',
   canceled: 'warning',
 };
+
+/** The calls the bar holds until each is saved: every lead's last one, by the lead. */
+export type HeldCalls = Readonly<Partial<Record<string, ProviderCallDto>>>;
+
+/** The calls held once `call` is placed: in place of its own lead's last, beside the others'. */
+export function withPlaced(held: HeldCalls, call: ProviderCallDto): HeldCalls {
+  return { ...held, [call.opportunityId]: call };
+}
+
+/**
+ * The calls held once a call is read again. The answer counts only for a call the bar still holds:
+ * one that comes late never takes the place of a call placed since.
+ */
+export function withReread(held: HeldCalls, call: ProviderCallDto): HeldCalls {
+  return held[call.opportunityId]?.id === call.id ? withPlaced(held, call) : held;
+}
+
+/** The open lead's call, unless its log is saved. */
+export function shownCall(
+  held: HeldCalls,
+  opportunityId: string,
+  saved: readonly string[],
+): ProviderCallDto | undefined {
+  const call = held[opportunityId];
+  return call === undefined || saved.includes(call.id) ? undefined : call;
+}
 
 /** `m:ss` of a count of seconds. */
 export function clock(seconds: number): string {
@@ -93,52 +121,90 @@ export function elapsedSeconds(call: ProviderCallDto, now: number): number {
 }
 
 /**
+ * In the bar's place where an Executive turned calling from the screen off. How to dial by hand is
+ * said only where the call's plan allows the call: a rule that stops a call stops one by hand too.
+ */
+export function CallingOff({ allowed }: { allowed: boolean }) {
+  const t = useTranslations('calling.bar');
+  return (
+    <p className="border-border border-t pt-3 text-sm" data-testid="call-bar-off">
+      {t('turnedOff')}
+      {allowed ? ` ${t('dialByHand')}` : null}
+    </p>
+  );
+}
+
+/**
  * The call bar (docs/03-roadmap-appendix/phase2.md §6.3, PRD TEL-01): Call from screen, with `C`
  * where the workspace gives the key, which has the provider ring the caller's own phone and then
  * the customer's from the company's number; then the call as the provider reports it (ringing, on
  * the line, ended) with its time. It is offered only where the runtime has a provider and the
  * lead's company has a calling number, and asks the caller to add their own phone first; the
- * manual flow beside it stays for every other case. A refused dial lists every rule it broke.
- * `onCall` hands the call to the workspace, whose log of it takes the provider call's start and
- * length; once that log is saved the workspace mounts the bar afresh (a new `key`), so the next
- * call on the lead starts from Call again.
+ * manual flow beside it stays for every other case, and a company whose calling from the screen an
+ * Executive turned off says so in the bar's place (`CallingOff`). A refused dial lists every rule
+ * it broke. The bar holds each lead's call until it is saved, and `onCall` hands the open lead's to
+ * the workspace, whose log of it takes the provider call's start and length. Once that log is saved
+ * the workspace names the call in `saved`, so the next call on the lead starts from Call again.
  */
 export function CallBar({
   lead,
+  allowed,
   dialKey = false,
+  saved,
+  leaving,
   onCall,
 }: {
   lead: CallLeadDto;
+  /** The call's plan was read, and every calling rule is met. */
+  allowed: boolean;
   /** Whether `C` dials (the Cold Caller workspace; Converting keeps `C` for a callback). */
-  dialKey?: boolean;
+  dialKey?: boolean | undefined;
+  /** The provider calls whose log is saved: none of them is shown or handed over again. */
+  saved: readonly string[];
+  /** Another lead is on its way: Call waits, so it never rings the customer being left. */
+  leaving: boolean;
   onCall: (call: DialledCall | undefined) => void;
 }) {
   const t = useTranslations('calling.bar');
   const refusalT = useTranslations('calling.plan.refusal');
   const keys = useTranslations('calling.keys');
   const ready = useQuery<DialReadinessDto>();
-  const dial = useQuery<DialOutcomeDto>();
+  const dial = useQuery<DialOutcomeDto>(lead.opportunityId);
   const [readiness, setReadiness] = useState<{ entityId: number; dto: DialReadinessDto }>();
-  const [call, setCall] = useState<ProviderCallDto>();
+  const [held, setHeld] = useState<HeldCalls>({});
   const [refusals, setRefusals] = useState<{ lead: string; reasons: Refusals }>();
   // The server's clock, which the call's times are on: the browser's plus the dial's offset.
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
   const { entityId, opportunityId } = lead;
+  // Whether Call is offered is asked once a company. An ask that failed is made again after a pause,
+  // or when another lead opens, never at once: offline it would go on without end.
+  const { load: ask, failure: notAnswered } = ready;
+  const [askAgain, setAskAgain] = useState(0);
+  const known = readiness?.entityId === entityId;
   useEffect(() => {
-    if (readiness?.entityId === entityId) return;
-    ready.load(
+    if (known) return;
+    ask(
       () => dialReadiness({ entityId }),
       (dto) => {
         setReadiness({ entityId, dto });
       },
     );
-  }, [entityId, readiness?.entityId, ready]);
+  }, [entityId, opportunityId, known, ask, askAgain]);
+  useEffect(() => {
+    if (notAnswered === undefined) return;
+    const timer = setTimeout(() => {
+      setAskAgain((n) => n + 1);
+    }, READY_RETRY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [notAnswered]);
 
-  // Another lead opened: its bar starts empty, since the call and the refusals shown are only
-  // ever the open lead's, and the workspace keeps a call only for the lead it was placed on.
-  const shown = call?.opportunityId === opportunityId ? call : undefined;
+  // Another lead opened: the bar shows that lead's own call, if it holds one, since the call and
+  // the refusals shown are only ever the open lead's.
+  const shown = shownCall(held, opportunityId, saved);
   const live = shown !== undefined && !ENDS.has(shown.status);
 
   // The provider's reports reach the call on the server; the bar reads it again while it runs.
@@ -148,7 +214,10 @@ export function CallBar({
     const timer = setTimeout(() => {
       void providerCallStatus({ entityId: shown.entityId, providerCallId: shown.id }).then(
         (result) => {
-          if (result.ok) setCall(result.data);
+          if (result.ok) {
+            const read = result.data;
+            setHeld((calls) => withReread(calls, read));
+          }
         },
       );
     }, POLL_MS);
@@ -179,7 +248,7 @@ export function CallBar({
     ok !== undefined && ok.available && lead.phoneLast4 !== null && !lead.consentWithdrawn;
 
   const press = useCallback(() => {
-    if (!offered || !ok.dialPhoneSet || live || dial.pending) return;
+    if (!offered || !ok.dialPhoneSet || live || leaving || dial.pending) return;
     setRefusals(undefined);
     // The dial leaves now: the server's start of the call is set against this moment.
     const sentAt = Date.now();
@@ -190,13 +259,13 @@ export function CallBar({
           const ahead = serverClockOffset(outcome.call.startedAt, sentAt);
           setOffset(ahead);
           setNow(Date.now() + ahead);
-          setCall(outcome.call);
+          setHeld((calls) => withPlaced(calls, outcome.call));
         } else {
           setRefusals({ lead: opportunityId, reasons: outcome.refusals });
         }
       },
     );
-  }, [offered, ok, live, dial, entityId, opportunityId]);
+  }, [offered, ok, live, leaving, dial, entityId, opportunityId]);
 
   useEffect(() => {
     if (!dialKey) return;
@@ -214,6 +283,9 @@ export function CallBar({
     };
   }, [dialKey, press]);
 
+  if (ok?.switchedOff === true && lead.phoneLast4 !== null && !lead.consentWithdrawn) {
+    return <CallingOff allowed={allowed} />;
+  }
   if (!offered) return null;
   const refused: Refusals | [] = refusals?.lead === opportunityId ? refusals.reasons : [];
 
@@ -234,7 +306,7 @@ export function CallBar({
       </p>
       {ok.dialPhoneSet ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="sm" pending={dial.pending} disabled={live} onClick={press}>
+          <Button size="sm" pending={dial.pending} disabled={live || leaving} onClick={press}>
             {t('dial')}
             {dialKey ? <Key>{keys('callFromScreen')}</Key> : null}
           </Button>

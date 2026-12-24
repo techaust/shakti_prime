@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { BoardGrid } from './board-grid';
 import { ConflictList } from './conflict-list';
+import { ProjectVisits } from '../projects/project-visits';
 import { QueuePanel } from './queue-panel';
 
 vi.mock('../../actions/schedule', () => ({}));
@@ -28,6 +29,7 @@ const slot: BoardSlotDto = {
   id: '01990000-0000-7000-8000-00000000c503',
   projectId: '01990000-0000-7000-8000-00000000c504',
   milestoneId: '01990000-0000-7000-8000-00000000c505',
+  subsidyStage: null,
   projectNo: 'PRJ/0001',
   stepKey: 'survey',
   stepTitle: null,
@@ -160,6 +162,35 @@ describe('the board grid', () => {
     expect(plain).not.toContain('Proposed by the Project Orchestrator');
   });
 
+  it('marks the days of an approved leave, and not the day whose midnight ends it', () => {
+    const html = render(
+      <BoardGrid
+        board={{
+          ...board,
+          firstDay: '2036-04-07',
+          slots: [],
+          away: [
+            {
+              id: OTHER_SLOT,
+              personId: ENGINEER,
+              // 07-04-2036 to 08-04-2036: midnight to midnight in India.
+              startsAt: '2036-04-06T18:30:00.000Z',
+              endsAt: '2036-04-08T18:30:00.000Z',
+              kind: 'leave',
+              ownCompany: true,
+            },
+          ],
+        }}
+        columns={['2036-04-07', '2036-04-08', '2036-04-09', '2036-04-10']}
+        columnLabel={(c) => c}
+        range="week"
+        onOpen={() => undefined}
+        onDrop={() => undefined}
+      />,
+    );
+    expect(html.match(/>Away</g)).toHaveLength(2);
+  });
+
   it('says so when the company has no engineers', () => {
     const html = render(
       <BoardGrid
@@ -186,6 +217,7 @@ describe('the queue', () => {
               projectId: slot.projectId,
               projectNo: 'PRJ/0001',
               milestoneId: slot.milestoneId,
+              subsidyStage: null,
               stepKey: 'survey',
               stepTitle: null,
               customerName: null,
@@ -200,6 +232,32 @@ describe('the queue', () => {
     expect(html).toContain('aria-label="Book a visit for PRJ/0001"');
     expect(html).toContain('Site survey');
     expect(html).toContain('Customer not shown');
+  });
+
+  it('names the subsidy stage a PM Surya Ghar project waits at, as its Subsidy tab does', () => {
+    const html = render(
+      <QueuePanel
+        entityId={1}
+        queue={{
+          items: [
+            {
+              projectId: slot.projectId,
+              projectNo: 'PRJ/0003',
+              milestoneId: null,
+              subsidyStage: 'qc',
+              stepKey: 'qc',
+              stepTitle: null,
+              customerName: null,
+              village: null,
+              waitingSince: at('2026-11-20T10:00'),
+            },
+          ],
+        }}
+        onBook={() => undefined}
+      />,
+    );
+    expect(html).toContain('aria-label="Book a visit for PRJ/0003"');
+    expect(html).toContain('Quality check');
   });
 });
 
@@ -282,5 +340,112 @@ describe('the clash text of a visit booked from the queue', () => {
       <ConflictList conflicts={[{ ...clash, projectNo: null }]} nameOf={() => 'Ravi Meena'} />,
     );
     expect(unnamed).toContain('Ravi Meena already has a visit at this time.');
+  });
+});
+
+describe('what a project’s page says of its visits', () => {
+  const visit = {
+    id: slot.id,
+    subsidyStage: null,
+    stepKey: 'survey',
+    stepTitle: null,
+    who: 'Ravi',
+    startsAt: slot.startsAt,
+    endsAt: slot.endsAt,
+    state: 'confirmed' as const,
+  };
+  const page = {
+    projectId: slot.projectId,
+    projectNo: slot.projectNo,
+    next: null,
+    passed: [],
+  };
+
+  it('says who comes and when, and that a proposed visit is not booked yet', () => {
+    const html = render(
+      <ProjectVisits
+        visits={{
+          ...page,
+          open: [
+            visit,
+            {
+              ...visit,
+              id: OTHER_SLOT,
+              subsidyStage: 'net_metering',
+              stepKey: 'net_metering',
+              who: null,
+              state: 'proposed',
+            },
+          ],
+          lastDone: null,
+        }}
+      />,
+    );
+    expect(html).toContain(
+      'Site survey: a visit is booked for 02-12-2026, 10:30 to 11:30, with Ravi.',
+    );
+    expect(html).toContain(
+      'Net meter: a visit is proposed for 02-12-2026, 10:30 to 11:30, with someone. It still needs to be confirmed.',
+    );
+    expect(html).not.toContain('No visit is booked.');
+  });
+
+  it('says that none is booked, with the last one done', () => {
+    const none = render(<ProjectVisits visits={{ ...page, open: [], lastDone: null }} />);
+    expect(none).toContain('No visit is booked.');
+    const done = render(
+      <ProjectVisits visits={{ ...page, open: [], lastDone: { ...visit, state: 'done' } }} />,
+    );
+    expect(done).toContain('No visit is booked.');
+    expect(done).toContain(
+      'Site survey: the last visit was on 02-12-2026, 10:30 to 11:30, with Ravi.',
+    );
+  });
+
+  it('says that a visit’s time has passed with nothing recorded, never that it is booked', () => {
+    const html = render(
+      <ProjectVisits
+        visits={{
+          ...page,
+          open: [],
+          passed: [visit, { ...visit, id: OTHER_SLOT, state: 'proposed' }],
+          lastDone: null,
+        }}
+      />,
+    );
+    expect(html).toContain('No visit is booked.');
+    expect(html).toContain(
+      'Site survey: the visit of 02-12-2026, 10:30 to 11:30, with Ravi has passed and is not recorded as done.',
+    );
+    expect(html).toContain(
+      'Site survey: the visit proposed for 02-12-2026, 10:30 to 11:30, with Ravi has passed and was never confirmed.',
+    );
+    expect(html).not.toContain('a visit is booked');
+    expect(html).not.toContain('still needs to be confirmed');
+  });
+
+  it('of an ended project names each visit left booked and where to cancel it, else says nothing', () => {
+    const left = render(
+      <ProjectVisits ended visits={{ ...page, open: [visit], lastDone: null }} />,
+    );
+    expect(left).toContain(
+      'Site survey: a visit is booked for 02-12-2026, 10:30 to 11:30, with Ravi.',
+    );
+    expect(left).toContain(
+      'This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going.',
+    );
+    const two = render(
+      <ProjectVisits
+        ended
+        visits={{ ...page, open: [visit, { ...visit, id: OTHER_SLOT }], lastDone: null }}
+      />,
+    );
+    expect(two).toContain(
+      'This project has ended, but these visits are still on the visit schedule. Cancel them there if nobody is going.',
+    );
+    const none = render(
+      <ProjectVisits ended visits={{ ...page, open: [], lastDone: { ...visit, state: 'done' } }} />,
+    );
+    expect(none).toBe('');
   });
 });

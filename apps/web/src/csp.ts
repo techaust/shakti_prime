@@ -26,8 +26,11 @@ export function sentryIngestOrigin(dsn: string | undefined): string | undefined 
  * may send error reports to Sentry's ingest host only when a DSN names one (`sentryOrigin`).
  * `fileOrigins` adds the origins a page uploads to directly (the environment's file bucket), and
  * plays a recording from (K3's vault recordings and T3's call recordings: each player reads the
- * bucket's signed address). `socketOrigins` adds the Realtime socket the screen-pop listens on
- * when its transport is Realtime (`realtimeConnectOrigins()`, `src/calls/transport.ts`).
+ * bucket's signed address). A page draws pictures from its own address and from that one bucket
+ * alone: a wider source (`https:`, every bucket of S3) would let markup that slipped into a page
+ * send what it reads to somebody else's, in a picture's address. `socketOrigins` adds the
+ * Realtime socket the screen-pop listens on when its transport is Realtime
+ * (`realtimeConnectOrigins()`, `src/calls/transport.ts`).
  */
 export function contentSecurityPolicy(
   nonce: string,
@@ -42,12 +45,13 @@ export function contentSecurityPolicy(
     ...fileOrigins,
     ...socketOrigins,
   ].join(' ');
+  const files = fileOrigins.map((origin) => ` ${origin}`).join('');
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${TURNSTILE}${development ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    `media-src 'self'${fileOrigins.map((origin) => ` ${origin}`).join('')}`,
+    `img-src 'self' data:${files}`,
+    `media-src 'self'${files}`,
     "font-src 'self'",
     // The push service worker (`/push-sw.js`), registered from this site only.
     "worker-src 'self'",

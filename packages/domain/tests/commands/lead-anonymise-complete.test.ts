@@ -51,6 +51,8 @@ afterAll(async () => {
 });
 
 const E = 4;
+// Letters alone: six digits in a row read as a phone number to the Triage agent's output filter,
+// which then refuses the proposal whose note carries the marker.
 const MARK = `zqxc${testTag(8)}`;
 const DIGITS = testPhone();
 
@@ -152,7 +154,11 @@ beforeAll(async () => {
       logger: memoryLogger(),
     },
   );
-  expect(triaged.runs.pipeline?.actionId).toEqual(expect.any(String));
+  // The whole run, so a refused proposal says how it ended.
+  expect(triaged.runs.pipeline).toMatchObject({
+    outcome: 'shadowed',
+    actionId: expect.any(String) as unknown,
+  });
 
   // A colleague's walk-in for the same number: refused as the colleague's customer, then routed
   // to them with a note, as the walk-in form does (`takeEnquiry`).

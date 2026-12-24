@@ -15,6 +15,8 @@ import { PROCUREMENT_IDS } from './procurement';
 type Sql = Parameters<Parameters<typeof asMigrator>[0]>[0];
 
 const SEEDED_AT = '2026-04-01T10:00:00+05:30';
+/** Before every other return, so the oldest is the first of these. */
+const HISTORY_AT = '2026-03-01T10:00:00+05:30';
 
 async function bin(m: Sql, hubId: string, kind: string, code: string, by: string): Promise<string> {
   const [found] = await m<{ id: string }[]>`
@@ -171,7 +173,8 @@ export async function ensureReturnsJourneys(executiveId: string): Promise<void> 
           await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, site_id,
                      delivered_at, warranty_until, created_by)
             values (${serial}, ${e}, ${pump}, ${serialNo}, 'with_customer', ${RETURNS_IDS.account},
-                    ${RETURNS_IDS.site}, now() - interval '1 day', current_date + 730, ${executiveId})`;
+                    ${RETURNS_IDS.site}, now() - interval '1 day',
+                    (now() at time zone 'Asia/Kolkata')::date + 730, ${executiveId})`;
           await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)
             values (${newId()}, ${e}, ${firstDispatch}, ${pumpDl ?? ''}, ${serial}, ${executiveId})`;
         }
@@ -222,6 +225,33 @@ export async function ensureReturnsJourneys(executiveId: string): Promise<void> 
         await tx`insert into goods_receipt_line_rates (receipt_line_id, entity_id, unit_rate)
           values (${receiptLine}, ${e}, 100)`;
       });
+    }
+    await ensureHistory(m, hub.id, executiveId);
+  });
+}
+
+/**
+ * Cancelled returns long past, more than one page of the Returns list, so a journey reaches the
+ * oldest: of a transfer cancelled before it left, which no order or dispatch list shows.
+ */
+async function ensureHistory(m: Sql, hubId: string, by: string): Promise<void> {
+  const e = RETURNS_JOURNEY.entityId;
+  await m.begin(async (tx) => {
+    const [made] = await tx`select 1 from dispatches where id = ${RETURNS_IDS.history}`;
+    if (made !== undefined) return;
+    await tx`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id, to_warehouse_id,
+               state, cancel_reason, created_by, created_at)
+      select ${RETURNS_IDS.history}, ${e},
+             (select coalesce(max(dispatch_no), 0) + 1 from dispatches where entity_id = ${e}),
+             'transfer', ${hubId}, w.id, 'cancelled', 'Not needed', ${by}, ${HISTORY_AT}
+        from warehouses w where w.id <> ${hubId} and w.kind = 'godown' order by w.code limit 1`;
+    for (let n = 0; n < RETURNS_JOURNEY.historyReturns; n += 1) {
+      await tx`insert into stock_returns (id, entity_id, return_no, kind, dispatch_id, warehouse_id, state,
+                 reason, cancel_reason, cancelled_at, created_by, created_at)
+        select ${RETURNS_IDS.historyReturn(n)}, ${e}, coalesce(max(return_no), 0) + 1, 'customer',
+               ${RETURNS_IDS.history}, ${hubId}, 'cancelled', 'Journey return', 'Not needed',
+               ${HISTORY_AT}::timestamptz, ${by}, ${HISTORY_AT}::timestamptz + ${n} * interval '1 minute'
+          from stock_returns where entity_id = ${e}`;
     }
   });
 }

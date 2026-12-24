@@ -1,7 +1,10 @@
 import { DomainError, newId, RouteEnquiryInput, RoutedEnquiryDto } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { holdCustomer } from '../../crm/hold-customer';
 import { transition } from '../../state-machines/define-machine';
 import { inboxItemMachine } from '../../state-machines/machines/inbox-item';
 import { requireEntity } from './opportunity-shared';
@@ -11,6 +14,35 @@ interface Holder {
   owner_id: string;
   team_id: string | null;
   owner_name: string;
+}
+
+/**
+ * The customer the enquiry is about and the colleague who looks after them (`app.enquiry_holder()`),
+ * held until the command commits. One that was being merged into another is looked up again once
+ * the merge is done, so the work goes to whoever looks after the customer now and never onto the
+ * closed one; a known customer that was merged away is not found any more.
+ */
+async function heldCustomer(
+  ctx: CommandContext,
+  input: z.output<typeof RouteEnquiryInput>,
+): Promise<Holder | undefined> {
+  const find = async () => {
+    const [found] = (await ctx.tx.execute(
+      sql`select account_id, owner_id, team_id, owner_name
+            from app.enquiry_holder(${input.entityId}::smallint,
+                                    ${input.existingAccountId ?? null}::uuid,
+                                    ${input.phone ?? null}::text)`,
+    )) as unknown as Holder[];
+    return found;
+  };
+  let holder = await find();
+  let held: string | undefined;
+  while (holder !== undefined && holder.account_id !== held) {
+    held = holder.account_id;
+    await holdCustomer(ctx, held);
+    holder = await find();
+  }
+  return holder;
 }
 
 /**
@@ -55,13 +87,7 @@ export const routeEnquiry = defineCommand({
         reason: 'lead_pipeline_missing',
       });
     }
-    const holders = (await ctx.tx.execute(
-      sql`select account_id, owner_id, team_id, owner_name
-            from app.enquiry_holder(${input.entityId}::smallint,
-                                    ${input.existingAccountId ?? null}::uuid,
-                                    ${input.phone ?? null}::text)`,
-    )) as unknown as Holder[];
-    const holder = holders[0];
+    const holder = await heldCustomer(ctx, input);
     if (holder === undefined) {
       throw new DomainError('not_found', 'no colleague looks after this customer', {
         reason: 'enquiry_holder_missing',
