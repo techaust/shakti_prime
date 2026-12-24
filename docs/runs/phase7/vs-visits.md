@@ -498,6 +498,11 @@ Update mode, in the Linux image, on the code of `627e75dd2` (only journeys, pict
 - `visit-book-free-times`: committed. The free times stand one under the other with the chosen one marked, as drawn, in a narrower column than the drawing's. The score of *Book and move a visit* stays 9.
 - `orchestrator-late-notice`: **put back to `main`'s picture, not committed.** Its words, order and boxes are the same; the edges of its letters differ by a fraction of a pixel, more than the 300 pixels allowed. The run before, on the same notice, left the picture as it was, so it is not this slice's change. What moves the letters was not found: the verify run compares it with `main`'s picture, and may fail on it.
 
+### 24-12-2026, seat 7 (lane 824): desktop dark on the last merge
+The seven specs in update mode, in the Linux image, on a new database and the same code: **45 passed, 2 skipped, none failed.** Eight pictures were written, the same eight that changed in light: `visit-book-free-times`, `schedule-book-clash`, `approvals`, `approvals-paper`, `project-answer`, `project-answer-returned`, `subsidy-steps`, `subsidy-sent-back`. `orchestrator-late-notice` was left as it was. Each was opened beside its light one: the same parts in the same places, the chosen card, the badges and the red band told apart, nothing cut that is whole in light.
+
+**Scores in dark**, as in light: *Book and move a visit* **9** (the browser's own hour box); *Papers and approvals* **8** (`ListFilters` cuts "Papers, approvals and checks", the shell's); the others 9.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
