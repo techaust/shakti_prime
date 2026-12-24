@@ -1,9 +1,10 @@
 'use client';
 
-import type { LeaveRequestState } from '@shakti/contracts';
+import type { LeaveRequestDto, LeaveRequestState } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { LEAVE_REQUEST_STATES } from '../../screens/contract-values';
+import { formatDate } from '../../screens/format';
 
 /** A company a setting or a person belongs to, or the whole group (`id` null). */
 export interface CompanyOption {
@@ -26,6 +27,36 @@ export function useLeaveStateText(): (state: string) => string {
     (LEAVE_REQUEST_STATES as readonly string[]).includes(state)
       ? t(state as LeaveRequestState)
       : state;
+}
+
+/**
+ * How a leave request stands, in words: one never approved was "Taken back", approved leave that
+ * HR ended whole is "Cancelled". Both are stored as `cancelled`.
+ */
+export function useLeaveRequestStateText(): (
+  request: Pick<LeaveRequestDto, 'state' | 'withdrawnAt'>,
+) => string {
+  const t = useTranslations('hr.leaveState');
+  const stateText = useLeaveStateText();
+  return ({ state, withdrawnAt }) =>
+    state === 'cancelled' && withdrawnAt !== null ? t('withdrawn') : stateText(state);
+}
+
+/**
+ * The note shown with a leave, on the person's own list and on their page alike: why HR cancelled
+ * days of it, and to when it was; else what the approver said, else what was asked.
+ */
+export function useLeaveNote(): (
+  request: Pick<
+    LeaveRequestDto,
+    'state' | 'approvedToDate' | 'withdrawReason' | 'decisionNote' | 'note'
+  >,
+) => string {
+  const t = useTranslations('hr');
+  return (r) =>
+    r.state === 'approved' && r.approvedToDate !== null
+      ? t('cutShort', { date: formatDate(r.approvedToDate), reason: r.withdrawReason ?? '' })
+      : (r.withdrawReason ?? r.decisionNote ?? r.note ?? '');
 }
 
 type WeekdayCode = '1' | '2' | '3' | '4' | '5' | '6' | '7';

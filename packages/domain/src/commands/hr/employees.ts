@@ -199,7 +199,11 @@ export const createEmployee = defineCommand({
   },
 });
 
-/** `hr.employee.update`: every field HR keeps, of a person still on the staff. */
+/**
+ * `hr.employee.update`: every field HR keeps, of a person still on the staff. A sign-in linked,
+ * corrected or taken away moves the person's approved leave on the visit schedule
+ * (`hr.employee.sign_in_changed`).
+ */
 export const updateEmployee = defineCommand({
   name: 'hr.employee.update',
   permission: 'hr.employee.write',
@@ -262,6 +266,15 @@ export const updateEmployee = defineCommand({
       before: audited(before),
       after: audited(row),
     });
+    if (row.userId !== before.userId) {
+      ctx.emit({
+        type: 'hr.employee.sign_in_changed',
+        entityId: row.entityId,
+        aggregateType: 'employee',
+        aggregateId: row.id,
+        payload: { employeeId: row.id },
+      });
+    }
     return toEmployeeDto(row);
   },
 });

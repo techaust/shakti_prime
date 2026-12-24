@@ -584,7 +584,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'lead_score_rules', holds: SETTING },
   { table: 'lead_sources', holds: SETTING, checked: { name: 'a lead source’s name' } },
   { table: 'leave_balances', staff: kept('leave', 'staff_records', out('work_record')) },
-  { table: 'leave_requests', staff: kept('leave', 'staff_records', part('leave')) },
+  {
+    table: 'leave_requests',
+    staff: kept('leave', 'staff_records', part('leave'), {
+      note: 'with the day and reason HR cancelled approved leave, and the last day it was approved to',
+    }),
+  },
   { table: 'leave_types', holds: SETTING, checked: { name: 'a kind of leave' } },
   {
     table: 'lenders',

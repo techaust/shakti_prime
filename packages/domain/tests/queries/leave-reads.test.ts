@@ -23,7 +23,12 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { createEmployee, updateEmployee } from '../../src/commands/hr/employees';
-import { adjustLeave, requestLeave } from '../../src/commands/hr/leave';
+import {
+  adjustLeave,
+  approveLeave,
+  requestLeave,
+  withdrawLeave,
+} from '../../src/commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settings';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getLeaveScreen } from '../../src/queries/hr/hr';
@@ -40,6 +45,7 @@ import { readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-read
 const E = 3;
 const OTHER = 4;
 const TAG = testTag(8);
+const KIND = 'Leave kind';
 const NOTE = `private note ${TAG}`;
 
 let hr: Principal;
@@ -125,7 +131,24 @@ const refusal = (p: Promise<unknown>) =>
     },
   );
 
+/**
+ * Removes the leave and the holidays of this file, an earlier run's too: the days are fixed, and a
+ * company's leave of a day is counted whole.
+ */
+async function removeOwn(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const kinds = tx`select id from leave_types where name like ${`${KIND} %`}`;
+      await tx`delete from leave_balances where leave_type_id in (${kinds})`;
+      await tx`delete from leave_requests where leave_type_id in (${kinds})`;
+      await tx`delete from holidays where name like ${`${KIND} %`}`;
+    }),
+  );
+}
+
 beforeAll(async () => {
+  await removeOwn();
   hr = await person('hr_admin', 'Leave HR', [E, OTHER]);
   gm = await person('general_manager', 'Leave GM');
   lead = await person('sales_team_lead', 'Leave Lead');
@@ -136,7 +159,7 @@ beforeAll(async () => {
   fiveDay = await shift('Five days', [6, 7]);
   casual = await run<LeaveTypeDto>(hr, setLeaveType, {
     entityId: E,
-    name: `Leave kind ${TAG}`,
+    name: `${KIND} ${TAG}`,
     daysPerYear: 12,
     carriesForward: false,
     paid: true,
@@ -153,8 +176,8 @@ beforeAll(async () => {
     reason: 'Test grant with half a day',
   });
   // Wednesday 25 December 2041 and Wednesday 1 January 2042.
-  await run(hr, setHoliday, { entityId: E, date: '2041-12-25', name: `Closed ${TAG}` });
-  await run(hr, setHoliday, { entityId: E, date: '2042-01-01', name: `New year ${TAG}` });
+  await run(hr, setHoliday, { entityId: E, date: '2041-12-25', name: `${KIND} closed ${TAG}` });
+  await run(hr, setHoliday, { entityId: E, date: '2042-01-01', name: `${KIND} new year ${TAG}` });
   // Leave in the days asked for below, over February 2041.
   await leave(own, '2041-01-28', '2041-02-05');
   await leave(own, '2041-02-20', '2041-02-20');
@@ -167,7 +190,10 @@ beforeAll(async () => {
   await leave(team, '2041-02-12', '2041-02-12', 'cancelled');
 });
 
-afterAll(closeDb);
+afterAll(async () => {
+  await removeOwn();
+  await closeDb();
+});
 
 describe('readLeavePreview', () => {
   /** Shows the days, then asks for the leave and compares what the command stored. */
@@ -332,7 +358,13 @@ describe('readLeaveAway', () => {
 
   it('leaves out days cut off and days after the person left', async () => {
     const cut = await leave(team, '2041-05-06', '2041-05-10');
-    await asMigrator((m) => m`update leave_requests set to_date = '2041-05-07' where id = ${cut}`);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // As `hr.leave.withdraw` leaves it, which the next case runs itself.
+        await tx`set local session_replication_role = replica`;
+        await tx`update leave_requests set to_date = '2041-05-07' where id = ${cut}`;
+      }),
+    );
     const gone = await staff('Gone', { managerId: leadStaff.id });
     await leave(gone, '2041-05-06', '2041-05-10');
     await leave(gone, '2041-05-20', '2041-05-21');
@@ -344,6 +376,55 @@ describe('readLeaveAway', () => {
       [gone.id, '2041-05-06', '2041-05-08'],
       [team.id, '2041-05-06', '2041-05-07'],
     ]);
+  });
+
+  it('follows leave cut short, then cancelled whole, and the days that came back', async () => {
+    const asked = await run<LeaveRequestDto>(caller, requestLeave, {
+      employeeId: own.id,
+      leaveTypeId: casual.id,
+      fromDate: '2041-07-08',
+      toDate: '2041-07-12',
+    });
+    await run(lead, approveLeave, { id: asked.id });
+    const july = async () => {
+      const seen = await away(lead, '2041-07-01', '2041-07-31');
+      const { balance } = await preview(caller, {
+        employeeId: own.id,
+        leaveTypeId: casual.id,
+        fromDate: '2041-07-22',
+        toDate: '2041-07-22',
+      });
+      return {
+        spans: seen.people.map((p) => [p.employeeId, p.fromDate, p.toDate]),
+        days: seen.days.filter((d) => d.people > 0).length,
+        balance,
+      };
+    };
+    expect(await july()).toEqual({
+      spans: [[own.id, '2041-07-08', '2041-07-12']],
+      days: 5,
+      balance: 5.5,
+    });
+    const reason = 'Test cancel';
+    await run(hr, withdrawLeave, {
+      id: asked.id,
+      lastDayKept: '2041-07-09',
+      seenToDate: '2041-07-12',
+      seenDaysKept: 2,
+      reason,
+    });
+    expect(await july()).toEqual({
+      spans: [[own.id, '2041-07-08', '2041-07-09']],
+      days: 2,
+      balance: 8.5,
+    });
+    await run(hr, withdrawLeave, {
+      id: asked.id,
+      lastDayKept: null,
+      seenToDate: '2041-07-09',
+      reason,
+    });
+    expect(await july()).toEqual({ spans: [], days: 0, balance: 10.5 });
   });
 
   it('is for whoever decides leave, in a company of theirs, a few weeks at a time', async () => {

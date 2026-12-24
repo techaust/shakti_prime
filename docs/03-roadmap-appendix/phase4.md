@@ -108,7 +108,7 @@ The owner decided all twelve on 27-11-2026, each the recommended option (a), and
 
       Any other package asks first.
 
-**Unavailability before leave exists** (J5) is decided by the lead, as engineering: Phase 5 builds leave. Phase 4 adds `unavailability` (person, from, to, kind `leave`, `training` or `other`, recorded by holders of `projects.schedule.write`), which the board's conflict check reads. Phase 5's approved leave writes into it.
+**Unavailability before leave exists** (J5) is decided by the lead, as engineering: Phase 5 builds leave. Phase 4 adds `unavailability` (person, from, to, kind `leave`, `training` or `other`, recorded by holders of `projects.schedule.write`), which the board's conflict check reads. Phase 5's approved leave writes into it, for the people who go on visits.
 
 ## 3. Slices
 Each slice is vertical, as in Phases 1 to 3: contract → schema, row security and grants → command → worker, route or server action → screen or app screen → end-to-end test, with its documents. A wave is a dependency tier.

@@ -77,6 +77,9 @@ export function toLeaveRequestDto(row: LeaveRequestRow): LeaveRequestDto {
     state: row.state as LeaveRequestState,
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionNote: row.decisionNote,
+    withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
+    withdrawReason: row.withdrawReason,
+    approvedToDate: row.approvedToDate,
   };
 }
 

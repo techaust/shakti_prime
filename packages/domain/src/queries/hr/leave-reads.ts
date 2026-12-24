@@ -11,14 +11,10 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
-import {
-  assertLeaveSpan,
-  assertLeaveTypeOffered,
-  personAskedFor,
-  workingDaysOf,
-} from '../../hr/leave-asking';
+import { assertLeaveSpan, assertLeaveTypeOffered, personAskedFor } from '../../hr/leave-asking';
 import { approvedAway } from '../../hr/leave-away';
 import { datesBetween, spanDays } from '../../hr/leave-days';
+import { workingDaysOf } from '../../hr/leave-withdrawal';
 import { parseQueryInput } from '../parse-input';
 
 /**

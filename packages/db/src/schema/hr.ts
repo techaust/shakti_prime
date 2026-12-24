@@ -162,6 +162,11 @@ export const employees = pgTable(
 /**
  * A request for leave of one type over a span of days, both ends included; `days` is the number
  * of working days in it when it was asked for. Its state follows the `leave-request` machine.
+ *
+ * HR cancels approved leave whole (`cancelled`), or shortens it (`approved`, with an earlier
+ * `to_date` and fewer `days`): the `withdrawn_*` columns say who last did so, when and why, and
+ * `approved_to_date` keeps the last day as it was approved. `decided_*` stay the approval's. A
+ * `cancelled` request with no `withdrawn_by` was taken back while it waited.
  */
 export const leaveRequests = pgTable(
   'leave_requests',
@@ -185,6 +190,10 @@ export const leaveRequests = pgTable(
     decidedBy: uuid('decided_by').references((): AnyPgColumn => principals.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     decisionNote: text('decision_note'),
+    withdrawnBy: uuid('withdrawn_by').references((): AnyPgColumn => principals.id),
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+    withdrawReason: text('withdraw_reason'),
+    approvedToDate: date('approved_to_date', { mode: 'string' }),
     ...timestamps,
     updatedBy: uuid('updated_by').references((): AnyPgColumn => principals.id),
   },
@@ -218,13 +227,29 @@ export const leaveRequests = pgTable(
       'leave_requests_decision_note_check',
       sql`${t.decisionNote} is null or char_length(${t.decisionNote}) <= 500`,
     ),
+    // Who, when, why and the approved last day come together, only on leave that was approved: a
+    // cancelled one keeps its days, a shortened one ends earlier than it was approved to.
+    check(
+      'leave_requests_withdrawn_check',
+      sql`(${t.withdrawnBy} is null and ${t.withdrawnAt} is null and ${t.withdrawReason} is null
+           and ${t.approvedToDate} is null)
+          or (${t.withdrawnBy} is not null and ${t.withdrawnAt} is not null
+              and ${t.withdrawReason} is not null and ${t.approvedToDate} is not null
+              and ((${t.state} = 'cancelled' and ${t.toDate} <= ${t.approvedToDate})
+                   or (${t.state} = 'approved' and ${t.toDate} < ${t.approvedToDate})))`,
+    ),
+    check(
+      'leave_requests_withdraw_reason_check',
+      sql`${t.withdrawReason} is null or char_length(btrim(${t.withdrawReason})) between 1 and 300`,
+    ),
   ],
 );
 
 /**
  * The movements of a person's leave balance of one type, append-only: a balance is their sum.
- * `use` takes off an approved request's days, once per request; `grant` and `adjust` are HR's,
- * each with its reason.
+ * `use` takes off an approved request's days, once per request; `return` gives back days of
+ * approved leave HR cancelled, so the two add up to the days that still stand; `grant` and
+ * `adjust` are HR's. Every kind but `use` carries its reason.
  */
 export const leaveBalances = pgTable(
   'leave_balances',
@@ -261,17 +286,22 @@ export const leaveBalances = pgTable(
     uniqueIndex('leave_balances_use_unique')
       .on(t.leaveRequestId)
       .where(sql`${t.kind} = 'use'`),
+    // One request's `use` and `return` rows, added up before days are given back.
+    index('leave_balances_request_idx')
+      .on(t.leaveRequestId)
+      .where(sql`${t.leaveRequestId} is not null`),
     index('leave_balances_employee_idx').on(t.employeeId, t.leaveTypeId, t.createdAt),
     index('leave_balances_type_idx').on(t.leaveTypeId),
-    check('leave_balances_kind_check', sql`${t.kind} in ('grant', 'use', 'adjust')`),
+    check('leave_balances_kind_check', sql`${t.kind} in ('grant', 'use', 'return', 'adjust')`),
     check(
       'leave_balances_days_check',
       sql`${t.days} <> 0 and abs(${t.days}) <= 366 and ${t.days} * 2 = trunc(${t.days} * 2)
-          and (${t.kind} <> 'grant' or ${t.days} > 0) and (${t.kind} <> 'use' or ${t.days} < 0)`,
+          and (${t.kind} not in ('grant', 'return') or ${t.days} > 0)
+          and (${t.kind} <> 'use' or ${t.days} < 0)`,
     ),
     check(
       'leave_balances_source_check',
-      sql`(${t.kind} = 'use') = (${t.leaveRequestId} is not null)
+      sql`(${t.kind} in ('use', 'return')) = (${t.leaveRequestId} is not null)
           and (${t.kind} = 'use' or ${t.reason} is not null)`,
     ),
     check(

@@ -60,3 +60,21 @@ export function countLeaveDays(span: LeaveSpan): number {
     (d) => !off.has(isoWeekday(d)) && !span.holidays.has(d),
   ).length;
 }
+
+/** The days of approved leave once its end is cut off: those given back and those that stay. */
+export interface ShortenedLeave {
+  returned: number;
+  kept: number;
+}
+
+/**
+ * Splits the `days` an approved leave takes when it is cut short, by `working`: the working days
+ * from its first day to the last one kept, counted afresh. Those stay, and everything else goes
+ * back, so the two always add up to what was taken. Cutting leave short never takes more days than
+ * it had, also when the shift now has more working days. Undefined when none would stay: the leave
+ * is then cancelled whole.
+ */
+export function shortenLeaveDays(days: number, working: number): ShortenedLeave | undefined {
+  const kept = Math.min(days, working);
+  return kept > 0 ? { returned: days - kept, kept } : undefined;
+}

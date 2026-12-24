@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 import { transition, type Actor } from '../state-machines/define-machine';
 import { scheduleSlotMachine } from '../state-machines/machines/schedule-slot';
+import { visitPeopleChanged } from './visit-people';
 
 /** Every key the end of a project records on a visit it cancelled, besides ids. */
 export const ENDED_VISIT_AUDIT_FIELDS = ['slotState', 'confirmedAt'] as const;
@@ -28,8 +29,9 @@ interface EndedVisitRow {
  * of the agent that proposed a visit, so nothing here records a reversal (`recordReversal()`).
  *
  * `seen` is what the person's question said would be cancelled and told of (`visitsToCome()`); when
- * that is no longer so, the end is refused and nothing is changed. The function lives outside `commands/` because it emits for the commands that call it
- * (`event-emitters.test.ts`).
+ * that is no longer so, the end is refused and nothing is changed. The people on them may go on no
+ * other visit, so the schedule's leave worker is told of them. The function lives outside
+ * `commands/` because it emits for the commands that call it (`event-emitters.test.ts`).
  */
 export async function cancelVisitsToCome(
   ctx: CommandContext,
@@ -82,4 +84,9 @@ export async function cancelVisitsToCome(
       });
     }
   }
+  await visitPeopleChanged(
+    ctx,
+    project.entityId,
+    visits.map((visit) => visit.slot_id),
+  );
 }

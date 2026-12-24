@@ -109,18 +109,23 @@ async function world(role: StaffRoleKey): Promise<World> {
   return { role, callerId: caller.id, people };
 }
 
-/** The 1985 month's rows, whose rule would otherwise owe months to the close. */
-async function removeMonth(): Promise<void> {
+/**
+ * Removes this file's rows, an earlier run's too: its days are fixed and who is away on one names
+ * only so many, a check-in of a year to come would wait in every later run's queue, and a rule of
+ * 1985 would owe its months to the close.
+ */
+async function removeOwn(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
-      for (const [entityId, rule] of rules) {
-        await tx`delete from incentive_accruals where rule_id = ${rule}`;
-        await tx`delete from incentive_closes
-                  where entity_id = ${entityId} and month = ${`${MONTH}-01`}`;
-        await tx`delete from incentive_rules where id = ${rule}`;
-      }
-      // Attendance of a year to come would sit in the queues of every later run.
+      await tx`delete from incentive_accruals
+                where entity_id in (${OWN}, ${OTHER}) and month = ${`${MONTH}-01`}`;
+      await tx`delete from incentive_closes
+                where entity_id in (${OWN}, ${OTHER}) and month = ${`${MONTH}-01`}`;
+      await tx`delete from incentive_rules
+                where entity_id in (${OWN}, ${OTHER}) and effective_from = '1985-01-01'`;
+      await tx`delete from leave_requests where leave_type_id in
+                 (select id from leave_types where name like 'Roles kind %')`;
       await tx`delete from attendance_events where occurred_at >= '2043-03-01'
                 and occurred_at < '2043-04-01' and created_at = '2043-03-05T09:30:00+05:30'`;
     }),
@@ -128,6 +133,7 @@ async function removeMonth(): Promise<void> {
 }
 
 beforeAll(async () => {
+  await removeOwn();
   maker = (await createTestUser([{ entityId: OWN, roleKey: 'hr_admin' }])).id;
   for (const entityId of [OWN, OTHER]) {
     const [rule, type] = [newId(), newId()];
@@ -137,7 +143,6 @@ beforeAll(async () => {
       await m`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid,
                                        created_by)
               values (${type}, ${entityId}, ${`Roles kind ${TAG}`}, 6, false, true, ${maker})`;
-      await m`delete from incentive_closes where entity_id = ${entityId} and month = ${`${MONTH}-01`}`;
       await m`insert into incentive_closes (id, entity_id, month, closed_by)
               values (${newId()}, ${entityId}, ${`${MONTH}-01`}, ${maker})`;
       await m`insert into incentive_rules (id, entity_id, role_key, metric, version, effective_from,
@@ -152,7 +157,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await removeMonth();
+  await removeOwn();
   await closeDb();
 });
 

@@ -1,11 +1,10 @@
 import { DomainError, hasGrant, LEAVE_REQUEST_MAX_DAYS } from '@shakti/contracts';
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, eq, isNull, or } from 'drizzle-orm';
-import { holidaysBetween } from './calendar';
-import { countLeaveDays, isCalendarDate, spanDays } from './leave-days';
+import { isCalendarDate, spanDays } from './leave-days';
 
-// What asking for leave checks and counts, in one place for `hr.leave.request` and for the figures
-// shown before it is sent (`readLeavePreview`), so the days shown are the days stored.
+// What asking for leave checks, in one place for `hr.leave.request` and for the figures shown before
+// it is sent (`readLeavePreview`). Both count the days with `workingDaysOf()`.
 
 type AskContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -88,25 +87,4 @@ export async function assertLeaveTypeOffered(
       reason: 'leave_type_missing',
     });
   }
-}
-
-/** The working days of a span for one person: by their shift's days off and the holidays now. */
-export async function workingDaysOf(
-  tx: RequestTx,
-  person: { entityId: number; shiftId: string | null },
-  fromDate: string,
-  toDate: string,
-): Promise<number> {
-  let weeklyOffDays: readonly number[] = [];
-  if (person.shiftId !== null) {
-    const s = schema.shifts;
-    const [shift] = await tx
-      .select({ weeklyOffDays: s.weeklyOffDays })
-      .from(s)
-      .where(eq(s.id, person.shiftId))
-      .limit(1);
-    weeklyOffDays = shift?.weeklyOffDays ?? [];
-  }
-  const holidays = await holidaysBetween(tx, person.entityId, fromDate, toDate);
-  return countLeaveDays({ fromDate, toDate, weeklyOffDays, holidays });
 }

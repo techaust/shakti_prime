@@ -45,6 +45,9 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': '40001',
   'app.hold_visit_reply_project(uuid)': REFUSED,
   'app.ingest_record_questions(uuid,jsonb)': REFUSED,
+  // A leave of no company of the caller's; their answers on a real leave are in the suites.
+  'app.leave_on_schedule(uuid)': REFUSED,
+  'app.leave_sole_approver(uuid)': REFUSED,
   'app.open_subsidy_flow(uuid,uuid)': REFUSED,
   'app.order_dispatch_active(uuid)': REFUSED,
   'app.record_knowledge_transcript(uuid,text)': 'P0002',
