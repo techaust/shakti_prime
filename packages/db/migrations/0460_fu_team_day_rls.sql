@@ -25,7 +25,12 @@ grant select on team_membership_changes to app_user, app_reader;
 
 -- 2. The record begins: one row for each role that stands, with its team or none. A person's first
 --    row covers everything before it, so what they did until now counts for the team they are in as
---    the record begins, and stays there when they move. `-infinity` is no joining date.
+--    the record begins, and stays there when they move. `-infinity` is no joining date. The lock
+--    waits for the saves of roles still open and holds later ones back until the trigger below
+--    stands, so none falls between the copy and the trigger; it is the lock that making the
+--    trigger takes.
+lock table user_entity_roles in share row exclusive mode;
+--> statement-breakpoint
 insert into team_membership_changes (id, entity_id, user_id, team_id, from_at)
   select app.new_uuid7(), r.entity_id, r.user_id, r.team_id, '-infinity' from user_entity_roles r;
 --> statement-breakpoint
