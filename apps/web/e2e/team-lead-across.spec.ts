@@ -153,6 +153,9 @@ test('may join a pair of their team, and reads whose work it is for a shared cus
   // The customer's own page asks the same, and leads to the pair.
   await page.goBack();
   await pair(shared).click();
+  await expect(
+    page.getByRole('heading', { name: 'Is this one customer?', level: 1 }),
+  ).toBeVisible();
   await page.getByRole('link', { name: acrossCustomer(theirs) }).click();
   await expect(page.getByRole('heading', { name: acrossCustomer(theirs), level: 1 })).toBeVisible();
   await expect(page.getByText(/^This may be the same as Yuvraj farm/)).toBeVisible();
