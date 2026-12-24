@@ -104,7 +104,7 @@ export async function markFixedWidths(masks: Locator[]): Promise<void> {
         }
         // A phone's row ends its lines where its values end, so a longer figure makes it taller: a row
         // covered whole has one height.
-        if (el.tagName === 'LI') {
+        if (el.classList.contains('phone-row')) {
           el.setAttribute('data-snap-row', '');
           continue;
         }
