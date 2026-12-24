@@ -6,7 +6,7 @@ import {
   type AgentRoleKey,
   type AuditPeopleDto,
 } from '@shakti/contracts';
-import { AGENT_ROLES } from './contract-values';
+import { AGENT_ROLES } from '../screens/contract-values';
 
 /**
  * Each assistant and the system itself by the id its acts are recorded under. Their records keep

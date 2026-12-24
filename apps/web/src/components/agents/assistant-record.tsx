@@ -609,6 +609,14 @@ async function Callers({ report }: { report: CopilotReportDto }) {
     { id: 'outcomes', name: t('outcomes'), ...report.outcomes, none: report.outcomes.none },
     { id: 'facts', name: t('facts'), ...report.facts, none: 0 },
   ];
+  // With no summary there is nothing to count, and the note says so.
+  if (report.summaries === 0) {
+    return (
+      <Section title={t('summaryHeading')}>
+        <p className="text-text-muted">{t('summaries', { count: 0 })}</p>
+      </Section>
+    );
+  }
   return (
     <Section title={t('summaryHeading')} note={t('summaries', { count: report.summaries })}>
       <PlainTable

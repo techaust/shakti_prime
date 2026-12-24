@@ -8,7 +8,7 @@ import { Page } from '../../../../components/shell/page';
 import { screenNames } from '../../../../help/screen-names';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
-import { peopleNamed, programNames } from '../../../../screens/activity-names';
+import { peopleNamed, programNames } from '../../../../observability/activity-names';
 import { activityAsked } from '../../../../screens/audit';
 import { agentNameKey } from '../../../../screens/contract-values';
 import { firstFailure } from '../../../../screens/result';

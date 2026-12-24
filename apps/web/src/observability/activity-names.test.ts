@@ -2,7 +2,7 @@ import { AGENT_PRINCIPAL_IDS, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contra
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { peopleNamed, programNames } from './activity-names';
-import { agentNameKey } from './contract-values';
+import { agentNameKey } from '../screens/contract-values';
 
 const programs = programNames((agent) => en.agents.names[agentNameKey(agent)], en.activity.system);
 
