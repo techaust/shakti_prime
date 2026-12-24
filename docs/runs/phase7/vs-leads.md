@@ -448,7 +448,29 @@ All fourteen findings of the first review, the two from outside, and D1, D2, D4,
 
 **Checks**
 
-They are running; the table comes with the report.
+The code of the screens was last changed by `89af05fca`, that of the domain by `728c4bb80`'s parents; the commits after change tests, documents and nothing else.
+
+| Check | On | Result |
+|---|---|---|
+| `pnpm lint`, whole | `89af05fca` | clean; on `728c4bb80` it had refused a ref handed to the header, which that commit mends |
+| `pnpm typecheck`, whole | `feb6d8faa` | 12 of 12; web once more in the build below |
+| `pnpm build`; `js-budget` | `89af05fca` | BUILD_RESULT |
+| Unit tests | `ebeb06b0b` | UNIT_RESULT |
+| `pnpm test:security`, on 54339, empty before | `e7214516c` | db 3,906 passed; domain 3,531 passed and 1 failed, `several-company-reads.test.ts`: its list names each read by the function round it, and three have a new one since the quiet reads. The suite stops there |
+| The rest of it, on 54339 | `3b907a274` | that file 10 passed; web, whole, 882 passed and 3 skipped |
+| The first journeys on 54332, empty before: 28 spec files in three projects | build of `7fb823b96` | 681 passed, 28 skipped, 4 failed: `no-signal` and `targets` above, 6 of `targets` not run after it |
+| Eight of them again, on the same rows | build of `361cb9c2d` | 168 passed, 1 skipped, 4 failed (below) |
+| `converting`, after `e2e:seed` | the same build | 41 passed |
+| `calling.spec.ts:280` and `:365` on the phone, five times each | `6532adaf4` | 30 passed with the sign-ins |
+| `lead-page`, `converting`, `lead-forms`, `no-signal`, after `e2e:seed` | build of `89af05fca` | J6_RESULT |
+| `format:check` of each changed file, `copy-lint` | `ebeb06b0b` | clean |
+| `check-doc-links.py` | `ebeb06b0b` | one, not of this slice (`fu-label-files.md`) |
+
+**The four of the second journey run.** Neither cause is in a screen, and nothing was ever saved on a wrong lead.
+- `converting.spec.ts:62`, in the three projects: it works a lead whose call back is due, and the first run had made that call. The seed sets it again, which I had not run in between; after it, the file passed whole.
+- `calling.spec.ts:280` on the phone: the test saved the second lead's result and opened the list at once, while the next lead was still opening. That folds the list on a phone, so the test looked for its search box until its time was up. The test waits for the next lead now (`6532adaf4`). At the point where it stopped it had held one result, on the lead it meant, and pressed nothing else. That a lead opening folds the list a person has just opened is how the list has worked since it was built; it costs one more press.
+
+**The weight of the leads list.** An earlier run of mine failed `leads.spec.ts:68` in the three projects. The cause was mine and is gone: I had given that check's caller 220 leads more to press through. On the clean database it passes, and no journey gives that caller a lead, so it does not depend on their order.
 
 ## Review
 
