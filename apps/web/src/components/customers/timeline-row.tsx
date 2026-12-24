@@ -6,24 +6,15 @@ import dynamic from 'next/dynamic';
 import { SIZING_KINDS, TASK_KINDS } from '../../screens/contract-values';
 import { isOneOf as oneOf } from '../../screens/customers';
 import { formatDateTime } from '../../screens/format';
-import { transcriptStateOf } from '../calling/call-transcript-state';
 
-// Few rows have a recording or something to say of its transcript, so each part is fetched with the
-// first row that does; one that does not arrive leaves the row as it is, never the page and a call
-// in progress with it.
+// Few calls have a recording or something to say of its transcript, so that part is fetched with
+// the first that does; when it does not arrive the row stands without it, and never takes the page
+// and a call in progress with it.
 const nothing = () => null;
-const CallTranscript = dynamic(
+const RecordedCall = dynamic(
   () =>
-    import('../calling/call-transcript').then(
-      (m) => m.CallTranscript,
-      () => nothing,
-    ),
-  { loading: nothing },
-);
-const PlayRecording = dynamic(
-  () =>
-    import('../calling/play-recording').then(
-      (m) => m.PlayRecording,
+    import('../calling/recorded-call').then(
+      (m) => m.RecordedCall,
       () => nothing,
     ),
   { loading: nothing },
@@ -35,7 +26,6 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
   const sizingT = useTranslations('sizing');
   const tagName = item.payload.tagName;
   const kind = item.payload.kind;
-  const transcript = item.type === 'call_logged' ? transcriptStateOf(item.payload) : undefined;
   const enquiry = item.type === 'lead_created' || item.type === 'enquiry_repeated';
   const { askedByName, asker, nameGiven, reasonGiven } = item.payload;
   const detail =
@@ -78,18 +68,8 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
       {detail === null ? null : <span className="break-words whitespace-pre-line">{detail}</span>}
       {item.type === 'call_logged' &&
       typeof item.payload.providerCallId === 'string' &&
-      typeof item.payload.recordingCompany === 'number' ? (
-        <PlayRecording
-          entityId={item.payload.recordingCompany}
-          providerCallId={item.payload.providerCallId}
-        />
-      ) : null}
-      {transcript !== undefined && typeof item.payload.providerCallId === 'string' ? (
-        <CallTranscript
-          key={transcript.state}
-          providerCallId={item.payload.providerCallId}
-          transcript={transcript}
-        />
+      (item.payload.recordingCompany ?? item.payload.transcriptState) !== undefined ? (
+        <RecordedCall providerCallId={item.payload.providerCallId} payload={item.payload} />
       ) : null}
       <span className="text-text-muted text-xs">
         {t('timeline.by', {
