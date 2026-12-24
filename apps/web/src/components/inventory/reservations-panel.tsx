@@ -91,6 +91,7 @@ export function ReservationsPanel({
     setOpen({ change, row, returnFocusTo: moreButton(label) });
   }
 
+  const where = (r: ReservationRowDto) => `${r.hubName} · ${r.binCode}`;
   const columns: PlainTableColumn<ReservationRowDto>[] = [
     byOrder
       ? {
@@ -105,6 +106,8 @@ export function ReservationsPanel({
                   ? r.sku
                   : `${r.sku} · ${t('line', { position: r.linePosition })}`}
               </span>
+              {/* Beside the order's own column there is no room for one of the places. */}
+              <span className="text-text-muted text-xs">{where(r)}</span>
             </span>
           ),
         }
@@ -124,7 +127,7 @@ export function ReservationsPanel({
               </Link>
             ),
         },
-    { id: 'where', header: t('columns.where'), cell: (r) => `${r.hubName} · ${r.binCode}` },
+    ...(byOrder ? [] : [{ id: 'where', header: t('columns.where'), cell: where }]),
     {
       id: 'quantity',
       header: t('columns.quantity'),
