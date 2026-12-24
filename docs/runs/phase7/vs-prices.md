@@ -489,8 +489,14 @@ The press is refused, nothing is saved, the form or the question stays open with
 
 **The approval, found while looking at it:** a price typed wrong and put right by the same person was shown as two prices. Only the last one of each item or kit is told now.
 
+**The mended helper is taken in at `799e91bde`,** and its list for this branch, points 1 to 6, is met:
+- The six screens give the hook the words of each fact, and show a later failure beside the notice, not in its place. *What you read* and *you* come with it.
+- **Point 3 needed no change:** who may read no prices is refused as `forbidden` before the prices are read, in the same press, so no press passes without a check. `as-read-prices.test.ts` holds it with the strict runner.
+- `by` stays as it was in all six.
+- **No form of this area gives a way of its own to open the page again,** since each shows every fact it sends: none can come to that button. Only the approval can, and there it keeps what was typed in the list.
+
 **The review of the helper, on this side**
-- **H1:** no press here goes by a mark or by the time alone; every fact is written out. Where more than five prices were set since, the notice cannot show them all: the question closes, the page is read again and says so, and a second press without that look is refused (its test).
+- **H1:** no press here goes by a mark or by the time alone; every fact is written out. Where more than five prices were set since, the notice cannot show them all: the prices are then only named, and the notice asks to open the page again. That button closes the question and reads the list again behind it, with what was typed kept; a press before it is refused (its test). My own closing of the question, and its sentence, are gone.
 - **M1:** the facts are those of the moment the question or the form opened, and the question's count comes from them. **M2:** `by` is taken from the newest row the facts were read from (a price, a kit's line, a point of the curve); where that row is not known, nobody is named. **M3:** the only transform is a sort. **M4:** no `Set`, no `Map`, no fact left optional. **L6:** `seen` holds names, selling prices and limits; no person's words, and no supplier rate.
 - **The lock:** new terms and the confirmation of an order could pass each other, each under a lock of its own. Terms and dues now wait under `lockDealerCredit()`, as the confirmation does; `orders.test.ts` holds it on two connections.
 
@@ -514,9 +520,10 @@ The press is refused, nothing is saved, the form or the question stays open with
 - **With `feat/vs-kit-rows`:** its own list holds here too, nearly every list on a phone and `/design`.
 
 **For the prep, besides**
-- `main` has moved past what is taken in here (`f5185a817`) and holds migrations up to 0476, so our three (0472 to 0474) move after its last one, with later journal times, and what they define is compared with `main`'s latest again.
-- `feat/vs-kit-rows` is held at `786c191b8`. Its later mend of a badge that breaks over two lines on a computer is not in; the Status of Items and Kits shows it.
+- `main` stands at `50bb35da5` and holds migrations up to 0476; what is taken in here is `63a819c69`, through the helper. So our three (0474 to 0476 here) move after its last one, with later journal times. None of `main`'s 0472 to 0476 touches a function they define.
+- `feat/vs-kit-rows` is held at `786c191b8`. There a badge breaks over two lines on a computer, as the Status of Items and Kits shows; its later commits `86346fe80` and `19c033ca7` mend it and come with that branch, so the desktop pictures are made after it.
 - `js-budget.json` still needs the owner's `checks-ok`.
+- `fix/fu-read-then-done` goes on after `799e91bde` in files this branch changes too: `sales/confirm-order.ts`, `sales/dealer-credit.ts`, `sales/order-shared.ts` (the lock of a dealer's credit moved there) and the contracts of the orders. Whichever merges second joins them by hand.
 
 ## Review
 
