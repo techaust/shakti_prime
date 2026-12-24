@@ -144,7 +144,8 @@ test.describe('as the Project Manager', () => {
     const booked = page
       .getByRole('region', { name: 'Visit board' })
       .or(page.getByRole('list', { name: 'Visit board' }))
-      .getByRole('button', { name: new RegExp(projectNo) });
+      // By its time: the visit recorded above, booked for this minute, may run past midnight.
+      .getByRole('button', { name: new RegExp(`20:00 to \\d\\d:\\d\\d ${projectNo} `) });
     await expect(booked).toHaveCount(1);
 
     // The project is cancelled. Its question names the visit still to come and who is told.

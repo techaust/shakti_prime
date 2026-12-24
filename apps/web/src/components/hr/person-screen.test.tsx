@@ -195,7 +195,9 @@ describe("a leave on a person's page", () => {
         withdrawReason: 'Back at work',
         approvedToDate: '2026-12-09',
       }),
-    ).toContain('Ended early, it was to 09-12-2026. Back at work');
+    ).toContain(
+      'Ended early, it was to <span class="whitespace-nowrap">09-12-2026</span>. Back at work',
+    );
   });
 
   it('keeps the dates, and the days, on one line', () => {

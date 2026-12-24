@@ -65,7 +65,8 @@ export function roleNeed(roleKey: string, options: TeamOptionsDto): RoleNeed {
 /**
  * What the form says under a company's team (docs/07-security.md §3.1): what the change does to a
  * person who already works there, before it is saved, and who will see the work; or what their role
- * loses without a team. `openLeads` is undefined while they are being counted.
+ * loses without a team. `openLeads` is undefined while they are being counted, and when the reader
+ * does not see every lead.
  */
 export type TeamNote =
   | { kind: 'joins' | 'moves'; openLeads: number | undefined; sight: TeamSight }

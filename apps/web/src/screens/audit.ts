@@ -1557,6 +1557,7 @@ const FIELD_KINDS = [
   ['toDate', 'date'],
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
+  ['decisionNoteGiven', 'yesNo'],
   ['movementKind', 'leaveMovementKind'],
   ['onlyApprover', 'yesNo'],
   ['cancelReasonGiven', 'yesNo'],
