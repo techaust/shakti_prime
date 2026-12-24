@@ -241,7 +241,7 @@ function changed(claim: ClaimRow, state: WarrantyClaimState) {
 /**
  * The failed serial found for a claim: in warranty while its `warranty_until` is today or later in
  * India, with the claim's customer, and on no other open claim. The one place it is judged, for a
- * claim started on it and for one it is found for later.
+ * claim started on it and for one it is found for later; the command that asked says so in its event.
  */
 async function identify(
   ctx: CommandContext,
@@ -263,13 +263,6 @@ async function identify(
     entityId: claim.entityId,
     before: { claimState: claim.state, serialId: claim.serialId },
     after: { claimState: to, serialId: serial.id },
-  });
-  ctx.emit({
-    type: 'inventory.warranty.serial_identified',
-    entityId: claim.entityId,
-    aggregateType: 'warranty_claim',
-    aggregateId: claim.id,
-    payload: { serialId: serial.id },
   });
   return to;
 }
@@ -390,7 +383,16 @@ export const raiseWarrantyClaim = defineCommand({
       supplierRmaRef: null,
       state,
     };
-    return changed(claim, serial === null ? state : await identify(ctx, claim, serial));
+    if (serial === null) return changed(claim, state);
+    const judged = await identify(ctx, claim, serial);
+    ctx.emit({
+      type: 'inventory.warranty.serial_identified',
+      entityId: claim.entityId,
+      aggregateType: 'warranty_claim',
+      aggregateId: claim.id,
+      payload: { serialId: serial.id },
+    });
+    return changed(claim, judged);
   },
 });
 
@@ -411,7 +413,15 @@ export const identifyWarrantySerial = defineCommand({
   async handler(ctx, input) {
     const claim = await lockClaim(ctx, input.entityId, input.claimId);
     const serial = await serialOf(ctx, claim.entityId, input.serialId);
-    return changed(claim, await identify(ctx, claim, serial));
+    const state = await identify(ctx, claim, serial);
+    ctx.emit({
+      type: 'inventory.warranty.serial_identified',
+      entityId: claim.entityId,
+      aggregateType: 'warranty_claim',
+      aggregateId: claim.id,
+      payload: { serialId: serial.id },
+    });
+    return changed(claim, state);
   },
 });
 
