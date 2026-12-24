@@ -159,6 +159,13 @@ export async function snap(
     const changing = [
       ...DYNAMIC.map((selector) => page.locator(selector)),
       ...(options.mask ?? []),
+      // A day stands in an element of its own so that it never breaks (`keepDates()`), and a mask that
+      // looks for a date finds that one alone: its hour, beside it, is covered with it.
+      ...(options.mask ?? []).map((place) =>
+        place.locator(
+          'xpath=self::span[@class="whitespace-nowrap"][string-length(.)=10]/parent::*[text()[normalize-space()]]',
+        ),
+      ),
     ];
     // Every changing value on the page, those around an element too: a phone's page widens with a
     // long value on it, and a dialog over it with the page.
