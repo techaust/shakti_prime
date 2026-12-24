@@ -5,9 +5,9 @@
 | Branch | `feat/vs-leads` on GitHub, from `main` with `feat/vs-shared` and `fix/fu-voice-fallbacks` taken in |
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), all Opus 5.6 at high, 23 and 24-12-2026 |
-| State | fixed (Report, "Fixes, 24-12-2026, seat 11"): both reviews' findings and the lead's answers are in, with the checks run again. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | the same reviewer's second look; the owner's `checks-ok` for `js-budget.json` and `ci.yml`; then the prep with the index's number and the Linux baselines, and the name of who asked beside each number once `fix/fu-lead-asker` is on `main` |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), the last mends on seats 11 (lane 1040) and 9 (lane 1061), all Opus 5.6 at high, 23 to 25-12-2026 |
+| State | ready for the pull request (Report, "Ready, 25-12-2026, seat 9"): the new points of the check are mended but for half of N5, `main` is taken in at `23547e136`, and the migration is 0477. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | the Linux pictures, 4 new and those the report lists; the suites and journeys on GitHub; the owner's `checks-ok` for `js-budget.json` and `ci.yml`; the name of who asked, at the join with `fix/fu-lead-asker` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -503,7 +503,48 @@ On the built app, at 1280 and 400 px. N1: a draft filed 1.5 seconds after the ch
 - Each message key was compared with both sides: none is lost, none stands twice. The same was done for the lines `main` added in each file both sides changed: what is missing is what this slice wrote in another way.
 - The migration is 0477, `vs_leads_chats_index`, its journal time after 0476's. It makes one index and redefines no function, check or key.
 
+**Three clashes that no conflict showed,** all mended by this seat:
+- `messages-screen.test.tsx`, which is `main`'s, failed in all its three cases: its stand-in for the server lacked two actions that this slice's reply box uses.
+- The whole lint failed on one line of `messages-screen.tsx`, a mix of both sides. The open chat is drawn in another way now and does the same.
+- `team-lead-across.spec.ts` failed twice in each project: `main`'s page header has one box more, so the journey looked for the company's name one box too low. The page does show the company. The journey is mended, its new place was looked up on the running app, and it was not run again.
+
 **Who asked.** `fix/fu-lead-asker` is not on `main`, so nothing of it is here. A trial merge of `efffd41bd` clashes in 19 files, among them `call-queue.ts`, `dial-plan.ts`, `customers.ts`, `next-best-action.ts`, `calling-screen.tsx`, `calling-parts.tsx`, `lead-workspace.tsx` and `leads-screen.tsx`, and both branches have a migration 0477. Beside the clashes, `leadCustomer()` in `queries/crm/lead-parts.ts` has to take `PERSON_TO_ASK_FOR`, and no conflict will show that.
+
+**Checks.** The app's code was last changed by `29350ef7f`; the commits after it change one test file and this file.
+
+| Check | On | Result |
+|---|---|---|
+| `pnpm lint`, whole; the folders of the last tests | `29350ef7f`; `2ee6be1a5` | clean |
+| `pnpm typecheck` | `2ee6be1a5` | 12 of 12 |
+| `format:check`; `copy-lint` | `2ee6be1a5`; `6e1198d8e`, no words changed after | clean |
+| Web unit tests, whole | `2ee6be1a5` | 3,789 passed, 1 skipped |
+| The other packages | `29350ef7f` | contracts 392, copy-lint 20, tokens 218, voice 51, voice-agent 72, db 249, domain 4,577, ui 275, tally-connector 151 and 1 skipped; field 702 |
+| `pnpm build`; `js-budget` | `29350ef7f` | passes; all 140 pages within: Calling 198.9 of 199 kB, a customer's page 192.5 of 193, Converting 201.3 of 202, a lead's page 197.7 of 205, Messages 190.1 of 195, leads 190.5 of 194. No limit was raised in this round |
+| `db:generate`; `db:docs`; `check-doc-links.py` | `29350ef7f` | nothing to migrate; no file changed; one link, not of this slice (`fu-label-files.md`) |
+| Test files on Postgres (54332): 19 of the domain, 2 of web | `6e1198d8e` | 348 and 52 passed |
+| Each mend of N1 to N4, N7 and N8 taken out, one at a time, 10 in all | `134cf9fb5` | a test fails for each |
+| The screens, 54 openings, all measured and 26 of them looked at by eye: Calling, Converting, both teams, the leads list, a lead's page and its Messages, Messages and an open chat, at 1280, 400 and 320 px, light and dark | the build of `134cf9fb5` | nothing runs off the side, and axe finds nothing |
+
+In a first whole run two cases of `workspaces.test.tsx` failed while another lane worked beside it, and the file passed alone: they had not waited long enough for parts that load beside the page. Those parts are fetched before the first case now, and the whole run after it passed.
+
+**Journeys, some and not all,** on the build of `134cf9fb5`, in the three projects. The lead has them run on GitHub, so none was run again after the mends above.
+- Eleven spec files without comparing pictures (`calling`, `converting`, `messages`, `concierge`, `leads`, `click-to-dial`, `copilot`, `call-transcript`, `targets`, `team-lead-across`, `channels`): 220 passed, 5 skipped, 6 failed, which are the clash in `team-lead-across` above.
+- `lead-page`, `lead-forms`, `screen-pop` and `no-signal` passed in a run before it, which compared pictures. That run's 33 failures were pictures, and drafts of a database seeded twice. All those journeys passed in the run above.
+
+**What did not run:** the whole security suites, the other journeys (among them `handover`, `help`, `notifications`, `uat` and `walk-in`, which this slice or `main` changed), the Linux pictures and Lighthouse. After the open chat of Messages was drawn in another way, only its unit tests, lint, typecheck and build ran, no browser.
+
+**The pictures,** each in the three projects, to be made in the Linux image; none was changed here.
+- **New, 4:** `lead-size`, `lead-calls`, `lead-messages`, `messages-list`.
+- **Other than the ones on `main`, 11:** `calling`, `call-bar-ended`, `concierge-draft`, `concierge-report`, `converting-board`, `converting-quote`, `leads-list`, `leads-board`, `leads-new-teleCaller`, `leads-new-teamLead`, `messages`. This machine draws letters a little differently, so one or the other may turn out the same there; `concierge-report` is not of this slice.
+- **To look at, not compared here:** `home-team-lead` (it has the callers' table), `copilot-panel`, `copilot-report`, `leads-walk-in`.
+- The three of `screen-pop` are as they were.
+
+**For the owner's `checks-ok`:** `js-budget.json` (one new line, a lead's own page, 205 kB) and `.github/workflows/ci.yml` (the name `leads-page` in `LOAD_PATHS`; the step *Build* from 8 to 12 minutes).
+
+**For the lead at the join**
+1. Who asked, as above. Calling has 0.1 kB left and a customer's page 0.5, so whatever the join adds to them has to load beside the page, or something has to go.
+2. The migration of whichever branch comes second moves after 0477.
+3. N5's other half, if it is wanted: until a phone line is set up every call is made by hand, so a call left by `N` is named only where the person comes back to it.
 
 ## Review
 
