@@ -7,7 +7,7 @@ import { useOptimistic, useTransition } from 'react';
 import { askBeforeLeaving } from '../screens/unsaved';
 
 /** One choice of the box, with the address it opens. */
-export interface LevelChoice {
+export interface CompanyChoice {
   value: string;
   label: string;
   href: Route;
@@ -17,14 +17,14 @@ export interface LevelChoice {
  * Which company a page is about, kept in the address, so the way back and a link open the same one.
  * What is typed and not saved is asked about first.
  */
-export function LevelBox({
+export function CompanyBox({
   label,
   value,
   choices,
 }: {
   label: string;
   value: string;
-  choices: readonly LevelChoice[];
+  choices: readonly CompanyChoice[];
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();

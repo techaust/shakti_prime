@@ -269,29 +269,13 @@
       "maxKb": 193,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Agent Inbox's suggestion cards; the edit dialog loads when first opened. Measured 183.0 kB on 22-12-2026, plus 5 %."
     },
-    "/admin/agents/concierge": {
-      "maxKb": 195,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the WhatsApp Concierge's shadow report: the company and period filters with the date inputs, the drafts summary, the refusals and suggestions by kind, and the drafts grid. Measured 185.6 kB on 22-12-2026, plus 5 %."
-    },
     "/admin/agents/concierge/sample": {
       "maxKb": 183,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the WhatsApp Concierge's suggestions to review, rendered on the server: only its print button runs in the browser. Measured 174.2 kB on 22-12-2026, plus 5 %."
     },
-    "/admin/agents/copilot": {
-      "maxKb": 196,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Caller Co-pilot's shadow report: the company and period filters with the date inputs, the agreement summary, the refusals and suggestions by kind, and the call summaries grid. Measured 185.8 kB on 22-12-2026, plus 5 %."
-    },
     "/admin/agents/copilot/sample": {
       "maxKb": 183,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Caller Co-pilot's suggestions to review, rendered on the server: only its print button runs in the browser. Measured 174.2 kB on 22-12-2026, plus 5 %."
-    },
-    "/admin/agents/sizing": {
-      "maxKb": 187,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Sizing agent's shadow report (G6): the company and period form, a plain GET with the date inputs, the agreement summary, the refusals by kind and the spend. Measured 177.9 kB on 22-12-2026, plus 5 %."
-    },
-    "/admin/agents/orchestrator": {
-      "maxKb": 187,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Project Orchestrator's shadow report (G6): the company and period form, a plain GET with the date inputs, the agreement summary and the refusals by kind. Measured 177.9 kB on 22-12-2026, plus 5 %."
     },
     "/admin/agents/sizing/sample": {
       "maxKb": 183,
@@ -308,10 +292,6 @@
     "/admin/agents/runs/[id]": {
       "maxKb": 183,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one run's trace (G6): each call's masked prompt and answer as stored, rendered on the server. Measured 174.1 kB on 22-12-2026, plus 5 %."
-    },
-    "/admin/agents/shadow": {
-      "maxKb": 194,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Triage agent's shadow report: the company and period filters with the date inputs, the agreement summary and the proposals grid. Measured 184.4 kB on 22-12-2026, plus 5 %."
     },
     "/converters": {
       "maxKb": 210,

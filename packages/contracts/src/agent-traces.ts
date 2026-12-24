@@ -39,6 +39,8 @@ export const AgentRunSubjectDto = z
   .object({
     type: InboxSubjectTypeSchema,
     id: IdSchema,
+    /** The customer whose lead or project it is, or the customer itself. */
+    accountId: IdSchema,
     name: z.string(),
     projectNo: z.string().nullable(),
   })

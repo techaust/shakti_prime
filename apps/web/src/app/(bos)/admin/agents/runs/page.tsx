@@ -1,16 +1,14 @@
-import { AGENT_ROLE_KEYS, AGENT_RUN_OUTCOMES } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
+import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
-import { agentRuns } from '../../../../../actions/agent-runs';
-import { AgentRuns } from '../../../../../components/agents/agent-runs';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { notFound } from 'next/navigation';
+import { AssistantRuns } from '../../../../../components/agents/agent-runs';
+import { CompanyBox } from '../../../../../components/integrations/company-box';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
-import { AGENT_TRACES_REQUIRE, runsQuery } from '../../../../../screens/agent-runs';
+import { AGENT_TRACES_REQUIRE } from '../../../../../screens/agent-runs';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
-import { firstFailure } from '../../../../../screens/result';
+import { companyParam } from '../../../../../screens/customers';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,61 +19,46 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Admin › Agents › Runs (G6, docs/runs/phase6/g6-phase6-exit.md point 10): one company's agent runs
- * of the last 30 days, the one chosen at the top or on the page, by agent and outcome, each with
- * its trace when one is kept. Opened with
- * Admin › Agents' control, the audit trail and the Executive's agent control (an Executive); no
- * menu entry, only Admin › Agents' link.
+ * Settings › Assistants › What they did (docs/runs/phase7/vs-settings-systems.md point 7): every
+ * assistant's runs of the last 30 days in one company. One assistant's own stand on its page. For
+ * people who read the activity log and set what assistants may do.
  */
-export default async function AgentRunsPage({
+export default async function AssistantRunsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { access, activeEntityId, principal } = await screenAccess(REQUIRES);
+  const query = await searchParams;
+  const asked = companyParam(query.company);
+  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
+  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
+  if (entityId === undefined) notFound();
   const names = companyNames(access);
   const t = await getTranslations('agents.runs');
-  const query = runsQuery(await searchParams, {
-    entityIds: principal.entityIds,
-    fallbackEntityId: activeEntityId ?? principal.entityIds[0],
-    agents: AGENT_ROLE_KEYS,
-    outcomes: AGENT_RUN_OUTCOMES,
-  });
-  const { entityId } = query;
-  const page =
-    entityId === undefined
-      ? undefined
-      : await agentRuns({
-          entityId,
-          ...(query.agent === undefined ? {} : { agent: query.agent }),
-          ...(query.outcome === undefined ? {} : { outcome: query.outcome }),
-          ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
-        });
-  const companyName = entityId === undefined ? undefined : names[entityId];
   return (
     <Page
       title={t('title')}
-      description={
-        companyName === undefined ? t('intro') : t('introCompany', { company: companyName })
-      }
-      actions={
-        <Button asChild variant="secondary">
-          <Link href="/admin/agents">{t('back')}</Link>
-        </Button>
-      }
+      description={t('intro')}
+      back={{ href: '/admin/agents', label: t('back') }}
     >
-      {page === undefined || entityId === undefined ? null : page.ok ? (
-        <AgentRuns
-          page={page.data}
-          query={query}
-          entityId={entityId}
-          companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }))}
-          agents={AGENT_ROLE_KEYS}
-          outcomes={AGENT_RUN_OUTCOMES}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(page)} />
-      )}
+      <AssistantRuns
+        entityId={entityId}
+        query={query}
+        box={
+          principal.entityIds.length > 1 ? (
+            <CompanyBox
+              label={t('companyFilter')}
+              value={String(entityId)}
+              choices={principal.entityIds.map((id) => ({
+                value: String(id),
+                label: names[id] ?? String(id),
+                href: `/admin/agents/runs?company=${String(id)}` as Route,
+              }))}
+            />
+          ) : null
+        }
+      />
     </Page>
   );
 }

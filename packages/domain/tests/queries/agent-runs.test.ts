@@ -169,18 +169,21 @@ describe('agents.runs.list', () => {
     expect(subject(aboutLead)).toEqual({
       type: 'opportunity',
       id: here.opportunityId,
+      accountId: here.accountId,
       name: names.lead,
       projectNo: null,
     });
     expect(subject(aboutCustomer)).toEqual({
       type: 'account',
       id: here.accountId,
+      accountId: here.accountId,
       name: names.lead,
       projectNo: null,
     });
     expect(subject(aboutProject)).toEqual({
       type: 'project',
       id: projectId,
+      accountId: here.accountId,
       name: names.lead,
       projectNo: `RUNS/PRJ/${projectId.slice(-8)}`,
     });

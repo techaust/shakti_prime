@@ -7,7 +7,8 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type ReactNode } from 'react';
 import { saveAgentSettings } from '../../actions/agents';
-import { paiseFromRupees, rupeesFromPaise } from '../../screens/agents';
+import { actionTypeName, paiseFromRupees, rupeesFromPaise } from '../../screens/agents';
+import { agentNameKey } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -57,6 +58,7 @@ export function AssistantForm({
   canSignOff: boolean;
 }) {
   const t = useTranslations('systems.assistant');
+  const agents = useTranslations('agents');
   const router = useRouter();
   const save = useCommand(saveAgentSettings);
   const { entityId } = settings;
@@ -70,6 +72,13 @@ export function AssistantForm({
     typed === saved ? [] : Object.keys(typed).filter((box) => typed[box] !== kept[box]);
   const guard = useLeaveGuard(changed.length > 0);
   const limitId = useId();
+  const labelOf = (type: string | undefined) => {
+    const key = type === undefined ? undefined : actionTypeName(type);
+    const agent = agents(`names.${agentNameKey(setting.agent)}`);
+    return type === undefined
+      ? t('allWorkLabel', { agent })
+      : t('kindLabel', { agent, action: key === undefined ? type : agents(`actionTypes.${key}`) });
+  };
   const set = (box: string) => (next: string) => {
     setTyped((before) => ({ ...before, [box]: next }));
   };
@@ -146,7 +155,7 @@ export function AssistantForm({
         busy={changed.length > 0}
         box={(kind) => (
           <LevelBox
-            id={`${limitId}-${kind?.actionType ?? ALL}`}
+            label={labelOf(kind?.actionType)}
             value={value(kind?.actionType ?? ALL)}
             onChange={set(kind?.actionType ?? ALL)}
             inherited={(kind ?? setting).inherited}

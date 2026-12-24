@@ -30,6 +30,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
+    // An assistant's settings, a form saved as a whole.
+    'formPage',
     'imports',
     'integrations',
     'knowledge',
@@ -47,6 +49,8 @@ export const CLIENT_SCOPES = {
     'quotes',
     'roles',
     'sizing',
+    // What runs by itself: connections, Tally and the assistants.
+    'systems',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',

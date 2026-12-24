@@ -74,25 +74,33 @@ async function subjectsOf(
     if (ids.size === 0) return [];
     const rows = (await ctx.tx.execute(query(`{${[...ids].join(',')}}`))) as unknown as {
       id: string;
+      account_id: string;
       name: string;
       project_no?: string;
     }[];
-    return rows.map((r) => ({ type, id: r.id, name: r.name, projectNo: r.project_no ?? null }));
+    return rows.map((r) => ({
+      type,
+      id: r.id,
+      accountId: r.account_id,
+      name: r.name,
+      projectNo: r.project_no ?? null,
+    }));
   };
   const leads = await read(
     'opportunity',
     (ids) => sql`
-      select o.id, a.name from opportunities o join accounts a on a.id = o.account_id
+      select o.id, o.account_id, a.name from opportunities o join accounts a on a.id = o.account_id
        where o.id = any(${ids}::uuid[]) and o.entity_id = ${entityId}`,
   );
   const customers = await read(
     'account',
-    (ids) => sql`select a.id, a.name from accounts a where a.id = any(${ids}::uuid[])`,
+    (ids) => sql`
+      select a.id, a.id as account_id, a.name from accounts a where a.id = any(${ids}::uuid[])`,
   );
   const projects = await read(
     'project',
     (ids) => sql`
-      select p.id, p.project_no, a.name from projects p join accounts a on a.id = p.account_id
+      select p.id, p.project_no, p.account_id, a.name from projects p join accounts a on a.id = p.account_id
        where p.id = any(${ids}::uuid[]) and p.entity_id = ${entityId}`,
   );
   return new Map([...leads, ...customers, ...projects].map((s) => [`${s.type}:${s.id}`, s]));

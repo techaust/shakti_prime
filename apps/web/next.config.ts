@@ -2,6 +2,7 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { API_CONTENT_SECURITY_POLICY } from './src/csp';
+import { ASSISTANT_REPORTS } from './src/screens/assistant-reports';
 
 /**
  * The message catalogue is compiled in the build: every `messages/en.json` import gets each sentence
@@ -119,6 +120,9 @@ const config: NextConfig = {
   // No body limit is raised: every file, an import file included, goes straight to the file store
   // on a pre-signed address (docs/06-api.md §3.2), so server actions keep Next.js's default.
   poweredByHeader: false,
+  // The five reports of the assistants are one page each assistant has now (its record). Their old
+  // addresses open it, with the company and dates they carried. Read by `assistants.test.ts`.
+  redirects: () => Promise.resolve([...ASSISTANT_REPORTS]),
   headers() {
     return Promise.resolve([
       { source: '/(.*)', headers: SECURITY_HEADERS },

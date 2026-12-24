@@ -11,12 +11,6 @@ const components = join(import.meta.dirname, '..');
  * page never joins, and the property goes with the last line.
  */
 const STILL_IN_ONE_LUMP = [
-  'admin/agents/concierge/page.tsx',
-  'admin/agents/copilot/page.tsx',
-  'admin/agents/page.tsx',
-  'admin/agents/runs/[id]/page.tsx',
-  'admin/agents/runs/page.tsx',
-  'admin/agents/shadow/page.tsx',
   'admin/roles/[roleKey]/page.tsx',
   'calling/page.tsx',
   'converting/page.tsx',
@@ -54,8 +48,6 @@ const pages = (dir: string): string[] =>
 
 /** And the screens that draw their own `Page` from `components/`. */
 const SCREENS_IN_ONE_LUMP = [
-  'agents/agent-shadow-report-page.tsx',
-  'agents/shadow-review-page.tsx',
   'customers/account-screen.tsx',
   'finance/expense-claim-screen.tsx',
   'inventory/serial-screen.tsx',

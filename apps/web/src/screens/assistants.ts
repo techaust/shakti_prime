@@ -92,3 +92,42 @@ export function decisionsOf(setting: AgentSettingDto): { decided: number; unedit
     { decided: 0, unedited: 0 },
   );
 }
+
+/** What the promotion rule says of an assistant's record in one company, for one sentence. */
+export type RecordVerdict =
+  /** Every kind of its work always waits for a person, so no record changes that. */
+  | { verdict: 'never' }
+  /** These kinds meet the rule, or do their work on their own already. */
+  | { verdict: 'enough'; kinds: string[] }
+  /** None does yet; the nearest to it is the one with the most decisions. */
+  | { verdict: 'short'; kind: string; decided: number; share: number | null };
+
+/**
+ * The verdict over one assistant's record, from the promotion rule's own figures: how often people
+ * approved without a change, never how far its practice matched what they did.
+ */
+export function recordVerdict(setting: AgentSettingDto): RecordVerdict {
+  const kinds = setting.actionTypes.filter((k) => k.automaticAvailable && !k.shadowOnly);
+  const most = kinds.reduce<AgentSettingDto['actionTypes'][number] | undefined>(
+    (best, kind) => (best === undefined || kind.decided > best.decided ? kind : best),
+    undefined,
+  );
+  if (most === undefined) return { verdict: 'never' };
+  const enough = kinds.filter((k) => k.meetsRule || levelOf(k) === 'automatic');
+  return enough.length > 0
+    ? { verdict: 'enough', kinds: enough.map((k) => k.actionType) }
+    : {
+        verdict: 'short',
+        kind: most.actionType,
+        decided: most.decided,
+        share: most.uneditedShare,
+      };
+}
+
+const DAY_MS = 86_400_000;
+
+/** The record's first period: the 90 days of the promotion rule, today included. */
+export function recordPeriod(today: string, days: number): { from: string; to: string } {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - (days - 1) * DAY_MS);
+  return { from: from.toISOString().slice(0, 10), to: today };
+}

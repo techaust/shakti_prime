@@ -215,7 +215,6 @@ function Earned({
  * where it holds, and where it can be earned with what it still needs, and is never chosen here.
  */
 export function LevelBox({
-  id,
   label,
   value,
   onChange,
@@ -223,7 +222,6 @@ export function LevelBox({
   kept,
   earns,
 }: {
-  id: string;
   label: string;
   value: string;
   onChange: (next: string) => void;
@@ -236,7 +234,6 @@ export function LevelBox({
   const name = (level: AgentAutonomy) => agents(`autonomy.${level}`);
   return (
     <Select
-      id={id}
       aria-label={label}
       value={value}
       onChange={(event) => {
