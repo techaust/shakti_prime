@@ -367,6 +367,45 @@ No skill was loaded: the brief names none for this round.
 
 It may merge after four mends, each by the reviewer's smallest fix and with the reviewer's own case as its test. **A:** a day counts as absent only when the person came in, was on leave or had the day off in none of their companies. **B:** the flag, not the comment: a check-in that waits is said beside the day off, everywhere the day is told. **C:** the merged times are checked again when a correction is approved, and a day that would turn round is refused with the times said. **D:** the amount as it is written. The comparison with Home's own count is written by whichever of the two merges second; the night shift follows the team's day: before today's shift begins the person *starts later*. Then take `main` in, renumber nothing (the lead does), and give the list of pictures. `report: vs-people last mends`; no further look but the lead's.
 
+### 24-12-2026, the last mends, seat 3 (lane 988), a cloud VM shared with the money lane
+
+A to D of seat 19's check are mended on `feat/vs-people`, each with the reviewer's case as its test, and `main` is taken in at `50bb35da5` (#489). No migration of its own, no new package, no limit raised.
+
+#### The four mends
+| | Now | Where | Test, and how it was seen to fail on the code of before |
+|---|---|---|---|
+| A | To the person, a day counts as absent only when they came in, were on leave or had the day off in none of their companies; a check-in that waits is no absence either. Such a day (`elsewhere` of `readMyAttendanceMonth`) is not under *For you to do* nor *Days to look at*, reads "A day in another company" on the calendar and in the day chosen, and counts in none of the figures of the person's own month. It can still be corrected from the day chosen. | `5ff27ad73`: `queries/hr/attendance.ts`, `screens/my-work.ts`, `my-work/attendance-month.tsx` | Postgres, one person in two companies over a week (a check-in, leave, a check-in that waits, a day off, and a Tuesday with nothing in both): the second company told five absences and not one. `web`: the card said "counts as absent", the calendar "Absent" (3 cases). |
+| B | The day carries `waiting`, and `attendancePresence()` reads it in place of the status. The Overview says "Today is your day off. Your check-in waits to be accepted."; the calendar and the day chosen say both; the team's day says "Day off" beside *Waits for a decision*, and its line counts it. **The status, the totals and the sheet stay:** two tests hold a weekly day off, a holiday and a day of leave with a check-in that waits equal to the same day with none, in the month's totals and in every figure of the sheet. | `cbbfd1576`: `hr/attendance-day.ts`, `my-work/{overview,attendance-month}.tsx`, `hr/team-day.tsx` | The rule said *day off*, the team's count `day_off: 2` and not `waiting: 1`, and the three screens the day off alone (2 cases of the rule, 1 on Postgres, 3 in `web`). The two that hold the status and the sheet cannot fail on it: nothing there changed. |
+| C | `hr.regularisation.approve` works the day out again under the row's lock, with the correction on it, and refuses one that would end before it starts: "The day would then start at 15:00 and end at 12:00. Turn it down, and they can ask again with the right times." It stays waiting and is turned down like any other. | `02f5a57e1`: `commands/hr/regularisations.ts`, `actions/result.ts`, `hr/attendance-questions.tsx` | Two connections: the first approval is held open, the second correction is asked against 09:00 and waits on it, both go through; the second approval was taken and is now refused, the day stays 15:00 to 19:00. The question said nothing of the times. |
+| D | The amount is looked for as it is written, `777.00`. | `117358734`: `incentive-payees.test.ts` | With an id that holds 777 the old search fails and the new one passes. |
+
+**The night shift:** this branch says *starts later* until today's shift begins, at 11:00 of the morning after a night nobody came too; that hour is now in the test. Home is untouched.
+
+#### For the lead or HR to settle: where such a day still counts as absent
+The older rule stands, by company: **the team's month** (`/hr/attendance/team`, This month, for a manager, HR and the person's own row there), **the team's day** ("No check-in"), **the figures HR reads on a person's page** (`readPersonFigures`), and **the salary sheet**. So somebody in two companies reads "0 absent" on My work where the second company's sheet counts the days. The person's own figures were changed with the days, since a calendar with no absence under "20 absent" would contradict itself; if the lead wants them as the sheet has them, it is the line `const counted` in `readMyAttendanceMonth`.
+
+#### `main` taken in, one merge commit (`cc0ac4721`)
+Nothing was renumbered: **this slice has no migration of its own.** The four it carried, 0461 to 0464, are the leave cancellation's, on `main` as 0466 to 0469 without a letter changed, so `main`'s folder stands whole, and there is no function, check or key of this slice to compare.
+
+| Conflict | Settled |
+|---|---|
+| 15 pictures of `expense-approval`, `job-costs`, `stock-valuation` and `tally` | `main`'s, all on the list below |
+| `phone/…/reconciliation-find-order.png`, changed on `main`, gone here | gone: no journey takes it any more |
+| The migrations' four files, their snapshots and the journal | `main`'s folder |
+| `e2e/reconciliation.spec.ts` (money) | this branch's journey and pictures, with `main`'s `savedMessagesGone()` before the picture |
+| `e2e/stock-valuation.spec.ts` (money) | the same: this branch's whole-page picture, `main`'s helper in place of its own line |
+| `en.json` | key by key; no key was changed by both |
+| `actions/result.ts`, `result.test.ts`, `use-command.ts` | both: `main` moved a case, this branch adds the day's times |
+| `copy-lint.config.json` | both lists of button keys |
+| `docs/data` | made again |
+
+**Merged without a mark, but clashing:** `main` moved the days of `tests/queries/attendance-review.test.ts` to October 2020; the case of A and the slice's own of the first check-in's place follow. Nothing `main` added leads to an address this slice moved.
+
+**The money files this branch only carries** were settled for this branch alone; `feat/vs-money` is not taken in and has its own mends of the same journeys and of `actions/result.ts`, `use-command.ts` and `use-asking.ts`, where this lane added a line each (`dayTimes`, `failure`).
+
+#### Still to run
+The slice's journeys on a fresh database, then the whole security suite on a second one; the list of pictures comes with the journeys.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
