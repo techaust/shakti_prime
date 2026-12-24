@@ -189,7 +189,7 @@ describe('the salary sheets of a company', () => {
     expect(html).toContain('href="/hr/salary-sheets/2026-11"');
     expect(html).toContain('Check the month');
     expect(html).toContain('Earlier months');
-    expect(html).toContain('Version 1, 02-11-2026');
+    expect(html).toMatch(/Version 1, (<span[^>]*>)?02-11-2026/);
     expect(html).toContain('Open September 2026');
   });
 

@@ -178,7 +178,9 @@ describe('Staff', () => {
     // Once in the table, once in the same row on a phone.
     expect(html.split('Joins on 20-01-2027')).toHaveLength(3);
     expect(html).toContain('In, on time');
-    expect(await one(sheet({ joinedOn: '2027-01-20' }))).toContain('Joins on 20-01-2027.');
+    expect(await one(sheet({ joinedOn: '2027-01-20' }))).toMatch(
+      /Joins on (<span[^>]*>)?20-01-2027(<\/span>)?\./,
+    );
   });
 
   it('has nothing of what is missing, nor Add a person, for a team lead', async () => {

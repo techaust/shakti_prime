@@ -24,6 +24,14 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/hr/people',
   useSearchParams: () => new URLSearchParams(),
 }));
+// The form's page measures its header and its bar; here nothing has a size.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe = vi.fn();
+    disconnect = vi.fn();
+  },
+);
 const { PersonForm } = await import('./employee-form');
 
 const [PERSON, BOSS, NEW_BOSS, SHIFT] = [newId(), newId(), newId(), newId()];
