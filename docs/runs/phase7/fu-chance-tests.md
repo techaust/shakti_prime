@@ -102,6 +102,13 @@ What still fails under a moved clock is the forcing, not the test: the stock car
 
 Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values.
 
+**The rounds** on one fresh database, never emptied between, a turn of the lock for each suite; the tests are those of 41a7d4a18, later commits change this file alone:
+| Round | Suite | Commit | UTC | Result |
+|---|---|---|---|---|
+| 1 | db | 41a7d4a18 | 19:31:38 to 19:40:18 | 3970 passed |
+
+<!-- end of the rounds -->
+
 **Point 4: the clocks.** Runs with node's clock moved; the database's cannot be moved here (its login is not a superuser), so each was compared with a control at an ordinary hour.
 | Run | Node's clock | Result |
 |---|---|---|
