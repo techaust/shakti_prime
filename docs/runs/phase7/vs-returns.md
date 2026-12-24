@@ -336,7 +336,7 @@ With them went their contracts, their exports, the helpers only they used and th
 | Security suite in full, the first run | db 3,904 passed; domain 3,425 passed, **1 failed, my own test**; web did not start; dbverify pass |
 | Security suite in full, dbverify, the second run | waits for its turn; the figures follow |
 
-**The failure was chance, not a cost that leaked.** The search for a claim's amounts (`6321`, `7654`) in the answers of `claim-work` met `7654` inside a random id (`…18765444561a`). It could have failed on any day, in CI too. `withoutIds()` (`tests/fixtures/without-ids.ts`) takes the ids out before such a search, and the four of this slice that look for digits use it: one in `claim-work`, one in `queries/warranty`, two in `commands/warranty`. Every amount and every word is searched for as before.
+**The failure was chance, not a cost that leaked.** The search for a claim's amounts (`6321`, `7654`) in the answers of `claim-work` met `7654` inside a random id (`…18765444561a`). It could have failed on any day, in CI too. `withoutIds()` (`tests/fixtures/without-ids.ts`) takes the ids out before such a search, and the four of this slice that look for digits use it: one in `claim-work`, one in `queries/warranty`, two in `commands/warranty`. Every amount and every word is searched for as before. Tried by hand: the id of the failure no longer matches, and an answer that does carry `7654.32` or a `cost` still does.
 
 #### Seen, not touched
 - `listDispatches` (vs-stock's area) and its web action have no page that calls them. The Inventory home's test still counts by it.
