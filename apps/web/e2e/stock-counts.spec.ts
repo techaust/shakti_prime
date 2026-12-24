@@ -80,12 +80,16 @@ async function expectRoomForLargeText(page: Page, name?: Locator): Promise<void>
   await text('200%');
   for (const width of [own.width, 400, 320]) {
     await page.setViewportSize({ width, height: own.height });
-    const beyond = await page.evaluate(() => [
-      ...(document.documentElement.scrollWidth > innerWidth ? ['the page'] : []),
-      ...[...document.querySelectorAll('main :is(button, a, input, select, h1, h2, li)')]
-        .filter((part) => part.getBoundingClientRect().right > innerWidth)
-        .map((part) => part.textContent),
-    ]);
+    // Against the width that was set: on a phone the window's own grows with what runs off it.
+    const beyond = await page.evaluate(
+      (screen) => [
+        ...(document.documentElement.scrollWidth > screen ? ['the page'] : []),
+        ...[...document.querySelectorAll('main :is(button, a, input, select, h1, h2, li)')]
+          .filter((part) => part.getBoundingClientRect().right > screen + 0.5)
+          .map((part) => part.textContent),
+      ],
+      width,
+    );
     expect(beyond, `off a screen of ${String(width)} px`).toEqual([]);
   }
   await page.setViewportSize(own);
