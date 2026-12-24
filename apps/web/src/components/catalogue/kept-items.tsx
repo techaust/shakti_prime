@@ -40,12 +40,15 @@ export function KeptItems({ first, input }: { first: ItemPageDto; input: ListIte
     {
       id: 'category',
       header: t('columns.category'),
+      phoneLabel: null,
       cell: (r) => text.category(r.category),
     },
-    { id: 'hsn', header: t('columns.hsn'), numeric: true, cell: (r) => r.hsn },
+    { id: 'hsn', header: t('columns.hsn'), numeric: true, phonePlace: 'line', cell: (r) => r.hsn },
     {
       id: 'status',
       header: t('columns.status'),
+      phonePlace: 'end',
+      phoneLabel: null,
       cell: (r) => (
         <StatusBadge tone={r.isActive ? 'success' : 'neutral'}>
           {t(r.isActive ? 'status.active' : 'status.archived')}
@@ -56,6 +59,7 @@ export function KeptItems({ first, input }: { first: ItemPageDto; input: ListIte
       id: 'updated',
       header: t('columns.updated'),
       sortable: true,
+      hideOnPhone: true,
       cell: (r) => <time dateTime={r.updatedAt}>{formatDate(r.updatedAt)}</time>,
     },
   ];

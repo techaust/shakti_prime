@@ -27,11 +27,13 @@ export function useTierColumns<Row extends { prices: readonly (string | null)[] 
   tiers: readonly TierListDto[],
 ): DataGridColumn<Row>[] {
   const t = useTranslations('priceMaster');
-  return tiersInOrder(tiers).map((tier) => ({
+  return tiersInOrder(tiers).map((tier, place) => ({
     id: `tier_${tier.tierCode}`,
     header: tierNameOf(t, tier),
     align: 'end',
     numeric: true,
+    // What a customer is told on the phone is the first of them.
+    phonePlace: place === 0 ? 'end' : 'line',
     cell: (row) => <PriceCell price={row.prices[tiers.indexOf(tier)]} />,
   }));
 }

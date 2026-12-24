@@ -59,6 +59,7 @@ export function PricedKits({
           {
             id: 'stock',
             header: words('columns.made'),
+            phoneLabel: null,
             cell: (r: PricedKitRowDto) => <StockCell stock={r.stock} kind="kit" />,
           },
         ]),
@@ -67,6 +68,7 @@ export function PricedKits({
       id: 'updated',
       header: t('columns.updated'),
       sortable: true,
+      hideOnPhone: true,
       cell: (r) => <time dateTime={r.updatedAt}>{formatDate(r.updatedAt)}</time>,
     },
   ];

@@ -249,6 +249,7 @@ export function PriceSheet({
     {
       id: 'price',
       header: t(typing ? 'columns.typed' : 'columns.price'),
+      phonePlace: typing ? 'own' : 'end',
       align: 'end',
       numeric: true,
       cell: (row) =>
@@ -257,6 +258,8 @@ export function PriceSheet({
     {
       id: 'change',
       header: t('columns.change'),
+      phonePlace: typing ? 'end' : 'line',
+      phoneLabel: null,
       align: 'end',
       numeric: true,
       cell: (row) => <Change row={row} typing={typing} />,

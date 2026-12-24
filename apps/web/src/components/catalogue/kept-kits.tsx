@@ -45,6 +45,8 @@ export function KeptKits({ first, input }: { first: KitPageDto; input: ListKitsI
     {
       id: 'status',
       header: t('columns.status'),
+      phonePlace: 'end',
+      phoneLabel: null,
       cell: (r) => (
         <StatusBadge tone={r.isActive ? 'success' : 'neutral'}>
           {t(r.isActive ? 'status.active' : 'status.archived')}
@@ -55,6 +57,7 @@ export function KeptKits({ first, input }: { first: KitPageDto; input: ListKitsI
       id: 'updated',
       header: t('columns.updated'),
       sortable: true,
+      hideOnPhone: true,
       cell: (r) => <time dateTime={r.updatedAt}>{formatDate(r.updatedAt)}</time>,
     },
   ];

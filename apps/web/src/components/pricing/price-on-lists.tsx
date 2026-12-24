@@ -40,6 +40,7 @@ export async function PriceOnLists({
         {
           id: 'whose',
           header: t('onLists.columns.whose'),
+          phoneLabel: null,
           cell: (tier) =>
             tier.priceListId === null ? (
               <span className="text-text-muted">{t('onLists.noList')}</span>
@@ -50,6 +51,7 @@ export async function PriceOnLists({
         {
           id: 'today',
           header: t('onLists.columns.today'),
+          phonePlace: 'end',
           align: 'end',
           numeric: true,
           cell: (tier) => <PriceCell price={tier.price} />,
@@ -57,6 +59,7 @@ export async function PriceOnLists({
         {
           id: 'next',
           header: t('onLists.columns.next'),
+          phonePlace: 'own',
           align: 'end',
           numeric: true,
           cell: (tier) => {

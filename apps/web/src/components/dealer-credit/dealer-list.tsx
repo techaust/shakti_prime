@@ -70,6 +70,8 @@ export function DealerList({
     {
       id: 'stands',
       header: t('columns.stands'),
+      phonePlace: 'own',
+      phoneLabel: null,
       cell: (d) => (
         <>
           <StandingBadge dealer={d} />
