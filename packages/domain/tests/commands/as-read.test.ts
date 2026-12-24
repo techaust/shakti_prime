@@ -17,13 +17,15 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { assertAsRead } from '../../src/command/as-read';
+import { assertAsRead, lastChangeOf, markOf, type ChangedRow } from '../../src/command/as-read';
 import type { CommandContext } from '../../src/command/context';
 import { defineCommand } from '../../src/command/define-command';
 import { executeCommand, executeQuery } from '../../src/command/execute';
+import { createPriceList } from '../../src/commands/pricing/price-lists';
+import { setPrice } from '../../src/commands/pricing/set-price';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../src/commands/procurement/orders';
 import { lockOrder, orderLines, orderRates } from '../../src/commands/procurement/po-shared';
 import { getPurchaseOrder } from '../../src/queries/procurement/order-queries';
@@ -88,6 +90,48 @@ const noteOrder = defineCommand({
   },
 });
 allowTestCommand(noteOrder);
+
+// The same with its input kept whole, as by a command that says nothing of its audit input.
+const noteOrderWhole = defineCommand({
+  ...noteOrder,
+  name: 'test.po.note_whole',
+  auditInput: (input) => input,
+});
+allowTestCommand(noteOrderWhole);
+
+const Prices = z.object({ prices: z.string() });
+type Reader = Pick<CommandContext, 'tx'>;
+const pricesOf = async (ctx: Reader, priceListId: string) => {
+  const p = schema.priceListItems;
+  const rows = await ctx.tx.select().from(p).where(eq(p.priceListId, priceListId)).orderBy(p.id);
+  return { rows, prices: markOf(rows.map(({ itemId, price }) => ({ itemId, price }))) };
+};
+
+/** Stands for an approval that rests on the prices of a list, which are too many to send back. */
+const approvePrices = defineCommand({
+  name: 'test.price_list.approve',
+  permission: 'pricing.write',
+  minScope: 'entity',
+  auditFields: [],
+  input: z.object({ priceListId: IdSchema, seen: Prices.strict() }).strict(),
+  output: z.object({ approved: z.boolean() }).strict(),
+  async handler(ctx: CommandContext, { priceListId, seen }) {
+    const [list] = (await ctx.tx.execute(sql`
+      select created_by as "createdBy", created_at as "createdAt",
+             updated_by as "updatedBy", updated_at as "updatedAt" from price_lists
+       where id = ${priceListId} for update`)) as unknown as ChangedRow[];
+    if (!list) throw new DomainError('not_found', 'no such list');
+    const { rows, prices } = await pricesOf(ctx, priceListId);
+    await assertAsRead(ctx, {
+      seen,
+      now: { prices },
+      dto: Prices,
+      by: lastChangeOf([list, ...rows]),
+    });
+    return { approved: true };
+  },
+});
+allowTestCommand(approvePrices);
 
 let f: StockFixture;
 let vendor: string;
@@ -294,6 +338,93 @@ describe('the refusal in the records', () => {
     // A committed press sent again is answered, not held to what changed since.
     await change(id, '70', '88');
     expect(await press(reader, id, first.now, key)).toEqual({ noted: true });
+  });
+});
+
+it('keeps nothing of what the page showed, of a command that says nothing of its audit input', async () => {
+  const person = await createTestPrincipal('inventory_manager');
+  const id = await draft();
+  await executeCommand(other, {}, updatePurchaseOrder, {
+    purchaseOrderId: id,
+    notes: 'Call Ramesh, plot 4 Chomu',
+  });
+  const seen = await pageOf(person, id);
+  await change(id, '60', '88');
+  const input = { purchaseOrderId: id, note: 'By road', seen };
+  await refused(executeCommand(person, {}, noteOrderWhole, input));
+  const kept = await asMigrator(
+    (m) => m<{ input_json: unknown }[]>`
+      select input_json from audit_logs
+       where actor_principal_id = ${person.id} and command = 'test.po.note_whole'`,
+  );
+  expect(kept).toEqual([{ input_json: { purchaseOrderId: id, note: 'removed' } }]);
+});
+
+describe('a line changed alone, as a price of a list is', () => {
+  const tier = { id: newId(), code: `as_read_${newId().slice(-8)}` };
+  let maker: Principal;
+  let colleague: Principal;
+  let list: string;
+
+  beforeAll(async () => {
+    maker = await createTestPrincipal('executive');
+    colleague = await createTestPrincipal('executive');
+    await asMigrator(
+      (m) => m`update principals set display_name = 'As read colleague' where id = ${colleague.id}`,
+    );
+    await asMigrator(
+      (m) => m`insert into price_tiers (id, code, name)
+               values (${tier.id}, ${tier.code}, ${`Test tier ${tier.code}`})`,
+    );
+    const made = await executeCommand(maker, {}, createPriceList, {
+      tierCode: tier.code,
+      effectiveFrom: '2090-01-01',
+    });
+    list = made.id;
+    await price(maker, '100.00');
+  });
+  afterAll(async () => {
+    await asMigrator(async (m) => {
+      await m`update price_lists set archived_at = now() where id = ${list}`;
+      await m`update price_tiers set is_active = false, archived_at = now() where id = ${tier.id}`;
+    });
+  });
+
+  const price = (by: Principal, amount: string, itemId = f.cable) =>
+    executeCommand(by, {}, setPrice, {
+      priceListId: list,
+      itemId,
+      price: amount,
+      reason: 'As read test',
+    });
+  const approve = (seen: unknown) =>
+    executeCommand(maker, {}, approvePrices, {
+      priceListId: list,
+      seen: seen as z.infer<typeof Prices>,
+    });
+
+  it('names whoever changed the line and when, not who touched the list last', async () => {
+    const { prices } = await executeQuery(maker, {}, (ctx) => pricesOf(ctx, list));
+    const opened = new Date().toISOString();
+    await price(colleague, '1.00');
+    const told = await refused(approve({ prices }));
+    expect(told).toMatchObject({
+      changed: ['prices'],
+      by: { kind: 'person', name: 'As read colleague' },
+    });
+    expect((told.at ?? '') >= opened).toBe(true);
+    // A page that shows no price keeps the mark it has (`useAsRead()`), so it is refused again.
+    expect((await refused(approve({ prices }))).changed).toEqual(['prices']);
+    expect(await approve(told.now)).toEqual({ approved: true });
+  });
+
+  it('names whoever added the first price, which nobody has changed since', async () => {
+    const { prices } = await executeQuery(maker, {}, (ctx) => pricesOf(ctx, list));
+    await price(colleague, '900.00', f.pump);
+    expect(await refused(approve({ prices }))).toMatchObject({
+      changed: ['prices'],
+      by: { kind: 'person', name: 'As read colleague' },
+    });
   });
 });
 

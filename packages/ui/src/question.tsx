@@ -47,8 +47,9 @@ export interface QuestionProps {
   /** Why the act was refused; the question stays open. */
   error?: ReactNode;
   /**
-   * In place of `error`, when what the question is about changed since it was opened: what is
-   * different now. What was written stays, and the next press is of the facts shown here.
+   * What the question is about changed since it was opened: what is different now. What was written
+   * stays, and the next press is of the facts shown here. It stands until then, so a press after it
+   * that fails for another reason says that in `error` beside it.
    */
   changed?: ChangedFactsProps | undefined;
   /** Runs the act, with the reason without the spaces around it (empty when none is asked). */
