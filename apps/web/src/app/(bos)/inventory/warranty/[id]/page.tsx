@@ -98,9 +98,7 @@ export default async function WarrantyClaimPage({
     hasGrant(grants, 'finance.cost.read', 'entity')
       ? readWarrantyClaimCosts({ entityId, claimId: id })
       : undefined,
-    mine === 'find'
-      ? listCustomerProducts({ entityId, accountId: claim.account.id })
-      : undefined,
+    mine === 'find' ? listCustomerProducts({ entityId, accountId: claim.account.id }) : undefined,
     mine === 'replace' || mine === 'send' ? listHubs({}) : undefined,
     mine === 'send' ? listVendors({ limit: 200 }) : undefined,
   ]);
@@ -111,8 +109,7 @@ export default async function WarrantyClaimPage({
   const turnsDown =
     rights.works && (claim.state === 'raised' || claim.state === 'serial_identified');
   const start = CLAIM_ACTS.find((each) => each === query.act && each === mine);
-  const place =
-    claim.site === null ? null : (claim.site.village ?? t('begin.siteWithoutVillage'));
+  const place = claim.site === null ? null : (claim.site.village ?? t('begin.siteWithoutVillage'));
 
   return (
     <ClaimTasks

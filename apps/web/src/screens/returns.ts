@@ -82,9 +82,10 @@ export function formerReturns(
 }
 
 /** The leftovers' tab for an address of the list of leftover stock there was before. */
-export function formerLeftovers(
-  view: string | string[] | undefined,
-): { view: ReturnTab; state?: string } {
+export function formerLeftovers(view: string | string[] | undefined): {
+  view: ReturnTab;
+  state?: string;
+} {
   return typeof view === 'string' && TAB_STATES.leftovers.includes(view)
     ? { view: 'leftovers', state: view }
     : { view: 'leftovers' };
@@ -153,12 +154,13 @@ export function undecided(line: {
   qtyToSurplus: string;
   qtyScrapped: string;
 }): number {
-  return (
+  const left =
     Number(line.qty) -
     Number(line.qtyToStorage) -
     Number(line.qtyToSurplus) -
-    Number(line.qtyScrapped)
-  );
+    Number(line.qtyScrapped);
+  // To the thousandth, as stock is counted: the difference of two decimals may not be one.
+  return Number(left.toFixed(3));
 }
 
 /** A quantity as the commands take it: `3.000` for 3. */
@@ -197,9 +199,7 @@ export function sourceLines(
       sku,
       tracked,
       available:
-        before === undefined
-          ? available
-          : stockQty(Number(before.available) + Number(available)),
+        before === undefined ? available : stockQty(Number(before.available) + Number(available)),
       serials: [...(before?.serials ?? []), ...serials],
       binId,
     });

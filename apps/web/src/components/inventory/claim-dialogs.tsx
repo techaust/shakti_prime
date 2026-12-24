@@ -233,9 +233,7 @@ export function SendDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskPr
       <Field
         id="claim-vendor"
         label={t('vendor')}
-        error={
-          missing.vendor && vendorId === '' ? t('vendorMissing') : fieldError('vendorId')
-        }
+        error={missing.vendor && vendorId === '' ? t('vendorMissing') : fieldError('vendorId')}
       >
         <Select
           name="vendorId"

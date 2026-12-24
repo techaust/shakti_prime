@@ -39,10 +39,7 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(
-    navRequires('inventory-returns'),
-    (await getTranslations('returns'))('title'),
-  );
+  return screenTitle(navRequires('inventory-returns'), (await getTranslations('returns'))('title'));
 }
 
 /**
@@ -190,7 +187,12 @@ export default async function ReturnsPage({
         />
       ) : null}
       {leftovers?.ok === true && shown > 0 ? (
-        <LeftoverList rows={leftovers.data.items} rightsOf={rightsOf} companies={several} now={now} />
+        <LeftoverList
+          rows={leftovers.data.items}
+          rightsOf={rightsOf}
+          companies={several}
+          now={now}
+        />
       ) : null}
       {list?.ok === true && shown === 0 ? (
         <Nothing

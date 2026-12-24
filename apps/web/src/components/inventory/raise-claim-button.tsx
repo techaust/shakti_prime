@@ -18,13 +18,7 @@ const RaiseClaimDialog = dynamic(
  * Start a warranty claim (R3, docs/03-roadmap-appendix/phase3.md §7.5): on Account 360 for the
  * customer, on a serial's page for that serial. The new claim's sheet opens once it is started.
  */
-export function RaiseClaimButton({
-  entityId,
-  on,
-}: {
-  entityId: number;
-  on: RaiseClaimOn;
-}) {
+export function RaiseClaimButton({ entityId, on }: { entityId: number; on: RaiseClaimOn }) {
   const t = useTranslations('warranty');
   const router = useRouter();
   const button = useRef<HTMLButtonElement>(null);

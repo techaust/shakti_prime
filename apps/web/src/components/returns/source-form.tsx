@@ -190,7 +190,9 @@ export function SourceForm({
           }}
           resolve={(code): ScanResolution => {
             const found = line.serials.find((s) => s.toLowerCase() === code.trim().toLowerCase());
-            return found === undefined ? { verdict: 'unknown' } : { verdict: 'known', value: found };
+            return found === undefined
+              ? { verdict: 'unknown' }
+              : { verdict: 'known', value: found };
           }}
           expected={line.serials.length}
         />
@@ -314,7 +316,9 @@ export function SourceForm({
         <Field
           id={`${FORM}-reason`}
           label={log ? t('note') : t(`why.${purpose}`)}
-          error={fieldError(log ? 'note' : 'reason') ?? (tried && noReason ? t('whyMissing') : undefined)}
+          error={
+            fieldError(log ? 'note' : 'reason') ?? (tried && noReason ? t('whyMissing') : undefined)
+          }
         >
           <Textarea
             rows={2}

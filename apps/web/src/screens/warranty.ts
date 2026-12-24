@@ -102,10 +102,11 @@ export const CLAIM_STEPS = [
 ] as const satisfies readonly WarrantyClaimState[];
 
 /**
- * How many of a claim's steps are behind it: the step after them is the one it waits for. One that
- * was turned down has no steps to show.
+ * The place of a claim among its steps: the one it has reached, or past the last once it is closed.
+ * One that was turned down has no steps to show.
  */
-export function claimStepsDone(state: WarrantyClaimState): number | undefined {
+export function claimStep(state: WarrantyClaimState): number | undefined {
+  if (state === 'closed') return CLAIM_STEPS.length;
   const at = CLAIM_STEPS.findIndex((step) => step === state);
-  return at === -1 ? undefined : at + 1;
+  return at === -1 ? undefined : at;
 }

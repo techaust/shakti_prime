@@ -6,14 +6,7 @@ import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  createContext,
-  use,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { createContext, use, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { cancelReturn, receiveReturn } from '../../actions/returns';
 import type { ReturnAct } from '../../screens/returns';
 import { useKeptPlace } from '../dispatch/use-kept-place';
@@ -156,12 +149,9 @@ function CancelQuestion({ ret, returnFocusTo, onClose, onDone }: ReturnAskProps)
         missingText: t('whyMissing'),
       }}
       onConfirm={(reason) => {
-        cancel.run(
-          { entityId: ret.entityId, returnId: ret.id, kind: ret.kind, reason },
-          () => {
-            onDone(t('cancelled', { number: String(ret.returnNo) }));
-          },
-        );
+        cancel.run({ entityId: ret.entityId, returnId: ret.id, kind: ret.kind, reason }, () => {
+          onDone(t('cancelled', { number: String(ret.returnNo) }));
+        });
       }}
     />
   );

@@ -113,7 +113,7 @@ export const warrantyClaimMachine = defineMachine<
       permission: 'inventory.warranty.write',
       scope: 'entity',
       emits: 'inventory.warranty.raised',
-      note: "From a customer who does not know which product failed, or on the serial reported, whose customer the claim takes and which is identified in the same step.",
+      note: 'From a customer who does not know which product failed, or on the serial reported, whose customer the claim takes and which is identified in the same step.',
     },
     {
       from: ['raised'],

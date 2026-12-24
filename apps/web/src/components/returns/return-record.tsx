@@ -73,9 +73,7 @@ export async function ReturnBand({
             t('stillHere', { hub: ret.hubName }),
             t('stillHereNote'),
             t('storeSends'),
-            allowed.send ? (
-              <ReturnTaskButton task="send">{t('send')}</ReturnTaskButton>
-            ) : undefined,
+            allowed.send ? <ReturnTaskButton task="send">{t('send')}</ReturnTaskButton> : undefined,
           );
     case 'received': {
       if (allowed.dispose) return null;
@@ -178,9 +176,7 @@ const WAYS = [
 
 /** What was decided: each item with how much of it went where, and which serial numbers. */
 export async function ReturnDecided({ lines }: { lines: readonly ReturnLineDto[] }) {
-  const decided = lines.filter((line) =>
-    WAYS.some(({ field }) => Number(line[field]) > 0),
-  );
+  const decided = lines.filter((line) => WAYS.some(({ field }) => Number(line[field]) > 0));
   if (decided.length === 0) return null;
   const t = await getTranslations('returns.record');
   return (

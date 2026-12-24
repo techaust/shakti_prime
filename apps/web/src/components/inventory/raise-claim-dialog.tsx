@@ -40,9 +40,7 @@ export function RaiseClaimDialog({
     <FormDialog
       id="claim-raise"
       title={t('title')}
-      intro={
-        on.kind === 'serial' ? t('serialNote', { serial: on.serialNo }) : t('customerNote')
-      }
+      intro={on.kind === 'serial' ? t('serialNote', { serial: on.serialNo }) : t('customerNote')}
       confirm={t('submit')}
       pending={pending}
       failure={formFailure}

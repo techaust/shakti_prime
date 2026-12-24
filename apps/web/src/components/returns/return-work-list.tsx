@@ -25,9 +25,7 @@ type Words = Awaited<ReturnType<typeof getTranslations<'returns.work'>>>;
 
 /** The first item of a return, and how many more there are. */
 const itemsOf = (t: Words, row: ReturnWorkRowDto) =>
-  row.lines > 1
-    ? t('firstAndMore', { item: row.firstItem, count: row.lines - 1 })
-    : row.firstItem;
+  row.lines > 1 ? t('firstAndMore', { item: row.firstItem, count: row.lines - 1 }) : row.firstItem;
 
 /** Where a return stands: what it waits for, who moves it on, and the reader's own button. */
 function standingOf(t: Words, row: ReturnWorkRowDto, rights: ReturnRights): Standing {

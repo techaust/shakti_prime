@@ -169,7 +169,12 @@ function DecideForm({
   };
 
   const problem = {
-    qty: line.tracked || qty.kind === 'qty' ? undefined : t(qty.kind === 'wrong' && qty.why === 'over' ? 'over' : 'noNumber', { qty: plainQty(left) }),
+    qty:
+      line.tracked || qty.kind === 'qty'
+        ? undefined
+        : t(qty.kind === 'wrong' && qty.why === 'over' ? 'over' : 'noNumber', {
+            qty: plainQty(left),
+          }),
     serials: line.tracked && serials.length === 0 ? t('noSerial') : undefined,
     bin: way === 'storage' && bin === '' ? t('noBin') : undefined,
     why: way === 'scrapped' && why.trim().length < 3 ? t('noWhy') : undefined,
@@ -196,9 +201,7 @@ function DecideForm({
         returnId,
         lineId: line.id,
         decision: way,
-        ...(line.tracked
-          ? { serialNos: serials }
-          : { qty: qty.kind === 'qty' ? qty.qty : '' }),
+        ...(line.tracked ? { serialNos: serials } : { qty: qty.kind === 'qty' ? qty.qty : '' }),
         ...(way === 'storage' ? { binId: bin } : {}),
         ...(way === 'scrapped' ? { note: why.trim() } : {}),
       },

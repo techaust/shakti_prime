@@ -47,9 +47,7 @@ function standingOf(t: Words, row: ClaimWorkRowDto): Standing {
             tone: 'success',
             badge: t('sentNew'),
             detail:
-              row.supplierSerialNo === null
-                ? null
-                : t('serial', { serial: row.supplierSerialNo }),
+              row.supplierSerialNo === null ? null : t('serial', { serial: row.supplierSerialNo }),
           }
         : { tone: 'success', badge: t('gaveCredit'), detail: null };
   }

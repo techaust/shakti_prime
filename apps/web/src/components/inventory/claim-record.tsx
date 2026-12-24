@@ -1,8 +1,4 @@
-import type {
-  ClaimLogDto,
-  WarrantyClaimCostsDto,
-  WarrantyClaimDto,
-} from '@shakti/contracts';
+import type { ClaimLogDto, WarrantyClaimCostsDto, WarrantyClaimDto } from '@shakti/contracts';
 import { StatusBadge, type CardField, type StatusTone } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { NoticeBand } from '@shakti/ui/notice-band';
@@ -19,7 +15,7 @@ import { orderHref } from '../../screens/orders';
 import {
   ACT_OF,
   CLAIM_STEPS,
-  claimStepsDone,
+  claimStep,
   claimWait,
   mayAct,
   type ClaimRights,
@@ -122,8 +118,8 @@ export async function ClaimSteps({
   claim: WarrantyClaimDto;
   log: ClaimLogDto | undefined;
 }) {
-  const done = claimStepsDone(claim.state);
-  if (done === undefined) return null;
+  const now = claimStep(claim.state);
+  if (now === undefined) return null;
   const t = await getTranslations('warranty.record.steps');
   const at = (kind: ClaimLogDto['steps'][number]['kind']) => {
     const step = log?.steps.find((each) => each.kind === kind);
@@ -137,14 +133,13 @@ export async function ClaimSteps({
     at('sent_to_vendor'),
     at('settled'),
   ];
-  const next = CLAIM_STEPS[done];
-  const after = CLAIM_STEPS[done + 1];
-  const stateOf = (i: number) => (i < done ? 'done' : i === done ? 'now' : 'next');
+  const after = CLAIM_STEPS[now + 1];
+  const stateOf = (i: number) => (i < now ? 'done' : i === now ? 'now' : 'next');
   return (
     <StepLine
       label={t('label')}
       steps={CLAIM_STEPS.map((step, i) => {
-        const day = i < done ? days[i] : undefined;
+        const day = i <= now ? days[i] : undefined;
         return {
           id: step,
           name: t(`names.${step}`),
@@ -154,9 +149,9 @@ export async function ClaimSteps({
         };
       })}
       progressText={t('progress', {
-        step: Math.min(done + 1, CLAIM_STEPS.length),
+        step: Math.min(now + 1, CLAIM_STEPS.length),
         steps: CLAIM_STEPS.length,
-        name: t(`names.${next ?? 'closed'}`),
+        name: t(`names.${CLAIM_STEPS[now] ?? 'closed'}`),
       })}
       {...(after === undefined ? {} : { nextText: t('next', { name: t(`names.${after}`) }) })}
       allLabel={t('all')}
@@ -294,9 +289,7 @@ export async function ClaimAside({
                           ),
                         ]),
                   ]),
-              ...(claim.vendor === null
-                ? []
-                : [fact('vendor', t('vendor'), claim.vendor.name)]),
+              ...(claim.vendor === null ? [] : [fact('vendor', t('vendor'), claim.vendor.name)]),
             ]}
           />
         )}

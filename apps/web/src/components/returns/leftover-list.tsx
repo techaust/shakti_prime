@@ -60,10 +60,7 @@ export async function LeftoverList({
             {t(`states.${row.state}`)}
           </StatusBadge>
           {row.takenBy === null ? null : (
-            <Link
-              href={dispatchHref(row.takenBy.dispatchId)}
-              className={`${link} text-body-dense`}
-            >
+            <Link href={dispatchHref(row.takenBy.dispatchId)} className={`${link} text-body-dense`}>
               {t('dispatch', { number: String(row.takenBy.dispatchNo) })}
             </Link>
           )}

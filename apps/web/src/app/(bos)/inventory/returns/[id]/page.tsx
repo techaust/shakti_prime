@@ -16,7 +16,11 @@ import {
   ReturnFactsAside,
   ReturnItems,
 } from '../../../../../components/returns/return-record';
-import { ReturnMore, ReturnPlace, ReturnTasks } from '../../../../../components/returns/return-tasks';
+import {
+  ReturnMore,
+  ReturnPlace,
+  ReturnTasks,
+} from '../../../../../components/returns/return-tasks';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
@@ -97,9 +101,10 @@ export default async function ReturnPage({
     : [];
   const items: OpenItem[] = openLines.map((line, i) => {
     const held = balances[i];
-    const waits = waiters?.ok === true
-      ? waiters.data.items.find((item) => item.itemId === line.itemId)
-      : undefined;
+    const waits =
+      waiters?.ok === true
+        ? waiters.data.items.find((item) => item.itemId === line.itemId)
+        : undefined;
     return {
       line,
       usualBin: usualBin(ret.storageBins, held?.ok === true ? held.data.items : []),
@@ -152,9 +157,7 @@ export default async function ReturnPage({
           : {})}
         {...(allowed.cancel
           ? {
-              more: (
-                <ReturnMore label={t('record.more', { number: String(ret.returnNo) })} />
-              ),
+              more: <ReturnMore label={t('record.more', { number: String(ret.returnNo) })} />,
             }
           : {})}
       >
