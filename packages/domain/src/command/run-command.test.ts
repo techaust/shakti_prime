@@ -838,9 +838,11 @@ describe('a command that is sent what its page showed (AGENTS.md §5)', () => {
   const Facts = z.object({ qty: z.string() });
   const pay = (holds: boolean) =>
     defineCommand({
-      ...echo,
       name: 'test.pay',
+      permission: 'crm.lead.read',
+      auditFields: [],
       input: z.object({ seen: Facts.nullable().optional() }).strict(),
+      output: z.object({ value: z.string() }).strict(),
       async handler(ctx, { seen }) {
         // Within a savepoint, as some commands read their rows.
         if (holds && seen != null) {

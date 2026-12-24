@@ -478,7 +478,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   const innerAudit: AuditRecord[] = [];
   const innerEvents: OutboxRecord[] = [];
   const activeEntityId = context.entityIds.length === 1 ? context.entityIds[0] : undefined;
-  let heldToPage = false;
+  const page = { held: false };
   const ctx: CommandContext = {
     principal: context.principal,
     entityIds: context.entityIds,
@@ -517,7 +517,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     activity: (record) =>
       writeActivities(context.tx, [activityRow(context.principal, activeEntityId, record)]),
     heldToPage: () => {
-      heldToPage = true;
+      page.held = true;
     },
     now,
     requestId: context.requestId,
@@ -568,7 +568,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   } catch (e) {
     throw tag(translateDatabaseError(e, command.name, command.constraintReasons), 'handler', data);
   }
-  if (STRICT_AS_READ && !heldToPage && wasSentItsPage(data)) {
+  if (STRICT_AS_READ && !page.held && wasSentItsPage(data)) {
     throw tag(
       new DomainError('internal', `${command.name} took what its page showed and never checked it`),
       'handler',

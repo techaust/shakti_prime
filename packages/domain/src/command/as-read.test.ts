@@ -269,7 +269,7 @@ describe('a `seen` of another page', () => {
   });
 
   it('is refused where the caller may read none of the facts', async () => {
-    const error = await refusal({ seen: now, now, dto: z.object({}) });
+    const error = await refusal({ seen: {}, now, dto: z.object({}) });
     expect(error).toMatchObject({ code: 'conflict', details: { reason: 'conflict' } });
   });
 });
@@ -310,22 +310,28 @@ describe("a command's own fault is told by its first call, though nothing change
 });
 
 describe('lastChangeOf', () => {
+  const at = (minute: string) => new Date(`2026-12-24T11:${minute}:00Z`);
   const row = (updatedBy: string | null, minute: string) => ({
+    createdBy: 'maker',
+    createdAt: at('10'),
     updatedBy,
-    updatedAt: new Date(`2026-12-24T11:${minute}:00Z`),
+    updatedAt: at(minute),
   });
 
   it('is the newest of the rows that were read, a line as well as its header', () => {
-    const header = row('meera', '20');
     const lines = [row('suresh', '50'), row('meera', '30')];
-    expect(lastChangeOf([header, ...lines])).toEqual({ id: 'suresh', at: lines[0]?.updatedAt });
-    expect(lastChangeOf([row(null, '55'), ...lines])).toMatchObject({ id: null });
+    expect(lastChangeOf([row('meera', '20'), ...lines])).toEqual({ id: 'suresh', at: at('50') });
     expect(lastChangeOf([])).toEqual({});
   });
 
+  it('is the maker of a row that nobody changed since, and nobody where that is not known', () => {
+    expect(lastChangeOf([row(null, '10')])).toEqual({ id: 'maker', at: at('10') });
+    expect(lastChangeOf([row('meera', '20'), row(null, '55')])).toEqual({ id: null, at: at('55') });
+  });
+
   it('reads the time as Postgres writes it', () => {
-    const early = { updatedBy: 'a', updatedAt: '2026-12-24 16:50:00+05:30' };
-    const late = { updatedBy: 'b', updatedAt: '2026-12-24 11:21:00+00' };
+    const early = { ...row('a', '20'), updatedAt: '2026-12-24 16:50:00+05:30' };
+    const late = { ...row('b', '20'), updatedAt: '2026-12-24 11:21:00+00' };
     expect(lastChangeOf([early, late])).toMatchObject({ id: 'b' });
   });
 });

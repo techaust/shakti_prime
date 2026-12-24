@@ -88,19 +88,29 @@ export interface ChangedBy {
   at?: Date | string | null | undefined;
 }
 
+/** The columns of a row that say who changed it, as every table with `actors` has them. */
+export interface ChangedRow {
+  createdBy: string | null;
+  createdAt: Date | string;
+  updatedBy: string | null;
+  updatedAt: Date | string;
+}
+
 /**
  * Who changed one of these rows last, and when: every row that `now` was read from, the header and
  * its lines. A line changed alone leaves the header as it was, which would name the wrong person
- * and a time before the page was opened.
+ * and a time before the page was opened. A row that nobody has changed since is its maker's.
  */
-export function lastChangeOf(
-  rows: readonly { updatedBy: string | null; updatedAt: Date | string }[],
-): ChangedBy {
-  const at = (row: { updatedAt: Date | string }) => new Date(row.updatedAt).getTime();
+export function lastChangeOf(rows: readonly ChangedRow[]): ChangedBy {
+  const time = (at: Date | string) => new Date(at).getTime();
   const [first, ...rest] = rows;
   if (first === undefined) return {};
-  const last = rest.reduce((newest, row) => (at(row) > at(newest) ? row : newest), first);
-  return { id: last.updatedBy, at: last.updatedAt };
+  const last = rest.reduce(
+    (newest, row) => (time(row.updatedAt) > time(newest.updatedAt) ? row : newest),
+    first,
+  );
+  const asMade = time(last.updatedAt) === time(last.createdAt);
+  return { id: last.updatedBy ?? (asMade ? last.createdBy : null), at: last.updatedAt };
 }
 
 /** A page's DTO: an object of facts. */
