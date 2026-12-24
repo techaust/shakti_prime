@@ -98,6 +98,25 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     list: { screen: 'tally-checks' },
   },
   { path: '/hr/people', kind: 'employee', screen: 'my-leave', list: { screen: 'hr-people' } },
+  { path: '/hr/leave', kind: 'leaveRequest', screen: 'hr-leave', list: { screen: 'hr-leave' } },
+  {
+    path: '/hr/attendance/team/check-in',
+    kind: 'checkIn',
+    screen: 'hr-attendance-team',
+    list: { screen: 'hr-attendance-team' },
+  },
+  {
+    path: '/hr/attendance/team/correction',
+    kind: 'dayCorrection',
+    screen: 'hr-attendance-team',
+    list: { screen: 'hr-attendance-team' },
+  },
+  {
+    path: '/my-work/claims',
+    kind: 'expenseClaim',
+    screen: 'my-expenses',
+    list: { screen: 'my-expenses' },
+  },
   { path: '/imports/:company', kind: 'import', screen: 'imports', list: { screen: 'imports' } },
   {
     path: '/knowledge/files',

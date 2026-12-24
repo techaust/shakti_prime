@@ -1486,6 +1486,10 @@ export interface Phase5Page {
   anyOf?: readonly { key: PermissionKey; scope: Scope }[];
   /** Grants the page asks beside its menu item's, in the same `screenAccess()` call. */
   also?: readonly { key: PermissionKey; scope: Scope }[];
+  /** The menu item whose people are led to a page of their own; whoever is not one is refused. */
+  othersTo?: string;
+  /** An address of before, which reads nothing and only leads to the page that has the guard. */
+  leadsOn?: true;
 }
 
 const g = (key: PermissionKey, scope: Scope) => ({ key, scope });
@@ -1579,8 +1583,9 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     requires: [g('finance.cost.read', 'entity'), g('finance.read', 'entity')],
   },
   'hr/people': { slice: 'HR1', nav: 'hr-people', requires: [g('hr.leave.approve', 'team')] },
-  'hr/people/[id]': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.request', 'own')] },
-  'hr/leave': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.request', 'own')] },
+  'hr/people/[id]': { slice: 'HR1', nav: 'my-leave', requires: [g('hr.leave.request', 'own')] },
+  'hr/leave': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.approve', 'team')] },
+  'hr/leave/[id]': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.approve', 'team')] },
   'hr/shifts': { slice: 'HR1', nav: 'hr-shifts', requires: [g('hr.employee.write', 'all')] },
   'hr/holidays': { slice: 'HR1', nav: 'hr-holidays', requires: [g('hr.employee.write', 'all')] },
   'hr/leave-types': {
@@ -1588,12 +1593,14 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'hr-leave-types',
     requires: [g('hr.employee.write', 'all')],
   },
-  'hr/attendance': {
-    slice: 'HR2',
-    nav: 'hr-attendance',
-    requires: [g('hr.attendance.record', 'own')],
-  },
+  // The address of before; My work › Attendance asks for the grant.
+  'hr/attendance': { slice: 'HR2', nav: 'hr-attendance', requires: [], leadsOn: true },
   'hr/attendance/team': {
+    slice: 'HR2',
+    nav: 'hr-attendance-team',
+    requires: [g('hr.attendance.read', 'team')],
+  },
+  'hr/attendance/team/[kind]/[id]': {
     slice: 'HR2',
     nav: 'hr-attendance-team',
     requires: [g('hr.attendance.read', 'team')],
@@ -1603,7 +1610,8 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     slice: 'HR3',
     nav: 'hr-incentives',
     requires: [],
-    anyOf: [g('hr.incentive.read', 'own'), g('hr.incentive.manage', 'all')],
+    anyOf: [g('hr.incentive.read', 'all'), g('hr.incentive.manage', 'all')],
+    othersTo: 'my-incentives',
   },
   'hr/incentive-rules': {
     slice: 'HR3',
@@ -1973,8 +1981,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   TeamAttendanceDayDto: {
     slice: 'HR2',
-    fields: words(`date employeeId firstInAt isSelf lastOutAt marks minutesWorked name nextCursor
-      presence rows status`),
+    fields: words(`atSite date employeeId firstInAt isSelf lastOutAt marks minutesWorked name
+      nextCursor placeName presence rows status`),
   },
   TeamAttendanceMonthDto: {
     slice: 'HR2',

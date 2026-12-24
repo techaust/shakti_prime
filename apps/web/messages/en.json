@@ -2368,13 +2368,16 @@
   "recordPlace": {
     "title": {
       "agentRun": "This agent run belongs to {company}",
+      "checkIn": "This check-in belongs to {company}",
       "customer": "This customer belongs to {company}",
+      "dayCorrection": "This correction belongs to {company}",
       "dispatch": "This dispatch belongs to {company}",
       "employee": "This person works for {company}",
       "expenseClaim": "This expense claim belongs to {company}",
       "import": "This import belongs to {company}",
       "knowledgeFile": "This file belongs to {company}",
       "lead": "This lead belongs to {company}",
+      "leaveRequest": "This leave belongs to {company}",
       "order": "This order belongs to {company}",
       "privacyCase": "This privacy case belongs to {company}",
       "privacyIncident": "This incident belongs to {company}",
