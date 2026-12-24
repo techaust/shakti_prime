@@ -1,4 +1,4 @@
-import { grantsForRole } from '@shakti/db/testing';
+import type { PermissionGrant } from '@shakti/contracts';
 import { createTranslator } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,11 +12,16 @@ vi.mock('next-intl/server', () => ({
     ),
 }));
 
+// Whoever sees every tab: the stock and its cost.
+const GRANTS: PermissionGrant[] = [
+  { key: 'inventory.stock.read', scope: 'entity' },
+  { key: 'finance.cost.read', scope: 'entity' },
+];
 const hrefs = async (company: number | undefined) =>
   [
-    ...renderToStaticMarkup(
-      await StockTabs({ current: 'low', grants: grantsForRole('executive'), company }),
-    ).matchAll(/href="([^"]+)"/g),
+    ...renderToStaticMarkup(await StockTabs({ current: 'low', grants: GRANTS, company })).matchAll(
+      /href="([^"]+)"/g,
+    ),
   ].map(([, href]) => href?.replaceAll('&amp;', '&'));
 
 describe('the tabs of Stock', () => {

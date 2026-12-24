@@ -37,7 +37,7 @@ export function rupeesOfRate(rate: string): string {
  * its path, so that the way back finds the list as it was.
  */
 export function stockCardHref(entityId: number, itemId: string, list?: string): Route {
-  return withQuery(`/inventory/stock/${String(entityId)}/${itemId}`, { list }) as Route;
+  return withQuery(`/inventory/stock/${String(entityId)}/${itemId}`, { list });
 }
 
 /** What of the Stock list's address its way back keeps. */
