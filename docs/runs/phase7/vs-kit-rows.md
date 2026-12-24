@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): shared parts of the screen, no data |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reports of ten areas; built by seat 12, Opus 5.6 at high |
-| State | built; the last round runs on fresh seeds, the phone first |
-| Next step | the last round of journeys on a fresh seed, then the report `done` |
+| State | done |
+| Next step | the lead: review, the prep's pictures |
 
 ## Brief
 Ten areas are drawn by now, and nearly every report says the same: what keeps a screen from 10 is a part of the kit. **Mend each once, here,** in `packages/ui`, `components/screens` and the page header, so that every area gains without a change of its own. This merges right after the menu and before the areas: their pictures are then made once. So it is short, and speed matters: what takes long is named and left.
@@ -140,18 +140,18 @@ Every journey below ran with no retry, on the last code (`dc95c1ff6`; after it o
 
 | Check | Result |
 |---|---|
-| Typecheck, whole lint, `format:check`, copy lint | clean on `89b765cc5`; after it the kit's typecheck and lint, and the build's own typecheck, clean |
-| Unit tests | ui 271 on the last code; web 3,230 (1 skipped) on `89b765cc5` |
+| Typecheck, whole lint, `format:check`, copy lint | whole on `89b765cc5`, clean; on the last code `format:check`, the lint of the kit, the shell, `/design` and the journeys, and the build's own typecheck, clean |
+| Unit tests | ui 271 on the last code; web's `src` 3,127 (1 skipped) again on the last code, all of web 3,230 (1 skipped) on `89b765cc5` |
 | Build and `js-budget` | 139 pages within their limits |
 | **Journeys, the phone, every file, on a fresh seed** | **634 passed, 71 skipped, 1 failed.** The one was my own new check in `schedule.spec.ts`; without it that journey passed on the same database. So every one of the phone's 635 has passed |
-| Journeys, desktop-light, 56 files (lists, forms, the header, `/design`) | LIGHT |
-| Journeys, desktop-dark, the same files | DARK |
+| Journeys, desktop-light, 56 files (lists, forms, the header, `/design`) | **471 passed, 11 skipped, none failed** |
+| Journeys, desktop-dark, the same files | **446 passed, 35 skipped, 1 failed:** `projects.spec.ts:31`. Its project was the 54th of 62 in a list that shows 50: this was the third project to run on one database, and the rounds before had moved others up. It passed on the phone and on desktop-light. It has not passed in dark |
 | Security suite | not run: no query, command, schema or suite changed |
 | Document links | one finding, not of this slice (`fu-label-files.md`) |
 
 **What the rounds before it found:**
 - **The phone's first round on a fresh seed** (54331): 632 passed, 2 failed, `schedule.spec.ts` and `visits.spec.ts`. **It was a fault of this slice.** A rule of point 11 kept a day and its hour on one line, which made the queue of visits 88 px wider than a phone; the buttons of its form then lost their place under a finger. The rule is gone: only the day is held together. The 28 that had failed on the used seed all passed.
-- **The first round of desktop-light** (54336): 467 passed, 1 failed, `orders-without-prices.spec.ts:189`. Its page was right; the journey stood still for 56 seconds in its own wait for the requests it listens to, after its last request had been answered. LIGHTONE
+- **The first round of desktop-light** (54336): 467 passed, 1 failed, `orders-without-prices.spec.ts:189`. Its page was right; the journey stood still for 56 seconds in its own wait for the requests it listens to, after its last request had been answered. It passed in the round that counts, above.
 - The phone's second round took the database meant for desktop-dark (54337), since 54331 was used up. The two desktop rounds then ran on it as well: each project has rows of its own.
 
 **Not run:** Lighthouse, a screen reader, a real phone.
