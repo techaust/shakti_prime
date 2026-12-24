@@ -40,7 +40,7 @@ export function PayMonth({
           count: preview.claimCount,
           shown: formatCount(preview.claimCount),
         })}
-        confirmLabel={t('confirm')}
+        confirmLabel={t('confirmButton')}
         keepLabel={common('notNow')}
         onConfirm={() => {
           run({ entityId: preview.entityId, month: preview.month }, () => t('done', { month }));

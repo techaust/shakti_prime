@@ -18,10 +18,7 @@ import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
-import {
-  JOB_COST_SHEET_ENTRIES_MAX,
-  JOB_COST_TYPES,
-} from '../../../../../screens/contract-values';
+import { JOB_COST_SHEET_ENTRIES_MAX, JOB_COST_TYPES } from '../../../../../screens/contract-values';
 import { formatCount, formatRupees } from '../../../../../screens/format';
 import { istDay } from '../../../../../screens/ist';
 import {
@@ -159,9 +156,9 @@ export default async function JobCostPage({
 async function HowItDid({ sheet: { rollup } }: { sheet: JobCostSheetDto }) {
   const t = await getTranslations('jobCosts.job.figures');
   const { budget, variance, budgetIncomplete, noRevenue, costs } = rollup;
-  const plain = (text: string): FigureProps['comparison'] => ({ text, sense: 'same' });
+  const plain = (text: string): NonNullable<FigureProps['comparison']> => ({ text, sense: 'same' });
   const by = variance === null ? 0n : toPaise(variance);
-  const material: FigureProps['comparison'] =
+  const material: NonNullable<FigureProps['comparison']> =
     budget === null
       ? plain(t('noBudget'))
       : budgetIncomplete
@@ -271,9 +268,7 @@ async function Costs({ sheet, all }: { sheet: JobCostSheetDto; all: boolean }) {
         <p>
           <Button asChild variant="secondary">
             <Link
-              href={
-                `${jobCostHref(sheet.entityId, sheet.orderId)}&show=all` as Route
-              }
+              href={`${jobCostHref(sheet.entityId, sheet.orderId)}&show=all` as Route}
               scroll={false}
               prefetch={false}
             >

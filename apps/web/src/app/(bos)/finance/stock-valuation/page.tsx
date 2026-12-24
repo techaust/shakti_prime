@@ -54,7 +54,8 @@ export default async function StockValuationPage({
   const { entityId } = company;
   const canRecord = screen.can('inventory.stock.read', 'entity');
   const month = monthParam(query.month);
-  if (month !== undefined) return <OneMonth company={company} month={month} canRecord={canRecord} />;
+  if (month !== undefined)
+    return <OneMonth company={company} month={month} canRecord={canRecord} />;
   const steps = stepsParam(query.show);
   const [t, nameOf, counts, months] = await Promise.all([
     getTranslations('monthStock'),
@@ -88,9 +89,7 @@ export default async function StockValuationPage({
             ? {
                 action: (
                   <Button asChild>
-                    <Link href={recordStockHref(company.param, oldest)}>
-                      {t('recordMonth')}
-                    </Link>
+                    <Link href={recordStockHref(company.param, oldest)}>{t('recordMonth')}</Link>
                   </Button>
                 ),
               }

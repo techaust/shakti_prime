@@ -18,6 +18,12 @@ const actions = vi.hoisted(() => ({
   readExpenseClaim: vi.fn(),
   listExpenseReimbursements: vi.fn(),
   previewExpenseReimbursement: vi.fn(),
+  managerApproveExpenseClaim: vi.fn(),
+  approveExpenseClaim: vi.fn(),
+  verifyExpenseClaim: vi.fn(),
+  rejectExpenseClaim: vi.fn(),
+  reimburseExpenses: vi.fn(),
+  exportExpenseReimbursement: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({

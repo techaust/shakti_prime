@@ -6,6 +6,7 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { listHeldTallySnapshots, listHeldTallyVouchers } from '../../../../actions/tally';
 import { momentValues } from '../../../../components/date-time';
 import { OrderName } from '../../../../components/finance/order-name';
@@ -20,6 +21,7 @@ import { formatCount } from '../../../../screens/format';
 import { readGrown, stepsParam } from '../../../../screens/grown-list';
 import { visibleNav } from '../../../../screens/menu-access';
 import { moneyCompany, recordId } from '../../../../screens/money-company';
+import { isOfAnotherCompany } from '../../../../screens/other-company';
 import { firstFailure } from '../../../../screens/result';
 import { dailyCheckHref, dailyChecksHref } from '../../../../screens/tally-work';
 
@@ -65,6 +67,8 @@ export default async function TallyCheckPage({
     : undefined;
   if (check === undefined) {
     const failure = firstFailure(held);
+    const here = dailyCheckHref(company.param, snapshotId);
+    if (failure === undefined && (await isOfAnotherCompany(here, company.entityId))) notFound();
     return (
       <Page title={tabs('dailyCheck')} back={back} width="detail">
         {failure === undefined ? (

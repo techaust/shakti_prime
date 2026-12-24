@@ -167,7 +167,7 @@ export default async function PaymentsDuePage({
       </PageTabs>
       <ListFilters
         label={t('filters.label')}
-        search={{ param: 'q', label: t('filters.search'), least: PAYMENTS_DUE_SEARCH_LEAST }}
+        search={{ param: 'q', label: t('filters.searchBy'), least: PAYMENTS_DUE_SEARCH_LEAST }}
         startsOver={['show']}
         filters={[
           {

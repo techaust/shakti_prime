@@ -9,6 +9,7 @@ import { notFound, redirect } from 'next/navigation';
 import { countExpenseClaims, listExpenseClaims } from '../../../../actions/expense-approval';
 import { ExpenseClaimsList } from '../../../../components/finance/expense-claims-list';
 import { GrowList } from '../../../../components/screens/grow-list';
+import { ListPlace } from '../../../../components/finance/list-place';
 import { ReadFailed } from '../../../../components/screens/read-failed';
 import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
@@ -133,24 +134,27 @@ export default async function ExpenseClaimsPage({
         ]}
       />
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
-      {rows.length > 0 ? (
-        <ExpenseClaimsList
-          rows={rows}
-          sum={place.state === undefined ? sumOf(place.tab) : undefined}
-          company={company.param}
-          place={place}
-          now={new Date()}
-        />
-      ) : null}
-      {claims.ok && rows.length === 0 ? (
-        <EmptyState
-          title={
-            place.state === undefined
-              ? t(`empty.${place.tab}.title`)
-              : t('empty.state.title', { state: states(place.state) })
-          }
-          message={t(`empty.${place.state === undefined ? place.tab : 'state'}.note`)}
-        />
+      {claims.ok ? (
+        <ListPlace label={t('title')}>
+          {rows.length > 0 ? (
+            <ExpenseClaimsList
+              rows={rows}
+              sum={place.state === undefined ? sumOf(place.tab) : undefined}
+              company={company.param}
+              place={place}
+              now={new Date()}
+            />
+          ) : (
+            <EmptyState
+              title={
+                place.state === undefined
+                  ? t(`empty.${place.tab}.title`)
+                  : t('empty.state.title', { state: states(place.state) })
+              }
+              message={t(`empty.${place.state === undefined ? place.tab : 'state'}.note`)}
+            />
+          )}
+        </ListPlace>
       ) : null}
       {claims.ok ? (
         <GrowList

@@ -16,7 +16,7 @@ type Named = { type: TallyVoucherType; voucherNo: string };
 export async function recordWords() {
   const t = await getTranslations('tallyWork');
   const nameOf = ({ type, voucherNo }: Named) =>
-    t('record', { type, numbered: voucherNo === '' ? 'no' : 'yes', number: voucherNo });
+    t('recordName', { type, numbered: voucherNo === '' ? 'no' : 'yes', number: voucherNo });
   const whole = (v: Pick<ReconQueueItemDto, 'type' | 'voucherNo' | 'amount' | 'partyName'>) => ({
     record: nameOf(v),
     amount: formatRupees(v.amount),
@@ -40,7 +40,7 @@ export async function recordWords() {
             order: order.soNo,
             customer: order.customerName ?? t('customerHidden'),
           })} ${t('match.effect', { type: v.type })}`,
-          confirm: t('match.confirm'),
+          confirm: t('match.confirmButton'),
           done: t('match.done', { order: order.soNo }),
         },
       };
@@ -57,7 +57,7 @@ export async function recordWords() {
             hasOrder: v.soNo === null ? 'no' : 'yes',
             order: v.soNo ?? '',
           })} ${t('undo.effect', { type: v.type, applied: formatRupees(v.applied) })}`,
-          confirm: t('undo.confirm'),
+          confirm: t('undo.confirmButton'),
           done: t('undo.done'),
         },
       };

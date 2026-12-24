@@ -86,9 +86,7 @@ export function UndoMatch({
         label={more}
         failed={shell('moreFailed')}
         buttonRef={button}
-        items={[
-          { id: 'undo', label: open, serious: true, onSelect: ask },
-        ]}
+        items={[{ id: 'undo', label: open, serious: true, onSelect: ask }]}
       />
       <Question
         {...question}

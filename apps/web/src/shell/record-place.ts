@@ -79,6 +79,24 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     screen: 'finance-expenses',
     list: { screen: 'finance-expenses' },
   },
+  {
+    path: '/finance/ageing',
+    kind: 'customer',
+    screen: 'finance-ageing',
+    list: { screen: 'finance-ageing' },
+  },
+  {
+    path: '/finance/reconciliation',
+    kind: 'tallyRecord',
+    screen: 'reconciliation',
+    list: { screen: 'reconciliation' },
+  },
+  {
+    path: '/tally-checks',
+    kind: 'tallyCheck',
+    screen: 'tally-checks',
+    list: { screen: 'tally-checks' },
+  },
   { path: '/hr/people', kind: 'employee', screen: 'hr-leave', list: { screen: 'hr-people' } },
   { path: '/imports/:company', kind: 'import', screen: 'imports', list: { screen: 'imports' } },
   {

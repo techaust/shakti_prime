@@ -5,8 +5,10 @@ import {
   monthKey,
   monthOf,
   monthParam,
+  offeredMonths,
   offeredYears,
   previousMonth,
+  stockDifference,
 } from './stock-valuation';
 
 describe('the month-end stock check’s months', () => {
@@ -38,5 +40,19 @@ describe('the month-end stock check’s months', () => {
     expect(monthParam('2026-10')).toBe('2026-10');
     expect(monthParam('2026-1')).toBeUndefined();
     expect(monthParam(['2026-10'])).toBeUndefined();
+  });
+});
+
+describe('a month’s difference', () => {
+  it('says which side holds more, and by how much, to the paisa', () => {
+    expect(stockDifference('4862400.00', '4850900.00')).toEqual({ stands: 'more', by: '11500.00' });
+    expect(stockDifference('100.05', '100.10')).toEqual({ stands: 'less', by: '0.05' });
+    expect(stockDifference('4590250.00', '4590250.00')).toEqual({ stands: 'same', by: '0.00' });
+  });
+
+  it('offers the months that are over, the newest first', () => {
+    const months = offeredMonths('2026-02');
+    expect(months.slice(0, 3)).toEqual(['2026-01', '2025-12', '2025-11']);
+    expect(months.at(-1)).toBe('2022-01');
   });
 });

@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { readTallyWorkCounts } from '../../../../../actions/reconciliation';
-import { readMonthStockValue, readStockValuationHistory } from '../../../../../actions/stock-valuation';
+import {
+  readMonthStockValue,
+  readStockValuationHistory,
+} from '../../../../../actions/stock-valuation';
 import { MonthStockForm } from '../../../../../components/finance/month-stock-form';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
@@ -63,17 +66,21 @@ export default async function RecordMonthPage({
   const recorded = history.ok ? history.data.versions[0] : undefined;
   // Our own value is worked out over the whole stock ledger, so not for a month that has it already.
   const value =
-    history.ok && recorded === undefined ? await readMonthStockValue({ entityId, month }) : undefined;
+    history.ok && recorded === undefined
+      ? await readMonthStockValue({ entityId, month })
+      : undefined;
   const here = recorded ?? (value?.ok === true ? value.data : undefined);
   if (here === undefined) {
     return (
       <Page title={t('recordAMonth')} back={back} width="form">
         <ReadFailed
           title={t('formFailed')}
-          failure={firstFailure(history, ...(value === undefined ? [] : [value])) ?? {
-            error: 'internal',
-            attempt: 0,
-          }}
+          failure={
+            firstFailure(history, ...(value === undefined ? [] : [value])) ?? {
+              error: 'internal',
+              attempt: 0,
+            }
+          }
         />
       </Page>
     );

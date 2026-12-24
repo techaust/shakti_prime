@@ -132,6 +132,7 @@ async function BelongsTo({
     );
   }
   const only = onlyOrder(v);
+  const follows = only === undefined ? undefined : await effect(v, only);
   return (
     <span className="flex flex-col">
       {v.candidates.map((order) => (
@@ -142,9 +143,7 @@ async function BelongsTo({
             customer={order.customerName}
             opens={opensOrders}
           />
-          {only === undefined
-            ? note(t('toMatch.owes', { owed: formatRupees(order.owed) }))
-            : note(await effect(v, order))}
+          {note(follows ?? t('toMatch.owes', { owed: formatRupees(order.owed) }))}
         </span>
       ))}
       {only === undefined || isTooMuch(v, only) ? null : (

@@ -2326,6 +2326,8 @@
       "serial": "This item belongs to {company}",
       "stockCount": "This stock count belongs to {company}",
       "stockReturn": "This return belongs to {company}",
+      "tallyCheck": "This daily check belongs to {company}",
+      "tallyRecord": "This record from Tally belongs to {company}",
       "warrantyClaim": "This warranty claim belongs to {company}"
     },
     "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",
@@ -12137,7 +12139,7 @@
           "manager": "The claim then goes to Accounts, who check it before it is paid.",
           "accounts": "The claim is then paid with the other claims of its month."
         },
-        "confirm": "Approve the claim",
+        "confirmButton": "Approve the claim",
         "done": {
           "manager": "Claim approved. It now waits for Accounts.",
           "accounts": "Claim approved. It will be paid with its month."
@@ -12147,7 +12149,7 @@
         "open": "Turn down",
         "question": "Turn down the claim of {person}?",
         "detail": "The whole claim is turned down. To be paid, the person makes a new claim.",
-        "confirm": "Turn down the claim",
+        "confirmButton": "Turn down the claim",
         "keep": "Keep the claim",
         "reason": "Reason",
         "reasonHelper": "The person reads this on their expenses page.",
@@ -12158,7 +12160,7 @@
         "open": "Pay {total}",
         "question": "Mark {total} for {month} as paid?",
         "detail": "{count, plural, one {{shown} approved claim is marked as paid. This cannot be undone.} other {{shown} approved claims are marked as paid. This cannot be undone.}}",
-        "confirm": "Mark as paid",
+        "confirmButton": "Mark as paid",
         "done": "{month} paid"
       },
       "payments": {
@@ -14932,7 +14934,7 @@
     "longLateUrgent": "late, call them first",
     "filters": {
       "label": "Find a customer who owes",
-      "search": "Customer, village or order number",
+      "searchBy": "Customer, village or order number",
       "sort": "Order of the list",
       "oldest": "Oldest first",
       "largest": "Largest sum first",
@@ -15182,7 +15184,7 @@
       "record": "Record in Tally",
       "amount": "Amount"
     },
-    "record": "{type, select, sales {Sale} receipt {Receipt} credit_note {Credit note} purchase {Purchase} debit_note {Debit note} other {Record}}{numbered, select, yes { {number}} other { without a number}}",
+    "recordName": "{type, select, sales {Sale} receipt {Receipt} credit_note {Credit note} purchase {Purchase} debit_note {Debit note} other {Record}}{numbered, select, yes { {number}} other { without a number}}",
     "recordOfDay": "{record}, <time>{day}</time>",
     "recordLine": "{record} of {day}: {amount}, {party}.",
     "noParty": "No name given",
@@ -15231,7 +15233,7 @@
       "question": "Match this to order {order}?",
       "detail": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is then matched to order {order} of {customer}.",
       "effect": "{type, select, receipt {It pays what is owed on that order.} credit_note {It lowers what is owed on that order.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
-      "confirm": "Match",
+      "confirmButton": "Match",
       "done": "Matched to order {order}."
     },
     "undo": {
@@ -15240,13 +15242,13 @@
       "question": "Undo this match?",
       "detail": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is matched to {hasOrder, select, yes {order {order}} other {an order you can't see}}.",
       "effect": "{type, select, receipt {Undoing it takes the {applied} it paid back off the order, so that is owed again.} credit_note {Undoing it takes back the {applied} it lowered, so that is owed again.} sales {Undoing it takes this invoice off the order.} other {}} The record then waits to be matched again.",
-      "confirm": "Undo the match",
+      "confirmButton": "Undo the match",
       "done": "The match is undone. The record waits to be matched again."
     },
     "find": {
       "title": "Find the order",
       "searchLabel": "Find an order",
-      "search": "Customer, order or proforma",
+      "searchBy": "Customer, order or proforma",
       "searchFailed": "The orders did not load",
       "failed": "This record did not load",
       "gone": "This record no longer waits",
@@ -15262,7 +15264,7 @@
       "more": "More orders match. Type more of the name or number to find yours.",
       "nothing": "No open order matches “{text}”",
       "nothingNote": "Only orders of {company} that are not closed or cancelled are looked through.",
-      "clear": "Clear the search",
+      "clearSearch": "Clear the search",
       "customer": "Customer",
       "hidden": "Customer you cannot see",
       "why": "Why it is suggested",
@@ -15371,7 +15373,7 @@
   "jobCosts": {
     "title": "Job costs",
     "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>.",
-    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST. {margin} of it is left after all costs ({share}).} other {{billed} of {jobs} jobs are billed: {revenue} without GST. {margin} of it is left after all costs ({share}).}}",
+    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST, margin {margin} ({share}).} other {{billed} of {jobs} jobs are billed: {revenue} without GST, margin {margin} ({share}).}}",
     "noneBilled": "{count, plural, one {{jobs} job, not billed yet.} other {{jobs} jobs, none billed yet.}}",
     "tabsLabel": "Job costs by view",
     "views": {

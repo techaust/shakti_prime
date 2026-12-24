@@ -39,10 +39,7 @@ export default async function TallyChecksPage({
 }) {
   const screen = await screenAccess(navRequires('tally-checks'));
   const company = moneyCompany(screen, (await searchParams).company);
-  const [t, held] = await Promise.all([
-    getTranslations('dailyCheck'),
-    listHeldTallySnapshots(),
-  ]);
+  const [t, held] = await Promise.all([getTranslations('dailyCheck'), listHeldTallySnapshots()]);
   const failure = firstFailure(held);
   const checks = held.ok ? held.data.filter((c) => c.entityId === company.entityId) : undefined;
   return (
@@ -89,7 +86,11 @@ export default async function TallyChecksPage({
                     </span>
                   ),
                 },
-                { id: 'taken', header: t('columns.taken'), cell: (c) => <DateTime value={c.asOf} /> },
+                {
+                  id: 'taken',
+                  header: t('columns.taken'),
+                  cell: (c) => <DateTime value={c.asOf} />,
+                },
               ]}
               actions={{
                 label: t('columns.action'),

@@ -53,7 +53,7 @@ export function ApproveClaim({
         {...question}
         title={t('question', { total, person: claim.person })}
         detail={t(`next.${step}`)}
-        confirmLabel={t('confirm')}
+        confirmLabel={t('confirmButton')}
         keepLabel={common('notNow')}
         onConfirm={() => {
           run({ id: claim.id, entityId: claim.entityId }, () => t(`done.${step}`));
@@ -69,7 +69,6 @@ export function ApproveClaim({
  */
 export function TurnDownClaim({ claim }: { claim: AskedClaim }) {
   const t = useTranslations('finance.expenses.turnDown');
-  const common = useTranslations('common');
   const { ask, run, question } = useAsking(rejectExpenseClaim);
   const [tooShort, setTooShort] = useState(false);
   return (
@@ -89,7 +88,7 @@ export function TurnDownClaim({ claim }: { claim: AskedClaim }) {
         serious
         title={t('question', { person: claim.person })}
         detail={t('detail')}
-        confirmLabel={t('confirm')}
+        confirmLabel={t('confirmButton')}
         keepLabel={t('keep')}
         reason={{
           label: t('reason'),

@@ -11,6 +11,7 @@ import {
 } from '../../../../../actions/expense-approval';
 import { Day } from '../../../../../components/finance/day';
 import { DownloadPayments, PayMonth } from '../../../../../components/finance/month-payments';
+import { MonthsPaid } from '../../../../../components/finance/months-paid';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { ListFilters } from '../../../../../components/shell/list-filters';
 import { Page } from '../../../../../components/shell/page';
@@ -146,47 +147,7 @@ export default async function PayMonthPage({
           {runs.data.runs.length === 0 ? (
             <p className="text-text-muted">{t('paid.none')}</p>
           ) : (
-            <PlainTable
-              caption={t('paid.title')}
-              rows={runs.data.runs}
-              rowKey={(row) => row.id}
-              columns={[
-                {
-                  id: 'month',
-                  header: t('paid.month'),
-                  primary: true,
-                  cell: (row) => (
-                    <span className="font-semibold">{monthName(monthOfDay(row.monthEnd))}</span>
-                  ),
-                },
-                {
-                  id: 'claims',
-                  header: t('paid.claims'),
-                  align: 'end',
-                  numeric: true,
-                  cell: (row) => formatCount(row.claimCount),
-                },
-                {
-                  id: 'total',
-                  header: t('paid.total'),
-                  align: 'end',
-                  numeric: true,
-                  cell: (row) => formatRupees(row.total),
-                },
-                { id: 'on', header: t('paid.on'), cell: (row) => <Day value={row.createdAt} /> },
-              ]}
-              actions={{
-                label: t('paid.file'),
-                cell: (row) => (
-                  <DownloadPayments
-                    onRow
-                    run={row}
-                    month={monthName(monthOfDay(row.monthEnd))}
-                    fileMonth={monthOfDay(row.monthEnd)}
-                  />
-                ),
-              }}
-            />
+            <MonthsPaid runs={runs.data.runs} nameOf={monthName} />
           )}
         </Section>
       ) : null}

@@ -59,11 +59,7 @@ export async function JobTotals({
             header: t(`groups.${view}`),
             primary: true,
             cell: (group) => (
-              <Link
-                href={jobsOf(group)}
-                prefetch={false}
-                className="font-semibold hover:underline"
-              >
+              <Link href={jobsOf(group)} prefetch={false} className="font-semibold hover:underline">
                 {nameOf(group)}
               </Link>
             ),

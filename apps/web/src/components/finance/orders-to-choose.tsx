@@ -24,9 +24,7 @@ export interface OrderToChoose {
   method: ReconCandidateDto['method'] | undefined;
 }
 
-export const orderToChoose = (
-  order: ReconOrderDto & { difference?: string },
-): OrderToChoose => ({
+export const orderToChoose = (order: ReconOrderDto & { difference?: string }): OrderToChoose => ({
   key: order.orderId,
   refType: 'sales_order',
   refId: order.orderId,

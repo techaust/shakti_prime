@@ -144,9 +144,7 @@ export function MonthStockForm({
           id="tally-value"
           label={t('tallyValue')}
           helper={t('tallyValueHelper')}
-          error={
-            tried && tallyValue === undefined ? t('valueInvalid') : fieldError('tallyValue')
-          }
+          error={tried && tallyValue === undefined ? t('valueInvalid') : fieldError('tallyValue')}
         >
           <Input
             name="tallyValue"

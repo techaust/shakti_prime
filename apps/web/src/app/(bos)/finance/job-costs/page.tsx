@@ -76,8 +76,7 @@ export default async function JobCostsPage({
   const { view, engineerId } = place;
   const steps = stepsParam(query.show);
   const lists = view === 'over' || view === 'jobs';
-  const period =
-    place.period === undefined ? {} : { from: place.period.from, to: place.period.to };
+  const period = place.period === undefined ? {} : { from: place.period.from, to: place.period.to };
   const asked = {
     entityId,
     ...period,
@@ -110,7 +109,11 @@ export default async function JobCostsPage({
   const list = view === 'over' ? over : jobs;
   const rows = list?.ok === true ? list.data : undefined;
   const totals = summary.ok ? summary.data : undefined;
-  const failure = lists ? (list === undefined ? undefined : firstFailure(list)) : firstFailure(summary);
+  const failure = lists
+    ? list === undefined
+      ? undefined
+      : firstFailure(list)
+    : firstFailure(summary);
   const counts = over.ok ? { over: over.data.jobsOver, jobs: over.data.jobs } : undefined;
   const views = JOB_COST_VIEWS.filter((v) => v !== 'company' || readsEveryCompany);
 
@@ -152,7 +155,12 @@ export default async function JobCostsPage({
       {rows === undefined ? null : rows.items.length > 0 ? (
         <JobsList caption={t(`caption.${view === 'over' ? 'over' : 'jobs'}`)} rows={rows.items} />
       ) : (
-        <Nothing place={place} company={param} jobs={counts?.jobs ?? 0} lastYear={jobPeriod('last12', today)} />
+        <Nothing
+          place={place}
+          company={param}
+          jobs={counts?.jobs ?? 0}
+          lastYear={jobPeriod('last12', today)}
+        />
       )}
       {rows === undefined ? null : (
         <GrowList
@@ -291,13 +299,7 @@ async function Filters({
     }
   }
   if (choice !== undefined) filters.push({ param: 'company', label: money('company'), ...choice });
-  return (
-    <ListFilters
-      label={t('filters.label')}
-      startsOver={['show']}
-      filters={filters}
-    />
-  );
+  return <ListFilters label={t('filters.label')} startsOver={['show']} filters={filters} />;
 }
 
 /** An empty list says why it is, and where the others are. */

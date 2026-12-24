@@ -33,9 +33,7 @@ export function useAsking<T, I>(action: (input: I, key?: unknown) => Promise<Act
       done.current = false;
       requestAnimationFrame(() => {
         if (document.activeElement !== document.body) return;
-        (
-          document.getElementById(LIST_PLACE) ?? document.getElementById('main-content')
-        )?.focus();
+        (document.getElementById(LIST_PLACE) ?? document.getElementById('main-content'))?.focus();
       });
     },
     [],

@@ -42,6 +42,8 @@ const TABLES: Record<RecordKind, [table: string, id?: string]> = {
   serial: ['serials'],
   stockCount: ['stock_counts'],
   stockReturn: ['stock_returns'],
+  tallyCheck: ['tally_snapshots'],
+  tallyRecord: ['tally_vouchers'],
   warrantyClaim: ['warranty_claims'],
 };
 

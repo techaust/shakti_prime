@@ -6,6 +6,7 @@ import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { isOfAnotherCompany } from '../../../../../screens/other-company';
 import { readReconVoucher, searchReconOrders } from '../../../../../actions/reconciliation';
 import { ListPlace } from '../../../../../components/finance/list-place';
 import {
@@ -64,6 +65,8 @@ export default async function FindOrderPage({
   const back = { href: list, label: t('title') };
   if (!record.ok) {
     if (record.error === 'forbidden') notFound();
+    const here = findOrderHref(company.param, voucherId);
+    if (await isOfAnotherCompany(here, entityId)) notFound();
     return (
       <Page title={t('find.title')} back={back} width="detail">
         {record.error === 'reconciliation_voucher_missing' ? (
@@ -106,7 +109,7 @@ export default async function FindOrderPage({
         <>
           <ListFilters
             label={t('find.searchLabel')}
-            search={{ param: 'q', label: t('find.search'), least: SEARCH_LEAST }}
+            search={{ param: 'q', label: t('find.searchBy'), least: SEARCH_LEAST }}
             filters={[]}
           />
           {failure === undefined ? null : (
@@ -121,7 +124,9 @@ export default async function FindOrderPage({
                 message={t('find.nothingNote', { company: company.name })}
                 action={
                   <Button asChild variant="secondary">
-                    <Link href={findOrderHref(company.param, voucherId)}>{t('find.clear')}</Link>
+                    <Link href={findOrderHref(company.param, voucherId)}>
+                      {t('find.clearSearch')}
+                    </Link>
                   </Button>
                 }
               />

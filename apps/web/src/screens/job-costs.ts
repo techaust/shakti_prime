@@ -102,8 +102,7 @@ export function jobCostPlace(
   const from = one(query.from);
   const to = one(query.to);
   const key =
-    one(query.period) ??
-    (from !== undefined && to !== undefined ? daysKey(from, to) : undefined);
+    one(query.period) ?? (from !== undefined && to !== undefined ? daysKey(from, to) : undefined);
   const segment = one(query.segment);
   const engineer = one(query.engineer);
   const state = one(query.state);

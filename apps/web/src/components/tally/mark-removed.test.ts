@@ -4,7 +4,7 @@ import en from '../../../messages/en.json';
 
 // What the question before a Tally check is confirmed says, for none, one and more of each count.
 // The counts are tested on real Postgres (packages/domain/tests/commands/reconciliation.test.ts),
-// the dialog in its journey (e2e/tally.spec.ts).
+// the question in its journey (e2e/tally.spec.ts).
 const t = createTranslator({
   locale: 'en',
   messages: en,
