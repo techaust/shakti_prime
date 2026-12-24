@@ -161,6 +161,7 @@ export function CompareScreen({
                   return {
                     id: cell.vendorId,
                     label: vendor,
+                    place: 'own' as const,
                     value: (
                       <Cell
                         cell={cell}
@@ -181,6 +182,7 @@ export function CompareScreen({
                       {
                         id: 'none',
                         label: t('noQuote'),
+                        place: 'own' as const,
                         value: t('noQuoteOf', { count: result.vendors.length - row.cells.length }),
                       },
                     ]),

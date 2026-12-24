@@ -797,6 +797,8 @@ test.describe("the bar at a phone's foot", () => {
       const end = await page.getByRole('main').evaluate((main) => {
         const last = [...main.querySelectorAll('a, button, li')]
           .filter((el) => el.closest('[data-action-bar]') === null)
+          // What a closed explanation holds, such as a score's, has a place and is not drawn.
+          .filter((el) => el.checkVisibility())
           .map((el) => el.getBoundingClientRect().bottom);
         return Math.max(...last);
       });

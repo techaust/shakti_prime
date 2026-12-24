@@ -26,6 +26,7 @@
     "./fold": "./src/fold.tsx",
     "./held-notice": "./src/held-notice.tsx",
     "./join": "./src/join.ts",
+    "./keep-dates": "./src/keep-dates.tsx",
     "./limit-bar": "./src/limit-bar.tsx",
     "./line-chart": "./src/line-chart.tsx",
     "./list-beside": "./src/list-beside.tsx",
@@ -43,6 +44,7 @@
     "./suggest-box": "./src/suggest-box.tsx",
     "./switch": "./src/switch.tsx",
     "./todo-list": "./src/todo-list.tsx",
+    "./unit-input": "./src/unit-input.tsx",
     "./wait-band": "./src/wait-band.tsx",
     "./icons": "./src/icons.ts"
   },
