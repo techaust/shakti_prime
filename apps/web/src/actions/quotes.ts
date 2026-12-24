@@ -28,8 +28,8 @@ import {
   executeQuery,
   getQuote as getQuoteQuery,
   listPriceTierOptions,
-  listQuoteLeads as listQuoteLeadsQuery,
-  listQuoteView as listQuoteViewQuery,
+  listQuoteLeads as listQuoteLeadsAcross,
+  listQuoteView as listQuoteViewAcross,
   loadQuoteBuilder as loadQuoteBuilderQuery,
   loadQuoteForm as loadQuoteFormQuery,
   previewQuote as previewQuoteQuery,
@@ -163,7 +163,7 @@ export async function listQuoteView(rawInput: unknown): Promise<ActionResult<Quo
     const principal = await signedIn();
     const input = parseInput(ListQuoteViewInput, rawInput);
     const { requestId } = await requestMeta();
-    return listQuoteViewQuery(
+    return listQuoteViewAcross(
       principal,
       (scope, read) =>
         executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuoteView' }),
@@ -178,7 +178,7 @@ export async function listQuoteLeads(rawInput: unknown): Promise<ActionResult<Qu
     const principal = await signedIn();
     const input = parseInput(ListQuoteLeadsInput, rawInput);
     const { requestId } = await requestMeta();
-    return listQuoteLeadsQuery(
+    return listQuoteLeadsAcross(
       principal,
       (scope, read) =>
         executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuoteLeads' }),

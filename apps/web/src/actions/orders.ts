@@ -46,8 +46,8 @@ import {
   getOrderWithoutPrices as getOrderWithoutPricesQuery,
   getSalesOrder as getSalesOrderQuery,
   listDealerCredit as listDealerCreditQuery,
-  listOrderDealers as listOrderDealersQuery,
-  listOrderView as listOrderViewQuery,
+  listOrderDealers as listOrderDealersAcross,
+  listOrderView as listOrderViewAcross,
   listOrderViewWithoutPrices as listOrderViewWithoutPricesQuery,
   listSalespeople as listSalespeopleQuery,
   loadSalesOrderForm as loadSalesOrderFormQuery,
@@ -109,7 +109,7 @@ export async function listOrderDealers(rawInput: unknown): Promise<ActionResult<
     const principal = await signedIn();
     const input = parseInput(ListOrderDealersInput, rawInput);
     const { requestId } = await requestMeta();
-    return listOrderDealersQuery(
+    return listOrderDealersAcross(
       principal,
       (scope, read) =>
         executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrderDealers' }),
@@ -297,7 +297,7 @@ export async function listOrderView(rawInput: unknown): Promise<ActionResult<Ord
     const principal = await signedIn();
     const input = parseInput(ListOrderViewInput, rawInput);
     const { requestId } = await requestMeta();
-    return listOrderViewQuery(
+    return listOrderViewAcross(
       principal,
       (scope, read) =>
         executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrderView' }),

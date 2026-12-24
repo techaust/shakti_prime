@@ -59,8 +59,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/files.ts': ['openFile.file companyRead'],
       'apps/web/src/actions/messaging.ts': ['waitingPage companyRead'],
       'apps/web/src/actions/notifications.ts': ['listNotices.page companyRead'],
-      'apps/web/src/actions/orders.ts': ['listOrders read'],
-      'apps/web/src/actions/quotes.ts': ['listQuotes read'],
+      'apps/web/src/actions/orders.ts': ['listOrderDealers read', 'listOrderView read'],
+      'apps/web/src/actions/quotes.ts': ['listQuoteLeads read', 'listQuoteView read'],
       'apps/web/src/actions/search.ts': ['searchPalette.found read'],
       'apps/web/src/ask/route-deps.ts': ['askRouteDeps.labels read'],
       'packages/domain/src/ai/ask/tools.ts': [
@@ -298,7 +298,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/inventory.ts': ['listHubs listHubs'],
       'apps/web/src/actions/labels.ts': ['resolveScannedCode resolveScannedCode'],
-      'apps/web/src/actions/orders.ts': ['listOrdersWithoutPrices listOrdersWithoutPrices'],
+      'apps/web/src/actions/orders.ts': ['listOrderViewWithoutPrices listOrderViewWithoutPrices'],
       'apps/web/src/actions/procurement.ts': [
         'compareQuotes readQuoteComparison',
         'findVendorsNamed findVendorsNamed',
@@ -368,6 +368,14 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'listEmployees listEmployees',
       ],
+    },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'The people whose quotes and orders a list may be kept to: a team lead’s by the teams they lead in each company, not by the team of the request.',
+    calls: {
+      'apps/web/src/actions/orders.ts': ['listSalespeople listSalespeople'],
     },
   },
   {
