@@ -348,6 +348,23 @@ With them went their contracts, their exports, the helpers only they used and th
 
 A claim that waits 15 days for the vendor's answer asks for a person: one named default in `workshop-defaults.ts`, shown on the claim, first in the list *With the vendor* and among what waits. No notice every day.
 
+### 24-12-2026, the lead: the review is in, and what to mend
+
+A strong review. **All fifteen are mended in one round,** 1 first, and the owner's 15 days with them. Rulings:
+
+1. **Finding 1:** a product ends a claim only while it is ours and free: in stock in a hub of the claim's company, on no draft return, dispatch or order, neither written off nor sent back. The state and the place are read under the serial's lock, in the function and not only in the command. A test for each: scrapped, back with the vendor, on a draft return, given to a customer.
+2. **Finding 2:** as the reviewer says, one rule for the item over its lines, and the same rule in the form and the command.
+3. **Finding 3:** every question of this slice opens as *Turn down this claim* does. The rule for all areas goes to `fix/fu-early-press`.
+4. **Finding 6:** a save acts in the record's company with the rights held there, as the page that offered the button read them. *All companies* never gives more than the record's company gives, and never less. A test with a person who has two roles in two companies, for each action of the slice, and one that the right of one company does nothing in the other.
+5. **Finding 8:** both start empty.
+6. **Finding 11:** a search in the list of products, so that every product can be found, and the sentence while there are more.
+7. **A search over each list** (the score's note): yes, for *Returns and leftovers* and *Warranty claims*: customer, serial number, or the return's or claim's number, in the frame's filter row. With 99 claims at a vendor nobody finds one by eye.
+8. **What went to leftovers while the bin is counted** stays shown on the return: it is part of what came in and does not tell what the bin holds.
+9. **The two indexes no read needs** go, in this slice's migration.
+10. **The five reads without a screen** are gone; good.
+
+Then `report: vs-returns fixes`, with the scores you would now give. The same reviewer looks again.
+
 ## Review
 
 _Lane 885, seat 2, on `a47bc90f1`, and lane 886's change to it up to `6d06b8b57`: the slice's diff on `feat/vs-stock`, the cases by data on the slot's Postgres through the real commands and queries, and the production build in the browser with the journeys' own people._
