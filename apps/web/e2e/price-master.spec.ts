@@ -57,6 +57,8 @@ test.describe('as an Executive', () => {
     await views.getByRole('link', { name: 'Kits' }).click();
     await expect(page).toHaveURL(/\/price-master\/kits/);
     await expectNoAxeViolations(page);
+    // No kit is seeded, and no journey adds one.
+    await snap(page, 'price-master-kits-empty');
 
     await page.goto('/price-master/lists');
     const list = `${QUOTE_TIER}, ${SNAPSHOT_COMPANY.name}`;
@@ -179,6 +181,9 @@ test.describe('as an Executive with a new price list', () => {
     ).toHaveCount(1);
     await expect(box(panel)).toHaveValue('twelve');
     await expectNoAxeViolations(page);
+    // Its start day is another in each project, so each project has its own day in the picture.
+    await expect(page.getByText('First price').filter({ visible: true })).toHaveCount(1);
+    await snap(page, 'price-list-typed-down');
 
     // What is not saved is not left without a question.
     await page.getByRole('link', { name: 'Price lists', exact: true }).first().click();
@@ -217,6 +222,7 @@ test.describe('as an Executive with a new price list', () => {
     await expect(approve).toContainText(`From ${starts}, quotes use the prices of this list.`);
     await expect(approve).toContainText(/items and kits have no price on it/);
     await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await snap(page, 'price-list-approve', { element: approve });
     await approve.getByRole('button', { name: /^Approve with \d+ not priced$/ }).click();
     await expect(page.getByText('Commercial, All companies is approved.')).toBeVisible();
     await expect(page.getByText(`This list is approved and starts on ${starts}`)).toBeVisible();

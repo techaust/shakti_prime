@@ -11,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { DEALER_CREDIT_JOURNEY as j } from './dealer-credit-fixtures';
 import { SNAPSHOT_COMPANY, SNAPSHOT_DEALER, seededUsers } from './support/users';
 
 // Dealer credit (docs/03-roadmap-appendix/phase1.md §8.3): who needs a call, one dealer, and the
@@ -117,7 +118,7 @@ test.describe('as Accounts', () => {
   });
 });
 
-// The pictures: the snapshot company's one dealer, which only the seed makes.
+// The pictures: the snapshot company's one dealer and RCREF's two, which only the seed makes.
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
@@ -150,6 +151,46 @@ test.describe('as an Executive', () => {
     await expect(
       dataGrid(page, 'Dealers').getByText('Shakti Motor Pumps', { exact: false }).first(),
     ).toBeVisible();
+  });
+});
+
+test.describe('as an Executive, with dealers who need a call', () => {
+  test.use(signedInAs('executive'));
+
+  test('reads who is over the limit with an order held, and who owes with no limit', async ({
+    page,
+  }) => {
+    test.slow();
+    await page.goto('/dealer-credit');
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(dataGrid(page, 'Dealers')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await snap(page, 'dealer-credit-nobody');
+
+    await showCompany(page, j.company.name);
+    const dealers = dataGrid(page, 'Dealers');
+    const held = rowOf(dealers, j.held.name);
+    await expect(held).toContainText('Over by ₹12,500.00');
+    await expect(rowOf(dealers, j.noLimit.name)).toContainText('No limit yet');
+    await expectNoAxeViolations(page);
+    await snap(page, 'dealer-credit-attention');
+
+    await held.getByRole('link', { name: j.held.name }).click();
+    await expect(page.getByRole('heading', { name: j.held.name, level: 1 })).toBeVisible();
+    await expect(page.getByText(`Order ${j.held.order.soNo} for ₹24,000.00 is held`)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the order' })).toHaveAttribute(
+      'href',
+      `/orders/${String(j.company.entityId)}/${j.held.order.id}`,
+    );
+    await expectNoAxeViolations(page);
+    await snap(page, 'dealer-credit-held');
+
+    await page.goto(`/dealer-credit/${String(j.company.entityId)}/${j.noLimit.accountId}`);
+    await expect(page.getByRole('region', { name: 'How the limit is used' })).toContainText(
+      'No limit is set',
+    );
+    await expectNoAxeViolations(page);
+    await snap(page, 'dealer-credit-no-limit');
   });
 });
 
