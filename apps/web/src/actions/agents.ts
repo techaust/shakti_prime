@@ -44,7 +44,6 @@ import {
   loadQuoteSuggestion as loadQuoteSuggestionQuery,
   rejectInboxItem as rejectCommand,
   saveAgentSettings as saveAgentSettingsCommand,
-  setAgentConfig as setAgentConfigCommand,
   setKillSwitch as setKillSwitchCommand,
   loadShadowReport as shadowReportQuery,
   signOffPromotion as signOffPromotionCommand,
@@ -283,20 +282,6 @@ async function setting<T = AgentConfigDto>(
       commandOptions(meta, idempotencyKey),
     )) as T;
   });
-}
-
-/** An agent's autonomy, for every action type or one, and its daily spend cap. */
-export async function setAgentConfig(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<AgentConfigDto>> {
-  return setting(
-    'setAgentConfig',
-    SetAgentConfigInput,
-    setAgentConfigCommand,
-    rawInput,
-    idempotencyKey,
-  );
 }
 
 /**

@@ -1,16 +1,17 @@
 # Assistants
 
-Set how far each assistant may go on its own, its daily spending limit, and stop assistants.
+What each assistant may do, its daily limit and its record, and how to stop them.
 
 ## What you can do
 
-- Choose for each assistant and kind of action: **Suggests** or **Asks first**. **On its own** comes only after an Executive signs off its record.
-- Set how much each assistant may spend a day.
-- Stop one assistant, or all of them, at once.
-- Read the reports that compare what an assistant proposed with what people did, Draft quotes and Project follow-up among them.
-- As an Executive, open **Runs** to see each time an assistant worked in the last 30 days, and what it gave the AI and what the AI answered, with identity and phone numbers hidden.
+- **Stop all assistants**, or one of them under its More. They stop from their next step, and you can start them again.
+- Open an assistant to choose what it may do for each kind of work, **Practises**, **Suggests** or **Asks first**, and its daily limit. One press saves the whole page.
+- Read its record: what it practised and suggested, what people did, and whether it has earned to act **On its own**. An Executive signs that off.
+- As an Executive, open **What it did** to see each time an assistant worked in the last 30 days, with the full text of what it read and wrote. Identity and phone numbers are hidden.
 
 ## Good to know
 
-- Suggestions and actions that need approval wait in the [Agent Inbox](/inbox).
+- Suggestions and work that needs approval wait in the [Inbox](/inbox). While all assistants are stopped, nothing there can be approved.
+- An assistant without a daily limit makes no call. Set a limit to let it work.
+- An assistant that acts on its own goes back to asking when people change too much of its work.
 - An assistant never sees costs or supplier rates.

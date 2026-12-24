@@ -1,14 +1,18 @@
-# Tally connector
+# Tally
 
-The connector runs on the office computer beside Tally and sends its records here. It only reads Tally; nothing is ever written back.
+The office computers that read Tally and send its records here. They only read; nothing is ever written to Tally.
 
 ## What you can do
 
-- Set up a connector and copy its key to the office computer.
-- Link each Tally company to a company of the group.
-- Make a new key, or revoke one that is no longer used.
+- See which computers work, when each was last heard, and what to say to the office when one is silent.
+- **Set up a computer:** give it a name, then type its number and key into its setup, step by step.
+- Link a Tally company to one of ours, stop reading one, or read one again from the start after Tally was restored from a backup.
+- Make a new key for a computer, turn the old one off, or stop the computer.
+- Add a new version of the Tally program. Each office computer installs it within a day.
 
 ## Good to know
 
-- A key is shown once. Copy it straight away.
+- A key is shown once. If it is lost, make a new one.
+- A computer that is stopped cannot be started again. Set up a new one instead.
+- A computer serves every company, so choose All companies at the top to change one. From one company you can change only its own links.
 - Records reach the system within a few minutes while the office computer is on.
