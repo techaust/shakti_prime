@@ -384,8 +384,22 @@ It looked up what every target of the company replaced and then kept 30; now it 
 - `targets-grid.tsx`, two small faults found on the way, neither the cause above. A refused box mended while the others were still being saved was called wrong when the answers came. A grid read between two of the saves showed the old target for the later one until the next read.
 - `targets-grid.test.tsx` is new, with three cases: the emptied box, and one for each fault. Run against the grid as it was, the first passes and the other two fail.
 
-**Checks of the mends**, through the lock: the new cases with `target-edits.test.ts`, 12 passed; the web's typecheck, and ESLint and Prettier on the three files, pass. **Not run here:** `targets.spec.ts` with the mends; the seat runs it in the three projects. The db and domain suites ran from this worktree while the mends went in. One domain test, `several-company-reads.test.ts`, reads every file under `apps/web/src` for the reads it calls; the grid calls none, before or after.
+**Checks of the mends**, through the lock: the new cases with `target-edits.test.ts`, 12 passed; the web's typecheck, and ESLint and Prettier on the three files, pass. **Not run here:** `targets.spec.ts` with the mends; the seat runs it in the three projects. The db and domain suites ran from this worktree while the mends went in. One domain test, `several-company-reads.test.ts`, reads every file under `apps/web/src`; the grid calls none of the reads it looks for, but `actions/reports.ts` does, and there it failed (next section).
 
 **For the lead, the kit:** `returnFocusHandler()` in `packages/ui/src/return-focus.ts` moves the focus to the opener even when the person is already in a box. It could stop there when the focus is in an `input`, `textarea`, `select` or `[contenteditable]`, and only then, since a sheet under the question may take the focus by itself. The case that shows it: with a box changed, press the "Each week" link, press "Keep editing", focus the box in the same step, wait, and expect the box to keep the focus. It fails today and passed with a draft of this mend; the kit's own tests were not run on the draft.
+
+### 24-12-2026, seat 19 (lane 857, Opus 5.6 at high): reports of a person whose roles differ by company
+
+The domain suite failed one test of 3,581: `several-company-reads.test.ts` did not have the five reads of `actions/reports.ts` in its list. **By reading, none of the five reads too much, and all five can read too little.** The trial has not run yet, so neither is proved on Postgres, and nothing is mended.
+
+**Why the guard found them:** all five take their scope from `asking()`, which writes `entityIds: [input.entityId]`. The guard follows a constant or an arrow function, not a value an async function hands back, so it counts them as several companies.
+
+**Not too much.** Every read names one company, and a company outside those in view is refused before the first statement (`withRequestContext()`). With several companies in view a person holds only the rights all of their roles there share, each at its narrowest reach (`intersectGrants()`), so a manager's reach never comes along to a company where they lead a team; row security then uses their team there. The statements of each report name the company themselves as well.
+
+**Too little.** The same rule works against the company they manage: with both in view their right to leads there is a team's, and a manager has no team, so by the row rule for leads the report counts only leads of their own. It would say nought, or a figure that is too low, without a word. The report screen before this slice asked in the same way. Home and team progress ask as the person acts in that company (`signedInIn()`), and so do not have this.
+
+**Proposed, not made:** `asking()` takes the person as they act in the report's company, `exportReport` asks through it too, and each call writes its one company out. The guard then finds nothing to list in that file: checked with its own scanner on a draft. **For the lead to decide:** `docs/07-security.md` says a person viewing several companies has only what the roles share, and this follows Home instead. The page itself is still opened, and the file offered, by the shared rights.
+
+**The trial:** `apps/web/tests/report-companies.test.ts`, 81 cases at the server actions, with real people whose rights are loaded as a sign-in's are. It typechecks. Expected before the mend: the 12 cases "of the company they manage, all of it" fail, and the other 69 pass.
 
 ## Review

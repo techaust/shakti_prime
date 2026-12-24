@@ -72,7 +72,10 @@ const EARLIER_DAY = `${String(YEAR)}-06-05T12:00:00+05:30`;
 /** What each sale is worth tells whose it is when they are added up. */
 const WORTH = { managed: 100_000, team: 10, others: 1_000 } as const;
 
-type Who = { principal: Principal; access: UserAccess };
+interface Who {
+  principal: Principal;
+  access: UserAccess;
+}
 type Held = Parameters<typeof createTestUser>[0];
 
 const made: Record<'leads' | 'quotes' | 'orders' | 'loans', string[]> = {
