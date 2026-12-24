@@ -239,7 +239,7 @@ Read at `512319e00`, built and served on 3031 on a fresh seed. The raw answers w
 - **The Inventory Manager:** the search, the notices, the order, the customer, the dispatch and the list, as HTML and as payload, hold no total, no rupee of it and no quote's number. A dispatch shows its own value, as before this slice.
 - **Notices** of a lead, a quote, an order and a project that was then given to another, moved to another company or deleted name nothing, and their links open "not found". One put away or merged is still named to who still reads it; a merged customer's link opens "not found", as before this slice.
 - **A late step answered twice or by two people at once** (the same key, two tabs, two people five times): one row, one audit row of the answer, no event, and "answered already" for the other. A person who may not answer is refused and changes nothing.
-- **Not found:** for 25 pairs of a role and a page, an id that does not exist, one of another company and one of the person's own company that they may not read gave the same words, the same HTML and payload sizes and the same second look. Timed 60 times each for four pairs, the three lie within each other's spread.
+- **Not found:** for 28 pairs of a role and a page, an id that does not exist, one of another company and one of the person's own company that they may not read gave the same words, the same payload size and the same second look, and the same HTML but for 458 bytes that now and then are missing whichever the id. Timed 60 times each for four pairs, the three lie within each other's spread.
 - Nobody signed in gets "unauthorized"; no route of `/api/v1` answers a search or a person's notices.
 
 **Weight, the branch beside its base** (`831cac5fe`; `vs-kit-rows` is in the figures)
