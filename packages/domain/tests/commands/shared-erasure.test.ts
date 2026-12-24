@@ -463,6 +463,8 @@ describe('two people typed on one customer', () => {
     expect((await choose(requestId, last, 'keep')).left).toBe(0);
     await eraseNow(requestId);
     expect(await whole()).toEqual([]);
+    // Off the customer the asker is on nobody's list, and the case still says they are erased.
+    expect((await caseOf(requestId)).subject.name).toBe('');
   });
 
   it('takes what is the asker’s, keeps what may be another’s, and tells it by kind', async () => {

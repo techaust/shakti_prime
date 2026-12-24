@@ -422,7 +422,7 @@ export function ErasePoints({
     format.list(counts.map((c) => items(c.kind, { count: c.count })));
   return (
     <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
-      <li>{t('eraseRemoves')}</li>
+      <li>{t(chosen === undefined ? 'eraseRemoves' : 'eraseRemovesShared')}</li>
       {joined !== null && joined.erased > 0 ? (
         <li>{t('eraseJoined', { count: joined.erased })}</li>
       ) : null}
@@ -489,7 +489,7 @@ export function EraseDialog({
         <DialogHeader>
           <DialogTitle>{left ? t('eraseLeftTitle') : t('eraseTitle')}</DialogTitle>
           <DialogDescription>
-            {left ? t('eraseLeftIntro', { person }) : t('eraseIntro', { person })}
+            {left ? t('eraseLeftIntro') : t('eraseIntro', { person })}
           </DialogDescription>
         </DialogHeader>
         {left ? (

@@ -48,7 +48,9 @@ const ROW_SELECT = sql`
   case r.subject_kind
     when 'lead' then (select a.name from opportunities o join accounts a on a.id = o.account_id
                        where o.id = r.opportunity_id)
-    when 'contact' then (select c.name from contacts c where c.id = r.contact_id)
+    -- An erasure takes the person off a customer others stay on, and nobody then sees their empty row.
+    when 'contact' then coalesce((select c.name from contacts c where c.id = r.contact_id),
+                                 case when r.erased_at is not null then '' end)
     else (select e.name from employees e where e.id = r.employee_id)
   end as "subjectName",
   case r.subject_kind

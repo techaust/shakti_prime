@@ -14328,6 +14328,7 @@
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
       "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
+      "eraseRemovesShared": "Their name, email and phone numbers are erased in every company, with every record we can tell is theirs.",
       "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased. What an open order still needs stays until that order is closed.",
       "eraseFinal": "This can't be undone.",
       "eraseJoined": "{count, plural, one {Another customer was merged into this person's customer. That customer's details are erased too.} other {# other customers were merged into this person's customer. Their details are erased too.}}",
@@ -14381,7 +14382,7 @@
       "eraseChosenKept": "You chose to keep: {list}. The answer to this person says so.",
       "erasedWaiting": "Their records are erased, except those that wait for an order.",
       "eraseLeftTitle": "Erase what is left",
-      "eraseLeftIntro": "This erases what waited for an order and that no law asks us to keep, for {person}.",
+      "eraseLeftIntro": "This erases what waited for an order, except what the law asks us to keep.",
       "answerKept": "This starts with what was erased and what we keep. Change it as you need."
     },
     "incidents": {

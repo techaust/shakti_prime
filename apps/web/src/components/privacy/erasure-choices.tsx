@@ -16,7 +16,7 @@ import { privacyItemGroups, privacyItemKey } from '../../screens/privacy';
 import { PlayRecording } from '../calling/play-recording';
 import { useOpenDocument } from '../documents/use-open-document';
 import { FailureMessage } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { useCommand, type CommandFailure } from '../screens/use-command';
 import { useItemText } from './use-item-text';
 
 /** Longer words are cut here, with the whole of them behind one press. */
@@ -79,12 +79,18 @@ function Row({
   choice,
   entityId,
   companies,
+  first,
+  failure,
   onChoose,
 }: {
   item: PrivacyItemDto;
   choice: PrivacyItemChoice | null;
   entityId: number;
   companies: Readonly<Record<number, string>>;
+  /** Counts the times the erasure was asked for with this the first record without a choice. */
+  first: number;
+  /** Why the last choice about it was not saved. */
+  failure: CommandFailure | undefined;
   onChoose: (choice: PrivacyItemChoice) => void;
 }) {
   const t = useTranslations('privacy.choices');
@@ -160,6 +166,16 @@ function Row({
       ) : choice === null ? null : (
         <StatusBadge tone="neutral">{words.choice(choice)}</StatusBadge>
       )}
+      {first > 0 && choice === null ? (
+        <p key={first} role="alert" className="text-danger basis-full text-sm">
+          {mayChoose(item) ? t('firstChoose') : t('firstOthers')}
+        </p>
+      ) : null}
+      {failure === undefined ? null : (
+        <div className="basis-full">
+          <FailureMessage failure={failure} />
+        </div>
+      )}
     </li>
   );
 }
@@ -192,7 +208,8 @@ export function ErasureChoices({
   // What was pressed since the list was read, before the list says so itself.
   const [pressed, setPressed] = useState<Record<string, PrivacyItemChoice>>({});
   const [shown, setShown] = useState<Record<string, number>>({});
-  const [unready, setUnready] = useState(0);
+  const [failed, setFailed] = useState('');
+  const [unready, setUnready] = useState({ key: '', times: 0 });
   const button = useRef<HTMLButtonElement>(null);
   if (seen !== items) {
     setSeen(items);
@@ -223,6 +240,7 @@ export function ErasureChoices({
         subject: key,
         onFailed: () => {
           waiting.current -= 1;
+          setFailed(key);
           setPressed((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== key)));
           router.refresh();
         },
@@ -230,20 +248,25 @@ export function ErasureChoices({
     );
   }
 
-  /** The first record still to choose about, brought into the list and given the focus. */
+  /**
+   * The first record still to choose about, brought into the list and given the focus; what is
+   * asked is said beside it, since a long list puts the button far below.
+   */
   function showFirst() {
     const first = open.find(mayChoose) ?? open[0];
     if (first === undefined) return;
     const at = items.filter((i) => i.kind === first.kind).indexOf(first);
     flushSync(() => {
-      setUnready((n) => n + 1);
+      setUnready((u) => ({ key: privacyItemKey(first), times: u.times + 1 }));
       setShown((s) => ({
         ...s,
         [first.kind]: Math.max(s[first.kind] ?? SHOWN_ROWS, at + 1),
       }));
     });
     const row = document.getElementById(rowId(privacyItemKey(first)));
-    (row?.querySelector('input') ?? row)?.focus();
+    (row?.querySelector('input') ?? row)?.focus({ preventScroll: true });
+    // The whole of the record, clear of the bar at the top.
+    row?.scrollIntoView({ block: 'center' });
   }
 
   function erase() {
@@ -286,6 +309,8 @@ export function ErasureChoices({
                       choice={choiceOf(item)}
                       entityId={entityId}
                       companies={companies}
+                      first={privacyItemKey(item) === unready.key ? unready.times : 0}
+                      failure={privacyItemKey(item) === failed ? failure : undefined}
                       onChoose={(choice) => {
                         choose(item, choice);
                       }}
@@ -310,14 +335,12 @@ export function ErasureChoices({
               ? t('choices.saving')
               : t('choices.left', { left, shown: formatCount(items.length) })}
           </p>
-          <FailureMessage failure={failure} />
+          {/* The case may no longer ask about it: then what went wrong is told here. */}
+          <FailureMessage
+            failure={items.some((i) => privacyItemKey(i) === failed) ? undefined : failure}
+          />
         </div>
       )}
-      {unready > 0 && left > 0 ? (
-        <p key={unready} role="alert" className="text-danger text-sm">
-          {open.some(mayChoose) ? t('choices.firstChoose') : t('choices.firstOthers')}
-        </p>
-      ) : null}
       <Button
         ref={button}
         variant="danger"

@@ -236,6 +236,9 @@ describe('the last question before an erasure', () => {
     );
     expect(text).toContain('You chose to erase: 2 notes and 1 WhatsApp chat.');
     expect(text).toContain('You chose to keep: 4 papers.');
+    // Of what cannot be told apart nothing goes but what was chosen, so nothing more is promised.
+    expect(text).toContain(en.privacy.dialogs.eraseRemovesShared);
+    expect(text).not.toContain(en.privacy.dialogs.eraseRemoves);
   });
 });
 

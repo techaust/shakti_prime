@@ -6,6 +6,9 @@ import type { ActionResult } from '../../actions/result';
 import { acted, mount, settled, unmount } from '../../testing/mount';
 import { ErasureChoices, type Chosen } from './erasure-choices';
 
+// jsdom lays nothing out and has no scrolling.
+Element.prototype.scrollIntoView = () => undefined;
+
 type Answer = ActionResult<{ left: number }>;
 /** The answers of the saves under way, given when a test says so. */
 const answers = vi.hoisted(() => [] as ((answer: Answer) => void)[]);
@@ -30,14 +33,14 @@ const NOTE: PrivacyItemDto = {
   choice: 'erase',
 };
 
-/** The page of a case with one note chosen to go; `asked` holds each last question it opened. */
-async function shown(): Promise<Chosen[]> {
+/** The page of a case with these records; what it returns holds each last question it opened. */
+async function shown(items: readonly PrivacyItemDto[] = [NOTE]): Promise<Chosen[]> {
   const asked: Chosen[] = [];
   await mount(
     <ErasureChoices
       requestId="01a2a4b1-de10-7043-9c48-dc321fda95b7"
       entityId={1}
-      items={[NOTE]}
+      items={items}
       companies={{}}
       onErase={(chosen) => {
         asked.push(chosen);
@@ -82,8 +85,21 @@ describe('a choice about a record', () => {
     answers[0]?.({ ok: false, error: 'internal' });
     await settled();
     expect(radio('erase')?.checked).toBe(true);
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain(en.errors.internal);
+    expect(document.querySelector('li [role="alert"]')?.textContent).toContain(en.errors.internal);
     await erase();
     expect(asked).toEqual([{ erase: [{ kind: 'note', count: 1 }], keep: [] }]);
+  });
+
+  it('is asked for beside the first record without one, which gets the focus', async () => {
+    const other = { ...NOTE, recordId: '01a2a4b1-de10-7043-9c48-000000000002', choice: null };
+    const asked = await shown([NOTE, other]);
+    await erase();
+    const [first, second] = document.querySelectorAll('li');
+    expect(first?.textContent).not.toContain(en.privacy.choices.firstChoose);
+    expect(second?.querySelector('[role="alert"]')?.textContent).toBe(
+      en.privacy.choices.firstChoose,
+    );
+    expect(second?.contains(document.activeElement)).toBe(true);
+    expect(asked).toEqual([]);
   });
 });
