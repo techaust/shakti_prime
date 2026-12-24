@@ -20,7 +20,8 @@ import { DISCOM_PACK_JOURNEY } from './support/users';
 // run in order. No name or number here is client data.
 test.describe.configure({ mode: 'serial' });
 
-const NOT_FOUND = /^We couldn[’']t find this project$/;
+// The address asks for a tab, a part of the project's page, so the words name no record.
+const NOT_FOUND = /^We couldn[’']t find this screen$/;
 
 function projectHref(): string {
   const id = DISCOM_PACK_JOURNEY.projectIds[projectName()];

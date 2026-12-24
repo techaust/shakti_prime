@@ -39,7 +39,11 @@ test('the menu under the name keeps the theme and the contrast, and the page the
   const menu = page.getByRole('menu');
   const contrast = page.getByRole('menuitemcheckbox', { name: /^Stronger contrast/ });
   const open = async () => {
-    if (!(await menu.isVisible())) await account.click();
+    if (!(await menu.isVisible())) {
+      // On a phone the name stands in the menu's sheet, which a reload closes.
+      if (!(await account.isVisible())) await accountButton(page);
+      await account.click();
+    }
     await expect(menu).toBeVisible();
   };
   /** Presses a choice of the menu and waits until the profile keeps it. */
