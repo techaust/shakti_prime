@@ -61,10 +61,10 @@ export function shortcutFor(event: {
 export { isTypingTarget } from './keyboard';
 
 /** The outcome a number key picks. */
-export function outcomeForKey(
-  outcomes: readonly DispositionDto[],
+export function outcomeForKey<T extends Pick<DispositionDto, 'key'>>(
+  outcomes: readonly T[],
   key: number,
-): DispositionDto | undefined {
+): T | undefined {
   return outcomes.find((o) => o.key === key);
 }
 

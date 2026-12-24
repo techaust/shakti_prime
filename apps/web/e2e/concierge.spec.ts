@@ -90,12 +90,12 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     await edit.click();
     const dialog = page.getByRole('dialog', { name: 'Change before approving' });
     await expect(dialog.getByText(CONCIERGE_JOURNEY.message)).toBeVisible();
-    const words = dialog.locator('textarea');
-    await expect(words).toHaveValue(CONCIERGE_JOURNEY.draft);
+    const proposed = dialog.locator('textarea');
+    await expect(proposed).toHaveValue(CONCIERGE_JOURNEY.draft);
     await expect(
       dialog.getByText('The customer gets these words on WhatsApp.', { exact: false }),
     ).toBeVisible();
-    expect(await words.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    expect(await proposed.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
