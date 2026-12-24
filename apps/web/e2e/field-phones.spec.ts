@@ -63,13 +63,13 @@ test.describe('as an Executive', () => {
     await page.getByRole('button', { name: 'Actions for Geeta Kumari' }).click();
     await page.getByRole('menuitem', { name: 'Phones' }).click();
     const sheet = page.getByRole('dialog', { name: 'Phones of Geeta Kumari' });
-    await expect(sheet.getByText(FIELD_PHONES.snapshot.model)).toBeVisible();
-    await expect(sheet.getByText('Signed in', { exact: true })).toBeVisible();
-    await expect(sheet.getByText('App version 1.0.0')).toBeVisible();
+    const used = sheet.getByRole('listitem').filter({ hasText: FIELD_PHONES.snapshot.model });
+    await expect(used.getByText('Signed in', { exact: true })).toBeVisible();
+    await expect(used.getByText('App version 1.0.0')).toBeVisible();
     // G4: how its sync stands, as the mobile routes keep it.
-    await expect(sheet.getByText(/^Last synced /)).toBeVisible();
+    await expect(used.getByText(/^Last synced /)).toBeVisible();
     await expect(
-      sheet.getByText(/^Waiting on the phone at .+: 3 changes, 2 photos \(the oldest taken .+\)$/),
+      used.getByText(/^Waiting on the phone at .+: 3 changes, 2 photos \(the oldest taken .+\)$/),
     ).toBeVisible();
     // fu-phone-empty: a lost phone that said it was emptied, and what went with it.
     const gone = sheet.getByRole('listitem').filter({
@@ -188,7 +188,9 @@ test.describe('as an Executive', () => {
         'That phone is signed out. The app asks for the email and password the next time it is opened.',
       ),
     ).toBeVisible();
-    await expect(sheet.getByText('Signed out from the website')).toBeVisible();
+    // The owner's lost phones, which another case empties, are on lines of their own.
+    const item = sheet.getByRole('listitem').filter({ hasText: FIELD_PHONES.ownerModel });
+    await expect(item.getByText('Signed out from the website')).toBeVisible();
     await expect(
       sheet.getByRole('button', { name: `Sign out ${FIELD_PHONES.ownerModel}` }),
     ).toHaveCount(0);
@@ -212,7 +214,7 @@ test.describe('as a Project Manager', () => {
     const sheet = await openPhones(page, owner);
     const item = itemOf(sheet, phone);
     const order = async () => {
-      await item.getByRole('button', { name: new RegExp(`mpty ${phone.model}$`) }).click();
+      await item.getByRole('button', { name: new RegExp(`mpty.* ${phone.model}$`) }).click();
       const question = page.getByRole('alertdialog', { name: `Empty ${phone.model}?` });
       await question
         .getByRole('button', { name: /^(Sign out and empty|Empty this phone)$/ })
@@ -226,7 +228,7 @@ test.describe('as a Project Manager', () => {
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
 
     // Found before it was reached: what is on it stays.
-    await item.getByRole('button', { name: `Keep what is on ${phone.model}` }).click();
+    await item.getByRole('button', { name: `Keep what is on it: ${phone.model}` }).click();
     await expect(item.getByText('Signed out', { exact: true })).toBeVisible();
     expect(await phoneAsks(page, phone)).toEqual({ ended: true, empty: false });
     await expect(
