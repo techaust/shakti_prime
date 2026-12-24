@@ -45,6 +45,22 @@ export async function whatsappChannel(entityId: number): Promise<WhatsAppChannel
   );
 }
 
+/** The chat moved to a number of its company that is out of use. */
+export async function onFormerNumber(threadId: string): Promise<void> {
+  const channelId = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      const made = await tx`insert into entity_channels
+          (id, entity_id, channel, number_e164, provider_ref, is_active, created_by)
+        select ${channelId}, t.entity_id, 'whatsapp', ${`+91${testPhone()}`}, ${`former${testTag(12)}`},
+               false, t.created_by
+          from whatsapp_threads t where t.id = ${threadId} returning id`;
+      if (made.length !== 1) throw new Error('no such chat');
+      await tx`update whatsapp_threads set channel_id = ${channelId} where id = ${threadId}`;
+    }),
+  );
+}
+
 /** A customer of one company with one number and an open lead, and the caller who owns both. */
 export interface WhatsAppCustomerFixture {
   entityId: number;

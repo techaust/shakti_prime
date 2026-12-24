@@ -21,7 +21,7 @@ export function TalkLines({ lines, reader }: { lines: readonly TalkLine[]; reade
           <li
             key={line.id}
             className={cn(
-              'flex max-w-[85%] min-w-0 flex-col gap-1',
+              'flex max-w-5/6 min-w-0 flex-col gap-1',
               mine ? 'items-end self-end' : 'items-start self-start',
             )}
           >

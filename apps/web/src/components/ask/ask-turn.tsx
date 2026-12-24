@@ -116,7 +116,7 @@ export function AskTurn({
 export function Question({ text }: { text: string }) {
   const t = useTranslations('ask');
   return (
-    <div className="bg-accent-soft ml-auto max-w-[85%] rounded-xl px-4 py-2.5">
+    <div className="bg-accent-soft ml-auto max-w-5/6 rounded-xl px-4 py-2.5">
       <p className="sr-only">{t('answer.you')}</p>
       <p className="break-words whitespace-pre-line">{text}</p>
     </div>

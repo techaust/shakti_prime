@@ -130,7 +130,7 @@ export function LiveTalk({
         ) : (
           <TalkLines lines={live.lines} reader={reader} />
         )}
-        <div ref={newest} aria-hidden className="scroll-mb-[var(--talk-foot,16rem)]" />
+        <div ref={newest} aria-hidden className="scroll-mb-64" />
       </section>
       <TalkFoot live={live} onHold={onHold} onEnd={onEnd} />
     </>

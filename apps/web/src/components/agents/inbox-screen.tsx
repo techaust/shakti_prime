@@ -559,10 +559,9 @@ export function InboxScreen({
         </div>
       )}
       <div
-        className={`fixed right-4 bottom-4 z-30 w-[min(27rem,calc(100%-2rem))] md:right-6 md:bottom-24 ${
-          chosen === undefined
-            ? 'foot-bar:bottom-[calc(var(--spacing-phone-bar)+0.5rem)]'
-            : 'foot-bar:bottom-[calc(var(--spacing-phone-bar)+var(--control-phone)+1.75rem)]'
+        // Above the shell's bar on a phone, and above the item's own buttons while one is open.
+        className={`bottom-phone-bar fixed inset-x-4 z-30 mb-2 md:inset-x-auto md:right-6 md:bottom-24 md:mb-0 md:w-108 ${
+          chosen === undefined ? '' : 'foot-bar:mb-18'
         }`}
       >
         <div className={hold.held === null ? '' : 'shadow-2 rounded-xl'}>
