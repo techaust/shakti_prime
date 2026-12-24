@@ -155,7 +155,7 @@ describe('Is everything working?', () => {
     );
     expect(answerOf(page)).toMatch(/^Yes\. All 7 connections that are set up work\./);
     expect(page).toContain('Not set up');
-    expect(page).toContain('The server holds no settings for it yet.');
+    expect(page).toContain('The developer has not set it up yet.');
   });
 
   it('says that a person stopped Talk to Shakti, since when, and what it spent today', async () => {

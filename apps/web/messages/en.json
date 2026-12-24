@@ -15990,7 +15990,7 @@
       },
       "reason": {
         "needs_person": "See what to do above.",
-        "no_settings": "The server holds no settings for it yet.",
+        "no_settings": "The developer has not set it up yet.",
         "no_number": "No company has a WhatsApp number yet.",
         "no_form": "No form is connected yet.",
         "no_computer": "No office computer is added yet.",
