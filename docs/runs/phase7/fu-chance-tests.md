@@ -94,6 +94,7 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 15 | `/` straight after `goto`, plain and with a browser 12 times slower | 6 of 6 fail | 9 of 9 pass, scripts 1.5 s late among them | Yes: a button React never takes over fails `goto` after 30 s, by name |
 | 16 | `shadow-pack`, then the journeys' seed, then `shadow-pack` | 8 of 16 fail | 16 pass | The figures are still compared exactly |
 | 17, 18, 20 | Node's clock on 1 January, 00:10 in India; a day on; and a day later between the file's reading and its tests | 17, 11 and 10 fail | 2, 1 and 1 fail, below | The same checks stand |
+| 19 | One request of the journey broken, the first to the fifth in turn | A link the page fetched ahead (second, third): 60 seconds and no step named, as in the run under load. A part the page needed (first, fourth): another step fails | Fails each time with the address, "GET …/customers gave no answer"; unbroken, 10 of 10 pass under load | Yes, that is the case itself |
 | 21 | The real half hour, no clock moved: 23:48 and 23:49 in India on 24-12 | Fails, 2 for 1 | Passes | The board is still counted, and must be empty after the cancel |
 
 What still fails under a moved clock is the forcing, not the test: the stock card's 7 days (point 4), and `job-costs`, where node stamps three rows and the database the others. With both clocks true each row falls on one of the two days the test allows.
