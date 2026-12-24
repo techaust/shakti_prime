@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high |
-| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys |
+| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys; the reads with no screen are gone |
 | Next step | a review by another seat, then the pictures in the Linux image |
 
 ## Brief
@@ -276,7 +276,7 @@ The reads with no screen go: nothing is kept for later. The helpers are shared f
 
 ### 24-12-2026, seat 10 (lane 886), in the cloud: the reads with no screen are gone
 
-**For the reviewer:** the five reads are gone from **`d5d6446da`** on, in one commit. After it come only two comments on indexes and this entry. Nothing a screen shows changed. No migration, and no sentence a person reads.
+**For the reviewer:** the five reads are gone from **`d5d6446da`** on, in one commit. After it come two comments on indexes, the way four tests search for a cost (`bb51785ca`, under Checks) and this entry. Nothing a screen shows changed. No migration, and no sentence a person reads.
 
 #### What went, and what took its place
 | Gone | What reads it now |
@@ -325,7 +325,7 @@ With them went their contracts, their exports, the helpers only they used and th
 #### Checks
 | Check | Result |
 |---|---|
-| typecheck, format, copy-lint | pass |
+| typecheck, format, copy-lint | pass; domain's typecheck and lint again after the change of the tests |
 | Lint of contracts, db, domain, web | pass, one package at a time |
 | The 11 test files I touched in domain, on a copy of my database | 141 passed |
 | Unit tests | contracts 382, db 240, domain 4,423 passed; web 2,955 passed (two of them new, for `narrowedRead()`), 1 skipped, **1 failed, not mine**: `page-actions.test.ts`, as in the entry above |
@@ -334,9 +334,12 @@ With them went their contracts, their exports, the helpers only they used and th
 | `returns.spec` and `warranty.spec`, desktop-light, on the empty database, seeded once, no retries | 32 passed |
 | check-doc-links | 1 finding, not mine: `fu-label-files.md` |
 | Security suite in full, the first run | db 3,904 passed; domain 3,425 passed, **1 failed, my own test**; web did not start; dbverify pass |
-| Security suite in full, dbverify, the second run | waits for its turn; the figures follow |
+| Security suite in full, dbverify, the second run, on bb51785ca (only this file changed since) | both rc=0, INTEGRATION PARTIAL: db 3,904, domain 3,426 passed; web 878 passed, 3 skipped |
 
 **The failure was chance, not a cost that leaked.** The search for a claim's amounts (`6321`, `7654`) in the answers of `claim-work` met `7654` inside a random id (`…18765444561a`). It could have failed on any day, in CI too. `withoutIds()` (`tests/fixtures/without-ids.ts`) takes the ids out before such a search, and the four of this slice that look for digits use it: one in `claim-work`, one in `queries/warranty`, two in `commands/warranty`. Every amount and every word is searched for as before. Tried by hand: the id of the failure no longer matches, and an answer that does carry `7654.32` or a `cost` still does.
+
+#### Open
+- **The owner's 15 days** for a vendor's answer are decided and not built here: they come with the fix round or a lane of their own.
 
 #### Seen, not touched
 - `listDispatches` (vs-stock's area) and its web action have no page that calls them. The Inventory home's test still counts by it.
