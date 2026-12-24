@@ -349,6 +349,7 @@ The code judged is `92cf82fb3`, before the fix round of lane 1021. **No critical
 - Not tried: the other tight pages (`/settings/payment-terms`, `/customers/[accountId]`, `/settings/lead-sources`, `/admin/integrations/tally`, `/admin/teams`, `/inventory/surplus`). W4 alone would help them.
 
 **Not checked, and left behind**
+- **The search has changed since** (`9be9666c2`, lane 1021: numbers and phones as people write them, and staff). What stands above on the search was read before it, so the search by role and company, staff with their phone numbers and addresses first, is to be read again on the fixed code.
 - The journeys were not run here, only their sign-in (19 passed). I read the names and the waits of this slice's specs (`search`, `notifications`, `profile`, `help`, `shell`), not every assertion. `pnpm test:security` was not run again.
 - The records were moved, deleted and erased by hand in the database, and a finished step and a cancelled project were set the same way, past their guards; the commands themselves were not run for these.
 - The database on 54331 holds my records, and Harish Saini and Sanjay Rathi have company 2 as well: it needs to be made anew before any journey.
