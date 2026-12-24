@@ -75,9 +75,7 @@ test.describe('as the Inventory Manager, an item’s holds', () => {
     await expectNoAxeViolations(page);
 
     // Not ending yet, so it is extended from the row's menu.
-    await (
-      await hydrated(row.getByRole('button', { name: /^More about the hold for / }))
-    ).click();
+    await (await hydrated(row.getByRole('button', { name: /^More about the hold for / }))).click();
     await page.getByRole('menuitem', { name: 'Extend the hold' }).click();
     const dialog = page.getByRole('dialog', { name: 'Extend this hold' });
     await expect(dialog).toBeVisible();

@@ -14,7 +14,7 @@ import {
   readDispatchTabs,
 } from '../../../../actions/stock-work';
 import { DispatchWorkList } from '../../../../components/dispatch/dispatch-work-list';
-import { tabCount } from '../../../../components/inventory/stock-tabs';
+import { tabCount } from '../../../../screens/tab-count';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
 import { ListFilters, type ListFilter } from '../../../../components/shell/list-filters';
@@ -35,6 +35,7 @@ import { readGrown, stepsParam, withQuery } from '../../../../screens/grown-list
 import { visibleNav } from '../../../../screens/menu-access';
 import { firstFailure } from '../../../../screens/result';
 import { dispatchCompanies } from './companies';
+import { grantsIn } from './read';
 
 export const dynamic = 'force-dynamic';
 
@@ -184,10 +185,13 @@ export default async function DispatchesPage({
         <DispatchWorkList
           rows={rows}
           {...(q === undefined ? { tab: view } : {})}
-          grantsOf={(id) =>
-            access.entities.find((entity) => entity.entityId === id)?.grants ??
-            principal.permissions
-          }
+          rightsOf={(id) => {
+            const grants = grantsIn(principal, access, id);
+            return {
+              sends: hasGrant(grants, 'inventory.dispatch.write', 'entity'),
+              bills: hasGrant(grants, 'inventory.eway.write', 'entity'),
+            };
+          }}
           companies={ids.length > 1 && entityId === undefined ? companies : undefined}
           now={now}
         />

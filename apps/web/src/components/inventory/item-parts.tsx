@@ -468,7 +468,8 @@ export async function ItemPlaces({ stock }: { stock: readonly StockBalanceRowDto
       </Section>
     );
   }
-  const hubs = Map.groupBy(stock, (row) => row.hubId);
+  const hubs = new Map<string, StockBalanceRowDto[]>();
+  for (const row of stock) hubs.set(row.hubId, [...(hubs.get(row.hubId) ?? []), row]);
   return (
     <Section title={t('title')}>
       <Facts

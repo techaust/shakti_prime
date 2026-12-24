@@ -170,14 +170,11 @@ export function AdjustButton({ label }: { label: string }) {
   );
 }
 
-/** A More menu whose items open a form, which gives the focus back to the menu's button. */
-function TaskMenu({
-  label,
-  items,
-}: {
-  label: string;
-  items: (open: (task: Task) => void) => readonly MoreItem[];
-}) {
+/** A line of a More menu: one that opens a form, or a link. */
+type Line = MoreItem | { id: string; label: string; serious?: boolean; task: Task };
+
+/** A More menu whose forms give the focus back to the menu's button. */
+function TaskMenu({ label, lines }: { label: string; lines: readonly Line[] }) {
   const open = use(OpenTask);
   const t = useTranslations('shell');
   const button = useRef<HTMLButtonElement>(null);
@@ -187,8 +184,15 @@ function TaskMenu({
       failed={t('moreFailed')}
       linkAs={Link as NonNullable<ComponentProps<typeof MoreMenu>['linkAs']>}
       buttonRef={button}
-      items={items((task) => {
-        open(task, () => [button.current]);
+      items={lines.map((line): MoreItem => {
+        if (!('task' in line)) return line;
+        const { task, ...item } = line;
+        return {
+          ...item,
+          onSelect: () => {
+            open(task, () => [button.current]);
+          },
+        };
       })}
     />
   );
@@ -210,15 +214,13 @@ export function ItemMore({
   return (
     <TaskMenu
       label={label}
-      items={(open) => [
+      lines={[
         ...(rights.move
           ? [
               {
                 id: 'move',
                 label: t('moveBins'),
-                onSelect: () => {
-                  open({ kind: 'move' });
-                },
+                task: { kind: 'move' },
               },
             ]
           : []),
@@ -227,17 +229,13 @@ export function ItemMore({
               {
                 id: 'level',
                 label: rules.length === 0 ? t('setLevel') : t('changeLevel'),
-                onSelect: () => {
-                  open({ kind: 'level' });
-                },
+                task: { kind: 'level' },
               },
               ...rules.map((rule) => ({
                 id: `remove-${rule.id}`,
                 label: t('removeLevel', { hub: rule.hubName }),
                 serious: true,
-                onSelect: () => {
-                  open({ kind: 'remove_level', rule });
-                },
+                task: { kind: 'remove_level', rule },
               })),
             ]
           : []),
@@ -283,15 +281,13 @@ export function HoldActions({
       ) : null}
       <TaskMenu
         label={t('holdMore', { who })}
-        items={(ask) => [
+        lines={[
           ...(extends_ && !now
             ? [
                 {
                   id: 'extend',
                   label: t('extendHold'),
-                  onSelect: () => {
-                    ask({ kind: 'hold', change: 'extend', hold });
-                  },
+                  task: { kind: 'hold', change: 'extend', hold },
                 },
               ]
             : []),
@@ -300,17 +296,13 @@ export function HoldActions({
                 {
                   id: 'move',
                   label: t('moveHold'),
-                  onSelect: () => {
-                    ask({ kind: 'hold', change: 'move', hold });
-                  },
+                  task: { kind: 'hold', change: 'move', hold },
                 },
                 {
                   id: 'release',
                   label: t('releaseHold'),
                   serious: true,
-                  onSelect: () => {
-                    ask({ kind: 'hold', change: 'release', hold });
-                  },
+                  task: { kind: 'hold', change: 'release', hold },
                 },
               ]
             : []),

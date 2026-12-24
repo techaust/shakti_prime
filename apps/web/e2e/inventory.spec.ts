@@ -184,7 +184,11 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expectNoAxeViolations(page);
     await row.getByRole('link', { name: 'Journey canal pump 1' }).click();
     await expect(page.getByText('An order waits for 1 of these')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Order more' }).or(page.getByRole('link', { name: 'Order more' }))).toBeVisible();
+    await expect(
+      page
+        .getByRole('button', { name: 'Order more' })
+        .or(page.getByRole('link', { name: 'Order more' })),
+    ).toBeVisible();
     await page.goBack();
     // Nothing by that name says so, with the way out.
     await (await hydrated(page.getByLabel('Item name or code'))).fill('no such item');
@@ -200,7 +204,9 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await page.goto('/inventory/stock');
     await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible();
     // The screens of the menu's Stock entry are tabs on each of them.
-    await expect(page.getByRole('link', { name: 'Hubs and bins', exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Hubs and bins', exact: true }).first(),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: /^(Stock valuation|Value)$/ })).toHaveCount(0);
     // On a phone the menu is drawn only once it is opened.
     if (projectName() === 'phone') {
@@ -212,7 +218,9 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
   test('reads the hubs and bins with no form to change them', async ({ page }) => {
     await page.goto('/inventory/hubs');
     await expect(page.getByRole('heading', { name: 'Hubs and bins', level: 1 })).toBeVisible();
-    await (await hydrated(page.getByLabel('Hub', { exact: true }))).selectOption({ label: STOCK_JOURNEY.hub.name });
+    await (
+      await hydrated(page.getByLabel('Hub', { exact: true }))
+    ).selectOption({ label: STOCK_JOURNEY.hub.name });
     await expect(dataGrid(page, `Bins of ${STOCK_JOURNEY.hub.name}`)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Add a (hub|bin)$/ })).toHaveCount(0);
     // Its labels are printed; nothing of it is changed.
@@ -288,14 +296,18 @@ test.describe('as an Executive, the stock screens', () => {
     const note = page.getByText('Hubs and bins are shared by every company');
     const changes = page.getByRole('button', { name: /^Add a (hub|bin)$/ });
     const menuOf = (name: string) =>
-      page.getByRole('button', { name: `More about ${name}`, exact: true }).filter({ visible: true });
+      page
+        .getByRole('button', { name: `More about ${name}`, exact: true })
+        .filter({ visible: true });
     const [bin] = STOCK_JOURNEY.bins;
 
     await page.goto('/inventory/hubs');
     await showCompany(page, SNAPSHOT_COMPANY.name);
     await expect(note).toBeVisible();
     await expect(changes).toHaveCount(0);
-    await (await hydrated(page.getByLabel('Hub', { exact: true }))).selectOption({ label: hub.name });
+    await (
+      await hydrated(page.getByLabel('Hub', { exact: true }))
+    ).selectOption({ label: hub.name });
     await expect(page.getByRole('heading', { name: `Bins of ${hub.name}` })).toBeVisible();
     // The hub and its bins are read, and their labels printed, as from every company.
     for (const [name, line] of [

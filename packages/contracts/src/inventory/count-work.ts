@@ -42,7 +42,8 @@ export const CountWorkRowDto = StockCountRowDto.extend({
   /** A live count's progress, for those who count or review; null for anyone else. */
   progress: StockCountProgressDto.nullable(),
   /**
-   * How many items a posted count corrected, as its movements in the ledger say. Null for a count
+   * How many items a posted count corrected, as its movements in the ledger say, an item in two
+   * bins being two. Null for a count
    * that is not posted, and while another count hides those movements from this reader.
    */
   itemsCorrected: z.number().int().min(0).nullable(),

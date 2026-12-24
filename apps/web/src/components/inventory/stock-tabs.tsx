@@ -1,19 +1,13 @@
-import { TAB_COUNT_LIMIT, type PermissionGrant } from '@shakti/contracts';
+import type { PermissionGrant } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
 import { visibleNav } from '../../screens/menu-access';
+import { tabCount } from '../../screens/tab-count';
 
 /** The views of Stock and the screens beside them, in the order of their tabs. */
 export type StockTabKey = 'low' | 'items' | 'hubs' | 'overview' | 'value';
-
-/** A tab's number as people read it: a count stops at 99. */
-export function tabCount(count: number | null | undefined): string | undefined {
-  if (count === null || count === undefined) return undefined;
-  return count >= TAB_COUNT_LIMIT ? `${formatCount(TAB_COUNT_LIMIT - 1)}+` : formatCount(count);
-}
 
 /**
  * The tabs of Stock, the same on each of its screens: what runs low, every item, then the hubs, the

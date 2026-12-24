@@ -7,7 +7,7 @@ import { FIGURE_GROUPS, figureHref, LATER_GROUP } from '../../screens/inventory-
 import { firstFailure } from '../../screens/result';
 import { FailureMessage } from '../screens/failure';
 import { HomeStockHealth } from './home-stock-health';
-import { HomeFigures, HomeNothing, type HomeFigure } from './home-tile';
+import { HomeFigures, type HomeFigure } from './home-tile';
 
 /** A company of the home: its name and the figures whose lists open for the person there. */
 export interface HomeCompany {
@@ -18,8 +18,8 @@ export interface HomeCompany {
 
 /**
  * The Inventory home's figures (H4, docs/03-roadmap-appendix/phase3.md §8.2, PRD RPT-01), one
- * company after another, each a count and a link to the list it counts, those of zero together in
- * one line; counts only, never a value. The one component `/inventory`, the Inventory Manager's `/home` and the Inventory view of
+ * company after another, each a count and a link to the list it counts; counts only, never a
+ * value. The one component `/inventory`, the Inventory Manager's `/home` and the Inventory view of
  * the General Manager's and the Executive's `/home` draw. Every figure but stock health is read
  * here, under the person's own grants; stock health is read after the page (`HomeStockHealth`).
  */
@@ -59,9 +59,6 @@ export async function InventoryHome({
               ? []
               : [{ key: f, label: label(f), count, href: figureHref(f, company.entityId) }];
           });
-        const nothing = read(company.figures.filter((f) => now.some((each) => each === f))).filter(
-          (figure) => figure.count === 0,
-        );
         return (
           <section
             key={company.entityId}
@@ -77,8 +74,6 @@ export async function InventoryHome({
             {FIGURE_GROUPS.map((group) => {
               const figures = group.figures.filter((f) => company.figures.includes(f));
               if (figures.length === 0) return null;
-              const some = read(figures).filter((figure) => figure.count > 0);
-              if (group.id !== LATER_GROUP && some.length === 0) return null;
               const groupId = `${headingId}-${group.id}`;
               return (
                 <section key={group.id} aria-labelledby={groupId} className="flex flex-col gap-1">
@@ -96,15 +91,13 @@ export async function InventoryHome({
                       loading={t('loading')}
                       hiddenByCount={t('hiddenByCount')}
                       title={t(`groups.${group.id}`)}
-                      nothing={t('nothing')}
                     />
                   ) : (
-                    <HomeFigures label={t(`groups.${group.id}`)} figures={some} />
+                    <HomeFigures label={t(`groups.${group.id}`)} figures={read(figures)} />
                   )}
                 </section>
               );
             })}
-            <HomeNothing label={t('nothing')} figures={nothing} />
             <p>
               <Link
                 href={`/inventory/reports?company=${String(company.entityId)}` as Route}

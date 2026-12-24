@@ -112,7 +112,7 @@ export function CountingScreen({
       ? t('recount')
       : row.isSerialTracked
         ? t('scanEach')
-        : t('countIn', { unit: catalogue.unit(row.unit) });
+        : t('countIn', { unit: row.unit });
 
   const primary = !live ? undefined : current !== undefined ? (
     <Button type="submit" form={COUNT_FORM} pending={saving}>
@@ -403,7 +403,7 @@ function QuantityCount(props: CountFormProps) {
     >
       <Field
         id="count-qty"
-        label={t('qty', { unit: catalogue.unit(row.unit) })}
+        label={t('qty', { unit: row.unit })}
         helper={t('qtyHelper')}
         error={wrong ? t('qtyInvalid') : fieldError('qty')}
       >

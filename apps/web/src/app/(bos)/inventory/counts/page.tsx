@@ -13,7 +13,7 @@ import {
 } from '../../../../actions/stock-work';
 import { CountsList, type CountRights } from '../../../../components/inventory/counts/counts-list';
 import { StartCount } from '../../../../components/inventory/counts/start-count';
-import { tabCount } from '../../../../components/inventory/stock-tabs';
+import { tabCount } from '../../../../screens/tab-count';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
 import { ListFilters } from '../../../../components/shell/list-filters';

@@ -1,6 +1,6 @@
 'use client';
 
-import type { StockCountState } from '@shakti/contracts';
+import type { StockCountReviewDto, StockCountState } from '@shakti/contracts';
 import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
@@ -61,7 +61,7 @@ export function CountTasks({
   const t = useTranslations('inventory.counts');
   const router = useRouter();
   const [open, setOpen] = useState<{ task: 'post' | 'cancel'; to: ReturnFocusTo } | undefined>();
-  const { load, failure } = useQuery();
+  const { load, failure } = useQuery<StockCountReviewDto>();
   const close = () => {
     setOpen(undefined);
   };

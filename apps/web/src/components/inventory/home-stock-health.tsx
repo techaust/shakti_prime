@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { readInventoryHome } from '../../actions/inventory-reports';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from '../screens/failure';
-import { HomeFigures, HomeNothing, type HomeFigure } from './home-tile';
+import { HomeFigures, type HomeFigure } from './home-tile';
 
 /**
  * The Inventory home's stock health (H4), read after the page through `readInventoryHome`: for a
@@ -23,7 +23,6 @@ export function HomeStockHealth({
   loading,
   hiddenByCount,
   title,
-  nothing,
 }: {
   entityId: number;
   figures: readonly InventoryHomeFigure[];
@@ -33,8 +32,6 @@ export function HomeStockHealth({
   hiddenByCount: string;
   /** What these figures are about, for their list's name. */
   title: string;
-  /** What stands before the figures of zero. */
-  nothing: string;
 }) {
   const [answer, setAnswer] = useState<ActionResult<InventoryHomeDto>>();
   const asked = figures.join(',');
@@ -69,12 +66,10 @@ export function HomeStockHealth({
       ? []
       : [{ key: f, label: labels[f] ?? '', count, href }];
   });
-  const some = read.filter((figure) => figure.count > 0);
   return (
     <>
       {answer.data.hiddenByCount ? <p className="text-text-muted">{hiddenByCount}</p> : null}
-      {some.length === 0 ? null : <HomeFigures label={title} figures={some} />}
-      <HomeNothing label={nothing} figures={read.filter((figure) => figure.count === 0)} />
+      <HomeFigures label={title} figures={read} />
     </>
   );
 }
