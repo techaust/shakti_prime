@@ -433,6 +433,58 @@ Not run: the security suite, the unit tests, lint, typecheck, the repository's j
 The database on 54333 now holds the made-up people, leave and claims of these trials: journeys and pictures need a fresh one.
 
 ### Check of the fixes, 24-12-2026, seat 19 (lane 934)
-In work: the fifteen findings tried again the way they were found, on real Postgres and in the built app. First result, on 41,185 made-up days with no approved correction or one, today and past: status, marks, times, minutes and the sheet's figures are the same as before the fixes, every one.
+**It may merge.** All fifteen findings are mended, and nothing critical or high is left or came with the fixes. One new finding is medium (A) and worth mending in this slice, since the fix for 4 and 15 brought it; the rest can follow.
 
-Proven so far: 1, 2, 3, 9, 10, 11 and 14 on real Postgres, 4, 5, 6, 7, 13 and 15 in the built app. New, still to be written up: somebody at work in one company counts as absent in the other and is told so on the Overview every day; a check-in that waits on a day off is said nowhere but in the queue; a second correction asked while the first is being accepted can turn the day's times round.
+Checked at `b500f7013`, against `312a3f13b` before the fixes.
+
+#### The fifteen, each tried the way it was found
+| # | Now | Where | How tried, and what came out |
+|---|---|---|---|
+| 1 | Mended here; its test against Home is open | `hr/attendance-day.ts:273` | Postgres, 16 people, a Tuesday at 11:00 and 07:00, a Sunday and a holiday at 11:00: the Overview's answer, the team's row, the staff list and the count agree for all 15 I followed. Leave, Sunday, holiday, a later shift and no shift are no longer *not in*. On screen: "1 of 7 came in. 3 people have not checked in yet. 2 are on leave. 1 has no shift yet." |
+| 2 | Mended | `hr/attendance-day.ts:163` | (a) In 09:30 accepted, then only out 18:00: taken, 09:30 to 18:00, 510 minutes, present. (b) Recorded 11:00, corrected to 09:30, then only out 18:00: 510 minutes and not late; a third, out 17:00, gives 450. The decider reads "In place of 17:00, accepted before. 09:30, accepted before, stays." in the queue, on the page and in the question. |
+| 3 | Mended | `hr/attendance-day.ts:311` | Leave 26-10 to 10-11-2026 over a holiday and two Sundays: 13 on the leave page and 6 + 7 in the two months; working days equal a colleague's (26 and 13). On screen 14.5 of 21. |
+| 4 | Mended | `my-work/page.tsx:93`, `my-work/overview.tsx:63,295` | On screen, on leave in one company and at work in the other: "Shakti Supreme: You are on leave today. Shakti Motor Pumps: You came in at 09:31." The team's day and the staff list say the same for each. See A. |
+| 5 | Mended | `hr/leave-to-decide.tsx:127` | Three people away, one with a name of 46 letters: page 400 at 400 px, 320 at 320 px; the question does not overflow either. |
+| 6 | Mended | `my-work/my-incentives.tsx:26` | "Released ₹500.00, It is paid with your salary.", in the table too. |
+| 7 | Mended | `screens/form-failure.tsx:20` | No signal at 400 px: claim, ask for leave and correct the day show the sentence at 612 to 633 px of 860, as an alert; a second try from the top of the page brings it back. Cancel leave: read in the code only (the same part). |
+| 8 | Mended | `expenses/claim-editor.tsx:373` | "Receipt added." goes with the company, also when it is changed while the photo is still going up. |
+| 9 | Mended | `queries/hr/hr.ts:475` | Two requests of 3 days: each says 3 other days wait; on the list and on the page. |
+| 10 | Mended | `queries/hr/leave-reads.ts:52` | Asking over approved leave says which days, and the button sends nothing. |
+| 11 | Mended | `hr/away-strip.tsx:58` | 54 people away: 50 named, 54 counted, so "4 more people". The sentence on screen: read in the code. |
+| 12 | Mended | `hr/month-calendar.tsx:189` | Arrows from the 24th to the 16th, Tab, Shift and Tab: back on the 16th. |
+| 13 | Mended | `hr/month-calendar.tsx:158` | 320 px and twice the text at 1280: nothing is cut that can be seen. |
+| 14 | Mended | `screens/attendance.ts:46` | Approved leave to come stands on the calendar as Leave, not pale. |
+| 15 | Mended | `my-work/overview.tsx:130` | The newest day with the number of the others; the link opens the right company. See A. |
+
+#### New findings
+| | Weight | Where | What is wrong | Smallest mend | Proof |
+|---|---|---|---|---|---|
+| A | Medium | `screens/my-work.ts:92`, `my-work/overview.tsx:130` | **Somebody on the staff of two companies is told every day that they were absent.** They check in in the one they work in that day, and the day counts as absent in the other. A lead who came in every day in Shakti Supreme reads "Wednesday 23-12-2026 counts as absent. Shakti Motor Pumps: There is no check-in and no leave. 19 other days are like this", with *Correct the day* beside it, which would write a time that never was. Leave in one company does the same in the other. The card never empties, so it hides a day that is truly missing. | In `daysToPutRight()` leave out an absent day on which another of the person's months has a check-in or leave. One test. **For the lead or HR:** the month ("1 of 21 days, absent 20") and the sheet of the second company count those days too. That rule is older than this slice; I would not change it here, but somebody should say what is meant. | On screen and on Postgres. |
+| B | Low | `hr/attendance-day.ts:243-245,278` | **A check-in that waits on a Sunday, a holiday or a day of leave is said only in the queue.** Its status is the day off, so the team's day and the staff list say day off or on leave and the person reads "Today is your day off" after checking in. `phase5.md`, the comment at :267 and the report say a check-in to look at comes first. On a working day it does. Older than the fixes; the rule written down is new. | Give the classified day a `waiting` flag and let `attendancePresence()` read that in place of the status; the status, and so the sheet, stays. Or correct the sentence. | On Postgres; in the seed, Sunday 20-12-2026 of the Tele-Caller. |
+| C | Low | `commands/hr/regularisations.ts:201,250` | **A correction asked in the moment the one before is accepted can turn the day round.** The merged day is checked when it is asked, not when it is accepted. Recorded 09:00; 15:00 to 19:00 waits; while it is accepted, out 12:00 is asked and passes against 09:00. Both accepted: 15:00 to 12:00, no minutes, half a day. Before the fixes the second took the place of the first, so this is new. It needs the same instant (1 of 8 tries made on purpose), the decider sees the times, and a further correction puts it right. | Run the check of the merged times on approving too, with `regularisation_times_backwards`. | On Postgres. |
+| D | Low | `tests/queries/incentive-payees.test.ts:260` | **A test that fails by chance.** It looks for `777` in the whole answer, whose ids are random letters and digits and now and then hold it. Seat 17 had it fail once in a full run; I read the cause and did not make it fail. | Look for the amount as it is written (`777.00`), or take `withoutIds()` of `fix/fu-missing-papers` once it is on `main`. | Read. |
+
+Not this slice's: `apps/web/tests/actions.test.ts:939` searches six random letters by likeness, so a name another test left can answer. Older; read only.
+
+For the lead to know, no finding: the manager's month says 10 days on leave where the person reads 7 for the same November, since the team's month counts as the sheet does (`phase5.md` says so).
+
+#### What was looked for in what the fixes brought
+- **Month totals and the salary sheet.** The rule before and the rule now were run side by side on 60,000 made-up days: three shifts, leave, holidays, Sundays, joined and left, clocks before, in and after the day. On the 41,185 with no accepted correction or one, status, marks, times, minutes and every figure of the sheet are the same, the open day included. On days with two accepted corrections they differ, as the lead decided. No file of the sheet or of the incentives' amounts changed.
+- **Home** (`feat/vs-home`, its `whereabouts()` copied into my trial). It agrees on leave, days off, later and no shift. It differs in three: a check-out with no check-in (gone home there, not in here); B's case (at work there); and a night shift, which Home judges by last night until its day ends, so at 11:00 somebody who did not come last night is *not in yet* on Home and *starts later* on the team's day. The first and third are the builder's own notes. The test the lead asked for can only be written once both branches are on `main`; it belongs to whichever merges second.
+- **The correction and two people.** The form does not send the day's present times: an empty box stays empty and the server keeps what stands at that moment, which is the safer way. The person and HR asking at once: one is taken, the other hears that one waits. Two deciding at once: one goes through, the other reads "This correction was already decided or taken back."
+- The merged day refuses a check-in after the time left that stands.
+
+#### My scores
+| | Overview | My attendance | Leave and form | Claims and form | Own incentives | Attendance and decision | Leave to decide |
+|---|---|---|---|---|---|---|---|
+| Before | 9.0 | 8.9 | 9.2 | 8.9 | 8.9 | 8.8 | 8.7 |
+| Now | **9.1** | **9.3** | **9.4** | **9.3** | **9.3** | **9.2** | **9.2** |
+
+The Overview would be 9.4 with A mended. Attendance loses its tenths to B. On point 8 of the ten I hold the builder's own mark, since the Linux pictures are still to be made.
+
+#### What was run, and what not
+Run on this slice's own database, all through the lock: migrations and the journeys' seed, one throwaway test on real Postgres, `pnpm build`, `js-budget` (every page of the slice inside its limit, `/my-work` 181.3 of 190), and a throwaway Playwright script: 12 pages in six views (4 of them in dark), axe on the computer in light and dark and at 320 px in dark (clean), and the acts above. All of it is out of the tree again; only this section was changed.
+
+Not run: the security suite, the unit tests, lint, typecheck, the repository's journeys, Linux pictures, Lighthouse, the secret scan. Seat 17's result on `ab13793a8`, not mine: db 3,919 passed; domain 3,655 passed and 1 failed (D); web not yet run. Not opened: a real phone, a screen reader, Home itself.
+
+The database on 54333 holds the made-up people, leave and claims of these trials: journeys and pictures need a fresh one.
