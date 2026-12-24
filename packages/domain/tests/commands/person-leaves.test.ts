@@ -1,6 +1,7 @@
 import {
   AGENT_PRINCIPAL_IDS,
   newId,
+  serializeGrants,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type CloseLeftSignInsDto,
   type EmployeeDto,
@@ -11,6 +12,7 @@ import {
 } from '@shakti/contracts';
 import { loadUserGrants } from '@shakti/db/grants';
 import {
+  ALL_ENTITY_IDS,
   asMigrator,
   asOutboxPublisher,
   asPrincipal,
@@ -39,6 +41,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { employeeSignIn, listLeftSignIns } from '../../src/queries/hr/leaving';
 import { listNotices } from '../../src/queries/notifications/notices';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { heldCommand, meets } from '../held-command';
 
 // What happens to somebody's sign-in when they leave (docs/03-roadmap-appendix/phase5.md §6.4). The
 // suites never clean staff records, so every check reads the people it made itself.
@@ -529,6 +532,66 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect(await waiting(exec, p.id)).toBeUndefined();
     // An Executive may still open it again.
     expect((await run<UserDto>(exec, reactivateUser, { userId: p.id })).status).toBe('active');
+  });
+
+  it('never closes the last Executive of as many companies, whom the others are told of instead', async () => {
+    settings.signInAfterLeaving = 'close';
+    const last = await createTestExecutive(undefined, { name: `Last ${TAG}` });
+    const rollback = new Error('rollback');
+    let answer: CloseLeftSignInsDto | undefined;
+    let named: string[] = [];
+    // In a transaction that is rolled back, so the shared database keeps its Executives. Somebody
+    // of three companies stays active, and a plain count of Executives would let the last one go.
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`update users set status = 'suspended' where id <> ${last.id} and id in (
+                     select r.user_id from user_entity_roles r join roles o on o.id = r.role_id
+                      where o.key = 'executive')`;
+          await tx`update users set status = 'active' where id = ${single.id}`;
+          for (const entityId of ALL_ENTITY_IDS) {
+            await tx`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on,
+                                            created_by)
+                     values (${newId()}, ${entityId}, ${last.id}, 'Last', '2024-04-01', false,
+                             ${day(-1)}, ${hr.id})`;
+          }
+          const as = async (who: Principal) => {
+            await tx`select set_config('app.user_id', ${who.id}, true),
+                            set_config('app.entity_ids', ${`{${who.entityIds.join(',')}}`}, true),
+                            set_config('app.permissions', ${serializeGrants(who.permissions)}, true)`;
+          };
+          await as(workers());
+          const rows = await tx<{ user_id: string; closed: boolean }[]>`
+            select user_id, closed from app.close_left_sign_ins(${E}::smallint, 1000)`;
+          answer = {
+            closedUserIds: rows.filter((r) => r.closed).map((r) => r.user_id),
+            keptUserIds: rows.filter((r) => !r.closed).map((r) => r.user_id),
+          };
+          const told = await tx<{ recipient_id: string }[]>`
+            select n.recipient_id from app.notice_left_sign_ins(${E}::smallint, ${day(-1)}::date,
+                                                                null, 1000) n
+              join employees e on e.id = n.employee_id where e.user_id = ${last.id}`;
+          named = told.map((r) => r.recipient_id);
+          throw rollback;
+        }),
+      ),
+    ).rejects.toBe(rollback);
+    expect(answer?.keptUserIds).toEqual([last.id]);
+    expect(answer?.closedUserIds).not.toContain(last.id);
+    expect(named).toEqual([single.id]);
+  });
+
+  it('waits for a change of an Executive under way, and reads the Executives again after it', async () => {
+    settings.signInAfterLeaving = 'close';
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    // An Executive closes it first: the night's run then finds nothing left to close.
+    const held = await heldCommand(exec, suspendUser, { userId: p.id });
+    const met = await meets(held, () => close());
+    expect(met.waited).toBe(true);
+    expect(met.refused).toBeUndefined();
+    expect(met.other?.closedUserIds).not.toContain(p.id);
+    expect(await statusOf(p.id)).toBe('offboarded');
   });
 
   it('leaves whoever another company has, or whose other company says nothing, and has the Executives told', async () => {

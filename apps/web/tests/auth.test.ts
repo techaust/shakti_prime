@@ -1,13 +1,15 @@
 import { closeAuthDb } from '@shakti/db/auth';
-import { asMigrator, closeDb, createTestPrincipal, createTestUser } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestExecutive, createTestUser } from '@shakti/db/testing';
 import {
   createSignInGuard,
   executeCommand,
   memoryKeyValue,
   memoryLogger,
   memoryMailer,
+  reactivateUser,
   resetTwoFactor,
   SIGN_IN_ACCOUNT_CAP,
+  suspendUser,
 } from '@shakti/domain';
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -181,6 +183,56 @@ describe('invite, set password, sign in', () => {
         m<{ last_login_at: Date | null }[]>`select last_login_at from users where id = ${user.id}`,
     );
     expect(login?.last_login_at).not.toBeNull();
+  });
+
+  it('an invited person suspended and reactivated is invited still, and their link opens the sign-in', async () => {
+    const exec = await createTestExecutive();
+    const act = (command: typeof suspendUser | typeof reactivateUser, userId: string) =>
+      executeCommand(exec, { entityIds: exec.entityIds }, command, { userId });
+    const statusOf = async (id: string) => {
+      const [row] = await asMigrator(
+        (m) => m<{ status: string }[]>`select status from users where id = ${id}`,
+      );
+      return row?.status;
+    };
+    const invited = async () => {
+      const user = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }], {
+        status: 'invited',
+      });
+      await auth.api.requestPasswordReset({
+        body: { email: user.email, redirectTo: '/set-password' },
+      });
+      const token = /reset-password\/([^?\s]+)/.exec(mailer.sent.at(-1)?.text ?? '')?.[1] ?? '';
+      return { user, token };
+    };
+    const setPassword = (token: string) =>
+      auth.api.resetPassword({
+        body: { newPassword: GOOD_PASSWORD, token },
+        headers: clientHeaders(),
+      });
+
+    const first = await invited();
+    await act(suspendUser, first.user.id);
+    await act(reactivateUser, first.user.id);
+    expect(await statusOf(first.user.id)).toBe('invited');
+    await setPassword(first.token);
+    expect(await statusOf(first.user.id)).toBe('active');
+    expect((await signIn(first.user.email, GOOD_PASSWORD)).cookie).toContain(
+      'shakti.session_token=',
+    );
+
+    // The link used while they were suspended opens nothing by itself; the password stands, so
+    // they are let in as anybody who has one.
+    const second = await invited();
+    await act(suspendUser, second.user.id);
+    await setPassword(second.token);
+    expect(await statusOf(second.user.id)).toBe('suspended');
+    await expect(signIn(second.user.email, GOOD_PASSWORD)).rejects.toBeDefined();
+    await act(reactivateUser, second.user.id);
+    expect(await statusOf(second.user.id)).toBe('active');
+    expect((await signIn(second.user.email, GOOD_PASSWORD, { ip: '10.0.7.7' })).cookie).toContain(
+      'shakti.session_token=',
+    );
   });
 
   it('refuses a breached password and a short one', async () => {
@@ -411,7 +463,7 @@ describe('authenticator app for Executive, GM and Accounts', () => {
       twoFactorRedirect: true,
     });
 
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     await executeCommand(exec, {}, resetTwoFactor, { userId: user.id });
     await invalidatePrincipal(keyValue, user.id);
 

@@ -22,7 +22,9 @@ import { revokeSession } from '../../src/commands/admin/revoke-session';
 import { setUserRoles } from '../../src/commands/admin/set-user-roles';
 import { assertAnExecutiveRemains, lockExecutiveChanges } from '../../src/commands/admin/shared';
 import { reactivateUser, suspendUser } from '../../src/commands/admin/user-status';
+import type { AnyCommand } from '../../src/command/define-command';
 import type { CommandContext } from '../../src/command/context';
+import { heldCommand, meets } from '../held-command';
 
 afterAll(closeDb);
 
@@ -39,12 +41,12 @@ async function addSession(userId: string): Promise<string> {
 }
 
 /**
- * Waits until that many transactions are queued on the admin changes' serialising lock, the advisory lock
+ * Waits until a transaction is queued on the admin changes' serialising lock, the advisory lock
  * keyed `hashtext('admin.executives')` in this database. A one-number advisory key is held in
  * pg_locks as its high half (`classid`) and low half (`objid`), with `objsubid` 1; any other
  * advisory lock anywhere in the cluster is left out.
  */
-async function waitForLockWaiters(waiting = 1): Promise<void> {
+async function waitForLockWaiter(): Promise<void> {
   for (let i = 0; i < 100; i += 1) {
     const [row] = await asMigrator(
       (m) => m<{ n: number }[]>`
@@ -53,7 +55,7 @@ async function waitForLockWaiters(waiting = 1): Promise<void> {
            and database = (select oid from pg_database where datname = current_database())
            and ((classid::bigint << 32) | objid::bigint) = hashtext('admin.executives')::bigint`,
     );
-    if ((row?.n ?? 0) >= waiting) return;
+    if ((row?.n ?? 0) > 0) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error('no change queued on the lock');
@@ -278,7 +280,7 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
             { userId: user.id, entityRoles: [{ entityId: 1, roleKey: 'store_manager' }] },
           ),
         ).catch((e: unknown) => e);
-        await waitForLockWaiters();
+        await waitForLockWaiter();
       }),
     );
     expect(await pending).toMatchObject({
@@ -555,69 +557,65 @@ describe('admin commands stay inside the request scope (AUDIT H2)', () => {
   });
 });
 
-/** Two transactions that truly overlap: both wait for the lock before either may go on. */
+/**
+ * Two transactions that truly overlap: the first has done its work and is not committed while the
+ * second waits on it (`held-command.ts`), so neither has seen the other's change.
+ */
 describe('two Executives of every company acting on each other at once', () => {
-  const suspend = (by: Principal, on: Principal) =>
-    asPrincipal(by, (context) =>
-      runCommand(suspendUser, { context, audit, outbox }, { userId: on.id }),
-    );
-  const demote = (by: Principal, on: Principal) =>
-    asPrincipal(by, (context) =>
-      runCommand(
-        setUserRoles,
-        { context, audit, outbox },
-        {
-          userId: on.id,
-          entityRoles: ALL_ENTITY_IDS.map((entityId) => ({
-            entityId,
-            roleKey: entityId === 2 ? ('accounts' as const) : ('executive' as const),
-          })),
-        },
-      ),
-    );
+  type Act = (on: Principal) => [AnyCommand, unknown];
+  const suspend: Act = (on) => [suspendUser, { userId: on.id }];
+  const demote: Act = (on) => [
+    setUserRoles,
+    {
+      userId: on.id,
+      entityRoles: ALL_ENTITY_IDS.map((entityId) => ({
+        entityId,
+        roleKey: entityId === 2 ? 'accounts' : 'executive',
+      })),
+    },
+  ];
+  const takeCompany: Act = (on) => [
+    setUserRoles,
+    {
+      userId: on.id,
+      entityRoles: ALL_ENTITY_IDS.filter((id) => id !== 2).map((entityId) => ({
+        entityId,
+        roleKey: 'executive',
+      })),
+    },
+  ];
 
   it.each([
     ['suspend each other', suspend, suspend],
-    ['take a company from each other', demote, demote],
-    ['suspend and take a company', suspend, demote],
-    ['take a company and suspend', demote, suspend],
+    ['take the role in a company from each other', demote, demote],
+    ['take a company from each other', takeCompany, takeCompany],
+    ['suspend, and take the role in a company', suspend, demote],
+    ['take the role in a company, and suspend', demote, suspend],
   ])(
-    '%s: one goes through, the other is refused, and one of every company stays',
+    '%s: the first goes through, the other is refused, and one of every company stays',
     async (_label, first, second) => {
       const a = await createTestExecutive();
       const b = await createTestExecutive();
       // A third, of one company: with them there the group never ran out of Executives.
       await createTestExecutive([1]);
 
-      let release = () => {};
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const holder = asMigrator((m) =>
-        m.begin(async (tx) => {
-          await tx`select pg_advisory_xact_lock(hashtext('admin.executives'))`;
-          await held;
+      const held = await heldCommand(a, ...first(b));
+      const met = await meets(held, () =>
+        asPrincipal(b, (context) => {
+          const [command, input] = second(a);
+          return runCommand(command, { context, audit, outbox }, input);
         }),
       );
-      // The one that asked first is served first.
-      const one = first(a, b);
-      await waitForLockWaiters(1);
-      const two = second(b, a);
-      await waitForLockWaiters(2);
-      release();
-      await holder;
-      const [won, lost] = await Promise.allSettled([one, two]);
-      expect(won.status).toBe('fulfilled');
-      expect(lost).toMatchObject({
-        status: 'rejected',
-        reason: { code: 'forbidden', details: { reason: 'own_access_changed' } },
+      expect({ waited: met.waited, refused: met.refused }).toEqual({
+        waited: true,
+        refused: 'own_access_changed',
       });
       const left = await asMigrator(
         (m) => m<{ id: string }[]>`
-        select u.id from users u join user_entity_roles uer on uer.user_id = u.id
-          join roles r on r.id = uer.role_id and r.key = 'executive'
-         where u.id in (${a.id}, ${b.id}) and u.status = 'active'
-         group by u.id having count(*) = ${ALL_ENTITY_IDS.length}`,
+          select u.id from users u join user_entity_roles uer on uer.user_id = u.id
+            join roles r on r.id = uer.role_id and r.key = 'executive'
+           where u.id in (${a.id}, ${b.id}) and u.status = 'active'
+           group by u.id having count(*) = ${ALL_ENTITY_IDS.length}`,
       );
       expect(left.map((r) => r.id)).toEqual([a.id]);
     },
