@@ -1,6 +1,6 @@
 seat: 20
 max_agents: 2
-updated: 24-12-2026 20:19 UTC
+updated: 24-12-2026 21:29 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1057
@@ -50,3 +50,11 @@ run_file: docs/runs/phase7/fu-erase-own.md
 wait_for: report: fu-erase-own ready
 done_when: review: fu-erase-own last look
 note: N1 on two connections, N2 and N4 by the ways you found them, and nothing else.
+
+lane: 1064
+role: review
+branch: feat/vs-home
+run_file: docs/runs/phase7/vs-home.md
+wait_for: report: vs-home ready
+done_when: review: vs-home last look
+note: N1 to N4 and H1 by the ways you found them, the 20 pairs first, and nothing else; then it merges.

@@ -1,7 +1,15 @@
 seat: 6
 max_agents: 2
-updated: 24-12-2026 20:20 UTC
+updated: 24-12-2026 21:29 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1063
+role: fix
+branch: feat/vs-home
+run_file: docs/runs/phase7/vs-home.md
+wait_for: none
+done_when: report: vs-home ready
+note: URGENT, first in line, by the agent of HR's fixes, which waits for GitHub (it stops there and does this first): four points before Home merges, some twenty links in eight files. The lead's word at the end of the run file says exactly how.
 
 lane: 1058
 role: fix
