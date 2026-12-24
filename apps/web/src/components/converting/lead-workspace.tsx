@@ -15,7 +15,7 @@ import { nextTab } from '../../screens/sizing';
 import { panelsFor, sizingKindFor } from '../../screens/converting';
 import { CallBar } from '../calling/call-bar';
 import { CallPlan, useCallAllowed } from '../calling/call-plan';
-import { DialNumber, LeadCompany, Outcomes, Panel } from '../calling/calling-parts';
+import { DialNumber, LeadCompany, Outcomes, Panel, WhoAsked } from '../calling/calling-parts';
 import type { useCallLogging } from '../calling/use-call-logging';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
@@ -295,6 +295,7 @@ export function LeadWorkspace({
             >
               {lead.customerName}
             </h2>
+            <WhoAsked lead={lead} />
             <LeadCompany companies={companies} entityId={lead.entityId} />
             <p className="text-text-muted text-sm">
               {[lead.village, lead.district].filter((v) => v !== null).join(', ')}

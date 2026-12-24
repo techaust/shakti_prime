@@ -1,6 +1,7 @@
 import {
   ListPrivacyItemsInput,
   PRIVACY_THEIRS_SHOWN,
+  type PrivacyItemDto,
   type PrivacyItemChoice,
   type PrivacyItemClosed,
   type PrivacyItemKind,
@@ -28,6 +29,7 @@ export interface PrivacyItemRow {
   customer: { id: string; name: string } | null;
   owner: string | null;
   namesAsker: boolean;
+  enquiry: PrivacyItemDto['enquiry'];
   order: PrivacyOpenOrder | null;
   choice: PrivacyItemChoice | null;
 }
@@ -56,6 +58,19 @@ export const privacyItemsFrom = (source: SQL) => sql`
            -- A sign that the person is named is told only with the words it is in, or of a customer
            -- that is part of one the caller may open.
            coalesce(c.closed, 'joined') = 'joined' and x.names_asker as "namesAsker", x.choice,
+           case when x.kind = 'lead' and r.visible then (
+             select json_build_object(
+                      'theirs', x.names_asker, 'names', nullif(n.name, ''),
+                      'again', (select e.name from activities a
+                                  join contacts e on e.id = (a.payload_json ->> 'contactId')::uuid
+                                 where a.opportunity_id = o.id and a.type = 'enquiry_repeated' and e.name <> ''
+                                   and e.id is distinct from o.contact_id
+                                 order by a.created_at desc, a.id desc limit 1),
+                      'unnamed', exists (select 1 from activities a
+                                          where a.opportunity_id = o.id and a.payload_json ? 'asker'
+                                            and a.type in ('lead_created', 'enquiry_repeated')))
+               from opportunities o left join contacts n on n.id = o.contact_id
+              where o.id = x.record_id) end as enquiry,
            ${ORDER} as "order"
       from ${source} x
       left join lateral (

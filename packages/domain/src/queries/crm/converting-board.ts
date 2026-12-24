@@ -72,6 +72,7 @@ export async function loadConvertingBoard(
       entityId: r.entityId,
       accountId: r.accountId,
       customerName: r.customerName,
+      askedBy: r.askedBy === '' ? null : r.askedBy,
       village: r.village ?? null,
       segment: SegmentSchema.parse(r.segment),
       pipelineName: r.pipelineName,
@@ -110,6 +111,7 @@ export function convertingLeadsQuery(ctx: Ctx, ownerId: string, entityIds: reado
   const pl = schema.pipelines;
   const a = schema.accounts;
   const cs = schema.customerSites;
+  const asker = schema.contacts;
   // A pipeline has at most one live stage keyed qualified, so this join keeps one row per lead.
   const qualified = ctx.tx
     .select({ pipelineId: ps.pipelineId, position: ps.position })
@@ -125,6 +127,7 @@ export function convertingLeadsQuery(ctx: Ctx, ownerId: string, entityIds: reado
       score: o.score,
       createdAt: o.createdAt,
       customerName: a.name,
+      askedBy: asker.name,
       village: cs.village,
       segment: pl.segment,
       pipelineName: pl.name,
@@ -139,6 +142,7 @@ export function convertingLeadsQuery(ctx: Ctx, ownerId: string, entityIds: reado
     .innerJoin(pl, eq(pl.id, o.pipelineId))
     .innerJoin(a, eq(a.id, o.accountId))
     .leftJoin(cs, eq(cs.id, o.siteId))
+    .leftJoin(asker, eq(asker.id, o.contactId))
     .leftJoin(qualified, eq(qualified.pipelineId, o.pipelineId))
     .where(
       and(

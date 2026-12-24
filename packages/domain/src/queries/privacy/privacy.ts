@@ -191,7 +191,7 @@ const SUBJECT_TOLD = sql`
                         from opportunities o
                         join account_contacts x on x.account_id = o.account_id
                         join contact_phones p on p.contact_id = x.contact_id
-                       where o.id = r.opportunity_id
+                       where o.id = r.opportunity_id and (o.contact_id is null or x.contact_id = o.contact_id)
                        order by x.created_at, p.is_primary desc, p.created_at limit 1)
     else (select right(e.phone, 4) from employees e where e.id = r.employee_id)
   end as "subjectPhoneLast4"`;
@@ -287,7 +287,7 @@ function backwards(digits: string): string {
 
 /**
  * The people a case can be about, found by the viewer's own row security: a lead of the company
- * by its customer's name, a customer's person by name or a phone's last digits, or someone on the
+ * by its customer's name, with the person who asked and their number, a customer's person by name or a phone's last digits, or someone on the
  * company's staff by name. At most ten, by name.
  */
 export async function findPrivacySubjects(
@@ -301,8 +301,11 @@ export async function findPrivacySubjects(
   let rows: unknown[];
   if (input.kind === 'lead') {
     rows = (await ctx.tx.execute(sql`
-      select 'lead' as kind, o.id, a.name, null::text as customer, null::text as "phoneLast4"
+      select 'lead' as kind, o.id, a.name, nullif(asker.name, '') as customer,
+             (select right(p.e164, 4) from contact_phones p where p.contact_id = asker.id
+               order by p.is_primary desc, p.created_at limit 1) as "phoneLast4"
         from opportunities o join accounts a on a.id = o.account_id
+        left join contacts asker on asker.id = o.contact_id
        where o.entity_id = ${input.entityId} and a.name ilike ${like}
        order by a.name, o.created_at desc limit 10`)) as unknown[];
   } else if (input.kind === 'contact') {

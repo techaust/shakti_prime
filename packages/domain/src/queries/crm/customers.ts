@@ -313,6 +313,8 @@ async function rowDetails(
 }
 
 /** The position after a timeline row: its time as Postgres text (microseconds kept) and id. */
+/** The entries that say who asked. */
+const ENQUIRY_ENTRIES: ReadonlySet<string> = new Set(['lead_created', 'enquiry_repeated']);
 const TimelineCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
@@ -386,6 +388,30 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
               .where(inArray(schema.tags.id, tagIds))
           ).map((t) => [t.id, t.name]),
         );
+  // An enquiry keeps the id of who asked; their name is read now, as a tag's is.
+  const askerIds = [
+    ...new Set(
+      page.flatMap((r) => {
+        const id = (r.payload as Record<string, unknown>).contactId;
+        return ENQUIRY_ENTRIES.has(r.type) &&
+          typeof id === 'string' &&
+          IdSchema.safeParse(id).success
+          ? [id]
+          : [];
+      }),
+    ),
+  ];
+  const askerNames =
+    askerIds.length === 0
+      ? new Map<string, string>()
+      : new Map(
+          (
+            await ctx.tx
+              .select({ id: schema.contacts.id, name: schema.contacts.name })
+              .from(schema.contacts)
+              .where(inArray(schema.contacts.id, askerIds))
+          ).flatMap((c) => (c.name === '' ? [] : [[c.id, c.name] as const])),
+        );
   // A logged call keeps its outcome's id; the outcome's name is read now, as a tag's is.
   const outcomeIds = [
     ...new Set(
@@ -426,6 +452,7 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
   const withNames = (payload: unknown): Record<string, unknown> => {
     const p = payload as Record<string, unknown>;
     const name = typeof p.tagId === 'string' ? tagNames.get(p.tagId) : undefined;
+    const asker = typeof p.contactId === 'string' ? askerNames.get(p.contactId) : undefined;
     const outcome =
       typeof p.dispositionId === 'string' ? outcomeNames.get(p.dispositionId) : undefined;
     const recordingCompany =
@@ -435,6 +462,7 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
     return {
       ...p,
       ...(name === undefined ? {} : { tagName: name }),
+      ...(asker === undefined ? {} : { askedByName: asker }),
       ...(outcome === undefined ? {} : { outcomeName: outcome }),
       ...(recordingCompany === undefined ? {} : { recordingCompany }),
       // Flat, as every value of a row's payload is.

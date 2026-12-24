@@ -112,7 +112,9 @@ export function NewLeadForm({
           lead.outcome === 'routed'
             ? t('routed', { colleague: lead.colleagueName })
             : lead.outcome === 'attached'
-              ? t('attached', { name: lead.account.name })
+              ? name === lead.account.name
+                ? t('attached', { name })
+                : t('attachedFor', { customer: lead.account.name, name })
               : t('done', { name }),
         );
         router.push('/leads');

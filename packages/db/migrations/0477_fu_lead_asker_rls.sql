@@ -1176,7 +1176,11 @@ begin
          and (c.id = any (v.people)
               or exists (select 1 from public.account_contacts ac
                           where ac.contact_id = c.id and ac.account_id = any (v.person_accounts))))
-    select l.kind, l.record_id, l.entity_id, l.at, l.names_asker, i.choice,
+    select l.kind, l.record_id, l.entity_id, l.at,
+           -- An enquiry's words name nobody: it says whose it is itself.
+           l.names_asker or (l.kind = 'lead' and exists (
+             select 1 from public.opportunities o where o.id = l.record_id and o.contact_id = any (v.people))),
+           i.choice,
            case l.kind when 'upload' then (select f.created_by from public.files f where f.id = l.record_id) end,
            case l.kind when 'customer' then
              (select a from pg_catalog.unnest(v.person_accounts) a
@@ -1358,7 +1362,8 @@ begin
      where s.whose = 'asker' or (s.whose = 'unclear' and i.choice = 'erase')
     -- What somebody else asked, on a customer of theirs or on another's.
     union select x.value ->> 'kind', (x.value ->> 'record_id')::uuid, null::uuid
-      from pg_catalog.jsonb_array_elements(v_told_all) x where x.value ->> 'choice' = 'erase')
+      from pg_catalog.jsonb_array_elements(v_told_all) x
+     where x.value ->> 'choice' = 'erase' and x.value ->> 'kind' <> 'customer')
   select coalesce(pg_catalog.array_agg(o.record_id) filter (where o.kind = 'customer'), '{}'::uuid[]) as customers,
          coalesce(pg_catalog.array_agg(o.record_id) filter (where o.kind = 'lead'), '{}'::uuid[]) as leads,
          coalesce(pg_catalog.array_agg(o.record_id) filter (where o.kind = 'site'), '{}'::uuid[]) as sites,

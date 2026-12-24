@@ -40,3 +40,13 @@ export const QUOTE_STATE_TONE: Record<QuoteState, StatusTone> = {
 export function plainQuantity(qty: string): string {
   return qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty;
 }
+
+/** What the send dialog asks of a quote before it is sent. */
+export interface QuoteSendOptions {
+  /** `ready`, or why WhatsApp cannot take it (`quotes.send.reasons`). */
+  whatsapp: string;
+  /** Whose chat it goes to; null while the customer has none. */
+  to: { name: string | null; last4: string } | null;
+  /** Who asked, when the quote's lead names them. */
+  askedBy: string | null;
+}

@@ -13,6 +13,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { quoteSendOptions, sendQuote } from '../../actions/quotes';
+import type { QuoteSendOptions } from '../../screens/quotes';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
@@ -56,13 +57,16 @@ export function SendDialog({
   const common = useTranslations('common');
   const [channel, setChannel] = useState<'recorded' | 'whatsapp'>('recorded');
   const [whatsapp, setWhatsapp] = useState<WhatsAppState>('checking');
+  const [chat, setChat] = useState<QuoteSendOptions>();
   const { run, pending, failure } = useCommand(sendQuote);
 
   useEffect(() => {
     let current = true;
     void settle(() => quoteSendOptions({ entityId: quote.entityId, quoteId: quote.id })).then(
       (result) => {
-        if (current) setWhatsapp(result.ok ? stateOf(result.data.whatsapp) : 'not_checked');
+        if (!current) return;
+        setWhatsapp(result.ok ? stateOf(result.data.whatsapp) : 'not_checked');
+        setChat(result.ok ? result.data : undefined);
       },
     );
     return () => {
@@ -79,12 +83,31 @@ export function SendDialog({
     });
   }
 
+  // Whose chat it is, which need not be who asked, the customer's name being over both.
+  const to = chat?.to ?? null;
+  const whose =
+    to === null
+      ? undefined
+      : to.name === null
+        ? t('chatEnding', { digits: to.last4 })
+        : t('chatOf', { name: to.name, digits: to.last4 });
   const whatsappNote =
     whatsapp === 'checking'
       ? t('checking')
       : whatsapp === 'ready'
-        ? t('whatsappHelper')
-        : t(`reasons.${whatsapp}`);
+        ? [
+            whose === undefined ? undefined : t('goesTo', { whose }),
+            typeof chat?.askedBy !== 'string' || chat.askedBy === to?.name
+              ? undefined
+              : t('asked', { name: chat.askedBy }),
+            t('whatsappHelper'),
+          ]
+            .filter((words) => words !== undefined)
+            .join(' ')
+        : whose !== undefined &&
+            (whatsapp === 'whatsapp_opted_out' || whatsapp === 'whatsapp_quote_no_consent')
+          ? t(`theirReasons.${whatsapp}`, { whose })
+          : t(`reasons.${whatsapp}`);
 
   return (
     <Dialog

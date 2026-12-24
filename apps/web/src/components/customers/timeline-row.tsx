@@ -15,28 +15,43 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
   const tagName = item.payload.tagName;
   const kind = item.payload.kind;
   const transcript = item.type === 'call_logged' ? transcriptStateOf(item.payload) : undefined;
+  const enquiry = item.type === 'lead_created' || item.type === 'enquiry_repeated';
+  const { askedByName, asker } = item.payload;
+  const nameGiven = item.type === 'note' && item.payload.nameGiven === true;
   const detail =
     item.type === 'note'
       ? item.body
-      : typeof tagName === 'string'
-        ? t('timeline.tagDetail', { name: tagName })
-        : item.type === 'sizing_recorded' && typeof kind === 'string' && oneOf(SIZING_KINDS, kind)
-          ? t(
-              item.payload.inBounds === true
-                ? 'timeline.sizingInBounds'
-                : 'timeline.sizingOutOfBounds',
-              {
-                kind: sizingT(`kind.${kind}`),
-              },
-            )
-          : typeof kind === 'string' && oneOf(TASK_KINDS, kind)
-            ? t(`tasks.kind.${kind}`)
-            : item.type === 'call_logged' && typeof item.payload.outcomeName === 'string'
-              ? t('timeline.callDetail', { outcome: item.payload.outcomeName })
-              : null;
+      : enquiry && asker === 'other'
+        ? t('timeline.anotherAsked')
+        : enquiry && asker === 'unknown'
+          ? t('timeline.askerUnknown')
+          : typeof tagName === 'string'
+            ? t('timeline.tagDetail', { name: tagName })
+            : item.type === 'sizing_recorded' &&
+                typeof kind === 'string' &&
+                oneOf(SIZING_KINDS, kind)
+              ? t(
+                  item.payload.inBounds === true
+                    ? 'timeline.sizingInBounds'
+                    : 'timeline.sizingOutOfBounds',
+                  {
+                    kind: sizingT(`kind.${kind}`),
+                  },
+                )
+              : typeof kind === 'string' && oneOf(TASK_KINDS, kind)
+                ? t(`tasks.kind.${kind}`)
+                : item.type === 'call_logged' && typeof item.payload.outcomeName === 'string'
+                  ? t('timeline.callDetail', { outcome: item.payload.outcomeName })
+                  : null;
   return (
     <li className="border-border flex min-w-0 flex-col gap-0.5 border-l-2 pl-3">
-      <span className="font-medium">{t(`timeline.type.${item.type}`)}</span>
+      <span className="font-medium">
+        {nameGiven
+          ? t('timeline.nameGiven')
+          : enquiry && typeof askedByName === 'string'
+            ? t(`timeline.askedBy.${item.type}`, { name: askedByName })
+            : t(`timeline.type.${item.type}`)}
+      </span>
       {detail === null ? null : <span className="break-words whitespace-pre-line">{detail}</span>}
       {item.type === 'call_logged' &&
       typeof item.payload.providerCallId === 'string' &&

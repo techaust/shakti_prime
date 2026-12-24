@@ -36,6 +36,8 @@ export const LeadSearchHitDto = z
     pipelineKey: z.string(),
     state: OpportunityStateSchema,
     customerName: z.string(),
+    /** Who asked, when the lead names them; null when it is not known. */
+    askedBy: z.string().nullable(),
     village: z.string().nullable(),
   })
   .strict();

@@ -32,8 +32,8 @@ import {
   setAccountTier as setAccountTierCommand,
   withdrawQuote as withdrawQuoteCommand,
   type AnyCommand,
-  type QuoteWhatsAppRefusal,
 } from '@shakti/domain';
+import type { QuoteSendOptions } from '../screens/quotes';
 import { whatsappButtonSecret } from '../workers/messaging/button-secret';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
@@ -147,9 +147,7 @@ export async function sendQuote(
  * dialog: `ready`, or why not, in the words of its `errors.*` reason (`whatsapp_unavailable` while
  * no button secret is set here). The send checks it all again.
  */
-export async function quoteSendOptions(
-  rawInput: unknown,
-): Promise<ActionResult<{ whatsapp: 'ready' | QuoteWhatsAppRefusal | 'whatsapp_unavailable' }>> {
+export async function quoteSendOptions(rawInput: unknown): Promise<ActionResult<QuoteSendOptions>> {
   return toResult('quoteSendOptions', async () => {
     const principal = await signedIn();
     const input = parseInput(QuoteRefInput, rawInput);
@@ -165,8 +163,11 @@ export async function quoteSendOptions(
         reason: 'quote_missing',
       });
     }
-    if (whatsappButtonSecret() === undefined) return { whatsapp: 'whatsapp_unavailable' };
-    return { whatsapp: readiness.reason ?? 'ready' };
+    const { to, askedBy } = readiness;
+    if (whatsappButtonSecret() === undefined) {
+      return { whatsapp: 'whatsapp_unavailable', to, askedBy };
+    }
+    return { whatsapp: readiness.reason ?? 'ready', to, askedBy };
   });
 }
 

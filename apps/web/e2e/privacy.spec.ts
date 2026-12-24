@@ -347,7 +347,7 @@ test.describe('as the Executive, privacy cases', () => {
     await dialog.getByLabel('What they asked').fill('Asked by letter to be forgotten');
     await dialog.getByRole('button', { name: 'Log case' }).click();
     await expect(
-      dialog.getByText('Log the erasure for the person who asked, not for the lead.', {
+      dialog.getByText('Log the case for the person who asked, not for the lead.', {
         exact: false,
       }),
     ).toBeVisible();

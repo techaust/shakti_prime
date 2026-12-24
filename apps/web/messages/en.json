@@ -915,7 +915,7 @@
     "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
     "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
     "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
-    "privacy_lead_several_people": "This lead's customer has more than one person. Log the erasure for the person who asked, not for the lead.",
+    "privacy_lead_several_people": "This lead's customer has more than one person. Log the case for the person who asked, not for the lead.",
     "privacy_erasure_choices_missing": "Choose Erase or Keep for each record on this case, then erase the person's records.",
     "privacy_erasure_changed": "Something on this case changed while the question was open, so nothing was erased. Close the question, read the case again, then ask to erase once more.",
     "privacy_item_missing": "This case no longer asks about that record. The list shows what is left to choose.",
@@ -2836,6 +2836,7 @@
       "won": "Won",
       "lost": "Lost"
     },
+    "askerUnknown": "Not known who asked",
     "notRecorded": "Not recorded yet",
     "new": {
       "title": "Add a lead",
@@ -2867,6 +2868,7 @@
       "referral": "Referral code",
       "referralHelper": "If a referral partner sent the customer, enter the code from their card.",
       "attached": "{name} already has an open lead for this. The enquiry was added to it.",
+      "attachedFor": "{customer} already has an open lead for this. The enquiry from {name} was added to it.",
       "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. It is in their Agent Inbox."
     },
     "accountType": {
@@ -3037,6 +3039,7 @@
       "done": "Walk-in saved for {name}. The form is ready for the next customer.",
       "language": "Language for calls",
       "attached": "{name} already has an open lead for this. The enquiry was added to it.",
+      "attachedFor": "{customer} already has an open lead for this. The enquiry from {name} was added to it.",
       "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. The form is ready for the next customer."
     }
   },
@@ -6123,6 +6126,13 @@
         "customer_unmerged": "Customer merge undone",
         "leads_merged": "Another lead merged into this one"
       },
+      "askedBy": {
+        "lead_created": "Lead added: {name} asked",
+        "enquiry_repeated": "Enquired again: {name}"
+      },
+      "anotherAsked": "Another person asked on this number",
+      "askerUnknown": "Not known who asked",
+      "nameGiven": "The name they gave",
       "tagDetail": "Tag: {name}",
       "callDetail": "Outcome: {outcome}",
       "sizingInBounds": "{kind} sizing, within limits",
@@ -7491,6 +7501,11 @@
       "empty": "Choose a lead from the queue, or press N.",
       "stage": "{pipeline}, {stage}",
       "phoneEnding": "Phone ending {last4}",
+      "askFor": "Ask for {name}.",
+      "askerUnknown": "Not known who asked.",
+      "anotherAsked": "Another person asked on this number.",
+      "anotherAskedNamed": "Another person asked on this number, and gave the name {name}.",
+      "whoseNumber": "This is {name}'s number.",
       "noPhone": "No phone number recorded",
       "showNumber": "Show number",
       "numberLabel": "Number to dial",
@@ -7864,6 +7879,14 @@
       "how": "How it goes",
       "whatsapp": "On WhatsApp, from the company's number",
       "whatsappHelper": "The customer gets the quote document with an Accept button. A large quote also asks them for a one-time code.",
+      "goesTo": "It goes to {whose}.",
+      "chatOf": "{name}, phone ending {digits}",
+      "chatEnding": "the phone ending {digits}",
+      "asked": "{name} asked.",
+      "theirReasons": {
+        "whatsapp_opted_out": "Not on WhatsApp: the chat is with {whose}, who asked not to get WhatsApp messages.",
+        "whatsapp_quote_no_consent": "Not on WhatsApp: the chat is with {whose}, who has not agreed to get WhatsApp messages."
+      },
       "recorded": "I gave the customer the document",
       "recordedHelper": "Record that the customer has the quote, by hand or by email.",
       "checking": "Checking whether this customer can get it on WhatsApp.",
@@ -15008,6 +15031,12 @@
       "keepSays": "Keep leaves a record where it is. The answer to this person then says that it was kept, and why.",
       "choose": "Choose for: {what}",
       "named": "Mentions this person",
+      "enquiry": {
+        "theirs": "Names this person.",
+        "names": "Names {name}.",
+        "again": "{name} asked again on it.",
+        "unnamed": "Somebody we can't name asked on it."
+      },
       "hidden": "You can't open this record. An Executive who can open it needs to choose.",
       "hiddenIn": "You can't open this record. An Executive who also works in {company} needs to choose.",
       "onlyUploader": "Only the person who uploaded this file can see it. Ask them whose it is, then choose.",
