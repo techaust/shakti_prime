@@ -5,9 +5,9 @@
 | Branch | `feat/vs-shell-panels` on GitHub, from `feat/vs-shell` on the line |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
-| Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lane 868, Opus 5.6 at high |
-| State | early check: the two reads of part two |
-| Next step | the screens, points 10 to 14 |
+| Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
+| State | built, points 10 to 14 and the lead's notes on the bar and the filter row; `feat/vs-kit-rows` is still to come in |
+| Next step | `feat/vs-kit-rows` by a merge commit, the checks on the final code, the done report |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -107,5 +107,96 @@ From Projects: with five filters at 1280 and 1440 px, *Clear them* stands alone 
 ### 24-12-2026, the lead: a real fault of the filter row, first
 
 From `feat/vs-settings` (its report, "For the lead, first", 2, has the case and the proof): **a link pressed within 300 ms of the last letter typed is undone.** `ListFilters` sends what was typed after `TYPING_REST_MS`; a link pressed in that time starts its page, and then the row's own `router.replace()` takes the person back to the list. The wait ends when the person goes anywhere, by link, key or button, and never moves a page that is on its way. A test that presses a row's link right after typing. Every list has this row, so it comes before the rest.
+
+### 24-12-2026, seat 14, lane 873: the draft of the done report (cloud worktree)
+Written before `feat/vs-kit-rows` has come in. The checks at its end stand for `53b8e7cb7`, not for the final code. The brief names no skill, so none was loaded.
+
+**1. What was built**
+
+| Point | |
+|---|---|
+| 10 Search | The drawing's order (people and dealers, then orders, quotes and projects, then screens, then things to start), the matched letters stronger, one line under each name, the whole of a phone with Close. An empty box shows the person's own screens and what they can start; nothing found offers "Add as a new lead" to who may; a failed search says so, keeps the screens it matched and offers Try again. Every name of the menu finds its screen, by a test: five did not |
+| 11 Notices | New, then Earlier; each says what happened, to whom, with the number, the time and the company. A late step asks its question, and a late one answered stays answered. An empty list says what will come for this person |
+| 12 Settings | Only the kinds the person can get, by group; quiet hours in the 24-hour clock; the switch for this device; the guard before unsaved choices are lost |
+| 13 Help, the person's page | The reader's own lines of `home.md`; the password, where the person is signed in and the phone for calls. The theme, the contrast and Taking new leads are in the person's menu alone |
+| 14 Not found, failed | One look (`ScreenMessage`). A record that is not there names its kind and its list, from the address alone; Try again on every page whose read failed; the last-resort page has it too |
+| The lead's notes | **The phone's bar:** each name has its own width and an equal share of the rest, measured for the eleven roles at 320 px and at twice the text. **The filter row:** below |
+
+**The filter row and the tabs**
+- **The fault:** a link pressed within 0.3 s of the last letter was undone. A press or a key anywhere outside the row now ends the wait at once and asks for the words before the press does its own work, so the page opened comes last and wins; the way back drops the words. The journey (link, key, way back, and a press on nothing) failed on the old code with the address `find=pump`.
+- "Clear" for one filter or several; never alone on a line, and its place is kept, so choosing moves nothing. The search box is as wide as its hint, a choice as wide as what is chosen.
+- A row that slides (tabs, and the filters on a phone) fades at the side where there is more. It is a style alone, by the scroll's own timeline; a browser without it shows the row as before.
+
+**2. Shared parts that changed, and who uses them**
+
+| Part | Who |
+|---|---|
+| `FailureMessage` (Try again) | every page's failed read |
+| `ListFilters` | `/design` here; the lists of the area branches. `feat/vs-returns` (`warranty.spec.ts`) and `feat/vs-sales` (`quotes.spec.ts`) look for "Clear them" and must say "Clear" |
+| `PageTabs` in the kit | every page with tabs |
+| `CountBadge` | the bell and the Agent Inbox, on every page |
+| `useShellPart` (its button waits while a part loads) | search, notices, Help |
+| `CommandPalette` in the kit | search alone |
+
+Removed: the action `ownPresence` and `presence-form.tsx`, with their journey; `shell.spec.ts` covers the switch in the person's menu.
+
+**3. Beside the drawing**
+
+| Different | Why |
+|---|---|
+| No amount, item or place in a notice; no staff in the search of a General Manager, a Team Lead or HR | the brief, points 10 and 11 |
+| The switch for alerts on this device is in the settings, not in the panel | one place for it |
+| At 320 px with doubled text the company's name is cut to a letter or two | four icons share the bar; the whole name is in the button's words and its list. **For the lead:** the icon alone may read better |
+| A list's hint of 33 letters is cut at 320 px on `/design` | the shelf there is narrower than a list's page |
+
+**4. Decisions the brief did not settle**
+- A held order's credit kind stands under Quotes and orders. The kinds of a project go to who holds `projects.write`, and to whom they reached.
+- The lines of `home.md` are marked by its own sections for each role, not by a grant.
+- A tab of a record, or a screen the role does not open, keeps "We couldn't find this screen": the record itself may well be there.
+- What a person does last wins: words typed after a link was pressed still search the list.
+
+**5. The 10/10 checklist** (weighed by the builder's eye; the reviewer weighs again)
+
+| Point | Search | Notices | Settings | Help | The person's page | Not found, failed | What keeps it from 10 |
+|---|---|---|---|---|---|---|---|
+| 1 Tokens and parts | 10 | 10 | 10 | 10 | 10 | 10 | |
+| 2 The one layout | 10 | 9 | 10 | 9 | 10 | 10 | the notices and Help are panels with no kind of page of their own |
+| 3 One place for actions | 10 | 9 | 10 | 10 | 9 | 10 | a late step has two buttons in a row; the person's page has a button in each part |
+| 4 The way in and back | 10 | 10 | 9 | 10 | 9 | 10 | the two pages of the person have no mark in the menu |
+| 5 Words and states | 10 | 9 | 10 | 9 | 10 | 10 | a late step's question is long on a phone; HR has no guide of its own |
+| 6 Accessibility | 9 | 9 | 9 | 9 | 9 | 9 | no real screen reader and no real phone was used; the company's name at 320 px with doubled text |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 | `/calling` has 0.1 kB left; Lighthouse is not installed here |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 | the Linux pictures are the prep's, and those on the branch are out of date |
+| 9 The drawing | 9 | 9 | 9 | 10 | 10 | 10 | section 3 |
+| 10 The eye | 9 | 9 | 9 | 9 | 9 | 9 | the critique skill is not here, so by the audit's nine questions and the builder's own eyes |
+
+**6. The runs, the failed ones too**
+
+| Run | Result |
+|---|---|
+| `pnpm test:security`, whole, first on a fresh database, on `869ae5795` | db 3,906 and domain 3,469 passed; web 886 passed, **3 failed**. Two in `record-place.test.ts`: a form for a new quote named a missing lead to a role that may not open the form (a real fault, mended with a test), and a wrong expectation. One in `settings-page.test.ts`: the line for Teams, missing on the base and mended on `feat/vs-shell` in the same words. The two files then passed alone (15). **The suite has not been green as a whole yet** |
+| `fail-closed.test.ts`, which failed at the early check | passed: my single-file runs had left the agents it counted |
+| Journeys, 32 files in three projects, on the database that suite had filled | 650 passed, **33 failed, 4 flaky**, 55 skipped. Two were my own (a phone's menu closed by a reload; the words for a tab), mended |
+| The eleven files that failed, on a database no suite had touched | **139 passed, none flaky.** So the suite's rows were the cause, and nothing had to run on the base |
+| `handover` (a lead with no Lead Converter) and `copilot` (another lead's approval) | passed there. For the first, the domain suite leaves Lead Converters in the company that must have none (`teams.test.ts`), which is the likely cause; it was not traced. The second passed, its cause not traced |
+| `shell`, `search`, `notifications`, `profile`, `help` on `53b8e7cb7` | 275 passed, 56 skipped (a phone's or a computer's own) |
+
+**For the next seat:** `pnpm test:security` and the journeys each need a database of their own, as CI gives them. After the suite, eleven journeys fail that have no fault.
+
+**7. The checks on `53b8e7cb7`**
+
+| Check | Result |
+|---|---|
+| Build with its types; js-budget | passed; 139 pages inside, no limit moved. **`/calling` stands at 198.9 of 199 kB:** `fix/fu-two-tabs`, which adds to the shell, must give weight back |
+| Unit tests | web 3,185 passed, 1 skipped, before the last change of a style; ui 257 passed. The first ui run failed twice on a class its table did not know, so the rule moved to `globals.css` |
+| Lint of the folders touched, format, copy-lint | clean. The whole lint passed on `869ae5795` |
+
+**8. What a trial merge clashes on** (`git merge-tree`; nothing taken in)
+
+| Branch | Files |
+|---|---|
+| `main` at `f5185a817`, `feat/vs-shell` at `c89dabd27` | `en.json`, `first-load.test.ts` |
+| `feat/vs-kit-rows` at `39ff1a927` (work in progress) | `docs/08-design-system.md` |
+| `fix/fu-two-tabs` at `09845ece6` (not reported done) | `profile.spec.ts`, `en.json`, `actions/notifications.ts`, `(bos)/layout.tsx`, `settings/profile/page.tsx`, `theme.tsx`, `first-load.test.ts` |
 
 ## Review
