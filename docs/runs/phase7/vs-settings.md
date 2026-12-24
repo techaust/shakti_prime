@@ -456,4 +456,8 @@ A General Manager and a Project Manager open none of these yet: Phones waits for
 - `handover`, which failed on the used database, **passes on a clean one** in all three projects: most likely team leads left in company 2 by my own suite had taken the lead; that was not traced.
 - Two of the skips are mine: the journey that takes a company to Ready and the one that changes a person's numbers in Password and devices run in desktop-light alone, as every project reads the same company and the same person. Their screens are opened, tested with axe and pictured in dark and on the phone all the same. This slice adds no other skip.
 
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a company's bank account overwritten by an older form (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
 ## Review
