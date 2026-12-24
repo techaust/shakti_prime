@@ -10,7 +10,7 @@ import {
   test,
 } from './support/fixtures';
 import { solidPng } from './support/png';
-import { SNAPSHOT_COMPANY, SNAPSHOT_VENDORS } from './support/users';
+import { SNAPSHOT_COMPANY, SNAPSHOT_VENDORS, STOCK_JOURNEY } from './support/users';
 
 // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3). The vendor master is
 // the group's, so each project adds a vendor of its own name and records its quote for company 1;
@@ -260,17 +260,45 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page.getByText('No quote yet').filter({ visible: true })).toBeVisible();
     await expect(page.locator('summary').getByText('Earlier quotes')).toBeVisible();
 
+    // A draft to the vendor, which stands open when the vendor is archived.
+    const vendorPage = page.url();
+    await page.getByRole('link', { name: 'New purchase order' }).filter({ visible: true }).click();
+    await page.getByRole('combobox', { name: 'Add an item' }).fill(CABLE);
+    await page.getByRole('option', { name: CABLE }).click();
+    await page.getByLabel('Quantity').fill('1,000');
+    await page.getByLabel('Rate before GST').fill('66');
+    await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await button(page, 'Save the draft').click();
+    await expect(page.getByText('To approve', { exact: true }).first()).toBeVisible();
+    const order = page.url();
+    const number = /SS\/PO\/[\d/-]+/.exec(await page.getByRole('main').innerText())?.[0] ?? '';
+    await page.goto(vendorPage);
+    await expect(page.getByRole('link', { name: number }).filter({ visible: true })).toBeVisible();
+
     // The item goes at once, and the keyboard stays in the list it was in.
     await fromMore(page, CABLE, 'Take off the list');
     await expect(page.getByText('No items written down yet')).toBeVisible();
 
     await fromMore(page, name, 'Archive this vendor');
     const archive = page.getByRole('alertdialog', { name: `Archive ${name}?` });
+    await expect(archive.getByText(`1 order is still open with it: ${number}.`)).toBeVisible();
     await expectNoAxeViolations(page);
     await archive.getByRole('button', { name: 'Archive vendor' }).click();
     await expect(archive).toBeHidden();
     await expect(page.getByText('This vendor is archived')).toBeVisible();
     await expect(button(page, 'Add a quote')).toHaveCount(0);
+    // The draft says so, and can only be cancelled; the old link to change it leads back to it.
+    await page.goto(`${order}/edit`);
+    await expect(page).toHaveURL(order);
+    await expect(page.getByText('Vendor archived', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Change the draft' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await (await hydrated(button(page, 'Cancel the order'))).click();
+    const cancel = page.getByRole('alertdialog', { name: `Cancel purchase order ${number}?` });
+    await cancel.getByLabel('Reason').fill('The vendor left');
+    await cancel.getByRole('button', { name: 'Cancel the order' }).click();
+    await expect(page.getByText('This order is cancelled')).toBeVisible();
     await page.goto(`/procurement/vendors?view=archived&q=${encodeURIComponent(name)}`);
     await expect(
       page.getByRole('main').getByRole('link', { name }).filter({ visible: true }),
@@ -324,7 +352,12 @@ test.describe('as a General Manager or a Store Manager, who read no supplier rat
         await expect(
           page.getByRole('heading', { name: 'What they supply', exact: true }),
         ).toBeVisible();
-        await expect(main.getByText(CABLE).filter({ visible: true })).toBeVisible();
+        await expect(
+          page
+            .getByRole('group', { name: 'What they supply', exact: true })
+            .getByText(CABLE)
+            .filter({ visible: true }),
+        ).toBeVisible();
         // Nothing says that there is more: no rate, no quote, no total, and no word about one.
         await expect(main.getByText(/₹|\brates?\b|\bquotes?\b|total|hidden/i)).toHaveCount(0);
         await expectNoAxeViolations(page);

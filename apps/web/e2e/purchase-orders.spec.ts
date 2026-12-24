@@ -95,10 +95,15 @@ test.describe('as the Inventory Manager of company 1', () => {
     const quantity = page.getByLabel('Quantity');
     await expect(quantity).toBeFocused();
     await expect(quantity).toHaveValue('');
-    // The vendor's quote is in the rate's box, and another rate may be typed over it.
+    // The rate's box starts empty; the vendor's quote is taken by a press, or another rate typed.
     const rate = page.getByLabel('Rate before GST');
+    await expect(rate).toHaveValue('');
+    await expect(page.getByText(/^The vendor quotes ₹71\.00, valid until /)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: /^Take the vendor’s quote for / }).click();
     await expect(rate).toHaveValue('71');
-    await expect(page.getByText(/^The quote is ₹71\.00, valid until /)).toBeVisible();
+    await expect(rate).toBeFocused();
+    await expect(page.getByText(/^Taken from the vendor’s quote, valid until /)).toBeVisible();
     await quantity.fill('many');
     await button(page, 'Save the draft').click();
     await expect(
@@ -297,7 +302,10 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(asked.getByText('Nothing is still to come on this order.')).toBeVisible();
     await asked.getByRole('button', { name: 'Save the receipt' }).click();
 
-    await expect(page.getByText('All the goods are in stock')).toBeVisible();
+    await expect(page.getByText('All the goods came in')).toBeVisible();
+    // An old address of its receiving page leads to the order.
+    await page.goto(`/procurement/orders/${orderId}/receive`);
+    await expect(page).toHaveURL(new RegExp(`/procurement/orders/${orderId}$`));
     await expect(page.getByText('Vendor’s invoice MC/2026/0042.')).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -405,6 +413,48 @@ test.describe('as the Executive of every company', () => {
         .getByRole('group', { name: /^What purchase order .* waits for$/ })
         .and(page.locator(':focus, :has(:focus)')),
     ).toHaveCount(1);
+
+    // Two people count the same goods: the second is told before anything of theirs is saved.
+    const address = new URL(page.url()).pathname;
+    const count = 'How many came';
+    const counts = async (tab: Page, quantity: string) => {
+      await tab.goto(`${address}/receive`);
+      await (await hydrated(tab.getByLabel(count))).fill(quantity);
+    };
+    const colleague = await page.context().newPage();
+    await counts(page, '100');
+    await counts(colleague, '100');
+    const question = (tab: Page) => tab.getByRole('alertdialog', { name: 'Save this receipt?' });
+    await button(colleague, 'Save the receipt').click();
+    await question(colleague).getByRole('button', { name: 'Save the receipt' }).click();
+    await expect(orderPage(colleague)).toBeVisible();
+    await colleague.close();
+    await button(page, 'Save the receipt').click();
+    await question(page).getByRole('button', { name: 'Save the receipt' }).click();
+    const told = page.getByRole('group', {
+      name: 'Somebody received goods while you were counting',
+    });
+    await expect(told).toBeFocused();
+    await expect(told.getByText('100 metres')).toBeVisible();
+    await expect(told.getByText(/ saved SS\/GRN\/.* on /)).toBeVisible();
+    await expect(page.getByLabel(count)).toHaveValue('100');
+    await expectNoAxeViolations(page);
+    await button(page, 'Save the receipt').click();
+    await expect(
+      question(page).getByText(/^Already in since you began to count: Solar cable 4 sq mm: 100/),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await question(page).getByRole('button', { name: 'Keep counting' }).click();
+    await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Leave without saving?' })
+      .getByRole('button', { name: 'Leave' })
+      .click();
+    await expect(page.getByRole('main')).toContainText('100 of 400 metres');
+
+    // The old link to change the order, approved by now, leads to the order as well.
+    await page.goto(`${address}/edit`);
+    await expect(page).toHaveURL(new RegExp(`${address}$`));
   });
 });
 
@@ -502,7 +552,9 @@ test.describe('as the General Manager of the snapshot company', () => {
       .filter({ visible: true });
     await expect(order).toBeVisible();
     await expect(page.getByRole('link', { name: 'New purchase order' })).toHaveCount(0);
+    // No amount, and nothing to say that there is one: no column and no line for the total.
     await expect(page.getByText('₹')).toHaveCount(0);
+    await expect(page.getByText(/total/i)).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'purchase-orders-list');
 
