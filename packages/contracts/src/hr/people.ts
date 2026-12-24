@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ExpectedUpdatedAtSchema } from '../as-read';
 import { E164Schema, PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
@@ -21,13 +22,10 @@ export function isHalfDayStep(value: number): boolean {
 }
 
 /**
- * When a setting was last changed, as the form that changes it read it (`updatedAt` of its row). A
- * save over a row someone changed since is refused (`hr_setting_changed_meanwhile`), as the role
- * editor refuses one over another's grants.
+ * A setting that exists is saved only by who says which state of it they read (`updatedAt` of its
+ * row); a new one has none. A save over a row someone changed since is refused
+ * (`hr_setting_changed_meanwhile`), as the role editor refuses one over another's grants.
  */
-export const ExpectedUpdatedAtSchema = z.iso.datetime();
-
-/** A setting that exists is saved only by who says which state of it they read; a new one has none. */
 export const saysWhatItRead = (setting: {
   id?: string | undefined;
   expectedUpdatedAt?: string | undefined;

@@ -39,7 +39,10 @@ async function phoneScans(q: string, role: Role): Promise<{ index: number; fullR
 describe('⌘K search by the last digits of a phone (0051)', () => {
   it('finds the phones through the index on the reversed number, under the policies', async () => {
     for (const role of ['general_manager', 'tele_caller_cc'] as const) {
-      for (const q of ['4821', '98765 43210', '+91 98765 43210']) {
+      // A caller with no lead is answered without the phones once a name holds the digits, and the
+      // fixtures put six random ones in theirs: more than six digits meet no name.
+      const short = role === 'general_manager' ? '4821' : '7304821';
+      for (const q of [short, '98765 43210', '+91 98765 43210']) {
         const scans = await phoneScans(q, role);
         expect(scans.index, `${role} ${q}`).toBeGreaterThan(0);
         expect(scans.fullReads, `${role} ${q}`).toBe(0);

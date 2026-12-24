@@ -93,6 +93,7 @@ const group = (over: Partial<JobCostGroupDto>): JobCostGroupDto => ({
   costs: amounts,
   totalCost: '1690000.00',
   budget: '1500000.00',
+  budgetedMaterial: '1500000.00',
   variance: '0.00',
   revenue: '2046000.00',
   margin: '356000.00',
@@ -134,10 +135,21 @@ beforeEach(() => {
 });
 
 describe('job costs', () => {
+  it('says one billed job of many in the singular', async () => {
+    const { ok: done, data } = await summary([]);
+    costs.readJobCostSummary.mockResolvedValue({
+      ok: done,
+      data: { ...data, total: group({ key: 'total', noRevenueJobs: 7 }) },
+    });
+    const text = (await list()).replaceAll(/<[^>]*>/g, '');
+    expect(text).toContain('1 of 8 jobs is billed: ₹20,46,000.00 without GST');
+    expect(text).toContain('margin of ₹3,56,000.00 on it (17.40%)');
+  });
+
   it('opens on the jobs over their budget, under what the whole period made', async () => {
     const text = await list();
     expect(text).toContain('7 of 8 jobs are billed: ₹20,46,000.00 without GST');
-    expect(text.replaceAll(/<[^>]*>/g, '')).toContain('margin ₹3,56,000.00 (17.40%)');
+    expect(text.replaceAll(/<[^>]*>/g, '')).toContain('margin of ₹3,56,000.00 on those (17.40%)');
     expect(text).toContain('Rameshwar Lal');
     expect(text).toContain('SO-1148, PRJ-1148');
     expect(text).toContain('of ₹1,98,000.00');
@@ -186,6 +198,22 @@ describe('job costs', () => {
     );
     expect(text).toContain('href="/finance/job-costs?view=jobs&state=dispatched&show=2"');
     expect(text).toContain('href="/finance/job-costs?view=segment&state=dispatched"');
+  });
+
+  it('finds jobs by customer or order number under both lists, and says when none is found', async () => {
+    const found = await list({ q: ' lal ' });
+    expect(costs.listJobsOverBudget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'lal' }),
+    );
+    expect(found).toContain('Customer or number');
+    expect(found).toContain('href="/finance/job-costs?view=jobs&q=lal"');
+    costs.listJobCosts.mockReturnValue(page([]));
+    const none = await list({ view: 'jobs', q: 'zzz' });
+    expect(costs.listJobCosts).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'zzz' }));
+    expect(none).toContain('No job found for “zzz”');
+    expect(none).not.toContain('No order was confirmed');
+    // The totals hold the whole period, so there is nothing to search there.
+    expect(await list({ view: 'segment', q: 'lal' })).not.toContain('Customer or number');
   });
 
   it('takes an older link that names two days to the same days', async () => {

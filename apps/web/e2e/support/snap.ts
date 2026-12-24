@@ -118,7 +118,9 @@ export async function markFixedWidths(masks: Locator[]): Promise<void> {
         // A moment holds its day in an element of its own, so that the day never breaks.
         const textOnlyFlexItem =
           parent.includes('flex') && (el.childElementCount === 0 || el.tagName === 'TIME');
-        if (display.startsWith('inline') || textOnlyFlexItem)
+        // So does a value covered whole in a phone's row: a wider hour sent it to the next line.
+        const phoneValue = el.parentElement?.classList.contains('phone-value') === true;
+        if (display.startsWith('inline') || textOnlyFlexItem || phoneValue)
           el.setAttribute('data-snap-fixed', '');
       }
     });

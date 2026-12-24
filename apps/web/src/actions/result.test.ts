@@ -69,6 +69,27 @@ describe('action results (review 3)', () => {
     expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
   });
 
+  it('say when a corrected day would start and end, and nothing that is not two times', () => {
+    const refusal = (dayTimes: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'round', {
+          reason: 'regularisation_times_backwards',
+          dayTimes,
+        }),
+      );
+    const times = { checkInAt: '2026-11-25T09:30:00.000Z', checkOutAt: '2026-11-25T06:30:00.000Z' };
+    expect(refusal({ ...times, name: 'kept back' })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+      dayTimes: times,
+    });
+    expect(refusal({ checkInAt: '15:00', checkOutAt: null })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+    });
+  });
+
   it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
     const e = new DomainError('conflict', '2 people are still in the team', {
       reason: 'team_has_people',
@@ -76,6 +97,19 @@ describe('action results (review 3)', () => {
       userId: 'someone',
     });
     expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
+  });
+
+  it('carry what changed on a money page, only as the contract words it', () => {
+    const refused = (changed: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'moved', { reason: 'expense_month_changed', changed }),
+      );
+    const changed = { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' };
+    expect(refused(changed)).toEqual({ ok: false, error: 'expense_month_changed', changed });
+    for (const other of [{ ...changed, claimId: 'x' }, { what: 'state' }, 'approved', undefined]) {
+      expect(refused(other)).toEqual({ ok: false, error: 'expense_month_changed' });
+    }
   });
 
   it('name the first field of an input problem', () => {
@@ -112,6 +146,33 @@ describe('action results (review 3)', () => {
       field: 'contact',
     });
     expect(actionFailure('x', e).field).toBe('contact.phone');
+  });
+
+  it('hand on what changed since the page was read, only of a conflict and only whole', () => {
+    const asRead = {
+      changed: ['qty'],
+      by: { kind: 'person', name: 'Meera' },
+      at: '2026-12-24T11:20:00.000Z',
+      now: { qty: '60.000' },
+    };
+    const refused = (code: 'conflict' | 'forbidden', details: Record<string, unknown>) =>
+      actionFailure('x', new DomainError(code, 'x', { reason: 'changed_since_read', ...details }));
+    expect(refused('conflict', { asRead, unitRate: '88' })).toEqual({
+      ok: false,
+      error: 'changed_since_read',
+      asRead,
+    });
+    const bare = { ok: false, error: 'changed_since_read' };
+    expect(refused('forbidden', { asRead })).toEqual(bare);
+    for (const wrong of [
+      { ...asRead, cost: '88' },
+      { ...asRead, by: { kind: 'system', name: 'system:workers' } },
+      { ...asRead, changed: ['rate'] },
+      { ...asRead, changed: [] },
+      'the rate is 88 now',
+    ]) {
+      expect(refused('conflict', { asRead: wrong }), JSON.stringify(wrong)).toEqual(bare);
+    }
   });
 
   it('hand on no other detail, and no field that is not a path of the input', () => {

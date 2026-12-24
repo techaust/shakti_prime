@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write |
 | Usage | the brief drafted by seat 10 (lane 546) as part 2 of [vs-money](vs-money.md), Opus 5.6; moved here by seat 17 (lane 706) |
-| State | points 12 to 17 complete with their journeys, 24-12-2026 (seat 20, lane 846); 18 Staff, 19 Incentives and 20 Salary sheets not started |
-| Next step | the lead decides whether points 18 to 20 are a lane of this slice or a slice of their own; the review of 12 to 17; the Linux pictures |
+| State | points 12 to 17 complete, seat 19's A to D mended and `main` taken in up to #490 (seat 3, lane 988); 18 Staff, 19 Incentives and 20 Salary sheets not started |
+| Next step | the lead: the run on GitHub, the Linux pictures, the merge; then whether points 18 to 20 are a lane of this slice or a slice of their own |
 
 ## Brief
 This is part 2 of the brief of [vs-money](vs-money.md), moved here word for word; the points and the reads keep their numbers. What both parts share stays in that file and binds this slice too: the approval and what to read first, points 1, 2, 21 and 22, the rules of the reads, what the drawing shows that the product cannot do, the journeys and their weight, what not to touch, the files two slices want, the review checklist and how the slice runs. Its reports are `report: vs-people <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money`, which hold where this brief says otherwise.
@@ -367,6 +367,120 @@ No skill was loaded: the brief names none for this round.
 
 It may merge after four mends, each by the reviewer's smallest fix and with the reviewer's own case as its test. **A:** a day counts as absent only when the person came in, was on leave or had the day off in none of their companies. **B:** the flag, not the comment: a check-in that waits is said beside the day off, everywhere the day is told. **C:** the merged times are checked again when a correction is approved, and a day that would turn round is refused with the times said. **D:** the amount as it is written. The comparison with Home's own count is written by whichever of the two merges second; the night shift follows the team's day: before today's shift begins the person *starts later*. Then take `main` in, renumber nothing (the lead does), and give the list of pictures. `report: vs-people last mends`; no further look but the lead's.
 
+### 24-12-2026, the last mends, seat 3 (lane 988), a cloud VM shared with the money lane
+
+A to D of seat 19's check are mended on `feat/vs-people`, each with the reviewer's case as its test, and `main` is taken in at `50bb35da5` (#489) and, on the lead's word, again at `10c43f0cd` (#490). No migration of its own, no new package, no limit raised.
+
+#### The four mends
+| | Now | Where | Test, and how it was seen to fail on the code of before |
+|---|---|---|---|
+| A | To the person, a day counts as absent only when they came in, were on leave or had the day off in none of their companies; a check-in that waits is no absence either. Such a day (`elsewhere` of `readMyAttendanceMonth`) is not under *For you to do* nor *Days to look at*, reads "A day in another company" on the calendar and in the day chosen, and counts in none of the figures of the person's own month. It can still be corrected from the day chosen. | `5ff27ad73`: `queries/hr/attendance.ts`, `screens/my-work.ts`, `my-work/attendance-month.tsx` | Postgres, one person in two companies over a week (a check-in, leave, a check-in that waits, a day off, and a Tuesday with nothing in both): the second company told five absences and not one. `web`: the card said "counts as absent", the calendar "Absent" (3 cases). |
+| B | The day carries `waiting`, and `attendancePresence()` reads it in place of the status. The Overview says "Today is your day off. Your check-in waits to be accepted."; the calendar and the day chosen say both; the team's day says "Day off" beside *Waits for a decision*, and its line counts it. **The status, the totals and the sheet stay:** two tests hold a weekly day off, a holiday and a day of leave with a check-in that waits equal to the same day with none, in the month's totals and in every figure of the sheet. | `cbbfd1576`: `hr/attendance-day.ts`, `my-work/{overview,attendance-month}.tsx`, `hr/team-day.tsx` | The rule said *day off*, the team's count `day_off: 2` and not `waiting: 1`, and the three screens the day off alone (2 cases of the rule, 1 on Postgres, 3 in `web`). The two that hold the status and the sheet cannot fail on it: nothing there changed. |
+| C | `hr.regularisation.approve` works the day out again under the row's lock, with the correction on it, and refuses one that would end before it starts: "The day would then start at 15:00 and end at 12:00. Turn it down, and they can ask again with the right times." It stays waiting and is turned down like any other. | `02f5a57e1`: `commands/hr/regularisations.ts`, `actions/result.ts`, `hr/attendance-questions.tsx` | Two connections: the first approval is held open, the second correction is asked against 09:00 and waits on it, both go through; the second approval was taken and is now refused, the day stays 15:00 to 19:00. The question said nothing of the times. |
+| D | The amount is looked for as it is written, `777.00`. | `117358734`: `incentive-payees.test.ts` | With an id that holds 777 the old search fails and the new one passes. |
+
+**The night shift:** this branch says *starts later* until today's shift begins, at 11:00 of the morning after a night nobody came too; that hour is now in the test. Home is untouched.
+
+#### For the lead
+**The run on GitHub is the first of the journeys and of the whole security suite with `main`'s new rows** (#490: a table on a phone is compact rows, no cards). A journey of this slice that reads a phone's list may have to follow; I have not seen one fail, and have not run one.
+
+#### For the lead or HR to settle: where such a day still counts as absent
+The older rule stands, by company: **the team's month** (`/hr/attendance/team`, This month, for a manager, HR and the person's own row there), **the team's day** ("No check-in"), **the figures HR reads on a person's page** (`readPersonFigures`), and **the salary sheet**. So somebody in two companies reads "0 absent" on My work where the second company's sheet counts the days. The person's own figures were changed with the days, since a calendar with no absence under "20 absent" would contradict itself; if the lead wants them as the sheet has them, it is the line `const counted` in `readMyAttendanceMonth`.
+
+#### `main` taken in (`cc0ac4721`), up to #489
+Nothing was renumbered: **this slice has no migration of its own.** The four it carried, 0461 to 0464, are the leave cancellation's, on `main` as 0466 to 0469 without a letter changed, so `main`'s folder stands whole, and there is no function, check or key of this slice to compare.
+
+| Conflict | Settled |
+|---|---|
+| 15 pictures of `expense-approval`, `job-costs`, `stock-valuation` and `tally` | `main`'s, all on the list below |
+| `phone/…/reconciliation-find-order.png`, changed on `main`, gone here | gone: no journey takes it any more |
+| The migrations' four files, their snapshots and the journal | `main`'s folder |
+| `e2e/reconciliation.spec.ts` (money) | this branch's journey and pictures, with `main`'s `savedMessagesGone()` before the picture |
+| `e2e/stock-valuation.spec.ts` (money) | the same: this branch's whole-page picture, `main`'s helper in place of its own line |
+| `en.json` | key by key; no key was changed by both |
+| `actions/result.ts`, `result.test.ts`, `use-command.ts` | both: `main` moved a case, this branch adds the day's times |
+| `copy-lint.config.json` | both lists of button keys |
+| `docs/data` | made again |
+
+**Merged without a mark, but clashing:** `main` moved the days of `tests/queries/attendance-review.test.ts` to October 2020; the case of A and the slice's own of the first check-in's place follow. Nothing `main` added leads to an address this slice moved.
+
+**The money files this branch only carries** were settled for this branch alone; `feat/vs-money` is not taken in and has its own mends of the same journeys and of `actions/result.ts`, `use-command.ts` and `use-asking.ts`, where this lane added a line each (`dayTimes`, `failure`).
+
+**One thing seen while looking, not mended:** a day absent in both companies stands once, but "14 other days are like this" counts it once for each company. It is older than A.
+
+#### `main` taken in again (`83014b896`), the shared rows (#490)
+On the lead's word of 00:21. #490 brings no migration, and nothing was renumbered.
+
+| Conflict | Settled |
+|---|---|
+| `expense-claims-waiting` (three projects), `job-costs-list` and `job-costs-by-engineer` (phone) | `main`'s pictures, on the list below |
+| `reconciliation-waiting-receipt` (three projects), `collections-ageing` (phone), changed on `main`, gone here | gone: no journey takes them any more |
+| `e2e/support/snap.ts` | `main`'s file whole: it measures the row's button, which this branch did in its own way |
+| `en.json` | key by key; no key was changed by both |
+| `actions/hr.ts` | both types; approving and turning down leave now answer without the approver's note, as on `main` |
+| `components/hr/leave-screen.test.tsx`, changed on `main`, gone here | gone with its screen; this slice's own test says the same of leave that ended early |
+
+**Not marked, but failing:** `main` now holds a date together in an element of its own, so five sentences with a date, in four test files of pages (`reconciliation`, `stock-valuation`, `people-pages`, `my-work`), are looked for with it, as `main` did in its own tests. The words on the screens are the same.
+
+#### Checks
+**After #490, on `83014b896`:**
+
+| Check | Result |
+|---|---|
+| Typecheck, all 12, nothing from the cache | passed; the five sentences in tests were put right after it, and lint, the unit tests and the build came after them |
+| Whole `pnpm lint`; `format:check`; copy lint | passed |
+| Unit tests, every package, forced | passed: domain 4,511; web 3,829 and 1 skipped; field 591; contracts 382; ui 272; db 249; tokens 218; tally-connector 151 and 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
+| `db:generate`; `db:docs`, `machines:docs` | no change |
+| `pnpm build`, `js-budget` | passed, 153 pages inside their limits (`/my-work` 181.3 of 190, attendance 191.7 of 201, a claim 200.6 of 209) |
+| Six files on Postgres, on the database the journeys had used: `attendance-review` (queries and commands), `attendance-to-decide`, `incentive-payees`, `hr`, `leave-withdrawal` | 118 passed |
+| Document links | one broken, in `fu-label-files.md`, not of this slice |
+
+**Not run after #490: the full security suite and every journey.** Nothing was opened in a browser on this commit. The full suite did not run on either merged tree. Both are GitHub's.
+
+**Before #490, on the tree of `03bad16ae` (`main` at #489), on a new, empty database:**
+
+| Check | Result |
+|---|---|
+| Migrations on an empty database | all 477, `main`'s |
+| Journeys `my-work attendance hr expenses expense-approval incentives salary-sheet`, with `reconciliation` and `stock-valuation`, `--ignore-snapshots` | **189 passed** (63 in each of the three projects), none tried again |
+| `shell`, whose journey of My work this slice changed, afterwards on the same rows | 147 passed and 5 failed; those 5 passed on a second run (below) |
+
+**The five failures of `shell` were made by my own trial, not by the slice.** To look at A on the screen I had put the Tele-Caller of the seed in a second company, by hand in the database. Two journeys of `main` count on her having one:
+- "is one list, the daily screens first" (both desktops) looks for the name "Shakti Supreme" in the top bar; a person of two companies has the chooser there, "All companies".
+- "says when it could not read or save, and changes nothing" (three projects) looks for the switch "Taking new leads"; with two companies `profile-menu.tsx` names each switch by its company, under that heading.
+
+I took the second company out and changed nothing else in the app: both journeys passed in all three projects at the first try. The seed gives her one company, so GitHub does not meet this.
+
+**Looked at** before #490 on the built app: on a desktop, in light, the Overview and a day in another company for a person of two companies, a check-in that waits on a holiday in the calendar and the day chosen, and the team's day; on a phone the calendar with the same holiday, and the team's day. The trial's file was never committed.
+
+#### Pictures to make on Linux
+None was made here and none compared; the list is from what changed. In the three projects (desktop-light, desktop-dark, phone) unless said otherwise.
+
+| Pictures | Why |
+|---|---|
+| `my-work-overview`, `my-work-claims-empty` | new |
+| `stock-valuation-record`, phone | there is none; money's page |
+| `attendance-ask-dialog`, `attendance-turn-down-dialog`, `leave-approve-dialog`, `leave-asked-by-approver`, `expenses-new-claim`, `incentive-statement-hr`, `incentive-statement-own` | `main`'s file, of the screen before this slice |
+| `expense-claims-waiting`, `expense-claim-waiting`, `expense-claim-turned-down`, `expense-payments`, `job-cost-sheet`, `stock-valuation-month`; `job-costs-list` and `job-costs-by-engineer` on phone | `main`'s file taken, of the page before; money's pages, and two show the receipt's sign too |
+| May change, most of all on phone: `payments-due`, `payments-due-customer`, `job-costs-over-budget`, `tally-to-match`, `tally-find-order`, `tally-match-question`, `tally-daily-check`, `tally-checks-empty`, `tally-check-confirm`; `job-costs-list`, `job-costs-by-engineer` and `stock-valuation-record` on the desktops; `job-costs-tab` and `tally-connector-key` on phone | made on money's branch before `main`'s new rows, dates and header |
+| May change: `tally-connector-card`, `leave-cancel-dialog` | `main`'s file; the card is as on `main`, and in the dialog only the place of a failure moved |
+
+`feat/vs-money` makes money's pictures itself: whichever merges second takes the first's.
+
+### 25-12-2026, the lead: GitHub in place of the fresh database
+
+The whole suite and the journeys run on GitHub for this commit, each on an empty database of its own. Do not wait for one here. `main` has the shared rows since 00:21 (#490): take it in, then report `vs-people last mends` with what is built and the list of pictures; the lead writes what the run finds.
+
+### 25-12-2026, the lead: what GitHub's run says
+
+Run `51647492525`: db, domain and web passed whole, each on an empty database; build, lint and unit tests passed; the journeys failed on pictures alone (the claim approved by the manager fails only at its second try, after its picture at the first). So nothing is left to run here: report `vs-people last mends` with what stands, and the lead makes the pictures and opens the pull request at once.
+
+### 25-12-2026, the lead: Money's last points, on this branch
+
+Seat 16's second look at Money stands in [vs-money](vs-money.md) (its commit `37e0edcd0`, the run file alone: merge it in). **Here, on top of the joined code: N1 and N2, both by the reviewer's mends;** N1 with the fingerprint of the records and orders the page listed, by the helper that is on `main` (`markOf()` where it is too long to show: then the page is opened again). **N3 to N8 and N10 to N12** in the same round, each being words or a line; N9 is named in `finance.md`. With each its test. Then `report: vs-people money points`, with the pictures these change.
+
+The full run of the joined code is `51655089494`; what it finds that is not a picture is written here by the lead.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
@@ -492,3 +606,7 @@ Run on this slice's own database, all through the lock: migrations and the journ
 Not run: the security suite, the unit tests, lint, typecheck, the repository's journeys, Linux pictures, Lighthouse, the secret scan. Seat 17's result on `ab13793a8`, not mine: db 3,919 passed; domain 3,655 passed and 1 failed (D); web not yet run. Not opened: a real phone, a screen reader, Home itself.
 
 The database on 54333 holds the made-up people, leave and claims of these trials: journeys and pictures need a fresh one.
+
+### 25-12-2026, the lead: joined with `main` and the corrected Money
+
+This branch stood on Money before its fixes. It now holds `origin/main` with #491 and `feat/vs-money` at its report (826aeb6b5), and the two go to `main` in one pull request after Money's last check. Where both had changed a sentence, Money's newer one stands; the questions of HR and My work go on through Money's hook, whose words their pages now carry. **Nothing more is merged here by the seat;** what is still to come goes on top of this commit.

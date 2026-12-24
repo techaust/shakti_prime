@@ -2,11 +2,11 @@
 
 import type { HeldTallySnapshotDto, HeldTallyVoucherPageDto } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
-import { Question } from '@shakti/ui/question';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { confirmTallySnapshot, listHeldTallyVouchers } from '../../actions/tally';
+import { AskedQuestion } from '../finance/asked-question';
 import { useAsking } from '../finance/use-asking';
 import { useFailureText } from '../finance/use-failure-text';
 import { useQuery } from '../screens/use-command';
@@ -57,7 +57,7 @@ export function MarkRemoved({
       >
         {t('markRemoved', { count })}
       </Button>
-      <Question
+      <AskedQuestion
         {...question}
         serious
         title={t('confirmDialog.title', { company: check.tallyCompany })}
@@ -69,7 +69,7 @@ export function MarkRemoved({
         keepLabel={common('notNow')}
         onConfirm={() => {
           run(
-            { entityId: check.entityId, snapshotId: check.snapshotId },
+            { entityId: check.entityId, snapshotId: check.snapshotId, shown: counts },
             (done) => t('confirmed', { count: done.tombstoned }),
             back,
           );

@@ -1,4 +1,8 @@
-import type { ExpenseClaimCountsDto, ExpenseClaimSumDto } from '@shakti/contracts';
+import {
+  SEARCH_MIN_CHARS,
+  type ExpenseClaimCountsDto,
+  type ExpenseClaimSumDto,
+} from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
 import { MoneyIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
@@ -69,12 +73,18 @@ export default async function ExpenseClaimsPage({
   if (older !== undefined) redirect(expenseClaimsHref(company.param, { ...place, state: older }));
 
   const steps = stepsParam(query.show);
+  const searched = place.q === undefined ? {} : { q: place.q };
   const [t, states, counts, claims] = await Promise.all([
     getTranslations('expenseClaims'),
     getTranslations('finance.expenses.states'),
-    countExpenseClaims({ entityId }),
+    countExpenseClaims({ entityId, ...searched }),
     readGrown(steps, ({ cursor }) =>
-      listExpenseClaims({ entityId, view: place.state ?? place.tab, cursor: cursor ?? null }),
+      listExpenseClaims({
+        entityId,
+        view: place.state ?? place.tab,
+        ...searched,
+        cursor: cursor ?? null,
+      }),
     ),
   ]);
   const failure = firstFailure(claims);
@@ -109,7 +119,7 @@ export default async function ExpenseClaimsPage({
                   ? { urgentText: t('waitingUrgent') }
                   : {})}
               >
-                <Link href={expenseClaimsHref(company.param, { tab })} scroll={false}>
+                <Link href={expenseClaimsHref(company.param, { tab, q: place.q })} scroll={false}>
                   {t(`tabs.${tab}`)}
                 </Link>
               </PageTab>
@@ -120,6 +130,7 @@ export default async function ExpenseClaimsPage({
     >
       <ListFilters
         label={t('filters.label')}
+        search={{ param: 'q', label: t('filters.searchBy'), least: SEARCH_MIN_CHARS }}
         startsOver={['show']}
         filters={[
           {
@@ -143,6 +154,18 @@ export default async function ExpenseClaimsPage({
               company={company.param}
               place={place}
               now={new Date()}
+            />
+          ) : place.q !== undefined ? (
+            <EmptyState
+              title={t('empty.search.title', { text: place.q })}
+              message={t('empty.search.note')}
+              action={
+                <Button asChild variant="secondary">
+                  <Link href={expenseClaimsHref(company.param, { ...place, q: undefined })}>
+                    {t('empty.search.clear')}
+                  </Link>
+                </Button>
+              }
             />
           ) : (
             <EmptyState

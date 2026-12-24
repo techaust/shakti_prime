@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { AttendanceEventTypeSchema, CheckInRequest } from '../api/attendance';
+import { ExpectedUpdatedAtSchema } from '../as-read';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { ExpectedUpdatedAtSchema, saysWhatItRead, WHAT_IT_READ } from './people';
+import { saysWhatItRead, WHAT_IT_READ } from './people';
 
 /**
  * F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): the offices and hubs people

@@ -34,6 +34,7 @@ import {
   type LeaveDecisionDto,
   type LeaveMovementDto,
   type LeavePreviewDto,
+  type LeaveDecidedDto,
   type LeaveRequestDto,
   type LeaveScreenDto,
   type LeaveTypeDto,
@@ -185,14 +186,14 @@ export async function requestLeave(
 export async function approveLeave(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<LeaveRequestDto>> {
+): Promise<ActionResult<LeaveDecidedDto>> {
   return hrCommand('approveLeave', DecideLeaveInput, approveLeaveCommand, rawInput, idempotencyKey);
 }
 
 export async function rejectLeave(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<LeaveRequestDto>> {
+): Promise<ActionResult<LeaveDecidedDto>> {
   return hrCommand('rejectLeave', DecideLeaveInput, rejectLeaveCommand, rawInput, idempotencyKey);
 }
 

@@ -20,6 +20,7 @@
    kit's own buttons, which are `inline-flex`, have the height. */
 @utility phone-name {
   @apply min-w-0 grow basis-32 font-semibold break-words;
+  align-self: last baseline;
   & :is(a, button):not(.inline-flex) {
     @apply -my-3 inline-block max-w-full py-3 text-left;
   }
@@ -58,9 +59,9 @@
    no room it gets smaller instead, as those in the line do. */
 @utility phone-end {
   @apply ml-auto max-w-full min-w-0 text-right;
-  /* A name that takes more lines keeps the figure on its last one, over the figure's own name. */
+  /* On the name's own line, or on its last one, over the figure's own name. */
   &[data-figure] {
-    @apply self-end;
+    align-self: last baseline;
   }
   & > dd {
     @apply max-w-full break-words;
@@ -72,7 +73,7 @@
   /* A name with a line of its own under it pushes the line of values down: there the figure's name
      stands right under the figure. */
   li:has(.phone-name :is(.block, p, div)) &[data-figure] {
-    @apply self-start;
+    align-self: baseline;
   }
   li:has(.phone-name :is(.block, p, div)) &[data-figure]::after {
     @apply text-text-muted text-body-dense block font-normal;

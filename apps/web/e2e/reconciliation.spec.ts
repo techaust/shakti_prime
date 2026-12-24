@@ -24,11 +24,11 @@ import { seededUsers } from './support/users';
 const TO_MATCH = 'Records from Tally to match to an order';
 const MATCHED = 'Records from Tally matched to an order';
 
-/** One record's row (or card) of a list, by its number. */
+/** One record's row (or card) of a list, by its number, not one whose number only starts so. */
 function recordRow(page: Page, caption: string, voucherNo: string): Locator {
   return dataGrid(page, caption)
     .locator('tr, li')
-    .filter({ hasText: voucherNo })
+    .filter({ hasText: new RegExp(`${voucherNo}(?![/\\d])`) })
     .filter({ visible: true })
     .first();
 }
@@ -65,11 +65,11 @@ test.describe('as Accounts, Tally work', () => {
   };
   const question = (page: Page) => page.getByRole('alertdialog');
 
-  /** Opens the question that undoes this project's match, from its row's More. */
-  async function askToUndo(page: Page): Promise<Locator> {
-    const { receipt } = mine();
-    const more = recordRow(page, MATCHED, receipt.voucherNo).getByRole('button', {
-      name: `More about Receipt ${receipt.voucherNo}`,
+  /** Opens the question that undoes the match of this project's receipt, from its row's More. */
+  async function askToUndo(page: Page, voucherNo = mine().receipt.voucherNo): Promise<Locator> {
+    const more = recordRow(page, MATCHED, voucherNo).getByRole('button', {
+      name: `More about Receipt ${voucherNo}`,
+      exact: true,
     });
     await (await hydrated(more)).click();
     await page.getByRole('menuitem', { name: 'Undo the match' }).click();
@@ -77,17 +77,17 @@ test.describe('as Accounts, Tally work', () => {
     return more;
   }
 
-  /** Matches this project's receipt from the list, when it still waits. */
-  async function matchIt(page: Page): Promise<void> {
+  /** Matches a receipt of this project's from the list, when it still waits. */
+  async function matchIt(page: Page, voucherNo = mine().receipt.voucherNo): Promise<void> {
     const { receipt, toMatch } = mine();
     await page.goto(toMatch);
     await expect(page.getByRole('heading', { level: 1, name: 'Tally work' })).toBeVisible();
-    const waiting = recordRow(page, TO_MATCH, receipt.voucherNo);
+    const waiting = recordRow(page, TO_MATCH, voucherNo);
     if (!(await waiting.isVisible())) return;
     await (
       await hydrated(
         waiting.getByRole('button', {
-          name: `Match Receipt ${receipt.voucherNo} to order ${receipt.soNo}`,
+          name: `Match Receipt ${voucherNo} to order ${receipt.soNo}`,
         }),
       )
     ).click();
@@ -96,16 +96,22 @@ test.describe('as Accounts, Tally work', () => {
     await expect(waiting).toHaveCount(0);
   }
 
-  /** Puts the receipt back among those to match, when an earlier try left it matched. */
+  /** Undoes the match of a receipt on the page of those matched. */
+  async function undoIt(page: Page, voucherNo: string): Promise<void> {
+    await askToUndo(page, voucherNo);
+    await question(page).getByRole('button', { name: 'Undo the match' }).click();
+    await expect(question(page)).toHaveCount(0);
+    await expect(recordRow(page, MATCHED, voucherNo)).toHaveCount(0);
+  }
+
+  /** Puts both receipts back among those to match, when an earlier try left one matched. */
   async function startAfresh(page: Page): Promise<void> {
     const { receipt, matched } = mine();
     await page.goto(matched);
     await expect(page.getByRole('heading', { level: 1, name: 'Tally work' })).toBeVisible();
-    if (!(await recordRow(page, MATCHED, receipt.voucherNo).isVisible())) return;
-    await askToUndo(page);
-    await question(page).getByRole('button', { name: 'Undo the match' }).click();
-    await expect(question(page)).toHaveCount(0);
-    await expect(recordRow(page, MATCHED, receipt.voucherNo)).toHaveCount(0);
+    for (const voucherNo of [receipt.voucherNo, receipt.partNo]) {
+      if (await recordRow(page, MATCHED, voucherNo).isVisible()) await undoIt(page, voucherNo);
+    }
   }
 
   test('matches a receipt and sees the advance paid; undoes it and sees it due again', async ({
@@ -137,7 +143,9 @@ test.describe('as Accounts, Tally work', () => {
     await expect(question(page)).toContainText(`Match this to order ${receipt.soNo}?`);
     await expect(question(page)).toContainText(`Receipt ${receipt.voucherNo} of ₹`);
     await expect(question(page)).toContainText(`from ${receipt.dealer} is then matched`);
-    await expect(question(page)).toContainText('It pays what is owed on that order.');
+    await expect(question(page)).toContainText(
+      /It owes ₹[\d,.]+, so ₹[\d,.]+ stays to be paid\.|This settles all that is still owed on it\./,
+    );
     await expectNoAxeViolations(page);
     await snap(page, 'tally-match-question', { element: question(page) });
     await question(page).getByRole('button', { name: 'Not now' }).click();
@@ -184,6 +192,64 @@ test.describe('as Accounts, Tally work', () => {
     await page.goto(order);
     await expect(state(advanceRow(page), 'Due')).toBeVisible();
     await expect(state(advanceRow(page), 'Paid')).toHaveCount(0);
+  });
+
+  test('matches nothing when a colleague’s match changed what the order owes meanwhile', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    const { receipt, toMatch, matched } = mine();
+    await startAfresh(page);
+    await page.goto(toMatch);
+    const waiting = recordRow(page, TO_MATCH, receipt.voucherNo);
+    const match = waiting.getByRole('button', {
+      name: `Match Receipt ${receipt.voucherNo} to order ${receipt.soNo}`,
+      exact: true,
+    });
+    await (await hydrated(match)).click();
+    const before = await question(page).textContent();
+
+    const other = await context.newPage();
+    await matchIt(other, receipt.partNo);
+
+    await question(page).getByRole('button', { name: 'Match', exact: true }).click();
+    const said = question(page).getByRole('alert');
+    await expect(said).toContainText(/^This order now owes ₹[\d,.]+\. Nothing was matched\.$/);
+    // The sum it names is not the one the question stood on.
+    const owes = /₹[\d,]+\.\d\d/.exec((await said.textContent()) ?? '')?.[0] ?? 'no sum';
+    expect(before).not.toContain(`owes ${owes}`);
+    await expect(question(page).getByRole('button', { name: 'Match', exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await question(page).getByRole('button', { name: 'See it now' }).click();
+    await expect(question(page)).toHaveCount(0);
+    // The record still waits, beside the sum the order owes now.
+    await expect(waiting).toContainText(`owes ${owes}`);
+    await expect(match).toBeFocused();
+
+    await other.goto(matched);
+    await expect(recordRow(other, MATCHED, receipt.voucherNo)).toHaveCount(0);
+    await undoIt(other, receipt.partNo);
+    await other.close();
+  });
+
+  test('finds a record by the name in Tally or its number', async ({ page }) => {
+    const { receipt, toMatch } = mine();
+    await startAfresh(page);
+    await page.goto(toMatch);
+    const search = page.getByRole('searchbox', { name: 'Name or number' });
+    await (await hydrated(search)).fill(receipt.partNo.toLowerCase());
+    await expect(
+      dataGrid(page, TO_MATCH).locator('tbody tr, li').filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(recordRow(page, TO_MATCH, receipt.partNo)).toBeVisible();
+    await search.fill(receipt.dealer.slice(0, 7).toLowerCase());
+    await expect(recordRow(page, TO_MATCH, receipt.voucherNo)).toBeVisible();
+    await search.fill('nobody of this name');
+    await expect(page.getByText('No record found for “nobody of this name”')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Clear the search' }).click();
+    await expect(recordRow(page, TO_MATCH, receipt.voucherNo)).toBeVisible();
   });
 
   test('finds the order of a record by its customer, and by its number', async ({ page }) => {

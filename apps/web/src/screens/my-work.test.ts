@@ -25,6 +25,7 @@ const day = (date: string, change: Partial<AttendanceDayDto> = {}): AttendanceDa
   lastOutAt: null,
   minutesWorked: null,
   checkIns: [],
+  elsewhere: false,
   waitingRegularisationId: null,
   ...change,
 });
@@ -35,6 +36,8 @@ describe('the days to look at', () => {
     expect(dayToLookAt(wrong, TODAY)).toBe('noCheckOut');
     expect(dayToLookAt({ ...wrong, waitingRegularisationId: newId() }, TODAY)).toBeNull();
     expect(dayToLookAt(day('2026-12-17', { status: 'absent' }), TODAY)).toBe('absent');
+    const elsewhere = day('2026-12-17', { status: 'absent', elsewhere: true });
+    expect(dayToLookAt(elsewhere, TODAY)).toBeNull();
     expect(dayToLookAt(day('2026-12-16'), TODAY)).toBeNull();
     expect(dayToLookAt(day('2026-12-24', { status: 'absent' }), TODAY)).toBeNull();
   });

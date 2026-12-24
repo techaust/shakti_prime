@@ -25,11 +25,16 @@ export const STOCK_CHECK_REASON_MAX = 300;
 
 const NoteSchema = z.string().trim().min(1).max(STOCK_CHECK_NOTE_MAX);
 
-/** `finance.stock_valuation.record`: the first check of a company's month, once the month is over. */
+/**
+ * `finance.stock_valuation.record`: the first check of a company's month, once the month is over.
+ * `shownValue` is the stock's value here as the person compared it: the command works out its own,
+ * and records nothing when the two differ (`stock_value_changed`).
+ */
 export const RecordStockValuationInput = z
   .object({
     entityId: EntityIdSchema,
     month: StockCheckMonthSchema,
+    shownValue: MoneySchema,
     /** Tally's closing stock value for the month's last day. */
     tallyValue: MoneySchema,
     note: NoteSchema.optional(),

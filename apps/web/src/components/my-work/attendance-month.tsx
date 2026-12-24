@@ -135,7 +135,10 @@ function DayTimes({
   const first = day.checkIns.find((c) => c.occurredAt === day.firstInAt);
   const inAt = istTime(day.firstInAt);
   // `late` and the rest of what the badge says already are left out of the notes.
-  const notes = day.marks.filter((mark) => mark !== 'late' || day.status !== 'late');
+  const notes = [
+    ...day.marks.filter((mark) => mark !== 'late' || day.status !== 'late'),
+    ...(waitsOnDayOff(day) ? (['waiting'] as const) : []),
+  ];
   return (
     <Section title={<time dateTime={day.date}>{dayWithName(day.date, 'long')}</time>} level={3}>
       <div aria-live="polite" className="border-border flex flex-col gap-3 rounded-xl border p-4">
@@ -145,8 +148,8 @@ function DayTimes({
               id: 'counts',
               label: t('day.counts'),
               value: (
-                <StatusBadge tone={DAY_STATUS_TONE[standsAs(day)]}>
-                  {t(`status.${standsAs(day)}`)}
+                <StatusBadge tone={day.elsewhere ? 'neutral' : DAY_STATUS_TONE[standsAs(day)]}>
+                  {t(`status.${day.elsewhere ? 'elsewhere' : standsAs(day)}`)}
                 </StatusBadge>
               ),
             },
@@ -199,6 +202,10 @@ function DayTimes({
   );
 }
 
+/** Whether a check-in waits on a day whose status tells only that it is one off. */
+const waitsOnDayOff = (day: AttendanceDayDto) =>
+  day.presence === 'waiting' && day.status !== 'waiting_review';
+
 /** What the calendar says of a day: its colour, its words and what a screen reader hears. */
 function useDayMark(): (day: AttendanceDayDto) => CalendarMark {
   const t = useTranslations('myWork.attendance');
@@ -210,8 +217,12 @@ function useDayMark(): (day: AttendanceDayDto) => CalendarMark {
         status,
         ...(came === '' ? [] : [t('spoken.in', { time: came })]),
         ...(day.lastOutAt === null ? [] : [t('spoken.out', { time: istTime(day.lastOutAt) })]),
+        ...(waitsOnDayOff(day) ? [t('marks.waiting')] : []),
         ...(day.waitingRegularisationId === null ? [] : [t('spoken.waits')]),
       ].join(', ');
+    // A day off says beside itself when they came in, or that a check-in waits.
+    const off = waitsOnDayOff(day) ? [t('words.waiting')] : time;
+    if (day.elsewhere) return { tone: 'none', lines: [], spoken: say(t('status.elsewhere')) };
     const stands = standsAs(day);
     const spoken = say(t(`status.${stands}`));
     switch (stands) {
@@ -224,11 +235,11 @@ function useDayMark(): (day: AttendanceDayDto) => CalendarMark {
       case 'absent':
         return { tone: 'danger', lines: [t('words.absent')], spoken };
       case 'on_leave':
-        return { tone: 'info', lines: [t('words.leave'), ...time], spoken };
+        return { tone: 'info', lines: [t('words.leave'), ...off], spoken };
       case 'holiday':
-        return { tone: 'off', lines: [t('words.holiday'), ...time], spoken };
+        return { tone: 'off', lines: [t('words.holiday'), ...off], spoken };
       case 'weekly_off':
-        return { tone: 'off', lines: [t('words.dayOff'), ...time], spoken };
+        return { tone: 'off', lines: [t('words.dayOff'), ...off], spoken };
       case 'present':
         return { tone: 'plain', lines: time, spoken };
       case 'not_due':

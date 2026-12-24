@@ -111,6 +111,7 @@ function toDayDto(
   day: AttendanceDay,
   checkIns: ReadonlyMap<string, AttendanceCheckIn>,
   names: ReadonlyMap<string, string>,
+  elsewhere: boolean,
   waiting: string | null,
 ): AttendanceDayDto {
   return {
@@ -141,11 +142,25 @@ function toDayDto(
             },
           ];
     }),
+    elsewhere,
     waitingRegularisationId: waiting,
   };
 }
 
-/** My attendance: one of the caller's own records over a month, day by day, with its totals. */
+/** A person who came in, was on leave or had the day off is absent in none of their companies. */
+const ACCOUNTED_FOR: ReadonlySet<AttendancePresence | null> = new Set([
+  'in',
+  'late',
+  'waiting',
+  'away',
+  'day_off',
+] as const);
+
+/**
+ * My attendance: one of the caller's own records over a month, day by day, with its totals. A day
+ * absent here and accounted for in another of their companies is not told as an absence and counts
+ * for nothing in the totals. The team's month and the salary sheet, each of one company, count it.
+ */
 export async function readMyAttendanceMonth(
   ctx: QueryContext,
   rawInput: unknown,
@@ -177,8 +192,16 @@ export async function readMyAttendanceMonth(
     };
   }
   const { from, to } = monthSpan(input.month);
-  const { days, checkIns } = await loadAttendanceDays(ctx.tx, [person], from, to, now);
+  const { days, checkIns } = await loadAttendanceDays(ctx.tx, records, from, to, now);
   const own = days.get(person.id) ?? [];
+  const accounted = new Set(
+    [...days.values()]
+      .flat()
+      .filter((d) => ACCOUNTED_FOR.has(attendancePresence(d)))
+      .map((d) => d.date),
+  );
+  const elsewhere = (d: AttendanceDay) => d.status === 'absent' && accounted.has(d.date);
+  const counted = own.filter((d) => !elsewhere(d));
   const r = schema.regularisations;
   const waiting = await ctx.tx
     .select({ id: r.id, onDate: r.onDate })
@@ -198,9 +221,9 @@ export async function readMyAttendanceMonth(
   return {
     ...base,
     employeeId: person.id,
-    days: own.map((d) => toDayDto(d, checkIns, names, waitingOn.get(d.date) ?? null)),
-    totals: attendanceTotals(own),
-    ...workingDaysIn(own),
+    days: own.map((d) => toDayDto(d, checkIns, names, elsewhere(d), waitingOn.get(d.date) ?? null)),
+    totals: attendanceTotals(counted),
+    ...workingDaysIn(counted),
   };
 }
 

@@ -6,10 +6,12 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { readTallyLastRead, readTallyWorkCounts } from '../../actions/reconciliation';
 import type { ActionResult } from '../../actions/result';
+import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatCount, formatDateTime, formatTime } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import type { MoneyCompany } from '../../screens/money-company';
 import { dailyChecksHref, monthStockHref, recordsHref } from '../../screens/tally-work';
+import { momentValues } from '../date-time';
 import { ListFilters } from '../shell/list-filters';
 import { Page } from '../shell/page';
 
@@ -26,6 +28,7 @@ export async function TallyWorkPage({
   tab,
   months,
   counts: given,
+  search = false,
   children,
 }: {
   company: MoneyCompany;
@@ -34,6 +37,8 @@ export async function TallyWorkPage({
   months: boolean;
   /** The counts, for a page that has read them for itself. */
   counts?: ActionResult<TallyWorkCountsDto>;
+  /** The tab's records are found by the party's name or the record's number (`?q=`). */
+  search?: boolean;
   children: ReactNode;
 }) {
   const { entityId, param } = company;
@@ -64,7 +69,9 @@ export async function TallyWorkPage({
       title={t('title')}
       description={
         <>
-          {read.ok ? <LastRead at={read.data.lastReadAt} company={company.name} /> : null}{' '}
+          {read.ok ? (
+            <LastRead at={read.data.lastReadAt} book={read.data.book} company={company.name} />
+          ) : null}{' '}
           {t('nothingChanges')}
         </>
       }
@@ -84,11 +91,18 @@ export async function TallyWorkPage({
         </PageTabs>
       }
     >
-      {company.choice === undefined ? null : (
+      {company.choice === undefined && !search ? null : (
         <ListFilters
-          label={t('chooseCompany')}
+          label={t(search ? 'filters.label' : 'chooseCompany')}
           startsOver={['show', 'month']}
-          filters={[{ param: 'company', label: money('company'), ...company.choice }]}
+          {...(search
+            ? { search: { param: 'q', label: t('filters.searchBy'), least: SEARCH_MIN_CHARS } }
+            : {})}
+          filters={
+            company.choice === undefined
+              ? []
+              : [{ param: 'company', label: money('company'), ...company.choice }]
+          }
         />
       )}
       {children}
@@ -96,13 +110,29 @@ export async function TallyWorkPage({
   );
 }
 
-/** When Tally was last read: the hour for today, the day with it for before. */
-async function LastRead({ at, company }: { at: string | null; company: string }) {
+/**
+ * When Tally was last read: the hour for today, the day with it for before. Of several books it is
+ * the one furthest behind, by its name, since a payment in it may only be unread.
+ */
+async function LastRead({
+  at,
+  book,
+  company,
+}: {
+  at: string | null;
+  book: string | null;
+  company: string;
+}) {
   const t = await getTranslations('tallyWork');
-  if (at === null) return t('neverRead', { company });
+  if (at === null) {
+    return book === null ? t('neverRead', { company }) : t('neverReadBook', { company, book });
+  }
   const today = istDay(new Date(at)) === istDay(new Date());
-  return t.rich(today ? 'readToday' : 'readOn', {
+  const values = {
     when: today ? formatTime(at) : formatDateTime(at),
-    time: (chunks) => <time dateTime={new Date(at).toISOString()}>{chunks}</time>,
-  });
+    time: momentValues(at).time,
+  };
+  return book === null
+    ? t.rich(today ? 'readToday' : 'readOn', values)
+    : t.rich(today ? 'readTodayBook' : 'readOnBook', { ...values, company, book });
 }

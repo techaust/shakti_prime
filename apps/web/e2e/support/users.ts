@@ -740,7 +740,15 @@ export interface ReconciliationJourneySeed {
   entityId: number;
   receipts: Record<
     ProjectName,
-    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+    {
+      voucherId: string;
+      voucherNo: string;
+      /** A second receipt of the dealer, a part of the advance, which a colleague matches meanwhile. */
+      partNo: string;
+      orderId: string;
+      soNo: string;
+      dealer: string;
+    }
   >;
 }
 /**

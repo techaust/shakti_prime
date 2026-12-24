@@ -87,6 +87,11 @@ export interface AttendanceDay {
    */
   expected: 'by_now' | 'later' | 'no_shift' | null;
   marks: AttendanceDayMark[];
+  /**
+   * A check-in of the day waits for a decision. On a day off its status is still the day off, as
+   * the totals and the salary sheet count it.
+   */
+  waiting: boolean;
   /** The first check-in counted, or the approved request's. */
   firstInAt: Date | null;
   /** The last check-out counted after the first check-in, or the approved request's. */
@@ -230,6 +235,7 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
           ? 'later'
           : 'by_now',
     marks: ATTENDANCE_DAY_MARKS.filter((m) => marks.has(m)),
+    waiting,
     firstInAt: firstIn,
     lastOutAt: lastOut,
     minutesWorked,
@@ -267,15 +273,15 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
 /**
  * Where the person is on a classified day, null before they joined and after they left: the one
  * rule of My work, the team's day, the staff list and Home. Whoever came in is in, on a day off
- * too; else a check-in waits; else what keeps them from having to come, on the day itself as after
+ * too; else a check-in waits, there too; else what keeps them from having to come, on the day itself as after
  * it. Not in is only somebody whose shift has begun and of whom nothing is recorded.
  */
 export function attendancePresence(
-  day: Pick<AttendanceDay, 'status' | 'marks' | 'firstInAt' | 'dayOff' | 'expected'>,
+  day: Pick<AttendanceDay, 'waiting' | 'marks' | 'firstInAt' | 'dayOff' | 'expected'>,
 ): AttendancePresence | null {
   if (day.expected === null) return null;
   if (day.firstInAt !== null) return day.marks.includes('late') ? 'late' : 'in';
-  if (day.status === 'waiting_review') return 'waiting';
+  if (day.waiting) return 'waiting';
   if (day.dayOff !== null) return day.dayOff === 'on_leave' ? 'away' : 'day_off';
   return day.expected === 'by_now' ? 'not_in' : day.expected;
 }

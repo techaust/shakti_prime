@@ -91,6 +91,7 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
+  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
   // The settings' forms: what is not saved yet, and the question before it is left.
   '/hr': [
     'common',
@@ -98,6 +99,7 @@ export const CLIENT_SCOPES = {
     'hr',
     'incentives',
     'leaveToDecide',
+    'moneyChanged',
     'pictureViewer',
     'teamAttendance',
     'unsaved',
@@ -110,6 +112,7 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'formPage',
+    'moneyChanged',
     'myWork',
     'pictureViewer',
     'unsaved',
@@ -160,6 +163,7 @@ export const CLIENT_SCOPES = {
     'common',
     'finance',
     'formPage',
+    'moneyChanged',
     'pictureViewer',
     'stockValuation',
     'unsaved',
@@ -234,7 +238,7 @@ export const CLIENT_SCOPES = {
   ],
   '/targets': ['common', 'targets'],
   // TC2 Tally checks.
-  '/tally-checks': ['common', 'tallyChecks'],
+  '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

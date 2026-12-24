@@ -1,9 +1,5 @@
-import type {
-  LinkedVoucherDto,
-  ReconCandidateDto,
-  ReconQueueItemDto,
-  TallyVoucherType,
-} from '@shakti/contracts';
+import type { LinkedVoucherDto, ReconQueueItemDto, TallyVoucherType } from '@shakti/contracts';
+import { fromPaise, toPaise } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import { formatDate, formatRupees } from '../../screens/format';
 import { dayValues } from './day';
@@ -14,6 +10,10 @@ interface Named {
   type: TallyVoucherType;
   voucherNo: string;
 }
+
+/** A receipt or a credit note of more than the order still owes, which the command refuses. */
+export const isTooMuch = (v: Pick<ReconQueueItemDto, 'type' | 'amount'>, owed: string): boolean =>
+  v.type !== 'sales' && toPaise(v.amount) > toPaise(owed);
 
 /** The names of Tally's records as the money screens write them. */
 export async function recordWords() {
@@ -26,12 +26,23 @@ export async function recordWords() {
     hasParty: v.partyName === null ? 'no' : 'yes',
     party: v.partyName ?? '',
   });
+  /** What stands on an order that owes `owed` once the record is matched to it, or why it cannot be. */
+  const follows = (v: Pick<ReconQueueItemDto, 'type' | 'amount'>, owed: string): string => {
+    if (v.type === 'sales') return t('toMatch.sale');
+    if (toPaise(owed) === 0n) return t('toMatch.owesNothing');
+    if (isTooMuch(v, owed)) return t('toMatch.tooMuch', { owed: formatRupees(owed) });
+    const rest = toPaise(owed) - toPaise(v.amount);
+    return rest === 0n
+      ? t('toMatch.paysAll')
+      : t('toMatch.leaves', { owed: formatRupees(owed), rest: formatRupees(fromPaise(rest)) });
+  };
   return {
     nameOf,
+    follows,
     /** What the question before a match says of this record and this order. */
     match(
       v: ReconQueueItemDto,
-      order: Pick<ReconCandidateDto, 'soNo' | 'customerName'>,
+      order: { soNo: string; customerName: string | null; owed: string },
     ): { open: string; label: string; words: AskedWords } {
       return {
         open: t('match.open'),
@@ -42,7 +53,7 @@ export async function recordWords() {
             ...whole(v),
             order: order.soNo,
             customer: order.customerName ?? t('customerHidden'),
-          })} ${t('match.effect', { type: v.type })}`,
+          })} ${follows(v, order.owed)}`,
           confirm: t('match.confirmButton'),
           done: t('match.done', { order: order.soNo }),
         },

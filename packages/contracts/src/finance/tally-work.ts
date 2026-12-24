@@ -36,10 +36,17 @@ export const TallyWorkCountsDto = z
 export type TallyWorkCountsDto = z.infer<typeof TallyWorkCountsDto>;
 
 /**
- * When the connector last reached one of the company's books in Tally without a problem, or sent
- * records of one, whichever is later; null when neither is known.
+ * When Tally was last read for a company. It may keep several books there, each read by itself, so
+ * the time is that of the book furthest behind, which is named when there is more than one: a
+ * payment missing from it may only be unread. A book's time is when the connector last reached it
+ * without a problem, or sent records of it, whichever is later; null when neither is known.
  */
 export const TallyLastReadDto = z
-  .object({ entityId: EntityIdSchema, lastReadAt: z.iso.datetime().nullable() })
+  .object({
+    entityId: EntityIdSchema,
+    lastReadAt: z.iso.datetime().nullable(),
+    /** The book furthest behind; null when the company has one book, or none that is read. */
+    book: z.string().nullable(),
+  })
   .strict();
 export type TallyLastReadDto = z.infer<typeof TallyLastReadDto>;

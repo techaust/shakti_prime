@@ -1,5 +1,6 @@
 'use client';
 
+import type { MonthStockValueDto } from '@shakti/contracts';
 import { Button, Field, Input, Select, Textarea, toast } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { useTranslations } from 'next-intl';
@@ -7,6 +8,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import type { ActionResult } from '../../actions/result';
 import { recordStockValuation, reviseStockValuation } from '../../actions/stock-valuation';
 import { STOCK_CHECK_NOTE_MAX, STOCK_CHECK_REASON_MAX } from '../../screens/contract-values';
 import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
@@ -25,10 +27,40 @@ export interface RecordedMonth {
   note: string;
 }
 
+/** Our stock's value: known, or still being added up when the page is shown. */
+type StockHere = string | Promise<ActionResult<MonthStockValueDto>>;
+
+/** The value once it is there, whether it is still being added up, and whether that failed. */
+function useStockHere(
+  from: StockHere,
+): { state: 'adding' | 'failed'; here?: undefined } | { state: 'here'; here: string } {
+  const [read, setRead] = useState<{ from: StockHere; here?: string }>();
+  useEffect(() => {
+    if (typeof from === 'string') return;
+    let wanted = true;
+    from.then(
+      (answer) => {
+        if (wanted) setRead({ from, ...(answer.ok ? { here: answer.data.bosValue } : {}) });
+      },
+      () => {
+        if (wanted) setRead({ from });
+      },
+    );
+    return () => {
+      wanted = false;
+    };
+  }, [from]);
+  if (typeof from === 'string') return { here: from, state: 'here' };
+  if (read?.from !== from) return { state: 'adding' };
+  return read.here === undefined ? { state: 'failed' } : { here: read.here, state: 'here' };
+}
+
 /**
  * Record a month's stock (`finance.stock_valuation.record`), or correct one that is recorded
  * (`finance.stock_valuation.revise`, with the reason): Tally's closing value is typed, ours stands
- * beside it and the difference is said as it is typed. The server works its own figures out again.
+ * beside it and the difference is said as it is typed. Ours is added up over the whole stock
+ * ledger, so the form is there at once and the figure comes to it. The server works its own figures
+ * out again, and records nothing when ours is no longer the one shown.
  */
 export function MonthStockForm({
   entityId,
@@ -45,12 +77,13 @@ export function MonthStockForm({
   /** The months a person may choose, with the page of each. */
   months: readonly { key: string; name: string; href: Route }[];
   /** The stock's value here at the month's close; for a recorded month, as it was recorded. */
-  value: string;
+  value: StockHere;
   recorded: RecordedMonth | undefined;
   back: { href: Route; label: string };
 }) {
   const t = useTranslations('stockValuation.form');
   const router = useRouter();
+  const { here, state } = useStockHere(value);
   const saved = {
     tallyValue: recorded?.tallyValue ?? '',
     note: recorded?.note ?? '',
@@ -74,7 +107,8 @@ export function MonthStockForm({
   const guard = useLeaveGuard(changes > 0);
 
   const tallyValue = moneyFromTyped(typed.tallyValue);
-  const difference = tallyValue === undefined ? undefined : stockDifference(value, tallyValue);
+  const difference =
+    tallyValue === undefined || here === undefined ? undefined : stockDifference(here, tallyValue);
   const noReason = recorded !== undefined && typed.reason.trim() === '';
 
   const change = (name: keyof typeof typed) => (text: string) => {
@@ -83,7 +117,7 @@ export function MonthStockForm({
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || here === undefined) return;
     setTried(true);
     if (tallyValue === undefined || noReason) {
       document.getElementById(tallyValue === undefined ? 'tally-value' : 'reason')?.focus();
@@ -101,7 +135,11 @@ export function MonthStockForm({
       router.push(back.href);
     };
     if (recorded === undefined) {
-      recording.run(input, done(t('recorded', { month: month.name })));
+      recording.run({ ...input, shownValue: here }, done(t('recorded', { month: month.name })), {
+        onFailed: ({ error }) => {
+          if (error === 'stock_value_changed') router.refresh();
+        },
+      });
     } else {
       revising.run(
         { ...input, version: recorded.version, reason: typed.reason.trim() },
@@ -122,7 +160,7 @@ export function MonthStockForm({
         </Button>
       }
       save={
-        <Button type="submit" form={FORM} pending={pending}>
+        <Button type="submit" form={FORM} pending={pending} disabled={here === undefined}>
           {t(recorded === undefined ? 'record' : 'save')}
         </Button>
       }
@@ -167,7 +205,12 @@ export function MonthStockForm({
         <div className="border-border rounded-xl border px-4.5 py-4" aria-live="polite">
           <Facts
             items={[
-              { id: 'here', label: t('here'), value: formatRupees(value), numeric: true },
+              {
+                id: 'here',
+                label: t('here'),
+                value: state === 'here' ? formatRupees(here) : t(`${state}.value`),
+                numeric: here !== undefined,
+              },
               {
                 id: 'tally',
                 label: t('inTally'),
@@ -179,12 +222,26 @@ export function MonthStockForm({
                 label: t('difference'),
                 value:
                   difference === undefined
-                    ? t('notTyped')
+                    ? t(tallyValue === undefined ? 'notTyped' : 'notYet')
                     : t(`stands.${difference.stands}`, { by: formatRupees(difference.by) }),
                 numeric: true,
               },
             ]}
           />
+          {state === 'here' ? null : (
+            <p className="text-text-muted text-body-dense mt-3">{t(`${state}.note`)}</p>
+          )}
+          {state !== 'failed' ? null : (
+            <Button
+              variant="secondary"
+              className="mt-3"
+              onClick={() => {
+                router.refresh();
+              }}
+            >
+              {t('failed.again')}
+            </Button>
+          )}
         </div>
         <Field id="note" label={t('note')} helper={t('noteHelper')} error={fieldError('note')}>
           <Textarea

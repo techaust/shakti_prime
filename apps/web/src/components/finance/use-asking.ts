@@ -9,11 +9,13 @@ import type { ActionResult } from '../../actions/result';
 import type { ErrorKey } from '../../i18n/types';
 import { useCommand } from '../screens/use-command';
 import { LIST_PLACE } from './list-place-id';
+import { isChanged, useChangeWords } from './use-change-words';
 import { useFailureWords } from './use-failure-text';
 
 /**
- * A question of a money screen before its command runs. `question` goes to the kit's `Question`:
- * it says why the act was refused and stays while the act is on its way. Each opening starts anew,
+ * A question of a money screen before its command runs. `question` goes to `AskedQuestion`: it
+ * says why the act was refused, or what changed since the page was read, and stays while the act is
+ * on its way. Each opening starts anew,
  * with a key of its own and no word of the last refusal. Once the act is done the page is read
  * again, or `to` opened; a refused one reads it again as the question is put away, since somebody
  * else may have changed the record. With no signal nothing is read, which would lose the page.
@@ -32,6 +34,8 @@ export function useAsking<T, I>(
     failure,
     own !== undefined && failure?.error === own.reason ? own.key : failure?.error,
   );
+  const changeWords = useChangeWords();
+  const moved = isChanged(failure?.error);
   const done = useRef(false);
 
   // The act may take away its own button, and the focus with it.
@@ -48,6 +52,7 @@ export function useAsking<T, I>(
   );
 
   return {
+    failure,
     ask: () => {
       setOpening((n) => n + 1);
       setOpen(true);
@@ -65,10 +70,14 @@ export function useAsking<T, I>(
       open,
       onOpenChange: (next: boolean) => {
         setOpen(next);
-        if (!next && failure !== undefined && failure.error !== 'connection_lost') router.refresh();
+        if (next || failure === undefined || failure.error === 'connection_lost') return;
+        // What changed may take the button away, as the act itself does.
+        done.current = moved;
+        router.refresh();
       },
       pending,
-      error: refusal,
+      moved,
+      error: failure?.changed === undefined ? refusal : changeWords(failure.changed),
       failed: common('openFailed'),
     },
   };

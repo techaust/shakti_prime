@@ -4,6 +4,7 @@ import {
   DecideLeaveInput,
   DomainError,
   LeaveMovementDto,
+  LeaveDecidedDto,
   LeaveRequestDto,
   LeaveWithdrawnDto,
   newId,
@@ -41,7 +42,13 @@ import {
  */
 
 const REQUEST_AUDIT_FIELDS = ['fromDate', 'toDate', 'leaveDays', 'note', 'state'] as const;
-const DECISION_AUDIT_FIELDS = ['state', 'decisionNote', 'leaveDays'] as const;
+const DECISION_AUDIT_FIELDS = ['state', 'leaveDays', 'decisionNoteGiven'] as const;
+
+/**
+ * What the approver writes about somebody's leave can be about their health. The words stay on the
+ * request, for whoever reads it; the trail, which more people read, says only that a note was given.
+ */
+const withoutDecisionNote = ({ id }: { id: string }) => ({ id });
 
 function auditedRequest(row: LeaveRequestRow) {
   return {
@@ -204,11 +211,11 @@ async function decide(
     aggregateType: 'leave_request',
     aggregateId: row.id,
     entityId: row.entityId,
-    before: { state: locked.row.state, decisionNote: null, leaveDays: Number(locked.row.days) },
+    before: { state: locked.row.state, leaveDays: Number(locked.row.days) },
     after: {
       state: row.state,
-      decisionNote: row.decisionNote,
       leaveDays: Number(row.days),
+      ...(row.decisionNote === null ? {} : { decisionNoteGiven: true }),
       // An Executive approved a request they typed themselves, as nobody else there could.
       ...(soleApprover ? { onlyApprover: true } : {}),
     },
@@ -229,6 +236,10 @@ async function isSoleApprover(ctx: CommandContext, row: LeaveRequestRow): Promis
   return answer?.sole === true;
 }
 
+/** The answer to a decision, without the approver's note: it is kept (`idempotency_keys`). */
+const decidedAnswer = (row: LeaveRequestRow): LeaveDecidedDto =>
+  LeaveDecidedDto.strip().parse(toLeaveRequestDto(row));
+
 /**
  * `hr.leave.approve`: approves a waiting request and takes its days off the balance, once. Whoever
  * typed a request for someone else does not approve it: a second person does. The
@@ -241,8 +252,9 @@ export const approveLeave = defineCommand({
   minScope: 'team',
   peopleOnly: true,
   input: DecideLeaveInput,
-  output: LeaveRequestDto,
+  output: LeaveDecidedDto,
   auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind', 'onlyApprover'],
+  auditInput: withoutDecisionNote,
   constraintReasons: { leave_balances_use_unique: 'leave_request_decided' },
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
@@ -286,7 +298,7 @@ export const approveLeave = defineCommand({
         toDate: row.toDate,
       },
     });
-    return toLeaveRequestDto(row);
+    return decidedAnswer(row);
   },
 });
 
@@ -297,11 +309,12 @@ export const rejectLeave = defineCommand({
   minScope: 'team',
   peopleOnly: true,
   input: DecideLeaveInput,
-  output: LeaveRequestDto,
+  output: LeaveDecidedDto,
   auditFields: DECISION_AUDIT_FIELDS,
+  auditInput: withoutDecisionNote,
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
-    return toLeaveRequestDto(await decide(ctx, locked, 'reject', input.note));
+    return decidedAnswer(await decide(ctx, locked, 'reject', input.note));
   },
 });
 
@@ -316,7 +329,7 @@ export const cancelLeave = defineCommand({
   peopleOnly: true,
   input: CancelLeaveInput,
   output: LeaveRequestDto,
-  auditFields: DECISION_AUDIT_FIELDS,
+  auditFields: ['state', 'leaveDays'],
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
     return toLeaveRequestDto(await decide(ctx, locked, 'cancel', null));
@@ -429,7 +442,7 @@ export const withdrawLeave = defineCommand({
       aggregateId: row.id,
       payload: { leaveRequestId: row.id, employeeId: row.employeeId },
     });
-    // Without the reason: the answer is kept for a repeated press (`idempotency_keys`).
+    // Without the reason and the approver's note: the answer is kept for a repeated press (`idempotency_keys`).
     const request = LeaveWithdrawnDto.shape.request.strip().parse(toLeaveRequestDto(row));
     return { ...outcome, request };
   },
