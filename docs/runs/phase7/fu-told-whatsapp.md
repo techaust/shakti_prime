@@ -138,3 +138,11 @@ Run `51622022245`: one thing failed until now, `src/docs/data-docs.test.ts`: `do
 Run `51622022245` is through: all three database suites passed on an empty database, and every journey failed at its first try on a picture alone (the notice settings, the WhatsApp templates, the question of a cancelled visit and the two new ones); the second tries stumble over what the first left. So neither the journeys nor the full suite need a database here any more: `pnpm db:docs`, commit, and `report: fu-told-whatsapp done`. The lead makes the five pictures at the merge.
 
 ## Review
+
+### 24-12-2026, seat 20 (lane 1010), Opus 5.6 at high
+**In progress; the verdict comes last.** Judged so far: `e5a5bcec9` (the code of `b45b34898`). Shown by the real commands, event workers, messaging worker and webhook worker on 54331, WhatsApp stood in for.
+
+Interim, each run:
+- 240 seeded lives of a customer (1,170 messages read), each event given again at the end: nobody was told one thing twice, no message hangs. One person with nothing failing: no difference at all in 60 lives.
+- A visit cancelled in silence because another comes at its time, and that other one then moved or cancelled: the customer waits on the first day, and nobody is asked to call.
+- A customer told on the old number, only a relative writing on the new one: the relative is told, the customer is not, and the office reads "told".
