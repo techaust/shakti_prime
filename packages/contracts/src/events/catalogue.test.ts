@@ -125,7 +125,7 @@ describe('the event catalogue', () => {
         // J9: a visit confirmed, told to the customer (`visit_booked`); F5: and to its engineer
         // or crew (`visit_assigned`).
         'projects.visit.booked',
-        // F5: a confirmed visit cancelled, told to its engineer or crew.
+        // F5: a confirmed visit cancelled, told to its engineer or crew and to the customer.
         'projects.visit.cancelled',
         // J11: an installation and a handover kit, told to the customer (`installed`,
         // `handover_kit`); a CMC's yearly reminder, told to the General Managers. A step done
