@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { PHASE6_REPORTS } from './phase6-reports-fixtures';
 import {
   dataGrid,
   expect,
@@ -14,7 +15,6 @@ import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/pr
 import {
   FIELD_NOTICES_JOURNEY,
   HANDOVER_JOURNEY,
-  PHASE6_REPORTS,
   PROJECT_JOURNEY,
   PROJECTS,
   SNAPSHOT_COMPANY,
