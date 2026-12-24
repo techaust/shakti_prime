@@ -111,7 +111,7 @@ describe('a form opened before somebody else saved', () => {
     const old: unknown = await executeCommand(hr, {}, updateEmployee, {
       id,
       ...seen,
-    } as never).catch((e: unknown) => e);
+    }).catch((e: unknown) => e);
     expect(old).toMatchObject({ code: 'conflict', details: { reason: 'conflict' } });
 
     const rows = await asMigrator(
