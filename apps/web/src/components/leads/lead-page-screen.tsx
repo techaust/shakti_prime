@@ -14,7 +14,7 @@ import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
-import { leadHeader, useLeadQuestions } from './lead-actions';
+import { leadHeader, useLeadQuestions, useLeadWords } from './lead-actions';
 import { LeadBody } from './lead-body';
 import { leadPlace } from './lead-place';
 import { askFirst } from './use-form-guard';
@@ -34,7 +34,7 @@ export function LeadPageScreen({
   /** The lead's company, by its name. */
   company: string;
 }) {
-  const actions = useTranslations('leadPage.actions');
+  const actions = useLeadWords();
   const nav = useTranslations('nav');
   const [lead, setLead] = useState(initial);
   const [tab, setTab] = useState(initialTab);

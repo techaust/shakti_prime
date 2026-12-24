@@ -26,7 +26,7 @@ vi.mock('../auth/current-principal', () => ({
 }));
 vi.mock('@shakti/domain', async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  executeQuery: vi.fn(() => Promise.resolve({ marker: 'read' })),
+  executeQuery: vi.fn(() => Promise.resolve({ marker: 'read', rows: [], more: false, waiting: 0 })),
 }));
 
 const { noticeCount } = await import('./notifications');

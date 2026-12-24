@@ -23,7 +23,7 @@ import {
 } from '../../screens/calling';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
 import { leadPageHref } from '../../screens/lead-page';
-import { leadHeader, useLeadQuestions } from '../leads/lead-actions';
+import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { LeadBand } from '../leads/lead-band';
 import { leadPlace } from '../leads/lead-place';
 import { AboutLead, LastThings } from '../leads/lead-side';
@@ -109,7 +109,7 @@ export function CallingScreen({
 }) {
   const t = useTranslations('calling');
   const nav = useTranslations('nav');
-  const actions = useTranslations('leadPage.actions');
+  const actions = useLeadWords();
   const [queue, setQueue] = useState(initialQueue);
   const [view, setView] = useState<CallQueueView>('now');
   const { lead, leaving, open, close, reread, headingRef, pending, failure } =
@@ -286,7 +286,7 @@ export function CallingScreen({
             id: 'skip',
             label: t('skip'),
             onSelect: () => {
-              goNext(openId);
+              open(next);
             },
           },
         ]),

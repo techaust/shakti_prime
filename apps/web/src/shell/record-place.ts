@@ -27,6 +27,7 @@ const ADJUST: readonly PermissionGrant[] = [{ key: 'inventory.stock.adjust', sco
 
 /** Every page of one record; `record-place.test.ts` checks the list against `app/(bos)`. */
 export const RECORD_PAGES: readonly RecordPage[] = [
+  { path: '/leads/:company', kind: 'lead', screen: 'leads', list: { screen: 'leads' } },
   { path: '/orders/:company', kind: 'order', screen: 'orders', list: { screen: 'orders' } },
   { path: '/quotes/:company', kind: 'quote', screen: 'quotes', list: { screen: 'quotes' } },
   { path: '/projects/:company', kind: 'project', screen: 'projects', list: { screen: 'projects' } },

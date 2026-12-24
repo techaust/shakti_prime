@@ -6,7 +6,7 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
-import { loadThread, returnThread, takeOverThread } from '../../actions/messaging';
+import { loadThread, recheckThread, returnThread, takeOverThread } from '../../actions/messaging';
 import { nearDay, useToday } from '../../components/calling/near-time';
 import { PartFailure } from '../../components/calling/signal';
 import { useCommand, useQuery } from '../../components/screens/use-command';
@@ -434,8 +434,8 @@ function MessageItem({
       <div
         className={
           inbound
-            ? 'bg-surface-3 flex max-w-[85%] min-w-0 flex-col gap-1 self-start rounded-xl rounded-bl-sm px-3.5 py-2.5'
-            : 'bg-accent-soft flex max-w-[85%] min-w-0 flex-col gap-1 self-end rounded-xl rounded-br-sm px-3.5 py-2.5'
+            ? 'bg-surface-3 flex max-w-5/6 min-w-0 flex-col gap-1 self-start rounded-xl rounded-bl-sm px-3.5 py-2.5'
+            : 'bg-accent-soft flex max-w-5/6 min-w-0 flex-col gap-1 self-end rounded-xl rounded-br-sm px-3.5 py-2.5'
         }
       >
         {message.templateName === null ? null : (

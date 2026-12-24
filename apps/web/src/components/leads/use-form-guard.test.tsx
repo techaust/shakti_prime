@@ -9,7 +9,8 @@ import { askFirst, useFormGuard } from './use-form-guard';
 
 // What a person typed and did not save is asked about before it is lost, and nothing else is.
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 function Form() {
   const form = useRef<HTMLFormElement>(null);
@@ -31,7 +32,8 @@ function Form() {
 
 let host: HTMLElement;
 let root: Root;
-const box = (name: string) => host.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+const box = (name: string) =>
+  host.querySelector<HTMLInputElement>(`[name="${name}"]`) ?? new HTMLInputElement();
 const wait = () =>
   act(async () => {
     await new Promise((done) => setTimeout(done, 5));
@@ -75,9 +77,13 @@ describe('a form that asks before it is left', () => {
     act(() => {
       askFirst(go);
     });
-    await wait();
+    // The question's own code comes when it is first needed.
+    await act(() =>
+      vi.waitFor(() => {
+        expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull();
+      }),
+    );
     expect(go).not.toHaveBeenCalled();
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
 
     await type('name', '');
     expect(unsavedParts.size).toBe(0);

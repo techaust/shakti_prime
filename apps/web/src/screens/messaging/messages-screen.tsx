@@ -211,11 +211,12 @@ export function MessagesScreen({
 
   // The list is read again while the page is in view and when it comes back into view, so an
   // answered chat goes and a new one comes without a reload. A missed read waits for the next one.
-  const refresh = useEffectEvent(async () => {
+  async function reread() {
     if (document.visibilityState !== 'visible' || more.pending) return;
     const result = await settle(() => recheckChats({ view, ...refreshInput(list) }));
     if (result.ok) setList((shown) => refreshed(view, shown, result.data));
-  });
+  }
+  const refresh = useEffectEvent(reread);
   useEffect(() => {
     const again = () => void refresh();
     const timer = window.setInterval(again, WAITING_POLL_MS);
@@ -268,7 +269,7 @@ export function MessagesScreen({
       {...(several ? { company: companies[at.entityId] } : {})}
       startsAtEnd
       heardAt={items.find((item) => item.id === at.threadId)?.lastInboundAt}
-      onAnswered={() => void refresh()}
+      onAnswered={() => void reread()}
     />
   );
   const name = items.find((item) => item.id === asked?.threadId)?.customerName;

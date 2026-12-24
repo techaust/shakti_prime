@@ -68,6 +68,9 @@ export function useLeadQuestions(
   return { ask, dialog, moreRef };
 }
 
+/** The words of the buttons and of More. */
+export const useLeadWords = () => useTranslations('leadPage.actions');
+
 /** Where a customer's messages open: here, as a tab, or on the lead's own page. */
 export type MessagesPlace = { onSelect: () => void } | { href: Route };
 
@@ -103,7 +106,7 @@ export function leadHeader({
   messages: MessagesPlace;
   ask: (question: LeadQuestion) => void;
   moreRef: RefObject<HTMLSpanElement | null>;
-  words: ReturnType<typeof useTranslations<'leadPage.actions'>>;
+  words: ReturnType<typeof useLeadWords>;
 }): { primary?: ReactNode; secondary?: ReactNode; more: ReactNode } {
   const { can } = lead;
   const open = lead.state === 'open';

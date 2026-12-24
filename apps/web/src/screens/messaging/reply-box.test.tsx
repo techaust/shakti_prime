@@ -7,12 +7,14 @@ import { acted, button, click, mount, settled, unmount } from '../../testing/mou
 const sent = vi.hoisted(() => {
   const done = () => Promise.resolve({ ok: true, data: {} });
   return {
-    own: vi.fn((..._: unknown[]) => done()),
-    approve: vi.fn((..._: unknown[]) => done()),
-    edit: vi.fn((..._: unknown[]) => done()),
-    reject: vi.fn((..._: unknown[]) => done()),
+    own: vi.fn<(...sent: unknown[]) => ReturnType<typeof done>>(done),
+    approve: vi.fn<(...sent: unknown[]) => ReturnType<typeof done>>(done),
+    edit: vi.fn<(...sent: unknown[]) => ReturnType<typeof done>>(done),
+    reject: vi.fn<(...sent: unknown[]) => ReturnType<typeof done>>(done),
   };
 });
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../actions/messaging', () => ({ sendWhatsAppMessage: sent.own }));
 vi.mock('../../actions/agents', () => ({
   approveSuggestion: sent.approve,
@@ -40,8 +42,9 @@ const box = () => document.querySelector('textarea') ?? new HTMLTextAreaElement(
 /** Types into the reply as a person does. */
 const type = (words: string) =>
   acted(() => {
-    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-    set?.call(box(), words);
+    // Past React's own copy of the value, so it hears a change.
+    const value = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    value?.set?.call(box(), words);
     box().dispatchEvent(new Event('input', { bubbles: true }));
   });
 const show = (with_: typeof draft | undefined) =>

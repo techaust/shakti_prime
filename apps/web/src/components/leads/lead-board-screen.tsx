@@ -47,6 +47,7 @@ import {
   type BoardShow,
 } from '../../screens/lead-board';
 import { customerHref } from '../../screens/customers';
+import { formatDateTime } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useAnswerWords } from './answer-words';
@@ -395,10 +396,7 @@ export function LeadBoardScreen({
               stageNames.get(stageId) ?? '',
               formatDateTime,
             );
-            done(message)(
-              answer.lead,
-              answer.question === 'give' ? answer.ownerName : undefined,
-            );
+            done(message)(answer.lead, answer.question === 'give' ? answer.ownerName : undefined);
           }}
         />
       )}

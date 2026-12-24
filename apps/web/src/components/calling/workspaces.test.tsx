@@ -560,7 +560,7 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     await ask('b');
     await last('loadLeadPage').lose();
     const { title, retry } = en.signal;
-    expect(text()?.split(title)).toHaveLength(2);
+    expect(text().split(title)).toHaveLength(2);
     expect(text()).not.toContain(en.errors.internal);
     await click(button(retry));
     await last('loadLeadPage').ok(lead('b'));

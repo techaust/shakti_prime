@@ -23,20 +23,20 @@ const OutcomeDialog = dynamic(() => import('./outcome-dialog').then((m) => m.Out
 
 /** What an outcome does to this lead, as the server worked it out. */
 function Effect({ outcome }: { outcome: CallOutcomeDto }) {
-  const t = useTranslations('calling.effect');
+  const t = useTranslations('calling');
   const near = useNearMoment();
   const { effect } = outcome;
   switch (effect.kind) {
     case 'calls_again':
-      return t.rich('calls_again', near(effect.at));
+      return t.rich('effect.calls_again', near(effect.at));
     case 'follow_up_later':
     case 'asks_follow_up_reason':
     case 'keeps_follow_up':
       return effect.at === null
-        ? t(`${effect.kind}_undated`)
-        : t.rich(effect.kind, near(effect.at));
+        ? t(`effect.${effect.kind}_undated`)
+        : t.rich(`effect.${effect.kind}`, near(effect.at));
     default:
-      return t(effect.kind);
+      return t(`effect.${effect.kind}`);
   }
 }
 
@@ -96,7 +96,7 @@ export function Outcomes({
   const t = useTranslations('calling.outcomes');
   const suggestedNote = useId();
   const { lead, logging } = call;
-  if (lead === null || !lead.canLog) return null;
+  if (lead?.canLog !== true) return null;
   const { picked, saving, onItsWay, leaving, failure } = logging;
   const off = saving || onItsWay || leaving || lead.consentWithdrawn;
   // What was refused is the one to press again.

@@ -137,7 +137,7 @@ function RecordingNotice({ call }: { call: LeadCall }) {
 }
 
 /** How the call goes out from here, where that needs saying: the caller's own phone, or by hand. */
-function HowItGoes({ call }: { call: LeadCall }) {
+export function HowItGoes({ call }: { call: LeadCall }) {
   const t = useTranslations('calling.bar');
   const { dialling, logging, way } = call;
   if (dialling.turnedOff) {
@@ -195,7 +195,7 @@ export function CallArea({ call }: { call: LeadCall }) {
   const t = useTranslations('calling.bar');
   const refusalT = useTranslations('calling.plan.refusal');
   const { lead, dialling, logging } = call;
-  if (lead === null || !lead.canLog) return null;
+  if (lead?.canLog !== true) return null;
   const callable = call.way !== 'none' || dialling.shown !== undefined;
   return (
     <section aria-label={t('title')} data-testid="call-bar" className="flex min-w-0 flex-col gap-2">

@@ -31,7 +31,7 @@ import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
-import { leadHeader, useLeadQuestions } from '../leads/lead-actions';
+import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { useSizeWords } from '../leads/lead-band';
 import { LeadBody } from '../leads/lead-body';
 import { leadPlace } from '../leads/lead-place';
@@ -111,7 +111,7 @@ export function ConvertingScreen({
   back?: PageBack;
 }) {
   const t = useTranslations('converting');
-  const actions = useTranslations('leadPage.actions');
+  const actions = useLeadWords();
   const nav = useTranslations('nav');
   const [board, setBoard] = useState(initialBoard);
   const [view, setView] = useState<View>(initialBoard.actions.length === 0 ? 'all' : 'todo');
