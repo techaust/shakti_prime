@@ -90,7 +90,9 @@ export function LeadsList({
           >
             {lead.customerName}
           </Link>
-          <span className="text-text-muted text-body-dense font-normal">{place(lead)}</span>
+          <span className="text-text-muted text-body-dense font-normal first-letter:uppercase">
+            {place(lead)}
+          </span>
           {/* On a phone the row is these three lines and its button. */}
           <span className="font-normal @md:hidden">{waits(lead)}</span>
         </span>
