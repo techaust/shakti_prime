@@ -116,3 +116,33 @@ The five lines with a difference include the found serial's two lines (−1 in i
   - `dispatches (entity_id, delivered_at, id)` where delivered: the newest deliveries are read backwards and stop, where every delivery of a company was sorted (p95 101 ms before, and growing with each day).
 - **What is below its level (`belowReorder`) looks the storage bins up** where it joined them again for every level (p95 641 ms before, 317 ms after). It is the rule the reports and the overview use, and its answers are unchanged.
 - **A part that thousands of numbers hold** ("26-27") takes the 500 newest of them, the number itself before all, since weighing 136,000 numbers took 779 ms. It is the read nearest the target after the one above: 280 ms over the 100 runs, and 302 ms in a shorter measure of 20.
+
+### The reads changed in the fix round
+
+**Measured on 24-12-2026** in the same way and the same place, on the code of 6b634cd5e, with data of the same size made again: 1,043,200 balances, 1,898,600 movements, 24,000 levels (2,400 not met, spread over the ten hubs), 68,000 dispatches, 800 items a company in quarantine, 14,292 items of a company without a movement in 180 days, and eight counts of 2,500 lines in review, two in each company, which hide their two hubs from a Store Manager. A read that takes over 400 ms was timed over 12 runs, the others over 100.
+
+| Read | As | p50 ms (`app_user`, `app_reader`) | p95 ms (`app_user`, `app_reader`) | 300 ms at p95 |
+|---|---|---|---|---|
+| All items, first page, four companies | an Inventory Manager | 12.3, 12.8 | 17.2, 16.3 | met |
+| The same, while eight hubs are counted | a Store Manager | 27.1, 27.6 | 34.5, 34.6 | met |
+| All items without movement, one company | an Inventory Manager | 13.9, 13.9 | 18.4, 18.0 | met |
+| The same, counted | a Store Manager | 50.0, 58.2 | 67.0, 93.4 | met |
+| All items in quarantine, one company | an Inventory Manager | 36.2, 35.6 | 46.9, 44.0 | met |
+| The same, counted | a Store Manager | 59.0, 59.3 | 70.7, 76.1 | met |
+| The same, four companies, counted | a Store Manager | 80.0, 75.9 | 96.2, 95.6 | met |
+| Stock's two tab numbers, four companies, counted | a Store Manager | 21.0, 21.1 | 24.5, 25.5 | met |
+| The overview's stock health, one company | an Inventory Manager | 201.8, 197.3 | 211.4, 216.4 | met |
+| The same, counted | a Store Manager | 2,311, 2,278 | 2,581, 2,388 | **not met** |
+| Dispatch, To do, first page | a Store Manager | 47.7, 46.4 | 58.0, 58.7 | met |
+| Dispatch, 50 ready ones with everything each waits for | a Store Manager | 114.6, 122.7 | 138.6, 144.8 | met |
+| Dispatch, On the road, only bills that run out | an Inventory Manager | 63.2, 64.3 | 73.5, 78.1 | met |
+| What holds one dispatch | a Store Manager | 42.1, 45.0 | 54.1, 63.0 | met |
+| A dispatch's checks | a Store Manager | 31.1, 27.9 | 44.4, 38.7 | met |
+| A dispatch's bins to pick from, counted | a Store Manager | 20.5, 19.6 | 26.2, 33.2 | met |
+| How many items differ, eight counts of 2,500 lines | an Inventory Manager | 339.0, 351.9 | 376.8, 384.1 | **not met** |
+| *Stock on hand*, first page | an Inventory Manager | 126.5, 127.4 | 138.0, 140.4 | met |
+| The same, counted | a Store Manager | 978, 976 | 1,137, 1,047 | **not met** |
+
+- **The overview's stock health for a counter** waits for one figure of its three, *No movement in 180 days* (2.1 s of it), which asks the counter's policy of the movements and the balances of 20,000 items. Its rule is unchanged, and the figure is read after the page (phase 3 design §8.2). *In quarantine* reads the quarantine bins' balances alone; asked item by item it took 2.8 s for one company.
+- **The differences of the counts in review** are one statement for all of them, and a count's review no longer calls a function for each line (634 ms before that second change, on the same data). What is left is the review itself, 45 ms for a count of 2,500 lines: 300 ms holds up to six such counts waiting at once.
+- ***Stock on hand* for a counter** took 4.8 s; each item is now a probe that stops at its first balance. It still weighs all 20,000 items to sort them. With an index on `items (category, sku, id)` the page is read in order and stops: 27 ms for the Store Manager and 17 ms for the Inventory Manager, tried on the same data and taken out again, since it is a second change to a report this slice does not own. Filtered to quarantine or to a hub that is all counted it stays slow with the index too (450 ms).
